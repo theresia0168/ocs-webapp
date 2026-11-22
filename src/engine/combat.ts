@@ -1,0 +1,649 @@
+// 지상 전투 (OCS 4.3 9.0), 오버런 (8.0), 특수 전투 (9.14), 후퇴·전진 (9.12), 돌파 (9.13).
+
+import type { HexId } from './hexgrid';
+import { hexDistance } from './hexgrid';
+import type { MapData, TerrainKey } from './mapdata';
+import {
+  airbaseAt, combatUnitsAt, dumpHex, hedgehogAt, logp, notify, RuleError, unitById, unitsAt,
+  type GameState, type NoticeStep, type PendingCombat,
+} from './game';
+import { canEnterForCombat, enemyZoc, stepCost } from './movement';
+import { d6, roll2d6 } from './rng';
+import { currentStep } from './sequence';
+import { applyStepLosses, ensureFuel, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx } from './supply';
+import {
+  COMBAT_COLUMNS, COMBAT_TABLE, CAPTURE, parseCombatResult, SURPRISE, AIRBASE_CAPTURE_LOSS_MAX, type TerrainCat,
+} from '../rules/ocs43-charts';
+import {
+  canAttack, currentRE, effectiveAR, effectiveMA, face, isCombatUnit, onMap, otherSide, stepsLeft,
+  type AtLevel, type Side, type Unit,
+} from './units';
+
+// ---------------- 지형 배수 (9.3, 9.4) ----------------
+
+interface Mult { v: number; attackOnly: boolean }
+function parseMod(str: string | undefined): Mult {
+  if (!str || str === 'ot' || str === 'P') return { v: 1, attackOnly: false };
+  const attackOnly = str.includes('[');
+  const m = /x(\d+)(?:\/(\d+))?/.exec(str);
+  if (!m) return { v: 1, attackOnly };
+  return { v: Number(m[1]) / (m[2] ? Number(m[2]) : 1), attackOnly };
+}
+
+function lineToCat(line: string): TerrainCat {
+  if (line.startsWith('Open')) return 'open';
+  if (line.startsWith('V')) return 'vclose';
+  if (line.startsWith('Ext')) return 'xclose';
+  return 'close';
+}
+
+/** 방어측이 고를 수 있는 헥스 지형 (9.3b, 9.4c) */
+interface TerrainOpt { key: string; label: string; cat: TerrainCat; mods: Record<string, string> }
+
+function hexTerrainOptions(map: MapData, hex: HexId): TerrainOpt[] {
+  const h = map.hex(hex)!;
+  const out: TerrainOpt[] = [];
+  for (const t of h.terrains) {
+    if (t === 'sea') continue;
+    const row = map.terrain.hexTerrain[t as TerrainKey];
+    if (row) out.push({ key: t, label: row.nameKo, cat: lineToCat(row.combatLine), mods: row.mod });
+  }
+  if (h.features.settlement) {
+    const row = map.terrain.hexFeatures[h.features.settlement];
+    if (row) out.push({ key: h.features.settlement, label: row.nameKo, cat: lineToCat(row.combatLine), mods: row.mod });
+  }
+  if (!out.length) out.push({ key: 'open', label: '개활지', cat: 'open', mods: { armor: 'x1', mech: 'x1', other: 'x1' } });
+  return out;
+}
+
+function riverOption(map: MapData): TerrainOpt {
+  const row = map.terrain.lineFeatures['minorRiver']!;
+  return { key: 'river', label: row.nameKo, cat: 'open', mods: row.mod };
+}
+
+const AT_RANK: Record<AtLevel, number> = { none: 0, light: 1, heavy: 2 };
+
+function hexAtLevel(s: GameState, hex: HexId, defenders: Unit[]): number {
+  if (hedgehogAt(s, hex)) return 2; // 16.0e
+  return Math.max(0, ...defenders.map((u) => AT_RANK[u.at]));
+}
+
+/** 공격 유닛 1개의 수정 전투력 */
+function attackStrength(u: Unit, opt: TerrainOpt, defAt: number): number {
+  let v = face(u).strength;
+  const mod = parseMod(opt.mods[u.combatClass]);
+  let mult = mod.v;
+  // 9.4e 대전차 효과
+  if (mult === 2 && (u.combatClass === 'armor' || u.combatClass === 'mech') && u.at !== 'none' && defAt >= AT_RANK[u.at]) mult = 1.5;
+  v *= mult;
+  if (u.mode === 'dg') v /= 2;            // 5.10b
+  if (u.outOfSupply) v /= 2;             // 9.5a
+  if (u.steps > 1 && u.stepsLost > 0) v /= 2; // 9.11d
+  return v;
+}
+
+/** 방어 유닛 1개의 수정 전투력 */
+function defenseStrength(u: Unit, opt: TerrainOpt, supplied: boolean): number {
+  if (u.mode === 'strat') return 0;       // 5.8
+  let v = face(u).strength;
+  const mod = parseMod(opt.mods[u.combatClass]);
+  if (!mod.attackOnly) v *= mod.v;        // 9.4d
+  if (u.mode === 'dg') v /= 2;
+  if (u.mode === 'reserve') v /= 2;      // 5.7
+  if (u.outOfSupply) v /= 2;             // 9.5a
+  if (!supplied) v /= 2;                 // 9.5 B
+  if (u.steps > 1 && u.stepsLost * 2 >= u.steps) v /= 2; // 9.11d
+  return v;
+}
+
+/** 4.1 반올림 후 열 번호 (9.7, 9.1g, 9.14a) */
+export function oddsColumn(att: number, def: number, cat: TerrainCat): { col: number; label: string } {
+  const cols = COMBAT_COLUMNS[cat];
+  if (att <= 0 && def <= 0) return { col: Math.max(0, cols.findIndex((c) => c === 1)), label: '1:1 (양쪽 0)' };
+  if (def <= 0) return { col: cols.length - 1, label: '방어 0 → 최우측' };
+  if (att <= 0) return { col: 0, label: '공격 0 → 최좌측' };
+  const round = (x: number) => Math.floor(x + 0.5);
+  const ratio = att >= def ? round(att / def) : 1 / round(def / att);
+  const label = att >= def ? `${round(att / def)}:1` : `1:${round(def / att)}`;
+  let col = 0;
+  for (let i = 0; i < cols.length; i++) if (cols[i]! <= ratio + 1e-9) col = i;
+  return { col, label };
+}
+
+export interface AttackPlan {
+  attackers: Unit[];
+  defenders: Unit[];
+  attackHexes: HexId[];
+  defTerrain: TerrainOpt;
+  attackTerrain: Record<HexId, TerrainOpt>;
+  att: number;
+  def: number;
+  cat: TerrainCat;
+  col: number;
+  oddsLabel: string;
+  hedgehog: number;
+}
+
+/** 방어측 지형 선택: 최종 열이 가장 낮아지는 조합 (방어측 최선, 9.4b·c) */
+function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: Unit[], hex: HexId, defSupplied: boolean) {
+  const defAt = hexAtLevel(s, hex, defenders);
+  const hexOpts = hexTerrainOptions(map, hex);
+  const byHex = new Map<HexId, Unit[]>();
+  for (const u of attackers) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
+  const attackTerrain: Record<HexId, TerrainOpt> = {};
+  let att = 0;
+  for (const [ah, list] of byHex) {
+    const opts = [...hexOpts];
+    if (map.side(ah, hex)?.river) opts.push(riverOption(map));
+    let best = opts[0]!, bestV = Infinity;
+    for (const o of opts) {
+      const v = list.reduce((a, u) => a + attackStrength(u, o, defAt), 0);
+      if (v < bestV) { bestV = v; best = o; }
+    }
+    attackTerrain[ah] = best; att += bestV;
+  }
+  let pick = hexOpts[0]!, pickCol = Infinity, pickDef = 0, pickLabel = '';
+  for (const o of hexOpts) {
+    const def = defenders.reduce((a, u) => a + defenseStrength(u, o, defSupplied), 0);
+    const { col, label } = oddsColumn(att, def, o.cat);
+    if (col < pickCol || (col === pickCol && def > pickDef)) { pick = o; pickCol = col; pickDef = def; pickLabel = label; }
+  }
+  return { defTerrain: pick, attackTerrain, att, def: pickDef, col: pickCol, oddsLabel: pickLabel, cat: pick.cat, byHex };
+}
+
+function validateAttack(s: GameState, ctx: Ctx, attackers: Unit[], hex: HexId, overrun: boolean): Unit[] {
+  const { map } = ctx;
+  if (!attackers.length) throw new RuleError('공격 유닛을 고르세요');
+  const side = attackers[0]!.side;
+  const defenders = combatUnitsAt(s, hex, otherSide(side));
+  if (!defenders.length) throw new RuleError('적 전투 유닛이 없는 헥스는 공격할 수 없음 (9.0 — 9.14 참조)');
+  for (const u of attackers) {
+    if (u.side !== side) throw new RuleError('같은 진영만');
+    if (!canAttack(u)) throw new RuleError(`${u.name}: 공격 불가 (4.4, 9.1e)`);
+    if (hexDistance(u.hex!, hex) !== 1) throw new RuleError(`${u.name}: 인접하지 않음`);
+    if (!canEnterForCombat(map, u.hex!, hex, face(u).mobility, overrun)) throw new RuleError(`${u.name}: 이동으로 들어갈 수 없는 헥스는 공격 불가 (9.1f${overrun ? ', 8.1b·c' : ''})`);
+    if (!overrun && u.attacked) throw new RuleError(`${u.name}: 이번 전투 단계에 이미 공격함 (9.1c)`);
+  }
+  return defenders;
+}
+
+export function previewAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex: HexId, overrun = false): AttackPlan {
+  const attackers = attackerIds.map((id) => unitById(s, id));
+  const defenders = validateAttack(s, ctx, attackers, hex, overrun);
+  const b = bestDefense(s, ctx.map, attackers, defenders, hex, true);
+  return {
+    attackers, defenders, attackHexes: [...b.byHex.keys()], defTerrain: b.defTerrain, attackTerrain: b.attackTerrain,
+    att: b.att, def: b.def, cat: b.cat, col: b.col, oddsLabel: b.oddsLabel, hedgehog: hedgehogAt(s, hex)?.level ?? 0,
+  };
+}
+
+function bestAR(list: Unit[]): Unit {
+  return [...list].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0]!;
+}
+
+/** 공격 선언 → 보급 → 승산 → 기습 → 판정. 결과는 s.pending에 남는다 */
+export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex: HexId, opts: { overrun?: boolean; arAttacker?: string; arDefender?: string; defenderWithhold?: boolean } = {}): void {
+  if (s.pending) throw new RuleError('처리 중인 전투가 있음');
+  const overrun = !!opts.overrun;
+  const attackers = attackerIds.map((id) => unitById(s, id));
+  const defenders = validateAttack(s, ctx, attackers, hex, overrun);
+  if (ctx.rules.factionOf) {
+    const fs = new Set(attackers.map((u) => ctx.rules.factionOf!(u.nationality)));
+    if (fs.size > 1) throw new RuleError(`한 공격에는 같은 진영 유닛만 (Sicily II 1.8a): ${[...fs].join(', ')}`);
+  }
+  const step = currentStep(s.pos);
+  if (!overrun) {
+    if (step.id !== 'cb.combat' && step.id !== 'ex.combat') throw new RuleError('전투 단계가 아님');
+    if (s.attackedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 단계에 이미 공격받음 (9.1c)');
+    if (step.id === 'ex.combat' && attackers.some((u) => !(u.released || u.mode === 'exploit'))) throw new RuleError('돌파 페이즈에는 해제된 예비·돌파 모드 유닛만 (11.0a)');
+  }
+  // Sicily II 2.6b: 전투 선언 뒤, 보급·기습 전에 해안 방어 유닛 충성도 검사
+  if (ctx.rules.loyaltyTest && [...attackers, ...defenders].some((u) => u.coastal && !u.loyalty)) {
+    loyaltyTests(s, [...attackers, ...defenders]);
+    const aLeft = attackers.filter((u) => !u.dead), dLeft = defenders.filter((u) => !u.dead);
+    if (!aLeft.length) { logp(s, '공격 유닛이 모두 항복 — 공격 취소 (2.6b)'); return; }
+    if (!dLeft.length) {
+      // 2.6b B: 방어 전투 유닛이 모두 항복 → 전투 단계에서는 공격 가능 유닛이 보급 없이 전진 가능 (이것이 이번 공격)
+      if (overrun) { logp(s, `${hex}의 방어 유닛이 모두 항복 — 오버런 3 MP는 그대로 (2.6b A)`); return; }
+      for (const u of aLeft) u.attacked = true;
+      s.attackedHexes.push(hex);
+      const can = aLeft.filter((u) => face(u).attackCapable).map((u) => u.id);
+      s.pending = {
+        kind: 'combat', id: s.nextId++, overrun: false, attackerSide: aLeft[0]!.side, defenderHex: hex,
+        attackerIds: aLeft.map((u) => u.id), defenderIds: defenders.map((u) => u.id), enemyHexesAtStart: [], attackHexes: [...new Set(aLeft.map((u) => u.hex!))],
+        arAttacker: aLeft[0]!.id, arDefender: defenders[0]!.id,
+        result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 0 }, text: '방어측 전원 항복' },
+        stage: can.length ? 'advance' : 'done', attackerRetreated: false, suppliedAttackers: can, exploitEligible: false,
+        summary: ['방어 전투 유닛이 모두 항복 (2.6b) — 공격 가능 유닛은 보급 없이 전진할 수 있음 (이것이 이번 공격)'],
+      };
+      if (!can.length) s.pending = null;
+      return;
+    }
+    attackers.splice(0, attackers.length, ...aLeft);
+    defenders.splice(0, defenders.length, ...dLeft);
+  }
+  const summary: string[] = [];
+  // 2) 보급 (9.2)
+  summary.push(...payAttackSupply(s, ctx, attackers));
+  const ds = payDefenseSupply(s, ctx, defenders, !!opts.defenderWithhold);
+  if (ds.note) summary.push(ds.note);
+  // 3) AR 유닛
+  const arA = opts.arAttacker ? unitById(s, opts.arAttacker) : bestAR(attackers);
+  const arD = opts.arDefender ? unitById(s, opts.arDefender) : bestAR(defenders);
+  // 4) 지형·승산
+  const b = bestDefense(s, ctx.map, attackers, defenders, hex, ds.supplied);
+  summary.push(`방어 지형: ${b.defTerrain.label} (${b.cat})` + Object.entries(b.attackTerrain).map(([h, o]) => ` · ${h}→${o.label}`).join(''));
+  summary.push(`전투력 ${+b.att.toFixed(2)} : ${+b.def.toFixed(2)} → ${b.oddsLabel}`);
+  // 5) DRM
+  const hog = hedgehogAt(s, hex);
+  const drm = effectiveAR(arA) - effectiveAR(arD);
+  // 6) 기습 (9.8)
+  const sr = roll2d6(s.rng);
+  const sMod = sr.total + drm - (hog ? 1 : 0);
+  const th = overrun ? SURPRISE.overrun : SURPRISE.regular;
+  let col = b.col;
+  if (sMod >= th.attacker) { const sh = d6(s.rng); col = Math.min(COMBAT_COLUMNS[b.cat].length - 1, col + sh); summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 공격측 기습, ${sh}열 오른쪽`); }
+  else if (sMod <= th.defender) { const sh = d6(s.rng); col = Math.max(0, col - sh); summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 방어측 기습, ${sh}열 왼쪽`); }
+  else summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 기습 없음`);
+  // 7) 전투 판정 (9.9)
+  const cr = roll2d6(s.rng);
+  const mod = cr.total + drm - (hog?.level ?? 0);
+  const row = Math.max(1, Math.min(15, mod)) - 1;
+  const text = COMBAT_TABLE[row]![col]!;
+  const res = parseCombatResult(text);
+  const colLabel = colName(b.cat, col);
+  summary.push(`전투 굴림 ${cr.total}${fmt(drm)}${hog ? ` −${hog.level}(진지)` : ''} = ${mod}, ${colLabel} 열 → ${text}`);
+
+  // 9.13b 돌파 가능 조건
+  const hexes = [...b.byHex.keys()];
+  const mutuallyAdj = hexes.length <= 1 || (hexes.length === 2 && hexDistance(hexes[0]!, hexes[1]!) === 1);
+  const exploitEligible = !overrun && step.id === 'cb.combat' && mutuallyAdj;
+
+  for (const u of attackers) if (!overrun) u.attacked = true;
+  if (!overrun) s.attackedHexes.push(hex);
+  for (const d of defenders) if (d.mode === 'reserve') { /* 5.7d: 결과를 받으면 해제 — 아래 적용 시 */ }
+
+  const p: PendingCombat = {
+    kind: 'combat', id: s.nextId++, overrun, attackerSide: attackers[0]!.side, defenderHex: hex,
+    attackerIds: attackers.map((u) => u.id), defenderIds: defenders.map((u) => u.id),
+    enemyHexesAtStart: [...new Set(attackers.map((u) => u.hex!))],
+    attackHexes: hexes, arAttacker: arA.id, arDefender: arD.id,
+    result: res, stage: 'attacker', attackerRetreated: false,
+    suppliedAttackers: attackers.map((u) => u.id), exploitEligible, summary,
+  };
+  s.pending = p;
+  logp(s, `${overrun ? '오버런' : '공격'}: ${attackers.map((u) => u.name).join(', ')} → ${hex}`);
+  for (const l of summary) logp(s, '  ' + l);
+}
+
+const fmt = (n: number) => (n === 0 ? '' : n > 0 ? `+${n}` : `${n}`);
+function colName(cat: TerrainCat, col: number): string {
+  const v = COMBAT_COLUMNS[cat][col]!;
+  return v >= 1 ? `${Math.round(v)}:1` : `1:${Math.round(1 / v)}`;
+}
+
+// ---------------- 후퇴 (9.12) ----------------
+
+export interface RetreatOption { dest: HexId; path: HexId[]; zocEntries: number }
+
+/** 후퇴 가능한 도착 헥스 (직선거리 = n). 경로는 지그재그 가능, 금지 지형·적 전투 유닛 헥스 불가 */
+export function retreatOptions(s: GameState, map: MapData, units: Unit[], from: HexId, n: number, forbidden: HexId[]): RetreatOption[] {
+  if (n <= 0) return [];
+  const side = units[0]!.side;
+  const zoc = enemyZoc(s, map, side);
+  const forbid = new Set(forbidden);
+  for (const u of s.units) if (u.side !== side && onMap(u) && isCombatUnit(u)) forbid.add(u.hex!);
+  const mobilities = [...new Set(units.map((u) => u.faces.move.mobility))];
+  const best = new Map<HexId, RetreatOption>();
+  // BFS 상태: (hex, 경로) — 길이 n+2까지
+  type St = { hex: HexId; path: HexId[]; z: number };
+  let frontier: St[] = [{ hex: from, path: [from], z: 0 }];
+  for (let len = 1; len <= n + 2 && frontier.length; len++) {
+    const next: St[] = [];
+    const seen = new Map<HexId, number>();
+    for (const st of frontier) {
+      for (const nb of map.neighbors(st.hex)) {
+        if (st.path.includes(nb) || forbid.has(nb) || !map.isLand(nb)) continue;
+        if (mobilities.some((m) => !stepCost(map, st.hex, nb, m))) continue;
+        const z = st.z + (zoc.has(nb) ? 1 : 0);
+        const prev = seen.get(nb);
+        if (prev !== undefined && prev <= z) continue;
+        seen.set(nb, z);
+        const ns: St = { hex: nb, path: [...st.path, nb], z };
+        next.push(ns);
+        if (hexDistance(from, nb) === n) {
+          const o = best.get(nb);
+          if (!o || z < o.zocEntries || (z === o.zocEntries && ns.path.length < o.path.length)) best.set(nb, { dest: nb, path: ns.path, zocEntries: z });
+        }
+      }
+    }
+    frontier = next;
+  }
+  return [...best.values()].sort((a, b) => a.zocEntries - b.zocEntries || a.path.length - b.path.length);
+}
+
+/** 자동 후퇴 도착지: ZOC 최소 → 공격 헥스에서 가장 멀리 */
+function autoRetreat(opts: RetreatOption[], awayFrom: HexId[]): RetreatOption | undefined {
+  return [...opts].sort((a, b) => a.zocEntries - b.zocEntries
+    || awayFrom.reduce((x, h) => x + hexDistance(b.dest, h), 0) - awayFrom.reduce((x, h) => x + hexDistance(a.dest, h), 0)
+    || a.path.length - b.path.length)[0];
+}
+
+/** 유닛 묶음을 경로대로 후퇴시킨다. 9.12a(2헥스째 DG), 9.12e(ZOC), 5.8a(Strat), 9.12b(MA 0) */
+function doRetreat(s: GameState, map: MapData, units: Unit[], opt: RetreatOption): void {
+  const side = units[0]!.side;
+  const zoc = enemyZoc(s, map, side);
+  for (const u of units) {
+    if (u.faces.move.ma <= 0 && (u.faces.combat?.ma ?? 0) <= 0) { logp(s, `  ${u.name}: 움직일 수 없어 제거 (9.12b)`); u.dead = true; u.hex = null; continue; }
+    if (face(u).ma <= 0) u.orientation = 'move'; // 9.12b
+  }
+  let alive = units.filter((u) => !u.dead);
+  opt.path.slice(1).forEach((h, i) => {
+    for (const u of alive) u.hex = h;
+    const here = combatUnitsAt(s, h, side);
+    if (i === 1) for (const u of here) { if (u.mode !== 'dg') { u.mode = 'dg'; } } // 2헥스째 DG
+    if (zoc.has(h)) {
+      for (const u of alive) if (u.mode === 'strat') { logp(s, `  ${u.name}: 전략 이동 모드로 적 ZOC 후퇴 → 제거 (5.8a)`); u.dead = true; u.hex = null; }
+      alive = alive.filter((u) => !u.dead);
+      const wasDg = alive.filter((u) => u.mode === 'dg');
+      if (wasDg.length) applyStepLosses(s, wasDg, 1, false);
+      for (const u of combatUnitsAt(s, h, side)) u.mode = 'dg';
+      logp(s, `  ${h}: 적 ZOC로 후퇴 → DG${wasDg.length ? ', 1스텝 손실' : ''} (9.12e)`);
+      alive = alive.filter((u) => !u.dead);
+    }
+  });
+  logp(s, `  후퇴: ${opt.path.join(' → ')}`);
+}
+
+// ---------------- 결과 적용 ----------------
+
+export interface SideChoice {
+  /** 옵션 중 스텝 손실로 낼 수 (나머지는 후퇴) */
+  optionAsLoss?: number;
+  /** 후퇴 도착지 (방어측) */
+  retreatTo?: HexId;
+  /** 방어측: 공격측이 후퇴했어도 옵션을 그대로 이행 (9.10c) */
+  applyIgnorableOption?: boolean;
+}
+
+export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
+  const p = s.pending;
+  if (!p || p.stage !== 'attacker') throw new RuleError('공격측 결과 단계가 아님');
+  const atk = p.attackerIds.map((id) => unitById(s, id)).filter((u) => !u.dead);
+  const ar = atk.find((u) => u.id === p.arAttacker);
+  const ordered = ar ? [ar, ...atk.filter((u) => u !== ar)] : atk;
+  const r = p.result.attacker;
+  if (r.loss) { logp(s, `공격측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true); }
+  const o = r.option;
+  if (o > 0) {
+    const asLoss = Math.max(0, Math.min(o, ch.optionAsLoss ?? o));
+    if (asLoss) { logp(s, `공격측 옵션 ${asLoss}스텝 손실`); applyStepLosses(s, ordered.filter((u) => !u.dead), asLoss, true); }
+    const ret = o - asLoss;
+    const left = ordered.filter((u) => !u.dead);
+    if (ret > 0 && left.length) {
+      p.attackerRetreated = true;
+      const byHex = new Map<HexId, Unit[]>();
+      for (const u of left) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
+      for (const [h, list] of byHex) {
+        const opts = retreatOptions(s, ctx.map, list, h, ret, [p.defenderHex]);
+        const pick = autoRetreat(opts, [p.defenderHex]);
+        if (!pick) { logp(s, `  ${h}: 후퇴 불가 → 남은 옵션을 손실로`); applyStepLosses(s, list, ret, true); continue; }
+        doRetreat(s, ctx.map, list, pick);
+        for (const u of list) if (p.overrun) u.moved = true; // 8.1f
+      }
+      if (p.overrun) s.activeIds = [];
+    }
+    // 9.10d 돌파: 옵션 전부를 손실로 냈을 때만
+    if (r.exploit && p.exploitEligible && !p.attackerRetreated && asLoss === o) grantExploit(s, p, r.exploit);
+  } else if (r.exploit && p.exploitEligible) grantExploit(s, p, r.exploit);
+  p.stage = 'defender';
+  // 9.10c: 공격측이 전멸했거나 후퇴하면 방어측 옵션 무시 가능
+  if (!ordered.some((u) => !u.dead)) logp(s, '공격측 전멸');
+}
+
+function grantExploit(s: GameState, p: PendingCombat, e: number): void {
+  for (const id of p.attackerIds) {
+    const u = unitById(s, id);
+    if (u.dead || u.mode === 'dg') continue; // 9.13b A
+    if (effectiveAR(u) >= e) { u.mode = 'exploit'; u.exploitAr = e; logp(s, `  ${u.name}: 돌파 마커 (e${e})`); }
+  }
+}
+
+export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
+  const p = s.pending;
+  if (!p || p.stage !== 'defender') throw new RuleError('방어측 결과 단계가 아님');
+  const def = p.defenderIds.map((id) => unitById(s, id)).filter((u) => !u.dead && u.hex === p.defenderHex);
+  const ar = def.find((u) => u.id === p.arDefender);
+  const ordered = ar ? [ar, ...def.filter((u) => u !== ar)] : def;
+  const r = p.result.defender;
+  const anyResult = r.loss || r.option || r.dg;
+  if (anyResult) for (const u of def) if (u.mode === 'reserve') u.mode = null; // 5.7d
+  if (r.dg) { for (const u of combatUnitsAt(s, p.defenderHex, otherSide(p.attackerSide))) u.mode = 'dg'; logp(s, '방어측 DG (9.12a)'); }
+  if (r.loss) { logp(s, `방어측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true); }
+  const attackersLeft = p.attackerIds.some((id) => !unitById(s, id).dead);
+  const ignorable = p.attackerRetreated || !attackersLeft;
+  let o = r.option;
+  if (o && ignorable && !ch.applyIgnorableOption) { logp(s, `방어측 옵션 ${o} 무시 (9.10c)`); o = 0; }
+  if (o > 0) {
+    const left = ordered.filter((u) => !u.dead);
+    const asLoss = Math.max(0, Math.min(o, ch.optionAsLoss ?? 0));
+    if (asLoss) { logp(s, `방어측 옵션 ${asLoss}스텝 손실`); applyStepLosses(s, left, asLoss, true); }
+    const ret = o - asLoss;
+    const still = left.filter((u) => !u.dead);
+    if (ret > 0 && still.length) {
+      // 9.12d 따라붙기: 같은 헥스의 Organic 트럭
+      const tag = unitsAt(s, p.defenderHex).filter((u) => u.side === still[0]!.side && u.kind === 'transport' && u.organic);
+      const opts = retreatOptions(s, ctx.map, still, p.defenderHex, ret, p.enemyHexesAtStart);
+      const pick = (ch.retreatTo && opts.find((x) => x.dest === ch.retreatTo)) || autoRetreat(opts, p.attackHexes);
+      if (!pick) { logp(s, '  후퇴할 곳 없음 → 손실로 대체'); applyStepLosses(s, still, ret, false); }
+      else { doRetreat(s, ctx.map, still, pick); for (const t of tag) t.hex = pick.dest; }
+    }
+  }
+  const empty = combatUnitsAt(s, p.defenderHex, otherSide(p.attackerSide)).length === 0;
+  const canAdvance = empty && !p.attackerRetreated && p.suppliedAttackers.some((id) => !unitById(s, id).dead);
+  p.stage = canAdvance ? 'advance' : 'done';
+  if (p.overrun && canAdvance) advanceAfterCombat(s, ctx, p.suppliedAttackers.filter((id) => !unitById(s, id).dead)); // 9.12g D
+  if (p.stage === 'done') finishCombat(s);
+}
+
+/** 전투 후 전진 (9.12g). 오버런은 필수 */
+export function advanceAfterCombat(s: GameState, ctx: Ctx, unitIds: string[]): void {
+  const p = s.pending;
+  if (!p || p.stage !== 'advance') throw new RuleError('전진 단계가 아님');
+  for (const id of unitIds) {
+    if (!p.suppliedAttackers.includes(id)) throw new RuleError('전투 보급을 낸 공격 유닛만 전진 (9.12g A)');
+    const u = unitById(s, id);
+    if (u.dead) continue;
+    if (face(u).ma <= 0 && u.faces.move.ma <= 0) continue;
+    u.hex = p.defenderHex;
+  }
+  if (unitIds.length) {
+    logp(s, `전진: ${unitIds.map((id) => unitById(s, id).name).join(', ')} → ${p.defenderHex}`);
+    specializedCombat(s, ctx, p.defenderHex, p.attackerSide, true);
+  }
+  p.stage = 'done';
+  finishCombat(s);
+}
+
+function finishCombat(s: GameState): void {
+  s.pending = null;
+  pruneDumps(s);
+}
+
+// ---------------- 오버런 (8.0) ----------------
+
+export function overrun(s: GameState, ctx: Ctx, unitIds: string[], target: HexId, phase: 'movement' | 'reaction' | 'exploitation'): void {
+  const units = unitIds.map((id) => unitById(s, id));
+  if (!units.length) throw new RuleError('유닛을 고르세요');
+  const hex = units[0]!.hex!;
+  for (const u of units) {
+    if (u.hex !== hex) throw new RuleError('같은 헥스의 스택만');
+    if (u.phaseStartHex !== units[0]!.phaseStartHex) throw new RuleError('페이즈 시작 때 함께 쌓여 있던 유닛만 오버런 (8.1)');
+    if (!(u.mode === null || u.mode === 'exploit')) throw new RuleError(`${u.name}: Combat·Move·돌파 모드만 오버런 (8.1, 5.10b C)`);
+    if (u.moved) throw new RuleError(`${u.name}: 이미 이동을 마침`);
+    if (effectiveMA(u, phase) - u.mpSpent < 3) throw new RuleError(`${u.name}: 남은 MP 3 미만 (8.1a)`);
+  }
+  // 4.8a: 오버런 시 출발 헥스 10 RE 초과 금지
+  const re = combatUnitsAt(s, hex, units[0]!.side).reduce((a, u) => a + currentRE(u), 0);
+  if (re > 10) throw new RuleError('오버런 출발 헥스 10 RE 초과 (4.8a)');
+  for (const u of units) { const n = ensureFuel(s, ctx, u); if (n) logp(s, n); } // 12.5b
+  for (const u of units) u.mpSpent += 3; // 8.1a
+  s.activeIds = units.map((u) => u.id);
+  declareAttack(s, ctx, unitIds, target, { overrun: true });
+}
+
+/**
+ * Sicily II 2.6b 충성도 검사: 처음 전투에 휘말린 해안 방어 유닛마다 주사위 1개, 1–4 항복(데드 파일), 5–6 정상.
+ * 같은 편제의 해안 방어 유닛은 첫 검사 결과를 함께 따른다 (D). 게임당 한 번 (C).
+ */
+export function loyaltyTests(s: GameState, units: Unit[]): void {
+  const book = (s.loyalty ??= {});
+  const steps: NoticeStep[] = [];
+  for (const u of units) {
+    if (!u.coastal || u.loyalty || u.dead) continue;
+    const key = u.formation ? `f:${u.formation}` : `u:${u.id}`;
+    let res = book[key];
+    const group = u.formation ? s.units.filter((x) => x.coastal && x.formation === u.formation && !x.dead) : [u];
+    const hex = u.hex;
+    if (!res) {
+      const r = d6(s.rng);
+      res = r >= 5 ? 'passed' : 'failed';
+      book[key] = res;
+      const names = group.map((x) => x.name).join(', ');
+      logp(s, `충성도 검사 (2.6b) ${u.name}: 주사위 ${r} → ${res === 'passed' ? '정상 전투' : '항복'}${group.length > 1 ? ` — 편제 전체 적용: ${names}` : ''}`);
+      steps.push({ hex: hex ?? undefined, place: `${u.name}${u.formation ? ` (${u.formation} 편제)` : ''}`, dice: [r], mod: '1–4 항복, 5–6 정상 (2.6b)', result: res === 'passed' ? '정상 전투' : '항복 → 데드 파일', detail: group.length > 1 ? `편제의 해안 방어 유닛 ${group.length}개 모두 같은 결과` : undefined, severity: res === 'passed' ? 0 : 3 });
+    }
+    for (const x of group) {
+      if (res === 'passed') x.loyalty = 'passed';
+      else { x.dead = true; x.hex = null; x.loyalty = 'passed'; }
+    }
+  }
+  if (steps.length) notify(s, '이탈리아 해안 방어 유닛 충성도 검사 (2.6b)', steps.map((x) => `${x.place}: ${x.dice[0]} → ${x.result}`), 'roll', steps);
+}
+
+// ---------------- 특수 전투 (9.14) ----------------
+
+function displaceHex(s: GameState, map: MapData, from: HexId, side: Side, max: number): HexId | null {
+  // 가장 가까운 아군 전투 유닛 헥스 (max 이내), 없으면 null
+  let best: HexId | null = null, bd = Infinity;
+  for (const u of s.units) {
+    if (u.side !== side || !onMap(u) || !isCombatUnit(u)) continue;
+    const d = hexDistance(from, u.hex!);
+    if (d > 0 && d <= max && d < bd) { bd = d; best = u.hex!; }
+  }
+  return best;
+}
+
+/**
+ * 9.14c 수송 포인트 노획. 게임 규칙 훅(ctx.rules.transportCapture)이 있으면:
+ *  - 노획할 수 없는 종류(Sicily II 1.6b: 정규 트럭만 노획, 노새·마차·편제 트럭은 '노획분'이 파괴)
+ *  - 반올림 단위(1.6c: 1포인트, 2T 트럭이 있으면 0.5포인트). 적재 SP는 1T 단위로 노획
+ * 어느 수송 유닛이 노획분을 채울지는 잃는 쪽이 고른다 → 자동으로 '노획 불가(파괴)'부터, 그다음 정규 트럭.
+ */
+function captureTransports(s: GameState, ctx: Ctx, group: Unit[], hex: HexId, side: Side, wagon: boolean): void {
+  const en = otherSide(side);
+  const rule = ctx.rules.transportCapture;
+  const r = d6(s.rng);
+  const pct = (wagon ? CAPTURE.wagons : CAPTURE.trucks)[r - 1]!;
+  const pts = (u: Unit) => u.points ?? 1;
+  const total = group.reduce((a, u) => a + pts(u), 0);
+  const unit = rule?.roundUnit?.(group) ?? 1;
+  let need = Math.round((total * pct) / 100 / unit) * unit;
+  const lines: string[] = [`${wagon ? '마차·노새' : '트럭'} ${total}포인트, 주사위 ${r} → ${pct}% = ${need}포인트 (${unit === 1 ? '1포인트' : unit + '포인트'} 단위 반올림${rule ? ', 1.6c' : ''})`];
+  // 적재 SP: 노획 %만큼 1T 단위로 노획 (1.6b, 1.6c)
+  for (const t of group) {
+    for (const d of s.dumps.filter((x) => x.onUnitId === t.id && x.tokens > 0)) {
+      const cap = Math.round((d.tokens * pct) / 100);
+      if (cap) { d.tokens -= cap; s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens: cap }); lines.push(`${t.name} 적재 보급 ${cap}T 노획`); }
+    }
+  }
+  const canCap = (u: Unit) => (rule ? rule.capturable(u) : true);
+  const order = [...group].sort((a, b) => Number(canCap(a)) - Number(canCap(b)) || pts(b) - pts(a));
+  for (const t of order) {
+    if (need <= 1e-9) break;
+    const p = pts(t);
+    if (!canCap(t)) {
+      // 노획할 수 없는 수송 포인트는 '노획분'만큼 파괴 (통째로)
+      need -= p; t.dead = true; t.hex = null;
+      for (const d of s.dumps.filter((x) => x.onUnitId === t.id)) d.tokens = 0;
+      lines.push(`${t.name}: 노획할 수 없는 종류 → 파괴 (${p}포인트${rule ? ', 1.6b' : ''})`);
+      continue;
+    }
+    if (p <= need + 1e-9) {
+      need -= p; t.side = side; t.organic = false; t.formation = undefined;
+      for (const d of s.dumps.filter((x) => x.onUnitId === t.id)) d.side = side;
+      lines.push(`${t.name}: 노획 (${p}포인트)`);
+    } else {
+      // 일부만 노획: 포인트를 나눈다
+      const copy: Unit = structuredClone(t);
+      copy.id = `${t.id}_cap${s.nextId++}`; copy.side = side; copy.points = need; copy.organic = false; copy.formation = undefined;
+      t.points = p - need;
+      s.units.push(copy);
+      lines.push(`${t.name}: ${need}포인트 노획, ${t.points}포인트 남음`);
+      need = 0;
+    }
+  }
+  // 남은 것은 이탈 (트럭 10헥스, 마차 5헥스)
+  for (const t of group) {
+    if (t.dead || t.side !== en || t.hex !== hex) continue;
+    const to = displaceHex(s, ctx.map, hex, en, wagon ? 5 : 10);
+    if (to) { t.hex = to; lines.push(`${t.name}: ${to}로 이탈`); }
+    else { t.dead = true; t.hex = null; for (const d of s.dumps.filter((x) => x.onUnitId === t.id)) d.tokens = 0; lines.push(`${t.name}: 이탈할 곳 없음 → 제거`); }
+  }
+  for (const l of lines) logp(s, `수송 포인트 노획 (9.14c) ${l}`);
+  notify(s, `수송 포인트 노획 (9.14c) — ${hex}`, lines, 'roll', [{ hex, place: `${hex}의 ${wagon ? '마차·노새' : '트럭'} ${total}포인트`, dice: [r], mod: `${pct}% 노획`, result: lines[0]!.split('= ')[1]!.split(' (')[0]!, detail: lines.slice(1).join(' · ') || undefined, severity: pct >= 75 ? 3 : pct >= 50 ? 2 : pct > 0 ? 1 : 0 }]);
+}
+
+/** 공격 가능 유닛이 적 비전투 유닛 헥스에 들어갔을 때 (9.14b–h) */
+export function specializedCombat(s: GameState, ctx: Ctx, hex: HexId, side: Side, viaAdvance: boolean): void {
+  const { map } = ctx;
+  const en = otherSide(side);
+  // 9.14b 보급 저장소
+  for (const d of s.dumps) {
+    if (d.side !== en || d.tokens <= 0 || dumpHex(s, d) !== hex || d.onUnitId) continue;
+    const pct = CAPTURE.dump[d6(s.rng) - 1]!;
+    const cap = Math.round((d.tokens * pct) / 100);
+    logp(s, `보급 저장소 노획 ${pct}% → ${cap}T 노획, 나머지 파괴 (9.14b)`);
+    d.tokens = 0;
+    if (cap) s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens: cap });
+  }
+  // 9.14c 수송 유닛 / 9.14d 확장기지
+  const trans = unitsAt(s, hex).filter((u) => u.side === en && (u.kind === 'transport' || u.kind === 'extender'));
+  for (const t of trans) if (t.kind === 'extender') { t.kind = 'transport'; logp(s, `${t.name}: 확장기지 붕괴 (9.14d)`); }
+  // 9.14c: 트럭과 마차·노새를 따로 굴려 수송 포인트의 %를 노획, 나머지는 이탈
+  for (const wagon of [false, true]) {
+    const group = trans.filter((t) => (t.faces.move.ma <= 10) === wagon && !t.dead && t.hex === hex);
+    if (group.length) captureTransports(s, ctx, group, hex, side, wagon);
+  }
+  // 9.14e 진지
+  const hog = hedgehogAt(s, hex);
+  if (hog && hog.side === en) { hog.side = side; logp(s, `진지 노획 (9.14e)`); }
+  // 9.14f 항공 기지
+  const ab = airbaseAt(s, hex);
+  if (ab && ab.side === en) {
+    ab.side = side;
+    logp(s, `항공 기지 노획 (9.14f)`);
+    for (const a of s.aircraft) {
+      if (a.dead || a.base !== hex || a.side !== en) continue;
+      const roll = roll2d6(s.rng).total + (a.active ? 2 : 0) + (viaAdvance ? 2 : 0);
+      if (roll <= AIRBASE_CAPTURE_LOSS_MAX) { a.stepsLost = (a.stepsLost + 1) as 0 | 1 | 2; }
+      if (a.stepsLost >= 2) { a.dead = true; a.base = null; logp(s, `  ${a.name} 격파`); continue; }
+      const dest = s.airbases.filter((b) => b.side === en && hexDistance(b.hex, hex) <= a.range * 2).sort((x, y) => hexDistance(x.hex, hex) - hexDistance(y.hex, hex))[0];
+      if (dest) { a.base = dest.hex; a.active = false; logp(s, `  ${a.name} → ${dest.hex} 비활성`); }
+      else { a.dead = true; a.base = null; logp(s, `  ${a.name}: 옮길 기지 없음 → 격파`); }
+    }
+  }
+  // 9.14g 함선
+  for (const sh of s.ships) if (sh.hex === hex && sh.side === en && !sh.dead) { sh.dead = true; sh.hex = null; logp(s, `${sh.name} 격파 (9.14g)`); }
+  // 9.14h 항구
+  if (map.hex(hex)?.features.port || map.hex(hex)?.features.ports) {
+    const ps = s.ports[hex] ?? (s.ports[hex] = { owner: null, hits: 0, usedT: 0 });
+    if (ps.owner !== side) { ps.owner = side; logp(s, `${hex} 항구 장악 (9.14h)`); }
+  }
+  // 13.3h 철도 통제
+  s.control[hex] = side;
+  pruneDumps(s);
+}
+
+/** 유닛 하나의 스텝 손실(외부용) */
+export { loseStep };

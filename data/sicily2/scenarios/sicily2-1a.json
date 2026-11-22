@@ -1,0 +1,487 @@
+{
+ "id": "sicily2-1a",
+ "title": "Scenario 1a",
+ "source": "Scen 1a No FoW.vsav",
+ "startTurn": 3,
+ "lastTurn": 16,
+ "turnNames": [
+  "July 10",
+  "July 14",
+  "July 17",
+  "July 21",
+  "July 24",
+  "July 28",
+  "July 31",
+  "Aug 3",
+  "Aug 7",
+  "Aug 10",
+  "Aug 14",
+  "Aug 17",
+  "Aug 21",
+  "Aug 24",
+  "Aug 28",
+  "Aug 31"
+ ],
+ "units": [
+  {
+   "counter": 15,
+   "id": "P15",
+   "loc": {
+    "hex": "31.08"
+   }
+  },
+  {
+   "counter": 14,
+   "id": "P14",
+   "loc": {
+    "hex": "31.08"
+   }
+  },
+  {
+   "counter": 14,
+   "id": "P14_2",
+   "loc": {
+    "hex": "31.08"
+   }
+  },
+  {
+   "counter": 13,
+   "id": "P13",
+   "loc": {
+    "hex": "31.08"
+   }
+  },
+  {
+   "counter": 244,
+   "id": "P244",
+   "loc": {
+    "hex": "6.19"
+   }
+  },
+  {
+   "counter": 243,
+   "id": "P243",
+   "loc": {
+    "hex": "6.19"
+   }
+  },
+  {
+   "counter": 224,
+   "id": "P224",
+   "loc": {
+    "hex": "6.19"
+   }
+  },
+  {
+   "counter": 223,
+   "id": "P223",
+   "loc": {
+    "hex": "27.21"
+   }
+  },
+  {
+   "counter": 16,
+   "id": "P16",
+   "loc": {
+    "hex": "31.08"
+   },
+   "loadedT": 24
+  },
+  {
+   "counter": 245,
+   "id": "P245",
+   "loc": {
+    "hex": "13.21"
+   }
+  },
+  {
+   "counter": 56,
+   "id": "P56",
+   "loc": {
+    "hex": "31.12"
+   }
+  },
+  {
+   "counter": 212,
+   "id": "P212",
+   "loc": {
+    "hex": "23.21"
+   }
+  },
+  {
+   "counter": 231,
+   "id": "P231",
+   "loc": {
+    "hex": "21.12"
+   }
+  },
+  {
+   "counter": 205,
+   "id": "P205",
+   "loc": {
+    "hex": "23.17"
+   }
+  },
+  {
+   "counter": 194,
+   "id": "P194",
+   "loc": {
+    "hex": "20.24"
+   }
+  },
+  {
+   "counter": 44,
+   "id": "P44",
+   "loc": {
+    "hex": "28.10"
+   }
+  },
+  {
+   "counter": 33,
+   "id": "P33",
+   "loc": {
+    "hex": "28.10"
+   }
+  },
+  {
+   "counter": 35,
+   "id": "P35",
+   "loc": {
+    "hex": "28.10"
+   }
+  },
+  {
+   "counter": 204,
+   "id": "P204",
+   "loc": {
+    "hex": "29.18"
+   }
+  },
+  {
+   "counter": 34,
+   "id": "P34",
+   "loc": {
+    "hex": "25.13"
+   }
+  },
+  {
+   "counter": 20,
+   "id": "P20",
+   "loc": {
+    "hex": "24.09"
+   }
+  },
+  {
+   "counter": 20,
+   "id": "P20_2",
+   "loc": {
+    "hex": "24.09"
+   }
+  },
+  {
+   "counter": 230,
+   "id": "P230",
+   "loc": {
+    "hex": "17.12"
+   }
+  },
+  {
+   "counter": 9,
+   "id": "P9",
+   "loc": {
+    "hex": "31.08"
+   }
+  },
+  {
+   "counter": 10,
+   "id": "P10",
+   "loc": {
+    "hex": "31.08"
+   }
+  },
+  {
+   "counter": 7,
+   "id": "P7",
+   "loc": {
+    "hex": "31.08"
+   }
+  },
+  {
+   "counter": 8,
+   "id": "P8",
+   "loc": {
+    "hex": "31.08"
+   }
+  },
+  {
+   "counter": 255,
+   "id": "P255",
+   "loc": {
+    "hex": "26.22"
+   }
+  },
+  {
+   "counter": 18,
+   "id": "P18",
+   "loc": {
+    "hex": "26.09"
+   }
+  },
+  {
+   "counter": 18,
+   "id": "P18_2",
+   "loc": {
+    "hex": "26.09"
+   }
+  },
+  {
+   "counter": 24,
+   "id": "P24",
+   "loc": {
+    "hex": "28.10"
+   }
+  },
+  {
+   "counter": 37,
+   "id": "P37",
+   "loc": {
+    "hex": "28.10"
+   }
+  },
+  {
+   "counter": 11,
+   "id": "P11",
+   "loc": {
+    "hex": "31.08"
+   }
+  },
+  {
+   "counter": 12,
+   "id": "P12",
+   "loc": {
+    "hex": "31.08"
+   }
+  },
+  {
+   "counter": 250,
+   "id": "P250",
+   "loc": {
+    "hex": "20.24"
+   }
+  },
+  {
+   "counter": 254,
+   "id": "P254",
+   "loc": {
+    "hex": "20.24"
+   }
+  },
+  {
+   "counter": 228,
+   "id": "P228",
+   "loc": {
+    "hex": "5.15"
+   }
+  },
+  {
+   "counter": 229,
+   "id": "P229",
+   "loc": {
+    "hex": "5.15"
+   }
+  },
+  {
+   "counter": 4,
+   "id": "P4",
+   "loc": {
+    "hex": "28.10"
+   },
+   "loadedT": 4
+  },
+  {
+   "counter": 3,
+   "id": "P3",
+   "loc": {
+    "hex": "28.10"
+   }
+  },
+  {
+   "counter": 3,
+   "id": "P3_2",
+   "loc": {
+    "hex": "28.10"
+   }
+  }
+ ],
+ "aircraft": [],
+ "ships": [
+  {
+   "counter": 126,
+   "id": "P126",
+   "loc": {
+    "hex": "22.07"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 126,
+   "id": "P126_2",
+   "loc": {
+    "hex": "22.07"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 126,
+   "id": "P126_3",
+   "loc": {
+    "hex": "22.07"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 126,
+   "id": "P126_4",
+   "loc": {
+    "hex": "22.07"
+   },
+   "damaged": false
+  }
+ ],
+ "dumps": [
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "6.19"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "31.12"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "31.12"
+   },
+   "tokens": 20
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "23.17"
+   },
+   "tokens": 2
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "20.24"
+   },
+   "tokens": 12
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "17.12"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "26.22"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "28.10"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "28.10"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "28.10"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "5.15"
+   },
+   "tokens": 4
+  }
+ ],
+ "airbases": [
+  {
+   "hex": "12.14",
+   "side": "axis",
+   "level": 1
+  },
+  {
+   "hex": "7.19",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "17.12",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "21.24",
+   "side": "axis",
+   "level": 2
+  }
+ ],
+ "ports": {},
+ "victoryHexes": [
+  "5.15",
+  "20.24",
+  "31.25",
+  "6.19"
+ ],
+ "trainbusting": [],
+ "pools": {
+  "reserveMarkers": {
+   "allied": 3,
+   "axis": 1
+  },
+  "breakdowns": []
+ },
+ "markers": {
+  "Axis Sea Cap": [
+   {
+    "zone": "Avail Shipping 0 SP",
+    "value": 0,
+    "unit": "SP"
+   }
+  ],
+  "Allied Sea Cap": [
+   {
+    "zone": "Avail Shipping 0 SP",
+    "value": 0,
+    "unit": "SP"
+   }
+  ],
+  "turnFlipped": false
+ },
+ "unknown": [],
+ "notes": [],
+ "setupGroups": {}
+}

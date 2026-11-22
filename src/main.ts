@@ -1,0 +1,1062 @@
+import { loadMapData, type MapData } from './engine/mapdata';
+import type { HexId } from './engine/hexgrid';
+import { hexDistance } from './engine/hexgrid';
+import { enemyZoc } from './engine/movement';
+import { currentStep, actingSide, phasingSide } from './engine/sequence';
+import {
+  Actions, advanceStep, beginGame, canMove, changeMode, describeStep, endMove, eliminateUnit, moveContext, moveUnits,
+  reachFor, releaseReserve, RuleError, makeCtx, type GameState,
+} from './engine/state';
+import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
+import { previewAttack, retreatOptions } from './engine/combat';
+import { barrageCost } from './engine/barrage';
+import { isOffMap, type MissionType } from './engine/air';
+import type { Ctx } from './engine/supply';
+import { accessibleDumps, totalTokens } from './engine/supply';
+import {
+  airFace, effectiveMA, face, fmtTokens, isCombatUnit, modeName, onMap, otherSide, stepsLeft,
+  type Aircraft, type Side, type Unit,
+} from './engine/units';
+import { demoFromCounters } from './scenarios/sicily2-demo';
+import { loadCounters } from './scenarios/counters';
+import { SICILY2_RULES } from './rules/sicily2';
+import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView';
+import { buildScenario, loadScenario, loadScenarioIndex, type ScenarioIndexEntry } from './scenarios/vassal';
+import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX } from './engine/state';
+import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
+import type { Notice } from './engine/game';
+import { supplyCoverage, inTraceSupply, type SupplyCoverage } from './engine/supply';
+import { BOX_OWNER } from './rules/sicily2';
+import { ferryRoutesFor, ferryStatus } from './engine/logistics';
+import type { CounterFile } from './scenarios/counters';
+
+const DATA = 'data/sicily2/';
+const COUNTERS = 'assets/counters/sicily2/';
+const thumb = (name: string | null | undefined, cls = 'thumb') => (name ? `<img class="${cls}" src="${COUNTERS}${esc(name)}" alt="">` : '');
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const SIDE_KO = { allied: '연합', axis: '추축' } as const;
+const MODE_KO: Record<string, string> = { combat: '전투 모드', move: '이동 모드', reserve: '예비 모드', strat: '전략 이동 모드', dg: '혼란 모드(DG)', exploit: '돌파 모드' };
+const MOB_KO: Record<string, string> = { leg: '도보', truck: '차량화', track: '궤도' };
+const CLASS_KO: Record<string, string> = { armor: '기갑', mech: '기계화', other: '기타 유형' };
+const INTERNAL_KO: Record<string, string> = { low: '탄약 부족', exhausted: '탄약 고갈' };
+/** 지금 놓인 면의 카운터 이미지: 전투 모드 방향이면 앞면, 이동 모드 방향이면 뒷면 (5.2) */
+const faceImage = (u: Unit) => (u.orientation === 'move' && u.faces.combat && u.images?.[1] ? u.images[1] : u.images?.[0]);
+
+let map: MapData;
+let ctx: Ctx;
+let view: MapView;
+let game: GameState;
+const history: GameState[] = [];
+let selHex: HexId | null = null;
+const sel = new Set<string>();      // 지상 유닛
+const selAir = new Set<string>();   // 항공기
+const selShip = new Set<string>();  // 함선
+let showZoc = false;
+let showSupply = false;
+/** 확인 대기 중인 알림 (화면 위 가운데 창, 하나씩) */
+const noticeQ: Notice[] = [];
+
+/** 상태에 쌓인 알림을 꺼내 대기열로. 엔진 알림이 없는데 이번 행동에 굴림이 있었으면 그 줄들을 알림으로 */
+function takeNotices(next: GameState, prevLogLen: number | null): void {
+  const own = next.notices ?? [];
+  next.notices = [];
+  noticeQ.push(...own);
+  if (own.length || prevLogLen === null || next.pending) return;
+  const fresh = next.log.slice(prevLogLen).filter((l) => /굴림|주사위|ALT|성공|실패|격추|명중|대공|손실|전멸|공수/.test(l));
+  if (fresh.length) noticeQ.push({ title: '결과', lines: fresh.length > 14 ? [...fresh.slice(0, 14), `… 외 ${fresh.length - 14}건 (기록 참고)`] : fresh, tone: 'roll' });
+}
+
+/** 지금 보고 있는 알림의 단계 (steps가 있으면 0..n-1, n = 요약) */
+let noticeStep = 0;
+/** 주사위 굴리기 애니메이션을 이미 한 단계 (다시 그릴 때 또 굴리지 않게) */
+let rolledKey = '';
+/** 단계 보기를 시작하기 전 화면 (끝나면 돌아감) */
+let savedCam: { scale: number; ox: number; oy: number } | null = null;
+const SEV_COLOR = ['rgba(95,224,140,1)', 'rgba(255,222,59,1)', 'rgba(255,150,60,1)', 'rgba(240,80,70,1)'];
+const PIPS: Record<number, number[]> = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+const dieHTML = (n: number, cls = '') => `<span class="die ${cls}" data-v="${n}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `<i class="${PIPS[n]?.includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
+
+function renderNotice(): void {
+  const el = $('notice');
+  if (game.notices?.length) takeNotices(game, null);
+  const n = noticeQ[0];
+  if (!n) { el.style.display = 'none'; view.setFocus(null); if (savedCam) { view.flyCamera(savedCam); savedCam = null; } return; }
+  el.className = n.tone ?? 'info';
+  el.style.display = 'block';
+  const cnt = noticeQ.length > 1 ? `<span class="cnt">알림 ${noticeQ.length}개 남음</span>` : '';
+  const icon = n.tone === 'roll' ? '🎲' : n.tone === 'warn' ? '⚠' : 'ℹ';
+  const steps = n.steps ?? [];
+  // 단계별 보기: 그 헥스로 이동하며 주사위 → 결과
+  if (steps.length && noticeStep < steps.length) {
+    const st = steps[noticeStep]!;
+    const sev = Math.max(0, Math.min(3, st.severity ?? 0));
+    const key = `${noticeQ.length}:${n.title}:${noticeStep}`;
+    const fresh = rolledKey !== key;
+    el.innerHTML = `<div class="nt">${icon} ${esc(n.title)}<span class="cnt">${noticeStep + 1} / ${steps.length}</span></div>`
+      + `<div class="sp">${esc(st.place)}</div>`
+      + `<div class="sdice">${st.dice.map((d) => dieHTML(d, fresh ? 'rolling' : '')).join('')}${st.dice.length > 1 ? `<span class="sum ${fresh ? 'hide' : ''}">= ${st.dice.reduce((a, b) => a + b, 0)}</span>` : ''}</div>`
+      + `<div class="sreveal ${fresh ? 'hide' : ''}">${st.mod ? `<div class="smod">${esc(st.mod)}</div>` : ''}<div class="sres sev${sev}">${esc(st.result)}</div>${st.detail ? `<div class="sdet">${esc(st.detail)}</div>` : ''}</div>`
+      + `<div class="dots">${steps.map((s2, i) => `<i class="${i < noticeStep ? `done sev${Math.min(3, s2.severity ?? 0)}` : i === noticeStep ? 'cur' : ''}"></i>`).join('')}</div>`
+      + `<div class="nf"><button data-notice="skip" title="Esc">결과 한꺼번에 보기</button><button class="primary" data-notice="next">${noticeStep + 1 < steps.length ? '다음 ▶' : '요약 보기'} (Enter)</button></div>${cnt}`;
+    if (fresh && noticeStep === 0 && steps.some((x) => x.hex)) savedCam = view.getCamera();
+    if (st.hex) { if (fresh) view.flyTo(st.hex); view.setFocus({ hex: st.hex, color: SEV_COLOR[sev]! }); } else view.setFocus(null);
+    if (fresh) {
+      rolledKey = key;
+      const dice = [...el.querySelectorAll<HTMLElement>('.die.rolling')];
+      const t0 = performance.now();
+      const spin = () => {
+        if (rolledKey !== key) return;
+        if (!dice.length) { el.querySelectorAll('.hide').forEach((x) => x.classList.remove('hide')); return; }
+        if (!el.contains(dice[0]!)) return;
+        if (performance.now() - t0 < 650) {
+          for (const d of dice) { const v = 1 + Math.floor(Math.random() * 6); d.innerHTML = dieHTML(v).replace(/^<span[^>]*>|<\/span>$/g, ''); }
+          setTimeout(spin, 70); return;
+        }
+        dice.forEach((d, i) => { d.outerHTML = dieHTML(st.dice[i]!, 'landed'); });
+        el.querySelectorAll('.hide').forEach((x) => x.classList.remove('hide'));
+      };
+      spin();
+    }
+    return;
+  }
+  view.setFocus(null);
+  if (savedCam) { view.flyCamera(savedCam); savedCam = null; } // 단계 보기 전 화면으로
+  // 요약 (단계가 있었으면 표로)
+  const body = steps.length
+    ? `<table class="ntab">${steps.map((s2) => `<tr><td>${esc(s2.place)}</td><td class="dd">${s2.dice.map((d) => dieHTML(d, 'mini')).join('')}</td><td><span class="chip sev${Math.min(3, s2.severity ?? 0)}">${esc(s2.result)}</span></td></tr>`).join('')}</table>`
+      + n.lines.filter((l) => !steps.some((s2) => l.includes(s2.place.split(' ')[0]!))).slice(0, 3).map((l) => `<div class="nl muted">${esc(l)}</div>`).join('')
+    : n.lines.map((l) => `<div class="nl">${esc(l)}</div>`).join('');
+  el.innerHTML = `<div class="nt">${icon} ${esc(n.title)}${steps.length ? '<span class="cnt">요약</span>' : ''}</div>${body}`
+    + `<div class="nf">${noticeQ.length > 1 ? '<button data-notice="all" title="Esc">모두 확인</button>' : ''}<button class="primary" data-notice="one">확인 (Enter)</button></div>${cnt}`;
+}
+
+/** Enter: 다음 단계 → 요약 → 다음 알림. skip: 요약으로. all: 모두 닫기 */
+function dismissNotice(how: 'one' | 'next' | 'skip' | 'all' = 'next'): void {
+  const n = noticeQ[0];
+  if (!n) return;
+  const steps = n.steps?.length ?? 0;
+  if (how === 'all') { noticeQ.length = 0; noticeStep = 0; }
+  else if (how === 'skip') noticeStep = steps;
+  else if (how === 'next' && noticeStep < steps) noticeStep++;
+  else { noticeQ.shift(); noticeStep = 0; }
+  renderNotice();
+}
+/** 고른 오프맵 박스·기지 ('box:Tunisia', 'off:Malta') */
+let selBox: string | null = null;
+let pick: { label: string; targets: Set<HexId>; onPick: (h: HexId) => void } | null = null;
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error(`${src} 읽기 실패`)); i.src = src; });
+}
+
+function commit(next: GameState): void {
+  $('flash').classList.remove('show');
+  history.push(game);
+  if (history.length > 300) history.shift();
+  takeNotices(next, game.log.length);
+  game = next;
+  for (const id of [...sel]) { const u = game.units.find((x) => x.id === id); if (!u || u.dead || !u.hex) sel.delete(id); }
+  for (const id of [...selAir]) { const a = game.aircraft.find((x) => x.id === id); if (!a || a.dead) selAir.delete(id); }
+  render();
+}
+
+function tryDo(f: () => GameState): boolean {
+  try { commit(f()); return true; } catch (e) {
+    if (e instanceof RuleError) { flash(e.message); render(); return false; }
+    throw e;
+  }
+}
+
+function flash(msg: string): void {
+  const el = $('flash'); el.textContent = msg; el.classList.add('show');
+  clearTimeout((flash as any).t); (flash as any).t = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+const unitsAt = (hex: HexId) => game.units.filter((u) => u.hex === hex && onMap(u));
+const U = (id: string) => game.units.find((u) => u.id === id)!;
+const selUnits = () => [...sel].map(U).filter(Boolean);
+const step = () => currentStep(game.pos);
+const acting = () => actingSide(game.pos);
+
+function startPick(label: string, targets: Iterable<HexId>, onPick: (h: HexId) => void): void {
+  pick = { label, targets: new Set(targets), onPick };
+  render();
+}
+
+// ---------------- 클릭 ----------------
+
+function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, right: false }): void {
+  if (pick) {
+    const p = pick; pick = null;
+    if (p.targets.has(hex)) p.onPick(hex); else { flash('취소'); render(); }
+    return;
+  }
+  const st = step();
+  // 시작 배치: 고른 항공기를 이 헥스의 기지에
+  const setupAir = [...selAir].filter((id) => game.aircraft.find((a) => a.id === id)?.setup);
+  if (setupAir.length) {
+    if (tryDo(() => assignSetupBase(ctx, game, setupAir, hex))) selAir.clear();
+    render(); return;
+  }
+  // 오프맵 박스에 있는 유닛·함선 → 지도 (규칙에 맞는 경우만: 섬 도착 2.1b, 이탈리아 끝 1.2d, NRP 1.5b)
+  const boxU = selUnits().filter((u) => u.hex?.startsWith('box:'));
+  const boxS = [...selShip].filter((id) => game.ships.find((x) => x.id === id)?.hex?.startsWith('box:'));
+  if (boxU.length || boxS.length) {
+    if (tryDo(() => boxToMap(ctx, game, boxU.map((u) => u.id), boxS, hex))) { sel.clear(); selShip.clear(); selBox = null; selHex = hex; }
+    render(); return;
+  }
+  const units = selUnits();
+  // 이동·오버런 (선택한 유닛 묶음 그대로: 한 유닛, 일부, 스택 전체 — 6.1f)
+  if (st.groundMove && units.length && units[0]!.hex !== hex) {
+    const reach = reachFor(ctx, game, [...sel]);
+    if (reach.has(hex)) {
+      const from = units[0]!.hex;
+      if (tryDo(() => moveUnits(ctx, game, [...sel], hex))) { selHex = hex; if (view.state.expandedHex === from) view.state.expandedHex = null; }
+      render(); return;
+    }
+    if (combatUnitsAt(game, hex, otherSide(units[0]!.side)).length && hexDistance(units[0]!.hex!, hex) === 1) {
+      if (confirm(`${hex}에 오버런 (3 MP, 8.0)?`)) { tryDo(() => Actions.overrun(ctx, game, [...sel], hex)); selHex = hex; render(); return; }
+    }
+    if (m.right) { flash('선택한 유닛이 갈 수 없는 헥스'); return; }
+  }
+  // 함선 이동
+  const ship = selShip.size === 1 ? game.ships.find((x) => x.id === [...selShip][0]) : undefined;
+  if (st.groundMove && ship && ship.hex !== hex && ship.side === acting() && (!map.isLand(hex) || (ship.kind === 'landingCraft' && map.hex(hex)?.coastal))) {
+    if (tryDo(() => Actions.moveShip(ctx, game, ship.id, hex))) { selHex = hex; render(); return; }
+  }
+  const keepSelection = st.id.includes('combat') || st.id.includes('barrage') || st.id === 'reinforcement';
+  selHex = hex; selBox = null;
+  if (view.state.expandedHex && view.state.expandedHex !== hex) view.state.expandedHex = null;
+  if (!keepSelection && !m.ctrl) { sel.clear(); selShip.clear(); }
+  render();
+}
+
+/** 지도에서 카운터 클릭: 그냥 = 그 유닛만, Ctrl = 추가/빼기, Shift = 그 헥스 아군 전체 */
+function onCounterClick(id: string, m: ClickMods): void {
+  const u = U(id);
+  if (!u?.hex) return;
+  const side = acting();
+  // 적 카운터나 대상 고르기 중이면 헥스 클릭으로 처리 (공격·오버런 대상 등)
+  if (pick || (side && u.side !== side)) { onHexClick(u.hex, m); return; }
+  const inBoxNow = u.hex.startsWith('box:');
+  const stack = (inBoxNow ? game.units.filter((x) => x.hex === u.hex && !x.dead && x.arrivesTurn === undefined) : unitsAt(u.hex)).filter((x) => x.side === u.side);
+  if (m.shift) {
+    if (!m.ctrl) sel.clear();
+    for (const x of stack) sel.add(x.id);
+  } else if (m.ctrl) {
+    if (sel.has(id)) sel.delete(id); else sel.add(id);
+  } else {
+    sel.clear(); sel.add(id);
+  }
+  selShip.clear(); selAir.clear();
+  if (inBoxNow) { selBox = u.hex; selHex = null; } else { selHex = u.hex; selBox = null; }
+  render();
+}
+
+/** 지도·박스·트레이의 항공기 클릭: 그냥 = 그것만, Ctrl = 추가/빼기, Shift = 같은 곳 전체 */
+function onAirClick(id: string, m: ClickMods): void {
+  const a = game.aircraft.find((x) => x.id === id); if (!a) return;
+  if (m.shift) { if (!m.ctrl) selAir.clear(); for (const x of game.aircraft) if (!x.dead && x.side === a.side && (a.setup ? x.setup === a.setup : x.base === a.base)) selAir.add(x.id); }
+  else if (m.ctrl) { if (selAir.has(id)) selAir.delete(id); else selAir.add(id); }
+  else { selAir.clear(); selAir.add(id); }
+  if (!m.ctrl) { sel.clear(); selShip.clear(); }
+  if (a.base?.startsWith('off:')) { selBox = a.base; selHex = null; } else if (a.base) { selHex = a.base; selBox = null; }
+  render();
+}
+
+function onShipClick(id: string, m: ClickMods): void {
+  const sh = game.ships.find((x) => x.id === id); if (!sh?.hex) return;
+  // 적 함선 = 그 헥스 대상 (대함 공격 등)
+  if (acting() && sh.side !== acting() && !sh.hex.startsWith('box:')) { onHexClick(sh.hex, m); return; }
+  if (m.ctrl) { if (selShip.has(id)) selShip.delete(id); else selShip.add(id); }
+  else { selShip.clear(); selShip.add(id); sel.clear(); selAir.clear(); }
+  if (sh.hex.startsWith('box:')) { selBox = sh.hex; selHex = null; } else { selHex = sh.hex; selBox = null; }
+  render();
+}
+
+/** 박스·트레이·오프맵 비행장의 빈 곳 클릭 */
+function onPlaceClick(place: string, m: ClickMods): void {
+  if (pick) { pick = null; flash('취소'); render(); return; }
+  const setupAir = [...selAir].filter((id) => game.aircraft.find((a) => a.id === id)?.setup);
+  if (setupAir.length && place.startsWith('off:')) {
+    if (tryDo(() => assignSetupBase(ctx, game, setupAir, place))) selAir.clear();
+    render(); return;
+  }
+  // 지도 → 박스 (이탈리아 끝 1.2d, Floating Forces 1.5b)
+  const onMapSel = selUnits().filter((u) => onMap(u));
+  const shipsSel = [...selShip].filter((id) => !game.ships.find((x) => x.id === id)?.hex?.startsWith('box:'));
+  if ((onMapSel.length || shipsSel.length) && (place === 'box:The Toe' || place === 'box:Floating Forces')) {
+    if (tryDo(() => mapToBox(ctx, game, onMapSel.map((u) => u.id), shipsSel, place))) { sel.clear(); selShip.clear(); selBox = place; selHex = null; }
+    render(); return;
+  }
+  selBox = place; selHex = null;
+  if (!m.ctrl) { sel.clear(); selShip.clear(); selAir.clear(); }
+  render();
+}
+
+function onStackDblClick(hex: HexId): void {
+  if (!map.hex(hex)) return; // 박스·트레이에서는 펼치지 않음
+  const n = unitsAt(hex).length;
+  view.state.expandedHex = view.state.expandedHex === hex || n < 2 ? null : hex;
+  selHex = hex;
+  render();
+}
+
+/** 지도 트랙 칸을 클릭했을 때 조정할 진영: 지금 행동하는 진영, 없으면 페이즈측, 없으면 선공 */
+function trackSide(): Side { return acting() ?? phasingSide(game.pos) ?? game.pos.firstPlayer; }
+
+/** 지도 보조표 위 툴팁: 항구 용량, 그 턴의 도착 예정, 오프맵 기지 정비 */
+function boxTip(b: BoxHit): string {
+  if (b.kind === 'port') {
+    const cur = game.ports[b.hex]?.hits ?? 0;
+    const cap = ctx.rules.portCapacityT(map, b.hex, b.hits);
+    return `${b.name} (${b.hex}) 피해 ${b.hits} → 용량 ${fmtTokens(cap)}` + (cur === b.hits ? ' · 현재' : ' · 클릭하거나 카운터를 끌어 옮기면 수동 조정');
+  }
+  if (b.kind === 'turn') {
+    const parts: string[] = [];
+    for (const side of ['allied', 'axis'] as Side[]) {
+      const u = game.units.filter((x) => x.side === side && x.arrivesTurn === b.turn).length;
+      const a = game.aircraft.filter((x) => x.side === side && x.arrivesTurn === b.turn).length;
+      const sh = game.ships.filter((x) => x.side === side && x.arrivesTurn === b.turn).length;
+      const sp = game.supplyArrivals.filter((x) => x.side === side && x.turn === b.turn).reduce((t, x) => t + x.tokens, 0);
+      const list = [u && `유닛 ${u}`, a && `항공 ${a}`, sh && `함선 ${sh}`, sp && `보급 ${fmtTokens(sp)}`].filter(Boolean);
+      if (list.length) parts.push(`${SIDE_KO[side]}: ${list.join(', ')}`);
+    }
+    return `${b.turn}턴${b.turn === game.pos.turn ? ' (현재)' : ''} · ${parts.length ? parts.join(' / ') : '도착 예정 없음'}`;
+  }
+  if (b.kind === 'gs') {
+    const cur = (['allied', 'axis'] as Side[]).map((sd) => `${SIDE_KO[sd]} ${game.gsAvail?.[sd] ?? '제한 없음'}`).join(' · ');
+    return `지상 지원 폭격 남은 횟수 (1.9a) · ${cur} · 적 전투 유닛을 노리는 항공 폭격·힙 샷 1회마다 1칸 내려감 · 항공 저지·함선·항구·항공 기지 폭격은 제한 없음 · 칸 클릭 = ${SIDE_KO[trackSide()]} 횟수 설정`;
+  }
+  if (b.kind === 'ship') {
+    const cur = (['allied', 'axis'] as Side[]).map((sd) => `${SIDE_KO[sd]} ${fmtTokens(Math.max(0, ctx.rules.seaCap(game, sd) * 4 - game.seaCapUsed[sd] * 4))} / ${ctx.rules.seaCap(game, sd)} SP`).join(' · ');
+    return `남은 해상 수송량 (연합 3.2a 8 SP, 추축 2.2a 4 SP, 자기 이동 페이즈마다 다시 채움) · ${cur} · 칸 클릭 = ${SIDE_KO[trackSide()]} 수동 조정`;
+  }
+  const lim = ctx.rules.offMapRefitLimit?.[b.base];
+  const planes = game.aircraft.filter((a) => !a.dead && a.base === `off:${b.base}` && a.arrivesTurn === undefined);
+  return `${b.base} 오프맵 기지 · 활성 ${planes.filter((a) => a.active).length} / 비활성 ${planes.filter((a) => !a.active).length}` +
+    (lim !== undefined ? ` · 정비 한도 페이즈당 ${lim}기 (이번 ${game.offMapRefitUsed?.[b.base] ?? 0}기)` : '') + ' · 스택·활성 한도 없음 (1.4b)';
+}
+
+// ---------------- 카운터 오른쪽 클릭 메뉴 ----------------
+
+interface MenuItem { label: string; act?: string; current?: boolean; disabled?: string }
+
+/** 이 유닛이 지금 바꿀 수 있는 모드 (5.3, 5.4, 5.7c, 5.8a, 13.2d) */
+function modeMenu(u: Unit): { items: MenuItem[]; note?: string } {
+  const st = step();
+  const items: MenuItem[] = [];
+  if (u.side !== acting()) return { items, note: '지금 행동하는 진영의 유닛이 아님' };
+  const curMode = u.mode;
+  if (st.groundMove === 'reaction' || st.groundMove === 'exploitation' || st.id === 're.barrage' || st.id === 'ex.barrage') {
+    if (curMode === 'reserve') items.push({ label: '예비 모드 해제 (5.7b)', act: `release:${u.id}` });
+    return { items, note: items.length ? undefined : '반응·돌파 페이즈에는 예비 모드 해제만 가능 (5.4)' };
+  }
+  if (st.groundMove !== 'movement') return { items, note: '모드 변경은 이동 페이즈의 이동 단계에서만 (5.4)' };
+  if (u.moved || u.mpSpent > 0) return { items, note: '움직이기 시작한 뒤에는 모드를 바꿀 수 없음 (5.4)' };
+  if (curMode === 'exploit') return { items, note: '돌파 모드는 정리 페이즈에 제거될 때까지 유지 (5.4)' };
+  const isTransport = u.kind === 'transport' || u.kind === 'extender';
+  if (isTransport && !u.organic) return { items, note: '수송 유닛은 항상 이동 모드 (13.2d)' };
+  const hasCombat = !!u.faces.combat && !isTransport;
+  if (curMode === 'dg') {
+    if (hasCombat) items.push({ label: '전투 모드면으로 뒤집기', act: `mode:${u.id}:combat:`, current: u.orientation === 'combat' });
+    items.push({ label: '이동 모드면으로 뒤집기', act: `mode:${u.id}:move:`, current: u.orientation === 'move' });
+    return { items, note: '혼란 모드: 면 방향만 바꿀 수 있음 (5.4). 정리 페이즈에 해제' };
+  }
+  const inZoc = enemyZoc(game, map, u.side).has(u.hex!);
+  const noMarker = game.reserveMarkers?.[u.side] === 0 && !game.units.some((x) => x.side === u.side && x.hex === u.hex && x.mode === 'reserve');
+  const zocWhy = (r: string) => (inZoc ? `적 ZOC 안 (${r})` : r === '5.7c' && noMarker ? '남은 예비 마커 없음 (5.7)' : undefined);
+  if (hasCombat) items.push({ label: '전투 모드', act: `mode:${u.id}:combat:`, current: curMode === null && u.orientation === 'combat' });
+  if (!isTransport) items.push({ label: '이동 모드', act: `mode:${u.id}:move:`, current: curMode === null && u.orientation === 'move' });
+  if (hasCombat) items.push({ label: '예비 모드 (전투 모드면)', act: `mode:${u.id}:combat:reserve`, current: curMode === 'reserve' && u.orientation === 'combat', disabled: zocWhy('5.7c') });
+  items.push({ label: isTransport ? '예비 모드 (전용 트럭)' : '예비 모드 (이동 모드면)', act: `mode:${u.id}:move:reserve`, current: curMode === 'reserve' && u.orientation === 'move', disabled: zocWhy('5.7c') });
+  if (!isTransport) items.push({ label: '전략 이동 모드', act: `mode:${u.id}:move:strat`, current: curMode === 'strat', disabled: ctx.rules.noStratMode?.includes(u.side) ? '이 진영은 사용 불가 (2.5)' : zocWhy('5.8a') });
+  if (isTransport && curMode === 'reserve') items.unshift({ label: '예비 모드 해제 → 이동 모드', act: `mode:${u.id}:move:` });
+  return { items };
+}
+
+function closeMenu(): void {
+  const el = document.getElementById('ctxmenu');
+  if (el) el.style.display = 'none';
+}
+
+function onCounterMenu(id: string, clientX: number, clientY: number): void {
+  const u = U(id);
+  if (!u?.hex) return;
+  const side = acting();
+  // 적 카운터 = 그 헥스 대상 행동, 선택 유닛이 갈 수 있는 아군 헥스 = 이동 (오른쪽 클릭 이동은 그대로)
+  if (side && u.side !== side) { onHexClick(u.hex, { ctrl: false, shift: false, right: true }); return; }
+  const units = selUnits();
+  if (step().groundMove && units.length && units[0]!.hex !== u.hex && reachFor(ctx, game, [...sel]).has(u.hex)) {
+    onHexClick(u.hex, { ctrl: false, shift: false, right: true }); return;
+  }
+  if (!sel.has(id)) { sel.clear(); sel.add(id); selHex = u.hex; render(); }
+  const { items, note } = modeMenu(u);
+  const extra: MenuItem[] = [];
+  if (game.activeIds.includes(u.id)) extra.push({ label: '이 유닛 이동 끝', act: 'endmove' });
+  if (step().id === 'mv.breakout' && u.side === acting()) extra.push({ label: '탈출 시도 (12.8e)', act: `breakout:${u.id}` });
+  if (unitsAt(u.hex).length > 1) extra.push({ label: view.state.expandedHex === u.hex ? '스택 접기' : '스택 펼치기', act: `expand:${u.hex}` });
+  const row = (it: MenuItem) => it.act && !it.disabled && !it.current
+    ? `<button data-act="${esc(it.act)}">${esc(it.label)}</button>`
+    : `<div class="mi ${it.current ? 'cur' : 'dis'}">${it.current ? '✓ ' : ''}${esc(it.label)}${it.disabled ? ` <span>— ${esc(it.disabled)}</span>` : ''}</div>`;
+  const el = document.getElementById('ctxmenu')!;
+  const faceTxt = u.faces.combat && u.kind !== 'transport' ? ` · ${u.orientation === 'combat' ? '전투 모드면' : '이동 모드면'}` : '';
+  el.innerHTML = `<div class="mh">${thumb(faceImage(u), 'mthumb')}<div><b>${esc(u.name)}</b><div class="muted">${MODE_KO[modeName(u)] ?? modeName(u)}${faceTxt}</div></div></div>`
+    + (items.length ? `<div class="sec">모드 변경</div>${items.map(row).join('')}` : '')
+    + (note ? `<div class="note">${esc(note)}</div>` : '')
+    + (extra.length ? `<div class="sep"></div>${extra.map(row).join('')}` : '');
+  el.style.display = 'block';
+  const r = el.getBoundingClientRect();
+  el.style.left = Math.max(4, Math.min(clientX, innerWidth - r.width - 8)) + 'px';
+  el.style.top = Math.max(4, Math.min(clientY, innerHeight - r.height - 8)) + 'px';
+}
+
+// ---------------- 렌더 ----------------
+
+function renderTop(): void {
+  const st = step();
+  const side = acting();
+  $('step').innerHTML = `${esc(describeStep(game))} <span class="rule">[${st.rule}]</span>` +
+    (side ? ` <span class="side ${side}">행동: ${SIDE_KO[side]}</span>` : '') +
+    ` <span class="rule">날씨 ${esc(game.weather)}</span>` +
+    (st.implemented ? '' : ' <span class="todo">이 단계는 처리할 것이 없거나 아래 패널에서 진행</span>') +
+    (game.over ? ' <span class="todo">게임 종료</span>' : '');
+  ($('undo') as HTMLButtonElement).disabled = history.length === 0;
+}
+
+function btn(label: string, data: string, title = ''): string {
+  return `<button data-act="${esc(data)}" title="${esc(title)}">${esc(label)}</button>`;
+}
+
+/** 단계별 행동 패널 */
+function renderActions(): void {
+  const st = step();
+  const side = acting();
+  const ph = phasingSide(game.pos);
+  const parts: string[] = [];
+  if (pick) parts.push(`<div class="pick">▶ ${esc(pick.label)} — 초록 헥스를 클릭 (다른 곳 클릭 = 취소)</div>`);
+  const pend = setupPending(game);
+  if (pend.length) {
+    const groups = new Map<string, number>();
+    for (const a of pend) groups.set(a.setup!, (groups.get(a.setup!) ?? 0) + 1);
+    parts.push(`<div class="pick">▶ 시작 배치 (규칙서 6.0): 지도 아래 칸의 항공기를 고르고 초록 기지(헥스) 또는 초록 테두리 오프맵 기지를 클릭. Shift+클릭 = 그 묶음 전체</div>`
+      + [...groups].map(([k, n]) => `<div>· ${esc(game.setupGroups?.[k]?.label ?? k)}: ${n}기</div>`).join('')
+      + `<div class="btns">${btn('남은 항공기 자동 배치', 'autosetup', '각 묶음의 첫 허용 기지(오프맵 우선)')}</div>`);
+  }
+  if (game.airActivation && !game.airActivation.done) {
+    const left = airActivationLeft(game);
+    parts.push(`<div class="pick">▶ 활성 추축 항공 유닛 고르기 (시나리오 특별 규칙): 지도·오프맵 기지에서 추축 항공기를 고른 뒤 버튼. 흐린 카운터 = 비활성</div>`
+      + Object.entries(left).map(([n, v]) => `<div>· ${natKo(n)}: 굴림 ${game.airActivation!.rolls[n]} → 활성 <b class="${v.active === v.allowed ? 'ok' : 'bad'}">${v.active} / ${v.allowed}</b></div>`).join('')
+      + `<div class="btns">${btn('선택한 항공기 활성으로', 'act:on')}${btn('비활성으로', 'act:off')}${btn('자동 선택', 'act:auto')}${btn('확정', 'act:ok')}</div>`);
+  }
+  const island = game.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined && u.side === acting());
+  if (island.length && step().id === 'reinforcement') parts.push(`<div class="pick">▶ 섬 도착 증원 ${island.length}개: 지도 아래 칸에서 고르고 초록 항구를 클릭 (2.1b)</div>`);
+  if (st.id === 'firstPlayer') parts.push(`<div>제1플레이어 결정 굴림: 추축 ${game.firstPlayerRolls?.axis ?? '-'}, 연합 ${game.firstPlayerRolls?.allied ?? '-'}</div><div class="btns">${btn('추축 먼저', 'first:axis')}${btn('연합 먼저', 'first:allied')}</div>`);
+  if (st.id === 'refit' && side) {
+    const bases = new Map<string, Aircraft[]>();
+    for (const a of game.aircraft) if (a.side === side && !a.dead && !a.active && a.base && a.arrivesTurn === undefined) (bases.get(a.base) ?? bases.set(a.base, []).get(a.base)!).push(a);
+    if (!bases.size) parts.push('<div class="muted">정비할 비활성 항공기 없음</div>');
+    for (const [b, list] of bases) parts.push(`<div>${esc(isOffMap(b) ? b.slice(4) : b)}: ${list.map((a) => esc(a.name)).join(', ')} ${btn('정비', `refit:${b}`)}</div>`);
+  }
+  if (st.id === 'reinforcement' && ph) {
+    const p = game.repls[ph];
+    parts.push(`<div>보충: Pax ${p.pax}, Eq ${p.eq}, 선택(Pax/Eq) ${p.choice}, Air ${p.air}</div>`);
+    const dead = game.units.filter((u) => u.side === ph && u.dead && !u.noRebuild);
+    const reduced = selHex ? unitsAt(selHex).filter((u) => u.side === ph && u.stepsLost > 0) : [];
+    if (dead.length || reduced.length) parts.push(`<div class="muted">재건 위치 = 선택 헥스 ${selHex ?? '(없음)'}</div><div class="btns">${[...dead, ...reduced].map((u) => btn(`재건: ${u.name}`, `rebuild:${u.id}`)).join('')}</div>`);
+    const deadAir = game.aircraft.filter((a) => a.side === ph && (a.dead || a.stepsLost > 0));
+    if (deadAir.length && p.air) parts.push(`<div class="btns">${deadAir.map((a) => btn(`항공 재건: ${a.name}`, `rebuildAir:${a.id}`)).join('')}</div>`);
+  }
+  if (st.id === 'supply') parts.push('<div class="muted">보급 페이즈는 들어올 때 자동 처리됨: 탄약 재비축(12.10e) → 일반 보급 확인(12.6, 안 되면 SP로 일반 보급 12.6c) → 보급 부족 유닛 손실 판정(12.8). 결과는 기록과 카운터의 \'보급부족\' 표시. 헤더의 \'보급 범위\'로 범위를 볼 수 있음</div>');
+  if (st.id === 'mv.move' && phasingSide(game.pos) === acting()) parts.push(`<div class="muted">보급 들여오기: 박스(${Object.entries(BOX_OWNER).filter(([p, sd]) => sd === acting() && p.startsWith('box:')).map(([p]) => p.slice(4)).join(', ')})를 클릭 → '해상 수송' (남은 수송량 ${fmtTokens(Math.max(0, ctx.rules.seaCap(game, acting()!) * 4 - game.seaCapUsed[acting()!] * 4))}), 또는 오프맵 기지의 수송기로 항공 수송</div>`);
+  // 전투
+  if ((st.id === 'cb.combat' || st.id === 'ex.combat') && side) {
+    const atk = selUnits().filter((u) => u.side === side);
+    if (atk.length && selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
+      try {
+        const p = previewAttack(game, ctx, atk.map((u) => u.id), selHex);
+        parts.push(`<div>예상: ${+p.att.toFixed(2)} : ${+p.def.toFixed(2)} → <b>${p.oddsLabel}</b> (${({ open: '개방 지형', close: '경장해 지형', vclose: '중장해 지형', xclose: '대장해 지형' } as Record<string, string>)[p.cat]}, 방어측 최선 지형 ${esc(p.defTerrain.label)})${p.hedgehog ? `, 진지 ${p.hedgehog}` : ''}</div><div class="btns">${btn(`${selHex} 공격`, 'attack')}${btn('방어측 보급 보류로 공격', 'attackW', '방어측이 보급을 안 쓰는 경우 (9.5B)')}</div>`);
+      } catch (e) { parts.push(`<div class="muted">${esc((e as Error).message)}</div>`); }
+    } else parts.push('<div class="muted">공격할 유닛을 체크(여러 헥스 가능)한 뒤 적 헥스를 클릭</div>');
+  }
+  // 포격
+  if (st.id.endsWith('barrage') && side) {
+    const arts = selUnits().filter((u) => u.side === side && (face(u).barrage ?? 0) > 0);
+    const ships = [...selShip].map((id) => game.ships.find((x) => x.id === id)!).filter((x) => x && x.side === side);
+    if (selHex && arts.length) {
+      const str = arts.reduce((a, u) => a + (face(u).barrage ?? 0) / (u.mode === 'dg' ? 2 : 1), 0);
+      parts.push(`<div>포병 ${arts.length} · 포격력 ${str} · 비용 ${fmtTokens(barrageCost(str))}</div><div class="btns">${btn('유닛 포격', 'art:units')}${btn('항구', 'art:port')}${btn('항공 기지', 'art:airbase')}</div>`);
+    }
+    if (selHex && ships.length) {
+      const enemyShips = game.ships.filter((x) => x.hex === selHex && x.side !== side && !x.dead);
+      parts.push(`<div>함선 ${ships.length}</div><div class="btns">${btn('함포: 유닛', 'nav:units')}${btn('함포: 항구', 'nav:port')}${btn('함포: 기지', 'nav:airbase')}${enemyShips.map((x) => btn(`대함: ${x.name}`, `nav:ship:${x.id}`)).join('')}</div>`);
+    }
+    if (!arts.length && !ships.length && !selAir.size) parts.push('<div class="muted">포병·함선·항공기를 고른 뒤 목표 헥스를 클릭</div>');
+  }
+  // 항공 임무
+  if (selAir.size && side) {
+    const opts: Array<[MissionType, string]> = st.id.endsWith('barrage')
+      ? [['barrage', '포격/폭격'], ['facility', '시설 포격/폭격'], ['trainbusting', '항공 저지'], ['antiship', '대함 포격/폭격']]
+      : [['sweep', '전투기 초계'], ['hipshoot', '힙 샷'], ['transport', '항공 수송'], ['drop', '공수 강하'], ['transfer', '기지 이동']];
+    parts.push(`<div>항공 임무 (${selAir.size}기) → 목표 ${selHex ?? '헥스 선택'}</div><div class="btns">${opts.map(([k, l]) => btn(l, `air:${k}`)).join('')}</div>`);
+  }
+  // 함선 선택
+  if (selShip.size === 1) {
+    const sh = game.ships.find((x) => x.id === [...selShip][0])!;
+    if (sh.kind === 'landingCraft') parts.push(`<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}</div>`);
+    if (st.groundMove) parts.push('<div class="muted">함선 이동: 바다 헥스 클릭</div>');
+  }
+  if (st.id === 'cleanup') parts.push('<div class="muted">정리 페이즈 자동 처리됨</div>');
+  if (!parts.length) parts.push('<div class="muted">카운터 클릭 = 선택 · Ctrl+클릭 = 추가/빼기 · Shift+클릭 = 스택(박스) 전체 · 더블클릭 = 스택 펼치기 · 파란 헥스 클릭(또는 오른쪽 클릭) = 이동 · 오른쪽 클릭 = 모드 · Esc = 선택 해제</div>');
+  $('actions').innerHTML = parts.join('');
+}
+
+function hexInfo(hex: HexId): string {
+  const h = map.hex(hex)!;
+  const t = map.terrain;
+  const terr = h.terrains.map((k) => t.hexTerrain[k]?.nameKo ?? k).join(', ');
+  const f = h.features;
+  const rows: string[] = [`<div class="hid">${hex}${f.names ? ' · ' + esc(f.names.join(', ')) : ''}</div>`, `<div>지형: ${terr}${f.settlement ? ` · ${f.settlement === 'city' ? '도시' : '마을'}` : ''}</div>`];
+  const ports = f.ports ?? (f.port ? [f.port] : []);
+  for (const p of ports) rows.push(`<div>항구${p.name ? ' ' + esc(p.name) : ''}: 용량 ${esc(p.capacity)}${game.ports[hex] ? ` · ${game.ports[hex]!.owner ? SIDE_KO[game.ports[hex]!.owner!] : '중립'} · 피해 ${game.ports[hex]!.hits}` : ''}</div>`);
+  if (f.flak) rows.push(`<div>지도 대공 ${f.flak}</div>`);
+  const ab = airbaseAt(game, hex); if (ab) rows.push(`<div>항공 기지 ${SIDE_KO[ab.side]} ${ab.strip ? '비행장' : '레벨 ' + ab.level}</div>`);
+  const hog = hedgehogAt(game, hex); if (hog) rows.push(`<div>진지 ${SIDE_KO[hog.side]} 레벨 ${hog.level}</div>`);
+  const dumps = game.dumps.filter((d) => dumpHex(game, d) === hex && d.tokens > 0);
+  for (const d of dumps) rows.push(`<div>보급 ${SIDE_KO[d.side]} ${fmtTokens(d.tokens)}${d.onUnitId ? ` (적재: ${esc(game.units.find((u) => u.id === d.onUnitId)?.name ?? d.onUnitId)})` : ''}</div>`);
+  if (game.control[hex]) rows.push(`<div class="muted">철도 통제: ${SIDE_KO[game.control[hex]!]}</div>`);
+  const sides: string[] = [];
+  for (const n of h.neighbors) {
+    const s = map.side(hex, n); if (!s) continue;
+    const k = [s.road && '도로', s.track && '소로', s.railroad && '철도', s.river && '소하천', s.seaBlocked && '바다막힘'].filter(Boolean).join('·');
+    if (k) sides.push(`${n}: ${k}`);
+  }
+  if (sides.length) rows.push(`<div class="sides">헥스변 — ${sides.join(' / ')}</div>`);
+  if (h.review?.length) rows.push(`<div class="review">검수: ${esc(h.review.join(', '))}</div>`);
+  return rows.join('');
+}
+
+function unitCard(u: Unit): string {
+  const mc = moveContext(game);
+  const f = face(u);
+  const ma = mc ? effectiveMA(u, mc.phase) : f.ma;
+  const cm = canMove(game, u);
+  const st = step();
+  const mine = u.side === acting();
+  const out = [
+    `<label class="uhead"><input type="checkbox" data-sel="${u.id}" ${sel.has(u.id) ? 'checked' : ''}>${thumb(faceImage(u))} <span class="uname ${u.side}">${esc(u.name)}</span>${u.hex?.startsWith('box:') ? ` <span class="muted">${esc(u.hex.slice(4))}</span>` : ''}</label>`,
+    `<div>${SIDE_KO[u.side]} · ${u.kind === 'hq' ? '사령부' : u.kind === 'artillery' ? '포병' : u.kind === 'transport' ? '수송 유닛' : u.kind === 'extender' ? '확장기지' : CLASS_KO[u.combatClass]}${u.formation ? ' · ' + esc(u.formation) : ''} · 부대 등급 ${u.ar} · RE ${u.re}${u.steps > 1 ? ` · 스텝 ${stepsLeft(u)}/${u.steps}` : ''}</div>`,
+    `<div><b>${!u.faces.combat ? '단면' : u.orientation === 'combat' ? '전투 모드면' : '이동 모드면'}</b>: 전투력 ${f.attackCapable ? f.strength : `(${f.strength})`}, 이동력 ${f.ma} ${MOB_KO[f.mobility] ?? f.mobility}${f.barrage ? `, 포격력 ${f.barrage} 사거리 ${u.range}` : ''}${f.throwRange ? `, 보급 범위 ${f.throwRange}` : ''}</div>`,
+    `<div>${MODE_KO[modeName(u)] ?? modeName(u)}${u.outOfSupply ? ' · 보급 부족' : ''}${u.coastal ? (u.loyalty ? ' · 충성도 통과' : ' · 충성도 미검사 (2.6b)') : ''}${u.internal !== 'ok' ? ` · ${INTERNAL_KO[u.internal]}` : ''}${u.fuel !== 'none' || u.hqFuelMarker ? ' · 연료' : ''}${mc ? ` · 이번 페이즈 이동력 ${+ma.toFixed(2)}, 사용 ${+u.mpSpent.toFixed(2)}` : ''}</div>`,
+  ];
+  if (mc && !cm.ok && mine) out.push(`<div class="muted">${esc(cm.reason ?? '')}</div>`);
+  return out.join('');
+}
+
+function airCard(a: Aircraft): string {
+  const af = airFace(a);
+  return `<label class="uhead"><input type="checkbox" data-selair="${a.id}" ${selAir.has(a.id) ? 'checked' : ''}>${thumb(a.images?.[a.stepsLost ? 1 : 0])} <span class="uname ${a.side}">${esc(a.name)}</span></label>
+    <div>${a.airType} · 공중전 ${af.airCombatParen ? `(${af.airCombat})` : af.airCombat} · 포격 ${af.barrage}${af.capacityT ? ` · 수송 ${af.capacityT}T` : ''} · 항속 ${a.range} · ${a.active ? '활성' : '비활성'}${a.stepsLost ? ' · 손상' : ''}${a.flown ? ' · 임무 완료' : ''}</div>`;
+}
+
+const BOX_KO: Record<string, string> = {
+  'box:Tunisia': '튀니지 박스 (연합)', 'box:Central Italy': '중부 이탈리아 박스 (추축)', 'box:The Toe': '이탈리아 끝(The Toe) 박스 (추축)',
+  'box:Floating Forces': 'Floating Forces 박스 (연합 해상)', [ISLAND_ARRIVAL_BOX]: '섬 도착 증원 (항구 배치 대기)',
+};
+const BOX_RULE: Record<string, string> = {
+  'box:Tunisia': '연합 증원이 도착하는 곳 (3.1b). 보급 무제한(1.4). 지도로는 해상 수송(3.2a) 또는 항공 수송(1.4a)으로만. 상륙정 불가(3.2e)',
+  'box:Central Italy': "추축 '본토' 증원이 도착하는 곳 (2.1b). 보급 무제한(1.4). 지도로는 해상 수송(2.2a) 또는 항공 수송으로",
+  'box:The Toe': '이탈리아 끝과 이어진 박스: 이탈리아 끝의 아무 헥스와 1 MP로 오감 (1.2d). 보급 무제한, 섬에서는 못 씀',
+  'box:Floating Forces': '상륙정만 지상 유닛을 지도로 옮김 (3.2b), 적재는 이동 페이즈 시작에만. 해상 수송 불가(3.2d). 함선은 NRP와 0 MP로 오감 (1.5b)',
+  [ISLAND_ARRIVAL_BOX]: '자기 증원 페이즈에 적 ZOC 밖의 사용 가능한 아군 항구(1.2c)에 배치 (2.1b) — 유닛을 고르고 초록 항구를 클릭',
+};
+const placeName = (p: string) => BOX_KO[p] ?? (p.startsWith('off:') ? `${p.slice(4)} 오프맵 항공 기지` : p.startsWith('box:') ? p.slice(4) : p);
+
+/** 오른쪽 위: 헥스 또는 박스 정보 */
+function renderPlace(): void {
+  const el = $('hex');
+  if (selHex && !map.hex(selHex)) { if (selHex.startsWith('box:') || selHex.startsWith('off:')) selBox = selHex; selHex = null; }
+  if (selBox) {
+    $('hexTitle').textContent = '오프맵 박스';
+    const units = game.units.filter((u) => u.hex === selBox && !u.dead && u.arrivesTurn === undefined);
+    const ships = game.ships.filter((x) => x.hex === selBox && !x.dead);
+    const air = game.aircraft.filter((a) => (a.base === selBox) && !a.dead && a.arrivesTurn === undefined);
+    const sp = game.dumps.filter((d) => d.hex === selBox && !d.onUnitId);
+    el.innerHTML = `<div class="hid">${esc(placeName(selBox))}</div>`
+      + `<div class="muted">${esc(BOX_RULE[selBox] ?? (selBox.startsWith('off:') ? '오프맵 항공 기지: 쌓기·활성 한도 없음, 정비 한도는 지도 표시 (1.4b). 보급 무제한 (1.4)' : ''))}</div>`
+      + `<div>유닛 ${units.length} · 함선 ${ships.length} · 항공기 ${air.length}${sp.length ? ` · 보급 ${sp.some((d) => d.unlimited) ? '무제한' : fmtTokens(sp.reduce((a, d) => a + d.tokens, 0))}` : ''}</div>`;
+    return;
+  }
+  $('hexTitle').textContent = '헥스';
+  el.innerHTML = selHex ? hexInfo(selHex) : '<div class="muted">헥스·박스를 클릭하세요. 카운터 클릭 = 선택, Ctrl = 추가, Shift = 스택 전체, 더블클릭 = 펼치기, 오른쪽 클릭 = 모드</div>';
+}
+
+/** 오른쪽 가운데: 그 헥스·박스의 유닛 띠 + 선택한 유닛 상세 (스크롤 없이 최대 3개 상세) */
+function renderUnits(): void {
+  const place = selBox ?? selHex;
+  const ground = place ? game.units.filter((u) => u.hex === place && !u.dead && u.arrivesTurn === undefined) : [];
+  const air = place ? game.aircraft.filter((a) => a.base === place && !a.dead && a.arrivesTurn === undefined) : [];
+  const ships = place ? game.ships.filter((x) => x.hex === place && !x.dead && x.arrivesTurn === undefined) : [];
+  // 다른 곳에서 고른 것도 상세에 보여 줌
+  const pickedU = selUnits(), pickedA = [...selAir].map((id) => game.aircraft.find((a) => a.id === id)!).filter(Boolean);
+  const pickedS = [...selShip].map((id) => game.ships.find((x) => x.id === id)!).filter(Boolean);
+  const strip = [
+    ...ground.map((u) => `<img src="${COUNTERS}${esc(faceImage(u) ?? '')}" class="${sel.has(u.id) ? 'sel' : ''}" data-pick="u:${u.id}" title="${esc(u.name)}">`),
+    ...ships.map((x) => `<img src="${COUNTERS}${esc(x.images?.[x.damaged ? 1 : 0] ?? '')}" class="${selShip.has(x.id) ? 'sel' : ''}" data-pick="s:${x.id}" title="${esc(x.name)}">`),
+    ...air.map((a) => `<img src="${COUNTERS}${esc(a.images?.[a.stepsLost ? 1 : 0] ?? '')}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`),
+  ];
+  const cards: string[] = [];
+  const MAX = 3;
+  for (const u of pickedU.slice(0, MAX)) cards.push(`<div class="unit sel">${unitCard(u)}</div>`);
+  for (const a of pickedA.slice(0, Math.max(0, MAX - cards.length))) cards.push(`<div class="unit air sel">${airCard(a)}</div>`);
+  for (const x of pickedS.slice(0, Math.max(0, MAX - cards.length))) cards.push(`<div class="unit sel">${shipCard(x)}</div>`);
+  const more = pickedU.length + pickedA.length + pickedS.length - cards.length;
+  const acts = selectionActions();
+  $('units').innerHTML = (strip.length ? `<div class="strip">${strip.join('')}</div>` : '')
+    + (cards.length ? cards.join('') : `<div class="muted">${strip.length ? '위 카운터를 클릭해서 고르세요' : '선택 없음'}</div>`)
+    + (more > 0 ? `<div class="muted">외 ${more}개 선택됨</div>` : '')
+    + (acts ? `<div class="btns">${acts}</div>` : '');
+}
+
+function shipCard(sh: GameState['ships'][number]): string {
+  return `<div class="uhead">${thumb(sh.images?.[sh.damaged ? 1 : 0])} <span class="uname ${sh.side}">${esc(sh.name)}</span></div><div>${({ carrier: '항모', ship: '함선', landingCraft: '상륙정' } as Record<string, string>)[sh.kind] ?? sh.kind} · 포격 ${sh.damaged ? sh.barrageDamaged : sh.barrage} 사거리 ${sh.range}${sh.capacity !== undefined ? ` · 용량 ${sh.capacity}` : ''}${sh.dg ? ' · 혼란(DG)' : ''}${sh.damaged ? ' · 손상' : ''}${sh.cargoUnits?.length ? ` · 적재 ${sh.cargoUnits.length}` : ''}</div>`;
+}
+
+/** 선택한 것들로 지금 할 수 있는 행동 버튼 */
+function selectionActions(): string {
+  const st = step(), side = acting();
+  const b: string[] = [];
+  const us = selUnits().filter((u) => u.side === side);
+  const boxUnits = us.filter((u) => u.hex?.startsWith('box:'));
+  const mv = st.id === 'mv.move' && side === phasingSide(game.pos);
+  if (mv && (boxUnits.length || (selBox && ctx.rules.unlimitedSupplyBox?.(game, selBox, side!)))) b.push(btn(boxUnits.length ? `해상 수송: ${boxUnits.length}유닛 → 항구` : '보급 해상 수송 → 항구', 'shipbox', '2.2a/3.2a 해상 수송량, 1.2c 사용 가능 항구'));
+  if (mv && us.length && us.every((u) => u.hex && !u.hex.startsWith('box:') && map.hex(u.hex)?.features.port) && us.every((u) => u.hex === us[0]!.hex)) b.push(btn('해상 수송: 항구 → 박스', 'shiptobox', '아군 오프맵 박스로 (1.4a)'));
+  if (us.length === 1) {
+    const u = us[0]!;
+    if (onMap(u)) {
+      if (st.groundMove === 'movement') {
+        if (u.kind === 'hq') b.push(btn('사령부 연료 1SP', `fuelhq:${u.id}`));
+        if (u.formation) b.push(btn(`${u.formation} 포메이션 연료 1SP`, `fuelform:${u.formation}`));
+        if (u.kind === 'transport') b.push(btn('적재', `load:${u.id}`), btn('하역', `unload:${u.id}`), btn('확장기지로 변환', `extender:${u.id}`));
+        if (u.kind === 'extender') b.push(btn('수송 유닛으로 복귀', `collapse:${u.id}`));
+        if (u.orientation === 'move' && u.mode === null) b.push(btn('철도 수송', `rail:${u.id}`), btn('항구 → 항구 해상 수송', `sea:${u.id}`));
+        if (u.steps > 1 && u.combatClass === 'other') b.push(btn('분견대 분할', `breakdown:${u.id}`));
+      }
+      if (st.id === 'mv.move') for (const i of ferryRoutesFor(game, ctx, u)) {
+        const fs = ferryStatus(game, ctx, i), r = fs.route, dest = r.from === u.hex ? r : { from: r.to, to: r.from, names: r.names ? [r.names[1]!, r.names[0]!] : undefined };
+        b.push(`<button data-act="ferry:${u.id}:${i}" ${fs.blocked || fs.leftT <= 0 ? 'disabled' : ''} title="2.2b 노선당 1 SP, 건넌 뒤 이동 불가${fs.blocked ? ' — ' + esc(fs.blocked) : ''}">⛴ 페리 → ${esc(dest.names?.[1] ?? dest.to)} (${dest.to}, 남은 ${fmtTokens(Math.max(0, fs.leftT))})</button>`);
+      }
+      if (st.id === 'mv.breakout') b.push(btn('탈출 시도', `breakout:${u.id}`, '12.8e'));
+      if (game.activeIds.includes(u.id)) b.push(btn('이동 끝', 'endmove'));
+      b.push(btn('제거', `kill:${u.id}`, '스택 초과 해소용 (4.8a)'));
+    }
+  }
+  if (boxUnits.length) b.push(btn('수동 배치 (규칙 무시)', 'boxplace', '규칙 확인 없이 선택 헥스에 놓기 — 바로잡기용'));
+  return b.join('');
+}
+
+function scenarioPanel(): string {
+  const sc = game.scenario;
+  const rows: string[] = [`<div><b>${esc(game.scenarioTitle ?? game.scenarioId)}</b> · ${game.pos.turn}턴 / 마지막 ${game.lastTurn}턴</div>`];
+  if (game.reserveMarkers) rows.push(`<div>예비 마커 남음 (5.7): 추축 ${game.reserveMarkers.axis ?? '-'} · 연합 ${game.reserveMarkers.allied ?? '-'}</div>`);
+  const v = ctx.rules.victory?.evaluate(game, ctx);
+  if (v) rows.push(`<details open><summary>${game.over ? "최종 판정" : "지금 끝나면"}: <b>${esc(v.verdict)}</b></summary>${v.lines.map((l) => `<div>· ${esc(l)}</div>`).join('')}</details>`);
+  if (sc) {
+    rows.push(`<details><summary>승리 조건</summary>${sc.victory.map((v) => `<div>· ${esc(v)}</div>`).join('')}</details>`);
+    rows.push(`<details><summary>특별 규칙 (${sc.special.length})</summary>${sc.special.map((v) => `<div>· ${esc(v)}</div>`).join('')}</details>`);
+  }
+  const notes = game.scenarioNotes ?? [];
+  if (notes.length) rows.push(`<details><summary>변환 메모 (${notes.length})</summary>${notes.map((v) => `<div>· ${esc(v)}</div>`).join('')}</details>`);
+  return rows.join('');
+}
+
+let covCache: { g: GameState; side: Side; cov: SupplyCoverage } | null = null;
+function coverage(side: Side): SupplyCoverage {
+  if (covCache?.g === game && covCache.side === side) return covCache.cov;
+  const cov = supplyCoverage(game, ctx, side);
+  covCache = { g: game, side, cov };
+  return cov;
+}
+
+/** 오른쪽 아래: 보급 요약 (12.x, Sicily II 2.1a·3.1a·1.4) */
+function renderSupply(): void {
+  const side: Side = acting() ?? phasingSide(game.pos) ?? 'allied';
+  const cov = coverage(side);
+  const src = [...cov.sources];
+  const mapT = game.dumps.filter((d) => d.side === side && !d.unlimited && dumpHex(game, d) && !dumpHex(game, d)!.startsWith('box:') && !dumpHex(game, d)!.startsWith('off:')).reduce((a, d) => a + d.tokens, 0);
+  const boxes = Object.entries(BOX_OWNER).filter(([p, sd]) => sd === side && p.startsWith('box:')).map(([p]) => p.slice(4));
+  const ff = game.dumps.filter((d) => d.side === side && d.hex === 'box:Floating Forces').reduce((a, d) => a + d.tokens, 0);
+  const seaLeft = ctx.rules.seaCap(game, side) * 4 - game.seaCapUsed[side] * 4;
+  const oos = game.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u) && u.outOfSupply);
+  const rows = [
+    `<div class="kv"><b>진영</b><span>${SIDE_KO[side]} (${side === 'axis' ? '2.1a' : '3.1a'})</span>`,
+    `<b>보급원</b><span>${src.length ? src.slice(0, 8).map((h) => `<a href="#" data-goto="${h}">${h}</a>`).join(' ') + (src.length > 8 ? ` 외 ${src.length - 8}` : '') : '<span class="bad">없음</span>'}</span>`,
+    `<b>지도 위 SP</b><span>${fmtTokens(mapT)}</span>`,
+    `<b>박스 보급</b><span>${boxes.join(', ')} 무제한${ff ? ` · Floating Forces ${fmtTokens(ff)}` : ''}</span>`,
+    `<b>해상 수송</b><span>남음 ${fmtTokens(Math.max(0, seaLeft))} / ${ctx.rules.seaCap(game, side)} SP</span>`,
+    `<b>철도 수송</b><span>${ctx.rules.railCap(game, side)} SP${ctx.rules.railCap(game, side) ? '' : ' (1.2a)'}</span>`,
+    `<b>보급 부족</b><span class="${oos.length ? 'bad' : 'ok'}">${oos.length}유닛</span></div>`,
+  ];
+  const u = selUnits()[0];
+  if (u && onMap(u) && isCombatUnit(u)) {
+    const c = u.side === side ? cov : coverage(u.side);
+    const ok = ctx.rules.alwaysSupplied?.(game, map, u) || inTraceSupply(game, ctx, u, c);
+    const acc = accessibleDumps(game, ctx, u.side, u.hex!, u);
+    const direct = acc.filter((a) => !a.via), viaHq = acc.filter((a) => a.via);
+    const tot = (l: typeof acc) => (l.some((a) => a.dump.unlimited) ? '무제한' : fmtTokens([...new Map(l.map((a) => [a.dump.id, a.dump])).values()].reduce((s2, d) => s2 + d.tokens, 0)));
+    rows.push(`<div style="margin-top:4px"><b>${esc(u.name)}</b>: 일반 보급 <span class="${ok ? 'ok' : 'bad'}">${ok ? '받음' : '못 받음'}</span> (12.6) · 쓸 수 있는 SP: 직접 ${tot(direct)}, 사령부 경유 ${tot(viaHq)}</div>`);
+  }
+  $('supply').innerHTML = rows.join('');
+}
+
+function renderSide(): void {
+  renderPlace();
+  renderUnits();
+  renderSupply();
+  $('scen').innerHTML = scenarioPanel();
+  $('log').innerHTML = game.log.slice(-60).map((l) => `<div>${esc(l)}</div>`).join('');
+}
+
+function renderPending(): void {
+  const el = $('pending');
+  const p = game.pending;
+  if (!p) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  const r = p.result;
+  const parts = [`<h3>${p.overrun ? '오버런' : '전투'} → ${p.defenderHex}</h3>`, ...p.summary.map((l) => `<div>${esc(l)}</div>`), `<div class="res">결과: <b>${esc(r.text)}</b></div>`];
+  if (p.stage === 'attacker') {
+    const o = r.attacker.option;
+    parts.push(`<div>공격측(${SIDE_KO[p.attackerSide]}): 손실 L${r.attacker.loss}${o ? `, 옵션 ${o}` : ''}${r.attacker.exploit ? `, e${r.attacker.exploit}${p.exploitEligible ? '' : ' (이번 전투는 해당 없음 9.13b)'}` : ''}</div>`);
+    const b: string[] = [];
+    for (let k = o; k >= 0; k--) b.push(btn(o ? `옵션 ${k}스텝 손실 + ${o - k}헥스 후퇴` : '적용', `pa:${k}`));
+    parts.push(`<div class="btns">${b.join('')}</div>`);
+  } else if (p.stage === 'defender') {
+    const o = r.defender.option;
+    const def = p.defenderIds.map((id) => U(id)).filter((u) => u && !u.dead && u.hex === p.defenderHex);
+    parts.push(`<div>방어측(${SIDE_KO[otherSide(p.attackerSide)]}): 손실 L${r.defender.loss}${o ? `, 옵션 ${o}` : ''}${r.defender.dg ? ', DG' : ''}${p.attackerRetreated ? ' — 공격측 후퇴로 옵션 무시 가능 (9.10c)' : ''}</div>`);
+    const b: string[] = [];
+    for (let k = o; k >= 0; k--) b.push(btn(o ? `옵션 ${k}스텝 손실 + ${o - k}헥스 후퇴 (자동 경로)` : '적용', `pd:${k}`));
+    if (o) for (let k = o - 1; k >= 0; k--) if (def.length) b.push(btn(`${o - k}헥스 후퇴 — 도착지 직접 선택`, `pdpick:${k}`));
+    if (o && p.attackerRetreated) b.push(btn('옵션 그대로 이행', `pdfull`));
+    parts.push(`<div class="btns">${b.join('')}</div>`);
+  } else if (p.stage === 'advance') {
+    const can = p.suppliedAttackers.map((id) => U(id)).filter((u) => u && !u.dead);
+    parts.push(`<div>방어 헥스가 비었습니다. 전진할 유닛 (9.12g)</div><div class="btns">${btn('전부 전진', 'adv:all')}${can.map((u) => btn(u.name, `adv:${u.id}`)).join('')}${btn('전진 안 함', 'adv:none')}</div>`);
+  }
+  el.innerHTML = parts.join('');
+}
+
+/** 고른 배치 대기 항공기가 갈 수 있는 기지 */
+function setupTargets(): { hexes: Set<HexId> | null; places: Set<string> | null } {
+  const groups = new Set([...selAir].map((id) => game.aircraft.find((a) => a.id === id)?.setup).filter(Boolean) as string[]);
+  if (!groups.size) return { hexes: null, places: null };
+  let ok: string[] | null = null;
+  for (const g of groups) { const b = allowedBases(game, ctx, game.setupGroups![g]!); ok = ok ? ok.filter((x) => b.includes(x)) : b; }
+  return { hexes: new Set((ok ?? []).filter((x) => !x.startsWith('off:'))), places: new Set((ok ?? []).filter((x) => x.startsWith('off:'))) };
+}
+
+/** 박스 유닛을 고르면 규칙상 놓을 수 있는 헥스 */
+function boxTargets(): Set<HexId> | null {
+  const us = selUnits().filter((u) => u.hex?.startsWith('box:'));
+  const side = acting();
+  if (!side) return null;
+  if (us.length && us.every((u) => u.hex === ISLAND_ARRIVAL_BOX) && step().id === 'reinforcement') return new Set(islandArrivalPorts(game, ctx, side, enemyZoc(game, map, side)));
+  if (us.length && us.every((u) => u.hex === 'box:The Toe') && step().groundMove) return new Set([...map.hexes.keys()].filter((h) => map.hex(h)!.col >= 58 && map.isLand(h)));
+  const ff = [...selShip].some((id) => game.ships.find((x) => x.id === id)?.hex === 'box:Floating Forces');
+  if (ff && step().groundMove) return new Set([...map.hexes.keys()].filter((h) => map.hex(h)!.features.nrp));
+  return null;
+}
+
+function supplyOverlay(): MapView['state']['supply'] {
+  if (!showSupply) return null;
+  const side: Side = acting() ?? phasingSide(game.pos) ?? 'allied';
+  const c = coverage(side);
+  const hq = new Set<HexId>();
+  for (const x of c.hqs) for (const h of x.area) hq.add(h);
+  return { sources: c.sources, draw: c.draw, hq, side };
+}
+
+function render(): void {
+  renderTop();
+  renderActions();
+  renderSide();
+  renderPending();
+  renderNotice();
+  const st = step();
+  view.state = {
+    ...view.state,
+    game,
+    selectedHex: selHex,
+    selectedIds: new Set([...sel]),
+    reach: st.groundMove && sel.size ? reachFor(ctx, game, [...sel]) : null,
+    zoc: showZoc ? enemyZoc(game, map, acting() ?? 'allied') : null,
+    targets: pick?.targets ?? setupTargets().hexes ?? boxTargets(),
+    selectedAir: new Set(selAir),
+    selectedShips: new Set(selShip),
+    targetBoxes: setupTargets().places,
+    supply: supplyOverlay(),
+  };
+  view.draw();
+}
+
+// ---------------- 버튼 처리 ----------------
+
+function askInt(msg: string, def = 1): number | null {
+  const v = prompt(msg, String(def));
+  if (v === null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+}
+
+function onAct(a: string): void {
+  const [k, x, y, z] = a.split(':');
+  const side = acting() as Side;
+  switch (k) {
+    case 'first': tryDo(() => Actions.chooseFirst(game, x as Side)); break;
+    case 'refit': {
+      const base = a.slice(6);
+      let ids = game.aircraft.filter((p) => p.base === base && !p.active && !p.dead && p.side === side).map((p) => p.id);
+      // 오프맵 기지는 페이즈당 정비 한도까지만 (Sicily II 1.4b)
+      const lim = isOffMap(base) ? ctx.rules.offMapRefitLimit?.[base.slice(4)] : undefined;
+      if (lim !== undefined) ids = ids.slice(0, Math.max(0, lim - (game.offMapRefitUsed?.[base.slice(4)] ?? 0)));
+      if (!ids.length) { flash('정비할 항공 유닛이 없거나 정비 한도를 다 씀'); break; }
+      tryDo(() => Actions.refit(ctx, game, base, ids)); break;
+    }
+    case 'rebuild': if (selHex) tryDo(() => Actions.rebuild(ctx, game, x!, selHex!)); else flash('재건할 헥스를 먼저 선택'); break;
+    case 'rebuildAir': {
+      const base = game.airbases.find((b) => b.side === side)?.hex ?? `off:${(ctx.rules.offMapBases?.[side] ?? [])[0]}`;
+      tryDo(() => Actions.rebuildAir(game, x!, base)); break;
+    }
+    case 'attack': case 'attackW':
+      tryDo(() => Actions.attack(ctx, game, selUnits().filter((u) => u.side === side).map((u) => u.id), selHex!, { defenderWithhold: k === 'attackW' }));
+      sel.clear(); render(); break;
+    case 'art': tryDo(() => Actions.artillery(ctx, game, selUnits().filter((u) => (face(u).barrage ?? 0) > 0).map((u) => u.id), selHex!, x as 'units')); break;
+    case 'nav': tryDo(() => Actions.naval(ctx, game, [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;
+    case 'air': {
+      if (!selHex) { flash('목표 헥스를 먼저 선택'); return; }
+      const type = x as MissionType;
+      const o: Parameters<typeof Actions.mission>[2] = { type, aircraftIds: [...selAir], target: selHex };
+      if (type === 'facility') o.facility = confirm('항구를 목표로? (취소 = 항공 기지)') ? 'port' : 'airbase';
+      if (type === 'antiship') { const t = game.ships.find((s2) => s2.hex === selHex && s2.side !== side && !s2.dead); if (!t) { flash('목표 함선 없음'); return; } o.shipId = t.id; }
+      if (type === 'transport' || type === 'drop') {
+        const base = game.aircraft.find((p) => p.id === [...selAir][0])?.base;
+        const t = askInt('수송할 보급 토큰 수 (유닛은 체크된 지상 유닛)', 0); if (t === null) return;
+        o.cargoTokens = t; o.cargoUnitIds = selUnits().filter((u) => u.hex === base || (base && u.hex === ctx.rules.airBaseBox?.[base])).map((u) => u.id);
+      }
+      if (tryDo(() => Actions.mission(ctx, game, o))) selAir.clear();
+      render(); break;
+    }
+    case 'pa': tryDo(() => Actions.attackerChoice(ctx, game, { optionAsLoss: Number(x) })); break;
+    case 'pd': tryDo(() => Actions.defenderChoice(ctx, game, { optionAsLoss: Number(x) })); break;
+    case 'pdfull': tryDo(() => Actions.defenderChoice(ctx, game, { applyIgnorableOption: true, optionAsLoss: 0 })); break;
+    case 'pdpick': {
+      const p = game.pending!; const asLoss = Number(x); const n = p.result.defender.option - asLoss;
+      const def = p.defenderIds.map(U).filter((u) => u && !u.dead && u.hex === p.defenderHex);
+      const opts = retreatOptions(game, map, def, p.defenderHex, n, p.enemyHexesAtStart);
+      if (!opts.length) { flash('후퇴할 곳 없음'); return; }
+      startPick(`후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => tryDo(() => Actions.defenderChoice(ctx, game, { optionAsLoss: asLoss, retreatTo: h })));
+      break;
+    }
+    case 'adv': {
+      const p = game.pending!;
+      const ids = x === 'all' ? p.suppliedAttackers.filter((id) => !U(id).dead) : x === 'none' ? [] : [x!];
+      tryDo(() => Actions.advance(ctx, game, ids)); break;
+    }
+    case 'boxplace': if (!selHex) { flash('배치할 헥스를 먼저 선택'); return; } tryDo(() => placeFromBox(ctx, game, [...sel].filter((id) => U(id)?.hex?.startsWith('box:')), [...selShip].filter((id) => game.ships.find((x) => x.id === id)?.hex?.startsWith('box:')), selHex!)); break;
+    case 'act':
+      if (x === 'on' || x === 'off') { if (!selAir.size) { flash('항공기를 먼저 고르세요'); return; } tryDo(() => setStartActive(game, [...selAir], x === 'on')); }
+      else if (x === 'auto') tryDo(() => autoStartActive(game));
+      else tryDo(() => confirmStartActive(game));
+      break;
+    case 'ferry': if (tryDo(() => Actions.ferry(ctx, game, x!, Number(y)))) { selHex = U(x!).hex; } break;
+    case 'autosetup': tryDo(() => autoAssignSetup(ctx, game)); selAir.clear(); render(); break;
+    case 'shipbox': {
+      const side2 = acting()!;
+      const ids = selUnits().filter((u) => u.hex?.startsWith('box:') && u.side === side2);
+      const from = ids[0]?.hex ?? selBox;
+      if (!from) { flash('박스를 먼저 고르세요'); return; }
+      const t = askInt(`${placeName(from)}에서 같이 보낼 보급 토큰 수 (1 SP = 4T, 박스 보급은 무제한)`, ids.length ? 0 : 4); if (t === null) return;
+      const ports = [...map.hexes.keys()].filter((h) => map.hex(h)!.features.port && game.ports[h]?.owner === side2 && (!ctx.rules.portUsable || ctx.rules.portUsable(h, side2)));
+      if (!ports.length) { flash('쓸 수 있는 아군 항구가 없음 (1.2c)'); return; }
+      startPick(`도착 항구 (1.2c 사용 가능 아군 항구)`, ports, (h) => { if (tryDo(() => Actions.sea(ctx, game, ids.map((u) => u.id), t, from, h))) { sel.clear(); selBox = null; selHex = h; } });
+      break;
+    }
+    case 'shiptobox': {
+      const side2 = acting()!;
+      const us = selUnits().filter((u) => u.side === side2);
+      const boxes = Object.entries(BOX_OWNER).filter(([p, sd]) => sd === side2 && p.startsWith('box:')).map(([p]) => p);
+      const ch = prompt(`보낼 박스 번호: ${boxes.map((b, i) => `${i + 1}=${b.slice(4)}`).join(', ')}`, '1'); if (ch === null) return;
+      const box = boxes[Number(ch) - 1]; if (!box) { flash('번호가 맞지 않음'); return; }
+      tryDo(() => Actions.sea(ctx, game, us.map((u) => u.id), 0, us[0]!.hex!, box)); sel.clear(); render(); break;
+    }
+    case 'expand': { const h = a.slice(7); view.state.expandedHex = view.state.expandedHex === h ? null : h; render(); break; }
+    case 'mode': tryDo(() => changeMode(ctx, game, x!, y as 'combat' | 'move', (z || null) as never)); break;
+    case 'release': tryDo(() => releaseReserve(game, x!)); break;
+    case 'endmove': tryDo(() => endMove(game)); break;
+    case 'breakout': tryDo(() => Actions.breakout(ctx, game, x!)); break;
+    case 'fuelhq': tryDo(() => Actions.fuelHq(ctx, game, x!)); break;
+    case 'fuelform': tryDo(() => Actions.fuelFormation(ctx, game, a.slice(9))); break;
+    case 'load': { const t = askInt('실을 토큰 수 (1 SP = 4T)', 4); if (t !== null) tryDo(() => Actions.loadTruck(game, x!, t)); break; }
+    case 'unload': { const t = askInt('내릴 토큰 수', 4); if (t !== null) tryDo(() => Actions.unloadTruck(ctx, game, x!, t)); break; }
+    case 'extender': tryDo(() => Actions.makeExtender(ctx, game, x!)); break;
+    case 'collapse': tryDo(() => Actions.collapseExtender(game, x!)); break;
+    case 'rail': case 'sea': {
+      const u = U(x!); const ids = selUnits().filter((v) => v.hex === u.hex).map((v) => v.id);
+      const t = askInt('같이 보낼 보급 토큰 수', 0); if (t === null) return;
+      const cands = k === 'rail'
+        ? [...map.hexes.keys()].filter((h) => map.hex(h)!.neighbors.some((n) => map.side(h, n)?.railroad) && (map.hex(h)!.features.settlement || map.hex(h)!.features.port))
+        : [...map.hexes.keys()].filter((h) => map.hex(h)!.features.port && game.ports[h]?.owner === u.side);
+      startPick(k === 'rail' ? '철도 도착 헥스' : '도착 항구', cands, (h) => tryDo(() => (k === 'rail' ? Actions.rail : Actions.sea)(ctx, game, ids.length ? ids : [u.id], t, u.hex!, h)));
+      break;
+    }
+    case 'breakdown': tryDo(() => Actions.breakdown(game, x!)); break;
+    case 'kill': if (confirm('이 유닛을 제거할까요?')) tryDo(() => eliminateUnit(game, x!)); break;
+    case 'lcload': { const t = askInt('같이 실을 보급 토큰', 0); if (t === null) return; tryDo(() => Actions.loadLC(ctx, game, [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
+    case 'land': if (selHex) tryDo(() => Actions.land(ctx, game, [...selShip][0]!, selHex!)); break;
+    case 'build': {
+      if (!selHex) return;
+      const ids = selUnits().map((u) => u.id);
+      const f = { hog: Actions.buildHedgehog, hogdown: Actions.reduceHedgehog, ab: Actions.buildAirbase, abdown: Actions.reduceAirbase, portfix: Actions.repairPort, portdmg: Actions.damagePort }[x as 'hog'];
+      tryDo(() => f(ctx, game, selHex!, ids)); break;
+    }
+    case 'blow': if (selHex) tryDo(() => Actions.blowDump(game, selHex!)); break;
+  }
+}
+
+function renderTools(): void {
+  // 공사·보급 저장소 파괴는 이동 페이즈 공통 도구
+  $('tools').innerHTML = `<div class="btns">${btn('진지 +', 'build:hog', '16.0b 체크한 유닛이 작업 (1 RE 전투 모드 유닛 또는 공병 능력 유닛)')}${btn('진지 −', 'build:hogdown')}${btn('항공 기지 +', 'build:ab', '15.3 공병 능력')}${btn('항공 기지 −', 'build:abdown')}${btn('항구 수리', 'build:portfix')}${btn('항구 파괴', 'build:portdmg')}${btn('보급 저장소 파괴', 'blow')}</div>`;
+}
+
+// ---------------- 시작 ----------------
+
+async function main(): Promise<void> {
+  map = await loadMapData(DATA);
+  ctx = makeCtx(map, SICILY2_RULES);
+  const img = await loadImage(map.meta.image.path);
+  view = new MapView($('map') as HTMLCanvasElement, map, img);
+  view.counterBase = COUNTERS;
+  view.onHexClick = onHexClick;
+  view.onCounterClick = onCounterClick;
+  view.onStackDblClick = onStackDblClick;
+  view.onCounterMenu = onCounterMenu;
+  document.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#ctxmenu')) closeMenu(); }, true);
+  document.addEventListener('wheel', closeMenu, { passive: true });
+  const tip = $('tip');
+  try { view.boxes = await (await fetch(DATA + 'map_boxes.json', { cache: 'no-store' })).json(); } catch { /* 보조표 없이 진행 */ }
+  try { view.groundBoxes = (await (await fetch(DATA + 'offmap_boxes.json', { cache: 'no-store' })).json()).boxes; } catch { /* 박스 없이 진행 */ }
+  view.onAirClick = onAirClick;
+  view.onShipClick = onShipClick;
+  view.onPlaceClick = onPlaceClick;
+  view.tray = (g): TrayBox[] => {
+    const out: TrayBox[] = [];
+    const groups = new Map<string, Aircraft[]>();
+    for (const a of g.aircraft) if (a.setup && !a.dead) (groups.get(a.setup) ?? groups.set(a.setup, []).get(a.setup)!).push(a);
+    for (const [k, list] of groups) { const sg = g.setupGroups?.[k]; out.push({ place: `setup:${k}`, title: `시작 배치 — ${SIDE_KO[sg?.side ?? list[0]!.side]}: ${sg?.label ?? k}`, side: sg?.side ?? list[0]!.side, units: [], aircraft: list }); }
+    const isl = g.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined);
+    if (isl.length) out.push({ place: ISLAND_ARRIVAL_BOX, title: '섬 도착 증원 — 적 ZOC 밖 아군 항구에 배치 (2.1b)', side: 'axis', units: isl, aircraft: [] });
+    return out;
+  };
+  view.refitLimit = (base) => ctx.rules.offMapRefitLimit?.[base];
+  view.onPortHits = (hex, hits) => { if ((game.ports[hex]?.hits ?? 0) !== hits) tryDo(() => Actions.setPortHits(ctx, game, hex, hits)); };
+  view.shippingCapT = (side) => ctx.rules.seaCap(game, side) * 4;
+  view.onGroundSupport = (side, n) => { if (game.gsAvail?.[side] !== n) tryDo(() => Actions.setGroundSupport(game, side, n)); };
+  view.onShipping = (side, t) => tryDo(() => Actions.setShipping(ctx, game, side, t));
+  view.onTrackClick = (b) => {
+    const side = trackSide();
+    if (b.kind === 'gs') view.onGroundSupport(side, b.n);
+    else if (b.kind === 'ship') {
+      const rem = Math.max(0, ctx.rules.seaCap(game, side) * 4 - game.seaCapUsed[side] * 4);
+      view.onShipping(side, b.unit === 'sp' ? b.n * 4 + (rem % 4) : Math.floor(rem / 4) * 4 + b.n);
+    }
+  };
+  view.onHover = (id, x, y) => {
+    const [wx, wy] = view.world(x, y), bx = view.boxAt(wx, wy);
+    if (bx) {
+      tip.textContent = boxTip(bx);
+      tip.style.display = 'block'; tip.style.left = x + 14 + 'px'; tip.style.top = y + 14 + 'px';
+      return;
+    }
+    if (!id) { tip.style.display = 'none'; return; }
+    const h = map.hex(id)!;
+    tip.textContent = `${id} ${h.terrains.map((k) => map.terrain.hexTerrain[k]?.nameKo ?? k).join('/')}${h.features.names ? ' · ' + h.features.names.join(', ') : ''}`;
+    tip.style.display = 'block'; tip.style.left = x + 14 + 'px'; tip.style.top = y + 14 + 'px';
+  };
+  const counters: CounterFile = await loadCounters(DATA);
+  let scenarios: ScenarioIndexEntry[] = [];
+  try { scenarios = await loadScenarioIndex(DATA); } catch { scenarios = []; }
+  const selEl = $('scenario') as HTMLSelectElement;
+  selEl.innerHTML = scenarios.map((s) => `<option value="${s.id}">${esc(s.title)} · ${esc(s.startDate)} 시작 (유닛 ${s.units})</option>`).join('')
+    + '<option value="demo">데모 (실제 카운터, 가짜 배치)</option>';
+  const startScenario = async (id: string) => {
+    if (id === 'demo') game = beginGame(ctx, demoFromCounters(counters));
+    else {
+      const sc = await loadScenario(DATA, id);
+      const optionals = ($('optionals') as HTMLInputElement).checked ? ['4.1', '4.3', '4.4', '4.3/4.4'] : [];
+      game = beginGame(ctx, buildScenario(sc, counters, map, { optionals }));
+    }
+    history.length = 0; noticeQ.length = 0; noticeStep = 0; sel.clear(); selAir.clear(); selShip.clear(); pick = null; selHex = null; selBox = null;
+    view.state.expandedHex = null;
+    try { localStorage.setItem('ocs.scenario', id); } catch { /* 저장소 없음 */ }
+    render(); view.fit();
+  };
+  let saved = 'sicily2-1a';
+  try { saved = localStorage.getItem('ocs.scenario') ?? saved; } catch { /* 저장소 없음 */ }
+  if (![...selEl.options].some((o) => o.value === saved)) saved = selEl.options[0]?.value ?? 'demo';
+  selEl.value = saved;
+  selEl.onchange = () => { if (history.length && !confirm('지금 게임을 버리고 새 시나리오를 시작할까요?')) { selEl.value = game.scenarioId; return; } void startScenario(selEl.value); };
+  ($('optionals') as HTMLInputElement).onchange = () => { if (!history.length || confirm('선택 규칙을 바꿔 다시 시작할까요?')) void startScenario(selEl.value); };
+  if (saved === 'demo') game = beginGame(ctx, demoFromCounters(counters));
+  else game = beginGame(ctx, buildScenario(await loadScenario(DATA, saved), counters, map, {}));
+
+  $('next').onclick = () => { pick = null; if (tryDo(() => advanceStep(ctx, game))) { sel.clear(); selAir.clear(); selShip.clear(); render(); } };
+  $('undo').onclick = () => { const p = history.pop(); if (p) { game = p; pick = null; render(); } };
+  $('fit').onclick = () => view.fit();
+  ($('grid') as HTMLInputElement).onchange = (e) => { view.state.showGrid = (e.target as HTMLInputElement).checked; view.draw(); };
+  ($('zocToggle') as HTMLInputElement).onchange = (e) => { showZoc = (e.target as HTMLInputElement).checked; render(); };
+  ($('supplyToggle') as HTMLInputElement).onchange = (e) => { showSupply = (e.target as HTMLInputElement).checked; render(); };
+  document.body.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const nb = t.closest<HTMLElement>('[data-notice]');
+    if (nb) { dismissNotice(nb.dataset.notice as 'one' | 'next' | 'skip' | 'all'); return; }
+    const act = t.closest<HTMLElement>('[data-act]');
+    if (act) { closeMenu(); onAct(act.dataset.act!); return; }
+    const pk = t.closest<HTMLElement>('[data-pick]');
+    if (pk) {
+      const [kind, id] = [pk.dataset.pick!.slice(0, 1), pk.dataset.pick!.slice(2)];
+      const m: ClickMods = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, right: false };
+      if (kind === 'u') onCounterClick(id, m); else if (kind === 'a') onAirClick(id, m); else onShipClick(id, m);
+      return;
+    }
+    const go = t.closest<HTMLElement>('[data-goto]');
+    if (go) { e.preventDefault(); selHex = go.dataset.goto!; selBox = null; view.centerOn(selHex); render(); }
+  });
+  document.body.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    const toggle = (set: Set<string>, id: string) => { if (t.checked) set.add(id); else set.delete(id); render(); };
+    if (t.dataset.sel) toggle(sel, t.dataset.sel);
+    if (t.dataset.selair) toggle(selAir, t.dataset.selair);
+    if (t.dataset.selship) toggle(selShip, t.dataset.selship);
+  });
+  window.addEventListener('keydown', (e) => {
+    if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    if (noticeQ.length && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) {
+      e.preventDefault();
+      const inSteps = (noticeQ[0]!.steps?.length ?? 0) > noticeStep;
+      dismissNotice(e.key === 'Escape' ? (inSteps ? 'skip' : 'all') : 'next');
+      return;
+    }
+    if (e.key === 'n' || e.key === 'N') { if (noticeQ.length) { dismissNotice('next'); return; } $('next').click(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); }
+    if (e.key === 'Escape') closeMenu();
+    if (e.key === 'Escape') { sel.clear(); selAir.clear(); selShip.clear(); pick = null; view.state.expandedHex = null; render(); }
+    if (e.key === 's' || e.key === 'S') { const cb = $('supplyToggle') as HTMLInputElement; cb.checked = !cb.checked; cb.onchange?.(new Event('change')); }
+  });
+  renderTools();
+  render();
+  // 개발용: 콘솔에서 상태 확인
+  (window as any).ocs = { get game() { return game; }, map, view, ctx, accessibleDumps, totalTokens, isCombatUnit };
+}
+
+main().catch((e) => { document.body.innerHTML = `<pre style="color:#f88;padding:16px">${esc(String(e?.stack ?? e))}</pre>`; });

@@ -1,0 +1,290 @@
+// 지상 이동 (OCS 4.3 6.0) — 지형 비용, 도달 범위, 경로.
+//
+//  - 헥스 비용: 헥스 안 지형 중 가장 비싼 것 (6.2d). 도시·마을은 'ot'라 무시.
+//  - 헥스변 가산: 소하천 (6.2b). 공병 능력 아군이 출발·도착 헥스에 있으면 소하천 무시 (13.8b)
+//  - 도로류(도로·소로·철도)를 따라가면 그 비용만 내고 다른 지형·헥스변 무시 (6.2a)
+//  - 금지 지형·헥스변 (6.2c), 바다막힘, 역방향 조건 (6.1d)
+//  - 'All': 그 페이즈에 MP를 안 쓴 유닛만 진입, MA 전부 소모 (TEC 표기 해석)
+//  - 최소 1헥스 이동 (6.1c)
+//  - 적 ZOC: Truck MP는 진입 시 정지 (4.5a A), 무효화 (4.5b). Strat은 진입 불가 (5.8a)
+//  - 항공 저지 지대: 진입 헥스마다 +1 MP, Leg는 마커 헥스만 (14.8c)
+//  - 적 전투 유닛 헥스 진입 불가, 적 비전투만 있으면 공격 가능 유닛만 진입 (4.8c)
+
+import type { HexId } from './hexgrid';
+import type { MapData, Mobility, MoveEntry } from './mapdata';
+import {
+  combatUnitsAt, enemyNonCombatAt, type GameState,
+} from './game';
+import {
+  canAttack, effectiveMA, engineerCapable, face, hasZoc, isCombatUnit, onMap, otherSide,
+  type MovePhase, type Side, type Unit,
+} from './units';
+
+export const ALL = 'ALL' as const;
+export type StepCost =
+  | { kind: 'road'; cost: number; via: 'road' | 'track' | 'railroad' }
+  | { kind: 'off'; cost: number | typeof ALL };
+
+function entryCost(v: MoveEntry | undefined): number | typeof ALL | null {
+  if (v === undefined || v === 'ot') return 0;
+  if (typeof v === 'number') return v;
+  if (v === 'P') return null;
+  if (v === 'All') return ALL;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** 헥스 진입 비용 (도로 미사용). null = 금지 */
+export function hexEntryCost(map: MapData, id: HexId, m: Mobility): number | typeof ALL | null {
+  const h = map.hex(id);
+  if (!h) return null;
+  let worst: number | typeof ALL = 0;
+  for (const t of h.terrains) {
+    const c = entryCost(map.terrain.hexTerrain[t]?.move[m]);
+    if (c === null) return null;
+    if (c === ALL) worst = ALL;
+    else if (worst !== ALL && c > worst) worst = c;
+  }
+  return worst;
+}
+
+function riverAdd(map: MapData, m: Mobility): number {
+  const v = map.terrain.lineFeatures['minorRiver']?.move[m];
+  return typeof v === 'number' ? v : Number(String(v ?? '0').replace('+', '')) || 0;
+}
+
+function roadCost(map: MapData, key: 'road' | 'track' | 'railroad', m: Mobility): number {
+  const v = map.terrain.lineFeatures[key]?.move[m];
+  return typeof v === 'number' ? v : 1;
+}
+
+export interface StepOpts {
+  /** 소하천 무시 (교량, 13.8b) */
+  bridged?: boolean;
+  /** 도로 사용 금지 (오버런 8.1c) */
+  noRoad?: boolean;
+}
+
+/** from → to 한 칸 이동 비용 (인접 가정). null = 이동 불가 */
+export function stepCost(map: MapData, from: HexId, to: HexId, m: Mobility, o: StepOpts = {}): StepCost | null {
+  if (!map.isLand(to)) return null;
+  const side = map.side(from, to);
+
+  let road: StepCost | null = null;
+  if (!o.noRoad) {
+    for (const via of ['road', 'track', 'railroad'] as const) {
+      if (!side?.[via]) continue;
+      const c = roadCost(map, via, m);
+      if (!road || c < road.cost) road = { kind: 'road', cost: c, via };
+    }
+  }
+
+  let off: StepCost | null = null;
+  if (!side?.seaBlocked) {
+    const enter = hexEntryCost(map, to, m);
+    const back = hexEntryCost(map, from, m);
+    if (enter !== null && back !== null) {
+      const add = side?.river && !o.bridged ? riverAdd(map, m) : 0;
+      off = { kind: 'off', cost: enter === ALL ? ALL : enter + add };
+    }
+  }
+
+  if (road && off) {
+    if (off.cost === ALL) return road;
+    return off.cost < road.cost ? off : road;
+  }
+  return road ?? off;
+}
+
+// ---------------- ZOC·차단 ----------------
+
+/** side 입장에서 적 ZOC가 미치는 헥스 (4.5) */
+export function enemyZoc(s: GameState, map: MapData, side: Side): Set<HexId> {
+  const out = new Set<HexId>();
+  for (const u of s.units) {
+    if (u.side === side || !hasZoc(u)) continue;
+    for (const n of map.neighbors(u.hex!)) out.add(n);
+  }
+  return out;
+}
+
+/** 아군 전투 유닛이 있는 헥스 = ZOC 무효화 (4.5b). except는 제외할 유닛(움직이는 유닛) */
+export function negatedHexes(s: GameState, side: Side, except: Set<string> = new Set()): Set<HexId> {
+  const out = new Set<HexId>();
+  for (const u of s.units) {
+    if (u.side !== side || except.has(u.id) || !onMap(u) || !isCombatUnit(u)) continue;
+    out.add(u.hex!);
+  }
+  return out;
+}
+
+/** 항공 저지 지대 추가 비용 (14.8c) */
+export function trainbustCost(s: GameState, map: MapData, side: Side, hex: HexId, m: Mobility): number {
+  for (const t of s.trainbusting) {
+    if (t.bySide === side) continue;
+    if (t.hex === hex) return 1;
+    if (m !== 'leg' && map.neighbors(t.hex).includes(hex)) return 1;
+  }
+  return 0;
+}
+
+function bridgedFor(s: GameState, side: Side, from: HexId, to: HexId): boolean {
+  return s.units.some((u) => u.side === side && onMap(u) && (u.hex === from || u.hex === to) && engineerCapable(u));
+}
+
+// ---------------- 일반 경로 탐색 ----------------
+
+export interface ReachNode {
+  hex: HexId;
+  spent: number;
+  prev: HexId | null;
+  stop: boolean;
+  why?: 'zoc' | 'all' | 'minimum';
+}
+
+export interface SearchOpts {
+  side: Side;
+  mobility: Mobility;
+  maxMP: number;
+  starts: HexId[];
+  /** 이미 쓴 MP (이동 계속) */
+  startSpent?: number;
+  /** ZOC 처리: stop = 들어가면 멈춤(Truck 이동), block = 못 들어가고 못 나감(보급 경로), enterBlock = 못 들어감(Strat), ignore */
+  zocMode: 'stop' | 'block' | 'enterBlock' | 'ignore';
+  /** 이 진영 지상 유닛이 들어갈 수 없는 헥스 (예: Sicily II 1.2d 연합 → 토) */
+  forbidden?: (hex: HexId) => boolean;
+  zoc?: Set<HexId>;
+  negated?: Set<HexId>;
+  /** 적 비전투만 있는 헥스 진입 허용 (공격 가능 유닛) */
+  enterEnemyNonCombat: boolean;
+  /** 항공 저지 비용 적용 (보급 경로는 무시, 12.3d) */
+  trainbusting: boolean;
+  /** 6.1c, 'All' 적용 (실제 이동) */
+  unitRules: boolean;
+  /** 적 유닛 헥스에서 멈춤 (비전투 진입 시 특수 전투로 정지) */
+}
+
+export function search(s: GameState, map: MapData, o: SearchOpts): Map<HexId, ReachNode> {
+  const result = new Map<HexId, ReachNode>();
+  const en = otherSide(o.side);
+  const enemyCombat = new Set(s.units.filter((u) => u.side === en && onMap(u) && isCombatUnit(u)).map((u) => u.hex!));
+  const startSpent = o.startSpent ?? 0;
+  const open: ReachNode[] = [];
+  for (const st of o.starts) {
+    const n: ReachNode = { hex: st, spent: startSpent, prev: null, stop: false };
+    // 보급 경로: 출발 헥스가 무효화 안 된 적 ZOC면 나갈 수 없다
+    if (o.zocMode === 'block' && o.zoc?.has(st) && !o.negated?.has(st)) n.stop = true;
+    result.set(st, n);
+    open.push(n);
+  }
+  const startSet = new Set(o.starts);
+
+  while (open.length) {
+    open.sort((a, b) => a.spent - b.spent);
+    const cur = open.shift()!;
+    if (cur.stop) continue;
+    if (result.get(cur.hex) !== cur) continue;
+
+    for (const next of map.neighbors(cur.hex)) {
+      if (enemyCombat.has(next)) continue;
+      if (o.forbidden?.(next)) continue;
+      const nonCombatEnemy = enemyNonCombatAt(s, map, next, o.side);
+      if (nonCombatEnemy && !o.enterEnemyNonCombat && o.unitRules) continue;
+      const inZoc = !!o.zoc?.has(next) && !o.negated?.has(next);
+      if (inZoc && (o.zocMode === 'enterBlock' || o.zocMode === 'block')) continue;
+      const sc = stepCost(map, cur.hex, next, o.mobility, { bridged: bridgedFor(s, o.side, cur.hex, next) });
+      if (!sc) continue;
+      const extra = o.trainbusting ? trainbustCost(s, map, o.side, next, o.mobility) : 0;
+
+      let spent: number;
+      let stop = false;
+      let why: ReachNode['why'];
+      const fresh = o.unitRules && startSet.has(cur.hex) && cur.spent === 0;
+      if (sc.cost === ALL) {
+        if (!o.unitRules || !fresh) continue;
+        spent = o.maxMP; stop = true; why = 'all';
+      } else if (cur.spent + sc.cost + extra <= o.maxMP) {
+        spent = cur.spent + sc.cost + extra;
+      } else if (fresh) {
+        spent = o.maxMP; stop = true; why = 'minimum';
+      } else {
+        continue;
+      }
+      if (inZoc && o.zocMode === 'stop') { stop = true; why = why ?? 'zoc'; }
+      if (nonCombatEnemy && o.unitRules) stop = true; // 9.14 특수 전투 후 계속 이동은 허용하지만 경로 계산은 여기서 끊는다
+
+      const old = result.get(next);
+      if (old && (old.spent < spent || (old.spent === spent && !old.stop))) continue;
+      const node: ReachNode = { hex: next, spent, prev: cur.hex, stop, why };
+      result.set(next, node);
+      open.push(node);
+    }
+  }
+  return result;
+}
+
+export function pathTo(reach: Map<HexId, ReachNode>, target: HexId): HexId[] {
+  const path: HexId[] = [];
+  let cur = reach.get(target);
+  while (cur) {
+    path.unshift(cur.hex);
+    cur = cur.prev ? reach.get(cur.prev) : undefined;
+  }
+  return path;
+}
+
+/**
+ * 유닛(또는 스택)이 이 페이즈에 갈 수 있는 헥스.
+ * 스택이면 가장 느린 유닛 기준으로 각자 계산한 교집합 (6.1e, 6.1f).
+ */
+export function reachable(s: GameState, map: MapData, movers: Unit[], phase: MovePhase, forbidden?: (side: Side, hex: HexId) => boolean): Map<HexId, ReachNode> {
+  if (!movers.length) return new Map();
+  const lead = movers[0]!;
+  if (!lead.hex || movers.some((u) => u.moved || u.hex !== lead.hex)) return new Map();
+  const except = new Set(movers.map((u) => u.id));
+  const zoc = enemyZoc(s, map, lead.side);
+  const negated = negatedHexes(s, lead.side, except);
+  let acc: Map<HexId, ReachNode> | null = null;
+  for (const u of movers) {
+    const ma = effectiveMA(u, phase);
+    if (ma <= 0) return new Map();
+    const m = face(u).mobility;
+    const r = search(s, map, {
+      side: u.side, mobility: m, maxMP: ma, starts: [u.hex!], startSpent: u.mpSpent,
+      zocMode: u.mode === 'strat' ? 'enterBlock' : m === 'truck' ? 'stop' : 'ignore',
+      zoc, negated,
+      enterEnemyNonCombat: canAttack(u),
+      trainbusting: true, unitRules: true,
+      forbidden: forbidden ? (h) => forbidden(u.side, h) : undefined,
+    });
+    if (!acc) { acc = r; continue; }
+    const merged = new Map<HexId, ReachNode>();
+    for (const [h, n] of acc) {
+      const o2 = r.get(h);
+      if (!o2) continue;
+      merged.set(h, { ...n, stop: n.stop || o2.stop, why: n.why ?? o2.why });
+    }
+    acc = merged;
+  }
+  // 교집합 경로가 끊어진 노드 제거
+  const out = new Map<HexId, ReachNode>();
+  for (const [h, n] of acc!) {
+    let ok = true; let c: ReachNode | undefined = n;
+    while (c && c.prev) { c = acc!.get(c.prev); if (!c) { ok = false; break; } }
+    if (ok) out.set(h, n);
+  }
+  return out;
+}
+
+/** 공격·이동 가능 판정 9.1f: 이 유닛이 from에서 to로 들어갈 수 있는가 (유닛·ZOC 무시) */
+export function canEnterForCombat(map: MapData, from: HexId, to: HexId, m: Mobility, overrun: boolean): boolean {
+  const sc = stepCost(map, from, to, m, { noRoad: overrun });
+  if (!sc) return false;
+  if (overrun) return sc.cost !== ALL && sc.cost <= 3; // 8.1b
+  return true;
+}
+
+/** 이 헥스에 적 전투 유닛이 있는지 (편의) */
+export function hasEnemyCombat(s: GameState, hex: HexId, side: Side): boolean {
+  return combatUnitsAt(s, hex, otherSide(side)).length > 0;
+}

@@ -1,0 +1,342 @@
+// 게임 상태 전체와 게임별 규칙(GameRules) 인터페이스, 공용 조회 함수.
+
+import type { HexId } from './hexgrid';
+import { hexDistance } from './hexgrid';
+import type { MapData } from './mapdata';
+import type { RngState } from './rng';
+import type { TurnPos } from './sequence';
+import {
+  currentRE, isCombatUnit, onMap, otherSide,
+  type AirBase, type Aircraft, type Dump, type Hedgehog, type PortState, type Ship, type Side, type Trainbusting, type Unit,
+} from './units';
+
+export class RuleError extends Error {}
+
+/** 게임별 규칙 (Sicily II 등). 공용 규칙 엔진이 여기서 수치를 가져온다. */
+export interface GameRules {
+  id: string;
+  name: string;
+  /** 지상 보급원 헥스 (12.6a 1번: 증원 진입 철도 헥스 + 게임 규칙의 보급원) */
+  supplySources(s: GameState, map: MapData, side: Side): HexId[];
+  /** 게임 특별 규칙상 언제나 일반 보급을 받는 유닛 (예: Sicily II 1.2d 이탈리아 끝(The Toe)) */
+  alwaysSupplied?(s: GameState, map: MapData, u: Unit): boolean;
+  /** 무제한 보급이 있는 오프맵 박스 (Sicily II 1.4) */
+  unlimitedSupplyBox?(s: GameState, place: string, side: Side): boolean;
+  /** 이 진영이 쓸 수 있는 항구인가 (Sicily II 1.2c). 없으면 모두 가능 */
+  portUsable?(hex: HexId, side: Side): boolean;
+  /** 오프맵 항공 기지 ↔ 같은 곳의 지상 유닛 박스 (Sicily II 1.4a: 항공 수송은 같은 박스의 화물을 실을 수 있음) */
+  airBaseBox?: Record<string, string>;
+  /** 전략 이동 모드를 못 쓰는 진영 (Sicily II 2.5 추축) */
+  noStratMode?: Side[];
+  /** 증원 페이즈에 도착 처리 직전 (예: Sicily II 4.1 29 PG 방출 굴림). 반환 = 알림 */
+  beforeArrivals?(s: GameState, side: Side): { title: string; lines: string[]; steps?: NoticeStep[] } | null;
+  /** 승리 판정 (게임별) */
+  victory?: {
+    evaluate(s: GameState, ctx: { map: MapData; rules: GameRules }): { lines: string[]; verdict: string; vp?: number };
+    atTurnEnd?(s: GameState, ctx: { map: MapData; rules: GameRules }, ended: number): string[];
+    earlyEnd?(s: GameState, ctx: { map: MapData; rules: GameRules }): string | null;
+  };
+  /** 게임 턴이 끝났을 때 일어나는 도착표 이벤트 (Sicily II 15쪽). 반환 = 알림 줄 */
+  turnEndEvents?(s: GameState, endedTurn: number): string[];
+  /** 증원이 도착할 때의 특별 처리 (예: Do.217K 도착 상태 굴림) */
+  onAircraftArrival?(s: GameState, a: import('./units').Aircraft): string | null;
+  /** 제거된 함선이 다시 돌아오는가 (Sicily II 3.2c C: LST는 1–6턴 뒤 Floating Forces) */
+  shipReturns?(sh: import('./units').Ship): { box: string } | null;
+  /** 공수 강하 특별 규칙 (Sicily II 2.3b, 3.3) */
+  airDrop?: {
+    /** 14.10b 계획 제한 무시 (3.3b) */
+    noPlanning?: Side[];
+    /** 전투 유닛 강하 불가, SP만 (2.3b 추축, 3.3c 연합 14일 턴 뒤) */
+    spOnly?(s: GameState, side: Side): boolean;
+    /** 산개 (3.3e) */
+    scatter?: Side[];
+    /** 공수 성공 굴림 수정치 (3.3e가 말하는 '표의 연합 −1') */
+    drm?: Partial<Record<Side, number>>;
+    /** 3.3d '쓰지 않으면 잃는다': 첫 두 턴 동안 편제별로 강하해야 할 BG 수 */
+    useItOrLoseIt?: { formations: string[]; need(s: GameState): number; byTurn: number };
+  };
+  /** 수송 포인트 노획 제한 (Sicily II 1.6b·c) */
+  transportCapture?: { capturable(u: Unit): boolean; roundUnit?(group: Unit[]): number };
+  /** 이 진영 지상 유닛이 들어갈 수 없는 헥스 (Sicily II 1.2d: 연합 → 토) */
+  forbiddenHex?(side: Side, hex: HexId): boolean;
+  /** 페리 (Sicily II 2.2b): 쓸 수 있는 진영, 노선당 용량(토큰) */
+  ferry?: { side: Side; capT: number };
+  /** 해안 방어(coastal) 유닛 충성도 검사 (Sicily II 2.6b) */
+  loyaltyTest?: boolean;
+  /** 시설 포격/폭격만 할 수 있는 항공기 이름 (Sicily II 1.9c 전략 폭격기) */
+  facilityOnlyAircraft?: RegExp;
+  /** 국적 → 진영(faction). 같은 공격·포격·항공 임무에는 한 진영만 (Sicily II 1.8a·b) */
+  factionOf?(nationality: string | undefined): string;
+  /** 턴당 철도 수송량 (13.3b) */
+  railCap(s: GameState, side: Side): number;
+  /** 턴당 해상 수송량 (19.0f) */
+  seaCap(s: GameState, side: Side): number;
+  /** 힙 샷 가능 국적 (14.7d B) */
+  hipShootNationalities: string[];
+  /** 날씨 결정 (17.0). 없으면 날씨 없음 */
+  rollWeather?(s: GameState, roll: number): string;
+  /** 날씨가 비행을 막는지 */
+  flightAllowed?(weather: string, phase: 'movement' | 'reaction' | 'exploitation'): boolean;
+  /** 상륙표 (18.5f): 지형별 [실패 최대, 혼합 최대] */
+  alt: Record<string, [number, number]>;
+  altModifiers(s: GameState, map: MapData, hex: HexId, side: Side, cargo: Unit[]): Array<[string, number]>;
+  /** 보충표 (13.5): 국적 그룹별로 주사위 → 결과 */
+  replGroups: Record<Side, string[]>;
+  rollRepl(side: Side, group: string, roll: number): { air: number; paxOrEq: number; pax: number };
+  /** 재건 비용 (Rebuild Table) */
+  rebuildCost(u: Unit): { eq: number; pax: number };
+  /** 보충은 저장 불가 (Sicily II) */
+  replsExpireEndOfPhase: boolean;
+  /** 오프맵 항공 기지 → 진입점(AEP) 거리 조회 */
+  offMapBaseRange?(map: MapData, base: string, target: HexId): number;
+  offMapBases?: Record<Side, string[]>;
+  /** 오프맵 기지별 페이즈당 항공 유닛 정비 한도 (Sicily II 1.4b, 지도 'Refit is N'). 없으면 무제한 */
+  offMapRefitLimit?: Record<string, number>;
+  /** 지도 위 기지의 레벨당 정비 수 (15.1B 기본 2, Sicily II 1.9b 연합 1) */
+  refitPerLevel?(side: Side): number;
+  /** 지상 지원 폭격 횟수 제한을 쓰는지 (Sicily II 1.9a, 선택 규칙) */
+  gsLimit?: boolean;
+  /** 날씨 페이즈 GS 횟수 굴림 (주사위 1개). 없으면 지도 트랙에서 직접 정함 */
+  rollGs?(side: Side, roll: number): number;
+  /** 공중 보급·확장기지 등 기타 */
+  airStripsAllowed: boolean;
+  /** 전용 피해 트랙이 있는 항구의 피해별 용량(토큰) */
+  portCapacityT(map: MapData, hex: HexId, hits: number): number;
+  /** 증원 진입: 지도 가장자리 대체 헥스 (13.6b) */
+}
+
+export interface PendingCombat {
+  kind: 'combat';
+  id: number;
+  overrun: boolean;
+  attackerSide: Side;
+  defenderHex: HexId;
+  attackerIds: string[];
+  defenderIds: string[];
+  /** 전투 시작 때 적(공격측) 전투 유닛이 있던 헥스 — 후퇴 불가 (9.12f) */
+  enemyHexesAtStart: HexId[];
+  attackHexes: HexId[];
+  arAttacker: string;
+  arDefender: string;
+  result: { attacker: { loss: number; option: number; exploit?: number }; defender: { loss: number; option: number; dg?: boolean }; text: string };
+  /** 진행 단계 */
+  stage: 'attacker' | 'defender' | 'advance' | 'done';
+  attackerRetreated: boolean;
+  /** 전투 보급을 낸 공격 유닛 (전진 가능, 9.12g A) */
+  suppliedAttackers: string[];
+  exploitEligible: boolean;
+  summary: string[];
+}
+
+export type Pending = PendingCombat;
+
+export interface GameState {
+  scenarioId: string;
+  rulesId: string;
+  pos: TurnPos;
+  lastTurn: number;
+  rng: RngState;
+  units: Unit[];
+  dumps: Dump[];
+  aircraft: Aircraft[];
+  ships: Ship[];
+  airbases: AirBase[];
+  hedgehogs: Hedgehog[];
+  ports: Record<HexId, PortState>;
+  trainbusting: Trainbusting[];
+  /** 철도 통제 (13.3h). 없는 헥스는 아무도 통제하지 않음 */
+  control: Record<HexId, Side>;
+  weather: string;
+  /** 연료를 낸 편제 (12.5c A) */
+  fueledFormations: Record<Side, string[]>;
+  railCapUsed: Record<Side, number>;
+  seaCapUsed: Record<Side, number>;
+  /** 이번 페이즈 일반 포격을 받은 헥스 (10.0e A) */
+  barragedHexes: HexId[];
+  /** 이번 전투 단계에 공격받은 헥스 (9.1c) */
+  attackedHexes: HexId[];
+  /** 보충 풀 (13.5) */
+  repls: Record<Side, { pax: number; eq: number; air: number; choice: number }>;
+  /** 공수 강하 계획 (14.10b) */
+  dropPlans: Array<{ unitId: string; hex: HexId; turn: number }>;
+  /** 진지·기지 공사 기록: 헥스 → 턴 */
+  pending: Pending | null;
+  /** 지금 움직이는 유닛·스택 (6.1g: 다른 유닛을 움직이면 이 유닛들의 이동은 끝난다) */
+  activeIds: string[];
+  /** 예정된 보급 도착 (시나리오) */
+  supplyArrivals: Array<{ turn: number; side: Side; hex: HexId; tokens: number }>;
+  /** 국적별 분견대 형판 (20.0g) */
+  breakdownTemplates: Record<string, Omit<import('./units').UnitDef, 'id' | 'side'>>;
+  /** 이번 항공 유닛 정비 페이즈에 오프맵 기지별로 정비한 항공기 수 */
+  offMapRefitUsed?: Record<string, number>;
+  /** 이번 턴 남은 지상 지원(GS) 폭격 횟수 (Sicily II 1.9a). 없는 진영은 제한 없음(미설정) */
+  gsAvail?: Partial<Record<Side, number>>;
+  /** 게임 종료 */
+  over?: boolean;
+  /** 시나리오 이름·승리 헥스·주의 사항 (VASSAL 시나리오에서 읽음) */
+  scenarioTitle?: string;
+  victoryHexes?: HexId[];
+  scenarioNotes?: string[];
+  /** 시나리오 규칙 (Sicily II 규칙서 6.0) */
+  scenario?: ScenarioRules;
+  /** 2.6b 충성도 검사 결과: 편제(없으면 유닛 id) → 통과/항복 */
+  loyalty?: Record<string, 'passed' | 'failed'>;
+  /** 이번 이동 페이즈에 페리 노선별로 쓴 양 (토큰, 노선 번호 → T) */
+  ferryUsed?: Record<number, number>;
+  /** 3.3d 편제별로 강하(낙하산·글라이더)한 BG 수 */
+  airborneDropped?: Record<string, number>;
+  /** 다음 증원 페이즈에 더해 줄 보충 (도착표 이벤트) */
+  bonusRepls?: Partial<Record<Side, { pax: number; eq: number; air: number; choice: number }>>;
+  /** 승리 판정 기록: 상황 점수(턴별), 시나리오 표시 */
+  vpSituational?: Array<{ turn: number; pts: number }>;
+  vpMarks?: Record<string, boolean>;
+  /** 남은(가진) 예비 마커 수 (5.7). 없으면 제한 없음 */
+  reserveMarkers?: Partial<Record<Side, number>>;
+  /** Sicily II 4.1: 29 PG 사단 방출 대기 (선택 규칙) */
+  pg29?: { released: boolean };
+  /** 아직 확인하지 않은 알림 (UI가 꺼내 간다) */
+  notices?: Notice[];
+  /** 시나리오 시작 굴림을 했는지 (1.10a 항구 피해 등) */
+  startRollsDone?: boolean;
+  /** 시나리오 4~6: 활성 추축 항공 유닛 수 굴림 결과와 선택 진행 */
+  airActivation?: { rolls: Record<string, number>; done: boolean };
+  /** 시작 전 배치 대기 중인 항공기 묶음 (시나리오 배치표의 'Based Off-Map' 등) */
+  setupGroups?: Record<string, SetupGroup>;
+  log: string[];
+  nextId: number;
+  /** 첫 플레이어 결정 결과 대기 */
+  firstPlayerRolls?: Record<Side, number>;
+}
+
+export interface ScenarioRules {
+  name: string;
+  startTurn: number;
+  /** 첫 턴의 첫 플레이어 (6.0 a — 이후는 매 턴 결정) */
+  firstPlayer: Side;
+  /** 시나리오가 정한 보급원 헥스, 항구를 보급원으로 쓰는지 (진영별) */
+  supplySources?: Partial<Record<Side, HexId[]>>;
+  portsAreSources?: Partial<Record<Side, boolean>>;
+  noRepl?: boolean;
+  noReinforcements?: boolean;
+  /** 1.9a GS 횟수: 숫자 = 시나리오 지정 (첫 턴만, gsEveryTurn이면 매 턴), 'roll' 또는 없음 = 주사위 */
+  gs?: Partial<Record<Side, number | 'roll'>>;
+  gsEveryTurn?: boolean;
+  /** 1.10a 항구 피해 굴림: 'roll' = 그대로, 'byControl' = 추축 항구 +1·연합 항구 −1 (시나리오 4) */
+  portDamage?: 'roll' | 'byControl';
+  /** 배치 뒤 주사위로 활성 독일·이탈리아 항공 유닛 수를 정함 (시나리오 4~6) */
+  axisAirActivation?: boolean;
+  /** 시나리오 시작 예비 마커 수 (Reserve Markers Available) */
+  reserveMarkers?: Partial<Record<Side, number>>;
+  /** 이 거리 안에 적(연합) 유닛이 있는 해안 방어 유닛은 충성도 검사 통과로 시작 (시나리오 4) */
+  cdPassedNear?: number;
+  victory: string[];
+  special: string[];
+}
+
+export interface SetupGroup {
+  side: Side;
+  /** offmap | sicily | sicilyOrToe | toeOrOffmap | any | carrier */
+  where: string;
+  label: string;
+}
+
+// ---------------- 조회 ----------------
+
+export function unitById(s: GameState, id: string): Unit {
+  const u = s.units.find((x) => x.id === id);
+  if (!u) throw new RuleError(`유닛 없음: ${id}`);
+  return u;
+}
+
+export function unitsAt(s: GameState, hex: HexId): Unit[] {
+  return s.units.filter((u) => u.hex === hex && onMap(u));
+}
+
+export function combatUnitsAt(s: GameState, hex: HexId, side?: Side): Unit[] {
+  return unitsAt(s, hex).filter((u) => isCombatUnit(u) && (!side || u.side === side));
+}
+
+export function hexOwnerSide(s: GameState, hex: HexId): Side | null {
+  const u = unitsAt(s, hex).find((x) => isCombatUnit(x));
+  return u ? u.side : null;
+}
+
+export function stackRE(s: GameState, hex: HexId, side: Side): number {
+  return combatUnitsAt(s, hex, side).reduce((a, u) => a + currentRE(u), 0);
+}
+
+export function hedgehogAt(s: GameState, hex: HexId): Hedgehog | undefined {
+  return s.hedgehogs.find((h) => h.hex === hex);
+}
+
+export function airbaseAt(s: GameState, hex: HexId): AirBase | undefined {
+  return s.airbases.find((b) => b.hex === hex);
+}
+
+export function dumpsAt(s: GameState, hex: HexId, side: Side): Dump[] {
+  return s.dumps.filter((d) => d.side === side && (d.tokens > 0 || d.unlimited) && dumpHex(s, d) === hex);
+}
+
+export function dumpHex(s: GameState, d: Dump): HexId | null {
+  if (d.onUnitId) {
+    const u = s.units.find((x) => x.id === d.onUnitId);
+    if (u) return u.hex;
+    const sh = s.ships.find((x) => x.id === d.onUnitId);
+    return sh?.hex ?? null;
+  }
+  return d.hex;
+}
+
+/** 헥스에 적 유닛이 있고 그것이 전투 유닛인지 */
+export function enemyCombatAt(s: GameState, hex: HexId, side: Side): boolean {
+  return combatUnitsAt(s, hex, otherSide(side)).length > 0;
+}
+
+/** 적 비전투 대상(보급 저장소·수송·진지·기지·항구·함선·항공기)만 있는 헥스 (4.8c, 9.14) */
+export function enemyNonCombatAt(s: GameState, map: MapData, hex: HexId, side: Side): boolean {
+  const en = otherSide(side);
+  if (s.units.some((u) => u.hex === hex && onMap(u) && u.side === en && !isCombatUnit(u))) return true;
+  if (s.dumps.some((d) => d.side === en && d.tokens > 0 && dumpHex(s, d) === hex)) return true;
+  if (s.hedgehogs.some((h) => h.hex === hex && h.side === en)) return true;
+  if (s.airbases.some((b) => b.hex === hex && b.side === en)) return true;
+  if (s.ships.some((sh) => sh.hex === hex && sh.side === en && !sh.dead)) return true;
+  const port = s.ports[hex];
+  if (port && port.owner === en && map.hex(hex)?.features.port) return true;
+  return false;
+}
+
+export function logp(s: GameState, msg: string): void {
+  s.log.push(msg);
+}
+
+/** 플레이어가 꼭 봐야 할 결과 (굴림·도착·보급 결과 등). 화면 위쪽 알림 창으로 하나씩 보여 준다 */
+/** 알림의 한 단계: 지도에서 그 헥스로 옮겨 가며 주사위와 결과를 하나씩 보여 준다 */
+export interface NoticeStep {
+  hex?: HexId;
+  /** 무엇에 대한 굴림인가 (예: 'Palermo (20.24)') */
+  place: string;
+  dice: number[];
+  /** 수정치·조건 (예: '+1 추축 항구', 'AR 3, 4스텝') */
+  mod?: string;
+  /** 결과 (예: '피해 3') */
+  result: string;
+  detail?: string;
+  /** 0 = 무해 … 3 = 심각 (색) */
+  severity?: number;
+}
+export interface Notice { title: string; lines: string[]; tone?: 'info' | 'roll' | 'warn'; steps?: NoticeStep[] }
+export function notify(s: GameState, title: string, lines: string[], tone: Notice['tone'] = 'info', steps?: NoticeStep[]): void {
+  const MAX = 14;
+  const shown = lines.length > MAX ? [...lines.slice(0, MAX), `… 외 ${lines.length - MAX}건 (기록 참고)`] : lines;
+  (s.notices ??= []).push({ title, lines: shown, tone, ...(steps?.length ? { steps } : {}) });
+}
+
+export function newId(s: GameState, prefix: string): string {
+  s.nextId += 1;
+  return `${prefix}${s.nextId}`;
+}
+
+/** 아군 HQ 중 거리 n 이내 */
+export function hqsWithin(s: GameState, hex: HexId, side: Side, n: number): Unit[] {
+  return s.units.filter((u) => u.side === side && u.kind === 'hq' && onMap(u) && hexDistance(u.hex!, hex) <= n);
+}

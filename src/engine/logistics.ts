@@ -1,0 +1,486 @@
+// 수송과 공사: 철도 (13.3), 해상 수송 (19.0f), 수송 유닛 (13.2), 확장기지 (12.7), 보급 저장소 파괴 (12.11a),
+// 함선 이동 (18.1), 상륙정·ALT (18.4, 18.5), 진지 (16.0), 항공 기지 (15.3, 15.4), 항구 (19.0c, d).
+
+import type { HexId } from './hexgrid';
+import { hexDistance } from './hexgrid';
+import type { MapData } from './mapdata';
+import {
+  airbaseAt, combatUnitsAt, dumpsAt, hedgehogAt, logp, RuleError, stackRE, unitById, unitsAt, type GameState,
+} from './game';
+import { enemyZoc } from './movement';
+import { d6, roll2d6 } from './rng';
+import { actingSide, currentStep, phasingSide } from './sequence';
+import { accessibleDumps, ensureFuel, payTokens, railNetwork, traceSources, inTraceSupply, type Ctx } from './supply';
+import { DUMP_BLOW } from '../rules/ocs43-charts';
+import {
+  currentRE, engineerCapable, face, isCombatUnit, onMap, otherSide, transportEquivalent,
+  type Side, type Unit,
+} from './units';
+
+function needStep(s: GameState, ids: string[], msg: string): void {
+  if (!ids.includes(currentStep(s.pos).id)) throw new RuleError(msg);
+}
+
+function inEnemyZoc(s: GameState, map: MapData, side: Side, hex: HexId): boolean {
+  return enemyZoc(s, map, side).has(hex);
+}
+
+// ---------------- 철도 (13.3) ----------------
+
+export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: number, from: HexId, to: HexId): void {
+  needStep(s, ['mv.move'], '철도 수송은 이동 페이즈에만 (13.3b)');
+  const side = phasingSide(s.pos)!;
+  const net = railNetwork(s, ctx, side, [from], false);
+  if (!net.detrainable.has(from) && !unitIds.some((id) => unitById(s, id).railRepair)) throw new RuleError('출발 헥스가 하차 가능 헥스가 아님 (13.3c)');
+  if (inEnemyZoc(s, ctx.map, side, from) || inEnemyZoc(s, ctx.map, side, to)) throw new RuleError('적 ZOC 안에서는 승차·하차 불가 (13.3e)');
+  if (!net.reached.has(to)) throw new RuleError('적 유닛·ZOC 없이 이어진 철도 경로 없음 (13.3e)');
+  if (!net.detrainable.has(to)) throw new RuleError('도착 헥스가 하차 가능 헥스가 아님 (13.3c)');
+  // 하차 가능 헥스 자체가 보급원에 이어져야 함 — 출발이 보급원 쪽이 아니어도 경로만 있으면 허용
+  let cost = tokens / 4;
+  const units = unitIds.map((id) => unitById(s, id));
+  for (const u of units) {
+    if (u.hex !== from || !onMap(u)) throw new RuleError(`${u.name}: 출발 헥스에 없음`);
+    if (!u.railRepair && (u.orientation !== 'move' || u.mode !== null)) throw new RuleError(`${u.name}: 이동 모드만 철도 이용 (5.6a)`);
+    if (u.mpSpent > u.faces.move.ma / 2) throw new RuleError(`${u.name}: 승차 전 MA 절반 초과 사용 (13.3e)`);
+    cost += transportEquivalent(u);
+  }
+  // 항공 저지 지대 통과 시 2배 (13.3a)
+  const tz = s.trainbusting.some((t) => t.bySide !== side && (net.reached.has(t.hex)));
+  if (tz) cost *= 2;
+  const cap = ctx.rules.railCap(s, side) - s.railCapUsed[side];
+  if (cost > cap + 1e-9) throw new RuleError(`철도 용량 부족: 필요 ${cost}, 남음 ${cap}`);
+  if (tokens > 0) {
+    const acc = dumpsAt(s, from, side).filter((d) => !d.onUnitId && d.movedBy !== 'transport').map((d) => ({ dump: d, via: null }));
+    if (!payTokens(acc, tokens)) throw new RuleError('출발 헥스 보급 부족');
+    s.dumps.push({ id: `D${s.nextId++}`, side, hex: to, tokens, movedBy: 'rail' });
+  }
+  s.railCapUsed[side] += cost;
+  for (const u of units) { u.hex = to; if (!u.railRepair) u.moved = true; }
+  logp(s, `철도: ${[...units.map((u) => u.name), tokens ? `${tokens}T` : ''].filter(Boolean).join(', ')} ${from} → ${to} (용량 ${cost}${tz ? ', 항공 저지 2배' : ''})`);
+}
+
+// ---------------- 해상 수송 (19.0f) ----------------
+
+export function portCapacityT(s: GameState, ctx: Ctx, hex: HexId, side: Side, forTrace = false): number {
+  const h = ctx.map.hex(hex);
+  if (!h?.features.port && !h?.features.ports) return 0;
+  const ps = s.ports[hex];
+  if (ps && ps.owner && ps.owner !== side) return 0;
+  // 19.0a 적 ZOC면 폐쇄 (일반 보급만 무효화 가능)
+  if (inEnemyZoc(s, ctx.map, side, hex)) {
+    if (!forTrace || !combatUnitsAt(s, hex, side).length) return 0;
+  }
+  return ctx.rules.portCapacityT(ctx.map, hex, ps?.hits ?? 0);
+}
+
+export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: number, from: HexId, to: HexId): void {
+  needStep(s, ['mv.move'], '해상 수송은 이동 페이즈에만 (19.0f B)');
+  const side = phasingSide(s.pos)!;
+  const units = unitIds.map((id) => unitById(s, id));
+  let load = tokens;
+  for (const u of units) {
+    if (u.hex !== from) throw new RuleError(`${u.name}: 출발 항구에 없음`);
+    if (u.orientation !== 'move' || u.mode !== null) throw new RuleError(`${u.name}: 이동 모드만 (19.0f A)`);
+    if (u.mpSpent > 0 || u.moved) throw new RuleError(`${u.name}: 해상 수송 전후로 이동 불가 (19.0f C)`);
+    load += transportEquivalent(u) * 4;
+  }
+  // 오프맵 박스는 개념상 항구가 있어 용량 제한 없음 (Sicily II 1.4). Floating Forces 박스는 해상 수송 불가 (3.2d)
+  const isBox = (h: string) => h.startsWith('box:');
+  for (const h of [from, to]) {
+    if (h === 'box:Floating Forces') throw new RuleError('Floating Forces 박스는 해상 수송으로 오가지 못함 — 상륙정만 (3.2b, 3.2d)');
+    if (isBox(h) && !ctx.rules.unlimitedSupplyBox?.(s, h, side)) throw new RuleError(`${h.slice(4)}: 아군 오프맵 박스가 아님 (1.4c)`);
+    if (!isBox(h) && ctx.rules.portUsable && !ctx.rules.portUsable(h, side)) throw new RuleError(`${h}: 이 진영이 쓸 수 없는 항구 (1.2c)`);
+  }
+  if (isBox(from) && isBox(to)) throw new RuleError('박스 사이 이동은 해상 수송 대상이 아님');
+  const capFrom = isBox(from) ? Infinity : portCapacityT(s, ctx, from, side) - (s.ports[from]?.usedT ?? 0);
+  const capTo = isBox(to) ? Infinity : portCapacityT(s, ctx, to, side) - (s.ports[to]?.usedT ?? 0);
+  const single = units.length === 1 && !tokens; // 19.0a 큰 유닛 하나는 전체 용량으로
+  if (!single && (load > capFrom || load > capTo)) throw new RuleError(`항구 용량 부족 (출발 ${capFrom}T, 도착 ${capTo}T, 필요 ${load}T)`);
+  if (single && (capFrom <= 0 || capTo <= 0)) throw new RuleError('항구 용량 0');
+  const cap = ctx.rules.seaCap(s, side) * 4 - s.seaCapUsed[side] * 4;
+  if (load > cap) throw new RuleError(`해상 수송량 부족 (남음 ${cap}T)`);
+  if (tokens) {
+    const acc = dumpsAt(s, from, side).filter((d) => !d.onUnitId).map((d) => ({ dump: d, via: null }));
+    if (!payTokens(acc, tokens)) throw new RuleError('출발 항구 보급 부족');
+    s.dumps.push({ id: `D${s.nextId++}`, side, hex: to, tokens, movedBy: 'sea' });
+  }
+  for (const p of [from, to]) { if (isBox(p)) continue; const ps = s.ports[p] ?? (s.ports[p] = { owner: side, hits: 0, usedT: 0 }); ps.usedT += single ? Infinity : load; }
+  s.seaCapUsed[side] += load / 4;
+  for (const u of units) { u.hex = to; u.moved = true; u.phaseStartHex = to; }
+  const nm = (h: string) => (isBox(h) ? `${h.slice(4)} 박스` : h);
+  logp(s, `해상 수송: ${nm(from)} → ${nm(to)} (${load}T 환산${tokens ? `, 보급 ${tokens}T` : ''}) — 남은 수송량 ${ctx.rules.seaCap(s, side) * 4 - s.seaCapUsed[side] * 4}T`);
+}
+
+// ---------------- 수송 유닛 (13.2) ----------------
+
+export function loadTruck(s: GameState, truckId: string, tokens: number): void {
+  const t = unitById(s, truckId);
+  if (t.kind !== 'transport') throw new RuleError('수송 유닛가 아님');
+  const carried = s.dumps.filter((d) => d.onUnitId === t.id).reduce((a, d) => a + d.tokens, 0);
+  if (carried + tokens > (t.points ?? 1) * 4) throw new RuleError(`용량 ${(t.points ?? 1)} SP 초과`);
+  const acc = dumpsAt(s, t.hex!, t.side).filter((d) => !d.onUnitId && !d.unloadedThisPhase).map((d) => ({ dump: d, via: null }));
+  if (!payTokens(acc, tokens)) throw new RuleError('같은 헥스에 실을 보급 부족 (13.2f, 12.2a)');
+  s.dumps.push({ id: `D${s.nextId++}`, side: t.side, hex: null, tokens, onUnitId: t.id, movedBy: 'transport' });
+  t.mpSpent += Math.floor(t.faces.move.ma * 0.1 + 0.5);
+  logp(s, `${t.name}: ${tokens}T 적재`);
+}
+
+export function unloadTruck(s: GameState, map: MapData, truckId: string, tokens: number): void {
+  const t = unitById(s, truckId);
+  if (t.organic) throw new RuleError('전용 트럭은 지도에 내릴 수 없음 (13.2g A)');
+  const hex = t.hex!;
+  const ok = combatUnitsAt(s, hex, t.side).length > 0 || !!map.hex(hex)?.features.port || !!airbaseAt(s, hex) || dumpsAt(s, hex, t.side).some((d) => !d.onUnitId);
+  if (!ok) throw new RuleError('아군 전투 유닛·항구·기지·지상 보급 저장소가 있는 헥스에만 하역 (13.2f)');
+  const acc = s.dumps.filter((d) => d.onUnitId === t.id).map((d) => ({ dump: d, via: null }));
+  if (!payTokens(acc, tokens)) throw new RuleError('실린 보급 부족');
+  s.dumps.push({ id: `D${s.nextId++}`, side: t.side, hex, tokens, unloadedThisPhase: true });
+  t.mpSpent += Math.floor(t.faces.move.ma * 0.1 + 0.5);
+  logp(s, `${t.name}: ${tokens}T 하역`);
+}
+
+/** 확장기지 생성 (12.7d): 5포인트, MA 절반, 비적재, 전용 트럭 불가, 지금 보급원에 연결돼야 함 */
+export function makeExtender(s: GameState, ctx: Ctx, truckId: string): void {
+  const t = unitById(s, truckId);
+  if (t.kind !== 'transport' || (t.points ?? 0) < 5) throw new RuleError('5포인트 수송 유닛 필요 (12.7)');
+  if (t.organic) throw new RuleError('전용 트럭은 확장기지 불가');
+  if (s.dumps.some((d) => d.onUnitId === t.id && d.tokens > 0)) throw new RuleError('먼저 하역 (12.7d)');
+  t.kind = 'extender';
+  if (!inTraceSupply(s, ctx, t, traceSources(s, ctx, t.side))) {
+    // 확장기지 자신은 아직 보급원이 아니므로 범위 안에 보급원이 있는지로 판단
+    const src = traceSources(s, ctx, t.side);
+    t.kind = 'transport';
+    if (![...src].some((h) => hexDistance(h, t.hex!) <= (t.faces.move.throwRange ?? t.faces.move.ma))) throw new RuleError('지금 보급원에 연결할 수 없음 (12.7d)');
+    t.kind = 'extender';
+  }
+  t.mpSpent += t.faces.move.ma / 2;
+  logp(s, `${t.name}: 확장기지 전환 (12.7)`);
+}
+
+export function collapseExtender(s: GameState, exId: string): void {
+  const t = unitById(s, exId);
+  if (t.kind !== 'extender') throw new RuleError('확장기지이 아님');
+  t.kind = 'transport';
+  t.mpSpent += t.faces.move.ma / 2;
+  logp(s, `${t.name}: 수송 유닛로 복귀 (12.7d)`);
+}
+
+/** 보급 저장소 파괴 (12.11a): 자기 이동 단계에서, 헥스당 페이즈 1번 */
+export function blowDump(s: GameState, hex: HexId, tokens?: number): void {
+  needStep(s, ['mv.move', 're.move', 'ex.move'], '자기 이동 단계에만 (12.11a)');
+  const side = actingSide(s.pos)!;
+  const key = `blow:${hex}`;
+  if (s.barragedHexes.includes(key)) throw new RuleError('이 헥스는 이번 페이즈에 이미 파괴 시도');
+  const dumps = s.dumps.filter((d) => d.side === side && d.tokens > 0 && (d.hex === hex || (d.onUnitId && unitsAt(s, hex).some((u) => u.id === d.onUnitId))));
+  const total = dumps.reduce((a, d) => a + d.tokens, 0);
+  if (!total) throw new RuleError('폭파할 보급 없음');
+  const amount = Math.min(total, tokens ?? total);
+  const pct = DUMP_BLOW[d6(s.rng) - 1]!;
+  let destroy = Math.round((amount * pct) / 100);
+  for (const d of dumps) { const x = Math.min(d.tokens, destroy); d.tokens -= x; destroy -= x; }
+  s.barragedHexes.push(key);
+  logp(s, `${hex} 보급 저장소 파괴: ${amount}T 중 ${pct}% 파괴`);
+}
+
+// ---------------- 함선 (18.1) ----------------
+
+export function moveShip(s: GameState, ctx: Ctx, shipId: string, to: HexId): void {
+  needStep(s, ['mv.move', 're.move', 'ex.move'], '함선은 자기 이동 단계에만 (18.1e)');
+  const side = actingSide(s.pos)!;
+  const sh = s.ships.find((x) => x.id === shipId);
+  if (!sh || sh.side !== side || sh.dead || !sh.hex) throw new RuleError('움직일 수 없는 함선');
+  const speed = sh.name.includes('DUKW') ? 8 : sh.slow || sh.kind === 'landingCraft' ? 10 : 20;
+  const ok = (h: HexId) => {
+    const hr = ctx.map.hex(h); if (!hr) return false;
+    const sea = !ctx.map.isLand(h);
+    if (!sea && !(sh.kind === 'landingCraft' && hr.coastal)) return false; // 18.1c
+    if (combatUnitsAt(s, h, otherSide(side)).length) return false;
+    if (s.ships.some((x) => x.hex === h && x.side !== side && !x.dead)) return false; // 18.1b
+    return true;
+  };
+  const dist = new Map<HexId, number>([[sh.hex, sh.mpSpent]]);
+  const q = [sh.hex];
+  while (q.length) {
+    const h = q.shift()!;
+    const d = dist.get(h)!;
+    if (d >= speed) continue;
+    for (const n of ctx.map.neighbors(h)) if (!dist.has(n) && ok(n)) { dist.set(n, d + 1); q.push(n); }
+  }
+  if (!dist.has(to) || to === sh.hex) throw new RuleError(`도달 불가 (속도 ${speed})`);
+  sh.mpSpent = dist.get(to)!;
+  logp(s, `${sh.name}: ${sh.hex} → ${to}`);
+  sh.hex = to;
+}
+
+export function loadLandingCraft(s: GameState, ctx: Ctx, lcId: string, unitIds: string[], tokens: number): void {
+  const lc = s.ships.find((x) => x.id === lcId);
+  if (!lc || lc.kind !== 'landingCraft' || !lc.hex) throw new RuleError('상륙정 없음');
+  if (!ctx.map.hex(lc.hex)?.features.port) throw new RuleError('항구 헥스에서만 적재 (18.4c)');
+  const units = unitIds.map((id) => unitById(s, id));
+  let load = tokens / 4;
+  for (const u of units) {
+    if (u.hex !== lc.hex || u.mpSpent > 0 || u.moved) throw new RuleError(`${u.name}: 같은 항구에서 움직이지 않은 유닛만 (18.4c)`);
+    load += transportEquivalent(u);
+  }
+  const used = (lc.cargoUnits ?? []).reduce((a, id) => a + transportEquivalent(unitById(s, id)), 0) + (lc.cargoTokens ?? 0) / 4;
+  if (used + load > (lc.capacity ?? 0)) throw new RuleError('상륙정 용량 초과');
+  if (tokens) {
+    const acc = dumpsAt(s, lc.hex, lc.side).filter((d) => !d.onUnitId).map((d) => ({ dump: d, via: null }));
+    if (!payTokens(acc, tokens)) throw new RuleError('항구 보급 부족');
+    lc.cargoTokens = (lc.cargoTokens ?? 0) + tokens;
+  }
+  lc.cargoUnits = [...(lc.cargoUnits ?? []), ...unitIds];
+  for (const u of units) u.hex = null; // 배 위
+  for (const u of units) (u as Unit & { onShip?: string }).onShip = lc.id;
+  logp(s, `${lc.name}: ${units.map((u) => u.name).join(', ')}${tokens ? ` ${tokens}T` : ''} 적재`);
+}
+
+/** 상륙 (18.5): ALT 굴림 — 이동 페이즈, 해안 헥스, 적 전투 유닛 없는 곳 */
+export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId): void {
+  needStep(s, ['mv.move'], 'ALT 상륙은 이동 페이즈에만 (18.5d)');
+  const lc = s.ships.find((x) => x.id === lcId);
+  if (!lc || lc.kind !== 'landingCraft' || lc.dead) throw new RuleError('상륙정 없음');
+  if (lc.hex !== hex && !(lc.hex && ctx.map.neighbors(lc.hex).includes(hex))) throw new RuleError('상륙정이 그 해안 헥스(또는 인접 바다)에 있어야 함');
+  const h = ctx.map.hex(hex)!;
+  if (!ctx.map.isLand(hex) || !h.coastal) throw new RuleError('해안 육지 헥스만');
+  if (combatUnitsAt(s, hex, otherSide(lc.side)).length) throw new RuleError('적이 있으면 해안 강습 (18.6) — 미구현');
+  const cargo = (lc.cargoUnits ?? []).map((id) => unitById(s, id));
+  for (const u of cargo) if (u.mode !== null) u.mode = null; // 18.5c Combat 또는 Move
+  // 지형: 가장 어려운 것 (18.5f A)
+  const order = ['open', 'lowhills', 'hills', 'rough', 'city'];
+  let key = 'open';
+  for (const t of h.terrains) { const k = t === 'mountain' || t === 'lava' ? 'rough' : t; if (order.indexOf(k) > order.indexOf(key)) key = k; }
+  if (h.features.settlement === 'city' && order.indexOf('city') > order.indexOf(key)) key = 'city';
+  const [failMax, mixedMax] = ctx.rules.alt[key] ?? ctx.rules.alt['open']!;
+  const mods = ctx.rules.altModifiers(s, ctx.map, hex, lc.side, cargo);
+  const drm = mods.reduce((a, [, v]) => a + v, 0);
+  // 3 RE 묶음마다 굴림 (18.5f B)
+  const groups: Unit[][] = [];
+  let cur: Unit[] = [], re = 0;
+  for (const u of cargo) { if (re + currentRE(u) > 3 && cur.length) { groups.push(cur); cur = []; re = 0; } cur.push(u); re += currentRE(u); }
+  if (cur.length) groups.push(cur);
+  if (!groups.length) groups.push([]);
+  let lcLost = false;
+  for (const g of groups) {
+    const r = roll2d6(s.rng).total + drm;
+    const res = r <= failMax ? 'fail' : r <= mixedMax ? 'mixed' : 'ok';
+    logp(s, `ALT ${hex} (${key}): ${r - drm}${drm ? (drm > 0 ? '+' : '') + drm : ''}=${r} → ${res === 'fail' ? '실패' : res === 'mixed' ? '혼합' : '성공'}${mods.length ? ' [' + mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', ') + ']' : ''}`);
+    if (res !== 'ok') lcLost = true;
+    let landed = g;
+    if (res === 'fail') {
+      const kill = Math.ceil(g.length / 2);
+      const shuffled = [...g].sort(() => d6(s.rng) - 3.5);
+      for (const u of shuffled.slice(0, kill)) { u.dead = true; logp(s, `  ✖ ${u.name}`); }
+      landed = g.filter((u) => !u.dead);
+    }
+    for (const u of landed) {
+      u.hex = hex;
+      if (res !== 'ok') u.mode = 'dg';
+      u.fuel = 'phase'; // 18.5h 무료 연료
+      u.mpSpent = u.faces[u.orientation === 'combat' && u.faces.combat ? 'combat' : 'move']!.ma / 2; // 남은 MP = MA/2
+      (u as Unit & { onShip?: string }).onShip = undefined;
+    }
+  }
+  if (lc.cargoTokens) {
+    if (lcLost) logp(s, `  실린 보급 ${lc.cargoTokens}T 상실 (18.5e: ALT로는 보급 하역 불가)`);
+    else logp(s, `  보급 ${lc.cargoTokens}T는 상륙정에 남음 (18.5e)`);
+  }
+  lc.cargoUnits = [];
+  if (lcLost) { lc.dead = true; lc.hex = null; if (lc.cargoTokens) lc.cargoTokens = 0; }
+  else lc.hex = hex;
+}
+
+// ---------------- 공사 (13.8d, 15.3, 15.4, 16.0, 19.0) ----------------
+
+function builders(s: GameState, ctx: Ctx, hex: HexId, ids: string[], allowRE: boolean): { engineer?: Unit; units: Unit[] } {
+  needStep(s, ['mv.move'], '공사는 이동 페이즈에만 (13.8d)');
+  const side = phasingSide(s.pos)!;
+  const units = ids.map((id) => unitById(s, id));
+  if (!units.length) throw new RuleError('작업 유닛을 고르세요');
+  for (const u of units) {
+    if (u.side !== side || !onMap(u)) throw new RuleError(`${u.name}: 사용 불가`);
+    if (u.mpSpent > 0 || u.moved || u.constructed) throw new RuleError(`${u.name}: 움직였거나 이미 작업함 (13.8d)`);
+  }
+  const eng = units.find((u) => engineerCapable(u) && hexDistance(u.hex!, hex) <= 2);
+  if (eng) return { engineer: eng, units: [eng] };
+  if (!allowRE) throw new RuleError('2헥스 안 공병 능력 유닛(HQ·공병, 전투 모드) 필요 (13.8)');
+  const here = units.filter((u) => u.hex === hex && isCombatUnit(u) && u.orientation === 'combat' && u.mode === null);
+  const re = here.reduce((a, u) => a + currentRE(u), 0);
+  if (re < 1) throw new RuleError('그 헥스의 전투 모드 유닛 1 RE 이상 또는 Engineer 필요 (16.0b)');
+  return { units: here };
+}
+
+function commitBuilders(b: { units: Unit[] }): void {
+  for (const u of b.units) { u.constructed = true; u.moved = true; }
+}
+
+function paySP(s: GameState, ctx: Ctx, side: Side, hex: HexId, t: number, what: string): void {
+  if (t <= 0) return;
+  if (!payTokens(accessibleDumps(s, ctx, side, hex, null), t)) throw new RuleError(`${what}: ${t}T를 받을 보급 저장소 없음`);
+}
+
+export function buildHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): void {
+  const side = phasingSide(s.pos)!;
+  const b = builders(s, ctx, hex, ids, true);
+  const hog = hedgehogAt(s, hex);
+  if (hog && hog.side !== side) throw new RuleError('적 진지');
+  if (hog && hog.level >= 4) throw new RuleError('최대 레벨 4 (16.0a)');
+  if (hog && hog.changedTurn === s.pos.turn) throw new RuleError('턴당 한 레벨만 (16.0b)');
+  paySP(s, ctx, side, hex, 8, '진지');
+  if (hog) { hog.level += 1; hog.changedTurn = s.pos.turn; } else s.hedgehogs.push({ hex, side, level: 1, changedTurn: s.pos.turn });
+  commitBuilders(b);
+  logp(s, `${hex} 진지 → 레벨 ${hedgehogAt(s, hex)!.level} (2 SP)`);
+}
+
+export function reduceHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): void {
+  const side = phasingSide(s.pos)!;
+  const b = builders(s, ctx, hex, ids, true);
+  const hog = hedgehogAt(s, hex);
+  if (!hog || hog.side !== side) throw new RuleError('아군 진지 없음 (16.0c)');
+  if (hog.changedTurn === s.pos.turn) throw new RuleError('턴당 한 레벨만');
+  hog.level -= 1; hog.changedTurn = s.pos.turn;
+  if (hog.level <= 0) s.hedgehogs = s.hedgehogs.filter((h) => h !== hog);
+  commitBuilders(b);
+  logp(s, `${hex} 진지 감소`);
+}
+
+export function buildAirbase(s: GameState, ctx: Ctx, hex: HexId, ids: string[], strip = false): void {
+  const side = phasingSide(s.pos)!;
+  const b = builders(s, ctx, hex, ids, false);
+  const ab = airbaseAt(s, hex);
+  if (ab && ab.side !== side) throw new RuleError('적 기지');
+  if (strip) {
+    if (!ctx.rules.airStripsAllowed) throw new RuleError('이 게임은 비행장(Air Strip) 불허 (15.2)');
+    if (ab) throw new RuleError('이미 기지가 있음');
+    paySP(s, ctx, side, hex, 1, '비행장');
+    s.airbases.push({ hex, side, level: 0, strip: true, builtTurn: s.pos.turn });
+  } else if (ab?.strip) {
+    paySP(s, ctx, side, hex, 3, '비행장 → 레벨1');
+    ab.strip = false; ab.level = 1; ab.builtTurn = s.pos.turn;
+  } else {
+    if (ab && ab.level >= 3) throw new RuleError('최대 레벨 3 (15.3)');
+    if (ab && ab.builtTurn === s.pos.turn) throw new RuleError('턴당 한 레벨만 (15.3)');
+    paySP(s, ctx, side, hex, 4, '항공 기지');
+    if (ab) { ab.level += 1; ab.builtTurn = s.pos.turn; } else s.airbases.push({ hex, side, level: 1, builtTurn: s.pos.turn });
+  }
+  commitBuilders(b);
+  logp(s, `${hex} 항공 기지 공사 → ${airbaseAt(s, hex)!.strip ? '비행장' : '레벨 ' + airbaseAt(s, hex)!.level}`);
+}
+
+export function reduceAirbase(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): void {
+  const side = phasingSide(s.pos)!;
+  const b = builders(s, ctx, hex, ids, true);
+  const ab = airbaseAt(s, hex);
+  if (!ab || ab.side !== side) throw new RuleError('아군 기지 없음 (15.4)');
+  if (ab.strip) throw new RuleError('비행장은 감소 불가 (15.2E)');
+  if (ab.level <= 1) throw new RuleError('레벨 1 아래로는 불가 (15.4)');
+  ab.level -= 1;
+  commitBuilders(b);
+  logp(s, `${hex} 항공 기지 → 레벨 ${ab.level}`);
+}
+
+export function repairPort(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): void {
+  const side = phasingSide(s.pos)!;
+  const b = builders(s, ctx, hex, ids, false);
+  const ps = s.ports[hex];
+  if (!ps || ps.hits <= 0) throw new RuleError('피해 없음');
+  if (ps.repairedTurn === s.pos.turn) throw new RuleError('턴당 1 피해만 수리 (19.0d)');
+  paySP(s, ctx, side, hex, 4, '항구 수리');
+  ps.hits -= 1; ps.repairedTurn = s.pos.turn;
+  commitBuilders(b);
+  logp(s, `${hex} 항구 수리 → 피해 ${ps.hits}`);
+}
+
+export function damagePort(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): void {
+  const b = builders(s, ctx, hex, ids, true);
+  const ps = s.ports[hex] ?? (s.ports[hex] = { owner: phasingSide(s.pos), hits: 0, usedT: 0 });
+  if (ps.reducedTurn === s.pos.turn) throw new RuleError('턴당 1 피해만 (19.0c)');
+  ps.hits = Math.min(4, ps.hits + 1); ps.reducedTurn = s.pos.turn;
+  commitBuilders(b);
+  logp(s, `${hex} 항구 자발적 파괴 → 피해 ${ps.hits}`);
+}
+
+/** 항구 피해 표에서 직접 조정 (지도 카운터 끌기). 규칙 검사 없이 기록만 남김 */
+/** 지도의 Available Shipping Allowance 트랙에서 남은 수송량을 직접 정함 (규칙 검사 없이 기록) */
+export function setShipping(s: GameState, ctx: Ctx, side: Side, remainingT: number): void {
+  const capT = ctx.rules.seaCap(s, side) * 4;
+  const r = Math.max(0, Math.min(capT, Math.round(remainingT)));
+  const was = capT - s.seaCapUsed[side] * 4;
+  if (was === r) return;
+  s.seaCapUsed[side] = (capT - r) / 4;
+  logp(s, `[수동 조정] ${side === 'allied' ? '연합' : '추축'} 남은 해상 수송량 ${fmtT(was)} → ${fmtT(r)}`);
+}
+const fmtT = (t: number) => `${Math.floor(t / 4)} SP${t % 4 ? ` ${t % 4}T` : ''}`;
+
+export function setPortHits(s: GameState, ctx: Ctx, hex: HexId, hits: number): void {
+  if (!ctx.map.hex(hex)?.features.port && !ctx.map.hex(hex)?.features.ports) throw new RuleError('항구가 아님');
+  const h = Math.max(0, Math.min(4, Math.round(hits)));
+  const ps = s.ports[hex] ?? (s.ports[hex] = { owner: phasingSide(s.pos) ?? null, hits: 0, usedT: 0 });
+  if (ps.hits === h) return;
+  const was = ps.hits; ps.hits = h;
+  const name = ctx.map.hex(hex)!.features.names?.[0] ?? hex;
+  logp(s, `[수동 조정] ${name} 항구 피해 ${was} → ${h} (용량 ${ctx.rules.portCapacityT(ctx.map, hex, h)}T)`);
+}
+
+/** 스택 초과 헥스 (4.8a) */
+export function overstacked(s: GameState): Array<{ hex: HexId; side: Side; re: number }> {
+  const out: Array<{ hex: HexId; side: Side; re: number }> = [];
+  const seen = new Set<string>();
+  for (const u of s.units) {
+    if (!onMap(u) || !isCombatUnit(u)) continue;
+    const k = `${u.hex}|${u.side}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const re = stackRE(s, u.hex!, u.side);
+    if (re > 10) out.push({ hex: u.hex!, side: u.side, re });
+  }
+  return out;
+}
+
+// ---------------- 메시나 페리 (Sicily II 2.2b) ----------------
+
+/** 노선 상태: 남은 용량, 막혔는지(적 ZOC: 양 끝과 사이 바다 헥스, 무효화 불가) */
+export function ferryStatus(s: GameState, ctx: Ctx, i: number): { route: { from: HexId; to: HexId; names?: string[] }; leftT: number; blocked: string | null } {
+  const route = ctx.map.ferryRoutes[i]!;
+  const f = ctx.rules.ferry!;
+  const zoc = enemyZoc(s, ctx.map, f.side);
+  const between = ctx.map.neighbors(route.from).filter((h) => ctx.map.neighbors(route.to).includes(h) && !ctx.map.isLand(h));
+  const hit = [route.from, route.to, ...between].find((h) => zoc.has(h));
+  return { route, leftT: f.capT - (s.ferryUsed?.[i] ?? 0), blocked: hit ? `${hit}에 적 ZOC` : null };
+}
+
+/** 이 유닛이 지금 탈 수 있는 노선 번호 */
+export function ferryRoutesFor(s: GameState, ctx: Ctx, u: Unit): number[] {
+  if (!ctx.rules.ferry || u.side !== ctx.rules.ferry.side || !u.hex) return [];
+  return ctx.map.ferryRoutes.map((r, i) => (r.from === u.hex || r.to === u.hex ? i : -1)).filter((i) => i >= 0);
+}
+
+/**
+ * 2.2b: 이동 페이즈에만, 전투 유닛만(SP·수송 포인트 불가), 전투·이동 모드만, 승선 항구까지 MA 절반까지 이동 가능,
+ * 건너기 전에 MP를 썼으면 연료 필요, 건넌 뒤 이동 불가. 노선당 1 SP. 적 ZOC면 불가(무효화 불가).
+ */
+export function ferryCross(s: GameState, ctx: Ctx, unitId: string, i: number): void {
+  needStep(s, ['mv.move'], '페리는 자기 이동 페이즈의 이동 단계에만 (2.2b)');
+  const f = ctx.rules.ferry;
+  if (!f) throw new RuleError('이 게임에는 페리가 없음');
+  const u = s.units.find((x) => x.id === unitId);
+  if (!u || u.side !== phasingSide(s.pos) || u.side !== f.side) throw new RuleError('페리는 추축 유닛만 (2.2b)');
+  if (!isCombatUnit(u) || u.kind === 'transport' || u.kind === 'extender') throw new RuleError('페리는 전투 유닛만 (SP·수송 포인트 불가, 2.2b)');
+  if (u.mode !== null) throw new RuleError('전투 모드나 이동 모드인 유닛만 (2.2b)');
+  if (u.moved) throw new RuleError('이미 이동을 마친 유닛');
+  const st = ferryStatus(s, ctx, i);
+  if (st.blocked) throw new RuleError(`이 노선은 막힘: ${st.blocked} (2.2b)`);
+  const { route } = st;
+  if (u.hex !== route.from && u.hex !== route.to) throw new RuleError('페리 승선 항구에 있어야 함');
+  const dest = u.hex === route.from ? route.to : route.from;
+  const ma = face(u).ma;
+  if (u.mpSpent > ma / 2) throw new RuleError(`승선 항구까지는 MA의 절반(${ma / 2})까지만 이동 가능 (2.2b)`);
+  const load = transportEquivalent(u) * 4;
+  if (load > st.leftT) throw new RuleError(`노선 용량 부족 (남음 ${st.leftT}T, 필요 ${load}T, 노선당 1 SP)`);
+  if (combatUnitsAt(s, dest).some((x) => x.side !== u.side)) throw new RuleError('도착 헥스에 적 전투 유닛');
+  if (u.mpSpent > 0) { const fuel = ensureFuel(s, ctx, u); if (fuel) logp(s, fuel); }
+  (s.ferryUsed ??= {})[i] = (s.ferryUsed[i] ?? 0) + load;
+  const from = u.hex;
+  u.hex = dest; u.moved = true; u.phaseStartHex = dest;
+  s.activeIds = s.activeIds.filter((x) => x !== u.id);
+  logp(s, `메시나 페리: ${u.name} ${from} → ${dest} (${load}T, 노선 남은 용량 ${st.leftT - load}T, 건넌 뒤 이동 불가) (2.2b)`);
+}

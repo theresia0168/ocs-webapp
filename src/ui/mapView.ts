@@ -1,0 +1,693 @@
+// 지도 캔버스: 이동·확대, 헥스 강조, 유닛·보급 저장소·시설·항공기·함선 표시. 게임 규칙은 모른다.
+
+import { hexCorners, hexId, pixelToHex } from '../engine/hexgrid';
+import type { HexId } from '../engine/hexgrid';
+import type { MapData } from '../engine/mapdata';
+import type { ReachNode } from '../engine/movement';
+import type { GameState } from '../engine/game';
+import { dumpHex } from '../engine/game';
+import { otherSide as otherSideOf, face, fmtTokens, modeName, onMap, stepsLeft, type Unit } from '../engine/units';
+
+export interface MapViewState {
+  game: GameState | null;
+  selectedHex: HexId | null;
+  selectedIds: Set<string>;
+  reach: Map<HexId, ReachNode> | null;
+  zoc: Set<HexId> | null;
+  /** 클릭 대상 후보 (후퇴 도착지, 철도 도착지 등) */
+  targets: Set<HexId> | null;
+  showGrid: boolean;
+  /** 더블클릭으로 펼친 스택 */
+  expandedHex: HexId | null;
+  /** 선택한 항공기·함선 (지도·박스에서 테두리 표시) */
+  selectedAir?: Set<string>;
+  selectedShips?: Set<string>;
+  /** 보급 범위 겹쳐 보기 */
+  supply?: { sources: Set<HexId>; draw: Set<HexId>; hq: Set<HexId>; side: 'allied' | 'axis' } | null;
+  /** 강조할 오프맵 기지·박스 ('off:Tunisia', 'box:Tunisia') */
+  targetBoxes?: Set<string> | null;
+}
+
+/** 지도 아래 받침(트레이)에 그리는 임시 칸: 시작 배치 대기 항공기, 섬 도착 증원 */
+export interface TrayBox { place: string; title: string; side: 'allied' | 'axis'; units: Unit[]; aircraft: GameState['aircraft'] }
+
+type Rect = [number, number, number, number];
+/** 지도 위 보조표 칸 좌표 (data/sicily2/map_boxes.json) */
+export interface MapBoxes {
+  turnTrack: { turns: number[]; cells: Rect[] };
+  portDamageTables: Record<string, { hex: HexId; cells: Rect[] }>;
+  offMapAirfields?: Record<string, Rect | string>;
+  airBarrageTrack?: { cells: Rect[] };
+  shippingTrack?: { spCells: Rect[]; tokenCells: Rect[] };
+}
+export type BoxHit =
+  | { kind: 'port'; name: string; hex: HexId; hits: number }
+  | { kind: 'turn'; turn: number }
+  | { kind: 'airfield'; base: string }
+  | { kind: 'gs'; n: number }
+  | { kind: 'ship'; unit: 'sp' | 't'; n: number };
+/** 지도 보조표 위에서 끌어 옮길 수 있는 마커 */
+interface TrackMarker { id: string; rect: Rect; bg: string; lines: string[]; cells: Rect[]; drop: (i: number) => void }
+const SIDES = ['allied', 'axis'] as const;
+const SIDE_SHORT = { allied: '연합', axis: '추축' } as const;
+const TRAY_W = 1400, TRAY_S = 64;
+const inRect = (r: Rect, x: number, y: number) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+
+export interface ClickMods { ctrl: boolean; shift: boolean; right: boolean }
+
+const SIDE_COLOR = { allied: '#c9b27a', axis: '#8fa3b8' } as const;
+const SIDE_INK = { allied: '#3b2f12', axis: '#16222f' } as const;
+/** 카운터 위에 겹치는 모드 표시 (전투 모드는 표시 없음). 룰북 한글판 용어 */
+const MODE_LABEL: Record<string, string> = { combat: '', move: '', reserve: '예비', strat: '전략이동', dg: '혼란', exploit: '돌파' };
+
+export class MapView {
+  private ctx: CanvasRenderingContext2D;
+  private scale = 0.2;
+  private ox = 0;
+  private oy = 0;
+  private dpr = window.devicePixelRatio || 1;
+  private fitted = false;
+  private drag: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
+  /** 항구 피해 카운터 끌기 (월드 좌표) */
+  private markerDrag: { id: string; x: number; y: number } | null = null;
+  boxes: MapBoxes | null = null;
+  /** 항구 피해 표에서 카운터를 다른 칸으로 옮김 */
+  onPortHits: (hex: HexId, hits: number) => void = () => {};
+  /** GS 트랙에서 진영 마커를 옮김 (남은 지상 지원 폭격 횟수) */
+  onGroundSupport: (side: 'allied' | 'axis', n: number) => void = () => {};
+  /** 해상 수송량 트랙에서 진영 마커를 옮김 (남은 수송량, 토큰) */
+  onShipping: (side: 'allied' | 'axis', remainingT: number) => void = () => {};
+  /** 마커가 없는 트랙 칸 클릭 (main이 지금 진영으로 처리) */
+  onTrackClick: (b: BoxHit) => void = () => {};
+  /** 진영별 해상 수송량 (토큰). main에서 게임 규칙으로 설정 */
+  shippingCapT?: (side: 'allied' | 'axis') => number;
+  /** 오프맵 기지 정비 한도 조회 (main에서 설정) */
+  refitLimit?: (base: string) => number | undefined;
+  state: MapViewState = { game: null, selectedHex: null, selectedIds: new Set(), reach: null, zoc: null, targets: null, showGrid: false, expandedHex: null };
+  /** 마지막으로 그린 카운터의 클릭 영역 (지도 좌표, 위에 그린 것이 뒤쪽) */
+  private hits: Array<{ id: string; hex: HexId; x: number; y: number; w: number; h: number }> = [];
+  /** 카운터 이미지 경로 (예: 'assets/counters/sicily2/') */
+  counterBase = '';
+  private imgCache = new Map<string, HTMLImageElement | null>();
+  onHexClick: (id: HexId, m: ClickMods) => void = () => {};
+  onCounterClick: (unitId: string, m: ClickMods) => void = () => {};
+  onStackDblClick: (hex: HexId) => void = () => {};
+  /** 카운터 오른쪽 클릭 (모드 메뉴 등) */
+  onCounterMenu: (unitId: string, clientX: number, clientY: number) => void = () => {};
+  onHover: (id: HexId | null, clientX: number, clientY: number) => void = () => {};
+  /** 지상 박스·트레이 칸·오프맵 비행장의 빈 곳 클릭 ('box:..', 'off:..') */
+  onPlaceClick: (place: string, m: ClickMods) => void = () => {};
+  /** 항공기·함선 카운터 클릭 */
+  onAirClick: (id: string, m: ClickMods) => void = () => {};
+  onShipClick: (id: string, m: ClickMods) => void = () => {};
+  /** 지상 유닛 오프맵 박스 (data/sicily2/offmap_boxes.json) */
+  groundBoxes: Record<string, Rect> = {};
+  /** 트레이 칸 (main이 상태에서 만들어 줌) */
+  tray: (g: GameState) => TrayBox[] = () => [];
+  private trayRects: Array<{ place: string; rect: Rect }> = [];
+
+  constructor(private canvas: HTMLCanvasElement, private map: MapData, private img: HTMLImageElement) {
+    this.ctx = canvas.getContext('2d')!;
+    new ResizeObserver(() => this.resize()).observe(canvas);
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      const [wx, wy] = this.world(e.clientX, e.clientY);
+      const mk = e.button === 0 ? this.markerAt(wx, wy) : null;
+      if (mk) { this.markerDrag = { id: mk.id, x: wx, y: wy }; canvas.style.cursor = 'grabbing'; return; }
+      this.drag = { x: e.clientX, y: e.clientY, ox: this.ox, oy: this.oy, moved: false };
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (this.markerDrag) { const [wx, wy] = this.world(e.clientX, e.clientY); this.markerDrag.x = wx; this.markerDrag.y = wy; this.draw(); return; }
+      if (this.drag) {
+        const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true;
+        if (this.drag.moved) { this.ox = this.drag.ox + dx; this.oy = this.drag.oy + dy; this.draw(); }
+      }
+      this.onHover(this.hexAt(e.clientX, e.clientY), e.clientX, e.clientY);
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      const [wx, wy] = this.world(e.clientX, e.clientY);
+      if (this.markerDrag) {
+        const md = this.markerDrag; this.markerDrag = null; canvas.style.cursor = '';
+        const g = this.state.game, mk = g ? this.trackMarkers(g).find((m) => m.id === md.id) : null;
+        const i = mk ? mk.cells.findIndex((r) => inRect(r, wx, wy)) : -1;
+        if (mk && i >= 0) mk.drop(i);
+        this.draw(); return;
+      }
+      const d = this.drag; this.drag = null;
+      if (!d || d.moved) return;
+      const m: ClickMods = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, right: e.button === 2 };
+      const hit = this.counterAt(e.clientX, e.clientY);
+      if (hit?.id.startsWith('air:')) { this.onAirClick(hit.id.slice(4), m); return; }
+      if (hit?.id.startsWith('ship:')) { this.onShipClick(hit.id.slice(5), m); return; }
+      if (hit && m.right) { this.onCounterMenu(hit.id, e.clientX, e.clientY); return; }
+      if (hit) { this.onCounterClick(hit.id, m); return; }
+      const place = this.placeAt(wx, wy);
+      if (place) { this.onPlaceClick(place, m); return; }
+      if (e.button === 0) {
+        const b = this.boxAt(wx, wy);
+        if (b?.kind === 'port') { this.onPortHits(b.hex, b.hits); return; }
+        if (b?.kind === 'gs' || b?.kind === 'ship') { this.onTrackClick(b); return; }
+      }
+      const h = this.hexAt(e.clientX, e.clientY);
+      if (h) this.onHexClick(h, m);
+    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('dblclick', (e) => {
+      const hit = this.counterAt(e.clientX, e.clientY);
+      const h = hit?.hex ?? this.hexAt(e.clientX, e.clientY);
+      if (h) this.onStackDblClick(h);
+    });
+    canvas.addEventListener('pointerleave', () => this.onHover(null, 0, 0));
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      this.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
+    }, { passive: false });
+  }
+
+  private resize(): void {
+    const r = this.canvas.getBoundingClientRect();
+    this.canvas.width = Math.round(r.width * this.dpr);
+    this.canvas.height = Math.round(r.height * this.dpr);
+    if (!this.fitted && r.width > 0 && r.height > 0) { this.fitted = true; this.fit(); return; }
+    this.draw();
+  }
+
+  fit(): void {
+    const r = this.canvas.getBoundingClientRect();
+    const { width } = this.map.meta.image;
+    const height = this.worldHeight();
+    this.scale = Math.min(r.width / width, r.height / height);
+    this.ox = (r.width - width * this.scale) / 2;
+    this.oy = (r.height - height * this.scale) / 2;
+    this.draw();
+  }
+
+  zoomAt(sx: number, sy: number, f: number): void {
+    const ns = Math.min(2, Math.max(0.08, this.scale * f));
+    const k = ns / this.scale;
+    this.ox = sx - (sx - this.ox) * k;
+    this.oy = sy - (sy - this.oy) * k;
+    this.scale = ns;
+    this.draw();
+  }
+
+  centerOn(id: HexId, scale?: number): void {
+    const h = this.map.hex(id); if (!h) return;
+    if (scale) this.scale = scale;
+    const r = this.canvas.getBoundingClientRect();
+    this.ox = r.width / 2 - h.px.x * this.scale;
+    this.oy = r.height / 2 - h.px.y * this.scale;
+    this.draw();
+  }
+
+  private flyAnim = 0;
+  /** 헥스로 부드럽게 이동·확대 (yFrac = 화면 세로 어디에 둘지: 위쪽 알림 창을 피해 아래로) */
+  flyTo(id: HexId, scale = 0.5, yFrac = 0.64, ms = 650): void {
+    const h = this.map.hex(id); if (!h) return;
+    const r = this.canvas.getBoundingClientRect();
+    const s1 = Math.max(this.scale * 0.6, Math.min(2, scale));
+    this.flyCamera({ scale: s1, ox: r.width / 2 - h.px.x * s1, oy: r.height * yFrac - h.px.y * s1 }, ms);
+  }
+
+  getCamera(): { scale: number; ox: number; oy: number } { return { scale: this.scale, ox: this.ox, oy: this.oy }; }
+
+  /** 화면 위치·배율로 부드럽게 이동 */
+  flyCamera(cam: { scale: number; ox: number; oy: number }, ms = 650): void {
+    const s0 = this.scale, ox0 = this.ox, oy0 = this.oy;
+    const s1 = cam.scale, ox1 = cam.ox, oy1 = cam.oy;
+    const t0 = performance.now(), id0 = ++this.flyAnim;
+    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const tick = (now: number) => {
+      if (id0 !== this.flyAnim) return;
+      const k = ease(Math.min(1, (now - t0) / ms));
+      this.scale = s0 + (s1 - s0) * k; this.ox = ox0 + (ox1 - ox0) * k; this.oy = oy0 + (oy1 - oy0) * k;
+      this.draw();
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /** 알림 단계에서 강조하는 헥스 (맥박 치는 고리) */
+  focus: { hex: HexId; color: string } | null = null;
+  private pulseOn = false;
+  setFocus(f: { hex: HexId; color: string } | null): void {
+    this.focus = f;
+    if (f && !this.pulseOn) {
+      this.pulseOn = true;
+      const loop = () => { if (!this.focus) { this.pulseOn = false; this.draw(); return; } this.draw(); requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+    }
+    if (!f) this.draw();
+  }
+
+  private drawFocus(): void {
+    const f = this.focus; if (!f) return;
+    const h = this.map.hex(f.hex); if (!h) return;
+    const c = this.ctx, t = (performance.now() % 1400) / 1400;
+    this.path(f.hex); c.fillStyle = f.color.replace('1)', '0.22)'); c.fill();
+    c.lineWidth = 8; c.strokeStyle = f.color; this.path(f.hex); c.stroke();
+    for (const k of [t, (t + 0.5) % 1]) {
+      c.beginPath(); c.arc(h.px.x, h.px.y, 60 + k * 90, 0, Math.PI * 2);
+      c.strokeStyle = f.color.replace('1)', `${(1 - k) * 0.8})`); c.lineWidth = 6; c.stroke();
+    }
+  }
+
+  private toMap(clientX: number, clientY: number): { x: number; y: number } {
+    const r = this.canvas.getBoundingClientRect();
+    return { x: (clientX - r.left - this.ox) / this.scale, y: (clientY - r.top - this.oy) / this.scale };
+  }
+
+  /** 클릭 위치의 맨 위 카운터 */
+  counterAt(clientX: number, clientY: number): { id: string; hex: HexId } | null {
+    const p = this.toMap(clientX, clientY);
+    for (let i = this.hits.length - 1; i >= 0; i--) {
+      const b = this.hits[i]!;
+      if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return b;
+    }
+    return null;
+  }
+
+  hexAt(clientX: number, clientY: number): HexId | null {
+    const r = this.canvas.getBoundingClientRect();
+    const x = (clientX - r.left - this.ox) / this.scale, y = (clientY - r.top - this.oy) / this.scale;
+    const p = pixelToHex(this.map.grid, x, y);
+    const id = hexId(p.col, p.row);
+    return this.map.hex(id) ? id : null;
+  }
+
+  /** 카운터 이미지 (불러오는 중이면 null, 다 불러오면 다시 그림) */
+  counterImage(name: string | null | undefined): HTMLImageElement | null {
+    if (!name || !this.counterBase) return null;
+    if (this.imgCache.has(name)) return this.imgCache.get(name) ?? null;
+    this.imgCache.set(name, null);
+    const im = new Image();
+    im.onload = () => { this.imgCache.set(name, im); this.scheduleDraw(); };
+    im.src = this.counterBase + name;
+    return null;
+  }
+
+  private drawPending = false;
+  private scheduleDraw(): void {
+    if (this.drawPending) return;
+    this.drawPending = true;
+    requestAnimationFrame(() => { this.drawPending = false; this.draw(); });
+  }
+
+  private path(id: HexId): void {
+    const h = this.map.hex(id)!; const c = this.ctx;
+    const pts = hexCorners(this.map.grid, h.px.x, h.px.y);
+    c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath();
+  }
+
+  private fill(ids: Iterable<HexId>, color: string): void {
+    this.ctx.fillStyle = color;
+    for (const id of ids) if (this.map.hex(id)) { this.path(id); this.ctx.fill(); }
+  }
+
+  draw(): void {
+    const c = this.ctx, s = this.state;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#1b1d21';
+    c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    c.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, this.dpr * this.ox, this.dpr * this.oy);
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(this.img, 0, 0);
+
+    if (s.showGrid) {
+      c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1.5;
+      for (const id of this.map.hexes.keys()) { this.path(id); c.stroke(); }
+    }
+    if (s.zoc) this.fill(s.zoc, 'rgba(200,40,40,0.16)');
+    if (s.game) this.fill(s.game.trainbusting.map((t) => t.hex), 'rgba(160,0,200,0.22)');
+    if (s.reach) {
+      for (const n of s.reach.values()) { this.path(n.hex); c.fillStyle = n.stop ? 'rgba(255,170,0,0.35)' : 'rgba(40,160,255,0.30)'; c.fill(); }
+      c.font = 'bold 24px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      for (const n of s.reach.values()) {
+        const h = this.map.hex(n.hex)!;
+        const t = String(+n.spent.toFixed(2));
+        c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,0.9)'; c.strokeText(t, h.px.x, h.px.y + 40);
+        c.fillStyle = '#0b2a4a'; c.fillText(t, h.px.x, h.px.y + 40);
+      }
+    }
+    if (s.supply) {
+      this.fill(s.supply.hq, 'rgba(120,200,90,0.16)');
+      this.fill(s.supply.draw, 'rgba(60,170,60,0.24)');
+    }
+    if (s.targets) { this.fill(s.targets, 'rgba(60,220,120,0.35)'); }
+    if (s.selectedHex && this.map.hex(s.selectedHex)) { this.path(s.selectedHex); c.strokeStyle = '#ffde3b'; c.lineWidth = 6; c.stroke(); }
+    if (s.game) { this.hits = []; this.drawBoxes(s.game); this.drawFacilities(s.game); this.drawUnits(s.game); this.drawGroundBoxes(s.game); this.drawTray(s.game); this.drawSupplySources(); }
+    this.drawFocus();
+  }
+
+  // ---------------- 지도 위 보조표 (턴 트랙, 항구 피해 표, 오프맵 항공 기지) ----------------
+
+  world(clientX: number, clientY: number): [number, number] {
+    const r = this.canvas.getBoundingClientRect();
+    return [(clientX - r.left - this.ox) / this.scale, (clientY - r.top - this.oy) / this.scale];
+  }
+
+  /** 월드 좌표의 보조표 칸. 항구 표는 칸 번호 = 피해 수 */
+  boxAt(wx: number, wy: number): BoxHit | null {
+    const b = this.boxes; if (!b) return null;
+    for (const [name, t] of Object.entries(b.portDamageTables)) {
+      const i = t.cells.findIndex((r) => inRect(r, wx, wy));
+      if (i >= 0) return { kind: 'port', name, hex: t.hex, hits: i };
+    }
+    const ti = b.turnTrack.cells.findIndex((r) => inRect(r, wx, wy));
+    if (ti >= 0) return { kind: 'turn', turn: b.turnTrack.turns[ti]! };
+    for (const [base, r] of Object.entries(b.offMapAirfields ?? {})) if (typeof r !== 'string' && inRect(r, wx, wy)) return { kind: 'airfield', base };
+    const gi = b.airBarrageTrack?.cells.findIndex((r) => inRect(r, wx, wy)) ?? -1;
+    if (gi >= 0) return { kind: 'gs', n: gi };
+    const si = b.shippingTrack?.spCells.findIndex((r) => inRect(r, wx, wy)) ?? -1;
+    if (si >= 0) return { kind: 'ship', unit: 'sp', n: si };
+    const ki = b.shippingTrack?.tokenCells.findIndex((r) => inRect(r, wx, wy)) ?? -1;
+    if (ki >= 0) return { kind: 'ship', unit: 't', n: ki };
+    return null;
+  }
+
+  private markerRect(cell: Rect): Rect {
+    const sz = Math.min(cell[3] - cell[1] - 8, 66), cx = cell[2] - sz / 2 - 6, cy = (cell[1] + cell[3]) / 2;
+    return [cx - sz / 2, cy - sz / 2, cx + sz / 2, cy + sz / 2];
+  }
+
+  /** 한 칸에 두 진영 마커: 연합은 왼쪽, 추축은 오른쪽 */
+  private sideRect(cell: Rect, side: 'allied' | 'axis'): Rect {
+    const w = cell[2] - cell[0], h = cell[3] - cell[1], sz = Math.min(h - 12, w / 2 - 6, 52);
+    const x = side === 'allied' ? cell[0] + 4 : cell[2] - 4 - sz, y = cell[3] - 4 - sz;
+    return [x, y, x + sz, y + sz];
+  }
+
+  /** 지금 상태에서 보조표 위에 놓이는 마커들 (그리기·끌기 공용) */
+  private trackMarkers(g: GameState): TrackMarker[] {
+    const b = this.boxes; if (!b) return [];
+    const out: TrackMarker[] = [];
+    for (const t of Object.values(b.portDamageTables)) {
+      const hits = g.ports[t.hex]?.hits ?? 0, cell = t.cells[hits]; if (!cell) continue;
+      out.push({ id: `port:${t.hex}`, rect: this.markerRect(cell), bg: '#8a2433', lines: ['HITS', String(hits)], cells: t.cells, drop: (i) => this.onPortHits(t.hex, i) });
+    }
+    const gsCells = b.airBarrageTrack?.cells;
+    if (gsCells) for (const side of SIDES) {
+      const v = g.gsAvail?.[side]; if (v === undefined) continue;
+      const cell = gsCells[Math.min(v, gsCells.length - 1)]; if (!cell) continue;
+      out.push({ id: `gs:${side}`, rect: this.sideRect(cell, side), bg: SIDE_INK[side], lines: [SIDE_SHORT[side], 'GS'], cells: gsCells, drop: (i) => this.onGroundSupport(side, i) });
+    }
+    const st = b.shippingTrack;
+    if (st && this.shippingCapT) for (const side of SIDES) {
+      const cap = this.shippingCapT(side), rem = Math.max(0, cap - g.seaCapUsed[side] * 4);
+      const sp = Math.floor(rem / 4), tk = rem % 4;
+      const spCell = st.spCells[Math.min(sp, st.spCells.length - 1)], tkCell = st.tokenCells[tk];
+      if (spCell) out.push({ id: `sp:${side}`, rect: this.sideRect(spCell, side), bg: SIDE_INK[side], lines: [SIDE_SHORT[side], 'SP'], cells: st.spCells, drop: (i) => this.onShipping(side, Math.min(cap, i * 4 + tk)) });
+      if (tkCell) out.push({ id: `tk:${side}`, rect: this.sideRect(tkCell, side), bg: SIDE_INK[side], lines: [SIDE_SHORT[side], 'T'], cells: st.tokenCells, drop: (i) => this.onShipping(side, Math.min(cap, sp * 4 + i)) });
+    }
+    return out;
+  }
+
+  private markerAt(wx: number, wy: number): TrackMarker | null {
+    const g = this.state.game; if (!g) return null;
+    return this.trackMarkers(g).find((m) => inRect(m.rect, wx, wy)) ?? null;
+  }
+
+  private drawBoxes(g: GameState): void {
+    const b = this.boxes; if (!b) return;
+    const c = this.ctx;
+    const marker = (r: Rect, bg: string, lines: string[], ghost = false) => {
+      const w = r[2] - r[0];
+      c.globalAlpha = ghost ? 0.85 : 1;
+      c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(r[0] + 3, r[1] + 3, w, w);
+      c.fillStyle = bg; c.fillRect(r[0], r[1], w, w);
+      c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(r[0] + 2, r[1] + 2, w - 4, w - 4);
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      lines.forEach((t, i) => { c.font = `bold ${i ? Math.round(w * 0.42) : Math.round(w * 0.2)}px system-ui, sans-serif`; c.fillText(t, r[0] + w / 2, r[1] + w * (i ? 0.62 : 0.24)); });
+      c.globalAlpha = 1;
+    };
+    // 턴 트랙: 현재 턴 칸 강조 + 턴 마커 (색 = 지금 플레이어 턴 진영)
+    const ti = b.turnTrack.turns.indexOf(g.pos.turn), tc = b.turnTrack.cells[ti];
+    if (tc) {
+      c.strokeStyle = '#ffde3b'; c.lineWidth = 6; c.strokeRect(tc[0] - 3, tc[1] - 3, tc[2] - tc[0] + 6, tc[3] - tc[1] + 6);
+      const r: Rect = [tc[0] - 72, tc[1] + 2, tc[0] - 6, tc[1] + 68];
+      const side = g.pos.playerTurn === 0 ? null : g.pos.playerTurn === 1 ? g.pos.firstPlayer : otherSideOf(g.pos.firstPlayer);
+      marker(r, side ? SIDE_INK[side] : '#444', ['TURN', String(g.pos.turn)]);
+    }
+    // 항구 피해 표, GS 트랙, 해상 수송량 트랙 (끌고 있는 마커는 맨 위에, 놓을 수 있는 칸은 초록 테두리)
+    const ms = this.trackMarkers(g), dragId = this.markerDrag?.id;
+    for (const m of ms) if (m.id !== dragId) marker(m.rect, m.bg, m.lines);
+    const dm = ms.find((m) => m.id === dragId);
+    if (dm) {
+      c.strokeStyle = 'rgba(60,220,120,0.9)'; c.lineWidth = 4;
+      for (const cl of dm.cells) c.strokeRect(cl[0], cl[1], cl[2] - cl[0], cl[3] - cl[1]);
+      const w = dm.rect[2] - dm.rect[0], p = this.markerDrag!;
+      marker([p.x - w / 2, p.y - w / 2, p.x + w / 2, p.y + w / 2], dm.bg, dm.lines, true);
+    }
+    // 오프맵 항공 기지: 활성은 왼쪽, 비활성은 오른쪽 절반
+    for (const [base, r] of Object.entries(b.offMapAirfields ?? {})) {
+      if (typeof r === 'string') continue;
+      if (this.state.targetBoxes?.has(`off:${base}`)) { c.strokeStyle = 'rgba(60,220,120,0.95)'; c.lineWidth = 8; c.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); }
+      const planes = g.aircraft.filter((a) => !a.dead && a.base === `off:${base}` && a.arrivesTurn === undefined);
+      const half = (r[2] - r[0]) / 2, gap = 6;
+      for (const [i, list] of [planes.filter((a) => a.active), planes.filter((a) => !a.active)].entries()) {
+        // 칸 안에 다 들어가도록 카운터 크기를 줄인다
+        let S = 58;
+        while (S > 24 && Math.ceil(list.length / Math.max(1, Math.floor((half - 20) / (S + gap)))) * (S + gap) > r[3] - r[1] - 60) S -= 4;
+        const x0 = r[0] + i * half + 10, perRow = Math.max(1, Math.floor((half - 20) / (S + gap)));
+        list.forEach((a, k) => {
+          const x = x0 + (k % perRow) * (S + gap), y = r[1] + 56 + Math.floor(k / perRow) * (S + gap);
+          this.drawAirCounter(a, x, y, S);
+          this.hits.push({ id: `air:${a.id}`, hex: `off:${base}`, x, y, w: S, h: S });
+        });
+      }
+      const lim = this.refitLimit?.(base), used = g.offMapRefitUsed?.[base] ?? 0;
+      if (lim !== undefined) this.badge(r[0] + 70, r[3] - 22, `정비 ${used}/${lim}`, used >= lim ? '#8a2433' : '#2f5d8a', '#fff', 15);
+    }
+  }
+
+  private badge(x: number, y: number, text: string, bg: string, fg = '#fff', size = 14): void {
+    const c = this.ctx;
+    c.font = `bold ${size}px system-ui, sans-serif`;
+    const w = c.measureText(text).width + 8;
+    c.fillStyle = bg; c.fillRect(x - w / 2, y - size / 2 - 3, w, size + 6);
+    c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y);
+  }
+
+  private drawFacilities(g: GameState): void {
+    for (const vh of g.victoryHexes ?? []) {
+      const h = this.map.hex(vh); if (!h) continue;
+      const c = this.ctx;
+      c.save(); c.translate(h.px.x - 40, h.px.y + 30);
+      c.beginPath();
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 7 : 16, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(r * Math.cos(a), r * Math.sin(a)); }
+      c.closePath(); c.fillStyle = '#ffd21f'; c.fill(); c.strokeStyle = '#5a3d00'; c.lineWidth = 2; c.stroke(); c.restore();
+    }
+    for (const hh of g.hedgehogs) { const h = this.map.hex(hh.hex); if (h) this.badge(h.px.x - 40, h.px.y + 42, `HH${hh.level}`, '#6b3a1e'); }
+    for (const b of g.airbases) { const h = this.map.hex(b.hex); if (h) this.badge(h.px.x + 40, h.px.y + 42, b.strip ? '✈S' : `✈${b.level}`, b.side === 'allied' ? '#7a6630' : '#3b5670'); }
+    for (const [hex, p] of Object.entries(g.ports)) { const h = this.map.hex(hex); if (h && p.hits) this.badge(h.px.x, h.px.y - 58, `항구피해${p.hits}`, '#8a2433', '#fff', 12); }
+    // 보급 저장소
+    const dumps = new Map<string, number>();
+    for (const d of g.dumps) { const hx = dumpHex(g, d); if (!hx || d.onUnitId) continue; const k = `${hx}|${d.side}`; dumps.set(k, (dumps.get(k) ?? 0) + d.tokens); }
+    for (const [k, t] of dumps) { const [hx, side] = k.split('|'); const h = this.map.hex(hx!); if (h) this.badge(h.px.x - 40, h.px.y - 50, fmtTokens(t), side === 'allied' ? '#4d6b2a' : '#2a4d6b', '#fff', 13); }
+    // 지도 위 기지의 항공기: 카운터 이미지를 작게 겹쳐서
+    const air = new Map<string, typeof g.aircraft>();
+    for (const a of g.aircraft) if (!a.dead && a.base && !a.base.startsWith('off:') && a.arrivesTurn === undefined) (air.get(a.base) ?? air.set(a.base, []).get(a.base)!).push(a);
+    for (const [hx, list] of air) {
+      const h = this.map.hex(hx); if (!h) continue;
+      list.forEach((a, i) => {
+        const im = this.counterImage(a.images?.[a.stepsLost && a.images[1] ? 1 : 0]);
+        const x = h.px.x + 8 + i * 6, y = h.px.y - 62 - i * 6;
+        if (im) { this.ctx.globalAlpha = a.active ? 1 : 0.55; this.ctx.drawImage(im, x, y, 40, 40); this.ctx.globalAlpha = 1; }
+        else this.badge(x + 20, y + 20, a.airType, '#222');
+        if (this.state.selectedAir?.has(a.id)) { this.ctx.strokeStyle = '#ffde3b'; this.ctx.lineWidth = 4; this.ctx.strokeRect(x, y, 40, 40); }
+        this.hits.push({ id: `air:${a.id}`, hex: hx, x, y, w: 40, h: 40 });
+      });
+    }
+    // 함선
+    const ships = new Map<string, typeof g.ships>();
+    for (const sh of g.ships) if (!sh.dead && sh.hex && !sh.hex.startsWith('box:') && sh.arrivesTurn === undefined) (ships.get(sh.hex) ?? ships.set(sh.hex, []).get(sh.hex)!).push(sh);
+    for (const [hx, list] of ships) {
+      const h = this.map.hex(hx); if (!h) continue;
+      list.forEach((sh, i) => {
+        const im = this.counterImage(sh.images?.[sh.damaged && sh.images[1] ? 1 : 0]);
+        const x = h.px.x - 28 + i * 7, y = h.px.y - 28 - i * 7;
+        if (im) this.ctx.drawImage(im, x, y, 56, 56);
+        else this.badge(h.px.x, h.px.y + 10, sh.kind === 'landingCraft' ? 'LC' : '⚓', '#16324a', '#fff', 18);
+        if (this.state.selectedShips?.has(sh.id)) { this.ctx.strokeStyle = '#ffde3b'; this.ctx.lineWidth = 4; this.ctx.strokeRect(x, y, 56, 56); }
+        this.hits.push({ id: `ship:${sh.id}`, hex: hx, x, y, w: 56, h: 56 });
+      });
+    }
+  }
+
+  private drawCounter(u: Unit, x: number, y: number, S: number, register = true): void {
+    const c = this.ctx;
+    const sel = this.state.selectedIds.has(u.id);
+    c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(x + 3, y + 3, S, S);
+    const useBack = u.orientation === 'move' && !!u.faces.combat && !!u.images?.[1];
+    const im = this.counterImage(u.images?.[useBack ? 1 : 0]);
+    if (im) c.drawImage(im, x, y, S, S);
+    else {
+      c.fillStyle = SIDE_COLOR[u.side]; c.fillRect(x, y, S, S);
+      c.fillStyle = SIDE_INK[u.side]; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = 'bold 15px system-ui, sans-serif'; c.fillText(u.type.toUpperCase(), x + S / 2, y + 14);
+      const f = face(u);
+      c.font = 'bold 16px system-ui, sans-serif';
+      const top = u.kind === 'transport' || u.kind === 'extender' ? `${u.points ?? ''}${u.kind === 'extender' ? 'EX' : 'T'}` : f.attackCapable ? `${f.strength}` : `(${f.strength})`;
+      c.fillText(`${top}-${f.ma}`, x + S / 2, y + S - 13);
+    }
+    c.strokeStyle = sel ? '#ffde3b' : '#111'; c.lineWidth = sel ? 5 : 1.5; c.strokeRect(x, y, S, S);
+    const marks: string[] = [];
+    const ml = MODE_LABEL[modeName(u)]; if (ml && u.kind !== 'transport' && u.kind !== 'extender') marks.push(ml);
+    if (u.coastal && !u.loyalty) marks.push('충성?');
+    if (u.outOfSupply) marks.push('보급부족');
+    if (u.internal !== 'ok') marks.push(u.internal === 'low' ? '탄약부족' : '탄약고갈');
+    if (u.steps > 1) marks.push(`${stepsLeft(u)}/${u.steps}`);
+    if (marks.length) {
+      c.font = 'bold 11px system-ui, sans-serif';
+      const txt = marks.join(' '), w = c.measureText(txt).width + 6;
+      c.fillStyle = 'rgba(176,0,32,0.92)'; c.fillRect(x + S - w, y, w, 15);
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x + S - w / 2, y + 8);
+    }
+    if (u.moved) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x, y, S, S); }
+    if (register) this.hits.push({ id: u.id, hex: u.hex!, x, y, w: S, h: S });
+  }
+
+  /** 펼친 스택: 헥스 위쪽에 한 줄로 늘어놓는다 */
+  private drawExpanded(g: GameState, hex: HexId): void {
+    const h = this.map.hex(hex); if (!h) return;
+    const list = this.stackOrder(g.units.filter((u) => onMap(u) && u.hex === hex));
+    if (!list.length) return;
+    const c = this.ctx;
+    const S = 72, gap = 10, pad = 10;
+    const title = `${hex} · ${list.length}유닛`;
+    c.font = '12px system-ui, sans-serif';
+    const w = Math.max(list.length * S + (list.length - 1) * gap + pad * 2, c.measureText(title).width + pad * 2), hgt = S + pad * 2 + 18;
+    const x0 = h.px.x - w / 2, y0 = h.px.y - 40 - hgt;
+    c.fillStyle = 'rgba(20,22,26,0.88)'; c.fillRect(x0, y0, w, hgt);
+    c.strokeStyle = '#ffde3b'; c.lineWidth = 2; c.strokeRect(x0, y0, w, hgt);
+    c.beginPath(); c.moveTo(h.px.x - 10, y0 + hgt); c.lineTo(h.px.x, h.px.y - 30); c.lineTo(h.px.x + 10, y0 + hgt); c.fillStyle = 'rgba(20,22,26,0.88)'; c.fill();
+    c.fillStyle = '#ddd'; c.font = '12px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillText(title, x0 + pad, y0 + 10);
+    const cw = list.length * S + (list.length - 1) * gap;
+    list.forEach((u, i) => this.drawCounter(u, x0 + (w - cw) / 2 + i * (S + gap), y0 + pad + 16, S));
+  }
+
+  /** 지도 그림 아래 트레이까지 포함한 높이 */
+  private worldHeight(): number {
+    const g = this.state.game, h = this.map.meta.image.height;
+    if (!g) return h;
+    const tr = this.tray(g);
+    return tr.length ? h + 40 + Math.max(...tr.map((b) => this.trayHeight(b))) : h;
+  }
+
+  private trayHeight(b: TrayBox): number {
+    const n = b.units.length + b.aircraft.length, per = Math.floor((TRAY_W - 20) / (TRAY_S + 8));
+    return 64 + Math.max(1, Math.ceil(n / per)) * (TRAY_S + 8) + 10;
+  }
+
+  /** 월드 좌표의 박스·트레이 칸·오프맵 비행장 */
+  placeAt(wx: number, wy: number): string | null {
+    for (const t of this.trayRects) if (inRect(t.rect, wx, wy)) return t.place;
+    for (const [name, r] of Object.entries(this.groundBoxes)) if (inRect(r, wx, wy)) return `box:${name}`;
+    for (const [base, r] of Object.entries(this.boxes?.offMapAirfields ?? {})) if (typeof r !== 'string' && inRect(r, wx, wy)) return `off:${base}`;
+    return null;
+  }
+
+  /** 박스 안에 카운터를 격자로 (클릭 영역 등록) */
+  private gridCounters(r: Rect, top: number, items: Array<{ hitId: string; place: string; draw: (x: number, y: number, S: number) => void }>, S: number): void {
+    const gap = 8, per = Math.max(1, Math.floor((r[2] - r[0] - 16 + gap) / (S + gap)));
+    items.forEach((it, i) => {
+      const x = r[0] + 8 + (i % per) * (S + gap), y = r[1] + top + Math.floor(i / per) * (S + gap);
+      it.draw(x, y, S);
+      this.hits.push({ id: it.hitId, hex: it.place, x, y, w: S, h: S });
+    });
+  }
+
+  private drawAirCounter(a: GameState['aircraft'][number], x: number, y: number, S: number): void {
+    const c = this.ctx, sel = this.state.selectedAir?.has(a.id);
+    const im = this.counterImage(a.images?.[a.stepsLost && a.images[1] ? 1 : 0]);
+    c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(x + 2, y + 2, S, S);
+    if (im) { c.globalAlpha = a.active ? 1 : 0.6; c.drawImage(im, x, y, S, S); c.globalAlpha = 1; }
+    else { c.fillStyle = '#333'; c.fillRect(x, y, S, S); c.fillStyle = '#fff'; c.font = 'bold 13px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(a.airType, x + S / 2, y + S / 2); }
+    if (a.flown) { c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(x, y, S, S); }
+    if (sel) { c.strokeStyle = '#ffde3b'; c.lineWidth = 5; c.strokeRect(x, y, S, S); }
+  }
+
+  private drawShipCounter(sh: GameState['ships'][number], x: number, y: number, S: number): void {
+    const c = this.ctx;
+    const im = this.counterImage(sh.images?.[sh.damaged && sh.images[1] ? 1 : 0]);
+    c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(x + 2, y + 2, S, S);
+    if (im) c.drawImage(im, x, y, S, S); else { c.fillStyle = '#16324a'; c.fillRect(x, y, S, S); }
+    if (this.state.selectedShips?.has(sh.id)) { c.strokeStyle = '#ffde3b'; c.lineWidth = 5; c.strokeRect(x, y, S, S); }
+  }
+
+  /** 지상 유닛 오프맵 박스: 지도에 인쇄된 칸 안에 유닛·함선·보급을 늘어놓는다 */
+  private drawGroundBoxes(g: GameState): void {
+    const c = this.ctx;
+    for (const [name, r] of Object.entries(this.groundBoxes)) {
+      const place = `box:${name}`;
+      const units = this.stackOrder(g.units.filter((u) => u.hex === place && !u.dead && u.arrivesTurn === undefined));
+      const ships = g.ships.filter((x) => x.hex === place && !x.dead && x.arrivesTurn === undefined);
+      const sp = g.dumps.filter((d) => d.hex === place && !d.onUnitId);
+      if (this.state.targetBoxes?.has(place)) { c.strokeStyle = 'rgba(60,220,120,0.95)'; c.lineWidth = 8; c.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); }
+      const label = sp.some((d) => d.unlimited) ? '보급 무제한 (1.4)' : sp.length ? `보급 ${fmtTokens(sp.reduce((a, d) => a + d.tokens, 0))}` : '';
+      if (label) this.badge(r[2] - 110, r[1] + 22, label, '#2e5a2a', '#fff', 15);
+      const n = units.length + ships.length;
+      const S = n > 40 ? 44 : n > 24 ? 52 : 60;
+      this.gridCounters(r, 44, [
+        ...units.map((u) => ({ hitId: u.id, place, draw: (x: number, y: number, s: number) => this.drawCounter(u, x, y, s, false) })),
+        ...ships.map((sh) => ({ hitId: `ship:${sh.id}`, place, draw: (x: number, y: number, s: number) => this.drawShipCounter(sh, x, y, s) })),
+      ], S);
+    }
+  }
+
+  /** 지도 그림 아래 트레이: 시작 배치 대기 항공기, 섬 도착 증원 */
+  private drawTray(g: GameState): void {
+    this.trayRects = [];
+    const boxes = this.tray(g); if (!boxes.length) return;
+    const c = this.ctx, y0 = this.map.meta.image.height + 40;
+    boxes.forEach((b, i) => {
+      const x0 = i * (TRAY_W + 30), h = this.trayHeight(b), r: Rect = [x0, y0, x0 + TRAY_W, y0 + h];
+      this.trayRects.push({ place: b.place, rect: r });
+      c.fillStyle = 'rgba(30,33,38,0.95)'; c.fillRect(r[0], r[1], TRAY_W, h);
+      c.strokeStyle = this.state.targetBoxes?.has(b.place) ? 'rgba(60,220,120,0.95)' : SIDE_COLOR[b.side]; c.lineWidth = 6; c.strokeRect(r[0], r[1], TRAY_W, h);
+      c.fillStyle = '#fff'; c.font = 'bold 30px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillText(`${b.title} (${b.units.length + b.aircraft.length})`, r[0] + 16, r[1] + 30);
+      this.gridCounters(r, 64, [
+        ...b.units.map((u) => ({ hitId: u.id, place: b.place, draw: (x: number, y: number, s: number) => this.drawCounter(u, x, y, s, false) })),
+        ...b.aircraft.map((a) => ({ hitId: `air:${a.id}`, place: b.place, draw: (x: number, y: number, s: number) => this.drawAirCounter(a, x, y, s) })),
+      ], TRAY_S);
+    });
+  }
+
+  private drawSupplySources(): void {
+    const sup = this.state.supply; if (!sup) return;
+    for (const hx of sup.sources) {
+      const h = this.map.hex(hx); if (!h) continue;
+      const c = this.ctx;
+      c.beginPath(); c.arc(h.px.x + 34, h.px.y + 30, 17, 0, Math.PI * 2); c.fillStyle = '#1f6b2a'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
+      c.fillStyle = '#fff'; c.font = 'bold 18px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('S', h.px.x + 34, h.px.y + 31);
+    }
+  }
+
+  private stackOrder(list: Unit[]): Unit[] {
+    // 비전투(트럭 등)는 아래, 전투 유닛은 위에 쌓는다
+    return [...list].sort((a, b) => Number(a.kind !== 'transport' && a.kind !== 'extender') - Number(b.kind !== 'transport' && b.kind !== 'extender'));
+  }
+
+  private drawUnits(g: GameState): void {
+    const c = this.ctx;
+    const byHex = new Map<HexId, Unit[]>();
+    for (const u of g.units) if (onMap(u)) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
+    const S = 64;
+    for (const [hex, list0] of byHex) {
+      const h = this.map.hex(hex); if (!h) continue;
+      if (hex === this.state.expandedHex) {
+        // 펼쳐진 스택은 원래 자리에 흐린 자리표시만
+        c.strokeStyle = 'rgba(255,222,59,0.9)'; c.setLineDash([6, 4]); c.lineWidth = 3; c.strokeRect(h.px.x - S / 2, h.px.y - S / 2 - 8, S, S); c.setLineDash([]);
+        continue;
+      }
+      const list = this.stackOrder(list0);
+      list.forEach((u, i) => this.drawCounter(u, h.px.x - S / 2 + i * 7, h.px.y - S / 2 - 8 - i * 7, S));
+      if (list.length > 1) this.badge(h.px.x + S / 2 + (list.length - 1) * 7 - 4, h.px.y - S / 2 - 8 - (list.length - 1) * 7, `${list.length}`, '#111', '#ffde3b', 12);
+    }
+    if (this.state.expandedHex) this.drawExpanded(g, this.state.expandedHex);
+  }
+}

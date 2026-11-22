@@ -1,0 +1,20 @@
+{
+  "name": "ocs-webapp",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "OCS v4.3 web game (Sicily II first)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
+  }
+}

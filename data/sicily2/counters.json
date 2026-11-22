@@ -1,0 +1,8481 @@
+{
+ "_note": "Sicily II 카운터 수치 (MMP 저작물). tools/counters/transcription.txt에서 생성. 사람이 이미지에서 받아 적은 값이라 오독 가능.",
+ "units": [
+  {
+   "n": 1,
+   "id": "P1",
+   "name": "US 5-4-3 Brkdwn",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R08 C05.png",
+    "Si2 S1 R08 C05B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "breakdown": true,
+   "notes": "brkdwn"
+  },
+  {
+   "n": 2,
+   "id": "P2",
+   "name": "US 5-3-3 Brkdwn",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R10 C09.png",
+    "Si2 S1 R10 C09B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "breakdown": true,
+   "notes": "brkdwn"
+  },
+  {
+   "n": 3,
+   "id": "P3",
+   "name": "American Truck",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R13 C08B.png",
+    "Si2 S1 R13 C08.png"
+   ],
+   "kind": "transport",
+   "type": "truck",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 2.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 45.0,
+     "mobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 4,
+   "id": "P4",
+   "name": "American Mule",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R10 C04B.png",
+    "Si2 S1 R10 C04.png"
+   ],
+   "kind": "transport",
+   "type": "mule",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 1.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   }
+  },
+  {
+   "n": 5,
+   "id": "P5",
+   "name": "DUKW",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R11 C07B.png",
+    "Si2 S2 R11 C07.png"
+   ],
+   "kind": "transport",
+   "type": "dukw",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 2.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 8.0,
+     "mobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 7,
+   "id": "P7",
+   "name": "US 2.Arm 82 Arm Rec",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R09 C02.png",
+    "Si2 S1 R09 C02B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 7.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "2.Arm",
+   "notes": "at=light"
+  },
+  {
+   "n": 8,
+   "id": "P8",
+   "name": "US 2.Arm 1-66 Lt Tk",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R09 C04.png",
+    "Si2 S1 R09 C04B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "2.Arm",
+   "notes": "at=heavy (Lt tank symbol red)"
+  },
+  {
+   "n": 9,
+   "id": "P9",
+   "name": "US 2.Arm 2-66 Tk",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R09 C05.png",
+    "Si2 S1 R09 C05B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "2.Arm",
+   "notes": "at=heavy"
+  },
+  {
+   "n": 10,
+   "id": "P10",
+   "name": "US 2.Arm 3-66 Tk",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R09 C06.png",
+    "Si2 S1 R09 C06B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "2.Arm",
+   "notes": "at=heavy"
+  },
+  {
+   "n": 11,
+   "id": "P11",
+   "name": "US 2.Arm 1-67 Tk",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R09 C07.png",
+    "Si2 S1 R09 C07B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "2.Arm",
+   "notes": "at=heavy"
+  },
+  {
+   "n": 12,
+   "id": "P12",
+   "name": "US 2.Arm 2-67 Tk",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R09 C08.png",
+    "Si2 S1 R09 C08B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "2.Arm",
+   "notes": "at=heavy"
+  },
+  {
+   "n": 13,
+   "id": "P13",
+   "name": "US 2.Arm 3-67 Tk",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R09 C09.png",
+    "Si2 S1 R09 C09B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "2.Arm",
+   "notes": "at=heavy"
+  },
+  {
+   "n": 14,
+   "id": "P14",
+   "name": "US 2.Arm 41 Arm Inf",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R10 C01.png",
+    "Si2 S1 R10 C01B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "BG",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "2.Arm",
+   "notes": "at=light"
+  },
+  {
+   "n": 15,
+   "id": "P15",
+   "name": "US 2.Arm Arty",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R09 C03.png",
+    "Si2 S1 R09 C03B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "Grp",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 5.0,
+     "mobility": "track",
+     "barrage": 18.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "track",
+     "barrage": 9.0
+    }
+   },
+   "range": 3,
+   "formation": "2.Arm",
+   "notes": ""
+  },
+  {
+   "n": 16,
+   "id": "P16",
+   "name": "US 2.Arm Truck",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R09 C10.png",
+    "Si2 S1 R09 C10B.png"
+   ],
+   "kind": "transport",
+   "type": "truck",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 6.0,
+   "pointsFlip": 6.0,
+   "organic": true,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 45.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "2.Arm"
+  },
+  {
+   "n": 18,
+   "id": "P18",
+   "name": "US 82.Abn 325 Gldr",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R11 C01.png",
+    "Si2 S1 R11 C01B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "BG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "formation": "82.Abn",
+   "notes": "nr para"
+  },
+  {
+   "n": 19,
+   "id": "P19",
+   "name": "US 82.Abn 504 Para",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R11 C03.png",
+    "Si2 S1 R11 C03B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "BG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "formation": "82.Abn",
+   "notes": "nr para"
+  },
+  {
+   "n": 20,
+   "id": "P20",
+   "name": "US 82.Abn 505 Para",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R11 C05.png",
+    "Si2 S1 R11 C05B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "BG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "formation": "82.Abn",
+   "notes": "nr para"
+  },
+  {
+   "n": 21,
+   "id": "P21",
+   "name": "US 82.Abn Gldr Arty",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R11 C07.png",
+    "Si2 S1 R11 C07B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 8.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 4.0,
+     "mobility": "leg",
+     "barrage": 4.0
+    }
+   },
+   "range": 2,
+   "noRebuild": true,
+   "formation": "82.Abn",
+   "notes": "nr"
+  },
+  {
+   "n": 22,
+   "id": "P22",
+   "name": "US 82.Abn Para Arty",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R11 C08.png",
+    "Si2 S1 R11 C08B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 8.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 4.0,
+     "mobility": "leg",
+     "barrage": 4.0
+    }
+   },
+   "range": 2,
+   "noRebuild": true,
+   "para": true,
+   "formation": "82.Abn",
+   "notes": "nr para"
+  },
+  {
+   "n": 23,
+   "id": "P23",
+   "name": "US 1 ID",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R07 C04.png",
+    "Si2 S1 R07 C04B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 4,
+   "steps": 4,
+   "faces": {
+    "combat": {
+     "strength": 22.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 11.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "re=4"
+  },
+  {
+   "n": 24,
+   "id": "P24",
+   "name": "US 3 ID",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R07 C05.png",
+    "Si2 S1 R07 C05B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 4,
+   "steps": 4,
+   "faces": {
+    "combat": {
+     "strength": 22.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 11.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "re=4"
+  },
+  {
+   "n": 25,
+   "id": "P25",
+   "name": "US 9 ID",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R07 C06.png",
+    "Si2 S1 R07 C06B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 4,
+   "steps": 4,
+   "faces": {
+    "combat": {
+     "strength": 22.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 11.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "re=4"
+  },
+  {
+   "n": 26,
+   "id": "P26",
+   "name": "US 45 ID",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R07 C03.png",
+    "Si2 S1 R07 C03B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 4,
+   "steps": 4,
+   "faces": {
+    "combat": {
+     "strength": 24.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 12.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "re=4"
+  },
+  {
+   "n": 27,
+   "id": "P27",
+   "name": "US 70 Lt Tk",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R12 C01.png",
+    "Si2 S1 R12 C01B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=heavy"
+  },
+  {
+   "n": 28,
+   "id": "P28",
+   "name": "US 753 Tk",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R12 C02.png",
+    "Si2 S1 R12 C02B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=heavy"
+  },
+  {
+   "n": 29,
+   "id": "P29",
+   "name": "US 91 Arm Rec",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R12 C03.png",
+    "Si2 S1 R12 C03B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 7.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=light"
+  },
+  {
+   "n": 30,
+   "id": "P30",
+   "name": "US 601 TD",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R12 C04.png",
+    "Si2 S1 R12 C04B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 2,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=heavy TD"
+  },
+  {
+   "n": 31,
+   "id": "P31",
+   "name": "US 813 TD",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R12 C05.png",
+    "Si2 S1 R12 C05B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 2,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=heavy TD"
+  },
+  {
+   "n": 32,
+   "id": "P32",
+   "name": "US 39 Eng",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R08 C01.png",
+    "Si2 S1 R08 C01B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 10.0,
+     "mobility": "truck"
+    }
+   },
+   "engineer": true,
+   "notes": "eng"
+  },
+  {
+   "n": 33,
+   "id": "P33",
+   "name": "US 1 Ranger",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R08 C02.png",
+    "Si2 S1 R08 C02B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "notes": "nr ranger"
+  },
+  {
+   "n": 34,
+   "id": "P34",
+   "name": "US 3 Ranger",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R08 C03.png",
+    "Si2 S1 R08 C03B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "notes": "nr ranger"
+  },
+  {
+   "n": 35,
+   "id": "P35",
+   "name": "US 4 Ranger",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R08 C04.png",
+    "Si2 S1 R08 C04B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "notes": "nr ranger"
+  },
+  {
+   "n": 36,
+   "id": "P36",
+   "name": "US 17 Arty",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R10 C05.png",
+    "Si2 S1 R10 C05B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 20.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 10.0
+    }
+   },
+   "range": 4,
+   "notes": ""
+  },
+  {
+   "n": 37,
+   "id": "P37",
+   "name": "US 36 Arty",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R10 C06.png",
+    "Si2 S1 R10 C06B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 20.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 10.0
+    }
+   },
+   "range": 4,
+   "notes": ""
+  },
+  {
+   "n": 38,
+   "id": "P38",
+   "name": "US 58 Arm Arty",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R12 C06.png",
+    "Si2 S1 R12 C06B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 5.0,
+     "mobility": "track",
+     "barrage": 6.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "track",
+     "barrage": 3.0
+    }
+   },
+   "range": 3,
+   "notes": ""
+  },
+  {
+   "n": 39,
+   "id": "P39",
+   "name": "US 62 Arm Arty",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R12 C07.png",
+    "Si2 S1 R12 C07B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 5.0,
+     "mobility": "track",
+     "barrage": 6.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "track",
+     "barrage": 3.0
+    }
+   },
+   "range": 3,
+   "notes": ""
+  },
+  {
+   "n": 40,
+   "id": "P40",
+   "name": "US 65 Arm Arty",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R12 C08.png",
+    "Si2 S1 R12 C08B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 5.0,
+     "mobility": "track",
+     "barrage": 6.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "track",
+     "barrage": 3.0
+    }
+   },
+   "range": 3,
+   "notes": ""
+  },
+  {
+   "n": 41,
+   "id": "P41",
+   "name": "US 77 Arty",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R10 C07.png",
+    "Si2 S1 R10 C07B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 20.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 10.0
+    }
+   },
+   "range": 4,
+   "notes": ""
+  },
+  {
+   "n": 42,
+   "id": "P42",
+   "name": "US 178 Arty",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R10 C08.png",
+    "Si2 S1 R10 C08B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 20.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 10.0
+    }
+   },
+   "range": 4,
+   "notes": ""
+  },
+  {
+   "n": 43,
+   "id": "P43",
+   "name": "US HQ 2 Corps",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R07 C01.png",
+    "Si2 S1 R07 C01B.png"
+   ],
+   "kind": "hq",
+   "type": "hq",
+   "size": "XXX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5,
+     "attackCapable": false,
+     "ma": 0.0,
+     "mobility": "truck",
+     "throwRange": 14.0,
+     "throwMobility": "truck"
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 16.0,
+     "mobility": "truck",
+     "throwRange": 9.0,
+     "throwMobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 44,
+   "id": "P44",
+   "name": "US HQ Prov Corps",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R07 C02.png",
+    "Si2 S1 R07 C02B.png"
+   ],
+   "kind": "hq",
+   "type": "hq",
+   "size": "XXX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5,
+     "attackCapable": false,
+     "ma": 0.0,
+     "mobility": "truck",
+     "throwRange": 14.0,
+     "throwMobility": "truck"
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 16.0,
+     "mobility": "truck",
+     "throwRange": 9.0,
+     "throwMobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 56,
+   "id": "P56",
+   "name": "Fr Goums Inf",
+   "side": "allied",
+   "nationality": "French",
+   "images": [
+    "Si2 S1 R08 C07.png",
+    "Si2 S1 R08 C07B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "French Goums"
+  },
+  {
+   "n": 58,
+   "id": "P58",
+   "name": "CW Truck",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R01 C03B.png",
+    "Si2 S1 R01 C03.png"
+   ],
+   "kind": "transport",
+   "type": "truck",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 2.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 45.0,
+     "mobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 59,
+   "id": "P59",
+   "name": "CW Mule",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R01 C07B.png",
+    "Si2 S1 R01 C07.png"
+   ],
+   "kind": "transport",
+   "type": "mule",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 1.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   }
+  },
+  {
+   "n": 60,
+   "id": "P60",
+   "name": "CW 5-4-3 Brkdwn",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R01 C08.png",
+    "Si2 S1 R01 C08B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "X",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "breakdown": true,
+   "notes": "brkdwn"
+  },
+  {
+   "n": 61,
+   "id": "P61",
+   "name": "CW Can 5-4-3 Brkdwn",
+   "side": "allied",
+   "nationality": "Canadian",
+   "images": [
+    "Si2 S1 R04 C02.png",
+    "Si2 S1 R04 C02B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "X",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "breakdown": true,
+   "notes": "brkdwn Canadian"
+  },
+  {
+   "n": 62,
+   "id": "P62",
+   "name": "CW 5-3-3 Brkdwn",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R02 C06.png",
+    "Si2 S1 R02 C06B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "X",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "breakdown": true,
+   "notes": "brkdwn"
+  },
+  {
+   "n": 64,
+   "id": "P64",
+   "name": "CW 1.Abn 1 Para",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R03 C01.png",
+    "Si2 S1 R03 C01B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "BG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "formation": "1.Abn",
+   "notes": "nr para"
+  },
+  {
+   "n": 65,
+   "id": "P65",
+   "name": "CW 1.Abn 2 Para",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R03 C03.png",
+    "Si2 S1 R03 C03B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "BG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "formation": "1.Abn",
+   "notes": "nr para"
+  },
+  {
+   "n": 66,
+   "id": "P66",
+   "name": "CW 1.Abn 4 Para",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R03 C05.png",
+    "Si2 S1 R03 C05B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "BG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "formation": "1.Abn",
+   "notes": "nr para"
+  },
+  {
+   "n": 67,
+   "id": "P67",
+   "name": "CW 1.Abn Gldr",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R03 C07.png",
+    "Si2 S1 R03 C07B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "BG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "formation": "1.Abn",
+   "notes": "nr glider"
+  },
+  {
+   "n": 68,
+   "id": "P68",
+   "name": "CW 1.Abn 1 Eng",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R03 C09.png",
+    "Si2 S1 R03 C09B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "engineer": true,
+   "formation": "1.Abn",
+   "notes": "nr eng"
+  },
+  {
+   "n": 69,
+   "id": "P69",
+   "name": "CW 1.Abn Arty",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R03 C10.png",
+    "Si2 S1 R03 C10B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 4.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 4.0,
+     "mobility": "leg",
+     "barrage": 2.0
+    }
+   },
+   "range": 2,
+   "noRebuild": true,
+   "para": true,
+   "formation": "1.Abn",
+   "notes": "nr para"
+  },
+  {
+   "n": 71,
+   "id": "P71",
+   "name": "CW 23.Arm 40 RTR Arm",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R06 C02.png",
+    "Si2 S1 R06 C02B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "23.Arm",
+   "notes": "at=heavy"
+  },
+  {
+   "n": 72,
+   "id": "P72",
+   "name": "CW 23.Arm 46 RTR Arm",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R06 C03.png",
+    "Si2 S1 R06 C03B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "23.Arm",
+   "notes": "at=heavy"
+  },
+  {
+   "n": 73,
+   "id": "P73",
+   "name": "CW 23.Arm 50 RTR Arm",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R06 C04.png",
+    "Si2 S1 R06 C04B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "23.Arm",
+   "notes": "at=heavy"
+  },
+  {
+   "n": 74,
+   "id": "P74",
+   "name": "CW 23.Arm 1 KRRC MI",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R06 C05.png",
+    "Si2 S1 R06 C05B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "23.Arm",
+   "notes": ""
+  },
+  {
+   "n": 75,
+   "id": "P75",
+   "name": "CW 23.Arm Truck",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R06 C06B.png",
+    "Si2 S1 R06 C06.png"
+   ],
+   "kind": "transport",
+   "type": "truck",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 2.0,
+   "pointsFlip": 2.0,
+   "organic": true,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 45.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "23.Arm"
+  },
+  {
+   "n": 76,
+   "id": "P76",
+   "name": "CW 5 ID",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R02 C01.png",
+    "Si2 S1 R02 C01B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 4,
+   "steps": 4,
+   "faces": {
+    "combat": {
+     "strength": 24.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 12.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "re=4"
+  },
+  {
+   "n": 77,
+   "id": "P77",
+   "name": "CW 46 ID",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R02 C02.png",
+    "Si2 S1 R02 C02B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 4,
+   "steps": 4,
+   "faces": {
+    "combat": {
+     "strength": 24.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 12.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "re=4"
+  },
+  {
+   "n": 78,
+   "id": "P78",
+   "name": "CW 50 ID",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R02 C03.png",
+    "Si2 S1 R02 C03B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 4,
+   "steps": 4,
+   "faces": {
+    "combat": {
+     "strength": 22.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 11.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "re=4"
+  },
+  {
+   "n": 79,
+   "id": "P79",
+   "name": "CW 51 ID",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R02 C04.png",
+    "Si2 S1 R02 C04B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 4,
+   "steps": 4,
+   "faces": {
+    "combat": {
+     "strength": 22.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 11.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "re=4"
+  },
+  {
+   "n": 80,
+   "id": "P80",
+   "name": "CW 78 ID",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R02 C05.png",
+    "Si2 S1 R02 C05B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 4,
+   "steps": 4,
+   "faces": {
+    "combat": {
+     "strength": 22.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 11.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "re=4"
+  },
+  {
+   "n": 81,
+   "id": "P81",
+   "name": "CW 1 Canadian ID",
+   "side": "allied",
+   "nationality": "Canadian",
+   "images": [
+    "Si2 S1 R04 C01.png",
+    "Si2 S1 R04 C01B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 4,
+   "steps": 4,
+   "faces": {
+    "combat": {
+     "strength": 24.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 12.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "re=4 Canadian"
+  },
+  {
+   "n": 82,
+   "id": "P82",
+   "name": "CW 44 RTR Arm",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R01 C09.png",
+    "Si2 S1 R01 C09B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=heavy"
+  },
+  {
+   "n": 83,
+   "id": "P83",
+   "name": "CW 3 Yeo Arm",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R01 C10.png",
+    "Si2 S1 R01 C10B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=heavy"
+  },
+  {
+   "n": 84,
+   "id": "P84",
+   "name": "CW Calgary Arm",
+   "side": "allied",
+   "nationality": "Canadian",
+   "images": [
+    "Si2 S1 R04 C04.png",
+    "Si2 S1 R04 C04B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=heavy Canadian"
+  },
+  {
+   "n": 85,
+   "id": "P85",
+   "name": "CW Ontario Arm",
+   "side": "allied",
+   "nationality": "Canadian",
+   "images": [
+    "Si2 S1 R04 C05.png",
+    "Si2 S1 R04 C05B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=heavy Canadian"
+  },
+  {
+   "n": 86,
+   "id": "P86",
+   "name": "CW Trois R Arm",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R04 C06.png",
+    "Si2 S1 R04 C06B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=heavy Canadian"
+  },
+  {
+   "n": 87,
+   "id": "P87",
+   "name": "CW 56 Rec Arm Car",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R07 C10.png",
+    "Si2 S1 R07 C10B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "truck"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 18.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "at=light armored car"
+  },
+  {
+   "n": 88,
+   "id": "P88",
+   "name": "CW 231 Inf",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R07 C09.png",
+    "Si2 S1 R07 C09B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "X",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": ""
+  },
+  {
+   "n": 89,
+   "id": "P89",
+   "name": "CW 2/7 Msx MG",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R04 C07.png",
+    "Si2 S1 R04 C07B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "MG"
+  },
+  {
+   "n": 90,
+   "id": "P90",
+   "name": "CW 2 Cdo",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R05 C09.png",
+    "Si2 S1 R05 C09B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 0.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "notes": "nr commando"
+  },
+  {
+   "n": 91,
+   "id": "P91",
+   "name": "CW 3 Cdo",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R05 C10.png",
+    "Si2 S1 R05 C10B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 0.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "notes": "nr commando"
+  },
+  {
+   "n": 92,
+   "id": "P92",
+   "name": "CW 7 RM",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R04 C08.png",
+    "Si2 S1 R04 C08B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "marine"
+  },
+  {
+   "n": 93,
+   "id": "P93",
+   "name": "CW 40 RM",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R04 C09.png",
+    "Si2 S1 R04 C09B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 0.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "notes": "nr marine commando"
+  },
+  {
+   "n": 94,
+   "id": "P94",
+   "name": "CW 41 RM",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R04 C10.png",
+    "Si2 S1 R04 C10B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 0.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "notes": "nr marine commando"
+  },
+  {
+   "n": 95,
+   "id": "P95",
+   "name": "CW 2 SAS",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R05 C08.png",
+    "Si2 S1 R05 C08B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 0.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "notes": "nr SAS"
+  },
+  {
+   "n": 96,
+   "id": "P96",
+   "name": "CW 1 SRS",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R05 C07.png",
+    "Si2 S1 R05 C07B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 0.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "notes": "nr SRS"
+  },
+  {
+   "n": 97,
+   "id": "P97",
+   "name": "CW 8 AT",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R07 C07.png",
+    "Si2 S1 R07 C07B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "Grp",
+   "combatClass": "other",
+   "at": "heavy",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "at=heavy AT"
+  },
+  {
+   "n": 98,
+   "id": "P98",
+   "name": "CW 13 AT",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R07 C08.png",
+    "Si2 S1 R07 C08B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "Grp",
+   "combatClass": "other",
+   "at": "heavy",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "at=heavy AT"
+  },
+  {
+   "n": 99,
+   "id": "P99",
+   "name": "CW 30 AT",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R08 C08.png",
+    "Si2 S1 R08 C08B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "Grp",
+   "combatClass": "other",
+   "at": "heavy",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "at=heavy AT"
+  },
+  {
+   "n": 100,
+   "id": "P100",
+   "name": "CW 8 FA Arty",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R05 C01.png",
+    "Si2 S1 R05 C01B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "Grp",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 12.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 6.0
+    }
+   },
+   "range": 3,
+   "notes": ""
+  },
+  {
+   "n": 101,
+   "id": "P101",
+   "name": "CW 8 M Arty",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R05 C04.png",
+    "Si2 S1 R05 C04B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "Grp",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 24.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 12.0
+    }
+   },
+   "range": 4,
+   "notes": ""
+  },
+  {
+   "n": 102,
+   "id": "P102",
+   "name": "CW 11 Arm Arty",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R08 C09.png",
+    "Si2 S1 R08 C09B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 5.0,
+     "mobility": "track",
+     "barrage": 6.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "track",
+     "barrage": 3.0
+    }
+   },
+   "range": 3,
+   "notes": ""
+  },
+  {
+   "n": 103,
+   "id": "P103",
+   "name": "CW 13 FA Arty",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R05 C02.png",
+    "Si2 S1 R05 C02B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "Grp",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 12.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 6.0
+    }
+   },
+   "range": 3,
+   "notes": ""
+  },
+  {
+   "n": 104,
+   "id": "P104",
+   "name": "CW 13 M Arty",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R05 C05.png",
+    "Si2 S1 R05 C05B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "Grp",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 24.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 12.0
+    }
+   },
+   "range": 4,
+   "notes": ""
+  },
+  {
+   "n": 105,
+   "id": "P105",
+   "name": "CW 30 FA Arty",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R05 C03.png",
+    "Si2 S1 R05 C03B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "Grp",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 12.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 6.0
+    }
+   },
+   "range": 3,
+   "notes": ""
+  },
+  {
+   "n": 106,
+   "id": "P106",
+   "name": "CW 30 M Arty",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R05 C06.png",
+    "Si2 S1 R05 C06B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "Grp",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 24.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 12.0
+    }
+   },
+   "range": 4,
+   "notes": ""
+  },
+  {
+   "n": 107,
+   "id": "P107",
+   "name": "CW 121 Arm Arty",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R08 C10.png",
+    "Si2 S1 R08 C10B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 5.0,
+     "mobility": "track",
+     "barrage": 6.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "track",
+     "barrage": 3.0
+    }
+   },
+   "range": 3,
+   "notes": ""
+  },
+  {
+   "n": 108,
+   "id": "P108",
+   "name": "CW HQ 13th Corps",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R01 C01.png",
+    "Si2 S1 R01 C01B.png"
+   ],
+   "kind": "hq",
+   "type": "hq",
+   "size": "XXX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5,
+     "attackCapable": false,
+     "ma": 0.0,
+     "mobility": "truck",
+     "throwRange": 12.0,
+     "throwMobility": "truck"
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "throwRange": 8.0,
+     "throwMobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 109,
+   "id": "P109",
+   "name": "CW HQ 30th Corps",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R01 C02.png",
+    "Si2 S1 R01 C02B.png"
+   ],
+   "kind": "hq",
+   "type": "hq",
+   "size": "XXX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5,
+     "attackCapable": false,
+     "ma": 0.0,
+     "mobility": "truck",
+     "throwRange": 12.0,
+     "throwMobility": "truck"
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "throwRange": 8.0,
+     "throwMobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 129,
+   "id": "P129",
+   "name": "DUKW",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R11 C07B.png",
+    "Si2 S2 R11 C07.png"
+   ],
+   "kind": "transport",
+   "type": "dukw",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 2.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 8.0,
+     "mobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 131,
+   "id": "P131",
+   "name": "German Truck",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R05 C15B.png",
+    "Si2 S1 R05 C15.png"
+   ],
+   "kind": "transport",
+   "type": "truck",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 2.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 45.0,
+     "mobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 132,
+   "id": "P132",
+   "name": "German Wagon",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R05 C18B.png",
+    "Si2 S1 R05 C18.png"
+   ],
+   "kind": "transport",
+   "type": "wagon",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 2.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 10.0,
+     "mobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 133,
+   "id": "P133",
+   "name": "German Mule",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R05 C17B.png",
+    "Si2 S1 R05 C17.png"
+   ],
+   "kind": "transport",
+   "type": "mule",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 1.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   }
+  },
+  {
+   "n": 135,
+   "id": "P135",
+   "name": "Ge 29.PG 15 Mot Inf",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R06 C12.png",
+    "Si2 S1 R06 C12B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "KG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "29.PG",
+   "notes": ""
+  },
+  {
+   "n": 136,
+   "id": "P136",
+   "name": "Ge 29.PG 71 Mot Inf",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R06 C14.png",
+    "Si2 S1 R06 C14B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "KG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "29.PG",
+   "notes": ""
+  },
+  {
+   "n": 137,
+   "id": "P137",
+   "name": "Ge 29.PG 129 AG",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R06 C16.png",
+    "Si2 S1 R06 C16B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "29.PG",
+   "notes": "at=heavy assault gun"
+  },
+  {
+   "n": 138,
+   "id": "P138",
+   "name": "Ge 29.PG 29 Pioneers",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R06 C17.png",
+    "Si2 S1 R06 C17B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "engineer": true,
+   "formation": "29.PG",
+   "notes": "eng pioneers"
+  },
+  {
+   "n": 139,
+   "id": "P139",
+   "name": "Ge 29.PG 29 Arty",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R06 C18.png",
+    "Si2 S1 R06 C18B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 16.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 8.0
+    }
+   },
+   "range": 4,
+   "formation": "29.PG",
+   "notes": ""
+  },
+  {
+   "n": 140,
+   "id": "P140",
+   "name": "Ge 29.PG Truck",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R06 C19B.png",
+    "Si2 S1 R06 C19.png"
+   ],
+   "kind": "transport",
+   "type": "truck",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 2.0,
+   "pointsFlip": 2.0,
+   "organic": true,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 45.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "29.PG"
+  },
+  {
+   "n": 142,
+   "id": "P142",
+   "name": "Ge KG Krnr HG Arm Rec",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R03 C18.png",
+    "Si2 S1 R03 C18B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 18.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "KG Krnr",
+   "notes": "at=light HG"
+  },
+  {
+   "n": 143,
+   "id": "P143",
+   "name": "Ge KG Krnr 215 Pz",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R03 C12.png",
+    "Si2 S1 R03 C12B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "KG Krnr",
+   "notes": "at=heavy"
+  },
+  {
+   "n": 144,
+   "id": "P144",
+   "name": "Ge KG Krnr Siz Bk",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R03 C13.png",
+    "Si2 S1 R03 C13B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "leg"
+    }
+   },
+   "formation": "KG Krnr",
+   "notes": "Siz Bk"
+  },
+  {
+   "n": 145,
+   "id": "P145",
+   "name": "Ge KG Krnr IV-115 Mot Inf",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R03 C14.png",
+    "Si2 S1 R03 C14B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "KG Krnr",
+   "notes": ""
+  },
+  {
+   "n": 146,
+   "id": "P146",
+   "name": "Ge KG Krnr 33 Pioneers",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R03 C15.png",
+    "Si2 S1 R03 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "engineer": true,
+   "formation": "KG Krnr",
+   "notes": "eng pioneers"
+  },
+  {
+   "n": 147,
+   "id": "P147",
+   "name": "Ge KG Krnr Arty",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R03 C16.png",
+    "Si2 S1 R03 C16B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 16.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 8.0
+    }
+   },
+   "range": 4,
+   "formation": "KG Krnr",
+   "notes": ""
+  },
+  {
+   "n": 148,
+   "id": "P148",
+   "name": "Ge KG Krnr Truck",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R03 C17B.png",
+    "Si2 S1 R03 C17.png"
+   ],
+   "kind": "transport",
+   "type": "truck",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 2.0,
+   "pointsFlip": 2.0,
+   "organic": true,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 45.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "KG Krnr"
+  },
+  {
+   "n": 150,
+   "id": "P150",
+   "name": "Ge KG Schm 115 Mot Inf",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R04 C12.png",
+    "Si2 S1 R04 C12B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "KG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "KG Schm",
+   "notes": ""
+  },
+  {
+   "n": 151,
+   "id": "P151",
+   "name": "Ge KG Schm II-2 Mot Inf",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R04 C14.png",
+    "Si2 S1 R04 C14B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "KG Schm",
+   "notes": "HG"
+  },
+  {
+   "n": 152,
+   "id": "P152",
+   "name": "Ge KG Schm III AG",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R04 C15.png",
+    "Si2 S1 R04 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "KG Schm",
+   "notes": "at=heavy HG assault gun"
+  },
+  {
+   "n": 153,
+   "id": "P153",
+   "name": "Ge KG Schm Arty",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R04 C16.png",
+    "Si2 S1 R04 C16B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 12.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 6.0
+    }
+   },
+   "range": 4,
+   "formation": "KG Schm",
+   "notes": ""
+  },
+  {
+   "n": 154,
+   "id": "P154",
+   "name": "Ge KG Schm Truck",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R04 C17B.png",
+    "Si2 S1 R04 C17.png"
+   ],
+   "kind": "transport",
+   "type": "truck",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 2.0,
+   "pointsFlip": 2.0,
+   "organic": true,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 45.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "KG Schm"
+  },
+  {
+   "n": 156,
+   "id": "P156",
+   "name": "Ge HG.Pz I Pz",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R03 C19.png",
+    "Si2 S1 R03 C19B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "I",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 4,
+   "re": 0.25,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "HG.Pz",
+   "notes": "at=heavy HG"
+  },
+  {
+   "n": 157,
+   "id": "P157",
+   "name": "Ge HG.Pz II Pz",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R03 C20.png",
+    "Si2 S1 R03 C20B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "HG.Pz",
+   "notes": "at=heavy HG"
+  },
+  {
+   "n": 158,
+   "id": "P158",
+   "name": "Ge HG.Pz I-1 PG",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R02 C20.png",
+    "Si2 S1 R02 C20B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 18.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "HG.Pz",
+   "notes": "at=light HG PG"
+  },
+  {
+   "n": 159,
+   "id": "P159",
+   "name": "Ge HG.Pz I-2 Mot Inf",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R02 C18.png",
+    "Si2 S1 R02 C18B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "HG.Pz",
+   "notes": "HG"
+  },
+  {
+   "n": 160,
+   "id": "P160",
+   "name": "Ge HG.Pz HG Pioneers",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R02 C19.png",
+    "Si2 S1 R02 C19B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "truck"
+    }
+   },
+   "engineer": true,
+   "formation": "HG.Pz",
+   "notes": "eng pioneers HG"
+  },
+  {
+   "n": 161,
+   "id": "P161",
+   "name": "Ge HG.Pz HG PJ",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R04 C19.png",
+    "Si2 S1 R04 C19B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "heavy",
+   "ar": 4,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 7.0,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 4.0,
+     "attackCapable": false,
+     "ma": 16.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "HG.Pz",
+   "notes": "at=heavy AT HG"
+  },
+  {
+   "n": 162,
+   "id": "P162",
+   "name": "Ge HG.Pz HG Arty",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R04 C20.png",
+    "Si2 S1 R04 C20B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 12.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 16.0,
+     "mobility": "truck",
+     "barrage": 6.0
+    }
+   },
+   "range": 4,
+   "formation": "HG.Pz",
+   "notes": "HG"
+  },
+  {
+   "n": 163,
+   "id": "P163",
+   "name": "Ge HG.Pz Truck",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R04 C18B.png",
+    "Si2 S1 R04 C18.png"
+   ],
+   "kind": "transport",
+   "type": "truck",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 2.0,
+   "pointsFlip": 2.0,
+   "organic": true,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 45.0,
+     "mobility": "truck"
+    }
+   },
+   "formation": "HG.Pz"
+  },
+  {
+   "n": 165,
+   "id": "P165",
+   "name": "Ge 1.FJ 3 FJ",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R01 C15.png",
+    "Si2 S1 R01 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "KG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "formation": "1.FJ",
+   "notes": "nr para"
+  },
+  {
+   "n": 166,
+   "id": "P166",
+   "name": "Ge 1.FJ 4 FJ",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R01 C17.png",
+    "Si2 S1 R01 C17B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "KG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "formation": "1.FJ",
+   "notes": "nr para"
+  },
+  {
+   "n": 167,
+   "id": "P167",
+   "name": "Ge 1.FJ 1 MG",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R01 C19.png",
+    "Si2 S1 R01 C19B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "formation": "1.FJ",
+   "notes": "nr para MG"
+  },
+  {
+   "n": 168,
+   "id": "P168",
+   "name": "Ge 1.FJ 1 Pioneers",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R01 C20.png",
+    "Si2 S1 R01 C20B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "engineer": true,
+   "formation": "1.FJ",
+   "notes": "nr para eng"
+  },
+  {
+   "n": 169,
+   "id": "P169",
+   "name": "Ge 1.FJ 1 Arty",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R01 C14.png",
+    "Si2 S1 R01 C14B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 4.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 5.0,
+     "mobility": "leg",
+     "barrage": 2.0
+    }
+   },
+   "range": 2,
+   "noRebuild": true,
+   "para": true,
+   "formation": "1.FJ",
+   "notes": "nr para"
+  },
+  {
+   "n": 170,
+   "id": "P170",
+   "name": "Ge 2/504 Tigers",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R01 C12.png",
+    "Si2 S1 R01 C12B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "armor",
+   "at": "heavy",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 10.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=heavy Tiger"
+  },
+  {
+   "n": 171,
+   "id": "P171",
+   "name": "Ge 382 Inf",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R02 C13.png",
+    "Si2 S1 R02 C13B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": ""
+  },
+  {
+   "n": 172,
+   "id": "P172",
+   "name": "Ge Ens 104 Mot Inf",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R05 C11.png",
+    "Si2 S1 R05 C11B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "KG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": ""
+  },
+  {
+   "n": 173,
+   "id": "P173",
+   "name": "Ge Flrd 129 Mot Inf",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R05 C13.png",
+    "Si2 S1 R05 C13B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "KG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": ""
+  },
+  {
+   "n": 174,
+   "id": "P174",
+   "name": "Ge Regio Mot Inf",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R01 C13.png",
+    "Si2 S1 R01 C13B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": ""
+  },
+  {
+   "n": 175,
+   "id": "P175",
+   "name": "Ge 904 Fort",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R02 C14.png",
+    "Si2 S1 R02 C14B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": false,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": false,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "fort"
+  },
+  {
+   "n": 176,
+   "id": "P176",
+   "name": "Ge 923 Fort",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R02 C15.png",
+    "Si2 S1 R02 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": false,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": false,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "fort"
+  },
+  {
+   "n": 177,
+   "id": "P177",
+   "name": "Ge I-1 Werfer",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R02 C11.png",
+    "Si2 S1 R02 C11B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 19.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 10.0
+    }
+   },
+   "range": 3,
+   "notes": "werfer"
+  },
+  {
+   "n": 178,
+   "id": "P178",
+   "name": "Ge II-1 Werfer",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R02 C12.png",
+    "Si2 S1 R02 C12B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 19.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 14.0,
+     "mobility": "truck",
+     "barrage": 10.0
+    }
+   },
+   "range": 3,
+   "notes": "werfer"
+  },
+  {
+   "n": 179,
+   "id": "P179",
+   "name": "Ge HQ 14 Pz Corps",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R01 C11.png",
+    "Si2 S1 R01 C11B.png"
+   ],
+   "kind": "hq",
+   "type": "hq",
+   "size": "XXX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5,
+     "attackCapable": false,
+     "ma": 0.0,
+     "mobility": "truck",
+     "throwRange": 10.0,
+     "throwMobility": "truck"
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 16.0,
+     "mobility": "truck",
+     "throwRange": 7.0,
+     "throwMobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 190,
+   "id": "P190",
+   "name": "Italian 4-1-3 Breakdown",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R07 C16.png",
+    "Si2 S1 R07 C16B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "breakdown": true,
+   "notes": "brkdwn"
+  },
+  {
+   "n": 191,
+   "id": "P191",
+   "name": "Italian 4-3-3 Breakdown",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R07 C15.png",
+    "Si2 S1 R07 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "breakdown": true,
+   "notes": "brkdwn"
+  },
+  {
+   "n": 192,
+   "id": "P192",
+   "name": "Italian 4-4-3 Breakdown",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R13 C15.png",
+    "Si2 S1 R13 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "breakdown": true,
+   "notes": "brkdwn"
+  },
+  {
+   "n": 193,
+   "id": "P193",
+   "name": "Italian Truck",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R11 C17B.png",
+    "Si2 S1 R11 C17.png"
+   ],
+   "kind": "transport",
+   "type": "truck",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 2.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 45.0,
+     "mobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 194,
+   "id": "P194",
+   "name": "Italian Wagon",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R12 C16B.png",
+    "Si2 S1 R12 C16.png"
+   ],
+   "kind": "transport",
+   "type": "wagon",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 2.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 10.0,
+     "mobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 195,
+   "id": "P195",
+   "name": "Italian Mule",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R11 C18B.png",
+    "Si2 S1 R11 C18.png"
+   ],
+   "kind": "transport",
+   "type": "mule",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 0,
+   "steps": 1,
+   "points": 1.0,
+   "pointsFlip": 1.0,
+   "organic": false,
+   "faces": {
+    "move": {
+     "strength": 0,
+     "attackCapable": false,
+     "ma": 6.0,
+     "mobility": "leg"
+    }
+   }
+  },
+  {
+   "n": 196,
+   "id": "P196",
+   "name": "It Aosta ID",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R07 C13.png",
+    "Si2 S1 R07 C13B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 3,
+   "steps": 3,
+   "faces": {
+    "combat": {
+     "strength": 13.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 7.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "re=3"
+  },
+  {
+   "n": 197,
+   "id": "P197",
+   "name": "It Assta ID",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R07 C14.png",
+    "Si2 S1 R07 C14B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 3,
+   "steps": 3,
+   "faces": {
+    "combat": {
+     "strength": 13.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 7.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "re=3"
+  },
+  {
+   "n": 198,
+   "id": "P198",
+   "name": "It Livorno Mot Inf Div",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R07 C19.png",
+    "Si2 S1 R07 C19B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 3,
+   "steps": 3,
+   "faces": {
+    "combat": {
+     "strength": 14.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 7.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "re=3"
+  },
+  {
+   "n": 199,
+   "id": "P199",
+   "name": "It Nap ID",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R07 C20.png",
+    "Si2 S1 R07 C20B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 3,
+   "steps": 3,
+   "faces": {
+    "combat": {
+     "strength": 13.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 7.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "re=3"
+  },
+  {
+   "n": 200,
+   "id": "P200",
+   "name": "It Alpi G Mtn Inf Div",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R08 C11.png",
+    "Si2 S1 R08 C11B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "XX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 4,
+   "steps": 4,
+   "faces": {
+    "combat": {
+     "strength": 18.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 9.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "re=4 mountain"
+  },
+  {
+   "n": 201,
+   "id": "P201",
+   "name": "It 2 Ardi Arm Cars",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R12 C15.png",
+    "Si2 S1 R12 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 5,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "truck"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 18.0,
+     "mobility": "truck"
+    }
+   },
+   "noRebuild": true,
+   "notes": "nr at=light armored cars"
+  },
+  {
+   "n": 202,
+   "id": "P202",
+   "name": "It Bedo AG",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R13 C19.png",
+    "Si2 S1 R13 C19B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=light AG"
+  },
+  {
+   "n": 203,
+   "id": "P203",
+   "name": "It Carm AG",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R13 C20.png",
+    "Si2 S1 R13 C20B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=light AG"
+  },
+  {
+   "n": 204,
+   "id": "P204",
+   "name": "It A Mx",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R14 C15.png",
+    "Si2 S1 R14 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=light Mx"
+  },
+  {
+   "n": 205,
+   "id": "P205",
+   "name": "It B Mx",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R14 C16.png",
+    "Si2 S1 R14 C16B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 12.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=light Mx"
+  },
+  {
+   "n": 206,
+   "id": "P206",
+   "name": "It C-Sf Mx",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R14 C17.png",
+    "Si2 S1 R14 C17B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 6.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=light Mx"
+  },
+  {
+   "n": 207,
+   "id": "P207",
+   "name": "It D Mx",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R14 C18.png",
+    "Si2 S1 R14 C18B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 8.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 16.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=light Mx"
+  },
+  {
+   "n": 208,
+   "id": "P208",
+   "name": "It E/H Mx",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R14 C19.png",
+    "Si2 S1 R14 C19B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 7.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=light Mx"
+  },
+  {
+   "n": 209,
+   "id": "P209",
+   "name": "It F/G Mx",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R14 C20.png",
+    "Si2 S1 R14 C20B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 10.0,
+     "mobility": "track"
+    }
+   },
+   "notes": "at=light Mx"
+  },
+  {
+   "n": 210,
+   "id": "P210",
+   "name": "It 505 AT",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R12 C14.png",
+    "Si2 S1 R12 C14B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "heavy",
+   "ar": 2,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": false,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": false,
+     "ma": 10.0,
+     "mobility": "truck"
+    }
+   },
+   "notes": "at=heavy AT"
+  },
+  {
+   "n": 211,
+   "id": "P211",
+   "name": "It 23 Cav",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R12 C12.png",
+    "Si2 S1 R12 C12B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "cav"
+  },
+  {
+   "n": 212,
+   "id": "P212",
+   "name": "It 30 Cav",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R12 C13.png",
+    "Si2 S1 R12 C13B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "cav"
+  },
+  {
+   "n": 213,
+   "id": "P213",
+   "name": "It Nembo Para",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R07 C17.png",
+    "Si2 S1 R07 C17B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "KG",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 4,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 5.0,
+     "mobility": "leg"
+    }
+   },
+   "noRebuild": true,
+   "para": true,
+   "notes": "nr para"
+  },
+  {
+   "n": 214,
+   "id": "P214",
+   "name": "It Com-I Inf",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R12 C11.png",
+    "Si2 S1 R12 C11B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": ""
+  },
+  {
+   "n": 215,
+   "id": "P215",
+   "name": "It 95 Blackshirt Inf",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R14 C13.png",
+    "Si2 S1 R14 C13B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "blackshirt"
+  },
+  {
+   "n": 216,
+   "id": "P216",
+   "name": "It Cm-LiR Blackshirt Inf",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R14 C14.png",
+    "Si2 S1 R14 C14B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "notes": "blackshirt"
+  },
+  {
+   "n": 217,
+   "id": "P217",
+   "name": "It 6 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R11 C11.png",
+    "Si2 S1 R11 C11B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd (front wave)"
+  },
+  {
+   "n": 218,
+   "id": "P218",
+   "name": "It 61 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R11 C12.png",
+    "Si2 S1 R11 C12B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 219,
+   "id": "P219",
+   "name": "It 116 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R08 C12.png",
+    "Si2 S1 R08 C12B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 220,
+   "id": "P220",
+   "name": "It 119 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R08 C13.png",
+    "Si2 S1 R08 C13B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 221,
+   "id": "P221",
+   "name": "It 121 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R08 C14.png",
+    "Si2 S1 R08 C14B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 222,
+   "id": "P222",
+   "name": "It 134 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R08 C15.png",
+    "Si2 S1 R08 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 223,
+   "id": "P223",
+   "name": "It 136 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R08 C16.png",
+    "Si2 S1 R08 C16B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 224,
+   "id": "P224",
+   "name": "It 137 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R08 C17.png",
+    "Si2 S1 R08 C17B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 225,
+   "id": "P225",
+   "name": "It 140 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R08 C18.png",
+    "Si2 S1 R08 C18B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 226,
+   "id": "P226",
+   "name": "It 178 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R08 C19.png",
+    "Si2 S1 R08 C19B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 227,
+   "id": "P227",
+   "name": "It 179 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R08 C20.png",
+    "Si2 S1 R08 C20B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 228,
+   "id": "P228",
+   "name": "It 202 Div 43 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R09 C14.png",
+    "Si2 S1 R09 C14B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "202",
+   "notes": "cd form=202"
+  },
+  {
+   "n": 229,
+   "id": "P229",
+   "name": "It 202 Div 120 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R09 C11.png",
+    "Si2 S1 R09 C11B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "202",
+   "notes": "cd form=202"
+  },
+  {
+   "n": 230,
+   "id": "P230",
+   "name": "It 202 Div 124 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R09 C12.png",
+    "Si2 S1 R09 C12B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "202",
+   "notes": "cd form=202"
+  },
+  {
+   "n": 231,
+   "id": "P231",
+   "name": "It 202 Div 142 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R09 C13.png",
+    "Si2 S1 R09 C13B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "202",
+   "notes": "cd form=202"
+  },
+  {
+   "n": 232,
+   "id": "P232",
+   "name": "It 206 Div 12 MG",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R09 C19.png",
+    "Si2 S1 R09 C19B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "formation": "206",
+   "notes": "MG form=206"
+  },
+  {
+   "n": 233,
+   "id": "P233",
+   "name": "It 206 Div 44 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R09 C20.png",
+    "Si2 S1 R09 C20B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "206",
+   "notes": "cd form=206"
+  },
+  {
+   "n": 234,
+   "id": "P234",
+   "name": "It 206 Div 122 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R09 C15.png",
+    "Si2 S1 R09 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "206",
+   "notes": "cd form=206"
+  },
+  {
+   "n": 235,
+   "id": "P235",
+   "name": "It 206 Div 123 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R09 C16.png",
+    "Si2 S1 R09 C16B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "206",
+   "notes": "cd form=206"
+  },
+  {
+   "n": 236,
+   "id": "P236",
+   "name": "It 206 Div 146 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R09 C17.png",
+    "Si2 S1 R09 C17B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "206",
+   "notes": "cd form=206"
+  },
+  {
+   "n": 237,
+   "id": "P237",
+   "name": "It 206 Div 230 AG",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R09 C18.png",
+    "Si2 S1 R09 C18B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "mech",
+   "at": "light",
+   "ar": 3,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 6.0,
+     "mobility": "track"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 14.0,
+     "mobility": "track"
+    }
+   },
+   "formation": "206",
+   "notes": "at=light AG form=206"
+  },
+  {
+   "n": 238,
+   "id": "P238",
+   "name": "It 207 Div 12 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R10 C15.png",
+    "Si2 S1 R10 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "207",
+   "notes": "cd form=207"
+  },
+  {
+   "n": 239,
+   "id": "P239",
+   "name": "It 207 Div 109 MG",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R10 C13.png",
+    "Si2 S1 R10 C13B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "formation": "207",
+   "notes": "MG form=207"
+  },
+  {
+   "n": 240,
+   "id": "P240",
+   "name": "It 207 Div 138 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R10 C11.png",
+    "Si2 S1 R10 C11B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "207",
+   "notes": "cd form=207"
+  },
+  {
+   "n": 241,
+   "id": "P241",
+   "name": "It 207 Div 139 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R10 C12.png",
+    "Si2 S1 R10 C12B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "207",
+   "notes": "cd form=207"
+  },
+  {
+   "n": 242,
+   "id": "P242",
+   "name": "It 207 Div 177 Bers",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R10 C14.png",
+    "Si2 S1 R10 C14B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 4.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "formation": "207",
+   "notes": "bersaglieri form=207"
+  },
+  {
+   "n": 243,
+   "id": "P243",
+   "name": "It 208 Div 112 MG",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R10 C18.png",
+    "Si2 S1 R10 C18B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "II",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 0.5,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 4.0,
+     "mobility": "leg"
+    }
+   },
+   "formation": "208",
+   "notes": "MG form=208"
+  },
+  {
+   "n": 244,
+   "id": "P244",
+   "name": "It 208 Div 133 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R10 C16.png",
+    "Si2 S1 R10 C16B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "208",
+   "notes": "cd form=208"
+  },
+  {
+   "n": 245,
+   "id": "P245",
+   "name": "It 208 Div 147 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R10 C17.png",
+    "Si2 S1 R10 C17B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "208",
+   "notes": "cd form=208"
+  },
+  {
+   "n": 246,
+   "id": "P246",
+   "name": "It 213 Div 21 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R10 C20.png",
+    "Si2 S1 R10 C20B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "213",
+   "notes": "cd form=213"
+  },
+  {
+   "n": 247,
+   "id": "P247",
+   "name": "It 213 Div 135 CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R10 C19.png",
+    "Si2 S1 R10 C19B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 2,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "formation": "213",
+   "notes": "cd form=213"
+  },
+  {
+   "n": 248,
+   "id": "P248",
+   "name": "It A CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R11 C13.png",
+    "Si2 S1 R11 C13B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "X",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 249,
+   "id": "P249",
+   "name": "It C CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R11 C14.png",
+    "Si2 S1 R11 C14B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "X",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 1.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 250,
+   "id": "P250",
+   "name": "It P CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R11 C15.png",
+    "Si2 S1 R11 C15B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "X",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 251,
+   "id": "P251",
+   "name": "It S CD",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R11 C16.png",
+    "Si2 S1 R11 C16B.png"
+   ],
+   "kind": "combat",
+   "type": "unit",
+   "size": "X",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 3.0,
+     "attackCapable": true,
+     "ma": 2.0,
+     "mobility": "leg"
+    },
+    "move": {
+     "strength": 2.0,
+     "attackCapable": true,
+     "ma": 3.0,
+     "mobility": "leg"
+    }
+   },
+   "coastalDefense": true,
+   "notes": "cd"
+  },
+  {
+   "n": 252,
+   "id": "P252",
+   "name": "It 12 Arty",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R13 C16.png",
+    "Si2 S1 R13 C16B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 3.0,
+     "mobility": "leg",
+     "barrage": 30.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 16.0,
+     "mobility": "truck",
+     "barrage": 15.0
+    }
+   },
+   "range": 3,
+   "notes": ""
+  },
+  {
+   "n": 253,
+   "id": "P253",
+   "name": "It 40 Arty",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R13 C17.png",
+    "Si2 S1 R13 C17B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 3,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 2.0,
+     "mobility": "leg",
+     "barrage": 30.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 10.0,
+     "mobility": "truck",
+     "barrage": 15.0
+    }
+   },
+   "range": 3,
+   "notes": ""
+  },
+  {
+   "n": 254,
+   "id": "P254",
+   "name": "It 103 Arty",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R13 C18.png",
+    "Si2 S1 R13 C18B.png"
+   ],
+   "kind": "artillery",
+   "type": "art",
+   "size": "III",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 1,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 2.0,
+     "mobility": "leg",
+     "barrage": 9.0
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 10.0,
+     "mobility": "truck",
+     "barrage": 5.0
+    }
+   },
+   "range": 2,
+   "notes": ""
+  },
+  {
+   "n": 255,
+   "id": "P255",
+   "name": "It HQ 12th Corps",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R07 C11.png",
+    "Si2 S1 R07 C11B.png"
+   ],
+   "kind": "hq",
+   "type": "hq",
+   "size": "XXX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5,
+     "attackCapable": false,
+     "ma": 0.0,
+     "mobility": "truck",
+     "throwRange": 8.0,
+     "throwMobility": "truck"
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 12.0,
+     "mobility": "truck",
+     "throwRange": 5.0,
+     "throwMobility": "truck"
+    }
+   }
+  },
+  {
+   "n": 256,
+   "id": "P256",
+   "name": "It HQ 16th Corps",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S1 R07 C12.png",
+    "Si2 S1 R07 C12B.png"
+   ],
+   "kind": "hq",
+   "type": "hq",
+   "size": "XXX",
+   "combatClass": "other",
+   "at": "none",
+   "ar": 0,
+   "re": 1,
+   "steps": 1,
+   "faces": {
+    "combat": {
+     "strength": 5,
+     "attackCapable": false,
+     "ma": 0.0,
+     "mobility": "truck",
+     "throwRange": 8.0,
+     "throwMobility": "truck"
+    },
+    "move": {
+     "strength": 1,
+     "attackCapable": false,
+     "ma": 12.0,
+     "mobility": "truck",
+     "throwRange": 5.0,
+     "throwMobility": "truck"
+    }
+   }
+  }
+ ],
+ "aircraft": [
+  {
+   "n": 45,
+   "id": "P45",
+   "name": "US Spit.V",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R07 C01.png",
+    "Si2 S2 R07 C01B.png"
+   ],
+   "airType": "F",
+   "range": 67,
+   "full": {
+    "airCombat": 5.0,
+    "airCombatParen": false,
+    "barrage": 1.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 0.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 46,
+   "id": "P46",
+   "name": "US P-38",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R07 C03.png",
+    "Si2 S2 R07 C03B.png"
+   ],
+   "airType": "F",
+   "range": 203,
+   "full": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 3.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 2.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 47,
+   "id": "P47",
+   "name": "US P-40",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R07 C05.png",
+    "Si2 S2 R07 C05B.png"
+   ],
+   "airType": "F",
+   "range": 57,
+   "full": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 3.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 2.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 48,
+   "id": "P48",
+   "name": "US A-20",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R09 C05.png",
+    "Si2 S2 R09 C05B.png"
+   ],
+   "airType": "T",
+   "range": 156,
+   "full": {
+    "airCombat": 3.0,
+    "airCombatParen": true,
+    "barrage": 7.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 4.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 49,
+   "id": "P49",
+   "name": "US A-36",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R07 C09.png",
+    "Si2 S2 R07 C09B.png"
+   ],
+   "airType": "F",
+   "range": 116,
+   "full": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 10.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 5.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 50,
+   "id": "P50",
+   "name": "US B-17",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R10 C01.png",
+    "Si2 S2 R10 C01B.png"
+   ],
+   "airType": "S",
+   "range": 286,
+   "full": {
+    "airCombat": 3.0,
+    "airCombatParen": true,
+    "barrage": 17.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 9.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 51,
+   "id": "P51",
+   "name": "US B-24",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R09 C03.png",
+    "Si2 S2 R09 C03B.png"
+   ],
+   "airType": "S",
+   "range": 314,
+   "full": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 14.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 7.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 52,
+   "id": "P52",
+   "name": "US B-25",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R08 C01.png",
+    "Si2 S2 R08 C01B.png"
+   ],
+   "airType": "T",
+   "range": 193,
+   "full": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 6.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 3.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 53,
+   "id": "P53",
+   "name": "US B-26",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R08 C05.png",
+    "Si2 S2 R08 C05B.png"
+   ],
+   "airType": "T",
+   "range": 157,
+   "full": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 6.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 3.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 54,
+   "id": "P54",
+   "name": "US C-47",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R08 C08.png",
+    "Si2 S2 R08 C08B.png"
+   ],
+   "airType": "Tpt",
+   "range": 229,
+   "full": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 1.0
+   },
+   "reduced": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 0.5
+   }
+  },
+  {
+   "n": 55,
+   "id": "P55",
+   "name": "US C-47+Gldr",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R09 C01.png",
+    "Si2 S2 R09 C01B.png"
+   ],
+   "airType": "Tpt",
+   "range": 229,
+   "full": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 2.0
+   },
+   "reduced": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 1.0
+   },
+   "integralGlider": true
+  },
+  {
+   "n": 110,
+   "id": "P110",
+   "name": "CW Hurri.II",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R05 C08.png",
+    "Si2 S2 R05 C08B.png"
+   ],
+   "airType": "F",
+   "range": 66,
+   "full": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 12.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 2.0,
+    "airCombatParen": false,
+    "barrage": 6.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 111,
+   "id": "P111",
+   "name": "CW Kittyhawk",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R05 C09.png",
+    "Si2 S2 R05 C09B.png"
+   ],
+   "airType": "F",
+   "range": 57,
+   "full": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 3.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 2.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 112,
+   "id": "P112",
+   "name": "CW Spit.V",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R05 C02.png",
+    "Si2 S2 R05 C02B.png"
+   ],
+   "airType": "F",
+   "range": 67,
+   "full": {
+    "airCombat": 5.0,
+    "airCombatParen": false,
+    "barrage": 1.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 0.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 113,
+   "id": "P113",
+   "name": "CW CV-F Fighter",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R06 C07.png",
+    "Si2 S2 R06 C07B.png"
+   ],
+   "airType": "F",
+   "range": 60,
+   "full": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 1.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 0.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 114,
+   "id": "P114",
+   "name": "CW CV-I Fighter",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R06 C09.png",
+    "Si2 S2 R06 C09B.png"
+   ],
+   "airType": "F",
+   "range": 60,
+   "full": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 1.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 0.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 115,
+   "id": "P115",
+   "name": "CW Halifax + Gldr",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R06 C01.png",
+    "Si2 S2 R06 C01B.png"
+   ],
+   "airType": "Tpt",
+   "range": 266,
+   "full": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 1.0
+   },
+   "reduced": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 0.5
+   },
+   "integralGlider": true
+  },
+  {
+   "n": 116,
+   "id": "P116",
+   "name": "CW Baltimore",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R06 C02.png",
+    "Si2 S2 R06 C02B.png"
+   ],
+   "airType": "T",
+   "range": 136,
+   "full": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 4.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 2.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 117,
+   "id": "P117",
+   "name": "CW Boston",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R06 C03.png",
+    "Si2 S2 R06 C03B.png"
+   ],
+   "airType": "T",
+   "range": 156,
+   "full": {
+    "airCombat": 3.0,
+    "airCombatParen": true,
+    "barrage": 7.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 4.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 118,
+   "id": "P118",
+   "name": "CW Wellington",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R06 C04.png",
+    "Si2 S2 R06 C04B.png"
+   ],
+   "airType": "S",
+   "range": 314,
+   "full": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 8.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 4.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 119,
+   "id": "P119",
+   "name": "CW CV-F Tactical",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R06 C08.png",
+    "Si2 S2 R06 C08B.png"
+   ],
+   "airType": "T",
+   "range": 60,
+   "full": {
+    "airCombat": 3.0,
+    "airCombatParen": true,
+    "barrage": 4.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 2.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 120,
+   "id": "P120",
+   "name": "CW CV-I Tactical",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R06 C10.png",
+    "Si2 S2 R06 C10B.png"
+   ],
+   "airType": "T",
+   "range": 60,
+   "full": {
+    "airCombat": 3.0,
+    "airCombatParen": true,
+    "barrage": 4.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 2.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 180,
+   "id": "P180",
+   "name": "Ge Bf.109G",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S2 R03 C03.png",
+    "Si2 S2 R03 C03B.png"
+   ],
+   "airType": "F",
+   "range": 76,
+   "full": {
+    "airCombat": 5.0,
+    "airCombatParen": false,
+    "barrage": 1.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 0.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 181,
+   "id": "P181",
+   "name": "Ge Bf.110",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S2 R03 C09.png",
+    "Si2 S2 R03 C09B.png"
+   ],
+   "airType": "F",
+   "range": 97,
+   "full": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 5.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 2.0,
+    "airCombatParen": false,
+    "barrage": 3.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 182,
+   "id": "P182",
+   "name": "Ge Fw.190A-5",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S2 R03 C01.png",
+    "Si2 S2 R03 C01B.png"
+   ],
+   "airType": "F",
+   "range": 71,
+   "full": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 6.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 3.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 183,
+   "id": "P183",
+   "name": "Ge Do.217K",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S2 R04 C01.png",
+    "Si2 S2 R04 C01B.png"
+   ],
+   "airType": "T",
+   "range": 190,
+   "full": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 9.0,
+    "torpedo": true
+   },
+   "reduced": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 5.0,
+    "torpedo": true
+   }
+  },
+  {
+   "n": 184,
+   "id": "P184",
+   "name": "Ge He.111",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S2 R04 C02.png",
+    "Si2 S2 R04 C02B.png"
+   ],
+   "airType": "T/Tpt",
+   "range": 183,
+   "full": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 12.0,
+    "torpedo": false,
+    "capacityT": 0.5
+   },
+   "reduced": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 6.0,
+    "torpedo": false,
+    "capacityT": 0.5
+   }
+  },
+  {
+   "n": 185,
+   "id": "P185",
+   "name": "Ge Ju.88",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S2 R04 C03.png",
+    "Si2 S2 R04 C03B.png"
+   ],
+   "airType": "T",
+   "range": 151,
+   "full": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 12.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 6.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 186,
+   "id": "P186",
+   "name": "Ge Ju.52",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S2 R04 C10.png",
+    "Si2 S2 R04 C10B.png"
+   ],
+   "airType": "Tpt",
+   "range": 89,
+   "full": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 1.0
+   },
+   "reduced": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 0.5
+   }
+  },
+  {
+   "n": 187,
+   "id": "P187",
+   "name": "Ge Ju.52 + Gldr",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S2 R03 C10.png",
+    "Si2 S2 R03 C10B.png"
+   ],
+   "airType": "Tpt",
+   "range": 89,
+   "full": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 2.0
+   },
+   "reduced": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 1.0
+   },
+   "integralGlider": true
+  },
+  {
+   "n": 188,
+   "id": "P188",
+   "name": "Ge Me.323",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S2 R02 C10.png",
+    "Si2 S2 R02 C10B.png"
+   ],
+   "airType": "Tpt",
+   "range": 116,
+   "full": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 2.0
+   },
+   "reduced": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 1.0
+   }
+  },
+  {
+   "n": 257,
+   "id": "P257",
+   "name": "It Bf.109",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S2 R01 C07.png",
+    "Si2 S2 R01 C07B.png"
+   ],
+   "airType": "F",
+   "range": 76,
+   "full": {
+    "airCombat": 5.0,
+    "airCombatParen": false,
+    "barrage": 1.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 0.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 258,
+   "id": "P258",
+   "name": "It CR.42",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S2 R01 C01.png",
+    "Si2 S2 R01 C01B.png"
+   ],
+   "airType": "F",
+   "range": 70,
+   "full": {
+    "airCombat": 2.0,
+    "airCombatParen": false,
+    "barrage": 1.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 1.0,
+    "airCombatParen": false,
+    "barrage": 0.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 259,
+   "id": "P259",
+   "name": "It G.50bis",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S2 R02 C03.png",
+    "Si2 S2 R02 C03B.png"
+   ],
+   "airType": "F",
+   "range": 89,
+   "full": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 2.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 2.0,
+    "airCombatParen": false,
+    "barrage": 1.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 260,
+   "id": "P260",
+   "name": "It MC.200",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S2 R01 C02.png",
+    "Si2 S2 R01 C02B.png"
+   ],
+   "airType": "F",
+   "range": 77,
+   "full": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 1.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 2.0,
+    "airCombatParen": false,
+    "barrage": 0.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 261,
+   "id": "P261",
+   "name": "It MC.202",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S2 R01 C04.png",
+    "Si2 S2 R01 C04B.png"
+   ],
+   "airType": "F",
+   "range": 69,
+   "full": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 1.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 2.0,
+    "airCombatParen": false,
+    "barrage": 0.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 262,
+   "id": "P262",
+   "name": "It MC.205",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S2 R01 C06.png",
+    "Si2 S2 R01 C06B.png"
+   ],
+   "airType": "F",
+   "range": 74,
+   "full": {
+    "airCombat": 4.0,
+    "airCombatParen": false,
+    "barrage": 1.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 3.0,
+    "airCombatParen": false,
+    "barrage": 0.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 263,
+   "id": "P263",
+   "name": "It Ju.87",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S2 R01 C08.png",
+    "Si2 S2 R01 C08B.png"
+   ],
+   "airType": "T",
+   "range": 103,
+   "full": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 17.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 9.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 264,
+   "id": "P264",
+   "name": "It Re.2002",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S2 R02 C01.png",
+    "Si2 S2 R02 C01B.png"
+   ],
+   "airType": "T",
+   "range": 97,
+   "full": {
+    "airCombat": 3.0,
+    "airCombatParen": true,
+    "barrage": 4.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 2.0,
+    "airCombatParen": true,
+    "barrage": 2.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 265,
+   "id": "P265",
+   "name": "It SM.82",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S2 R02 C08.png",
+    "Si2 S2 R02 C08B.png"
+   ],
+   "airType": "Tpt",
+   "range": 266,
+   "full": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 1.0
+   },
+   "reduced": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 0.0,
+    "torpedo": false,
+    "capacityT": 0.5
+   }
+  },
+  {
+   "n": 266,
+   "id": "P266",
+   "name": "It SM.84",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S2 R02 C05.png",
+    "Si2 S2 R02 C05B.png"
+   ],
+   "airType": "T",
+   "range": 324,
+   "full": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 10.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 5.0,
+    "torpedo": false
+   }
+  },
+  {
+   "n": 267,
+   "id": "P267",
+   "name": "It Z1007bis",
+   "side": "axis",
+   "nationality": "Italian",
+   "images": [
+    "Si2 S2 R02 C07.png",
+    "Si2 S2 R02 C07B.png"
+   ],
+   "airType": "T",
+   "range": 169,
+   "full": {
+    "airCombat": 1.0,
+    "airCombatParen": true,
+    "barrage": 5.0,
+    "torpedo": false
+   },
+   "reduced": {
+    "airCombat": 0.0,
+    "airCombatParen": true,
+    "barrage": 3.0,
+    "torpedo": false
+   }
+  }
+ ],
+ "ships": [
+  {
+   "n": 121,
+   "id": "P121",
+   "name": "Formidable",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R11 C01.png",
+    "Si2 S2 R11 C01B.png"
+   ],
+   "kind": "carrier",
+   "barrage": 0,
+   "barrageDamaged": 0,
+   "range": 0,
+   "flak": 3,
+   "flakDamaged": 2,
+   "protection": 2
+  },
+  {
+   "n": 122,
+   "id": "P122",
+   "name": "Indomitable",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R11 C02.png",
+    "Si2 S2 R11 C02B.png"
+   ],
+   "kind": "carrier",
+   "barrage": 0,
+   "barrageDamaged": 0,
+   "range": 0,
+   "flak": 3,
+   "flakDamaged": 2,
+   "protection": 2
+  },
+  {
+   "n": 123,
+   "id": "P123",
+   "name": "RN Cruisers",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R12 C01.png",
+    "Si2 S2 R12 C01B.png"
+   ],
+   "kind": "ship",
+   "class": "CA",
+   "barrage": 18.0,
+   "barrageDamaged": 9.0,
+   "flak": 3,
+   "flakDamaged": 2,
+   "range": 4,
+   "protection": 1
+  },
+  {
+   "n": 124,
+   "id": "P124",
+   "name": "RN Destroyers",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S2 R11 C03.png",
+    "Si2 S2 R11 C03B.png"
+   ],
+   "kind": "ship",
+   "class": "DD",
+   "barrage": 12.0,
+   "barrageDamaged": 6.0,
+   "flak": 2,
+   "flakDamaged": 1,
+   "range": 3,
+   "protection": 1
+  },
+  {
+   "n": 125,
+   "id": "P125",
+   "name": "US Cruisers",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R12 C02.png",
+    "Si2 S2 R12 C02B.png"
+   ],
+   "kind": "ship",
+   "class": "CA",
+   "barrage": 18.0,
+   "barrageDamaged": 9.0,
+   "flak": 3,
+   "flakDamaged": 2,
+   "range": 4,
+   "protection": 1
+  },
+  {
+   "n": 126,
+   "id": "P126",
+   "name": "US Destroyers",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S2 R12 C03.png",
+    "Si2 S2 R12 C03B.png"
+   ],
+   "kind": "ship",
+   "class": "DD",
+   "barrage": 12.0,
+   "barrageDamaged": 6.0,
+   "flak": 2,
+   "flakDamaged": 1,
+   "range": 3,
+   "protection": 1
+  },
+  {
+   "n": 127,
+   "id": "P127",
+   "name": "LST",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R13 C01.png",
+    "Si2 S1 R13 C01B.png"
+   ],
+   "kind": "landingCraft",
+   "class": "LST",
+   "capacity": 3,
+   "portWhenDeployedSP": 1
+  },
+  {
+   "n": 128,
+   "id": "P128",
+   "name": "Landing Craft",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R13 C06.png",
+    "Si2 S1 R13 C06B.png"
+   ],
+   "kind": "landingCraft",
+   "class": "LC",
+   "capacity": 1.0,
+   "capacityFlip": 2.0
+  }
+ ],
+ "formations": [
+  {
+   "n": 6,
+   "id": "P6",
+   "name": "US 2.Arm",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "Si2 S1 R09 C01.png",
+    "Si2 S1 R09 C01B.png"
+   ],
+   "formation": "2.A"
+  },
+  {
+   "n": 17,
+   "id": "P17",
+   "name": "US 82 Abn",
+   "side": "allied",
+   "nationality": "American",
+   "images": [
+    "82 Abn.png",
+    null
+   ],
+   "formation": "82.Abn"
+  },
+  {
+   "n": 63,
+   "id": "P63",
+   "name": "CW 1.Abn",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "CW 1.Abn.png",
+    null
+   ],
+   "formation": "1.Abn"
+  },
+  {
+   "n": 70,
+   "id": "P70",
+   "name": "CW 23.Arm",
+   "side": "allied",
+   "nationality": "Commonwealth",
+   "images": [
+    "Si2 S1 R06 C01.png",
+    "Si2 S1 R06 C01B.png"
+   ],
+   "formation": "23.Arm"
+  },
+  {
+   "n": 134,
+   "id": "P134",
+   "name": "Ge 29.PG",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R06 C11.png",
+    "Si2 S1 R06 C11B.png"
+   ],
+   "formation": "29.PG"
+  },
+  {
+   "n": 141,
+   "id": "P141",
+   "name": "Ge KG Krnr",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R03 C11.png",
+    "Si2 S1 R03 C11B.png"
+   ],
+   "formation": "KG Krnr"
+  },
+  {
+   "n": 149,
+   "id": "P149",
+   "name": "Ge KG Schm",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R04 C11.png",
+    "Si2 S1 R04 C11B.png"
+   ],
+   "formation": "KG Schm"
+  },
+  {
+   "n": 155,
+   "id": "P155",
+   "name": "Ge HG.Pz",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "Si2 S1 R02 C17.png",
+    "Si2 S1 R02 C17B.png"
+   ],
+   "formation": "HG.Pz"
+  },
+  {
+   "n": 164,
+   "id": "P164",
+   "name": "Ge 1.FJ",
+   "side": "axis",
+   "nationality": "German",
+   "images": [
+    "1FJ.png",
+    null
+   ],
+   "formation": "1.FJ"
+  }
+ ]
+}

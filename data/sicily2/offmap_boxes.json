@@ -1,0 +1,29 @@
+{
+ "_note": "지상 유닛 오프맵 박스 (VASSAL Main Map 구역 = 지도 그림 px [x0,y0,x1,y1]). build_scenarios.py가 생성",
+ "boxes": {
+  "Central Italy": [
+   2301,
+   472,
+   2876,
+   756
+  ],
+  "The Toe": [
+   5614,
+   116,
+   5932,
+   781
+  ],
+  "Tunisia": [
+   441,
+   3400,
+   1300,
+   3801
+  ],
+  "Floating Forces": [
+   1369,
+   3265,
+   2573,
+   3804
+  ]
+ }
+}

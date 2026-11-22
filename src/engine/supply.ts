@@ -1,0 +1,486 @@
+// 보급 (OCS 4.3 12.0): 직접 보급·사령부 보급, 전투·연료·포격 보급, 일반 보급, 확장기지, 내부 비축, 소모, 탈출.
+
+import type { HexId } from './hexgrid';
+import { hexDistance } from './hexgrid';
+import type { MapData, Mobility } from './mapdata';
+import { combatUnitsAt, dumpHex, logp, notify, RuleError, type NoticeStep, unitsAt, type GameRules, type GameState } from './game';
+import { enemyZoc, negatedHexes, search } from './movement';
+import { d6, roll2d6 } from './rng';
+import { attritionLoss } from '../rules/ocs43-charts';
+import {
+  currentRE, engineerCapable, face, fmtTokens, isCombatUnit, onMap, stepsLeft,
+  type Dump, type Side, type Unit,
+} from './units';
+
+export interface Ctx { map: MapData; rules: GameRules }
+
+const DRAW_MP = 5; // 12.3a
+
+interface ZocCtx { zoc: Set<HexId>; negated: Set<HexId> }
+function zctx(s: GameState, map: MapData, side: Side): ZocCtx {
+  return { zoc: enemyZoc(s, map, side), negated: negatedHexes(s, side) };
+}
+
+/** 보급 경로 도달 집합 (12.3d): 비전투 유닛처럼, 평상시 지형, 항공 저지 무시, Truck이면 ZOC 차단 */
+function pathSet(s: GameState, map: MapData, side: Side, starts: HexId[], mp: number, m: Mobility, z: ZocCtx): Set<HexId> {
+  const r = search(s, map, {
+    side, mobility: m, maxMP: mp, starts: starts.filter((h) => map.hex(h)),
+    zocMode: m === 'truck' ? 'block' : 'ignore', zoc: z.zoc, negated: z.negated,
+    enterEnemyNonCombat: true, trainbusting: false, unitRules: false,
+  });
+  return new Set(r.keys());
+}
+
+/** 직접 보급 범위: 보급 헥스(또는 그 인접 헥스, 12.3c)에서 5 MP 안 */
+function drawArea(s: GameState, map: MapData, side: Side, hex: HexId, m: Mobility, z: ZocCtx): Set<HexId> {
+  return pathSet(s, map, side, [hex, ...map.neighbors(hex)], DRAW_MP, m, z);
+}
+
+/** 사령부 보급 범위 + 인접 (12.3b, 12.3c) */
+function throwArea(s: GameState, map: MapData, hq: Unit, z: ZocCtx): Set<HexId> {
+  const f = face(hq);
+  const range = f.throwRange ?? 0;
+  if (range <= 0 || hq.mode === 'strat') return new Set(); // 12.3b C
+  const r = pathSet(s, map, hq.side, [hq.hex!], range, f.throwMobility ?? f.mobility, z);
+  const out = new Set(r);
+  for (const h of r) for (const n of map.neighbors(h)) out.add(n);
+  return out;
+}
+
+/** HQ의 수령 이동 유형: 보급 범위가 Leg·Track이면 그것, 아니면 Truck (12.3a) */
+function hqDrawMobility(hq: Unit): Mobility {
+  const tm = face(hq).throwMobility ?? face(hq).mobility;
+  return tm === 'leg' || tm === 'track' ? tm : 'truck';
+}
+
+/** 사단 HQ 제한 (13.1d) */
+function hqMaySupply(hq: Unit, u: Unit | null): boolean {
+  if (!hq.divisionalHq || !u) return true;
+  if (u.formation && u.formation === hq.formation) return true;
+  const independent = !u.formation && u.steps <= 1;
+  return independent && (!hq.nationality || hq.nationality === u.nationality);
+}
+
+export interface Access { dump: Dump; via: string | null }
+
+/** 어떤 헥스(유닛)가 쓸 수 있는 보급 저장소 목록 */
+export function accessibleDumps(s: GameState, ctx: Ctx, side: Side, hex: HexId, consumer: Unit | null, opts: { noOrganic?: boolean; cache?: Map<string, unknown> } = {}): Access[] {
+  const { map } = ctx;
+  const cache = opts.cache;
+  const z = (cache?.get(`z|${side}`) as ZocCtx | undefined) ?? zctx(s, map, side);
+  cache?.set(`z|${side}`, z);
+  const area = (dh: HexId, m: Mobility): Set<HexId> => {
+    const k = `d|${side}|${dh}|${m}`;
+    let a = cache?.get(k) as Set<HexId> | undefined;
+    if (!a) { a = drawArea(s, map, side, dh, m, z); cache?.set(k, a); }
+    return a;
+  };
+  const out: Access[] = [];
+  const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && onMap(u) && hqMaySupply(u, consumer));
+  const throwCache = (cache as Map<string, Set<HexId>> | undefined) ?? new Map<string, Set<HexId>>();
+  for (const d of s.dumps) {
+    if (d.side !== side || (d.tokens <= 0 && !d.unlimited)) continue;
+    const dh = dumpHex(s, d);
+    if (!dh) continue;
+    // 오프맵 박스의 보급은 같은 박스 안에서만 (지도와 이어지지 않음, Sicily II 1.4a)
+    if (dh.startsWith('box:') || dh.startsWith('off:') || hex.startsWith('box:') || hex.startsWith('off:')) {
+      if (dh === hex) out.push({ dump: d, via: null });
+      continue;
+    }
+    const carrier = d.onUnitId ? s.units.find((u) => u.id === d.onUnitId) : undefined;
+    const ship = d.onUnitId ? s.ships.find((x) => x.id === d.onUnitId) : undefined;
+    if (carrier?.organic) {
+      if (opts.noOrganic) continue;
+      if (!consumer || consumer.formation !== carrier.formation) continue; // 13.2g B
+    }
+    if (ship) { // 18.5e: 상륙정의 보급은 같은 헥스·인접만, 사령부 보급 불가
+      if (hexDistance(dh, hex) <= 1) out.push({ dump: d, via: null });
+      continue;
+    }
+    if (area(dh, consumer?.kind === 'hq' ? hqDrawMobility(consumer) : 'truck').has(hex)) out.push({ dump: d, via: null });
+    for (const hq of hqs) {
+      if (!area(dh, hqDrawMobility(hq)).has(hq.hex!)) continue;
+      let ta = throwCache.get(`t|${hq.id}`);
+      if (!ta) { ta = throwArea(s, map, hq, z); throwCache.set(`t|${hq.id}`, ta); }
+      if (ta.has(hex)) out.push({ dump: d, via: hq.id });
+    }
+  }
+  return out;
+}
+
+export function totalTokens(acc: Access[]): number {
+  return acc.reduce((a, x) => a + x.dump.tokens, 0);
+}
+
+/** 접근 가능한 보급 저장소에서 토큰을 낸다(큰 것부터). 모자라면 false, 아무것도 안 바뀜 */
+export function payTokens(acc: Access[], tokens: number): boolean {
+  if (tokens <= 0) return true;
+  const uniq = [...new Map(acc.map((a) => [a.dump.id, a.dump])).values()].sort((a, b) => b.tokens - a.tokens);
+  if (uniq.some((d) => d.unlimited)) return true; // 오프맵 박스의 무제한 보급 (Sicily II 1.4)
+  if (uniq.reduce((a, d) => a + d.tokens, 0) < tokens) return false;
+  let left = tokens;
+  for (const d of uniq) {
+    const take = Math.min(d.tokens, left);
+    d.tokens -= take; left -= take;
+    if (!left) break;
+  }
+  return true;
+}
+
+export function pruneDumps(s: GameState): void {
+  s.dumps = s.dumps.filter((d) => d.tokens > 0 || d.unlimited);
+}
+
+// ---------------- 전투 보급 (12.4, 9.5, 12.10) ----------------
+
+/** 공격측: 공격 스텝당 1T. 각 유닛이 자기 접근 보급 저장소에서 내고, 없으면 내부 비축. 불가능하면 RuleError */
+export function payAttackSupply(s: GameState, ctx: Ctx, attackers: Unit[]): string[] {
+  const notes: string[] = [];
+  for (const u of attackers) {
+    const cost = Math.max(1, stepsLeft(u));
+    const acc = accessibleDumps(s, ctx, u.side, u.hex!, u);
+    const organicOnly = acc.length > 0 && acc.every((a) => s.units.find((x) => x.id === a.dump.onUnitId)?.organic);
+    if (acc.length && payTokens(acc, cost)) { notes.push(`${u.name} 전투 보급 ${fmtTokens(cost)}`); continue; }
+    // 12.10a: 보급이 물리적으로 모자랄 때만 내부 비축 (Organic만 있으면 예외)
+    if (acc.length && totalTokens(acc) > 0 && !organicOnly && u.steps > 1) {
+      // 12.10h: 다단계 유닛이 부족해서 내부 비축을 쓰면 있던 보급은 버려진다
+      payTokens(acc, totalTokens(acc));
+    }
+    if (u.internal === 'exhausted') throw new RuleError(`${u.name}: 전투 보급 없음, 내부 비축 소진 (12.10c) — 공격 불가`);
+    u.internal = u.internal === 'ok' ? 'low' : 'exhausted';
+    notes.push(`${u.name} 내부 비축 사용 → ${u.internal === 'low' ? '탄약 부족' : '탄약 고갈'} (12.10b)`);
+  }
+  return notes;
+}
+
+/** 방어측: 전투당 2T (1 RE 이하면 1T). 반환: 보급 여부 */
+export function payDefenseSupply(s: GameState, ctx: Ctx, defenders: Unit[], withhold: boolean): { supplied: boolean; note: string } {
+  if (!defenders.length) return { supplied: true, note: '' };
+  if (withhold) return { supplied: false, note: '방어측 전투 보급 보류 → 1/2 (9.5 B)' };
+  const re = defenders.reduce((a, u) => a + currentRE(u), 0);
+  const cost = re <= 1 ? 1 : 2;
+  const side = defenders[0]!.side;
+  for (const u of defenders) {
+    const acc = accessibleDumps(s, ctx, side, u.hex!, u);
+    if (payTokens(acc, cost)) return { supplied: true, note: `방어 전투 보급 ${fmtTokens(cost)}` };
+  }
+  // 내부 비축: 각 유닛이 따로 (12.10b, d)
+  const usable = defenders.filter((u) => u.internal !== 'exhausted');
+  if (!usable.length) return { supplied: false, note: '방어측 보급·내부 비축 없음 → 1/2 (12.10c)' };
+  for (const u of usable) u.internal = u.internal === 'ok' ? 'low' : 'exhausted';
+  return { supplied: true, note: `방어측 내부 비축 사용 (${usable.map((u) => u.name).join(', ')})` };
+}
+
+/** 포병 포격 보급: 같은 HQ 또는 같은 보급 저장소 하나에서 (10.1b A). 내부 비축 불가 (C) */
+export function payBarrageSupply(s: GameState, ctx: Ctx, firers: Unit[], cost: number): string {
+  const side = firers[0]!.side;
+  const per = firers.map((u) => accessibleDumps(s, ctx, side, u.hex!, u));
+  // A) 모두가 직접 보급할 수 있는 보급 저장소 하나
+  for (const a of per[0] ?? []) {
+    if (a.via || a.dump.tokens < cost) continue;
+    if (per.every((list) => list.some((x) => !x.via && x.dump.id === a.dump.id))) {
+      a.dump.tokens -= cost;
+      return `포격 보급 ${fmtTokens(cost)} (직접 보급)`;
+    }
+  }
+  // B) 모두에게 던질 수 있는 HQ 하나 (그 HQ는 여러 보급 저장소에서 받을 수 있음)
+  const hqIds = new Set((per[0] ?? []).filter((a) => a.via).map((a) => a.via!));
+  for (const hq of hqIds) {
+    if (!per.every((list) => list.some((x) => x.via === hq))) continue;
+    const dumps: Dump[] = [...new Set((per[0] ?? []).filter((x) => x.via === hq).map((x) => x.dump))];
+    if (payTokens(dumps.map((d) => ({ dump: d, via: hq })), cost)) return `포격 보급 ${fmtTokens(cost)} (사령부 보급)`;
+  }
+  throw new RuleError(`포격 보급 ${fmtTokens(cost)}을 한 HQ·보급 저장소에서 낼 수 없음 (10.1b)`);
+}
+
+// ---------------- 연료 (12.5) ----------------
+
+export function needsFuel(u: Unit): boolean {
+  if (!isCombatUnit(u)) return false;
+  const m = face(u).mobility;
+  return m === 'truck' || m === 'track';
+}
+
+function independent(u: Unit): boolean {
+  return !u.formation && u.steps <= 1; // 3.2f
+}
+
+/** 이미 연료가 있는가 (단일 유닛·편제·HQ 방식) */
+export function hasFuel(s: GameState, ctx: Ctx, u: Unit): boolean {
+  if (!needsFuel(u)) return true;
+  if (u.fuel !== 'none') return true;
+  if (u.formation && s.fueledFormations[u.side].includes(u.formation)) return true;
+  if (independent(u) || u.kind === 'hq') {
+    const z = zctx(s, ctx.map, u.side);
+    for (const hq of s.units) {
+      if (hq.side !== u.side || hq.kind !== 'hq' || !hq.hqFuelMarker || !onMap(hq)) continue;
+      if (hq.id === u.id || throwArea(s, ctx.map, hq, z).has(u.hex!)) return true; // 12.5e
+    }
+  }
+  return false;
+}
+
+/** 단일 유닛 방식 1T (12.5c C). 실패하면 RuleError */
+export function fuelSingle(s: GameState, ctx: Ctx, u: Unit): string {
+  const acc = accessibleDumps(s, ctx, u.side, u.hex!, u);
+  if (!payTokens(acc, 1)) throw new RuleError(`${u.name}: 연료 1T를 받을 보급 저장소 없음 (12.5a) — 이동 불가`);
+  u.fuel = 'phase';
+  return `${u.name} 연료 1T (단일 유닛, 12.5c C)`;
+}
+
+/** HQ 방식 1 SP (12.5c B) */
+export function fuelHq(s: GameState, ctx: Ctx, hq: Unit): string {
+  if (hq.kind !== 'hq') throw new RuleError('HQ가 아님');
+  const acc = accessibleDumps(s, ctx, hq.side, hq.hex!, hq);
+  if (!payTokens(acc, 4)) throw new RuleError(`${hq.name}: 1 SP를 받을 보급 저장소 없음`);
+  hq.hqFuelMarker = true; hq.fuel = 'cleanup';
+  return `${hq.name} 사령부 연료 1SP — 보급 범위 안 독립 유닛 무료 (12.5c B, 12.5e)`;
+}
+
+/** 편제 방식 1 SP (12.5c A) */
+export function fuelFormation(s: GameState, ctx: Ctx, side: Side, formation: string): string {
+  const members = s.units.filter((u) => u.side === side && u.formation === formation && onMap(u));
+  if (!members.length) throw new RuleError('편제 유닛 없음');
+  for (const m of members) {
+    const acc = accessibleDumps(s, ctx, side, m.hex!, m);
+    if (payTokens(acc, 4)) {
+      s.fueledFormations[side].push(formation);
+      return `${formation} 포메이션 연료 1SP (12.5c A)`;
+    }
+  }
+  throw new RuleError(`${formation}: 1 SP를 받을 보급 저장소 없음`);
+}
+
+/** 움직이기 직전 자동 연료: 있으면 그대로, 없으면 1T */
+export function ensureFuel(s: GameState, ctx: Ctx, u: Unit): string | null {
+  if (hasFuel(s, ctx, u)) return null;
+  return fuelSingle(s, ctx, u);
+}
+
+// ---------------- 일반 보급 (12.6, 12.7, 13.3c) ----------------
+
+/** 철도로 이어진 하차 가능 헥스 (13.3c). negate=true면 일반 보급용(ZOC 무효화 허용) */
+export function railNetwork(s: GameState, ctx: Ctx, side: Side, starts: HexId[], negate: boolean): { reached: Set<HexId>; detrainable: Set<HexId> } {
+  const { map } = ctx;
+  const zoc = enemyZoc(s, map, side);
+  const neg = negate ? negatedHexes(s, side) : new Set<HexId>();
+  const blocked = (h: HexId) => (zoc.has(h) && !neg.has(h)) || combatUnitsAt(s, h).some((u) => u.side !== side) || s.control[h] === (side === 'axis' ? 'allied' : 'axis');
+  const reached = new Set<HexId>();
+  const queue: HexId[] = [];
+  for (const st of starts) if (!blocked(st)) { reached.add(st); queue.push(st); }
+  while (queue.length) {
+    const h = queue.shift()!;
+    for (const n of map.neighbors(h)) {
+      if (reached.has(n) || !map.side(h, n)?.railroad || blocked(n)) continue;
+      reached.add(n); queue.push(n);
+    }
+  }
+  const detrainable = new Set<HexId>();
+  for (const h of reached) {
+    const hr = map.hex(h)!;
+    const ok = !!hr.features.settlement || !!hr.features.port || !!hr.features.ports
+      || unitsAt(s, h).some((u) => u.side === side && u.kind === 'hq' && engineerCapable(u)); // 13.8c
+    if (ok) detrainable.add(h);
+  }
+  return { reached, detrainable };
+}
+
+/** 일반 보급원 헥스 전체: 게임 보급원 + 철도 하차 가능 헥스 + 연결된 확장기지 (12.6a) */
+export function traceSources(s: GameState, ctx: Ctx, side: Side): Set<HexId> {
+  const { map } = ctx;
+  const z = zctx(s, map, side);
+  const base = ctx.rules.supplySources(s, map, side).filter((h) => !(z.zoc.has(h) && !z.negated.has(h))); // 12.6b
+  const src = new Set<HexId>(base);
+  const extenders = s.units.filter((u) => u.side === side && u.kind === 'extender' && onMap(u));
+  const linked = new Set<string>();
+  for (let iter = 0; iter < 10; iter++) {
+    const rail = railNetwork(s, ctx, side, [...src], true);
+    let grew = false;
+    for (const h of rail.detrainable) if (!src.has(h)) { src.add(h); grew = true; }
+    for (const ex of extenders) {
+      if (linked.has(ex.id)) continue;
+      const f = ex.faces.move;
+      const area = pathSet(s, map, side, [ex.hex!], f.throwRange ?? f.ma, f.mobility, z);
+      const ok = [...src].some((h) => area.has(h) || map.neighbors(h).some((n) => area.has(n)));
+      if (ok) { linked.add(ex.id); src.add(ex.hex!); grew = true; }
+    }
+    if (!grew) break;
+  }
+  return src;
+}
+
+/** 일반 보급 범위: 보급원에서 직접 보급(5 MP 차량) 범위 + 그 범위 안 사령부의 보급 범위 (12.6) */
+export interface SupplyCoverage {
+  sources: Set<HexId>;
+  /** 보급원에서 직접 닿는 헥스 */
+  draw: Set<HexId>;
+  /** 보급원에 닿는 사령부와 그 보급 범위 */
+  hqs: Array<{ hq: Unit; area: Set<HexId> }>;
+}
+
+export function supplyCoverage(s: GameState, ctx: Ctx, side: Side, sources?: Set<HexId>): SupplyCoverage {
+  const { map } = ctx;
+  const src = sources ?? traceSources(s, ctx, side);
+  const z = zctx(s, map, side);
+  const starts = [...src].flatMap((h) => [h, ...map.neighbors(h)]);
+  const draw = pathSet(s, map, side, starts, DRAW_MP, 'truck', z);
+  const byMob = new Map<Mobility, Set<HexId>>([['truck', draw]]);
+  const hqs: SupplyCoverage['hqs'] = [];
+  for (const hq of s.units) {
+    if (hq.side !== side || hq.kind !== 'hq' || !onMap(hq)) continue;
+    const m = hqDrawMobility(hq);
+    let a = byMob.get(m);
+    if (!a) { a = pathSet(s, map, side, starts, DRAW_MP, m, z); byMob.set(m, a); }
+    if (!a.has(hq.hex!)) continue;
+    hqs.push({ hq, area: throwArea(s, map, hq, z) });
+  }
+  return { sources: src, draw, hqs };
+}
+
+/** 이 유닛이 일반 보급을 받는가: 보급원에서 직접 보급 범위 안이거나 사령부 보급 (12.6) */
+export function inTraceSupply(s: GameState, ctx: Ctx, u: Unit, cov?: SupplyCoverage | Set<HexId>): boolean {
+  if (!u.hex) return false;
+  const c = cov && !(cov instanceof Set) ? cov : supplyCoverage(s, ctx, u.side, cov instanceof Set ? cov : undefined);
+  if (c.sources.has(u.hex) || c.draw.has(u.hex)) return true;
+  return c.hqs.some((x) => hqMaySupply(x.hq, u) && x.area.has(u.hex!));
+}
+
+// ---------------- 보급 페이즈 (2.3, 12.6, 12.8, 12.10e) ----------------
+
+export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side): void {
+  const logStart = s.log.length;
+  const units = s.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u));
+  const cache = new Map<string, unknown>(); // 이 페이즈 동안 지도·ZOC는 그대로 — 범위 계산 재사용
+  // 1) 탄약 재비축 (12.10e) — 일반 보급용 소비보다 우선
+  for (const u of units) {
+    if (u.internal === 'ok') continue;
+    const per = 2 * (u.steps > 1 ? Math.max(1, currentRE(u)) : 1);
+    const acc = accessibleDumps(s, ctx, side, u.hex!, u, { noOrganic: true, cache });
+    if (!acc.length) continue;
+    const need = u.internal === 'low' ? per : per * 2;
+    const have = totalTokens(acc);
+    if (have >= need) { payTokens(acc, need); u.internal = 'ok'; logp(s, `${u.name}: 탄약 재비축 ${fmtTokens(need)} (12.10e)`); }
+    else if (u.internal === 'exhausted' && have >= per) { payTokens(acc, per); u.internal = 'low'; logp(s, `${u.name}: 탄약 고갈 → 탄약 부족 ${fmtTokens(per)}`); }
+  }
+  // 2) 일반 보급
+  const sources = supplyCoverage(s, ctx, side);
+  const credit = new Map<string, number>(); // 보급 저장소별 남은 RE 배급 (1T = 2 RE)
+  const oos: Unit[] = [];
+  for (const u of units) {
+    if (ctx.rules.alwaysSupplied?.(s, ctx.map, u) || inTraceSupply(s, ctx, u, sources)) {
+      if (u.outOfSupply) logp(s, `${u.name}: 보급 회복`);
+      u.outOfSupply = false; continue;
+    }
+    // 12.6c 보급 포인트로 일반 보급 (전략 이동 모드 불가 12.6e)
+    let fed = false;
+    if (u.mode !== 'strat') {
+      const acc = accessibleDumps(s, ctx, side, u.hex!, u, { cache });
+      const re = Math.max(currentRE(u), 0.25);
+      for (const a of acc) {
+        const c = credit.get(a.dump.id) ?? 0;
+        if (c >= re) { credit.set(a.dump.id, c - re); fed = true; break; }
+      }
+      if (!fed) {
+        for (const a of acc) {
+          const tNeed = Math.ceil((re - (credit.get(a.dump.id) ?? 0)) / 2);
+          if (a.dump.tokens >= tNeed) {
+            a.dump.tokens -= tNeed;
+            credit.set(a.dump.id, (credit.get(a.dump.id) ?? 0) + tNeed * 2 - re);
+            fed = true; logp(s, `${u.name}: 보급 포인트로 일반 보급 (12.6c)`); break;
+          }
+        }
+      }
+    }
+    if (fed) { u.outOfSupply = false; continue; }
+    u.outOfSupply = true;
+    oos.push(u);
+  }
+  logp(s, `보급 페이즈: 전투 유닛 ${units.length}개 중 ${units.length - oos.length}개 보급, ${oos.length}개 보급 부족`);
+  // 3) 손실 판정 (12.8)
+  const byHex = new Map<HexId, Unit[]>();
+  const rollSteps: NoticeStep[] = [];
+  for (const u of oos) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
+  for (const [hex, list] of byHex) {
+    const ar = Math.max(...list.map((u) => (u.mode === 'strat' ? 0 : u.ar))); // 12.8c
+    const steps = list.reduce((a, u) => a + stepsLeft(u), 0);
+    const r = roll2d6(s.rng);
+    const loss = attritionLoss(ar, r.total, steps);
+    logp(s, `${hex} 보급 부족 ${list.length}유닛 — 손실 판정 굴림 ${r.total} (AR ${ar}, ${steps}스텝) → ${loss === 'all' ? '전멸' : loss + '스텝'} (12.8b)`);
+    const n = loss === 'all' ? steps : loss;
+    const before = list.map((u) => ({ u, left: stepsLeft(u) }));
+    applyStepLosses(s, list, n, false);
+    const hurt = before.filter((b) => b.u.dead || stepsLeft(b.u) < b.left).map((b) => `${b.u.name}${b.u.dead ? ' 제거' : ' −1 스텝'}`);
+    rollSteps.push({ hex, place: `${hex} 보급 부족: ${list.map((u) => u.name).join(', ')}`, dice: r.dice, mod: `AR ${ar} · ${steps}스텝 (12.8b)`, result: loss === 'all' ? '전멸' : loss ? `${loss}스텝 손실` : '손실 없음', detail: hurt.length ? hurt.join(', ') : undefined, severity: loss === 'all' ? 3 : Math.min(3, loss) });
+  }
+  pruneDumps(s);
+  const lines = s.log.slice(logStart);
+  const head = lines.filter((l) => l.startsWith('보급 페이즈:'));
+  const rest = lines.filter((l) => !l.startsWith('보급 페이즈:'));
+  notify(s, `${side === 'allied' ? '연합' : '추축'} 보급 페이즈 결과 (12.0)`, [...head, ...(rest.length ? rest : ['보급 부족 유닛 없음'])], oos.length ? 'warn' : 'info', rollSteps);
+}
+
+/**
+ * 스텝 손실 적용. combat=true면 9.11c 분배(첫 손실은 리스트 첫 유닛 = AR 유닛, 모두 1번씩 먼저).
+ * 아니면 소유자 선택 → 약한 유닛부터 자동 선택.
+ */
+export function applyStepLosses(s: GameState, list: Unit[], n: number, combat: boolean): number {
+  let taken = 0;
+  const alive = () => list.filter((u) => !u.dead && onMap(u));
+  if (combat) {
+    let round = 0;
+    while (taken < n && alive().length) {
+      const pool = alive().filter((u) => u.stepsLost <= round);
+      if (!pool.length) { round++; continue; }
+      for (const u of pool) {
+        if (taken >= n) break;
+        loseStep(s, u); taken++;
+      }
+      round++;
+    }
+  } else {
+    while (taken < n && alive().length) {
+      const u = alive().sort((a, b) => face(a).strength - face(b).strength || stepsLeft(b) - stepsLeft(a))[0]!;
+      loseStep(s, u); taken++;
+    }
+  }
+  return taken;
+}
+
+export function loseStep(s: GameState, u: Unit): void {
+  u.stepsLost += 1;
+  if (u.stepsLost >= u.steps) {
+    u.dead = true;
+    logp(s, `  ✖ ${u.name} 제거`);
+    // 실린 보급은 같이 사라진다 (수송 유닛)
+    for (const d of s.dumps) if (d.onUnitId === u.id) d.tokens = 0;
+    u.hex = null;
+  } else {
+    logp(s, `  − ${u.name} 1스텝 손실 (${stepsLeft(u)}/${u.steps})`);
+  }
+}
+
+/** 탈출 (12.8e). 성공 시 증원으로 돌아옴 */
+export function breakout(s: GameState, ctx: Ctx, u: Unit): string {
+  if (!isCombatUnit(u) && u.kind !== 'transport') throw new RuleError('전투 유닛·수송만 가능');
+  if (u.faces.move.ma < 1 && (u.faces.combat?.ma ?? 0) < 1) throw new RuleError('인쇄 MA 1 이상이어야 함');
+  if (inTraceSupply(s, ctx, u)) throw new RuleError('일반 보급을 받고 있음');
+  const firstTurn = !u.outOfSupply;
+  if (!firstTurn) {
+    if (u.kind === 'transport') throw new RuleError('수송 유닛은 첫 턴에만 탈출 가능');
+    const friends = s.units.filter((x) => x.side === u.side && onMap(x) && isCombatUnit(x) && x.id !== u.id && inTraceSupply(s, ctx, x));
+    if (!friends.some((f) => hexDistance(f.hex!, u.hex!) <= 15)) throw new RuleError('15헥스 안에 보급 받는 아군 없음 (12.8e B)');
+    const z = zctx(s, ctx.map, u.side);
+    const m = u.faces.move.mobility;
+    const r = search(s, ctx.map, { side: u.side, mobility: m, maxMP: 999, starts: [u.hex!], zocMode: m === 'truck' ? 'enterBlock' : 'ignore', zoc: z.zoc, negated: z.negated, enterEnemyNonCombat: true, trainbusting: false, unitRules: false });
+    if (!friends.some((f) => r.has(f.hex!))) throw new RuleError('보급 받는 아군까지 경로 없음 (12.8e A)');
+  }
+  const roll = d6(s.rng) + (firstTurn ? 1 : 0);
+  if (roll >= 5) {
+    const back = d6(s.rng);
+    u.hex = null; u.arrivesTurn = s.pos.turn + back;
+    u.mode = null; u.internal = 'ok'; u.outOfSupply = false;
+    return `${u.name} 탈출 성공 (${roll}) — ${back}턴 뒤 증원으로 복귀`;
+  }
+  u.dead = true; u.hex = null;
+  return `${u.name} 탈출 실패 (${roll}) — 제거`;
+}

@@ -1,0 +1,3536 @@
+{
+ "id": "sicily2-6b",
+ "title": "Scenario 6b",
+ "source": "Scen 6b No FoW.vsav",
+ "startTurn": 1,
+ "lastTurn": 16,
+ "turnNames": [
+  "July 10",
+  "July 14",
+  "July 17",
+  "July 21",
+  "July 24",
+  "July 28",
+  "July 31",
+  "Aug 3",
+  "Aug 7",
+  "Aug 10",
+  "Aug 14",
+  "Aug 17",
+  "Aug 21",
+  "Aug 24",
+  "Aug 28",
+  "Aug 31"
+ ],
+ "units": [
+  {
+   "counter": 95,
+   "id": "P95",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 28,
+   "id": "P28",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 94,
+   "id": "P94",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 91,
+   "id": "P91",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 93,
+   "id": "P93",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 237,
+   "id": "P237",
+   "loc": {
+    "hex": "49.05"
+   }
+  },
+  {
+   "counter": 44,
+   "id": "P44",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 43,
+   "id": "P43",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 194,
+   "id": "P194",
+   "loc": {
+    "hex": "20.18"
+   }
+  },
+  {
+   "counter": 194,
+   "id": "P194_2",
+   "loc": {
+    "hex": "20.18"
+   }
+  },
+  {
+   "counter": 21,
+   "id": "P21",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 210,
+   "id": "P210",
+   "loc": {
+    "hex": "20.18"
+   }
+  },
+  {
+   "counter": 255,
+   "id": "P255",
+   "loc": {
+    "hex": "20.18"
+   }
+  },
+  {
+   "counter": 206,
+   "id": "P206",
+   "loc": {
+    "hex": "20.18"
+   }
+  },
+  {
+   "counter": 68,
+   "id": "P68",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 19,
+   "id": "P19",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 19,
+   "id": "P19_2",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 102,
+   "id": "P102",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 107,
+   "id": "P107",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 216,
+   "id": "P216",
+   "loc": {
+    "hex": "34.10"
+   }
+  },
+  {
+   "counter": 245,
+   "id": "P245",
+   "loc": {
+    "hex": "15.25"
+   }
+  },
+  {
+   "counter": 230,
+   "id": "P230",
+   "loc": {
+    "hex": "9.13"
+   }
+  },
+  {
+   "counter": 22,
+   "id": "P22",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 231,
+   "id": "P231",
+   "loc": {
+    "hex": "5.15"
+   }
+  },
+  {
+   "counter": 247,
+   "id": "P247",
+   "loc": {
+    "hex": "54.25"
+   }
+  },
+  {
+   "counter": 243,
+   "id": "P243",
+   "loc": {
+    "hex": "15.22"
+   }
+  },
+  {
+   "counter": 214,
+   "id": "P214",
+   "loc": {
+    "hex": "46.06"
+   }
+  },
+  {
+   "counter": 104,
+   "id": "P104",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 105,
+   "id": "P105",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 106,
+   "id": "P106",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 18,
+   "id": "P18",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 18,
+   "id": "P18_2",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 250,
+   "id": "P250",
+   "loc": {
+    "hex": "20.24"
+   }
+  },
+  {
+   "counter": 108,
+   "id": "P108",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 109,
+   "id": "P109",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 56,
+   "id": "P56",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 212,
+   "id": "P212",
+   "loc": {
+    "hex": "20.24"
+   }
+  },
+  {
+   "counter": 227,
+   "id": "P227",
+   "loc": {
+    "hex": "37.25"
+   }
+  },
+  {
+   "counter": 207,
+   "id": "P207",
+   "loc": {
+    "hex": "49.19"
+   }
+  },
+  {
+   "counter": 163,
+   "id": "P163",
+   "loc": {
+    "hex": "43.12"
+   },
+   "loadedT": 8
+  },
+  {
+   "counter": 162,
+   "id": "P162",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 154,
+   "id": "P154",
+   "loc": {
+    "hex": "49.19"
+   },
+   "loadedT": 8
+  },
+  {
+   "counter": 151,
+   "id": "P151",
+   "loc": {
+    "hex": "49.19"
+   }
+  },
+  {
+   "counter": 153,
+   "id": "P153",
+   "loc": {
+    "hex": "49.19"
+   }
+  },
+  {
+   "counter": 150,
+   "id": "P150",
+   "loc": {
+    "hex": "49.19"
+   }
+  },
+  {
+   "counter": 150,
+   "id": "P150_2",
+   "loc": {
+    "hex": "49.19"
+   }
+  },
+  {
+   "counter": 152,
+   "id": "P152",
+   "loc": {
+    "hex": "49.19"
+   }
+  },
+  {
+   "counter": 204,
+   "id": "P204",
+   "loc": {
+    "hex": "7.19"
+   }
+  },
+  {
+   "counter": 238,
+   "id": "P238",
+   "loc": {
+    "hex": "26.09"
+   }
+  },
+  {
+   "counter": 229,
+   "id": "P229",
+   "loc": {
+    "hex": "17.12"
+   }
+  },
+  {
+   "counter": 246,
+   "id": "P246",
+   "loc": {
+    "hex": "53.21"
+   }
+  },
+  {
+   "counter": 148,
+   "id": "P148",
+   "loc": {
+    "hex": "38.17"
+   },
+   "loadedT": 8
+  },
+  {
+   "counter": 83,
+   "id": "P83",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 177,
+   "id": "P177",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 178,
+   "id": "P178",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 145,
+   "id": "P145",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 147,
+   "id": "P147",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 144,
+   "id": "P144",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 142,
+   "id": "P142",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 143,
+   "id": "P143",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 146,
+   "id": "P146",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 161,
+   "id": "P161",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 159,
+   "id": "P159",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 158,
+   "id": "P158",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 160,
+   "id": "P160",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 156,
+   "id": "P156",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 224,
+   "id": "P224",
+   "loc": {
+    "hex": "6.19"
+   }
+  },
+  {
+   "counter": 157,
+   "id": "P157",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 170,
+   "id": "P170",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 225,
+   "id": "P225",
+   "loc": {
+    "hex": "43.29"
+   }
+  },
+  {
+   "counter": 82,
+   "id": "P82",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 85,
+   "id": "P85",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 84,
+   "id": "P84",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 86,
+   "id": "P86",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 217,
+   "id": "P217",
+   "loc": {
+    "hex": "34.07"
+   }
+  },
+  {
+   "counter": 202,
+   "id": "P202",
+   "loc": {
+    "hex": "32.11"
+   }
+  },
+  {
+   "counter": 236,
+   "id": "P236",
+   "loc": {
+    "hex": "56.07"
+   }
+  },
+  {
+   "counter": 220,
+   "id": "P220",
+   "loc": {
+    "hex": "54.28"
+   }
+  },
+  {
+   "counter": 74,
+   "id": "P74",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 73,
+   "id": "P73",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 72,
+   "id": "P72",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 71,
+   "id": "P71",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 75,
+   "id": "P75",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 5,
+   "id": "P5",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "points": 2.0
+  },
+  {
+   "counter": 5,
+   "id": "P5_2",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "points": 2.0
+  },
+  {
+   "counter": 27,
+   "id": "P27",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 90,
+   "id": "P90",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 131,
+   "id": "P131",
+   "loc": {
+    "hex": "57.33"
+   },
+   "points": 2.0
+  },
+  {
+   "counter": 203,
+   "id": "P203",
+   "loc": {
+    "hex": "51.15"
+   }
+  },
+  {
+   "counter": 176,
+   "id": "P176",
+   "loc": {
+    "hex": "57.33"
+   }
+  },
+  {
+   "counter": 175,
+   "id": "P175",
+   "loc": {
+    "hex": "57.33"
+   }
+  },
+  {
+   "counter": 215,
+   "id": "P215",
+   "loc": {
+    "hex": "57.33"
+   }
+  },
+  {
+   "counter": 219,
+   "id": "P219",
+   "loc": {
+    "hex": "57.33"
+   }
+  },
+  {
+   "counter": 211,
+   "id": "P211",
+   "loc": {
+    "hex": "57.33"
+   }
+  },
+  {
+   "counter": 96,
+   "id": "P96",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 241,
+   "id": "P241",
+   "loc": {
+    "hex": "29.08"
+   }
+  },
+  {
+   "counter": 5,
+   "id": "P5_3",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "points": 2.0
+  },
+  {
+   "counter": 5,
+   "id": "P5_4",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "points": 2.0
+  },
+  {
+   "counter": 209,
+   "id": "P209",
+   "loc": {
+    "hex": "49.09"
+   }
+  },
+  {
+   "counter": 251,
+   "id": "P251",
+   "loc": {
+    "hex": "57.11"
+   }
+  },
+  {
+   "counter": 233,
+   "id": "P233",
+   "loc": {
+    "hex": "52.03"
+   }
+  },
+  {
+   "counter": 67,
+   "id": "P67",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 67,
+   "id": "P67_2",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 240,
+   "id": "P240",
+   "loc": {
+    "hex": "24.09"
+   }
+  },
+  {
+   "counter": 235,
+   "id": "P235",
+   "loc": {
+    "hex": "49.03"
+   }
+  },
+  {
+   "counter": 3,
+   "id": "P3",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 218,
+   "id": "P218",
+   "loc": {
+    "hex": "42.27"
+   }
+  },
+  {
+   "counter": 65,
+   "id": "P65",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 65,
+   "id": "P65_2",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 222,
+   "id": "P222",
+   "loc": {
+    "hex": "40.07"
+   }
+  },
+  {
+   "counter": 3,
+   "id": "P3_2",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 3,
+   "id": "P3_3",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 64,
+   "id": "P64",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 64,
+   "id": "P64_2",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 228,
+   "id": "P228",
+   "loc": {
+    "hex": "13.13"
+   }
+  },
+  {
+   "counter": 88,
+   "id": "P88",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 223,
+   "id": "P223",
+   "loc": {
+    "hex": "26.22"
+   }
+  },
+  {
+   "counter": 99,
+   "id": "P99",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 98,
+   "id": "P98",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 253,
+   "id": "P253",
+   "loc": {
+    "hex": "49.09"
+   }
+  },
+  {
+   "counter": 199,
+   "id": "P199",
+   "loc": {
+    "hex": "49.09"
+   }
+  },
+  {
+   "counter": 26,
+   "id": "P26",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 24,
+   "id": "P24",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 239,
+   "id": "P239",
+   "loc": {
+    "hex": "27.10"
+   }
+  },
+  {
+   "counter": 23,
+   "id": "P23",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 242,
+   "id": "P242",
+   "loc": {
+    "hex": "27.10"
+   }
+  },
+  {
+   "counter": 41,
+   "id": "P41",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 37,
+   "id": "P37",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 20,
+   "id": "P20",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 20,
+   "id": "P20_2",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 234,
+   "id": "P234",
+   "loc": {
+    "hex": "56.03"
+   }
+  },
+  {
+   "counter": 69,
+   "id": "P69",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 197,
+   "id": "P197",
+   "loc": {
+    "hex": "13.20"
+   }
+  },
+  {
+   "counter": 103,
+   "id": "P103",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 232,
+   "id": "P232",
+   "loc": {
+    "hex": "53.05"
+   }
+  },
+  {
+   "counter": 9,
+   "id": "P9",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 7,
+   "id": "P7",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 8,
+   "id": "P8",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 12,
+   "id": "P12",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 10,
+   "id": "P10",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 11,
+   "id": "P11",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 252,
+   "id": "P252",
+   "loc": {
+    "hex": "26.19"
+   }
+  },
+  {
+   "counter": 226,
+   "id": "P226",
+   "loc": {
+    "hex": "43.05"
+   }
+  },
+  {
+   "counter": 131,
+   "id": "P131_2",
+   "loc": {
+    "hex": "34.14"
+   }
+  },
+  {
+   "counter": 173,
+   "id": "P173",
+   "loc": {
+    "hex": "34.14"
+   }
+  },
+  {
+   "counter": 198,
+   "id": "P198",
+   "loc": {
+    "hex": "34.14"
+   }
+  },
+  {
+   "counter": 173,
+   "id": "P173_2",
+   "loc": {
+    "hex": "34.14"
+   }
+  },
+  {
+   "counter": 201,
+   "id": "P201",
+   "loc": {
+    "hex": "52.18"
+   }
+  },
+  {
+   "counter": 249,
+   "id": "P249",
+   "loc": {
+    "hex": "52.18"
+   }
+  },
+  {
+   "counter": 244,
+   "id": "P244",
+   "loc": {
+    "hex": "13.21"
+   }
+  },
+  {
+   "counter": 172,
+   "id": "P172",
+   "loc": {
+    "hex": "11.17"
+   }
+  },
+  {
+   "counter": 172,
+   "id": "P172_2",
+   "loc": {
+    "hex": "11.17"
+   }
+  },
+  {
+   "counter": 16,
+   "id": "P16",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "loadedT": 24
+  },
+  {
+   "counter": 131,
+   "id": "P131_3",
+   "loc": {
+    "hex": "11.17"
+   }
+  },
+  {
+   "counter": 14,
+   "id": "P14",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 15,
+   "id": "P15",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 13,
+   "id": "P13",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 14,
+   "id": "P14_2",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 254,
+   "id": "P254",
+   "loc": {
+    "hex": "13.16"
+   }
+  },
+  {
+   "counter": 196,
+   "id": "P196",
+   "loc": {
+    "hex": "13.16"
+   }
+  },
+  {
+   "counter": 205,
+   "id": "P205",
+   "loc": {
+    "hex": "13.16"
+   }
+  },
+  {
+   "counter": 194,
+   "id": "P194_3",
+   "loc": {
+    "hex": "40.13"
+   },
+   "points": 2.0
+  },
+  {
+   "counter": 208,
+   "id": "P208",
+   "loc": {
+    "hex": "40.13"
+   }
+  },
+  {
+   "counter": 256,
+   "id": "P256",
+   "loc": {
+    "hex": "40.13"
+   }
+  },
+  {
+   "counter": 248,
+   "id": "P248",
+   "loc": {
+    "hex": "56.13"
+   }
+  },
+  {
+   "counter": 221,
+   "id": "P221",
+   "loc": {
+    "hex": "56.13"
+   }
+  },
+  {
+   "counter": 35,
+   "id": "P35",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 34,
+   "id": "P34",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 33,
+   "id": "P33",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 78,
+   "id": "P78",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 32,
+   "id": "P32",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 79,
+   "id": "P79",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 76,
+   "id": "P76",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 81,
+   "id": "P81",
+   "loc": {
+    "box": "Floating Forces"
+   }
+  },
+  {
+   "counter": 62,
+   "id": "P62",
+   "loc": {
+    "pool": null
+   }
+  },
+  {
+   "counter": 62,
+   "id": "P62_2",
+   "loc": {
+    "pool": null
+   }
+  },
+  {
+   "counter": 89,
+   "id": "P89",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 100,
+   "id": "P100",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 101,
+   "id": "P101",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 97,
+   "id": "P97",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 40,
+   "id": "P40",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 80,
+   "id": "P80",
+   "loc": {
+    "arrives": 5,
+    "arrivesDate": "July 24",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 87,
+   "id": "P87",
+   "loc": {
+    "arrives": 5,
+    "arrivesDate": "July 24",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 38,
+   "id": "P38",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 39,
+   "id": "P39",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 36,
+   "id": "P36",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 42,
+   "id": "P42",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 77,
+   "id": "P77",
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "allied",
+    "optional": "4.3/4.4"
+   }
+  },
+  {
+   "counter": 92,
+   "id": "P92",
+   "loc": {
+    "arrives": 3,
+    "arrivesDate": "July 17",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 29,
+   "id": "P29",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 31,
+   "id": "P31",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 4,
+   "id": "P4",
+   "loc": {
+    "arrives": 3,
+    "arrivesDate": "July 17",
+    "entry": "allied"
+   },
+   "loadedT": 4
+  },
+  {
+   "counter": 59,
+   "id": "P59",
+   "loc": {
+    "arrives": 3,
+    "arrivesDate": "July 17",
+    "entry": "allied"
+   },
+   "loadedT": 4
+  },
+  {
+   "counter": 25,
+   "id": "P25",
+   "loc": {
+    "arrives": 3,
+    "arrivesDate": "July 17",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 30,
+   "id": "P30",
+   "loc": {
+    "arrives": 7,
+    "arrivesDate": "July 31",
+    "entry": "allied"
+   }
+  },
+  {
+   "counter": 66,
+   "id": "P66",
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "allied",
+    "optional": "4.3/4.4"
+   }
+  },
+  {
+   "counter": 66,
+   "id": "P66_2",
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "allied",
+    "optional": "4.3/4.4"
+   }
+  },
+  {
+   "counter": 171,
+   "id": "P171",
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "island"
+   }
+  },
+  {
+   "counter": 136,
+   "id": "P136",
+   "loc": {
+    "arrives": 4,
+    "arrivesDate": "July 21",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 136,
+   "id": "P136_2",
+   "loc": {
+    "arrives": 4,
+    "arrivesDate": "July 21",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 137,
+   "id": "P137",
+   "loc": {
+    "arrives": 4,
+    "arrivesDate": "July 21",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 140,
+   "id": "P140",
+   "loc": {
+    "arrives": 4,
+    "arrivesDate": "July 21",
+    "entry": "mainland"
+   },
+   "loadedT": 8
+  },
+  {
+   "counter": 139,
+   "id": "P139",
+   "loc": {
+    "arrives": 4,
+    "arrivesDate": "July 21",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 135,
+   "id": "P135",
+   "loc": {
+    "arrives": 4,
+    "arrivesDate": "July 21",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 135,
+   "id": "P135_2",
+   "loc": {
+    "arrives": 4,
+    "arrivesDate": "July 21",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 213,
+   "id": "P213",
+   "loc": {
+    "arrives": 6,
+    "arrivesDate": "July 28",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 213,
+   "id": "P213_2",
+   "loc": {
+    "arrives": 6,
+    "arrivesDate": "July 28",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 138,
+   "id": "P138",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 166,
+   "id": "P166",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 179,
+   "id": "P179",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 133,
+   "id": "P133",
+   "loc": {
+    "arrives": 3,
+    "arrivesDate": "July 17",
+    "entry": "mainland"
+   },
+   "loadedT": 4
+  },
+  {
+   "counter": 169,
+   "id": "P169",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 132,
+   "id": "P132",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 166,
+   "id": "P166_2",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 168,
+   "id": "P168",
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 195,
+   "id": "P195",
+   "loc": {
+    "arrives": 3,
+    "arrivesDate": "July 17",
+    "entry": "mainland"
+   },
+   "loadedT": 4
+  },
+  {
+   "counter": 167,
+   "id": "P167",
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 200,
+   "id": "P200",
+   "loc": {
+    "arrives": 4,
+    "arrivesDate": "July 21",
+    "entry": "mainland",
+    "optional": "4.3"
+   }
+  },
+  {
+   "counter": 174,
+   "id": "P174",
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 165,
+   "id": "P165",
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 165,
+   "id": "P165_2",
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  }
+ ],
+ "aircraft": [
+  {
+   "counter": 113,
+   "id": "P113",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.01",
+   "pileXY": [
+    4345,
+    3883
+   ],
+   "setup": "carrier"
+  },
+  {
+   "counter": 47,
+   "id": "P47",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 45,
+   "id": "P45",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 45,
+   "id": "P45_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 46,
+   "id": "P46",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 46,
+   "id": "P46_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 49,
+   "id": "P49",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 51,
+   "id": "P51",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 50,
+   "id": "P50",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 50,
+   "id": "P50_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 48,
+   "id": "P48",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 49,
+   "id": "P49_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 50,
+   "id": "P50_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 50,
+   "id": "P50_4",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 53,
+   "id": "P53",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 52,
+   "id": "P52",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 52,
+   "id": "P52_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 51,
+   "id": "P51_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 52,
+   "id": "P52_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 52,
+   "id": "P52_4",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 53,
+   "id": "P53_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 53,
+   "id": "P53_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 47,
+   "id": "P47_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 47,
+   "id": "P47_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 47,
+   "id": "P47_4",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 119,
+   "id": "P119",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.01",
+   "pileXY": [
+    4345,
+    3883
+   ],
+   "setup": "carrier"
+  },
+  {
+   "counter": 114,
+   "id": "P114",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.01",
+   "pileXY": [
+    4345,
+    3883
+   ],
+   "setup": "carrier"
+  },
+  {
+   "counter": 120,
+   "id": "P120",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.01",
+   "pileXY": [
+    4345,
+    3883
+   ],
+   "setup": "carrier"
+  },
+  {
+   "counter": 115,
+   "id": "P115",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 112,
+   "id": "P112",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 112,
+   "id": "P112_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 112,
+   "id": "P112_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 112,
+   "id": "P112_4",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 111,
+   "id": "P111",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 112,
+   "id": "P112_5",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 112,
+   "id": "P112_6",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 111,
+   "id": "P111_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 266,
+   "id": "P266",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 258,
+   "id": "P258",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 267,
+   "id": "P267",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 181,
+   "id": "P181",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 180,
+   "id": "P180",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 185,
+   "id": "P185",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 266,
+   "id": "P266_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 259,
+   "id": "P259",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 259,
+   "id": "P259_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 260,
+   "id": "P260",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 185,
+   "id": "P185_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 182,
+   "id": "P182",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 185,
+   "id": "P185_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 185,
+   "id": "P185_4",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "47.33",
+   "pileXY": [
+    4535,
+    376
+   ],
+   "setup": "axis:toeOrOffmap"
+  },
+  {
+   "counter": 180,
+   "id": "P180_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 180,
+   "id": "P180_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 180,
+   "id": "P180_4",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 261,
+   "id": "P261",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 261,
+   "id": "P261_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 180,
+   "id": "P180_5",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 180,
+   "id": "P180_6",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 182,
+   "id": "P182_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 261,
+   "id": "P261_3",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 262,
+   "id": "P262",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 257,
+   "id": "P257",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 263,
+   "id": "P263",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "pile": "45.32",
+   "pileXY": [
+    4345,
+    485
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 54,
+   "id": "P54",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 54,
+   "id": "P54_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 54,
+   "id": "P54_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 55,
+   "id": "P55",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 55,
+   "id": "P55_2",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "pile": "29.06",
+   "pileXY": [
+    2827,
+    3335
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 110,
+   "id": "P110",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 116,
+   "id": "P116",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 117,
+   "id": "P117",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 118,
+   "id": "P118",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 118,
+   "id": "P118_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 118,
+   "id": "P118_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "30.05",
+   "pileXY": [
+    2922,
+    3389
+   ],
+   "setup": "allied:offmap"
+  },
+  {
+   "counter": 183,
+   "id": "P183",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "loc": {
+    "arrives": 3,
+    "arrivesDate": "July 17",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 185,
+   "id": "P185_5",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "loc": {
+    "arrives": 2,
+    "arrivesDate": "July 14",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 264,
+   "id": "P264",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 184,
+   "id": "P184",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 265,
+   "id": "P265",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 264,
+   "id": "P264_2",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 185,
+   "id": "P185_6",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 187,
+   "id": "P187",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 188,
+   "id": "P188",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 186,
+   "id": "P186",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "loc": {
+    "arrives": 1,
+    "arrivesDate": "July 10",
+    "entry": "mainland"
+   }
+  },
+  {
+   "counter": 185,
+   "id": "P185_7",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "loc": {
+    "arrives": 3,
+    "arrivesDate": "July 17",
+    "entry": "mainland"
+   }
+  }
+ ],
+ "ships": [
+  {
+   "counter": 126,
+   "id": "P126",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 126,
+   "id": "P126_2",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 126,
+   "id": "P126_3",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 126,
+   "id": "P126_4",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 124,
+   "id": "P124",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 125,
+   "id": "P125",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 124,
+   "id": "P124_2",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 124,
+   "id": "P124_3",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 124,
+   "id": "P124_4",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 121,
+   "id": "P121",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 123,
+   "id": "P123",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 122,
+   "id": "P122",
+   "loc": {
+    "hex": "45.01"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 127,
+   "id": "P127",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 127,
+   "id": "P127_2",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 127,
+   "id": "P127_3",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 127,
+   "id": "P127_4",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 128,
+   "id": "P128",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false,
+   "capacity": 3
+  },
+  {
+   "counter": 128,
+   "id": "P128_2",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false,
+   "capacity": 2
+  },
+  {
+   "counter": 128,
+   "id": "P128_3",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 128,
+   "id": "P128_4",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false,
+   "capacity": 3
+  },
+  {
+   "counter": 128,
+   "id": "P128_5",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false,
+   "capacity": 3
+  },
+  {
+   "counter": 128,
+   "id": "P128_6",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false,
+   "capacity": 3
+  },
+  {
+   "counter": 128,
+   "id": "P128_7",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 128,
+   "id": "P128_8",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false,
+   "capacity": 3
+  },
+  {
+   "counter": 128,
+   "id": "P128_9",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false,
+   "capacity": 2
+  },
+  {
+   "counter": 128,
+   "id": "P128_10",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "damaged": false,
+   "capacity": 3
+  }
+ ],
+ "dumps": [
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "49.05"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "20.18"
+   },
+   "tokens": 20
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "tokens": 20
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "tokens": 16
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "20.24"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "tokens": 40
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "43.12"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "43.12"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "49.19"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "49.19"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "7.19"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "38.17"
+   },
+   "tokens": 20
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "32.11"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "57.33"
+   },
+   "tokens": 8
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "57.33"
+   },
+   "tokens": 8
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "51.15"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "13.16"
+   },
+   "tokens": 8
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "57.11"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "49.09"
+   },
+   "tokens": 8
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "49.09"
+   },
+   "tokens": 8
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "tokens": 40
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "box": "Floating Forces"
+   },
+   "tokens": 40
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "26.19"
+   },
+   "tokens": 12
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "34.14"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "34.14"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "52.18"
+   },
+   "tokens": 8
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "11.17"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "11.17"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "40.13"
+   },
+   "tokens": 20
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "56.13"
+   },
+   "tokens": 4
+  }
+ ],
+ "airbases": [
+  {
+   "hex": "56.32",
+   "side": "axis",
+   "level": 3
+  },
+  {
+   "hex": "58.33",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "46.06",
+   "side": "axis",
+   "level": 1
+  },
+  {
+   "hex": "49.06",
+   "side": "axis",
+   "level": 1
+  },
+  {
+   "hex": "7.19",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "52.19",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "17.12",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "55.04",
+   "side": "axis",
+   "level": 1
+  },
+  {
+   "hex": "12.14",
+   "side": "axis",
+   "level": 1
+  },
+  {
+   "hex": "59.31",
+   "side": "axis",
+   "level": 3
+  },
+  {
+   "hex": "51.32",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "55.14",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "51.17",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "49.18",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "43.11",
+   "side": "axis",
+   "level": 1
+  },
+  {
+   "hex": "41.09",
+   "side": "axis",
+   "level": 1
+  },
+  {
+   "hex": "34.08",
+   "side": "axis",
+   "level": 1
+  },
+  {
+   "hex": "21.24",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "57.09",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "49.16",
+   "side": "axis",
+   "level": 2
+  }
+ ],
+ "ports": {
+  "52.18": {
+   "hits": 0,
+   "name": "Catania"
+  },
+  "58.31": {
+   "hits": 0,
+   "name": "Reggio di Calabria"
+  },
+  "20.24": {
+   "hits": 0,
+   "name": "Palermo"
+  },
+  "57.33": {
+   "hits": 0,
+   "name": "Messina"
+  },
+  "56.13": {
+   "hits": 0,
+   "name": "Augusta"
+  },
+  "5.15": {
+   "hits": 0,
+   "name": "Marsala"
+  },
+  "6.19": {
+   "hits": 0,
+   "name": "Trapani"
+  },
+  "26.09": {
+   "hits": 0,
+   "name": "Porto Empedocle"
+  },
+  "34.07": {
+   "hits": 0,
+   "name": "Licata"
+  },
+  "57.11": {
+   "hits": 0,
+   "name": "Syracuse"
+  }
+ },
+ "victoryHexes": [],
+ "trainbusting": [],
+ "pools": {
+  "reserveMarkers": {
+   "allied": 0,
+   "axis": 0
+  },
+  "breakdowns": [
+   2,
+   2,
+   2,
+   2,
+   61,
+   60,
+   60,
+   60,
+   60,
+   2,
+   2,
+   61,
+   60,
+   60,
+   60,
+   60,
+   1,
+   1,
+   192,
+   190,
+   191,
+   191,
+   191
+  ]
+ },
+ "markers": {
+  "Allied Sea Cap": [
+   {
+    "zone": "Avail Shipping 8 SP",
+    "value": 8,
+    "unit": "SP"
+   },
+   {
+    "zone": "Avail Shipping 0 T",
+    "value": 0,
+    "unit": "T"
+   }
+  ],
+  "Allied Rail Cap": [
+   {
+    "zone": "Avail Shipping 0 SP",
+    "value": 0,
+    "unit": "SP"
+   },
+   {
+    "zone": "Avail Shipping 0 T",
+    "value": 0,
+    "unit": "T"
+   }
+  ],
+  "Axis Sea Cap": [
+   {
+    "zone": "Avail Shipping 4 SP",
+    "value": 4,
+    "unit": "SP"
+   },
+   {
+    "zone": "Avail Shipping 0 T",
+    "value": 0,
+    "unit": "T"
+   }
+  ],
+  "turnFlipped": false,
+  "Axis GS Avail": [
+   {
+    "zone": "Avail Air Barrages 2",
+    "value": 2,
+    "unit": null
+   }
+  ],
+  "Allied GS Avail": [
+   {
+    "zone": "Avail Air Barrages 4",
+    "value": 4,
+    "unit": null
+   }
+  ],
+  "reserveArrivals": [
+   {
+    "side": "allied",
+    "turn": 2
+   },
+   {
+    "side": "allied",
+    "turn": 2
+   },
+   {
+    "side": "allied",
+    "turn": 2
+   },
+   {
+    "side": "allied",
+    "turn": 2
+   },
+   {
+    "side": "allied",
+    "turn": 2
+   },
+   {
+    "side": "allied",
+    "turn": 2
+   },
+   {
+    "side": "allied",
+    "turn": 2
+   },
+   {
+    "side": "allied",
+    "turn": 2
+   },
+   {
+    "side": "axis",
+    "turn": 2
+   },
+   {
+    "side": "axis",
+    "turn": 2
+   },
+   {
+    "side": "axis",
+    "turn": 2
+   },
+   {
+    "side": "axis",
+    "turn": 2
+   },
+   {
+    "side": "axis",
+    "turn": 2
+   },
+   {
+    "side": "axis",
+    "turn": 2
+   },
+   {
+    "side": "axis",
+    "turn": 2
+   },
+   {
+    "side": "axis",
+    "turn": 2
+   }
+  ]
+ },
+ "unknown": [],
+ "notes": [],
+ "setupGroups": {
+  "carrier": {
+   "side": "allied",
+   "where": "carrier",
+   "label": "항모 탑재 (3.4b)"
+  },
+  "allied:offmap": {
+   "side": "allied",
+   "where": "offmap",
+   "label": "Based Off-Map (시나리오 5·6)"
+  },
+  "axis:toeOrOffmap": {
+   "side": "axis",
+   "where": "toeOrOffmap",
+   "label": "Based on The Toe or Off-Map (시나리오 5·6)"
+  },
+  "axis:sicily": {
+   "side": "axis",
+   "where": "sicily",
+   "label": "Based on Sicily (시나리오 5·6)"
+  }
+ }
+}

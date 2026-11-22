@@ -1,0 +1,223 @@
+// 포격 (OCS 4.3 10.0): 포병·항공·함포, 포격표와 시설 포격표. 함선 대 함선 (18.3c), 해안포 (18.3g).
+
+import type { HexId } from './hexgrid';
+import { hexDistance } from './hexgrid';
+import type { MapData, TerrainKey } from './mapdata';
+import { airbaseAt, combatUnitsAt, hedgehogAt, logp, RuleError, unitById, type GameState } from './game';
+import { d6, roll2d6 } from './rng';
+import { currentStep, actingSide } from './sequence';
+import { applyStepLosses, payBarrageSupply, type Ctx } from './supply';
+import {
+  BARRAGE_COLUMNS, BARRAGE_TABLE, densityShift, FACILITY_COLUMNS, FACILITY_TABLE, shipToShore,
+} from '../rules/ocs43-charts';
+import { currentRE, face, isCombatUnit, onMap, otherSide, type Side, type Unit } from './units';
+
+export type FireType = 'artillery' | 'air' | 'naval';
+
+function colIndex(cols: Array<{ min: number; max: number }>, strength: number): number {
+  const v = Math.floor(strength + 0.5); // 4.2
+  return Math.max(0, cols.findIndex((c) => v >= c.min && v <= c.max));
+}
+
+export function barrageCost(strength: number): number {
+  return BARRAGE_COLUMNS[colIndex(BARRAGE_COLUMNS, strength)]!.costT;
+}
+
+/** 올바른 관측자 (10.0b): 목표에 인접한 아군 전투 유닛 */
+export function hasSpotter(s: GameState, map: MapData, hex: HexId, side: Side): boolean {
+  return map.neighbors(hex).some((n) => combatUnitsAt(s, n, side).length > 0);
+}
+
+/** 밀도용 RE: 사단(다단계)·편제는 3 RE까지 (10.0a) */
+function densityRE(units: Unit[]): number {
+  const byGroup = new Map<string, number>();
+  let loose = 0;
+  for (const u of units) {
+    const re = currentRE(u);
+    const key = u.formation ?? (u.steps > 1 ? `ms:${u.id}` : null);
+    if (key) byGroup.set(key, (byGroup.get(key) ?? 0) + re);
+    else loose += re;
+  }
+  let total = loose;
+  for (const v of byGroup.values()) total += Math.min(3, v);
+  return total;
+}
+
+export interface BarrageOpts {
+  fireType: FireType;
+  spotted: boolean;
+  /** 항공기 모두 기지에서 10헥스 이내 (10.2b) */
+  shortRange?: boolean;
+  /** 전략 폭격기 포함 (14.1e) */
+  strat?: boolean;
+}
+
+/** 포격표 판정과 적용 (10.0a) */
+export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targetSide: Side, strength: number, o: BarrageOpts): string {
+  if (Math.floor(strength + 0.5) < 1) throw new RuleError('포격력 1 이상이어야 함 (10.0)');
+  const targets = combatUnitsAt(s, hex, targetSide);
+  if (!targets.length) throw new RuleError('목표 헥스에 적 전투 유닛 없음');
+  let col = colIndex(BARRAGE_COLUMNS, strength);
+  const notes: string[] = [];
+  const hog = hedgehogAt(s, hex);
+  if (hog) { col -= 1; notes.push('진지 L1'); }
+  // 지형: 방어측이 가장 유리한 것을 고름
+  const h = map.hex(hex)!;
+  const cats = h.terrains.filter((t) => t !== 'sea').map((t) => map.terrain.hexTerrain[t as TerrainKey]?.combatLine ?? 'Open');
+  if (h.features.settlement) cats.push(map.terrain.hexFeatures[h.features.settlement]?.combatLine ?? 'Close');
+  if (cats.some((c) => c.startsWith('Ext'))) { col -= 2; notes.push('극근접 지형 L2'); }
+  else if (cats.some((c) => c === 'Close' || c.startsWith('V'))) { col -= 1; notes.push('근접 지형 L1'); }
+  const spotted = o.spotted && !o.strat;
+  if (!spotted) { col -= 3; notes.push('관측 없음 L3'); }
+  if (targets.some((u) => u.mode === 'strat')) { col += 3; notes.push('전략 이동 모드 R3'); }
+  if (o.fireType === 'air' && o.shortRange && !o.strat) { col += 1; notes.push('단거리 R1'); }
+  const dsh = densityShift(densityRE(targets));
+  if (dsh) { col += dsh; notes.push(`밀도 ${dsh > 0 ? 'R' : 'L'}${Math.abs(dsh)}`); }
+  col = Math.max(0, Math.min(BARRAGE_COLUMNS.length - 1, col));
+  const r = roll2d6(s.rng);
+  let res = BARRAGE_TABLE[r.total - 2]![col]!;
+  if (o.fireType === 'naval') res = shipToShore(res);
+  if (res === '[1/2]') {
+    if ((hog && hog.level >= 3) || o.fireType !== 'artillery' || !spotted) res = 'DG';
+    else res = '1/2';
+  }
+  let effect = res;
+  const dgAll = () => { for (const u of combatUnitsAt(s, hex, targetSide)) u.mode = 'dg'; };
+  if (res === 'DG') dgAll();
+  else if (res === '1/2') {
+    const die = d6(s.rng);
+    if (die >= 4) { applyStepLosses(s, targets, 1, false); effect = `1/2 (주사위 ${die}: 1스텝 + DG)`; } else effect = `1/2 (주사위 ${die}: DG만)`;
+    dgAll();
+  } else if (/^\d$/.test(res)) { applyStepLosses(s, targets, Number(res), false); dgAll(); }
+  const line = `포격 ${hex}: 포격력 ${+strength.toFixed(2)}, 열 ${colLabel(col)}${notes.length ? ' (' + notes.join(', ') + ')' : ''}, 굴림 ${r.total} → ${effect === '-' ? '효과 없음' : effect}`;
+  logp(s, line);
+  return line;
+}
+
+function colLabel(i: number): string {
+  const c = BARRAGE_COLUMNS[i]!;
+  if (c.min === -Infinity) return '1↓';
+  if (c.max === Infinity) return `${c.min}+`;
+  return c.min === c.max ? `${c.min}` : `${c.min}-${c.max}`;
+}
+
+export type FacilityTarget = 'port' | 'airbase' | 'trainbusting';
+
+/** 시설 포격표 (10.0c) */
+export function resolveFacilityBarrage(s: GameState, ctx: Ctx, hex: HexId, strength: number, target: FacilityTarget, bySide: Side): string {
+  const col = colIndex(FACILITY_COLUMNS, strength);
+  const roll = d6(s.rng);
+  const res = FACILITY_TABLE[roll - 1]![col]!;
+  let effect = '효과 없음';
+  if (target === 'trainbusting') {
+    if (res.train && !s.trainbusting.some((t) => t.hex === hex)) { s.trainbusting.push({ hex, bySide }); effect = '항공 저지 마커 (14.8a)'; }
+  } else if (target === 'airbase') {
+    const ab = airbaseAt(s, hex);
+    if (!ab) throw new RuleError('항공 기지 없음');
+    if (res.hits && !ab.strip) { ab.level = Math.max(1, ab.level - res.hits); effect = `기지 ${res.hits}레벨 감소 → ${ab.level}`; }
+    if (res.planeCheck) {
+      for (const a of s.aircraft) {
+        if (a.dead || a.base !== hex || a.side === bySide) continue;
+        const die = d6(s.rng);
+        if (die >= res.planeCheck) { a.stepsLost = (a.stepsLost + 1) as 0 | 1 | 2; if (a.stepsLost >= 2) { a.dead = true; a.base = null; } effect += ` · ${a.name} 손실(${die})`; }
+      }
+    }
+  } else {
+    const ps = s.ports[hex] ?? (s.ports[hex] = { owner: null, hits: 0, usedT: 0 });
+    if (res.hits) { ps.hits = Math.min(4, ps.hits + res.hits); effect = `항구 피해 ${res.hits} → 누적 ${ps.hits} (19.0b)`; }
+  }
+  const line = `시설 포격 ${hex} (${target}): 포격력 ${+strength.toFixed(2)}, 주사위 ${roll} → ${effect}`;
+  logp(s, line);
+  return line;
+}
+
+// ---------------- 포병 포격 (10.1) ----------------
+
+export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex: HexId, target: 'units' | FacilityTarget = 'units'): void {
+  const step = currentStep(s.pos);
+  if (!['cb.barrage', 're.barrage', 'ex.barrage'].includes(step.id)) throw new RuleError('포병은 전투 페이즈·반응·돌파 페이즈의 포격 단계에만 (10.0e C·D·E)');
+  if (target === 'trainbusting') throw new RuleError('항공 저지은 항공 임무만');
+  const side = actingSide(s.pos)!;
+  const firers = firerIds.map((id) => unitById(s, id));
+  if (!firers.length) throw new RuleError('포병을 고르세요');
+  if (ctx.rules.factionOf && new Set(firers.map((u) => ctx.rules.factionOf!(u.nationality))).size > 1) throw new RuleError('한 포격에는 같은 진영 유닛만 (Sicily II 1.8a)');
+  if (s.barragedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
+  let strength = 0;
+  for (const u of firers) {
+    if (u.side !== side || !onMap(u)) throw new RuleError(`${u.name}: 이 단계에 쏠 수 없음`);
+    const b = face(u).barrage ?? 0;
+    if (b <= 0) throw new RuleError(`${u.name}: 포격력 없음`);
+    if (u.fired) throw new RuleError(`${u.name}: 이번 페이즈에 이미 포격 (10.0e B)`);
+    if (u.mode === 'reserve' || u.mode === 'strat') throw new RuleError(`${u.name}: 예비·전략 이동 모드은 포격 불가 (13.4a)`);
+    if (step.id === 're.barrage' && !u.released) throw new RuleError(`${u.name}: 반응 페이즈에는 해제된 예비만 (7.0a)`);
+    if (step.id === 'ex.barrage' && !(u.released || u.mode === 'exploit')) throw new RuleError(`${u.name}: 돌파 페이즈에는 해제된 예비·돌파 모드 유닛만`);
+    if (hexDistance(u.hex!, hex) > (u.range ?? 0)) throw new RuleError(`${u.name}: 사거리 ${u.range ?? 0} 밖`);
+    strength += u.mode === 'dg' ? b / 2 : b; // 5.10b A
+  }
+  const cost = target === 'units' ? barrageCost(strength) : FACILITY_COLUMNS[colIndex(FACILITY_COLUMNS, strength)]!.costT;
+  logp(s, payBarrageSupply(s, ctx, firers, cost));
+  for (const u of firers) u.fired = true;
+  s.barragedHexes.push(hex);
+  if (target === 'units') resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: hasSpotter(s, ctx.map, hex, side) });
+  else resolveFacilityBarrage(s, ctx, hex, strength, target, side);
+}
+
+// ---------------- 함포 (18.3) ----------------
+
+export function navalBarrage(s: GameState, ctx: Ctx, shipIds: string[], hex: HexId, target: 'units' | FacilityTarget | { shipId: string }): void {
+  const step = currentStep(s.pos);
+  if (!['mv.barrage', 're.barrage', 'ex.barrage'].includes(step.id)) throw new RuleError('함포는 이동·반응·돌파 페이즈의 포격 단계에만 (10.0e)');
+  const side = actingSide(s.pos)!;
+  const ships = shipIds.map((id) => { const x = s.ships.find((y) => y.id === id); if (!x) throw new RuleError('함선 없음'); return x; });
+  if (ctx.rules.factionOf && new Set(ships.map((x) => ctx.rules.factionOf!(x.nationality))).size > 1) throw new RuleError('한 함포 포격에는 같은 진영 함선만 (Sicily II 1.8a)');
+  // 해안포도 여기서 함선처럼 (18.3g)
+  let strength = 0;
+  for (const sh of ships) {
+    if (sh.side !== side || sh.dead || !sh.hex) throw new RuleError(`${sh.name}: 사용 불가`);
+    if (sh.firedPhase) throw new RuleError(`${sh.name}: 이번 페이즈 이미 사격`);
+    if (hexDistance(sh.hex, hex) > sh.range) throw new RuleError(`${sh.name}: 사거리 밖`);
+    if (typeof target !== 'object' && sh.firedGroundTurn === s.pos.turn) throw new RuleError(`${sh.name}: 지상 목표는 게임 턴당 1번 (18.3a B)`);
+    strength += sh.damaged ? sh.barrageDamaged : sh.barrage;
+  }
+  for (const sh of ships) { sh.firedPhase = true; if (typeof target !== 'object') sh.firedGroundTurn = s.pos.turn; }
+  if (typeof target === 'object') {
+    const t = s.ships.find((x) => x.id === target.shipId);
+    if (!t || t.side === side || t.hex !== hex) throw new RuleError('목표 함선 없음');
+    antiShip(s, t, strength / Math.max(1, t.protection), 0);
+    return;
+  }
+  if (target === 'units') {
+    if (s.barragedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
+    s.barragedHexes.push(hex);
+    resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'naval', spotted: hasSpotter(s, ctx.map, hex, side) });
+  } else {
+    if (s.barragedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
+    s.barragedHexes.push(hex);
+    resolveFacilityBarrage(s, ctx, hex, strength, target, side);
+  }
+}
+
+/** 대함 포격 (18.3c, d): 열 이동은 항공 거리만 */
+export function antiShip(s: GameState, target: GameState['ships'][number], strength: number, shift: number): void {
+  let col = Math.max(0, Math.min(BARRAGE_COLUMNS.length - 1, colIndex(BARRAGE_COLUMNS, strength) + shift));
+  const r = roll2d6(s.rng);
+  const res = BARRAGE_TABLE[r.total - 2]![col]!;
+  const hit = () => {
+    if (target.kind === 'landingCraft') {
+      target.capacity = Math.max(0, (target.capacity ?? 1) - 1);
+      if (!target.capacity) { target.dead = true; target.hex = null; }
+    } else if (target.damaged) { target.dead = true; target.hex = null; }
+    else { target.damaged = true; target.slow = true; }
+    target.dg = true;
+  };
+  let eff = '효과 없음';
+  if (res === 'DG' || res === '[1/2]') { if (target.dg) { target.dg = false; hit(); eff = '두 번째 DG → 피격'; } else { target.dg = true; eff = 'DG'; } }
+  else if (res === '1/2') { if (d6(s.rng) >= 4) { hit(); eff = '피격'; } else { target.dg = true; eff = 'DG'; } }
+  else if (/^\d$/.test(res)) { for (let i = 0; i < Number(res); i++) hit(); eff = `${res} 피격`; }
+  logp(s, `대함 포격 → ${target.name}: 포격력 ${+strength.toFixed(2)}, 굴림 ${r.total} → ${eff}${target.dead ? ' (격침)' : ''} (18.3)`);
+}
+
+/** 포격 대상이 될 수 있는 적 전투 유닛이 있나 */
+export function barrageTargets(s: GameState, hex: HexId, side: Side): Unit[] {
+  return s.units.filter((u) => u.hex === hex && onMap(u) && isCombatUnit(u) && u.side !== side);
+}

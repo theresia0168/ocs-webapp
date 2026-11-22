@@ -1,0 +1,380 @@
+{
+ "id": "sicily2-2a",
+ "title": "Scenario 2a",
+ "source": "Scen 2a No FoW.vsav",
+ "startTurn": 1,
+ "lastTurn": 16,
+ "turnNames": [
+  "July 10",
+  "July 14",
+  "July 17",
+  "July 21",
+  "July 24",
+  "July 28",
+  "July 31",
+  "Aug 3",
+  "Aug 7",
+  "Aug 10",
+  "Aug 14",
+  "Aug 17",
+  "Aug 21",
+  "Aug 24",
+  "Aug 28",
+  "Aug 31"
+ ],
+ "units": [
+  {
+   "counter": 162,
+   "id": "P162",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 161,
+   "id": "P161",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 158,
+   "id": "P158",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 159,
+   "id": "P159",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 160,
+   "id": "P160",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 256,
+   "id": "P256",
+   "loc": {
+    "hex": "40.13"
+   }
+  },
+  {
+   "counter": 194,
+   "id": "P194",
+   "loc": {
+    "hex": "40.13"
+   }
+  },
+  {
+   "counter": 20,
+   "id": "P20",
+   "loc": {
+    "hex": "43.08"
+   }
+  },
+  {
+   "counter": 41,
+   "id": "P41",
+   "loc": {
+    "hex": "42.06"
+   }
+  },
+  {
+   "counter": 23,
+   "id": "P23",
+   "loc": {
+    "hex": "42.06"
+   }
+  },
+  {
+   "counter": 163,
+   "id": "P163",
+   "loc": {
+    "hex": "43.12"
+   },
+   "loadedT": 8
+  },
+  {
+   "counter": 143,
+   "id": "P143",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 28,
+   "id": "P28",
+   "loc": {
+    "hex": "43.05"
+   }
+  },
+  {
+   "counter": 26,
+   "id": "P26",
+   "loc": {
+    "hex": "43.05"
+   }
+  },
+  {
+   "counter": 147,
+   "id": "P147",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 145,
+   "id": "P145",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 142,
+   "id": "P142",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 146,
+   "id": "P146",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 144,
+   "id": "P144",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 194,
+   "id": "P194_2",
+   "loc": {
+    "hex": "40.13"
+   }
+  },
+  {
+   "counter": 170,
+   "id": "P170",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 35,
+   "id": "P35",
+   "loc": {
+    "hex": "40.07"
+   }
+  },
+  {
+   "counter": 20,
+   "id": "P20_2",
+   "loc": {
+    "hex": "44.04"
+   }
+  },
+  {
+   "counter": 33,
+   "id": "P33",
+   "loc": {
+    "hex": "40.07"
+   }
+  },
+  {
+   "counter": 198,
+   "id": "P198",
+   "loc": {
+    "hex": "38.11"
+   }
+  },
+  {
+   "counter": 32,
+   "id": "P32",
+   "loc": {
+    "hex": "41.07"
+   }
+  },
+  {
+   "counter": 14,
+   "id": "P14",
+   "loc": {
+    "hex": "41.07"
+   }
+  },
+  {
+   "counter": 43,
+   "id": "P43",
+   "loc": {
+    "hex": "41.07"
+   }
+  },
+  {
+   "counter": 148,
+   "id": "P148",
+   "loc": {
+    "hex": "38.17"
+   },
+   "loadedT": 8
+  },
+  {
+   "counter": 178,
+   "id": "P178",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 177,
+   "id": "P177",
+   "loc": {
+    "hex": "38.17"
+   }
+  },
+  {
+   "counter": 157,
+   "id": "P157",
+   "loc": {
+    "hex": "43.12"
+   }
+  },
+  {
+   "counter": 156,
+   "id": "P156",
+   "loc": {
+    "hex": "43.12"
+   }
+  }
+ ],
+ "aircraft": [
+  {
+   "counter": 185,
+   "id": "P185",
+   "reduced": false,
+   "inactive": false,
+   "base": "off:South"
+  },
+  {
+   "counter": 185,
+   "id": "P185_2",
+   "reduced": false,
+   "inactive": false,
+   "base": "off:South"
+  },
+  {
+   "counter": 184,
+   "id": "P184",
+   "reduced": false,
+   "inactive": false,
+   "base": "off:South"
+  }
+ ],
+ "ships": [
+  {
+   "counter": 126,
+   "id": "P126",
+   "loc": {
+    "hex": "40.05"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 125,
+   "id": "P125",
+   "loc": {
+    "hex": "40.05"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 127,
+   "id": "P127",
+   "loc": {
+    "hex": "41.07"
+   },
+   "damaged": false
+  }
+ ],
+ "dumps": [
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "40.13"
+   },
+   "tokens": 20
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "43.12"
+   },
+   "tokens": 12
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "41.07"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "41.07"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "38.17"
+   },
+   "tokens": 8
+  }
+ ],
+ "airbases": [],
+ "ports": {},
+ "victoryHexes": [
+  "41.07",
+  "43.05",
+  "40.07"
+ ],
+ "trainbusting": [
+  {
+   "hex": "41.13",
+   "bySide": "allied",
+   "vassal": "Interdiction - Allied"
+  }
+ ],
+ "pools": {
+  "reserveMarkers": {
+   "allied": 0,
+   "axis": 3
+  },
+  "breakdowns": []
+ },
+ "markers": {
+  "Axis GS Avail": [
+   {
+    "zone": "Avail Air Barrages 2",
+    "value": 2,
+    "unit": null
+   }
+  ],
+  "turnFlipped": true
+ },
+ "unknown": [],
+ "notes": [],
+ "setupGroups": {}
+}

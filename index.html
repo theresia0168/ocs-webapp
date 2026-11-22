@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCS Sicily II</title>
+<style>
+  :root { --bg:#16181c; --panel:#202329; --line:#33373f; --ink:#e6e6e6; --muted:#8a8f98; --accent:#ffde3b; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui, "Malgun Gothic", sans-serif; }
+  #app { display:grid; grid-template-rows:auto 1fr; grid-template-columns:290px 1fr 320px; height:100vh; overflow:hidden; }
+  header { grid-column:1/4; display:flex; gap:10px; align-items:center; padding:6px 12px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0 8px 0 0; }
+  #step { flex:1; min-width:200px; }
+  .rule { color:var(--muted); font-size:12px; }
+  .side { padding:1px 6px; border-radius:4px; font-size:12px; }
+  .side.allied { background:#c9b27a; color:#3b2f12; } .side.axis { background:#8fa3b8; color:#16222f; }
+  .todo { color:#f0a040; font-size:12px; }
+  button { background:#2d3138; color:var(--ink); border:1px solid #444a54; border-radius:5px; padding:4px 9px; cursor:pointer; font:inherit; font-size:13px; }
+  button:hover { background:#393e47; } button:disabled { opacity:.4; cursor:default; }
+  button.primary { background:#2f5d8a; border-color:#3d74aa; }
+  label { font-size:13px; color:var(--muted); user-select:none; }
+  #map { width:100%; height:100%; display:block; cursor:crosshair; touch-action:none; }
+  main { position:relative; overflow:hidden; }
+  aside { background:var(--panel); display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+  #left { border-right:1px solid var(--line); } #right { border-left:1px solid var(--line); }
+  aside section { padding:8px 10px; border-bottom:1px solid var(--line); flex:none; }
+  aside h2 { font-size:12px; color:var(--muted); margin:0 0 6px; font-weight:600; letter-spacing:.04em; }
+  .hid { font-weight:700; font-size:15px; margin-bottom:2px; }
+  .sides { color:var(--muted); font-size:12px; margin-top:4px; }
+  .review { color:#c98bff; font-size:12px; }
+  .muted { color:var(--muted); font-size:12px; }
+  #units { display:flex; flex-direction:column; gap:5px; }
+  #selsec { flex:1 1 auto; min-height:0; overflow:hidden; }
+  .strip { display:flex; flex-wrap:wrap; gap:3px; margin-bottom:4px; }
+  .strip img { width:34px; height:34px; border-radius:2px; cursor:pointer; outline:2px solid transparent; }
+  .strip img.sel { outline-color:var(--accent); }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:1px 8px; font-size:12px; }
+  .kv b { color:var(--muted); font-weight:500; }
+  details summary { cursor:pointer; color:var(--muted); font-size:12px; }
+  #scen { font-size:12px; }
+  .ok { color:#6fd38a; } .bad { color:#ff8a8a; }
+  .unit { border:1px solid var(--line); border-radius:6px; padding:6px 8px; cursor:pointer; font-size:13px; }
+  .unit.sel { border-color:var(--accent); }
+  .uname { font-weight:700; } .uname.allied { color:#e3cc8f; } .uname.axis { color:#a9c0d8; }
+  .btns { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+  #logbox { flex:1 1 auto; min-height:80px; display:flex; flex-direction:column; }
+  #log { flex:1; overflow:hidden; font-size:12px; color:#b9bec7; display:flex; flex-direction:column; justify-content:flex-end; }
+  #tip { position:fixed; pointer-events:none; background:rgba(0,0,0,.8); color:#fff; padding:3px 7px; border-radius:4px; font-size:12px; display:none; z-index:10; }
+  #flash { position:absolute; left:50%; bottom:16px; z-index:6; transform:translateX(-50%); background:#8a2433; color:#fff; padding:6px 12px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  #flash.show { opacity:1; }
+  #notice { display:none; position:absolute; left:50%; top:10px; transform:translateX(-50%); z-index:5; width:min(520px, calc(100% - 24px)); max-height:70%; overflow:hidden;
+    background:rgba(24,26,31,.97); border:1px solid #4a505b; border-top:4px solid #3d74aa; border-radius:8px; padding:10px 14px; box-shadow:0 8px 24px rgba(0,0,0,.55); font-size:13px; animation:noticeIn .18s ease-out; }
+  #notice.roll { border-top-color:var(--accent); } #notice.warn { border-top-color:#d0503f; }
+  #notice .nt { display:flex; align-items:center; gap:8px; font-weight:700; font-size:14px; margin-bottom:6px; }
+  #notice .nt .cnt { margin-left:auto; color:var(--muted); font-weight:400; font-size:12px; }
+  #notice .nl { color:#d7dae0; line-height:1.5; }
+  #notice .nf { display:flex; gap:6px; justify-content:flex-end; margin-top:8px; }
+  #notice .sp { font-size:16px; font-weight:700; color:#fff; margin:2px 0 8px; }
+  #notice .sdice { display:flex; align-items:center; gap:10px; margin:4px 0 8px; min-height:52px; }
+  #notice .sum { font-size:22px; font-weight:700; color:var(--accent); transition:opacity .25s; }
+  .die { display:inline-grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); width:48px; height:48px; padding:6px; gap:2px; background:#f4f1e8; border-radius:9px;
+    box-shadow:inset 0 -3px 0 rgba(0,0,0,.18), 0 3px 8px rgba(0,0,0,.5); }
+  .die i { border-radius:50%; } .die i.on { background:#1d1f24; }
+  .die.rolling { animation:dieShake .14s linear infinite; }
+  .die.landed { animation:dieLand .35s cubic-bezier(.3,1.6,.5,1); }
+  .die.mini { width:22px; height:22px; padding:3px; gap:1px; border-radius:4px; box-shadow:none; vertical-align:middle; margin-right:2px; }
+  @keyframes dieShake { 0% { transform:rotate(-14deg) translateY(-3px); } 50% { transform:rotate(12deg) translateY(2px); } 100% { transform:rotate(-14deg) translateY(-3px); } }
+  @keyframes dieLand { 0% { transform:scale(1.35); } 100% { transform:scale(1); } }
+  #notice .sreveal, #notice .sum { transition:opacity .3s, transform .3s; }
+  #notice .hide { opacity:0; transform:translateY(6px); }
+  #notice .smod { color:var(--muted); font-size:12px; }
+  #notice .sres { display:inline-block; font-size:20px; font-weight:800; padding:3px 12px; border-radius:6px; margin:4px 0; }
+  .sev0 { background:#1f5a34; color:#bff5d0; } .sev1 { background:#5a4c12; color:#ffe98a; } .sev2 { background:#6a3a12; color:#ffc58f; } .sev3 { background:#6e1d1d; color:#ffb3ad; }
+  #notice .sdet { color:#d7dae0; }
+  #notice .dots { display:flex; gap:5px; margin-top:8px; flex-wrap:wrap; }
+  #notice .dots i { width:9px; height:9px; border-radius:50%; background:#3a3f48; }
+  #notice .dots i.cur { background:#fff; box-shadow:0 0 0 2px rgba(255,255,255,.25); }
+  #notice .dots i.done.sev0 { background:#3fbf6a; } #notice .dots i.done.sev1 { background:#e3c43a; } #notice .dots i.done.sev2 { background:#e88a3a; } #notice .dots i.done.sev3 { background:#e0544a; }
+  #notice .ntab { width:100%; border-collapse:collapse; font-size:12.5px; }
+  #notice .ntab td { padding:2px 4px; border-bottom:1px solid #2c3038; } #notice .ntab td.dd { white-space:nowrap; }
+  #notice .chip { padding:1px 7px; border-radius:4px; font-weight:700; white-space:nowrap; }
+  #notice > .cnt { display:block; text-align:right; color:var(--muted); font-size:11px; margin-top:4px; }
+  @keyframes noticeIn { from { opacity:0; transform:translate(-50%,-8px); } to { opacity:1; transform:translate(-50%,0); } }
+  #pending { display:none; position:absolute; left:12px; bottom:12px; max-width:min(560px, calc(100% - 24px)); max-height:60%; overflow:auto; background:rgba(24,26,31,.96); border:1px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:13px; }
+  #pending h3 { margin:0 0 6px; font-size:14px; }
+  #pending .res { margin:6px 0; color:var(--accent); }
+  .pick { color:#5fe08c; font-weight:600; margin-bottom:4px; }
+  .unit.air { border-style:dashed; }
+  #ctxmenu { display:none; position:fixed; z-index:20; min-width:230px; max-width:320px; background:#24272e; border:1px solid #4a505b; border-radius:8px; padding:6px; box-shadow:0 6px 20px rgba(0,0,0,.5); font-size:13px; }
+  #ctxmenu .mh { display:flex; gap:8px; align-items:center; padding:2px 4px 6px; border-bottom:1px solid #3a3f48; margin-bottom:4px; }
+  #ctxmenu .mthumb { width:48px; height:48px; border-radius:3px; }
+  #ctxmenu .sec { color:var(--muted); font-size:11px; padding:4px 6px 2px; }
+  #ctxmenu button, #ctxmenu .mi { display:block; width:100%; text-align:left; background:none; border:none; border-radius:5px; padding:6px 8px; font-size:13px; color:var(--ink); }
+  #ctxmenu button:hover { background:#2f5d8a; }
+  #ctxmenu .mi.cur { color:var(--accent); }
+  #ctxmenu .mi.dis { color:#6f7580; }
+  #ctxmenu .mi span { font-size:11px; }
+  #ctxmenu .note { color:#c9a35c; font-size:12px; padding:6px 8px; }
+  #ctxmenu .sep { border-top:1px solid #3a3f48; margin:4px 0; }
+  #scenario { background:#2d3138; color:var(--ink); border:1px solid #444a54; border-radius:5px; padding:3px 6px; font:inherit; font-size:13px; }
+  .boxname { font-weight:600; color:var(--accent); margin-top:4px; font-size:12px; }
+  .thumb { width:44px; height:44px; border-radius:3px; flex:none; box-shadow:1px 1px 2px rgba(0,0,0,.5); }
+  .uhead { display:flex; gap:6px; align-items:center; cursor:pointer; color:var(--ink); font-size:13px; }
+  .legend { font-size:12px; color:var(--muted); }
+  .legend i { display:inline-block; width:10px; height:10px; margin:0 3px 0 8px; vertical-align:-1px; }
+  @media (max-width: 760px) {
+    #app { grid-template-columns:1fr; grid-template-rows:auto 60vh auto auto; height:auto; overflow:visible; }
+    header { grid-column:1; } aside { border:none; border-top:1px solid var(--line); } main { order:-1; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>OCS · Sicily II</h1>
+    <select id="scenario" title="시나리오 (VASSAL 모듈의 시나리오 저장 파일에서 변환)"></select>
+    <label title="선택 규칙(변형) 4.1 29 PG 방출 굴림, 4.3 공수 가정, 4.4 46사단·Alpi G 포함"><input type="checkbox" id="optionals"> 선택 규칙</label>
+    <div id="step">불러오는 중…</div>
+    <button id="undo" title="Ctrl+Z">되돌리기</button>
+    <button id="next" class="primary" title="N">다음 단계 ▶</button>
+    <button id="fit">전체 보기</button>
+    <label><input type="checkbox" id="grid"> 격자</label>
+    <label><input type="checkbox" id="zocToggle"> 적 ZOC</label>
+    <label title="지금 행동하는 진영의 일반 보급 범위 (12.6): 진한 초록 = 보급원에서 직접, 연한 초록 = 사령부 보급, S = 보급원"><input type="checkbox" id="supplyToggle"> 보급 범위</label>
+  </header>
+  <aside id="left">
+    <section><h2>지금 할 일</h2><div id="actions"></div><div id="tools" style="margin-top:6px"></div></section>
+    <section><h2>시나리오</h2><div id="scen"></div></section>
+    <section id="logbox"><h2>기록</h2><div id="log"></div></section>
+  </aside>
+  <main><canvas id="map"></canvas><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="flash"></div><div id="pending"></div></main>
+  <aside id="right">
+    <section><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
+    <section id="selsec"><h2>유닛 (클릭 = 선택, Ctrl = 추가)</h2><div id="units"></div></section>
+    <section><h2>보급</h2><div id="supply"></div></section>
+  </aside>
+</div>
+<div id="tip"></div>
+<div id="ctxmenu"></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

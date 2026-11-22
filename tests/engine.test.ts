@@ -1,0 +1,647 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { hexCenter, hexDistance, hexId, neighborCoords, pixelToHex, SICILY2_GRID } from '../src/engine/hexgrid';
+import { MapData, type HexRecord, type HexsideRecord, type TerrainFile, type TerrainKey } from '../src/engine/mapdata';
+import { reachable, stepCost } from '../src/engine/movement';
+import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
+import { currentStep, phasingSide } from '../src/engine/sequence';
+import { makeUnit, type Unit, type UnitDef } from '../src/engine/units';
+import { accessibleDumps, inTraceSupply, type Ctx } from '../src/engine/supply';
+import { oddsColumn, loyaltyTests, specializedCombat } from '../src/engine/combat';
+import { COMBAT_TABLE, COMBAT_COLUMNS, parseCombatResult, attritionLoss } from '../src/rules/ocs43-charts';
+import { SICILY2_RULES } from '../src/rules/sicily2';
+import { demoScenario, DEMO_HEXES } from '../src/scenarios/sicily2-demo';
+import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, setStartActive } from '../src/engine/setup';
+import { payTokens } from '../src/engine/supply';
+
+const read = <T>(p: string): T => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf-8')) as T;
+const terrain = read<TerrainFile>('data/sicily2/terrain_types.json');
+const meta = read<any>('data/sicily2/map_meta.json');
+
+// ---------- 합성 지도: 규칙 검증용 ----------
+function synth(terr: Record<string, TerrainKey[]> = {}, sides: Omit<HexsideRecord, 'id'>[] = [], size = 12): MapData {
+  const hexes: HexRecord[] = [];
+  for (let c = 1; c <= size; c++) for (let r = 1; r <= size; r++) {
+    const id = hexId(c, r);
+    hexes.push({
+      id, col: c, row: r, px: hexCenter(SICILY2_GRID, c, r), terrains: terr[id] ?? ['open'], features: {},
+      neighbors: neighborCoords(c, r).filter((n) => n.col >= 1 && n.col <= size && n.row >= 1 && n.row <= size).map((n) => hexId(n.col, n.row)),
+    });
+  }
+  return new MapData(hexes, { schemaVersion: 1, ferryRoutes: [], hexsides: sides.map((s) => ({ ...s, id: s.hexes.join('~') })) }, terrain, meta);
+}
+
+const def = (id: string, side: 'axis' | 'allied', mobility: 'leg' | 'truck' | 'track', ma: number, extra: Partial<UnitDef> = {}): Partial<UnitDef> & Pick<UnitDef, 'id' | 'side' | 'name' | 'faces'> => ({
+  id, side, name: id, type: 'inf', ar: 3,
+  faces: { combat: { strength: 4, attackCapable: true, ma, mobility }, move: { strength: 2, attackCapable: true, ma: ma * 2, mobility } },
+  ...extra,
+});
+
+function mkState(units: Unit[], extra: Partial<Parameters<typeof newGame>[0]> = {}): GameState {
+  return newGame({ scenarioId: 't', rulesId: 'sicily2', firstPlayer: 'allied', turn: 1, lastTurn: 9, seed: 42, units, ...extra });
+}
+const ctxOf = (map: MapData, src: string[] = []): Ctx => ({ map, rules: { ...SICILY2_RULES, supplySources: () => src } });
+
+function goto(ctx: Ctx, s: GameState, id: string): GameState {
+  let g = s;
+  for (let i = 0; i < 40 && currentStep(g.pos).id !== id; i++) g = advanceStep(ctx, g);
+  return g;
+}
+
+describe('격자', () => {
+  const hexes = read<HexRecord[]>('data/sicily2/hexes.json');
+  it('데이터의 px와 계산한 중심이 같다', () => {
+    for (const h of hexes) {
+      const c = hexCenter(SICILY2_GRID, h.col, h.row);
+      expect(Math.abs(c.x - h.px.x) + Math.abs(c.y - h.px.y)).toBeLessThan(1.5);
+    }
+  });
+  it('인접 헥스는 거리 1, 중심 픽셀 → 같은 헥스', () => {
+    for (const h of hexes) {
+      for (const n of h.neighbors) expect(hexDistance(h.id, n)).toBe(1);
+      const p = pixelToHex(SICILY2_GRID, h.px.x, h.px.y);
+      expect(hexId(p.col, p.row)).toBe(h.id);
+    }
+  });
+});
+
+describe('이동 비용 (6.2)', () => {
+  it('가장 비싼 지형, 하천 가산, 도로', () => {
+    const m = synth({ '2.02': ['open', 'rough'] }, [{ hexes: ['2.02', '2.03'], river: true }]);
+    expect(stepCost(m, '2.03', '2.02', 'truck')).toEqual({ kind: 'off', cost: 5 + 5 });
+    const m2 = synth({ '2.02': ['mountain'] }, [{ hexes: ['2.02', '2.03'], river: true, road: true }]);
+    expect(stepCost(m2, '2.03', '2.02', 'truck')).toEqual({ kind: 'road', cost: 0.5, via: 'road' });
+  });
+  it('금지 지형 (6.2c, 6.1d), 바다막힘', () => {
+    const m = synth({ '2.02': ['mountain'] }, [{ hexes: ['3.03', '3.04'], seaBlocked: true }]);
+    expect(stepCost(m, '2.03', '2.02', 'truck')).toBeNull();
+    expect(stepCost(m, '2.02', '2.03', 'truck')).toBeNull();
+    expect(stepCost(m, '3.03', '3.04', 'leg')).toBeNull();
+  });
+});
+
+describe('도달 범위', () => {
+  it('최소 1헥스 (6.1c), All 지형', () => {
+    const m = synth({ '5.06': ['rough'], '5.04': ['mountain'] });
+    const u = makeUnit(def('a', 'allied', 'truck', 2), '5.05');
+    const s = mkState([u]);
+    expect(reachable(s, m, [s.units[0]!], 'movement').get('5.06')).toMatchObject({ stop: true, why: 'minimum' });
+    const l = makeUnit(def('l', 'allied', 'leg', 4), '5.05');
+    const s2 = mkState([l]);
+    expect(reachable(s2, m, [s2.units[0]!], 'movement').get('5.04')).toMatchObject({ why: 'all' });
+  });
+  it('Truck은 적 ZOC에서 정지, 아군 있으면 무효화 (4.5)', () => {
+    const m = synth();
+    const s = mkState([makeUnit(def('e', 'axis', 'leg', 4), '5.08'), makeUnit(def('t', 'allied', 'truck', 6), '5.05')]);
+    expect(reachable(s, m, [s.units[1]!], 'movement').get('5.07')).toMatchObject({ stop: true, why: 'zoc' });
+    const s2 = mkState([makeUnit(def('e', 'axis', 'leg', 4), '5.08'), makeUnit(def('c', 'allied', 'leg', 4), '5.07'), makeUnit(def('t', 'allied', 'truck', 6), '5.05')]);
+    expect(reachable(s2, m, [s2.units[2]!], 'movement').get('5.07')?.stop).toBe(false);
+  });
+});
+
+describe('차트', () => {
+  it('전투표: 규칙서 9.8 예시와 일치', () => {
+    const open = COMBAT_COLUMNS.open;
+    const col = (v: number) => open.indexOf(v);
+    expect(COMBAT_TABLE[12 - 1]![col(4)]).toBe('Ae4 DL1o2');
+    expect(COMBAT_TABLE[12 - 1]![col(9)]).toBe('Ae3 DL2o2DG');
+    expect(COMBAT_TABLE[7 - 1]![col(9)]).toBe('Ao1 e4 DL1o2');
+    expect(COMBAT_TABLE[2 - 1]![col(4)]).toBe('AL1o1 Do1');
+    expect(parseCombatResult('Ao1 e4 DL1o2')).toMatchObject({ attacker: { option: 1, exploit: 4 }, defender: { loss: 1, option: 2 } });
+    expect(parseCombatResult('Ae2 DL2o3DG').defender).toMatchObject({ loss: 2, option: 3, dg: true });
+  });
+  it('승산 반올림 (4.1, 4.2): 15:6 → 3:1, 9.75:2 → 5:1', () => {
+    expect(oddsColumn(15, 6, 'open').label).toBe('3:1');
+    expect(oddsColumn(9.75, 2, 'open').label).toBe('5:1');
+    expect(oddsColumn(6, 1, 'open').col).toBe(COMBAT_COLUMNS.open.indexOf(5)); // 6:1 → 5:1 열
+    expect(oddsColumn(1, 12, 'open').col).toBe(0);
+  });
+  it('소모표', () => {
+    expect(attritionLoss(3, 7, 2)).toBe(1);
+    expect(attritionLoss(3, 5, 2)).toBe(0);
+    expect(attritionLoss(0, 8, 1)).toBe('all');
+    expect(attritionLoss(5, 9, 6)).toBe(4); // +3
+  });
+});
+
+describe('보급 (12)', () => {
+  it('직접 보급 5 MP, 사령부 보급', () => {
+    const m = synth({}, [], 20);
+    const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 3, throwMobility: 'truck' } } }, '5.08');
+    const s = mkState([makeUnit(def('near', 'allied', 'leg', 4), '5.07'), makeUnit(def('far', 'allied', 'leg', 4), '5.14'), hq], { dumps: [{ id: 'd', side: 'allied', hex: '5.02', tokens: 8 }] });
+    const ctx = ctxOf(m);
+    expect(accessibleDumps(s, ctx, 'allied', '5.07', s.units[0]!).some((a) => !a.via)).toBe(true); // 5칸(인접 + 5MP)
+    expect(accessibleDumps(s, ctx, 'allied', '5.14', s.units[1]!).some((a) => a.via === 'hq')).toBe(true);
+    const s2 = mkState([makeUnit(def('far', 'allied', 'leg', 4), '5.16')], { dumps: [{ id: 'd', side: 'allied', hex: '5.02', tokens: 8 }] });
+    expect(accessibleDumps(s2, ctx, 'allied', '5.16', s2.units[0]!).length).toBe(0);
+  });
+  it('일반 보급원 + 보급 부족 시 손실 판정 굴림', () => {
+    const m = synth();
+    const ctx: Ctx = { map: m, rules: { ...SICILY2_RULES, supplySources: (_s, _m, side) => (side === 'allied' ? ['1.01'] : []) } };
+    let s = mkState([makeUnit(def('in', 'allied', 'leg', 4), '1.04'), makeUnit(def('out', 'allied', 'leg', 4), '10.10')]);
+    expect(inTraceSupply(s, ctx, s.units[0]!)).toBe(true);
+    expect(inTraceSupply(s, ctx, s.units[1]!)).toBe(false);
+    s = goto(ctx, beginGame(ctx, s), 'supply');
+    if (phasingSide(s.pos) !== 'allied') s = goto(ctx, advanceStep(ctx, s), 'supply'); // 선공에 따라 연합 보급 페이즈까지
+    expect(s.units[1]!.outOfSupply).toBe(true);
+    expect(s.units[0]!.outOfSupply).toBe(false);
+  });
+  it('Truck 유닛은 연료 없으면 못 움직이고, 있으면 1T 낸다 (12.5)', () => {
+    const m = synth();
+    const ctx = ctxOf(m);
+    let s = mkState([makeUnit(def('t', 'allied', 'truck', 6), '5.05')]);
+    s = goto(ctx, s, 'mv.move');
+    expect(() => moveUnits(ctx, s, ['t'], '5.07')).toThrow(RuleError);
+    s = mkState([makeUnit(def('t', 'allied', 'truck', 6), '5.05')], { dumps: [{ id: 'd', side: 'allied', hex: '5.05', tokens: 2 }] });
+    s = goto(ctx, s, 'mv.move');
+    const s2 = moveUnits(ctx, s, ['t'], '5.07');
+    expect(s2.dumps[0]!.tokens).toBe(1);
+  });
+});
+
+describe('전투 (9)', () => {
+  it('공격 선언 → 결과 → 공격측·방어측 처리 → 끝', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '5.06']);
+    let s = mkState([
+      makeUnit(def('a1', 'allied', 'leg', 4, { faces: { combat: { strength: 20, attackCapable: true, ma: 4, mobility: 'leg' }, move: { strength: 5, attackCapable: true, ma: 8, mobility: 'leg' } } }), '5.05'),
+      makeUnit(def('d1', 'axis', 'leg', 4), '5.06'),
+    ], { dumps: [{ id: 'da', side: 'allied', hex: '5.05', tokens: 8 }, { id: 'dx', side: 'axis', hex: '5.06', tokens: 8 }] });
+    s = goto(ctx, s, 'cb.combat');
+    s = Actions.attack(ctx, s, ['a1'], '5.06');
+    expect(s.pending?.stage).toBe('attacker');
+    expect(s.dumps.find((d) => d.id === 'da')!.tokens).toBe(7); // 1스텝 = 1T
+    expect(s.dumps.find((d) => d.id === 'dx')!.tokens).toBe(7); // 1 RE 이하 = 1T
+    s = Actions.attackerChoice(ctx, s, { optionAsLoss: 0 });
+    s = Actions.defenderChoice(ctx, s, {});
+    if (s.pending?.stage === 'advance') s = Actions.advance(ctx, s, []);
+    expect(s.pending).toBeNull();
+    expect(() => Actions.attack(ctx, s, ['a1'], '5.06')).toThrow(RuleError); // 9.1c
+  });
+  it('공격 보급이 없고 내부 비축도 소진이면 공격 불가', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '5.06']);
+    let s = mkState([makeUnit(def('a1', 'allied', 'leg', 4), '5.05'), makeUnit(def('d1', 'axis', 'leg', 4), '5.06')]);
+    s.units[0]!.internal = 'exhausted';
+    s = goto(ctx, s, 'cb.combat');
+    expect(() => Actions.attack(ctx, s, ['a1'], '5.06')).toThrow(/소진/);
+  });
+});
+
+describe('턴 진행과 모드', () => {
+  it('한 턴 = 2 + 14 x 2 단계', () => {
+    const ctx = ctxOf(synth());
+    let s = mkState([]);
+    for (let i = 0; i < 30; i++) s = advanceStep(ctx, s);
+    expect(s.pos).toMatchObject({ turn: 2, playerTurn: 0, stepIndex: 0 });
+  });
+  it('Reserve 1/4, Strat x2', () => {
+    const m = synth();
+    const ctx = ctxOf(m);
+    let s = mkState([makeUnit(def('a', 'allied', 'leg', 4), '5.05')]);
+    s = goto(ctx, s, 'mv.move');
+    expect(() => moveUnits(ctx, changeMode(ctx, s, 'a', 'combat', 'reserve'), ['a'], '5.07')).toThrow(RuleError);
+  });
+});
+
+describe('데모 시나리오', () => {
+  it('유닛이 모두 육지에 있고 한 턴을 돌 수 있다', () => {
+    const hexes = new Map(read<HexRecord[]>('data/sicily2/hexes.json').map((h) => [h.id, h]));
+    for (const h of DEMO_HEXES) expect(hexes.get(h)?.terrains).not.toEqual(['sea']);
+    const sides = read<any>('data/sicily2/hexsides.json');
+    const map = new MapData([...hexes.values()], sides, terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    let s = beginGame(ctx, demoScenario(7));
+    for (let i = 0; i < 30; i++) s = advanceStep(ctx, s);
+    expect(s.pos.turn).toBe(2);
+  });
+});
+
+describe('포격·항공·상륙', () => {
+  const mk = () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '5.08']);
+    const art = makeUnit({ id: 'art', side: 'allied', name: 'art', kind: 'artillery', range: 3, faces: { combat: { strength: 1, attackCapable: false, ma: 6, mobility: 'truck', barrage: 20 }, move: { strength: 1, attackCapable: false, ma: 10, mobility: 'truck', barrage: 10 } } }, '5.05');
+    const spot = makeUnit(def('spot', 'allied', 'leg', 4), '5.07');
+    const tgt = makeUnit(def('tgt', 'axis', 'leg', 4), '5.08');
+    const s = mkState([art, spot, tgt], {
+      dumps: [{ id: 'd', side: 'allied', hex: '5.05', tokens: 8 }],
+      airbases: [{ hex: '5.01', side: 'allied', level: 2 }],
+      aircraft: [{ id: 'b', side: 'allied', name: 'bomber', airType: 'T', range: 20, full: { airCombat: 0, airCombatParen: true, barrage: 10 }, reduced: { airCombat: 0, airCombatParen: true, barrage: 5 }, stepsLost: 0, active: true, base: '5.01', flown: false, dead: false }],
+    });
+    return { m, ctx, s };
+  };
+  it('포병 포격: 비용 3T(17–24열), 결과 적용, 같은 헥스 두 번 금지 (10.0e A)', () => {
+    const { ctx, s } = mk();
+    let g = goto(ctx, s, 'cb.barrage');
+    g = Actions.artillery(ctx, g, ['art'], '5.08');
+    expect(g.dumps[0]!.tokens).toBe(5);
+    expect(g.log.some((l) => l.startsWith('포격 5.08'))).toBe(true);
+    expect(() => Actions.artillery(ctx, g, ['art'], '5.08')).toThrow(RuleError);
+  });
+  it('지상 지원 폭격 횟수 (Sicily II 1.9a): 트랙 값만큼, 0이면 불가', () => {
+    const { ctx, s } = mk();
+    let g = goto(ctx, s, 'mv.barrage');
+    expect(g.gsAvail?.allied).toBeUndefined(); // 미설정 = 제한 없음
+    g = Actions.setGroundSupport(g, 'allied', 0);
+    expect(() => Actions.mission(ctx, g, { type: 'barrage', aircraftIds: ['b'], target: '5.08' })).toThrow(RuleError);
+    g = Actions.setGroundSupport(g, 'allied', 1);
+    g = Actions.mission(ctx, g, { type: 'barrage', aircraftIds: ['b'], target: '5.08' });
+    expect(g.gsAvail!.allied).toBe(0);
+  });
+  it('항공 포격: 이동 페이즈 포격 단계, 임무 후 비활성', () => {
+    const { ctx, s } = mk();
+    let g = goto(ctx, s, 'mv.barrage');
+    g = Actions.mission(ctx, g, { type: 'barrage', aircraftIds: ['b'], target: '5.08' });
+    expect(g.aircraft[0]!.active).toBe(false);
+    expect(g.log.some((l) => l.includes('대공 사격 굴림'))).toBe(true);
+    expect(() => Actions.mission(ctx, g, { type: 'sweep', aircraftIds: ['b'], target: '5.08' })).toThrow(RuleError);
+  });
+});
+
+describe('카운터 데이터 (data/sicily2/counters.json)', () => {
+  it('모든 카운터가 엔진 객체로 바뀌고 수치가 상식 범위 안', async () => {
+    const { unitFromCounter, aircraftFromCounter, shipFromCounter } = await import('../src/scenarios/counters');
+    const d = read<any>('data/sicily2/counters.json');
+    expect(d.units.length).toBeGreaterThan(200);
+    for (const c of d.units) {
+      const u = unitFromCounter(c, '40.07');
+      expect(u.ar).toBeGreaterThanOrEqual(0); expect(u.ar).toBeLessThanOrEqual(5);
+      for (const f of [u.faces.combat, u.faces.move]) {
+        if (!f) continue;
+        expect(f.ma).toBeGreaterThanOrEqual(0); expect(f.ma).toBeLessThanOrEqual(45);
+        expect(['leg', 'truck', 'track']).toContain(f.mobility);
+      }
+      if (u.kind === 'artillery') { expect(u.faces.combat!.barrage).toBeGreaterThan(0); expect(u.range).toBeGreaterThan(0); }
+      if (u.kind === 'hq') expect(u.faces.combat!.throwRange).toBeGreaterThan(0);
+    }
+    for (const c of d.aircraft) expect(aircraftFromCounter(c, 'off:Malta').range).toBeGreaterThan(0);
+    for (const c of d.ships) shipFromCounter(c, null);
+  });
+});
+
+describe('실제 카운터 데모', () => {
+  it('배치 헥스가 모두 육지이고 한 턴을 돌 수 있다', async () => {
+    const { demoFromCounters, DEMO_REAL_HEXES } = await import('../src/scenarios/sicily2-demo');
+    const hexes = read<HexRecord[]>('data/sicily2/hexes.json');
+    const map = new MapData(hexes, read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    for (const h of DEMO_REAL_HEXES) expect(map.isLand(h)).toBe(true);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    let s = beginGame(ctx, demoFromCounters(read<any>('data/sicily2/counters.json'), 3));
+    expect(s.units.every((u) => u.images?.[0])).toBe(true);
+    for (let i = 0; i < 30; i++) s = advanceStep(ctx, s);
+    expect(s.pos.turn).toBe(2);
+  });
+});
+
+describe('Sicily II 항공·항구 전용 규칙', () => {
+  const plane = (id: string, base: string) => ({ id, side: 'allied' as const, name: id, airType: 'F' as const, range: 30, full: { airCombat: 4, airCombatParen: false, barrage: 2 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: 0 as const, active: false, base, flown: false, dead: false });
+  it('오프맵 기지 정비는 지도에 적힌 한도까지 (1.4b: Pantelleria 4)', () => {
+    const ctx = ctxOf(synth());
+    const ids = ['p1', 'p2', 'p3', 'p4', 'p5'];
+    let g = goto(ctx, mkState([], { aircraft: ids.map((id) => plane(id, 'off:Pantelleria')) }), 'refit');
+    expect(() => Actions.refit(ctx, g, 'off:Pantelleria', ids)).toThrow(RuleError);
+    g = Actions.refit(ctx, g, 'off:Pantelleria', ids.slice(0, 4));
+    expect(g.aircraft.filter((a) => a.active).length).toBe(4);
+    expect(() => Actions.refit(ctx, g, 'off:Pantelleria', ['p5'])).toThrow(RuleError);
+  });
+  it('연합군 지도 위 기지는 레벨당 1기 (1.9b Slow Refit)', () => {
+    const ctx = ctxOf(synth());
+    const ids = ['a1', 'a2', 'a3'];
+    const g = goto(ctx, mkState([], { aircraft: ids.map((id) => plane(id, '5.01')), airbases: [{ hex: '5.01', side: 'allied', level: 2 }], dumps: [{ id: 'd', side: 'allied', hex: '5.01', tokens: 8 }] }), 'refit');
+    expect(() => Actions.refit(ctx, g, '5.01', ids)).toThrow(RuleError);
+    expect(Actions.refit(ctx, g, '5.01', ids.slice(0, 2)).aircraft.filter((a) => a.active).length).toBe(2);
+  });
+  it('AEP 거리 = 적힌 숫자 + AEP에서 목표까지 (1.5a)', () => {
+    const map = synth();
+    map.hex('5.05')!.features.aep = { Malta: 20 };
+    expect(SICILY2_RULES.offMapBaseRange!(map, 'Malta', '5.08')).toBe(23);
+    expect(SICILY2_RULES.offMapBaseRange!(map, 'Tunisia', '5.08')).toBe(Infinity);
+  });
+  it('항구 피해 표 수동 조정: 0–4로 고정, 기록에 남김', () => {
+    const map = synth();
+    map.hex('5.05')!.features.port = { name: 'P', capacity: '2', damageTrack: ['2', '1+2T', '1', '3T', '2T'] };
+    const ctx = ctxOf(map);
+    let g = Actions.setPortHits(ctx, mkState([]), '5.05', 3);
+    expect(g.ports['5.05']!.hits).toBe(3);
+    expect(g.log.some((l) => l.includes('수동 조정'))).toBe(true);
+    g = Actions.setPortHits(ctx, g, '5.05', 9);
+    expect(g.ports['5.05']!.hits).toBe(4);
+    expect(() => Actions.setPortHits(ctx, g, '5.06', 1)).toThrow(RuleError);
+  });
+});
+
+describe('Sicily II 해상 수송량 (2.2a, 3.2a)', () => {
+  it('연합 8 SP, 추축 4 SP, 트랙 수동 조정은 0–수송량으로 고정', () => {
+    const ctx = ctxOf(synth());
+    expect(ctx.rules.seaCap(mkState([]), 'allied')).toBe(8);
+    expect(ctx.rules.seaCap(mkState([]), 'axis')).toBe(4);
+    let g = Actions.setShipping(ctx, mkState([]), 'allied', 13); // 3 SP 1T 남음
+    expect(g.seaCapUsed.allied).toBe((32 - 13) / 4);
+    expect(g.log.some((l) => l.includes('수동 조정') && l.includes('3 SP 1T'))).toBe(true);
+    g = Actions.setShipping(ctx, g, 'axis', 99);
+    expect(g.seaCapUsed.axis).toBe(0);
+  });
+});
+
+describe('VASSAL 시나리오 (data/sicily2/scenarios)', () => {
+  it('6개 시나리오가 모두 만들어지고 한 턴을 돌 수 있다', async () => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const hexes = read<HexRecord[]>('data/sicily2/hexes.json');
+    const map = new MapData(hexes, read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    const cf = read<any>('data/sicily2/counters.json');
+    const index = read<Array<{ id: string; startTurn: number }>>('data/sicily2/scenarios/index.json');
+    expect(index.length).toBe(6);
+    for (const e of index) {
+      const sc = read<any>(`data/sicily2/scenarios/${e.id}.json`);
+      let s = beginGame(ctx, buildScenario(sc, cf, map, { seed: 11 }));
+      expect(s.pos.turn).toBe(e.startTurn);
+      s = autoAssignSetup(ctx, s); // 시작 배치 (규칙서 6.0 '어디든 배치' 항공기)
+      if (s.airActivation) s = confirmStartActive(autoStartActive(s)); // 시나리오 4~6 활성 항공 유닛
+      for (const u of s.units) if (u.hex && !u.hex.startsWith('box:')) expect(map.hex(u.hex), `${e.id} ${u.name} ${u.hex}`).toBeTruthy();
+      for (let i = 0; i < 30; i++) {
+        try { s = advanceStep(ctx, s); }
+        catch (err) { throw new Error(`${e.id} 단계 ${i}: ${(err as Error).message}`); }
+      }
+      expect(s.pos.turn).toBe(e.startTurn + 1);
+    }
+  }, 60000);
+});
+
+describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
+  const load = async (id: string) => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    const s = beginGame(ctx, buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 3 }));
+    return { ctx, s };
+  };
+  it('시나리오 1: 보급원은 31.25 / 31.12뿐, 항구는 보급원 아님, 종료 7월 24일(5턴)', async () => {
+    const { ctx, s } = await load('sicily2-1a');
+    expect(ctx.rules.supplySources(s, ctx.map, 'axis')).toEqual(['31.25']);
+    expect(ctx.rules.supplySources(s, ctx.map, 'allied')).toEqual(['31.12']);
+    expect(s.lastTurn).toBe(5);
+    expect(s.pos.firstPlayer).toBe('allied');
+  });
+  it('1.2c: 연합은 테르미니 이메레세(26.22)를 못 쓰고, 추축은 리카타(34.07)를 못 씀', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    for (const h of Object.keys(s.ports)) s.ports[h]!.owner = 'allied';
+    expect(ctx.rules.supplySources(s, ctx.map, 'allied')).not.toContain('26.22');
+    for (const h of Object.keys(s.ports)) s.ports[h]!.owner = 'axis';
+    const ax = ctx.rules.supplySources(s, ctx.map, 'axis');
+    expect(ax).not.toContain('34.07');
+    expect(ax).toContain('20.24');
+  });
+  it('시작 배치: Based on Sicily 항공기는 오프맵 기지에 못 놓고, 시칠리아 기지에는 놓을 수 있음', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    const pend = setupPending(s);
+    expect(pend.length).toBeGreaterThan(50);
+    const sic = pend.find((a) => s.setupGroups![a.setup!]!.where === 'sicily')!;
+    expect(() => assignSetupBase(ctx, s, [sic.id], 'off:South')).toThrow(RuleError);
+    const base = allowedBases(s, ctx, s.setupGroups![sic.setup!]!)[0]!;
+    const g = assignSetupBase(ctx, s, [sic.id], base);
+    expect(g.aircraft.find((a) => a.id === sic.id)!.base).toBe(base);
+    expect(() => advanceStep(ctx, g)).toThrow(RuleError); // 남은 배치가 있으면 진행 불가
+    expect(setupPending(autoAssignSetup(ctx, g)).length).toBe(0);
+  });
+  it('1.4: 오프맵 박스 보급은 무제한, 박스 밖에서는 못 씀', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    const acc = accessibleDumps(s, ctx, 'allied', 'box:Tunisia', null);
+    expect(acc.some((a) => a.dump.unlimited)).toBe(true);
+    expect(payTokens(acc, 400)).toBe(true);
+    expect(accessibleDumps(s, ctx, 'allied', '40.07', null).some((a) => a.dump.unlimited)).toBe(false);
+  });
+});
+
+describe('시나리오 시작 굴림 (1.10a, 시나리오 4~6)', () => {
+  const load = async (id: string) => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    return { ctx, s: beginGame(ctx, buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 5 })) };
+  };
+  it('5b: 피해 트랙이 있는 항구 10곳에 1–3 피해, 알림이 쌓임', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    const tracked = [...ctx.map.hexes].filter(([, h]) => (h.features.port ?? h.features.ports?.[0])?.damageTrack).map(([id]) => id);
+    expect(tracked.length).toBe(10);
+    for (const h of tracked) expect(s.ports[h]!.hits).toBeGreaterThanOrEqual(1);
+    expect(s.notices!.some((n) => n.title.includes('항구 피해'))).toBe(true);
+  });
+  it('활성 항공 유닛: 배치가 끝나면 굴림, 굴림 수보다 많이 켤 수 없고 다 채워야 확정', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    expect(s.airActivation).toBeUndefined(); // 배치 대기 중에는 아직
+    const g = autoAssignSetup(ctx, s);
+    expect(g.airActivation).toBeTruthy();
+    const ger = g.aircraft.filter((a) => a.side === 'axis' && a.nationality === 'German' && a.base && !a.dead && a.arrivesTurn === undefined);
+    expect(ger.every((a) => !a.active)).toBe(true);
+    const allowed = airActivationLeft(g).German!.allowed;
+    expect(() => setStartActive(g, ger.slice(0, allowed + 1).map((a) => a.id), true)).toThrow(RuleError);
+    if (allowed) expect(() => confirmStartActive(g)).toThrow(RuleError);
+    const ok = confirmStartActive(autoStartActive(g));
+    expect(airActivationLeft(ok).German!.active).toBe(allowed);
+    expect(() => advanceStep(ctx, ok)).not.toThrow();
+  });
+});
+
+describe('Sicily II 작은 특별 규칙 (1.8, 1.9a, 1.9c, 2.5)', () => {
+  const rules = SICILY2_RULES;
+  it('1.8 진영: 캐나다는 영연방, 프랑스는 미국 진영', () => {
+    expect(rules.factionOf!('Canadian')).toBe('Commonwealth');
+    expect(rules.factionOf!('French')).toBe('American');
+    expect(rules.factionOf!('German')).not.toBe(rules.factionOf!('Italian'));
+  });
+  it('1.9c 전략 폭격기 이름 판별, 2.5 추축 전략 이동 불가, 1.9a GS = 주사위 눈', () => {
+    expect(rules.facilityOnlyAircraft!.test('US B-17')).toBe(true);
+    expect(rules.facilityOnlyAircraft!.test('US B-25')).toBe(false);
+    expect(rules.noStratMode).toEqual(['axis']);
+    expect(rules.rollGs!('axis', 4)).toBe(4);
+  });
+  it('시나리오 3: GS는 매 턴 2회로 고정', async () => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    let s = autoAssignSetup(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-3b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 2 })));
+    for (let i = 0; i < 40 && s.pos.turn < 3; i++) s = advanceStep(ctx, s);
+    expect(s.gsAvail).toEqual({ allied: 2, axis: 2 });
+  });
+});
+
+describe('Sicily II 2.6b 해안 방어 유닛 충성도 검사', () => {
+  const load = async (id: string, seed: number) => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    return buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed });
+  };
+  it('편제의 해안 방어 유닛은 첫 검사 결과를 함께 따르고, 다시 검사하지 않음', async () => {
+    const outcomes = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = await load('sicily2-5b', seed);
+      const div = s.units.filter((u) => u.coastal && u.formation === '202' && !u.dead && u.hex);
+      expect(div.length).toBeGreaterThan(1);
+      loyaltyTests(s, [div[0]!]);
+      const dead = div.map((u) => u.dead);
+      expect(new Set(dead).size).toBe(1); // 모두 같은 결과
+      outcomes.add(dead[0] ? 'failed' : 'passed');
+      const n = s.log.length;
+      loyaltyTests(s, div.filter((u) => !u.dead));
+      expect(s.log.length).toBe(n); // 게임당 한 번
+      expect(s.notices!.some((x) => x.title.includes('충성도'))).toBe(true);
+    }
+    expect(outcomes.size).toBe(2); // 여러 시드에서 항복·정상 둘 다 나옴
+  });
+  it('시나리오 4: 연합 유닛 2헥스 안의 해안 방어 유닛은 통과로 시작', async () => {
+    const s = await load('sicily2-4a', 1);
+    const al = s.units.filter((u) => u.side === 'allied' && u.hex && !u.hex.startsWith('box:') && !u.dead);
+    const cd = s.units.filter((u) => u.coastal && u.hex && !u.hex.startsWith('box:') && !u.dead);
+    expect(cd.length).toBeGreaterThan(0);
+    for (const u of cd) expect(u.loyalty === 'passed').toBe(al.some((a) => hexDistance(a.hex!, u.hex!) <= 2));
+  });
+});
+
+describe('Sicily II 2.2b 메시나 페리, 1.2d 토', () => {
+  it('추축 전투 유닛이 노선 용량(1 SP)까지 건너고, 건넌 뒤 이동 끝; 연합은 토 진입 불가', async () => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { ferryCross, ferryStatus } = await import('../src/engine/logistics');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    let s = autoAssignSetup(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-4a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 4 })));
+    if (s.airActivation) s = confirmStartActive(autoStartActive(s));
+    for (let i = 0; i < 60 && !(currentStep(s.pos).id === 'mv.move' && phasingSide(s.pos) === 'axis'); i++) s = advanceStep(ctx, s);
+    expect(currentStep(s.pos).id).toBe('mv.move');
+    const inf = s.units.filter((u) => u.side === 'axis' && u.hex && !u.hex.startsWith('box:') && !u.dead && !['hq', 'transport', 'extender'].includes(u.kind) && u.re === 1 && u.mode === null);
+    const [a, b] = [inf[0]!, inf[1]!];
+    const route = map.ferryRoutes.findIndex((r) => r.from === '57.33' && r.to === '58.32');
+    expect(route).toBeGreaterThanOrEqual(0);
+    for (const u of [a, b]) { u.hex = '57.33'; u.mpSpent = 0; u.moved = false; }
+    // 다른 적 ZOC 영향 없도록 연합 유닛을 멀리
+    for (const u of s.units) if (u.side === 'allied' && u.hex && !u.hex.startsWith('box:') && hexDistance(u.hex, '57.33') < 6) u.hex = 'box:Tunisia';
+    expect(ferryStatus(s, ctx, route).blocked).toBeNull();
+    ferryCross(s, ctx, a.id, route);
+    expect(a.hex).toBe('58.32');
+    expect(a.moved).toBe(true);
+    expect(() => ferryCross(s, ctx, b.id, route)).toThrow(RuleError); // 노선당 1 SP
+    expect(SICILY2_RULES.forbiddenHex!('allied', '58.31')).toBe(true);
+    expect(SICILY2_RULES.forbiddenHex!('axis', '58.31')).toBe(false);
+    expect(SICILY2_RULES.forbiddenHex!('allied', '57.33')).toBe(false);
+  });
+});
+
+describe('Sicily II 1.6b·c 수송 포인트 노획', () => {
+  const truck = (id: string, o: Partial<UnitDef> & { ma: number; mob: 'truck' | 'leg'; points: number; organic?: boolean }) =>
+    makeUnit({ id, side: 'axis', name: id, kind: 'transport', faces: { move: { strength: 0, attackCapable: false, ma: o.ma, mobility: o.mob } }, points: o.points, organic: o.organic, formation: o.organic ? 'X' : undefined } as UnitDef, '5.05');
+  it('노새·편제 트럭은 노획되지 않고(파괴), 정규 트럭만 연합 것이 됨, 0.5 단위 반올림', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const units = [truck('reg', { ma: 18, mob: 'truck', points: 2 }), truck('org', { ma: 18, mob: 'truck', points: 0.5, organic: true }), truck('mule', { ma: 4, mob: 'leg', points: 1 })];
+      const s = mkState(units, { seed } as any);
+      const ctx = ctxOf(synth());
+      specializedCombat(s, ctx, '5.05', 'allied', false);
+      const allied = s.units.filter((u) => u.side === 'allied' && u.kind === 'transport');
+      for (const u of allied) { expect(u.organic).toBeFalsy(); expect(u.name.startsWith('reg')).toBe(true); expect(((u.points ?? 1) * 2) % 1).toBe(0); }
+      expect(s.units.find((u) => u.id === 'org')!.side).toBe('axis');
+      expect(s.units.find((u) => u.id === 'mule')!.side).toBe('axis');
+      const capPts = allied.reduce((a, u) => a + (u.points ?? 1), 0);
+      expect(capPts).toBeLessThanOrEqual(2);
+    }
+  });
+});
+
+describe('Sicily II 3.3 연합 공수', () => {
+  it('SP만 규칙(2.3b, 3.3c), 계획 생략(3.3b), 3.3d 미달 사단 철수', async () => {
+    const dr = SICILY2_RULES.airDrop!;
+    const s0 = mkState([]);
+    expect(dr.spOnly!(s0, 'axis')).toBe(true);
+    s0.pos.turn = 2; expect(dr.spOnly!(s0, 'allied')).toBe(false);
+    s0.pos.turn = 3; expect(dr.spOnly!(s0, 'allied')).toBe(true);
+    expect(dr.noPlanning).toEqual(['allied']);
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { checkUseItOrLoseIt } = await import('../src/engine/reinforce');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-6b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+    s.airborneDropped = { '82.Abn': 5, '1.Abn': 2 };
+    s.pos.turn = 3;
+    checkUseItOrLoseIt(s, ctx);
+    expect(s.units.filter((u) => u.formation === '1.Abn').every((u) => u.dead)).toBe(true);
+    expect(s.units.filter((u) => u.formation === '82.Abn').some((u) => !u.dead)).toBe(true);
+  });
+});
+
+describe('Sicily II 도착표 이벤트·LST 복귀', () => {
+  it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { shipReturns } = await import('../src/engine/state');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-6b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+    const b17 = s.aircraft.filter((a) => /B-17/.test(a.name)).length;
+    const lines = SICILY2_RULES.turnEndEvents!(s, 2);
+    expect(s.aircraft.filter((a) => /B-17/.test(a.name)).length).toBe(Math.max(0, b17 - 2));
+    expect(s.aircraft.some((a) => /Me\.?323/.test(a.name))).toBe(false);
+    const lc = s.ships.filter((x) => x.kind === 'landingCraft' && !/LST/.test(x.name) && !x.dead).reduce((a, x) => a + (x.capacity ?? 1), 0);
+    expect(lc).toBeLessThanOrEqual(12);
+    expect(s.units.filter((u) => /DUKW/.test(u.name) && !u.dead).reduce((a, u) => a + (u.points ?? 1), 0)).toBeLessThanOrEqual(4);
+    expect(lines.length).toBeGreaterThan(0);
+    const lst = s.ships.find((x) => /LST/.test(x.name))!;
+    lst.dead = true; lst.hex = null;
+    shipReturns(s, ctx);
+    expect(lst.dead).toBe(false);
+    expect(lst.hex).toBe('box:Floating Forces');
+    expect(lst.arrivesTurn! - s.pos.turn).toBeGreaterThanOrEqual(1);
+    expect(lst.arrivesTurn! - s.pos.turn).toBeLessThanOrEqual(6);
+  });
+});
+
+describe('Sicily II 승리 판정 (5.0, 6.0)', () => {
+  const load = async (id: string) => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    return { ctx, s: buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 1 }) };
+  };
+  it('시간 점수·집계 점수 표', async () => {
+    const V = await import('../src/rules/sicily2-victory');
+    expect([9, 10, 11, 16].map(V.timeVP)).toEqual([0, 0, 1, 6]);
+  });
+  it('시나리오 1: 목표 3곳 연합 통제면 연합 승리', async () => {
+    const { ctx, s } = await load('sicily2-1a');
+    const ev = () => SICILY2_RULES.victory!.evaluate(s, ctx).verdict;
+    expect(ev()).toContain('추축 승리');
+    for (const h of ['31.25', '20.24', '6.19']) s.control[h] = 'allied';
+    expect(ev()).toContain('연합 승리');
+  });
+  it('시나리오 5: 시작 상태는 조기 종료 아님, VP 판정 문구', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    expect(SICILY2_RULES.victory!.earlyEnd!(s, ctx)).toBeNull();
+    const v = SICILY2_RULES.victory!.evaluate(s, ctx);
+    expect(v.vp).toBeGreaterThanOrEqual(0);
+    expect(v.verdict).toMatch(/VP/);
+    const lines = SICILY2_RULES.victory!.atTurnEnd!(s, ctx, 4);
+    expect(lines[0]).toContain('상황 점수');
+    expect(s.vpSituational!.length).toBe(1);
+  });
+});
+
+describe('예비 마커 (5.7)·29 PG 방출 (4.1)', () => {
+  const load = async (id: string, optionals: string[] = []) => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    return { ctx, s: buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 3, optionals }) };
+  };
+  it('시나리오 5는 예비 마커 0개 — 7월 14일 끝에 +8', async () => {
+    const { s } = await load('sicily2-5b');
+    expect(s.reserveMarkers).toEqual({ axis: 0, allied: 0 });
+    SICILY2_RULES.turnEndEvents!(s, 2);
+    expect(s.reserveMarkers).toEqual({ axis: 8, allied: 8 });
+  });
+  it('4.1: 29 PG 본대는 방출 굴림 전까지 오지 않고, 28일(6턴)엔 자동 방출', async () => {
+    const { s } = await load('sicily2-5b', ['4.1']);
+    const pg = s.units.filter((u) => u.formation === '29.PG' && u.arrivesTurn !== undefined);
+    expect(pg.some((u) => u.arrivesTurn === 99)).toBe(true);
+    s.pos.turn = 6;
+    const n = SICILY2_RULES.beforeArrivals!(s, 'axis');
+    expect(n!.lines[0]).toContain('자동');
+    expect(s.units.filter((u) => u.formation === '29.PG').every((u) => u.arrivesTurn !== 99)).toBe(true);
+  });
+});

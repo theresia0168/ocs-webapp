@@ -1,0 +1,1060 @@
+{
+ "id": "sicily2-3b",
+ "title": "Scenario 3b",
+ "source": "Scen 3b No FoW.vsav",
+ "startTurn": 2,
+ "lastTurn": 16,
+ "turnNames": [
+  "July 10",
+  "July 14",
+  "July 17",
+  "July 21",
+  "July 24",
+  "July 28",
+  "July 31",
+  "Aug 3",
+  "Aug 7",
+  "Aug 10",
+  "Aug 14",
+  "Aug 17",
+  "Aug 21",
+  "Aug 24",
+  "Aug 28",
+  "Aug 31"
+ ],
+ "units": [
+  {
+   "counter": 75,
+   "id": "P75",
+   "loc": {
+    "hex": "56.07"
+   },
+   "loadedT": 8
+  },
+  {
+   "counter": 73,
+   "id": "P73",
+   "loc": {
+    "hex": "56.07"
+   }
+  },
+  {
+   "counter": 74,
+   "id": "P74",
+   "loc": {
+    "hex": "56.07"
+   }
+  },
+  {
+   "counter": 72,
+   "id": "P72",
+   "loc": {
+    "hex": "56.07"
+   }
+  },
+  {
+   "counter": 71,
+   "id": "P71",
+   "loc": {
+    "hex": "56.07"
+   }
+  },
+  {
+   "counter": 76,
+   "id": "P76",
+   "loc": {
+    "hex": "55.12"
+   }
+  },
+  {
+   "counter": 168,
+   "id": "P168",
+   "loc": {
+    "box": "Central Italy"
+   }
+  },
+  {
+   "counter": 133,
+   "id": "P133",
+   "loc": {
+    "hex": "52.18"
+   },
+   "loadedT": 4
+  },
+  {
+   "counter": 249,
+   "id": "P249",
+   "loc": {
+    "hex": "52.18"
+   }
+  },
+  {
+   "counter": 174,
+   "id": "P174",
+   "loc": {
+    "hex": "52.18"
+   }
+  },
+  {
+   "counter": 201,
+   "id": "P201",
+   "loc": {
+    "hex": "52.18"
+   }
+  },
+  {
+   "counter": 64,
+   "id": "P64",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 64,
+   "id": "P64_2",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 167,
+   "id": "P167",
+   "loc": {
+    "hex": "51.17"
+   }
+  },
+  {
+   "counter": 253,
+   "id": "P253",
+   "loc": {
+    "hex": "49.16"
+   }
+  },
+  {
+   "counter": 108,
+   "id": "P108",
+   "loc": {
+    "hex": "55.06"
+   }
+  },
+  {
+   "counter": 83,
+   "id": "P83",
+   "loc": {
+    "hex": "52.11"
+   }
+  },
+  {
+   "counter": 78,
+   "id": "P78",
+   "loc": {
+    "hex": "52.11"
+   }
+  },
+  {
+   "counter": 247,
+   "id": "P247",
+   "loc": {
+    "hex": "52.20"
+   }
+  },
+  {
+   "counter": 246,
+   "id": "P246",
+   "loc": {
+    "hex": "52.20"
+   }
+  },
+  {
+   "counter": 5,
+   "id": "P5",
+   "loc": {
+    "hex": "55.12"
+   },
+   "points": 2.0
+  },
+  {
+   "counter": 82,
+   "id": "P82",
+   "loc": {
+    "hex": "55.12"
+   }
+  },
+  {
+   "counter": 153,
+   "id": "P153",
+   "loc": {
+    "hex": "51.17"
+   }
+  },
+  {
+   "counter": 67,
+   "id": "P67",
+   "loc": {
+    "hex": "57.11"
+   }
+  },
+  {
+   "counter": 98,
+   "id": "P98",
+   "loc": {
+    "hex": "55.06"
+   }
+  },
+  {
+   "counter": 103,
+   "id": "P103",
+   "loc": {
+    "hex": "55.06"
+   }
+  },
+  {
+   "counter": 104,
+   "id": "P104",
+   "loc": {
+    "hex": "55.06"
+   }
+  },
+  {
+   "counter": 154,
+   "id": "P154",
+   "loc": {
+    "hex": "52.14"
+   },
+   "loadedT": 8
+  },
+  {
+   "counter": 151,
+   "id": "P151",
+   "loc": {
+    "hex": "52.14"
+   }
+  },
+  {
+   "counter": 169,
+   "id": "P169",
+   "loc": {
+    "box": "Central Italy"
+   }
+  },
+  {
+   "counter": 166,
+   "id": "P166",
+   "loc": {
+    "box": "Central Italy"
+   }
+  },
+  {
+   "counter": 150,
+   "id": "P150",
+   "loc": {
+    "hex": "52.14"
+   }
+  },
+  {
+   "counter": 150,
+   "id": "P150_2",
+   "loc": {
+    "hex": "52.14"
+   }
+  },
+  {
+   "counter": 221,
+   "id": "P221",
+   "loc": {
+    "hex": "56.13"
+   }
+  },
+  {
+   "counter": 248,
+   "id": "P248",
+   "loc": {
+    "hex": "56.13"
+   }
+  },
+  {
+   "counter": 69,
+   "id": "P69",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 152,
+   "id": "P152",
+   "loc": {
+    "hex": "52.14"
+   }
+  },
+  {
+   "counter": 165,
+   "id": "P165",
+   "loc": {
+    "hex": "52.14"
+   }
+  },
+  {
+   "counter": 165,
+   "id": "P165_2",
+   "loc": {
+    "hex": "52.14"
+   }
+  },
+  {
+   "counter": 94,
+   "id": "P94",
+   "loc": {
+    "hex": "49.05"
+   }
+  },
+  {
+   "counter": 93,
+   "id": "P93",
+   "loc": {
+    "hex": "49.05"
+   }
+  },
+  {
+   "counter": 91,
+   "id": "P91",
+   "loc": {
+    "hex": "57.11"
+   }
+  },
+  {
+   "counter": 95,
+   "id": "P95",
+   "loc": {
+    "hex": "57.11"
+   }
+  },
+  {
+   "counter": 166,
+   "id": "P166_2",
+   "loc": {
+    "box": "Central Italy"
+   }
+  },
+  {
+   "counter": 68,
+   "id": "P68",
+   "loc": {
+    "box": "Tunisia"
+   }
+  },
+  {
+   "counter": 171,
+   "id": "P171",
+   "loc": {
+    "hex": "51.18"
+   }
+  }
+ ],
+ "aircraft": [
+  {
+   "counter": 114,
+   "id": "P114",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "60.03",
+   "pileXY": [
+    5769,
+    3608
+   ],
+   "setup": "carrier"
+  },
+  {
+   "counter": 120,
+   "id": "P120",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "60.03",
+   "pileXY": [
+    5769,
+    3608
+   ],
+   "setup": "carrier"
+  },
+  {
+   "counter": 119,
+   "id": "P119",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "60.03",
+   "pileXY": [
+    5769,
+    3608
+   ],
+   "setup": "carrier"
+  },
+  {
+   "counter": 113,
+   "id": "P113",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "60.03",
+   "pileXY": [
+    5769,
+    3608
+   ],
+   "setup": "carrier"
+  },
+  {
+   "counter": 46,
+   "id": "P46",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 54,
+   "id": "P54",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 46,
+   "id": "P46_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 54,
+   "id": "P54_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 112,
+   "id": "P112",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 112,
+   "id": "P112_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 112,
+   "id": "P112_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 112,
+   "id": "P112_4",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 264,
+   "id": "P264",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.16",
+   "pileXY": [
+    5199,
+    2183
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 111,
+   "id": "P111",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 117,
+   "id": "P117",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 111,
+   "id": "P111_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 110,
+   "id": "P110",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 115,
+   "id": "P115",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 118,
+   "id": "P118",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 261,
+   "id": "P261",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.16",
+   "pileXY": [
+    5199,
+    2183
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 182,
+   "id": "P182",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.16",
+   "pileXY": [
+    5199,
+    2183
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 259,
+   "id": "P259",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.16",
+   "pileXY": [
+    5199,
+    2183
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 261,
+   "id": "P261_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.16",
+   "pileXY": [
+    5199,
+    2183
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 118,
+   "id": "P118_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 118,
+   "id": "P118_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "57.05",
+   "pileXY": [
+    5484,
+    3445
+   ],
+   "setup": "allied:any"
+  },
+  {
+   "counter": 184,
+   "id": "P184",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.18",
+   "pileXY": [
+    5199,
+    1964
+   ],
+   "setup": "axis:offmap"
+  },
+  {
+   "counter": 185,
+   "id": "P185",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "pile": "54.18",
+   "pileXY": [
+    5199,
+    1964
+   ],
+   "setup": "axis:offmap"
+  },
+  {
+   "counter": 185,
+   "id": "P185_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.18",
+   "pileXY": [
+    5199,
+    1964
+   ],
+   "setup": "axis:offmap"
+  },
+  {
+   "counter": 185,
+   "id": "P185_3",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.18",
+   "pileXY": [
+    5199,
+    1964
+   ],
+   "setup": "axis:offmap"
+  },
+  {
+   "counter": 180,
+   "id": "P180",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.16",
+   "pileXY": [
+    5199,
+    2183
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 180,
+   "id": "P180_2",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.16",
+   "pileXY": [
+    5199,
+    2183
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 180,
+   "id": "P180_3",
+   "reduced": true,
+   "inactive": false,
+   "base": null,
+   "pile": "54.16",
+   "pileXY": [
+    5199,
+    2183
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 181,
+   "id": "P181",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.16",
+   "pileXY": [
+    5199,
+    2183
+   ],
+   "setup": "axis:sicily"
+  },
+  {
+   "counter": 186,
+   "id": "P186",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.18",
+   "pileXY": [
+    5199,
+    1964
+   ],
+   "setup": "axis:offmap"
+  },
+  {
+   "counter": 187,
+   "id": "P187",
+   "reduced": false,
+   "inactive": false,
+   "base": null,
+   "pile": "54.18",
+   "pileXY": [
+    5199,
+    1964
+   ],
+   "setup": "axis:offmap"
+  }
+ ],
+ "ships": [
+  {
+   "counter": 124,
+   "id": "P124",
+   "loc": {
+    "hex": "60.03"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 124,
+   "id": "P124_2",
+   "loc": {
+    "hex": "60.03"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 122,
+   "id": "P122",
+   "loc": {
+    "hex": "60.03"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 124,
+   "id": "P124_3",
+   "loc": {
+    "hex": "60.03"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 124,
+   "id": "P124_4",
+   "loc": {
+    "hex": "60.03"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 121,
+   "id": "P121",
+   "loc": {
+    "hex": "60.03"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 127,
+   "id": "P127",
+   "loc": {
+    "hex": "55.06"
+   },
+   "damaged": false
+  },
+  {
+   "counter": 128,
+   "id": "P128",
+   "loc": {
+    "hex": "57.11"
+   },
+   "damaged": false,
+   "capacity": 2
+  }
+ ],
+ "dumps": [
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "52.18"
+   },
+   "tokens": 8
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "52.20"
+   },
+   "tokens": 8
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "55.12"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "55.12"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "55.06"
+   },
+   "tokens": 8
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "55.06"
+   },
+   "tokens": 20
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "52.14"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "axis",
+   "loc": {
+    "hex": "56.13"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "57.11"
+   },
+   "tokens": 4
+  },
+  {
+   "side": "allied",
+   "loc": {
+    "hex": "57.11"
+   },
+   "tokens": 4
+  }
+ ],
+ "airbases": [
+  {
+   "hex": "52.19",
+   "side": "axis",
+   "level": 1
+  },
+  {
+   "hex": "49.18",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "49.16",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "51.17",
+   "side": "axis",
+   "level": 2
+  },
+  {
+   "hex": "49.06",
+   "side": "allied",
+   "level": 1
+  },
+  {
+   "hex": "55.04",
+   "side": "allied",
+   "level": 1
+  },
+  {
+   "hex": "57.09",
+   "side": "allied",
+   "level": 2
+  },
+  {
+   "hex": "55.14",
+   "side": "axis",
+   "level": 2
+  }
+ ],
+ "ports": {},
+ "victoryHexes": [
+  "56.13",
+  "52.18",
+  "55.14"
+ ],
+ "trainbusting": [],
+ "pools": {
+  "reserveMarkers": {
+   "allied": 4,
+   "axis": 4
+  },
+  "breakdowns": []
+ },
+ "markers": {
+  "Axis Sea Cap": [
+   {
+    "zone": "Avail Shipping 0 SP",
+    "value": 0,
+    "unit": "SP"
+   }
+  ],
+  "Allied GS Avail": [
+   {
+    "zone": "Avail Air Barrages 2",
+    "value": 2,
+    "unit": null
+   }
+  ],
+  "turnFlipped": false,
+  "Axis GS Avail": [
+   {
+    "zone": "Avail Air Barrages 2",
+    "value": 2,
+    "unit": null
+   }
+  ],
+  "Allied Sea Cap": [
+   {
+    "zone": "Avail Shipping 0 SP",
+    "value": 0,
+    "unit": "SP"
+   }
+  ]
+ },
+ "unknown": [],
+ "notes": [],
+ "setupGroups": {
+  "carrier": {
+   "side": "allied",
+   "where": "carrier",
+   "label": "항모 탑재 (3.4b)"
+  },
+  "allied:any": {
+   "side": "allied",
+   "where": "any",
+   "label": "At any Allied Air Base (시나리오 3)"
+  },
+  "axis:sicily": {
+   "side": "axis",
+   "where": "sicily",
+   "label": "Based on Sicily (시나리오 3)"
+  },
+  "axis:offmap": {
+   "side": "axis",
+   "where": "offmap",
+   "label": "Based Off-Map (시나리오 3)"
+  }
+ }
+}

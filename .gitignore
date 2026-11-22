@@ -1,0 +1,28 @@
+# 의존성·빌드 산출물
+node_modules/
+dist/
+build/
+.cache/
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS·에디터
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# 비밀 값
+.env
+.env.*
+
+# MMP 저작물(규칙서·차트·번역본 PDF 등)은 저장소에 넣지 않는다.
+# 지도 이미지(assets/maps), 카운터 이미지(assets/counters), docs/extraction 오버레이는 private 저장소라 지금은 추적 중.
+# 공개로 바꾸기 전에 assets/private/로 옮기고 git 기록에서도 지울 것.
+*.pdf
+assets/private/

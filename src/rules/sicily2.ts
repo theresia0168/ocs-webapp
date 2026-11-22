@@ -1,0 +1,270 @@
+// Sicily II 게임별 규칙 수치.
+// 출처가 확인된 것: ALT 표, 보충표·재건표 (VASSAL 모듈 이미지 'Sicily II ALT.png', 'Sicily II Repl and Rebuilds.png'),
+//                   항구 피해 트랙·AEP 거리 (지도, data/sicily2/hexes.json).
+// Sicily II 규칙서 v1.02 (MMP/OCS/시실리 II): 보급원 2.1a·3.1a, 항구 1.2c, 이탈리아 끝 1.2d, 박스 1.4, 철도 1.2a, 해상 2.2a·3.2a, 힙 샷 2.3a·3.3a.
+// ⚠ 가정값: 19.0e 보급원 항구의 최소 용량(1 SP), 비행장 허용 여부.
+// ⚠ MMP 저작물 수치 — 공개 저장소에서는 분리할 것.
+
+import type { HexId } from '../engine/hexgrid';
+import { hexDistance } from '../engine/hexgrid';
+import type { MapData } from '../engine/mapdata';
+import { logp, type GameRules, type GameState, type NoticeStep } from '../engine/game';
+import { enemyZoc } from '../engine/movement';
+import { d6 } from '../engine/rng';
+import * as V from './sicily2-victory';
+import { PORT_DAMAGE_PCT } from './ocs43-charts';
+import type { Side, Unit } from '../engine/units';
+
+/** '4' → 16T, '2+2T' → 10T, '3T' → 3T */
+function capToT(c: string): number {
+  let t = 0;
+  for (const part of c.split('+')) {
+    const p = part.trim();
+    if (p.endsWith('T')) t += Number(p.slice(0, -1)) || 0;
+    else t += (Number(p) || 0) * 4;
+  }
+  return t;
+}
+
+function portCapacityT(map: MapData, hex: HexId, hits: number): number {
+  const f = map.hex(hex)?.features;
+  const port = f?.port ?? f?.ports?.[0];
+  if (!port) return 0;
+  const h = Math.max(0, Math.min(4, hits));
+  if (port.damageTrack && port.damageTrack[h] !== undefined) return capToT(port.damageTrack[h]!);
+  return Math.round(capToT(port.capacity) * PORT_DAMAGE_PCT[h]!);
+}
+
+/** 1.2c 사용 가능한 항구: 추축은 팔레르모에서 시계 방향으로 카타니아까지, 연합은 카타니아에서 시계 방향으로 팔레르모까지 (양쪽 끝 포함).
+ *  이탈리아 끝(The Toe)의 항구는 본토 쪽이라 추축만 쓴다 (1.2d). */
+export const USABLE_PORTS: Record<Side, HexId[]> = {
+  axis: ['20.24', '26.22', '56.31', '57.33', '53.21', '52.18', '58.31', '58.32', '58.33'],
+  allied: ['52.18', '56.13', '57.11', '56.07', '52.03', '43.05', '40.07', '34.07', '26.09', '17.12', '5.15', '6.19', '13.21', '20.24'],
+};
+
+/** 이탈리아 끝(The Toe): 지도 북동쪽 이탈리아 본토 조각 (1.2d) — 58열 이상의 육지 */
+export function isToe(map: MapData, hex: HexId): boolean {
+  const h = map.hex(hex);
+  return !!h && h.col >= 58 && map.isLand(hex);
+}
+
+/**
+ * 보급원 (12.6, 19.0e).
+ * 2.1a 추축: 작동하는 메시나 해협 페리 헥스 + 1.2c 조건을 만족하는 항구. 3.1a 연합: 1.2c 조건을 만족하는 항구.
+ * 시나리오가 보급원을 정하면(6.0) 그것을 쓰고, '항구는 보급원 아님'이면 항구를 뺀다.
+ * 19.0e 항구 용량 1 SP 이상만 보급원으로 본다 (가정: 1T 항구는 보급원이 아님).
+ */
+function supplySources(s: GameState, map: MapData, side: Side): HexId[] {
+  const sc = s.scenario;
+  const out: HexId[] = [...(sc?.supplySources?.[side] ?? [])];
+  if (sc?.portsAreSources?.[side] === false) return out;
+  const zoc = enemyZoc(s, map, side);
+  for (const id of USABLE_PORTS[side]) {
+    if (isToe(map, id)) continue; // 이탈리아 끝의 보급은 섬에서 못 씀 (1.2d) — 이탈리아 끝 유닛은 alwaysSupplied
+    const owner = s.ports[id]?.owner ?? null;
+    if (owner !== side) continue;
+    if (portCapacityT(map, id, s.ports[id]?.hits ?? 0) < 4) continue;
+    if (zoc.has(id)) continue;
+    if (!out.includes(id)) out.push(id);
+  }
+  if (side === 'axis') {
+    // 2.2b 페리: 시칠리아 쪽 페리 항구가 적 ZOC 밖이면 작동 (ZOC 무효화 불가)
+    for (const [id, h] of map.hexes) {
+      if (!h.features.ferryPort || isToe(map, id) || !map.isLand(id)) continue;
+      if (zoc.has(id) || s.control[id] === 'allied') continue;
+      if (!out.includes(id)) out.push(id);
+    }
+  }
+  return out;
+}
+
+/** 1.2d 이탈리아 끝(The Toe)의 추축 유닛은 오프맵 박스의 개념상 보급을 받는다 */
+function alwaysSupplied(_s: GameState, map: MapData, u: Unit): boolean {
+  return u.side === 'axis' && !!u.hex && isToe(map, u.hex);
+}
+
+/** 1.4 오프맵 박스의 무제한 보급 저장소. 1.4c 소유: 추축 Sardinia·Central·South·The Toe, 연합 Tunisia·Pantelleria·Malta.
+ *  Floating Forces 박스(3.2b)는 무제한이 아님 — 시나리오가 놓은 SP만 있다. */
+export const BOX_OWNER: Record<string, Side> = {
+  'box:Central Italy': 'axis', 'box:The Toe': 'axis', 'off:Sardinia': 'axis', 'off:Central': 'axis', 'off:South': 'axis',
+  'box:Tunisia': 'allied', 'off:Tunisia': 'allied', 'off:Pantelleria': 'allied', 'off:Malta': 'allied',
+};
+function unlimitedSupplyBox(_s: GameState, place: string, side: Side): boolean {
+  return BOX_OWNER[place] === side;
+}
+
+const ALT: Record<string, [number, number]> = {
+  open: [2, 4],      // 2 이하 실패, 3–4 혼합, 5+ 성공
+  village: [2, 4],
+  lowhills: [3, 5],
+  hills: [3, 6],
+  rough: [3, 7],
+  city: [2, 8],
+  port: [1, 3],
+};
+
+function altModifiers(s: GameState, map: MapData, hex: HexId, side: Side, cargo: Unit[]): Array<[string, number]> {
+  const out: Array<[string, number]> = [];
+  const cd = s.units.filter((u) => u.side !== side && u.coastal && u.orientation === 'combat' && u.hex && !u.dead && hexDistance(u.hex, hex) <= 2); // 2.6a 이동 모드면에는 파도 표시 없음
+  for (const u of cd) out.push([`해안포 ${u.name}`, -1]);
+  if (enemyZoc(s, map, side).has(hex)) out.push(['적 ZOC', -1]);
+  const shipBp = s.ships.filter((x) => x.side === side && !x.dead && x.hex && hexDistance(x.hex, hex) <= x.range).reduce((a, x) => a + (x.damaged ? x.barrageDamaged : x.barrage), 0);
+  if (shipBp >= 25) out.push(['함포 25 이상', 1]);
+  if (cargo.length && cargo.every((u) => /commando|marine|코만도|해병/i.test(u.type + u.name))) out.push(['코만도·해병만', 1]);
+  // '7월 10일' +1: 시나리오 1턴 = 7월 10일로 가정
+  if (s.pos.turn === 1) out.push(['7월 10일', 1]);
+  return out;
+}
+
+/** 1.4b: 오프맵 기지는 쌓기·활성 한도 없음, 정비만 지도에 적힌 수까지 */
+const OFFMAP_REFIT: Record<string, number> = { Tunisia: 24, Pantelleria: 4, Malta: 8, Sardinia: 4, Central: 12, South: 8 };
+/** 1.9b Slow Refit (선택 규칙): 연합군 지도 위 기지는 레벨당 1기 */
+export const SICILY2_OPTIONS = { slowRefit: true };
+
+const AEP_BASES: Record<Side, string[]> = { allied: ['Tunisia', 'Pantelleria', 'Malta'], axis: ['Sardinia', 'Central', 'South'] };
+
+function offMapBaseRange(map: MapData, base: string, target: HexId): number {
+  let best = Infinity;
+  for (const [id, h] of map.hexes) {
+    const aep = h.features.aep as Record<string, number> | undefined;
+    if (!aep || aep[base] === undefined) continue;
+    best = Math.min(best, aep[base]! + hexDistance(id, target));
+  }
+  return best;
+}
+
+/** 도착표(규칙서 15쪽)의 '이 게임 턴이 끝나면' 이벤트. 턴 번호: 2 = 7월 14일, 7 = 7월 31일 */
+function turnEndEvents(s: GameState, ended: number): string[] {
+  const out: string[] = [];
+  const withdraw = (side: Side, names: Array<[RegExp, number]>) => {
+    for (const [re, n] of names) {
+      let left = n;
+      for (const a of [...s.aircraft]) {
+        if (left <= 0) break;
+        if (a.side !== side || !re.test(a.name)) continue;
+        s.aircraft = s.aircraft.filter((x) => x !== a);
+        left--;
+        out.push(`${a.name} 영구 제거`);
+      }
+    }
+  };
+  if (ended === 2) {
+    // 7월 14일 턴 끝
+    withdraw('axis', [[/Ju\.?52\+Gldr/, 9], [/Me\.?323/, 9]]);
+    withdraw('allied', [[/Halfx\+Gldr|Halifax \+ Gldr/, 1], [/B-17/, 2], [/B-24/, 1], [/C-47\+Gldr/, 2]]);
+    // 상륙정 12포인트, DUKW 4포인트까지 줄임 (LST는 그대로). 박스에 있는 것부터
+    const lc = s.ships.filter((x) => x.kind === 'landingCraft' && !/LST/.test(x.name) && !x.dead).sort((a, b) => Number(!a.hex?.startsWith('box:')) - Number(!b.hex?.startsWith('box:')));
+    let lcPts = lc.reduce((a, x) => a + (x.capacity ?? 1), 0);
+    for (const x of lc) { if (lcPts <= 12) break; const cut = Math.min(x.capacity ?? 1, lcPts - 12); x.capacity = (x.capacity ?? 1) - cut; lcPts -= cut; if (!x.capacity) { x.dead = true; x.hex = null; } out.push(`상륙정 ${cut}포인트 줄임`); }
+    const dukw = s.units.filter((u) => /DUKW/.test(u.name) && !u.dead).sort((a, b) => Number(!a.hex?.startsWith('box:')) - Number(!b.hex?.startsWith('box:')));
+    let dPts = dukw.reduce((a, u) => a + (u.points ?? 1), 0);
+    for (const u of dukw) { if (dPts <= 4) break; const cut = Math.min(u.points ?? 1, dPts - 4); u.points = (u.points ?? 1) - cut; dPts -= cut; if (!u.points) { u.dead = true; u.hex = null; u.noRebuild = true; } out.push(`DUKW ${cut}포인트 줄임`); }
+    out.push('양측 노새 2포인트는 다음 턴 증원 때 사령부와 함께 놓임');
+    if (s.reserveMarkers) { for (const sd of ['axis', 'allied'] as const) s.reserveMarkers[sd] = (s.reserveMarkers[sd] ?? 0) + 8; out.push('양측 새 예비 마커 8개 (도착표 7월 14일)'); }
+    out.push('연합: 이제 전투 유닛 공수 불가 (3.3c), 남는 BG 1:1 교환(3.3d)은 수동');
+  }
+  if (ended === 7) {
+    // 7월 31일 턴 끝
+    for (const re of [/Bf\.?109G/, /Bf\.?110/]) {
+      const a = s.aircraft.find((x) => x.side === 'axis' && re.test(x.name) && !x.dead && x.arrivesTurn === undefined);
+      if (a) { a.stepsLost = (a.stepsLost + 1) as 0 | 1 | 2; if (a.stepsLost >= 2) { a.dead = true; a.base = null; } out.push(`${a.name} 스텝 손실 (전출)`); }
+    }
+    (s.bonusRepls ??= {}).allied = { pax: 0, eq: 0, air: 2, choice: 2 };
+    out.push('연합 미국·영연방 진영이 각각 Air 1 + Pax 또는 Eq 1 — 다음 연합 증원 페이즈에 지급');
+    out.push('연합 철도 수송량 이제 2 SP (1.2a)');
+  }
+  if (ended === 4 || ended === 9) out.push('상황 점수(5.1d) 확인 시점 — 승리 판정 참고');
+  return out;
+}
+
+/** 7월 17일 Do.217K 도착 상태: 1–3 데드 파일, 4–5 손상, 6 온전 */
+function onAircraftArrival(s: GameState, a: import('../engine/units').Aircraft): string | null {
+  if (!/Do\.?217/.test(a.name)) return null;
+  const r = d6(s.rng);
+  if (r <= 3) { a.dead = true; a.base = null; return `도착 굴림 ${r} → 데드 파일`; }
+  if (r <= 5) { a.stepsLost = 1; return `도착 굴림 ${r} → 손상 상태로 도착`; }
+  return `도착 굴림 ${r} → 온전`;
+}
+
+/** 4.1 29 PG 사단 (선택 규칙): 7월 14일 추축 증원 페이즈부터 굴림, 5–6이면 본토 도착, 28일엔 자동 */
+function beforeArrivals(s: GameState, side: Side): { title: string; lines: string[]; steps?: NoticeStep[] } | null {
+  if (side !== 'axis' || !s.pg29 || s.pg29.released || s.pos.turn < 2) return null;
+  const auto = s.pos.turn >= 6;
+  const r = auto ? 0 : d6(s.rng);
+  const go = auto || r >= 5;
+  if (go) {
+    s.pg29.released = true;
+    for (const u of s.units) if (u.formation === '29.PG' && u.arrivesTurn === 99) u.arrivesTurn = s.pos.turn;
+  }
+  logp(s, `29 PG 사단 방출 (4.1): ${auto ? '7월 28일 자동 방출' : `주사위 ${r} → ${go ? '방출, 이번 턴 본토 도착' : '히틀러 미결정, 다음 턴 다시'}`}`);
+  return { title: '29 PG 사단 방출 굴림 (4.1)', lines: [auto ? '7월 28일 — 자동 방출' : `주사위 ${r}: 1–4 미결정, 5–6 방출`], steps: auto ? undefined : [{ place: '히틀러의 29 PG 사단 방출 결정', dice: [r], mod: '1–4 미결정, 5–6 방출 (28일 자동)', result: go ? '방출 — 이번 턴 본토 도착' : '미결정', severity: go ? 0 : 1 }] };
+}
+
+export const SICILY2_RULES: GameRules = {
+  id: 'sicily2',
+  name: 'Sicily II',
+  supplySources,
+  alwaysSupplied,
+  unlimitedSupplyBox,
+  portUsable: (hex, side) => USABLE_PORTS[side].includes(hex),
+  airBaseBox: { 'off:Tunisia': 'box:Tunisia', 'off:Central': 'box:Central Italy' },
+  loyaltyTest: true, // 2.6b
+  // 1.2a 추축 철도 수송량 0, 연합 0 → 8월부터 2 (도착표 31 July 턴 끝). 8월 첫 턴 = 3 Aug = 8턴
+  railCap: (s, side) => (side === 'axis' ? 0 : s.pos.turn >= 8 ? 2 : 0),
+  seaCap: (_s, side) => (side === 'allied' ? 8 : 4), // 3.2a 연합 8 SP, 2.2a 추축 4 SP
+  hipShootNationalities: ['German'], // 2.3a 독일만, 3.3a 연합 불가
+  alt: ALT,
+  altModifiers,
+  replGroups: { allied: ['American', 'Commonwealth'], axis: ['German', 'Italian'] },
+  rollRepl(side, _group, roll) {
+    if (side === 'allied') {
+      if (roll <= 6) return { air: 0, paxOrEq: 0, pax: 0 };
+      if (roll === 7) return { air: 1, paxOrEq: 0, pax: 0 };
+      return { air: 1, paxOrEq: 1, pax: 0 };
+    }
+    if (roll <= 8) return { air: 0, paxOrEq: 0, pax: 0 };
+    if (roll === 9) return { air: 0, paxOrEq: 0, pax: 1 };
+    return { air: 1, paxOrEq: 1, pax: 0 };
+  },
+  rebuildCost(u) {
+    if (u.combatClass === 'armor' || u.combatClass === 'mech' || u.kind === 'artillery' || /^(at|flak|aa)$/i.test(u.type)) return { eq: 1, pax: 0 };
+    return { eq: 0, pax: 1 }; // 스텝당
+  },
+  replsExpireEndOfPhase: true,
+  offMapBaseRange,
+  offMapBases: AEP_BASES,
+  offMapRefitLimit: OFFMAP_REFIT,
+  gsLimit: true, // 1.9a (선택 규칙): 날씨 페이즈에 양측 주사위 1개 = 이번 턴 GS 횟수
+  rollGs: (_side, roll) => roll,
+  noStratMode: ['axis'], // 2.5
+  turnEndEvents,
+  beforeArrivals,
+  victory: {
+    evaluate: (s, ctx) => V.evaluateVictory(s, ctx as never),
+    atTurnEnd: (s, ctx, ended) => [...V.scenarioMarksAtTurnEnd(s, ended), ...V.situationalAtTurnEnd(s, ctx as never, ended)],
+    earlyEnd: (s, ctx) => V.earlyEnd(s, ctx as never),
+  },
+  onAircraftArrival,
+  shipReturns: (sh) => (/LST/.test(sh.name) ? { box: 'box:Floating Forces' } : null), // 3.2c C
+  airDrop: {
+    noPlanning: ['allied'], // 3.3b
+    spOnly: (s, side) => side === 'axis' || s.pos.turn > 2, // 2.3b, 3.3c (7월 14일 턴 뒤)
+    scatter: ['allied'], // 3.3e
+    drm: { allied: -1 }, // 3.3e에 적힌 '표의 연합 −1' (항공 수송 성공표는 지도에 있음)
+    // 3.3d: 첫 두 턴(7월 10·14일)에 각 공수 사단에서 BG 5개(선택 규칙 4.3이면 6개) 강하
+    useItOrLoseIt: { formations: ['82.Abn', '1.Abn'], need: (s) => (s.units.some((u) => u.name === 'CW 1.Abn 4 Para' && !u.dead) ? 6 : 5), byTurn: 2 },
+  },
+  // 1.6b 정규 트럭만 노획 (노새·마차·편제 트럭은 노획분이 파괴), 1.6c 1포인트 단위, 2T 트럭(0.5포인트)이 있으면 0.5 단위
+  transportCapture: {
+    capturable: (u) => !u.organic && u.faces.move.mobility === 'truck' && u.faces.move.ma > 10, // 마차(MA 10 이하)·노새 제외
+    roundUnit: (g) => (g.some((u) => (u.points ?? 1) === 0.5) ? 0.5 : 1),
+  },
+  forbiddenHex: (side, hex) => side === 'allied' && /^(5[89]|6\d)\./.test(hex), // 1.2d 연합 지상 유닛은 이탈리아 끝(58열 이상)에 못 들어감
+  ferry: { side: 'axis', capT: 4 }, // 2.2b 노선마다 1 SP
+  facilityOnlyAircraft: /B-17|B-24|Wellington/, // 1.9c
+  // 1.8: 추축 = 독일(루프트바페 포함)·이탈리아, 연합 = 영연방(영국·캐나다·RN)·미국(미군·미 함선·프랑스)
+  factionOf: (n) => (n === 'Canadian' || n === 'British' ? 'Commonwealth' : n === 'French' ? 'American' : n ?? ''),
+  refitPerLevel: (side) => (side === 'allied' && SICILY2_OPTIONS.slowRefit ? 1 : 2),
+  airStripsAllowed: false, // 가정값
+  portCapacityT,
+};

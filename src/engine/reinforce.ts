@@ -1,0 +1,222 @@
+// 턴 준비 (2.3: 날씨, 첫 플레이어), 증원 (13.6), 보충·재건 (13.5), 분견대 (20.0).
+
+import type { HexId } from './hexgrid';
+import { hexDistance } from './hexgrid';
+import { combatUnitsAt, logp, notify, RuleError, unitById, type GameState, type NoticeStep } from './game';
+import { enemyZoc } from './movement';
+import { d6, roll2d6 } from './rng';
+import { currentStep, phasingSide } from './sequence';
+import type { Ctx } from './supply';
+import { isCombatUnit, makeUnit, onMap, type Side, type Unit, type UnitDef } from './units';
+
+/** 1.9a: 날씨 페이즈에 양측이 이번 턴 지상 지원(GS) 폭격 횟수를 정함. 남은 횟수는 이월되지 않음 */
+export function rollGroundSupport(s: GameState, ctx: Ctx): void {
+  s.gsAvail = {};
+  if (!ctx.rules.gsLimit) return;
+  if (!ctx.rules.rollGs) { logp(s, '지상 지원 폭격 횟수: 표 값 미입력 — 지도의 Available Air Barrages 트랙에서 직접 정하세요 (1.9a)'); return; }
+  const sc = s.scenario;
+  const steps: NoticeStep[] = [];
+  for (const side of ['allied', 'axis'] as const) {
+    const ko = side === 'allied' ? '연합' : '추축';
+    const fixed = sc?.gs?.[side];
+    if (typeof fixed === 'number' && (sc!.gsEveryTurn || s.pos.turn === sc!.startTurn)) {
+      s.gsAvail[side] = fixed;
+      logp(s, `${ko} 지상 지원 폭격 ${fixed}회 (시나리오 지정, 1.9a)`);
+      steps.push({ place: `${ko} 지상 지원(GS)`, dice: [], result: `${fixed}회`, detail: '시나리오가 정한 값', severity: 0 });
+      continue;
+    }
+    const r = d6(s.rng);
+    s.gsAvail[side] = ctx.rules.rollGs(side, r);
+    logp(s, `${ko} 지상 지원 폭격 굴림 ${r} → ${s.gsAvail[side]}회 (1.9a)`);
+    steps.push({ place: `${ko} 지상 지원(GS)`, dice: [r], result: `${s.gsAvail[side]}회`, detail: '적 전투 유닛 대상 항공 폭격 횟수, 남은 것은 이월 안 됨', severity: s.gsAvail[side]! <= 2 ? 2 : 0 });
+  }
+  notify(s, '지상 지원(GS) 횟수 (1.9a)', [`연합 ${s.gsAvail.allied}회 · 추축 ${s.gsAvail.axis}회`], 'roll', steps);
+}
+
+export function rollWeather(s: GameState, ctx: Ctx): void {
+  if (!ctx.rules.rollWeather) { s.weather = '맑음'; logp(s, '날씨: 이 게임에는 날씨 표 없음 (17.0)'); return; }
+  const r = roll2d6(s.rng).total;
+  s.weather = ctx.rules.rollWeather(s, r);
+  logp(s, `날씨 굴림 ${r} → ${s.weather}`);
+}
+
+/** 첫 플레이어 결정 (2.3): 각자 2d6, 높은 쪽이 선택. 동점 재굴림 */
+export function rollFirstPlayer(s: GameState): Side {
+  let a = 0, b = 0;
+  do { a = roll2d6(s.rng).total; b = roll2d6(s.rng).total; } while (a === b);
+  s.firstPlayerRolls = { axis: a, allied: b };
+  const winner: Side = a > b ? 'axis' : 'allied';
+  s.pos.firstPlayer = winner;
+  logp(s, `첫 플레이어 결정: 추축 ${a}, 연합 ${b} → ${winner === 'axis' ? '추축' : '연합'}이 선택 (기본: 먼저 진행)`);
+  notify(s, `${s.pos.turn}턴 첫 플레이어 결정 (2.3)`, [`추축 ${a} : 연합 ${b} → ${winner === 'axis' ? '추축' : '연합'}이 이김`, '이긴 쪽이 먼저 할지 나중에 할지 고름 (왼쪽 패널 버튼, 기본은 먼저)'], 'roll');
+  return winner;
+}
+
+export function chooseFirstPlayer(s: GameState, side: Side): void {
+  if (currentStep(s.pos).id !== 'firstPlayer') throw new RuleError('첫 플레이어 결정 단계가 아님');
+  s.pos.firstPlayer = side;
+  logp(s, `${side === 'axis' ? '추축' : '연합'}이 먼저 진행`);
+}
+
+// ---------------- 증원 (13.6) ----------------
+
+export interface SupplyArrival { turn: number; side: Side; hex: HexId; tokens: number }
+
+export function placeArrivals(s: GameState, ctx: Ctx, side: Side, schedule: SupplyArrival[]): void {
+  const turn = s.pos.turn;
+  const logStart = s.log.length;
+  for (const u of s.units) {
+    if (u.side !== side || u.arrivesTurn === undefined || u.arrivesTurn > turn) continue;
+    u.arrivesTurn = undefined; u.dead = false;
+    if (u.arriveWithHq) {
+      const hq = s.units.find((x) => x.side === side && x.kind === 'hq' && onMap(x));
+      if (hq) { u.hex = hq.hex; logp(s, `${u.name}: 사령부(${hq.name})와 함께 배치`); }
+    }
+    if (!u.hex) { logp(s, `${u.name}: 진입 헥스 미지정 — 배치 필요`); continue; }
+    // 13.6b: 지도 가장자리 진입 헥스가 적 유닛으로 막혔으면 가장 가까운 빈 헥스
+    if (combatUnitsAt(s, u.hex).some((x) => x.side !== side)) {
+      const alt = [...ctx.map.hexes.keys()].filter((h) => ctx.map.isLand(h) && !combatUnitsAt(s, h).some((x) => x.side !== side))
+        .sort((a, b) => hexDistance(a, u.hex!) - hexDistance(b, u.hex!))[0];
+      if (alt) u.hex = alt;
+    }
+    u.phaseStartHex = u.hex;
+    logp(s, `증원: ${u.name} → ${u.hex}`);
+  }
+  for (const a of s.aircraft) {
+    if (a.side !== side || a.arrivesTurn === undefined || a.arrivesTurn > turn) continue;
+    a.arrivesTurn = undefined; a.active = true; // 13.6: 활성으로 도착
+    const extra = ctx.rules.onAircraftArrival?.(s, a);
+    logp(s, `항공 증원: ${a.name} → ${a.base}${extra ? ` — ${extra}` : ''}`);
+  }
+  for (const sh of s.ships) {
+    if (sh.side !== side || sh.arrivesTurn === undefined || sh.arrivesTurn > turn) continue;
+    sh.arrivesTurn = undefined;
+    logp(s, `함선 도착: ${sh.name} → ${sh.hex}`);
+  }
+  for (const a of schedule) {
+    if (a.side !== side || a.turn !== turn) continue;
+    s.dumps.push({ id: `D${s.nextId++}`, side, hex: a.hex, tokens: a.tokens });
+    logp(s, `보급 도착: ${a.tokens}T → ${a.hex}`);
+  }
+  const arrived = s.log.slice(logStart).filter((l) => /^(증원|항공 증원|함선 도착|보급 도착)/.test(l) || l.includes('배치 필요'));
+  if (arrived.length) notify(s, `${side === 'allied' ? '연합' : '추축'} 증원 도착 (${arrived.length})`, arrived.map((l) => l.replace('box:', '').replace(/box:/g, '')));
+}
+
+// ---------------- 보충·재건 (13.5) ----------------
+
+export function rollRepls(s: GameState, ctx: Ctx, side: Side): void {
+  const pool = s.repls[side];
+  const lines: string[] = [];
+  const bonus = s.bonusRepls?.[side];
+  if (bonus) {
+    pool.pax += bonus.pax; pool.eq += bonus.eq; pool.air += bonus.air; pool.choice += bonus.choice;
+    lines.push(`도착표 보너스: Air ${bonus.air}, Pax/Eq 선택 ${bonus.choice}`);
+    delete s.bonusRepls![side];
+  }
+  for (const g of ctx.rules.replGroups[side]) {
+    const r = roll2d6(s.rng).total;
+    const res = ctx.rules.rollRepl(side, g, r);
+    pool.air += res.air; pool.choice += res.paxOrEq; pool.pax += res.pax;
+    const txt = `${g} 2d6 = ${r} → ${[res.air && `Air ${res.air}`, res.paxOrEq && `Pax/Eq 선택 ${res.paxOrEq}`, res.pax && `Pax ${res.pax}`].filter(Boolean).join(', ') || '없음'}`;
+    logp(s, `보충 굴림 (${g}) ${r} → ${txt.split('→ ')[1]}`);
+    lines.push(txt);
+  }
+  notify(s, `${side === 'allied' ? '연합' : '추축'} 보충 굴림 (13.5)`, [...lines, '받은 보충은 이번 페이즈에만 쓸 수 있음 (저장 불가)'], 'roll');
+}
+
+function spend(pool: GameState['repls'][Side], kind: 'pax' | 'eq', n: number): boolean {
+  const direct = Math.min(pool[kind], n);
+  const rest = n - direct;
+  if (rest > pool.choice) return false;
+  pool[kind] -= direct; pool.choice -= rest;
+  return true;
+}
+
+/** 재건: 죽은 유닛을 hex에 다시 놓거나, 그 헥스의 감소 유닛 스텝 복구 (13.5a) */
+export function rebuildUnit(s: GameState, ctx: Ctx, unitId: string, hex: HexId, steps = 1): void {
+  if (currentStep(s.pos).id !== 'reinforcement') throw new RuleError('증원 페이즈에만 (13.5a)');
+  const side = phasingSide(s.pos)!;
+  const u = unitById(s, unitId);
+  if (u.side !== side) throw new RuleError('아군 유닛만');
+  if (u.noRebuild) throw new RuleError('재건 불가 유닛 (13.5c)');
+  if (enemyZoc(s, ctx.map, side).has(hex)) throw new RuleError('적 ZOC 안에서는 재건 불가 (4.5a K)');
+  const hq = s.units.find((h) => h.side === side && h.kind === 'hq' && onMap(h) && hexDistance(h.hex!, hex) <= 2
+    && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg'));
+  if (!hq) throw new RuleError('2헥스 안에 전투 모드 HQ 필요 (13.5a)');
+  const cost = ctx.rules.rebuildCost(u);
+  const pool = s.repls[side];
+  if (u.dead) {
+    const n = u.steps > 1 ? Math.min(steps, u.steps) : 1;
+    const need = cost.eq ? { kind: 'eq' as const, n: cost.eq * (u.steps > 1 ? n : 1) } : { kind: 'pax' as const, n: cost.pax * n };
+    if (!spend(pool, need.kind, need.n)) throw new RuleError(`보충 부족: ${need.kind} ${need.n} 필요`);
+    u.dead = false; u.hex = hex; u.stepsLost = u.steps - n; u.mode = null; u.internal = 'ok'; u.outOfSupply = false;
+    logp(s, `재건: ${u.name} → ${hex} (${n}스텝, ${need.kind} ${need.n})`);
+  } else {
+    if (u.hex !== hex || u.stepsLost <= 0) throw new RuleError('그 헥스의 감소한 유닛이어야 함 (13.5a 2)');
+    const n = Math.min(steps, u.stepsLost);
+    const need = cost.eq ? { kind: 'eq' as const, n: cost.eq * n } : { kind: 'pax' as const, n: cost.pax * n };
+    if (!spend(pool, need.kind, need.n)) throw new RuleError(`보충 부족: ${need.kind} ${need.n} 필요`);
+    u.stepsLost -= n;
+    logp(s, `재건: ${u.name} +${n}스텝`);
+  }
+}
+
+/** 항공 재건: Air 1 = 2스텝 (Sicily II Rebuild Table) */
+export function rebuildAircraft(s: GameState, aircraftId: string, base: string): void {
+  if (currentStep(s.pos).id !== 'reinforcement') throw new RuleError('증원 페이즈에만');
+  const side = phasingSide(s.pos)!;
+  const a = s.aircraft.find((x) => x.id === aircraftId);
+  if (!a || a.side !== side) throw new RuleError('아군기 아님');
+  if (s.repls[side].air < 1) throw new RuleError('Air 보충 없음');
+  if (!a.dead && a.stepsLost === 0) throw new RuleError('손상 없음');
+  s.repls[side].air -= 1;
+  if (a.dead) { a.dead = false; a.base = base; a.active = true; a.stepsLost = 0; } // 13.5f: 활성으로
+  else a.stepsLost = 0;
+  logp(s, `항공 재건: ${a.name}`);
+}
+
+// ---------------- 분견대 (20.0) ----------------
+
+export function createBreakdown(s: GameState, unitId: string, template: Omit<UnitDef, 'id' | 'side'>): Unit {
+  const u = unitById(s, unitId);
+  if (u.steps <= 1 || u.combatClass !== 'other') throw new RuleError('Other 등급 다단계 유닛만 (20.0)');
+  if (u.steps - u.stepsLost <= 1) throw new RuleError('마지막 스텝은 분견대로 못 만듦 (20.0)');
+  if (u.mpSpent > 0) throw new RuleError('움직이기 시작할 때만 (20.0a)');
+  if (template.ar > u.ar) throw new RuleError('AR이 같거나 낮은 분견대만 (20.0b)');
+  u.stepsLost += 1;
+  const b = makeUnit({ ...template, id: `B${s.nextId++}`, side: u.side, breakdown: true, steps: 1, re: 1 }, u.hex, u.orientation, u.mode);
+  b.internal = u.internal; b.outOfSupply = u.outOfSupply;
+  s.units.push(b);
+  logp(s, `${u.name}: 분견대 생성 (20.0)`);
+  return b;
+}
+
+/** 페이즈 끝: 감소한 다단계 유닛은 같이 있는 적격 분견대를 흡수 (20.0d) */
+export function absorbBreakdowns(s: GameState): void {
+  for (const u of s.units) {
+    if (!onMap(u) || u.steps <= 1 || u.stepsLost <= 0 || u.combatClass !== 'other') continue;
+    const b = s.units.find((x) => x.breakdown && onMap(x) && x.hex === u.hex && x.side === u.side && x.ar >= u.ar && x.mode === u.mode && x.internal === u.internal);
+    if (!b) continue;
+    u.stepsLost -= 1; b.dead = true; b.hex = null;
+    logp(s, `${u.name}: 분견대 흡수 (20.0d)`);
+  }
+}
+
+export function isCombat(u: Unit): boolean { return isCombatUnit(u); }
+
+/** Sicily II 3.3d '쓰지 않으면 잃는다': 7월 14일 턴이 끝났을 때 BG를 덜 강하한 공수 사단은 게임에서 빠진다 */
+export function checkUseItOrLoseIt(s: GameState, ctx: Ctx): void {
+  const rule = ctx.rules.airDrop?.useItOrLoseIt;
+  if (!rule || s.pos.turn !== rule.byTurn + 1 || !s.scenario || s.scenario.startTurn !== 1) return;
+  const need = rule.need(s);
+  const lines: string[] = [];
+  for (const f of rule.formations) {
+    const n = s.airborneDropped?.[f] ?? 0;
+    if (n >= need) { lines.push(`${f}: BG ${n}개 강하 — 조건 충족`); continue; }
+    const out = s.units.filter((u) => u.formation === f && !u.dead);
+    for (const u of out) { u.dead = true; u.hex = null; u.noRebuild = true; u.arrivesTurn = undefined; }
+    lines.push(`${f}: BG ${n}개만 강하 (필요 ${need}) → 사단 전체 ${out.length}개 유닛 철수`);
+  }
+  for (const l of lines) logp(s, `쓰지 않으면 잃는다 (3.3d) ${l}`);
+  notify(s, "'쓰지 않으면 잃는다' 확인 (3.3d)", [...lines, '남은 BG 1:1 교환(제거된 BG 재건)은 아직 수동'], lines.some((l) => l.includes('철수')) ? 'warn' : 'info');
+}

@@ -1,0 +1,3349 @@
+[
+ {
+  "n": 0,
+  "name": "Allied Reserve",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R13 C11.png",
+  "back": "Si2 S1 R13 C09.png",
+  "prototypes": [
+   "AReserve"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 1,
+  "name": "US 5-4-3 Brkdwn",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R08 C05.png",
+  "back": "Si2 S1 R08 C05B.png",
+  "prototypes": [
+   "ABreakdown"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 2,
+  "name": "US 5-3-3 Brkdwn",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R10 C09.png",
+  "back": "Si2 S1 R10 C09B.png",
+  "prototypes": [
+   "ABreakdown"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 3,
+  "name": "American Truck",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R13 C08B.png",
+  "back": "Si2 S1 R13 C08.png",
+  "prototypes": [
+   "ATransport"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 4,
+  "name": "American Mule",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R10 C04B.png",
+  "back": "Si2 S1 R10 C04.png",
+  "prototypes": [
+   "ATransport"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 5,
+  "name": "DUKW",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R11 C07B.png",
+  "back": "Si2 S2 R11 C07.png",
+  "prototypes": [
+   "ATransport",
+   "OrgTruck"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 6,
+  "name": "US 2.Arm",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R09 C01.png",
+  "back": "Si2 S1 R09 C01B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 7,
+  "name": "US 2.Arm 82 Arm Rec",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R09 C02.png",
+  "back": "Si2 S1 R09 C02B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 8,
+  "name": "US 2.Arm 1-66 Lt Tk",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R09 C04.png",
+  "back": "Si2 S1 R09 C04B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 9,
+  "name": "US 2.Arm 2-66 Tk",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R09 C05.png",
+  "back": "Si2 S1 R09 C05B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 10,
+  "name": "US 2.Arm 3-66 Tk",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R09 C06.png",
+  "back": "Si2 S1 R09 C06B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 11,
+  "name": "US 2.Arm 1-67 Tk",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R09 C07.png",
+  "back": "Si2 S1 R09 C07B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 12,
+  "name": "US 2.Arm 2-67 Tk",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R09 C08.png",
+  "back": "Si2 S1 R09 C08B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 13,
+  "name": "US 2.Arm 3-67 Tk",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R09 C09.png",
+  "back": "Si2 S1 R09 C09B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 14,
+  "name": "US 2.Arm 41 Arm Inf",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R10 C01.png",
+  "back": "Si2 S1 R10 C01B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 15,
+  "name": "US 2.Arm Arty",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R09 C03.png",
+  "back": "Si2 S1 R09 C03B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 16,
+  "name": "US 2.Arm Truck",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R09 C10.png",
+  "back": "Si2 S1 R09 C10B.png",
+  "prototypes": [
+   "ATransport"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 17,
+  "name": "US 82 Abn",
+  "side": "Allied",
+  "nation": "American",
+  "front": "82 Abn.png",
+  "back": null,
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 18,
+  "name": "US 82.Abn 325 Gldr",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R11 C01.png",
+  "back": "Si2 S1 R11 C01B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 19,
+  "name": "US 82.Abn 504 Para",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R11 C03.png",
+  "back": "Si2 S1 R11 C03B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 0
+ },
+ {
+  "n": 20,
+  "name": "US 82.Abn 505 Para",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R11 C05.png",
+  "back": "Si2 S1 R11 C05B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 21,
+  "name": "US 82.Abn Gldr Arty",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R11 C07.png",
+  "back": "Si2 S1 R11 C07B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 22,
+  "name": "US 82.Abn Para Arty",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R11 C08.png",
+  "back": "Si2 S1 R11 C08B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 23,
+  "name": "US 1 ID",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R07 C04.png",
+  "back": "Si2 S1 R07 C04B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Multistep4 Allied"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 24,
+  "name": "US 3 ID",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R07 C05.png",
+  "back": "Si2 S1 R07 C05B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Multistep4 Allied"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 25,
+  "name": "US 9 ID",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R07 C06.png",
+  "back": "Si2 S1 R07 C06B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Multistep4 Allied"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 26,
+  "name": "US 45 ID",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R07 C03.png",
+  "back": "Si2 S1 R07 C03B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Multistep4 Allied"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 27,
+  "name": "US 70 Lt Tk",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R12 C01.png",
+  "back": "Si2 S1 R12 C01B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 28,
+  "name": "US 753 Tk",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R12 C02.png",
+  "back": "Si2 S1 R12 C02B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 29,
+  "name": "US 91 Arm Rec",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R12 C03.png",
+  "back": "Si2 S1 R12 C03B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 30,
+  "name": "US 601 TD",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R12 C04.png",
+  "back": "Si2 S1 R12 C04B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 31,
+  "name": "US 813 TD",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R12 C05.png",
+  "back": "Si2 S1 R12 C05B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 32,
+  "name": "US 39 Eng",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R08 C01.png",
+  "back": "Si2 S1 R08 C01B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 33,
+  "name": "US 1 Ranger",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R08 C02.png",
+  "back": "Si2 S1 R08 C02B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 34,
+  "name": "US 3 Ranger",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R08 C03.png",
+  "back": "Si2 S1 R08 C03B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 35,
+  "name": "US 4 Ranger",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R08 C04.png",
+  "back": "Si2 S1 R08 C04B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 36,
+  "name": "US 17 Arty",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R10 C05.png",
+  "back": "Si2 S1 R10 C05B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 37,
+  "name": "US 36 Arty",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R10 C06.png",
+  "back": "Si2 S1 R10 C06B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 38,
+  "name": "US 58 Arm Arty",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R12 C06.png",
+  "back": "Si2 S1 R12 C06B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 39,
+  "name": "US 62 Arm Arty",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R12 C07.png",
+  "back": "Si2 S1 R12 C07B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 1
+ },
+ {
+  "n": 40,
+  "name": "US 65 Arm Arty",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R12 C08.png",
+  "back": "Si2 S1 R12 C08B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 41,
+  "name": "US 77 Arty",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R10 C07.png",
+  "back": "Si2 S1 R10 C07B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 42,
+  "name": "US 178 Arty",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R10 C08.png",
+  "back": "Si2 S1 R10 C08B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 43,
+  "name": "US HQ 2 Corps",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R07 C01.png",
+  "back": "Si2 S1 R07 C01B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Add Allied Fuel Marker"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 44,
+  "name": "US HQ Prov Corps",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R07 C02.png",
+  "back": "Si2 S1 R07 C02B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Add Allied Fuel Marker"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 45,
+  "name": "US Spit.V",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R07 C01.png",
+  "back": "Si2 S2 R07 C01B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 46,
+  "name": "US P-38",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R07 C03.png",
+  "back": "Si2 S2 R07 C03B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 47,
+  "name": "US P-40",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R07 C05.png",
+  "back": "Si2 S2 R07 C05B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 48,
+  "name": "US A-20",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R09 C05.png",
+  "back": "Si2 S2 R09 C05B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 49,
+  "name": "US A-36",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R07 C09.png",
+  "back": "Si2 S2 R07 C09B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 50,
+  "name": "US B-17",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R10 C01.png",
+  "back": "Si2 S2 R10 C01B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 51,
+  "name": "US B-24",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R09 C03.png",
+  "back": "Si2 S2 R09 C03B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 52,
+  "name": "US B-25",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R08 C01.png",
+  "back": "Si2 S2 R08 C01B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 53,
+  "name": "US B-26",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R08 C05.png",
+  "back": "Si2 S2 R08 C05B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 54,
+  "name": "US C-47",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R08 C08.png",
+  "back": "Si2 S2 R08 C08B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 55,
+  "name": "US C-47+Gldr",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S2 R09 C01.png",
+  "back": "Si2 S2 R09 C01B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 56,
+  "name": "Fr Goums Inf",
+  "side": "Allied",
+  "nation": "American",
+  "front": "Si2 S1 R08 C07.png",
+  "back": "Si2 S1 R08 C07B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 57,
+  "name": "Allied Reserve",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R13 C11.png",
+  "back": "Si2 S1 R13 C09.png",
+  "prototypes": [
+   "AReserve"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 58,
+  "name": "CW Truck",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R01 C03B.png",
+  "back": "Si2 S1 R01 C03.png",
+  "prototypes": [
+   "ATransport"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 59,
+  "name": "CW Mule",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R01 C07B.png",
+  "back": "Si2 S1 R01 C07.png",
+  "prototypes": [
+   "ATransport"
+  ],
+  "sheet": 2
+ },
+ {
+  "n": 60,
+  "name": "CW 5-4-3 Brkdwn",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R01 C08.png",
+  "back": "Si2 S1 R01 C08B.png",
+  "prototypes": [
+   "ABreakdown"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 61,
+  "name": "CW Can 5-4-3 Brkdwn",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R04 C02.png",
+  "back": "Si2 S1 R04 C02B.png",
+  "prototypes": [
+   "ABreakdown"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 62,
+  "name": "CW 5-3-3 Brkdwn",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R02 C06.png",
+  "back": "Si2 S1 R02 C06B.png",
+  "prototypes": [
+   "ABreakdown"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 63,
+  "name": "CW 1.Abn",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "CW 1.Abn.png",
+  "back": null,
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 64,
+  "name": "CW 1.Abn 1 Para",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R03 C01.png",
+  "back": "Si2 S1 R03 C01B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 65,
+  "name": "CW 1.Abn 2 Para",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R03 C03.png",
+  "back": "Si2 S1 R03 C03B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 66,
+  "name": "CW 1.Abn 4 Para",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R03 C05.png",
+  "back": "Si2 S1 R03 C05B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 67,
+  "name": "CW 1.Abn Gldr",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R03 C07.png",
+  "back": "Si2 S1 R03 C07B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 68,
+  "name": "CW 1.Abn 1 Eng",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R03 C09.png",
+  "back": "Si2 S1 R03 C09B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 69,
+  "name": "CW 1.Abn Arty",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R03 C10.png",
+  "back": "Si2 S1 R03 C10B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 70,
+  "name": "CW 23.Arm",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R06 C01.png",
+  "back": "Si2 S1 R06 C01B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 71,
+  "name": "CW 23.Arm 40 RTR Arm",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R06 C02.png",
+  "back": "Si2 S1 R06 C02B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 72,
+  "name": "CW 23.Arm 46 RTR Arm",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R06 C03.png",
+  "back": "Si2 S1 R06 C03B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 73,
+  "name": "CW 23.Arm 50 RTR Arm",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R06 C04.png",
+  "back": "Si2 S1 R06 C04B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 74,
+  "name": "CW 23.Arm 1 KRRC MI",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R06 C05.png",
+  "back": "Si2 S1 R06 C05B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 75,
+  "name": "CW 23.Arm Truck",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R06 C06B.png",
+  "back": "Si2 S1 R06 C06.png",
+  "prototypes": [
+   "ATransport"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 76,
+  "name": "CW 5 ID",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R02 C01.png",
+  "back": "Si2 S1 R02 C01B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Multistep4 Allied"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 77,
+  "name": "CW 46 ID",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R02 C02.png",
+  "back": "Si2 S1 R02 C02B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Multistep4 Allied"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 78,
+  "name": "CW 50 ID",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R02 C03.png",
+  "back": "Si2 S1 R02 C03B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Multistep4 Allied"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 79,
+  "name": "CW 51 ID",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R02 C04.png",
+  "back": "Si2 S1 R02 C04B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Multistep4 Allied"
+  ],
+  "sheet": 3
+ },
+ {
+  "n": 80,
+  "name": "CW 78 ID",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R02 C05.png",
+  "back": "Si2 S1 R02 C05B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Multistep4 Allied"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 81,
+  "name": "CW 1 Canadian ID",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R04 C01.png",
+  "back": "Si2 S1 R04 C01B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Multistep4 Allied"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 82,
+  "name": "CW 44 RTR Arm",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R01 C09.png",
+  "back": "Si2 S1 R01 C09B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 83,
+  "name": "CW 3 Yeo Arm",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R01 C10.png",
+  "back": "Si2 S1 R01 C10B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 84,
+  "name": "CW Calgary Arm",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R04 C04.png",
+  "back": "Si2 S1 R04 C04B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 85,
+  "name": "CW Ontario Arm",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R04 C05.png",
+  "back": "Si2 S1 R04 C05B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 86,
+  "name": "CW Trois R Arm",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R04 C06.png",
+  "back": "Si2 S1 R04 C06B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 87,
+  "name": "CW 56 Rec Arm Car",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R07 C10.png",
+  "back": "Si2 S1 R07 C10B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 88,
+  "name": "CW 231 Inf",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R07 C09.png",
+  "back": "Si2 S1 R07 C09B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 89,
+  "name": "CW 2/7 Msx MG",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R04 C07.png",
+  "back": "Si2 S1 R04 C07B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 90,
+  "name": "CW 2 Cdo",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R05 C09.png",
+  "back": "Si2 S1 R05 C09B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 91,
+  "name": "CW 3 Cdo",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R05 C10.png",
+  "back": "Si2 S1 R05 C10B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 92,
+  "name": "CW 7 RM",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R04 C08.png",
+  "back": "Si2 S1 R04 C08B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 93,
+  "name": "CW 40 RM",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R04 C09.png",
+  "back": "Si2 S1 R04 C09B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 94,
+  "name": "CW 41 RM",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R04 C10.png",
+  "back": "Si2 S1 R04 C10B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 95,
+  "name": "CW 2 SAS",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R05 C08.png",
+  "back": "Si2 S1 R05 C08B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 96,
+  "name": "CW 1 SRS",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R05 C07.png",
+  "back": "Si2 S1 R05 C07B.png",
+  "prototypes": [
+   "ALand"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 97,
+  "name": "CW 8 AT",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R07 C07.png",
+  "back": "Si2 S1 R07 C07B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 98,
+  "name": "CW 13 AT",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R07 C08.png",
+  "back": "Si2 S1 R07 C08B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 99,
+  "name": "CW 30 AT",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R08 C08.png",
+  "back": "Si2 S1 R08 C08B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 4
+ },
+ {
+  "n": 100,
+  "name": "CW 8 FA Arty",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R05 C01.png",
+  "back": "Si2 S1 R05 C01B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 101,
+  "name": "CW 8 M Arty",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R05 C04.png",
+  "back": "Si2 S1 R05 C04B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 102,
+  "name": "CW 11 Arm Arty",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R08 C09.png",
+  "back": "Si2 S1 R08 C09B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 103,
+  "name": "CW 13 FA Arty",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R05 C02.png",
+  "back": "Si2 S1 R05 C02B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 104,
+  "name": "CW 13 M Arty",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R05 C05.png",
+  "back": "Si2 S1 R05 C05B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 105,
+  "name": "CW 30 FA Arty",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R05 C03.png",
+  "back": "Si2 S1 R05 C03B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 106,
+  "name": "CW 30 M Arty",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R05 C06.png",
+  "back": "Si2 S1 R05 C06B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 107,
+  "name": "CW 121 Arm Arty",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R08 C10.png",
+  "back": "Si2 S1 R08 C10B.png",
+  "prototypes": [
+   "ALand",
+   "AMech"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 108,
+  "name": "CW HQ 13th Corps",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R01 C01.png",
+  "back": "Si2 S1 R01 C01B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Add Allied Fuel Marker"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 109,
+  "name": "CW HQ 30th Corps",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S1 R01 C02.png",
+  "back": "Si2 S1 R01 C02B.png",
+  "prototypes": [
+   "ALand",
+   "AMech",
+   "Add Allied Fuel Marker"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 110,
+  "name": "CW Hurri.II",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S2 R05 C08.png",
+  "back": "Si2 S2 R05 C08B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 111,
+  "name": "CW Kittyhawk",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S2 R05 C09.png",
+  "back": "Si2 S2 R05 C09B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 112,
+  "name": "CW Spit.V",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S2 R05 C02.png",
+  "back": "Si2 S2 R05 C02B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 113,
+  "name": "CW CV-F Fighter",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S2 R06 C07.png",
+  "back": "Si2 S2 R06 C07B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 114,
+  "name": "CW CV-I Fighter",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S2 R06 C09.png",
+  "back": "Si2 S2 R06 C09B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 115,
+  "name": "CW Halifax + Gldr",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S2 R06 C01.png",
+  "back": "Si2 S2 R06 C01B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 116,
+  "name": "CW Baltimore",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S2 R06 C02.png",
+  "back": "Si2 S2 R06 C02B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 117,
+  "name": "CW Boston",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S2 R06 C03.png",
+  "back": "Si2 S2 R06 C03B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 118,
+  "name": "CW Wellington",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S2 R06 C04.png",
+  "back": "Si2 S2 R06 C04B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 119,
+  "name": "CW CV-F Tactical",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S2 R06 C08.png",
+  "back": "Si2 S2 R06 C08B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 5
+ },
+ {
+  "n": 120,
+  "name": "CW CV-I Tactical",
+  "side": "Allied",
+  "nation": "Commonwealth",
+  "front": "Si2 S2 R06 C10.png",
+  "back": "Si2 S2 R06 C10B.png",
+  "prototypes": [
+   "AAir"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 121,
+  "name": "Formidable",
+  "side": "Allied",
+  "nation": "Navy",
+  "front": "Si2 S2 R11 C01.png",
+  "back": "Si2 S2 R11 C01B.png",
+  "prototypes": [
+   "ANavy"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 122,
+  "name": "Indomitable",
+  "side": "Allied",
+  "nation": "Navy",
+  "front": "Si2 S2 R11 C02.png",
+  "back": "Si2 S2 R11 C02B.png",
+  "prototypes": [
+   "ANavy"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 123,
+  "name": "RN Cruisers",
+  "side": "Allied",
+  "nation": "Navy",
+  "front": "Si2 S2 R12 C01.png",
+  "back": "Si2 S2 R12 C01B.png",
+  "prototypes": [
+   "ANavy",
+   "Naval Fired"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 124,
+  "name": "RN Destroyers",
+  "side": "Allied",
+  "nation": "Navy",
+  "front": "Si2 S2 R11 C03.png",
+  "back": "Si2 S2 R11 C03B.png",
+  "prototypes": [
+   "ANavy",
+   "Naval Fired"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 125,
+  "name": "US Cruisers",
+  "side": "Allied",
+  "nation": "Navy",
+  "front": "Si2 S2 R12 C02.png",
+  "back": "Si2 S2 R12 C02B.png",
+  "prototypes": [
+   "ANavy",
+   "Naval Fired"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 126,
+  "name": "US Destroyers",
+  "side": "Allied",
+  "nation": "Navy",
+  "front": "Si2 S2 R12 C03.png",
+  "back": "Si2 S2 R12 C03B.png",
+  "prototypes": [
+   "ANavy",
+   "Naval Fired"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 127,
+  "name": "LST",
+  "side": "Allied",
+  "nation": "Navy",
+  "front": "Si2 S1 R13 C01.png",
+  "back": "Si2 S1 R13 C01B.png",
+  "prototypes": [
+   "ANavy"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 128,
+  "name": "Landing Craft",
+  "side": "Allied",
+  "nation": "Navy",
+  "front": "Si2 S1 R13 C06.png",
+  "back": "Si2 S1 R13 C06B.png",
+  "prototypes": [
+   "ANavy"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 129,
+  "name": "DUKW",
+  "side": "Allied",
+  "nation": "Navy",
+  "front": "Si2 S2 R11 C07B.png",
+  "back": "Si2 S2 R11 C07.png",
+  "prototypes": [
+   "ATransport",
+   "OrgTruck"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 130,
+  "name": "Axis Reserve",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R11 C19B.png",
+  "back": "Si2 S1 R11 C19.png",
+  "prototypes": [
+   "XReserve"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 131,
+  "name": "German Truck",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R05 C15B.png",
+  "back": "Si2 S1 R05 C15.png",
+  "prototypes": [
+   "XTransport"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 132,
+  "name": "German Wagon",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R05 C18B.png",
+  "back": "Si2 S1 R05 C18.png",
+  "prototypes": [
+   "XTransport"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 133,
+  "name": "German Mule",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R05 C17B.png",
+  "back": "Si2 S1 R05 C17.png",
+  "prototypes": [
+   "XTransport"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 134,
+  "name": "Ge 29.PG",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R06 C11.png",
+  "back": "Si2 S1 R06 C11B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 135,
+  "name": "Ge 29.PG 15 Mot Inf",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R06 C12.png",
+  "back": "Si2 S1 R06 C12B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 136,
+  "name": "Ge 29.PG 71 Mot Inf",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R06 C14.png",
+  "back": "Si2 S1 R06 C14B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 137,
+  "name": "Ge 29.PG 129 AG",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R06 C16.png",
+  "back": "Si2 S1 R06 C16B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 138,
+  "name": "Ge 29.PG 29 Pioneers",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R06 C17.png",
+  "back": "Si2 S1 R06 C17B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 139,
+  "name": "Ge 29.PG 29 Arty",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R06 C18.png",
+  "back": "Si2 S1 R06 C18B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 6
+ },
+ {
+  "n": 140,
+  "name": "Ge 29.PG Truck",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R06 C19B.png",
+  "back": "Si2 S1 R06 C19.png",
+  "prototypes": [
+   "XTransport"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 141,
+  "name": "Ge KG Krnr",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R03 C11.png",
+  "back": "Si2 S1 R03 C11B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 142,
+  "name": "Ge KG Krnr HG Arm Rec",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R03 C18.png",
+  "back": "Si2 S1 R03 C18B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 143,
+  "name": "Ge KG Krnr 215 Pz",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R03 C12.png",
+  "back": "Si2 S1 R03 C12B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 144,
+  "name": "Ge KG Krnr Siz Bk",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R03 C13.png",
+  "back": "Si2 S1 R03 C13B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 145,
+  "name": "Ge KG Krnr IV-115 Mot Inf",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R03 C14.png",
+  "back": "Si2 S1 R03 C14B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 146,
+  "name": "Ge KG Krnr 33 Pioneers",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R03 C15.png",
+  "back": "Si2 S1 R03 C15B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 147,
+  "name": "Ge KG Krnr Arty",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R03 C16.png",
+  "back": "Si2 S1 R03 C16B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 148,
+  "name": "Ge KG Krnr Truck",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R03 C17B.png",
+  "back": "Si2 S1 R03 C17.png",
+  "prototypes": [
+   "XTransport"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 149,
+  "name": "Ge KG Schm",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R04 C11.png",
+  "back": "Si2 S1 R04 C11B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 150,
+  "name": "Ge KG Schm 115 Mot Inf",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R04 C12.png",
+  "back": "Si2 S1 R04 C12B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 151,
+  "name": "Ge KG Schm II-2 Mot Inf",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R04 C14.png",
+  "back": "Si2 S1 R04 C14B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 152,
+  "name": "Ge KG Schm III AG",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R04 C15.png",
+  "back": "Si2 S1 R04 C15B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 153,
+  "name": "Ge KG Schm Arty",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R04 C16.png",
+  "back": "Si2 S1 R04 C16B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 154,
+  "name": "Ge KG Schm Truck",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R04 C17B.png",
+  "back": "Si2 S1 R04 C17.png",
+  "prototypes": [
+   "XTransport"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 155,
+  "name": "Ge HG.Pz",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R02 C17.png",
+  "back": "Si2 S1 R02 C17B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 156,
+  "name": "Ge HG.Pz I Pz",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R03 C19.png",
+  "back": "Si2 S1 R03 C19B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 157,
+  "name": "Ge HG.Pz II Pz",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R03 C20.png",
+  "back": "Si2 S1 R03 C20B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 158,
+  "name": "Ge HG.Pz I-1 PG",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R02 C20.png",
+  "back": "Si2 S1 R02 C20B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 159,
+  "name": "Ge HG.Pz I-2 Mot Inf",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R02 C18.png",
+  "back": "Si2 S1 R02 C18B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 7
+ },
+ {
+  "n": 160,
+  "name": "Ge HG.Pz HG Pioneers",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R02 C19.png",
+  "back": "Si2 S1 R02 C19B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 161,
+  "name": "Ge HG.Pz HG PJ",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R04 C19.png",
+  "back": "Si2 S1 R04 C19B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 162,
+  "name": "Ge HG.Pz HG Arty",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R04 C20.png",
+  "back": "Si2 S1 R04 C20B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 163,
+  "name": "Ge HG.Pz Truck",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R04 C18B.png",
+  "back": "Si2 S1 R04 C18.png",
+  "prototypes": [
+   "XTransport"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 164,
+  "name": "Ge 1.FJ",
+  "side": "Axis",
+  "nation": "German",
+  "front": "1FJ.png",
+  "back": null,
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 165,
+  "name": "Ge 1.FJ 3 FJ",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R01 C15.png",
+  "back": "Si2 S1 R01 C15B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 166,
+  "name": "Ge 1.FJ 4 FJ",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R01 C17.png",
+  "back": "Si2 S1 R01 C17B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 167,
+  "name": "Ge 1.FJ 1 MG",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R01 C19.png",
+  "back": "Si2 S1 R01 C19B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 168,
+  "name": "Ge 1.FJ 1 Pioneers",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R01 C20.png",
+  "back": "Si2 S1 R01 C20B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 169,
+  "name": "Ge 1.FJ 1 Arty",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R01 C14.png",
+  "back": "Si2 S1 R01 C14B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 170,
+  "name": "Ge 2/504 Tigers",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R01 C12.png",
+  "back": "Si2 S1 R01 C12B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 171,
+  "name": "Ge 382 Inf",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R02 C13.png",
+  "back": "Si2 S1 R02 C13B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 172,
+  "name": "Ge Ens 104 Mot Inf",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R05 C11.png",
+  "back": "Si2 S1 R05 C11B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 173,
+  "name": "Ge Flrd 129 Mot Inf",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R05 C13.png",
+  "back": "Si2 S1 R05 C13B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 174,
+  "name": "Ge Regio Mot Inf",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R01 C13.png",
+  "back": "Si2 S1 R01 C13B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 175,
+  "name": "Ge 904 Fort",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R02 C14.png",
+  "back": "Si2 S1 R02 C14B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 176,
+  "name": "Ge 923 Fort",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R02 C15.png",
+  "back": "Si2 S1 R02 C15B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 177,
+  "name": "Ge I-1 Werfer",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R02 C11.png",
+  "back": "Si2 S1 R02 C11B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 178,
+  "name": "Ge II-1 Werfer",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R02 C12.png",
+  "back": "Si2 S1 R02 C12B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 179,
+  "name": "Ge HQ 14 Pz Corps",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S1 R01 C11.png",
+  "back": "Si2 S1 R01 C11B.png",
+  "prototypes": [
+   "XLand",
+   "XMech",
+   "Add Axis Fuel Marker"
+  ],
+  "sheet": 8
+ },
+ {
+  "n": 180,
+  "name": "Ge Bf.109G",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S2 R03 C03.png",
+  "back": "Si2 S2 R03 C03B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 181,
+  "name": "Ge Bf.110",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S2 R03 C09.png",
+  "back": "Si2 S2 R03 C09B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 182,
+  "name": "Ge Fw.190A-5",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S2 R03 C01.png",
+  "back": "Si2 S2 R03 C01B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 183,
+  "name": "Ge Do.217K",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S2 R04 C01.png",
+  "back": "Si2 S2 R04 C01B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 184,
+  "name": "Ge He.111",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S2 R04 C02.png",
+  "back": "Si2 S2 R04 C02B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 185,
+  "name": "Ge Ju.88",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S2 R04 C03.png",
+  "back": "Si2 S2 R04 C03B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 186,
+  "name": "Ge Ju.52",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S2 R04 C10.png",
+  "back": "Si2 S2 R04 C10B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 187,
+  "name": "Ge Ju.52 + Gldr",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S2 R03 C10.png",
+  "back": "Si2 S2 R03 C10B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 188,
+  "name": "Ge Me.323",
+  "side": "Axis",
+  "nation": "German",
+  "front": "Si2 S2 R02 C10.png",
+  "back": "Si2 S2 R02 C10B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 189,
+  "name": "Axis Reserve",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R11 C19B.png",
+  "back": "Si2 S1 R11 C19.png",
+  "prototypes": [
+   "XReserve"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 190,
+  "name": "Italian 4-1-3 Breakdown",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R07 C16.png",
+  "back": "Si2 S1 R07 C16B.png",
+  "prototypes": [
+   "XBreakdown"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 191,
+  "name": "Italian 4-3-3 Breakdown",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R07 C15.png",
+  "back": "Si2 S1 R07 C15B.png",
+  "prototypes": [
+   "XBreakdown"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 192,
+  "name": "Italian 4-4-3 Breakdown",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R13 C15.png",
+  "back": "Si2 S1 R13 C15B.png",
+  "prototypes": [
+   "XBreakdown"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 193,
+  "name": "Italian Truck",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R11 C17B.png",
+  "back": "Si2 S1 R11 C17.png",
+  "prototypes": [
+   "XTransport"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 194,
+  "name": "Italian Wagon",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R12 C16B.png",
+  "back": "Si2 S1 R12 C16.png",
+  "prototypes": [
+   "XTransport"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 195,
+  "name": "Italian Mule",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R11 C18B.png",
+  "back": "Si2 S1 R11 C18.png",
+  "prototypes": [
+   "XTransport"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 196,
+  "name": "It Aosta ID",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R07 C13.png",
+  "back": "Si2 S1 R07 C13B.png",
+  "prototypes": [
+   "XLand",
+   "Multistep3 Axis"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 197,
+  "name": "It Assta ID",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R07 C14.png",
+  "back": "Si2 S1 R07 C14B.png",
+  "prototypes": [
+   "XLand",
+   "Multistep3 Axis"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 198,
+  "name": "It Livorno Mot Inf Div",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R07 C19.png",
+  "back": "Si2 S1 R07 C19B.png",
+  "prototypes": [
+   "XLand",
+   "XMech",
+   "Multistep3 Axis"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 199,
+  "name": "It Nap ID",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R07 C20.png",
+  "back": "Si2 S1 R07 C20B.png",
+  "prototypes": [
+   "XLand",
+   "Multistep3 Axis"
+  ],
+  "sheet": 9
+ },
+ {
+  "n": 200,
+  "name": "It Alpi G Mtn Inf Div",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R08 C11.png",
+  "back": "Si2 S1 R08 C11B.png",
+  "prototypes": [
+   "XLand",
+   "Multistep4 Axis"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 201,
+  "name": "It 2 Ardi Arm Cars",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R12 C15.png",
+  "back": "Si2 S1 R12 C15B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 202,
+  "name": "It Bedo AG",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R13 C19.png",
+  "back": "Si2 S1 R13 C19B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 203,
+  "name": "It Carm AG",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R13 C20.png",
+  "back": "Si2 S1 R13 C20B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 204,
+  "name": "It A Mx",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R14 C15.png",
+  "back": "Si2 S1 R14 C15B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 205,
+  "name": "It B Mx",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R14 C16.png",
+  "back": "Si2 S1 R14 C16B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 206,
+  "name": "It C-Sf Mx",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R14 C17.png",
+  "back": "Si2 S1 R14 C17B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 207,
+  "name": "It D Mx",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R14 C18.png",
+  "back": "Si2 S1 R14 C18B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 208,
+  "name": "It E/H Mx",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R14 C19.png",
+  "back": "Si2 S1 R14 C19B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 209,
+  "name": "It F/G Mx",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R14 C20.png",
+  "back": "Si2 S1 R14 C20B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 210,
+  "name": "It 505 AT",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R12 C14.png",
+  "back": "Si2 S1 R12 C14B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 211,
+  "name": "It 23 Cav",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R12 C12.png",
+  "back": "Si2 S1 R12 C12B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 212,
+  "name": "It 30 Cav",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R12 C13.png",
+  "back": "Si2 S1 R12 C13B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 213,
+  "name": "It Nembo Para",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R07 C17.png",
+  "back": "Si2 S1 R07 C17B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 214,
+  "name": "It Com-I Inf",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R12 C11.png",
+  "back": "Si2 S1 R12 C11B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 215,
+  "name": "It 95 Blackshirt Inf",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R14 C13.png",
+  "back": "Si2 S1 R14 C13B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 216,
+  "name": "It Cm-LiR Blackshirt Inf",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R14 C14.png",
+  "back": "Si2 S1 R14 C14B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 217,
+  "name": "It 6 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R11 C11.png",
+  "back": "Si2 S1 R11 C11B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 218,
+  "name": "It 61 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R11 C12.png",
+  "back": "Si2 S1 R11 C12B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 219,
+  "name": "It 116 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R08 C12.png",
+  "back": "Si2 S1 R08 C12B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 10
+ },
+ {
+  "n": 220,
+  "name": "It 119 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R08 C13.png",
+  "back": "Si2 S1 R08 C13B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 221,
+  "name": "It 121 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R08 C14.png",
+  "back": "Si2 S1 R08 C14B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 222,
+  "name": "It 134 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R08 C15.png",
+  "back": "Si2 S1 R08 C15B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 223,
+  "name": "It 136 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R08 C16.png",
+  "back": "Si2 S1 R08 C16B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 224,
+  "name": "It 137 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R08 C17.png",
+  "back": "Si2 S1 R08 C17B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 225,
+  "name": "It 140 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R08 C18.png",
+  "back": "Si2 S1 R08 C18B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 226,
+  "name": "It 178 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R08 C19.png",
+  "back": "Si2 S1 R08 C19B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 227,
+  "name": "It 179 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R08 C20.png",
+  "back": "Si2 S1 R08 C20B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 228,
+  "name": "It 202 Div 43 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R09 C14.png",
+  "back": "Si2 S1 R09 C14B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 229,
+  "name": "It 202 Div 120 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R09 C11.png",
+  "back": "Si2 S1 R09 C11B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 230,
+  "name": "It 202 Div 124 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R09 C12.png",
+  "back": "Si2 S1 R09 C12B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 231,
+  "name": "It 202 Div 142 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R09 C13.png",
+  "back": "Si2 S1 R09 C13B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 232,
+  "name": "It 206 Div 12 MG",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R09 C19.png",
+  "back": "Si2 S1 R09 C19B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 233,
+  "name": "It 206 Div 44 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R09 C20.png",
+  "back": "Si2 S1 R09 C20B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 234,
+  "name": "It 206 Div 122 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R09 C15.png",
+  "back": "Si2 S1 R09 C15B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 235,
+  "name": "It 206 Div 123 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R09 C16.png",
+  "back": "Si2 S1 R09 C16B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 236,
+  "name": "It 206 Div 146 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R09 C17.png",
+  "back": "Si2 S1 R09 C17B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 237,
+  "name": "It 206 Div 230 AG",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R09 C18.png",
+  "back": "Si2 S1 R09 C18B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 238,
+  "name": "It 207 Div 12 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R10 C15.png",
+  "back": "Si2 S1 R10 C15B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 239,
+  "name": "It 207 Div 109 MG",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R10 C13.png",
+  "back": "Si2 S1 R10 C13B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 11
+ },
+ {
+  "n": 240,
+  "name": "It 207 Div 138 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R10 C11.png",
+  "back": "Si2 S1 R10 C11B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 241,
+  "name": "It 207 Div 139 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R10 C12.png",
+  "back": "Si2 S1 R10 C12B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 242,
+  "name": "It 207 Div 177 Bers",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R10 C14.png",
+  "back": "Si2 S1 R10 C14B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 243,
+  "name": "It 208 Div 112 MG",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R10 C18.png",
+  "back": "Si2 S1 R10 C18B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 244,
+  "name": "It 208 Div 133 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R10 C16.png",
+  "back": "Si2 S1 R10 C16B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 245,
+  "name": "It 208 Div 147 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R10 C17.png",
+  "back": "Si2 S1 R10 C17B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 246,
+  "name": "It 213 Div 21 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R10 C20.png",
+  "back": "Si2 S1 R10 C20B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 247,
+  "name": "It 213 Div 135 CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R10 C19.png",
+  "back": "Si2 S1 R10 C19B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 248,
+  "name": "It A CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R11 C13.png",
+  "back": "Si2 S1 R11 C13B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 249,
+  "name": "It C CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R11 C14.png",
+  "back": "Si2 S1 R11 C14B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 250,
+  "name": "It P CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R11 C15.png",
+  "back": "Si2 S1 R11 C15B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 251,
+  "name": "It S CD",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R11 C16.png",
+  "back": "Si2 S1 R11 C16B.png",
+  "prototypes": [
+   "XLand"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 252,
+  "name": "It 12 Arty",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R13 C16.png",
+  "back": "Si2 S1 R13 C16B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 253,
+  "name": "It 40 Arty",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R13 C17.png",
+  "back": "Si2 S1 R13 C17B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 254,
+  "name": "It 103 Arty",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R13 C18.png",
+  "back": "Si2 S1 R13 C18B.png",
+  "prototypes": [
+   "XLand",
+   "XMech"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 255,
+  "name": "It HQ 12th Corps",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R07 C11.png",
+  "back": "Si2 S1 R07 C11B.png",
+  "prototypes": [
+   "XLand",
+   "XMech",
+   "Add Axis Fuel Marker"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 256,
+  "name": "It HQ 16th Corps",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S1 R07 C12.png",
+  "back": "Si2 S1 R07 C12B.png",
+  "prototypes": [
+   "XLand",
+   "XMech",
+   "Add Axis Fuel Marker"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 257,
+  "name": "It Bf.109",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S2 R01 C07.png",
+  "back": "Si2 S2 R01 C07B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 258,
+  "name": "It CR.42",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S2 R01 C01.png",
+  "back": "Si2 S2 R01 C01B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 259,
+  "name": "It G.50bis",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S2 R02 C03.png",
+  "back": "Si2 S2 R02 C03B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 12
+ },
+ {
+  "n": 260,
+  "name": "It MC.200",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S2 R01 C02.png",
+  "back": "Si2 S2 R01 C02B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 13
+ },
+ {
+  "n": 261,
+  "name": "It MC.202",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S2 R01 C04.png",
+  "back": "Si2 S2 R01 C04B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 13
+ },
+ {
+  "n": 262,
+  "name": "It MC.205",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S2 R01 C06.png",
+  "back": "Si2 S2 R01 C06B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 13
+ },
+ {
+  "n": 263,
+  "name": "It Ju.87",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S2 R01 C08.png",
+  "back": "Si2 S2 R01 C08B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 13
+ },
+ {
+  "n": 264,
+  "name": "It Re.2002",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S2 R02 C01.png",
+  "back": "Si2 S2 R02 C01B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 13
+ },
+ {
+  "n": 265,
+  "name": "It SM.82",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S2 R02 C08.png",
+  "back": "Si2 S2 R02 C08B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 13
+ },
+ {
+  "n": 266,
+  "name": "It SM.84",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S2 R02 C05.png",
+  "back": "Si2 S2 R02 C05B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 13
+ },
+ {
+  "n": 267,
+  "name": "It Z1007bis",
+  "side": "Axis",
+  "nation": "Italian",
+  "front": "Si2 S2 R02 C07.png",
+  "back": "Si2 S2 R02 C07B.png",
+  "prototypes": [
+   "XAir"
+  ],
+  "sheet": 13
+ }
+]
