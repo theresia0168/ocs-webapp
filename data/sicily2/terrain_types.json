@@ -1,0 +1,29 @@
+{
+  "source": "Sicily II Terrain Effects Chart (Sicily II TEC.png)",
+  "notes": {
+    "P": "이동 불가 (Movement Prohibited)",
+    "All": "보병(Leg)은 전체 MA 소모",
+    "ot": "헥스 내 다른 지형에 따름 (Dependent on other terrain in hex)",
+    "bracket": "[x#] = 공격 시 배수, 방어는 x1",
+    "asterisk": "* = 이동이 P인 경우 도로/철도를 통해서만 진입 (OCS 9.1f)"
+  },
+  "hexTerrain": {
+    "open":     {"name": "Open",      "nameKo": "개활지",   "combatLine": "Open",    "move": {"track": 1,   "truck": 1,   "leg": 1},     "mod": {"armor": "[x2]",   "mech": "[x2]",   "other": "x1"}},
+    "lowhills": {"name": "Low Hills", "nameKo": "낮은 구릉", "combatLine": "Close",   "move": {"track": 1,   "truck": 2,   "leg": 1},     "mod": {"armor": "[x2]",   "mech": "x1",     "other": "x1"}},
+    "hills":    {"name": "Hills",     "nameKo": "구릉",     "combatLine": "Close",   "move": {"track": 2,   "truck": 3,   "leg": 1},     "mod": {"armor": "x1",     "mech": "x1",     "other": "x1"}},
+    "rough":    {"name": "Rough",     "nameKo": "험지",     "combatLine": "Close",   "move": {"track": 3,   "truck": 5,   "leg": 2},     "mod": {"armor": "[x1/2]", "mech": "[x1/2]", "other": "x1"}},
+    "mountain": {"name": "Mountain",  "nameKo": "산악",     "combatLine": "V. Close","move": {"track": "P", "truck": "P", "leg": "All"}, "mod": {"armor": "x1/3*",  "mech": "[x1/2]*","other": "x1*"}},
+    "lava":     {"name": "Lava Flow", "nameKo": "용암지대", "combatLine": "V. Close","move": {"track": "P", "truck": "P", "leg": "All"}, "mod": {"armor": "x1/3*",  "mech": "[x1/2]*","other": "x1*"}},
+    "sea":      {"name": "Sea/Blocked","nameKo": "바다/통행불가","combatLine": "ot", "move": {"track": "P", "truck": "P", "leg": "P"},   "mod": {"armor": "P",      "mech": "P",      "other": "P"}}
+  },
+  "hexFeatures": {
+    "village":  {"name": "Village", "nameKo": "마을", "combatLine": "Close",   "move": {"track": "ot", "truck": "ot", "leg": "ot"}, "mod": {"armor": "x1",   "mech": "x1",     "other": "x1"}},
+    "city":     {"name": "City",    "nameKo": "도시", "combatLine": "V. Close","move": {"track": "ot", "truck": "ot", "leg": "ot"}, "mod": {"armor": "x1/2", "mech": "[x1/2]", "other": "x1"}}
+  },
+  "lineFeatures": {
+    "road":      {"name": "Road",               "nameKo": "도로",        "combatLine": "ot", "move": {"track": 0.5, "truck": 0.5, "leg": 0.5}, "mod": {"armor": "ot", "mech": "ot", "other": "ot"}},
+    "railroad":  {"name": "Railroad or Track",  "nameKo": "철도/소로",   "combatLine": "ot", "move": {"track": 1,   "truck": 1,   "leg": 1},   "mod": {"armor": "ot", "mech": "ot", "other": "ot"}},
+    "track":     {"name": "Railroad or Track",  "nameKo": "철도/소로",   "combatLine": "ot", "move": {"track": 1,   "truck": 1,   "leg": 1},   "mod": {"armor": "ot", "mech": "ot", "other": "ot"}},
+    "minorRiver":{"name": "Minor River",        "nameKo": "소하천",      "combatLine": "ot", "move": {"track": "+3","truck": "+5","leg": "+1"},"mod": {"armor": "[x1/2]", "mech": "[x1/2]", "other": "[x1/2]"}}
+  }
+}

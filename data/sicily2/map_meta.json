@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "game": "Sicily II (OCS)",
+  "mapId": "main",
+  "image": {
+    "path": "assets/maps/sicily2_map.png",
+    "width": 5952,
+    "height": 3848
+  },
+  "grid": {
+    "source": "VASSAL buildFile.xml HexGrid",
+    "orientation": "flat-top (columns)",
+    "dx": 94.9,
+    "dy": 109.7,
+    "x0": 71.0,
+    "y0": 57.0,
+    "hexRadius": 63.267,
+    "stagger": "VASSAL 0-based odd columns (= printed even columns) shifted down by dy/2",
+    "pixelCenter": "x = x0 + (col-1)*dx ; odd col: y = y0 + (35-row)*dy ; even col: y = y0 + (34-row)*dy + dy/2"
+  },
+  "numbering": {
+    "format": "col.row (row zero-padded to 2)",
+    "rowDirection": "increases upward",
+    "maxRow": 35,
+    "coastalRule": "land hex containing >=3% sea pixels or adjacent to an all-sea or land-sliver hex",
+    "neighborRule": "odd col: (c,r±1),(c±1,r),(c±1,r-1) / even col: (c,r±1),(c±1,r),(c±1,r+1)"
+  },
+  "terrainKeys": [
+    "sea",
+    "open",
+    "lowhills",
+    "hills",
+    "rough",
+    "mountain",
+    "lava"
+  ],
+  "terrainRules": {
+    "terrains": "hex에 존재하는 모든 지형(면적 무관, OCS 6.2d/9.3b). 바다가 섞인 해안 헥스는 육지 지형만 기록",
+    "movement": "terrains 중 이동비용 최대 (OCS 6.2d, 도로 이동 시 예외 6.2a)",
+    "combat": "방어자가 terrains 중 하나를 선택 — 공격 스택별(9.4b), 방어 스택용(9.4c) 각각"
+  },
+  "offMapDisplays": {
+    "turn_record_track": {
+      "x0": 12,
+      "y0": 12,
+      "x1": 368,
+      "y1": 1317
+    },
+    "air_barrage_shipping": {
+      "x0": 707,
+      "y0": 37,
+      "x1": 1700,
+      "y1": 412
+    },
+    "sardinia_airfields": {
+      "x0": 1806,
+      "y0": 30,
+      "x1": 2250,
+      "y1": 370
+    },
+    "central_italy": {
+      "x0": 2279,
+      "y0": 30,
+      "x1": 2899,
+      "y1": 775
+    },
+    "south_italy_airfields": {
+      "x0": 2923,
+      "y0": 30,
+      "x1": 3456,
+      "y1": 370
+    },
+    "title": {
+      "x0": 3486,
+      "y0": 75,
+      "x1": 4223,
+      "y1": 475
+    },
+    "toe_holding_box": {
+      "x0": 5590,
+      "y0": 30,
+      "x1": 5952,
+      "y1": 835
+    },
+    "messina_port_table": {
+      "x0": 4335,
+      "y0": 75,
+      "x1": 4885,
+      "y1": 175
+    },
+    "trapani_port_table": {
+      "x0": 457,
+      "y0": 900,
+      "x1": 1005,
+      "y1": 1030
+    },
+    "palermo_port_table": {
+      "x0": 1957,
+      "y0": 857,
+      "x1": 2499,
+      "y1": 987
+    },
+    "reggio_port_table": {
+      "x0": 5397,
+      "y0": 1212,
+      "x1": 5947,
+      "y1": 1337
+    },
+    "catania_augusta_syracuse_tables": {
+      "x0": 5372,
+      "y0": 1687,
+      "x1": 5947,
+      "y1": 2099
+    },
+    "marsala_port_table": {
+      "x0": 12,
+      "y0": 2279,
+      "x1": 512,
+      "y1": 2404
+    },
+    "terrain_key": {
+      "x0": 30,
+      "y0": 2786,
+      "x1": 392,
+      "y1": 3823
+    },
+    "tunisia_box": {
+      "x0": 412,
+      "y0": 2806,
+      "x1": 1324,
+      "y1": 3823
+    },
+    "floating_forces": {
+      "x0": 1344,
+      "y0": 3168,
+      "x1": 2599,
+      "y1": 3823
+    },
+    "porto_empedocle_port_table": {
+      "x0": 1404,
+      "y0": 2918,
+      "x1": 1954,
+      "y1": 3048
+    },
+    "licata_port_table": {
+      "x0": 2878,
+      "y0": 3328,
+      "x1": 3423,
+      "y1": 3461
+    },
+    "pantelleria_airfields": {
+      "x0": 2623,
+      "y0": 3485,
+      "x1": 3086,
+      "y1": 3823
+    },
+    "malta_airfields": {
+      "x0": 3098,
+      "y0": 3485,
+      "x1": 3623,
+      "y1": 3823
+    }
+  },
+  "extraction": {
+    "method": "legend-color nearest match on BoxBlur(4) pixels, majority within 92% inner hex",
+    "thresholds": {
+      "landMin": 0.05,
+      "nubMin": 0.02,
+      "nubSure": 0.06,
+      "lavaNubMin": 0.01,
+      "lavaSure": 0.05,
+      "coastalSeaMin": 0.03,
+      "colorMaxDist": 32,
+      "sliverBelow": 0.12
+    }
+  },
+  "hexCount": 2205
+}

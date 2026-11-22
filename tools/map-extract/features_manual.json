@@ -1,0 +1,1024 @@
+{
+ "_note": "수동 검증한 점(point) 특징. x,y = 원본 지도 픽셀 좌표 → 헥스는 스크립트가 계산. cities.hexes는 도시 기호가 실질적으로 덮는 헥스(작은 삐져나옴 제외, OCS 6.2d/9.3b)",
+ "cities": [
+  {
+   "name": "Palermo",
+   "hexes": [
+    "19.24",
+    "20.24",
+    "20.23"
+   ]
+  },
+  {
+   "name": "Trapani",
+   "hexes": [
+    "6.19"
+   ]
+  },
+  {
+   "name": "Marsala",
+   "hexes": [
+    "6.15",
+    "5.15"
+   ]
+  },
+  {
+   "name": "Catania",
+   "hexes": [
+    "52.18"
+   ]
+  },
+  {
+   "name": "Augusta",
+   "hexes": [
+    "56.13",
+    "55.14"
+   ]
+  },
+  {
+   "name": "Syracuse",
+   "hexes": [
+    "57.11"
+   ]
+  },
+  {
+   "name": "Licata",
+   "hexes": [
+    "34.07"
+   ]
+  },
+  {
+   "name": "Messina",
+   "hexes": [
+    "56.32",
+    "57.33",
+    "56.31"
+   ]
+  },
+  {
+   "name": "Reggio di Calabria",
+   "hexes": [
+    "58.31",
+    "59.31"
+   ]
+  }
+ ],
+ "cityReview": [
+  "20.23"
+ ],
+ "villages": [
+  {
+   "name": "Troina",
+   "x": 3976,
+   "y": 1455
+  },
+  {
+   "name": "San Fratello",
+   "x": 3873,
+   "y": 1014
+  },
+  {
+   "name": "Agira",
+   "x": 3956,
+   "y": 1767
+  },
+  {
+   "name": "Mondello",
+   "x": 1707,
+   "y": 1093
+  },
+  {
+   "name": "Giarratana",
+   "x": 4627,
+   "y": 2938
+  },
+  {
+   "name": "Catenanuova",
+   "x": 4250,
+   "y": 1918
+  },
+  {
+   "name": "Santa Croce Camerina",
+   "x": 4265,
+   "y": 3434
+  },
+  {
+   "name": "Partanna",
+   "x": 1282,
+   "y": 2193
+  },
+  {
+   "name": "Paterno",
+   "x": 4603,
+   "y": 1807
+  },
+  {
+   "name": "Biancavilla",
+   "x": 4423,
+   "y": 1713
+  },
+  {
+   "name": "Biscari",
+   "x": 4259,
+   "y": 3017
+  },
+  {
+   "name": "San Vito Lo Capo",
+   "x": 818,
+   "y": 1347
+  },
+  {
+   "name": "Enna",
+   "x": 3583,
+   "y": 2011
+  },
+  {
+   "name": "Villafranca Tirrena",
+   "x": 5113,
+   "y": 243
+  },
+  {
+   "name": "Petralia",
+   "x": 3322,
+   "y": 1598
+  },
+  {
+   "name": "Riesi",
+   "x": 3412,
+   "y": 2723
+  },
+  {
+   "name": "Grammichele",
+   "x": 4356,
+   "y": 2645
+  },
+  {
+   "name": "Pachino",
+   "x": 5284,
+   "y": 3586
+  },
+  {
+   "name": "Misterbianco",
+   "x": 4740,
+   "y": 1775
+  },
+  {
+   "name": "Vizzini",
+   "x": 4458,
+   "y": 2666
+  },
+  {
+   "name": "Leonforte",
+   "x": 3738,
+   "y": 1843
+  },
+  {
+   "name": "Nicolosi",
+   "x": 4782,
+   "y": 1688
+  },
+  {
+   "name": "Cefalu",
+   "x": 2971,
+   "y": 1204
+  },
+  {
+   "name": "Naso",
+   "x": 4144,
+   "y": 799
+  },
+  {
+   "name": "Salemi",
+   "x": 1039,
+   "y": 2037
+  },
+  {
+   "name": "Naro",
+   "x": 2914,
+   "y": 2813
+  },
+  {
+   "name": "Gerbini",
+   "x": 4624,
+   "y": 2036
+  },
+  {
+   "name": "Taormina",
+   "x": 5056,
+   "y": 1082
+  },
+  {
+   "name": "Adrano",
+   "x": 4337,
+   "y": 1645
+  },
+  {
+   "name": "Cassibile",
+   "x": 5289,
+   "y": 2939
+  },
+  {
+   "name": "Randazzo",
+   "x": 4508,
+   "y": 1131
+  },
+  {
+   "name": "Gioiosa Marea",
+   "x": 4248,
+   "y": 614
+  },
+  {
+   "name": "Calatabiano",
+   "x": 4945,
+   "y": 1206
+  },
+  {
+   "name": "Piazza Armerina",
+   "x": 3777,
+   "y": 2390
+  },
+  {
+   "name": "Cesaro",
+   "x": 4116,
+   "y": 1328
+  },
+  {
+   "name": "Bronte",
+   "x": 4323,
+   "y": 1341
+  },
+  {
+   "name": "Santa Ninfa",
+   "x": 1219,
+   "y": 2120
+  },
+  {
+   "name": "Caccamo",
+   "x": 2402,
+   "y": 1541
+  },
+  {
+   "name": "Sambuca di Sicilia",
+   "x": 1640,
+   "y": 2288
+  },
+  {
+   "name": "Prizzi",
+   "x": 2113,
+   "y": 2035
+  },
+  {
+   "name": "Canicatti",
+   "x": 2972,
+   "y": 2622
+  },
+  {
+   "name": "Acquedolci",
+   "x": 3874,
+   "y": 908
+  },
+  {
+   "name": "San Gregorio",
+   "x": 4921,
+   "y": 1666
+  },
+  {
+   "name": "Pozzallo",
+   "x": 4884,
+   "y": 3519
+  },
+  {
+   "name": "Favara",
+   "x": 2642,
+   "y": 2769
+  },
+  {
+   "name": "Acireale",
+   "x": 4964,
+   "y": 1608
+  },
+  {
+   "name": "Giarre",
+   "x": 4927,
+   "y": 1348
+  },
+  {
+   "name": "Termini Imerese",
+   "x": 2445,
+   "y": 1418
+  },
+  {
+   "name": "Regalbuto",
+   "x": 4112,
+   "y": 1764
+  },
+  {
+   "name": "Scicli",
+   "x": 4606,
+   "y": 3470
+  },
+  {
+   "name": "Sciacca",
+   "x": 1617,
+   "y": 2570
+  },
+  {
+   "name": "Valderice",
+   "x": 641,
+   "y": 1664
+  },
+  {
+   "name": "Menfi",
+   "x": 1467,
+   "y": 2434
+  },
+  {
+   "name": "Agrigento",
+   "x": 2534,
+   "y": 2822
+  },
+  {
+   "name": "Sant'Agata di Militello",
+   "x": 3966,
+   "y": 841
+  },
+  {
+   "name": "Caltanissetta",
+   "x": 3216,
+   "y": 2274
+  },
+  {
+   "name": "Lentini",
+   "x": 4878,
+   "y": 2298
+  },
+  {
+   "name": "Castelvetrano",
+   "x": 1098,
+   "y": 2324
+  },
+  {
+   "name": "Ragusa",
+   "x": 4614,
+   "y": 3214
+  },
+  {
+   "name": "Corleone",
+   "x": 1838,
+   "y": 1858
+  },
+  {
+   "name": "Partinico",
+   "x": 1464,
+   "y": 1456
+  },
+  {
+   "name": "Capo d'Orlando",
+   "x": 4055,
+   "y": 703
+  },
+  {
+   "name": "Vittoria",
+   "x": 4239,
+   "y": 3225
+  },
+  {
+   "name": "Noto",
+   "x": 5119,
+   "y": 3169
+  },
+  {
+   "name": "Alcamo",
+   "x": 1191,
+   "y": 1668
+  },
+  {
+   "name": "Gallitello",
+   "x": 1284,
+   "y": 1966
+  },
+  {
+   "name": "Porto Empedocle",
+   "x": 2434,
+   "y": 2872
+  },
+  {
+   "name": "Bagheria",
+   "x": 2092,
+   "y": 1318
+  },
+  {
+   "name": "Nicosia",
+   "x": 3671,
+   "y": 1664
+  },
+  {
+   "name": "S. Stefano di Camastra",
+   "x": 3498,
+   "y": 1123
+  },
+  {
+   "name": "Chiaramonte Gulfi",
+   "x": 4499,
+   "y": 2959
+  },
+  {
+   "name": "Ribera",
+   "x": 1937,
+   "y": 2567
+  },
+  {
+   "name": "Villarosa",
+   "x": 3423,
+   "y": 2075
+  },
+  {
+   "name": "Palazzolo Acreide",
+   "x": 4746,
+   "y": 2838
+  },
+  {
+   "name": "Paceco",
+   "x": 606,
+   "y": 1835
+  },
+  {
+   "name": "Linguaglossa",
+   "x": 4828,
+   "y": 1180
+  },
+  {
+   "name": "Floridia",
+   "x": 5188,
+   "y": 2764
+  },
+  {
+   "name": "Barcellona",
+   "x": 4782,
+   "y": 500
+  },
+  {
+   "name": "Comiso",
+   "x": 4341,
+   "y": 3202
+  },
+  {
+   "name": "Caronia",
+   "x": 3600,
+   "y": 1069
+  },
+  {
+   "name": "Roccalumera",
+   "x": 5117,
+   "y": 797
+  },
+  {
+   "name": "Valguarnera",
+   "x": 3689,
+   "y": 2235
+  },
+  {
+   "name": "Gela",
+   "x": 3738,
+   "y": 3071
+  },
+  {
+   "name": "Modica",
+   "x": 4622,
+   "y": 3332
+  },
+  {
+   "name": "Villa San Giovanni",
+   "x": 5452,
+   "y": 217
+  },
+  {
+   "name": "Mazara del Vallo",
+   "x": 805,
+   "y": 2434
+  },
+  {
+   "name": "Avola",
+   "x": 5249,
+   "y": 3073
+  },
+  {
+   "name": "Scoglitti",
+   "x": 4091,
+   "y": 3324
+  },
+  {
+   "name": "Catona",
+   "x": 5500,
+   "y": 303
+  },
+  {
+   "name": "Castellammare del Golfo",
+   "x": 1173,
+   "y": 1607
+  }
+ ],
+ "ports": [
+  {
+   "name": "Trapani",
+   "x": 507,
+   "y": 1708,
+   "capacityTrack": [
+    "2",
+    "1+2T",
+    "1",
+    "3T",
+    "2T"
+   ]
+  },
+  {
+   "name": "Palermo",
+   "x": 1837,
+   "y": 1201,
+   "capacityTrack": [
+    "3",
+    "2+2T",
+    "2",
+    "1",
+    "2T"
+   ]
+  },
+  {
+   "name": "Messina",
+   "x": 5361,
+   "y": 291,
+   "capacityTrack": [
+    "4",
+    "3",
+    "2+2T",
+    "1+2T",
+    "3T"
+   ]
+  },
+  {
+   "name": "Reggio di Calabria",
+   "x": 5489,
+   "y": 444,
+   "capacityTrack": [
+    "3",
+    "2+2T",
+    "2",
+    "1",
+    "2T"
+   ]
+  },
+  {
+   "name": "Catania",
+   "x": 4920,
+   "y": 1857,
+   "capacityTrack": [
+    "2",
+    "1+2T",
+    "1",
+    "3T",
+    "2T"
+   ]
+  },
+  {
+   "name": "Augusta",
+   "x": 5268,
+   "y": 2393,
+   "capacityTrack": [
+    "1",
+    "3T",
+    "2T",
+    "2T",
+    "1T"
+   ]
+  },
+  {
+   "name": "Syracuse",
+   "x": 5416,
+   "y": 2700,
+   "capacityTrack": [
+    "2",
+    "1+2T",
+    "1",
+    "3T",
+    "2T"
+   ]
+  },
+  {
+   "name": "Marsala",
+   "x": 479,
+   "y": 2223,
+   "capacityTrack": [
+    "1",
+    "3T",
+    "2T",
+    "2T",
+    "1T"
+   ]
+  },
+  {
+   "name": "Porto Empedocle",
+   "x": 2464,
+   "y": 2877,
+   "capacityTrack": [
+    "1",
+    "3T",
+    "2T",
+    "2T",
+    "1T"
+   ]
+  },
+  {
+   "name": "Licata",
+   "x": 3219,
+   "y": 3101,
+   "capacityTrack": [
+    "2",
+    "1+2T",
+    "1",
+    "3T",
+    "2T"
+   ]
+  },
+  {
+   "name": "Castellammare del Golfo",
+   "x": 1163,
+   "y": 1570,
+   "capacity": "1T"
+  },
+  {
+   "name": "Termini Imerese",
+   "x": 2434,
+   "y": 1381,
+   "capacity": "1T"
+  },
+  {
+   "name": "Sciacca",
+   "x": 1616,
+   "y": 2590,
+   "capacity": "1T"
+  },
+  {
+   "name": "Gela",
+   "x": 3742,
+   "y": 3086,
+   "capacity": "1T"
+  },
+  {
+   "name": "Scoglitti",
+   "x": 4067,
+   "y": 3324,
+   "capacity": "1T"
+  },
+  {
+   "name": "Pozzallo",
+   "x": 4910,
+   "y": 3536,
+   "capacity": "1T"
+  },
+  {
+   "name": "Avola",
+   "x": 5268,
+   "y": 3082,
+   "capacity": "1T"
+  },
+  {
+   "name": "Acireale",
+   "x": 4988,
+   "y": 1604,
+   "capacity": "1T"
+  },
+  {
+   "name": "Villa San Giovanni",
+   "x": 5442,
+   "y": 194,
+   "capacity": "1T"
+  },
+  {
+   "name": "Catona",
+   "x": 5470,
+   "y": 303,
+   "capacity": "1T"
+  },
+  {
+   "name": "Messina (south)",
+   "x": 5293,
+   "y": 424,
+   "capacity": "1T"
+  }
+ ],
+ "ferryPorts": [
+  {
+   "name": "Capo Peloro",
+   "x": 5390,
+   "y": 161
+  }
+ ],
+ "ferryRoutes": [
+  [
+   "Capo Peloro",
+   "Villa San Giovanni"
+  ],
+  [
+   "Messina",
+   "Catona"
+  ],
+  [
+   "Messina",
+   "Reggio di Calabria"
+  ],
+  [
+   "Messina (south)",
+   "Reggio di Calabria"
+  ]
+ ],
+ "flak": [
+  {
+   "x": 5310,
+   "y": 327,
+   "v": 2
+  },
+  {
+   "x": 5537,
+   "y": 496,
+   "v": 2
+  },
+  {
+   "x": 5356,
+   "y": 146,
+   "v": 2
+  },
+  {
+   "x": 5264,
+   "y": 423,
+   "v": 2
+  },
+  {
+   "x": 5511,
+   "y": 334,
+   "v": 2
+  },
+  {
+   "x": 5283,
+   "y": 236,
+   "v": 2
+  },
+  {
+   "x": 5540,
+   "y": 382,
+   "v": 2
+  },
+  {
+   "x": 5475,
+   "y": 188,
+   "v": 2
+  },
+  {
+   "x": 5357,
+   "y": 265,
+   "v": 4
+  },
+  {
+   "x": 5457,
+   "y": 470,
+   "v": 4
+  }
+ ],
+ "aep": [
+  {
+   "x": 836,
+   "y": 1172,
+   "values": {
+    "Sardinia": 60,
+    "Central": 75,
+    "South": 85
+   }
+  },
+  {
+   "x": 1784,
+   "y": 945,
+   "values": {
+    "Sardinia": 65,
+    "Central": 70,
+    "South": 75
+   }
+  },
+  {
+   "x": 2635,
+   "y": 1185,
+   "values": {
+    "Sardinia": 75,
+    "Central": 70,
+    "South": 70
+   }
+  },
+  {
+   "x": 3299,
+   "y": 1044,
+   "values": {
+    "Sardinia": 80,
+    "Central": 70,
+    "South": 65
+   }
+  },
+  {
+   "x": 4063,
+   "y": 503,
+   "values": {
+    "Sardinia": 90,
+    "Central": 70,
+    "South": 55
+   }
+  },
+  {
+   "x": 4986,
+   "y": 180,
+   "values": {
+    "Sardinia": 100,
+    "Central": 75,
+    "South": 55
+   }
+  },
+  {
+   "x": 5386,
+   "y": 1456,
+   "values": {
+    "South": 55
+   }
+  },
+  {
+   "x": 552,
+   "y": 2523,
+   "values": {
+    "Tunisia": 40,
+    "Pantelleria": 20,
+    "Malta": 50
+   }
+  },
+  {
+   "x": 1498,
+   "y": 2734,
+   "values": {
+    "Tunisia": 45,
+    "Pantelleria": 15,
+    "Malta": 40
+   }
+  },
+  {
+   "x": 2252,
+   "y": 3045,
+   "values": {
+    "Tunisia": 50,
+    "Pantelleria": 20,
+    "Malta": 30
+   }
+  },
+  {
+   "x": 3295,
+   "y": 3248,
+   "values": {
+    "Tunisia": 60,
+    "Pantelleria": 30,
+    "Malta": 20
+   }
+  },
+  {
+   "x": 4148,
+   "y": 3614,
+   "values": {
+    "Tunisia": 70,
+    "Pantelleria": 35,
+    "Malta": 15
+   }
+  },
+  {
+   "x": 5464,
+   "y": 3601,
+   "values": {
+    "Tunisia": 85,
+    "Pantelleria": 50,
+    "Malta": 15
+   }
+  }
+ ],
+ "nrp": [
+  {
+   "x": 1683,
+   "y": 763,
+   "restrictedUse": true
+  },
+  {
+   "x": 350,
+   "y": 2520
+  },
+  {
+   "x": 1405,
+   "y": 2880
+  },
+  {
+   "x": 2062,
+   "y": 3081
+  },
+  {
+   "x": 3482,
+   "y": 3339
+  },
+  {
+   "x": 4248,
+   "y": 3794
+  },
+  {
+   "x": 5669,
+   "y": 3514
+  }
+ ],
+ "seaMines": [
+  {
+   "x": 5174,
+   "y": 136
+  },
+  {
+   "x": 5019,
+   "y": 64
+  },
+  {
+   "x": 5101,
+   "y": 104
+  },
+  {
+   "x": 5480,
+   "y": 766
+  },
+  {
+   "x": 5292,
+   "y": 764
+  },
+  {
+   "x": 5231,
+   "y": 710
+  },
+  {
+   "x": 5563,
+   "y": 729
+  },
+  {
+   "x": 5388,
+   "y": 802
+  }
+ ],
+ "dangerous": [
+  {
+   "x": 1875,
+   "y": 857
+  },
+  {
+   "x": 5291,
+   "y": 1731
+  }
+ ],
+ "hexsideOverrides": [
+  {
+   "hexes": [
+    "57.34",
+    "58.34"
+   ],
+   "set": {
+    "seaBlocked": true,
+    "river": false
+   },
+   "note": "메시나 해협 (시칠리아-칼라브리아)"
+  },
+  {
+   "hexes": [
+    "57.34",
+    "58.33"
+   ],
+   "set": {
+    "seaBlocked": true,
+    "river": false
+   },
+   "note": "메시나 해협 (시칠리아-칼라브리아)"
+  },
+  {
+   "hexes": [
+    "57.33",
+    "58.33"
+   ],
+   "set": {
+    "seaBlocked": true,
+    "river": false
+   },
+   "note": "메시나 해협 (시칠리아-칼라브리아)"
+  },
+  {
+   "hexes": [
+    "57.33",
+    "58.32"
+   ],
+   "set": {
+    "seaBlocked": true,
+    "river": false
+   },
+   "note": "메시나 해협 (시칠리아-칼라브리아)"
+  }
+ ]
+}
