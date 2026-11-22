@@ -1696,10 +1696,11 @@
     "col": 5,
     "row": 20,
     "px": {"x": 450.6, "y": 1702.5},
-    "terrains": ["sea"],
+    "terrains": ["open"],
     "neighbors": ["5.21", "6.20", "6.19", "5.19", "4.19", "4.20"],
     "features": {},
-    "auto": {"landFrac": 0.017, "seaFrac": 0.629, "lavaFrac": 0, "area": {}}
+    "auto": {"landFrac": 0.017, "seaFrac": 0.629, "lavaFrac": 0, "area": {}},
+    "coastal": true
   },
   {
     "id": "5.21",
@@ -2055,8 +2056,7 @@
     "coastal": true,
     "neighbors": ["6.20", "7.19", "7.20", "6.18", "5.20", "5.19"],
     "features": {"settlement": "city", "names": ["Trapani"], "port": {"name": "Trapani", "capacity": "2", "damageTrack": ["2", "1+2T", "1", "3T", "2T"], "symbolInHex": "5.20"}},
-    "auto": {"landFrac": 0.674, "seaFrac": 0.045, "lavaFrac": 0, "area": {"open": 0.144}},
-    "review": ["feat_port_symbol_in_sea"]
+    "auto": {"landFrac": 0.674, "seaFrac": 0.045, "lavaFrac": 0, "area": {"open": 0.144}}
   },
   {
     "id": "6.20",
@@ -6457,7 +6457,7 @@
     "col": 18,
     "row": 13,
     "px": {"x": 1684.3, "y": 2415.6},
-    "terrains": ["lowhills", "hills", "rough", "mountain"],
+    "terrains": ["open", "lowhills", "hills", "rough", "mountain"],
     "coastal": false,
     "neighbors": ["18.14", "19.13", "19.14", "18.12", "17.14", "17.13"],
     "features": {},
@@ -7317,8 +7317,7 @@
     "coastal": true,
     "neighbors": ["20.24", "21.23", "21.24", "20.22", "19.24", "19.23"],
     "features": {"settlement": "city", "names": ["Palermo"]},
-    "auto": {"landFrac": 0.852, "seaFrac": 0, "lavaFrac": 0, "area": {"lowhills": 0.183, "mountain": 0.157}},
-    "review": ["feat_city_extent"]
+    "auto": {"landFrac": 0.852, "seaFrac": 0, "lavaFrac": 0, "area": {"lowhills": 0.183, "mountain": 0.157}}
   },
   {
     "id": "20.24",
@@ -7698,7 +7697,7 @@
     "col": 21,
     "row": 24,
     "px": {"x": 1969, "y": 1263.7},
-    "terrains": ["open", "lowhills"],
+    "terrains": ["lowhills", "hills"],
     "coastal": true,
     "neighbors": ["21.25", "22.24", "22.23", "21.23", "20.23", "20.24"],
     "features": {},
@@ -9053,7 +9052,7 @@
     "col": 25,
     "row": 11,
     "px": {"x": 2348.6, "y": 2689.8},
-    "terrains": ["lowhills", "hills"],
+    "terrains": ["open", "lowhills", "hills"],
     "coastal": false,
     "neighbors": ["25.12", "26.11", "26.10", "25.10", "24.10", "24.11"],
     "features": {},
@@ -15377,10 +15376,11 @@
     "col": 42,
     "row": 5,
     "px": {"x": 3961.9, "y": 3293.2},
-    "terrains": ["sea"],
+    "terrains": ["open"],
     "neighbors": ["42.06", "43.05", "43.06", "42.04", "41.06", "41.05"],
     "features": {},
-    "auto": {"landFrac": 0.019, "seaFrac": 0.866, "lavaFrac": 0, "area": {}}
+    "auto": {"landFrac": 0.019, "seaFrac": 0.866, "lavaFrac": 0, "area": {}},
+    "coastal": true
   },
   {
     "id": "42.06",
@@ -15864,7 +15864,7 @@
     "col": 43,
     "row": 15,
     "px": {"x": 4056.8, "y": 2251},
-    "terrains": ["lowhills", "hills", "rough"],
+    "terrains": ["open", "lowhills", "hills", "rough"],
     "coastal": false,
     "neighbors": ["43.16", "44.15", "44.14", "43.14", "42.14", "42.15"],
     "features": {},
@@ -15875,7 +15875,7 @@
     "col": 43,
     "row": 16,
     "px": {"x": 4056.8, "y": 2141.3},
-    "terrains": ["hills", "rough"],
+    "terrains": ["open", "lowhills", "hills", "rough"],
     "coastal": false,
     "neighbors": ["43.17", "44.16", "44.15", "43.15", "42.15", "42.16"],
     "features": {},
@@ -16636,7 +16636,7 @@
     "col": 45,
     "row": 16,
     "px": {"x": 4246.6, "y": 2141.3},
-    "terrains": ["open", "lowhills"],
+    "terrains": ["open", "lowhills", "hills"],
     "coastal": false,
     "neighbors": ["45.17", "46.16", "46.15", "45.15", "44.15", "44.16"],
     "features": {},
@@ -17439,7 +17439,7 @@
     "col": 47,
     "row": 20,
     "px": {"x": 4436.4, "y": 1702.5},
-    "terrains": ["lowhills", "hills", "rough"],
+    "terrains": ["open", "lowhills", "hills", "rough"],
     "coastal": false,
     "neighbors": ["47.21", "48.20", "48.19", "47.19", "46.19", "46.20"],
     "features": {"settlement": "village", "names": ["Biancavilla"]},
@@ -17808,7 +17808,7 @@
     "col": 48,
     "row": 19,
     "px": {"x": 4531.3, "y": 1757.3},
-    "terrains": ["lowhills", "hills", "rough"],
+    "terrains": ["open", "lowhills", "hills", "rough"],
     "coastal": false,
     "neighbors": ["48.20", "49.19", "49.20", "48.18", "47.20", "47.19"],
     "features": {},
@@ -19987,7 +19987,7 @@
     "col": 54,
     "row": 10,
     "px": {"x": 5100.7, "y": 2744.7},
-    "terrains": ["lowhills", "hills", "rough"],
+    "terrains": ["open", "lowhills", "hills", "rough"],
     "coastal": false,
     "neighbors": ["54.11", "55.10", "55.11", "54.09", "53.11", "53.10"],
     "features": {},
@@ -20949,7 +20949,7 @@
     "terrains": ["hills", "rough"],
     "coastal": true,
     "neighbors": ["56.32", "57.31", "57.32", "56.30", "55.32", "55.31"],
-    "features": {"settlement": "city", "names": ["Messina"], "flak": 2, "port": {"name": "Messina (south)", "capacity": "1T"}},
+    "features": {"settlement": "city", "names": ["Messina"], "flak": 2, "port": {"name": "Messina (south)", "capacity": "1T"}, "ferryPort": "Messina"},
     "auto": {"landFrac": 0.485, "seaFrac": 0, "lavaFrac": 0, "area": {"rough": 0.051}}
   },
   {
@@ -21331,7 +21331,7 @@
     "terrains": ["hills"],
     "coastal": true,
     "neighbors": ["57.34", "58.33", "58.32", "57.32", "56.32", "56.33"],
-    "features": {"settlement": "city", "names": ["Messina"], "flak": 4, "port": {"name": "Messina", "capacity": "4", "damageTrack": ["4", "3", "2+2T", "1+2T", "3T"]}},
+    "features": {"settlement": "city", "names": ["Messina"], "flak": 4, "port": {"name": "Messina", "capacity": "4", "damageTrack": ["4", "3", "2+2T", "1+2T", "3T"]}, "ferryPort": "Messina"},
     "auto": {"landFrac": 0.223, "seaFrac": 0, "lavaFrac": 0, "area": {}}
   },
   {
@@ -21669,7 +21669,7 @@
     "terrains": ["hills"],
     "coastal": true,
     "neighbors": ["58.32", "59.31", "59.32", "58.30", "57.32", "57.31"],
-    "features": {"settlement": "city", "names": ["Reggio di Calabria"], "flak": 4, "port": {"name": "Reggio di Calabria", "capacity": "3", "damageTrack": ["3", "2+2T", "2", "1", "2T"]}},
+    "features": {"settlement": "city", "names": ["Reggio di Calabria"], "flak": 4, "port": {"name": "Reggio di Calabria", "capacity": "3", "damageTrack": ["3", "2+2T", "2", "1", "2T"]}, "ferryPort": "Reggio di Calabria"},
     "auto": {"landFrac": 0.185, "seaFrac": 0.027, "lavaFrac": 0, "area": {}}
   },
   {
@@ -21680,7 +21680,7 @@
     "terrains": ["hills"],
     "coastal": true,
     "neighbors": ["58.33", "59.32", "59.33", "58.31", "57.33", "57.32"],
-    "features": {"settlement": "village", "names": ["Catona"], "flak": 2, "port": {"name": "Catona", "capacity": "1T"}},
+    "features": {"settlement": "village", "names": ["Catona"], "flak": 2, "port": {"name": "Catona", "capacity": "1T"}, "ferryPort": "Catona"},
     "auto": {"landFrac": 0.361, "seaFrac": 0, "lavaFrac": 0, "area": {}}
   },
   {
@@ -21691,7 +21691,7 @@
     "terrains": ["hills", "rough", "mountain"],
     "coastal": true,
     "neighbors": ["58.34", "59.33", "59.34", "58.32", "57.34", "57.33"],
-    "features": {"settlement": "village", "names": ["Villa San Giovanni"], "flak": 2, "port": {"name": "Villa San Giovanni", "capacity": "1T"}},
+    "features": {"settlement": "village", "names": ["Villa San Giovanni"], "flak": 2, "port": {"name": "Villa San Giovanni", "capacity": "1T"}, "ferryPort": "Villa San Giovanni"},
     "auto": {"landFrac": 0.527, "seaFrac": 0, "lavaFrac": 0, "area": {"rough": 0.053}}
   },
   {
