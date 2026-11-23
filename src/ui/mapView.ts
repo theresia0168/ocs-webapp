@@ -621,17 +621,31 @@ export class MapView {
     c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y);
   }
 
+  /** 시설 카운터 (그림이 없으면 글자 배지) */
+  private drawFacilityCounter(img: string, x: number, y: number, S: number, side: 'allied' | 'axis', fallback: string): void {
+    const c = this.ctx, im = this.counterImage(img);
+    if (!im) { this.badge(x + S / 2, y + S / 2, fallback, SIDE_INK[side], '#fff', 12); return; }
+    c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(x + 2, y + 2, S, S);
+    c.drawImage(im, x, y, S, S);
+    c.strokeStyle = SIDE_INK[side]; c.lineWidth = 2.5; c.strokeRect(x, y, S, S);
+  }
+
   private drawFacilities(g: GameState): void {
     for (const vh of g.victoryHexes ?? []) {
       const h = this.map.hex(vh); if (!h) continue;
       const c = this.ctx;
-      c.save(); c.translate(h.px.x - 40, h.px.y + 30);
+      c.save(); c.translate(h.px.x, h.px.y + 42);
       c.beginPath();
       for (let i = 0; i < 10; i++) { const r = i % 2 ? 7 : 16, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(r * Math.cos(a), r * Math.sin(a)); }
       c.closePath(); c.fillStyle = '#ffd21f'; c.fill(); c.strokeStyle = '#5a3d00'; c.lineWidth = 2; c.stroke(); c.restore();
     }
-    for (const hh of g.hedgehogs) { const h = this.map.hex(hh.hex); if (h) this.badge(h.px.x - 40, h.px.y + 42, `HH${hh.level}`, '#6b3a1e'); }
-    for (const b of g.airbases) { const h = this.map.hex(b.hex); if (h) this.badge(h.px.x + 40, h.px.y + 42, b.strip ? '✈S' : `✈${b.level}`, b.side === 'allied' ? '#7a6630' : '#3b5670'); }
+    // 진지 (16.0)·항공 기지 (15.0) 카운터: 헥스 아래쪽 왼편·오른편, 유닛 스택 밑에 깔린다
+    for (const hh of g.hedgehogs) { const h = this.map.hex(hh.hex); if (h) this.drawFacilityCounter(`Hedgehog_${Math.min(4, Math.max(1, hh.level))}.png`, h.px.x - 56, h.px.y + 8, 40, hh.side, `진지${hh.level}`); }
+    for (const b of g.airbases) {
+      const h = this.map.hex(b.hex); if (!h) continue;
+      if (b.strip) this.badge(h.px.x + 34, h.px.y + 38, '비행장', SIDE_INK[b.side], '#fff', 12);
+      else this.drawFacilityCounter(`Airbase_${b.side}_${Math.min(3, Math.max(1, b.level))}.png`, h.px.x + 16, h.px.y + 8, 40, b.side, `✈${b.level}`);
+    }
     for (const [hex, p] of Object.entries(g.ports)) { const h = this.map.hex(hex); if (h && p.hits) this.badge(h.px.x, h.px.y - 58, `항구피해${p.hits}`, '#8a2433', '#fff', 12); }
     // 보급 저장소
     const dumps = new Map<string, number>();

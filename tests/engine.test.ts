@@ -1000,3 +1000,16 @@ describe('상륙 후 이동·LST 항구·DUKW (18.5h, 18.4f, 18.4e)', () => {
     expect(lstOk).toBe(true);
   });
 });
+
+describe('항공 기지 (15.0)', () => {
+  it('자발적 감소는 기지마다 페이즈당 한 번, 레벨 1 아래로는 불가 (15.4)', () => {
+    const map = synth(), ctx = ctxOf(map);
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '5.05'), b = makeUnit(def('b', 'allied', 'leg', 4), '5.05');
+    let s = mkState([a, b], { airbases: [{ hex: '5.05', side: 'allied', level: 3 }] });
+    s = goto(ctx, s, 'mv.move');
+    expect(phasingSide(s.pos)).toBe('allied');
+    s = Actions.reduceAirbase(ctx, s, '5.05', ['a']);
+    expect(s.airbases[0]!.level).toBe(2);
+    expect(() => Actions.reduceAirbase(ctx, s, '5.05', ['b'])).toThrow(RuleError);
+  });
+});

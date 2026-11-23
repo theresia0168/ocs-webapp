@@ -906,6 +906,28 @@ function lossOrderHtml(ids: string[], arId: string, n: number): string {
   return `<div class="muted">손실 순서 (9.11c: AR 유닛이 첫 스텝, 모두 한 스텝씩 잃은 뒤 두 번째): 1. ${ar ? esc(ar.name) : '-'} (AR) ${list}</div>`;
 }
 
+/** 항공 기지 카드: 레벨 효과 (15.0b, 15.2) + 이번 페이즈 사용량 + 있는 항공기 */
+function airbaseInfo(ab: NonNullable<ReturnType<typeof airbaseAt>>): string {
+  const L = ab.level, strip = !!ab.strip;
+  const perLevel = ctx.rules.refitPerLevel?.(ab.side) ?? 2;
+  const refitMax = strip ? 1 : L * perLevel, stackMax = strip ? 4 : 4 + L, unloadMax = strip ? 2 : 2 * L;
+  const vs = viewerSide();
+  const planes = game.aircraft.filter((a) => a.base === ab.hex && !a.dead && a.arrivesTurn === undefined);
+  const act = planes.filter((a) => a.active).length;
+  const img = strip ? '' : `<img src="${esc(counterUrl(`Airbase_${ab.side}_${Math.min(3, Math.max(1, L))}.png`))}" alt="">`;
+  const own = !vs || vs === ab.side;
+  const facts = [
+    `정비 ${refitMax}기/페이즈 · 1T${ab.refitted ? ' <b>(이번 페이즈 정비함)</b>' : ''}`,
+    `활성 항공기 한도 ${stackMax}${own ? ` (지금 ${act})` : ''}`,
+    `하역 ${unloadMax}T/이동 단계${ab.unloadedT ? ` (사용 ${ab.unloadedT}T)` : ''}`,
+    strip ? '대공 없음' : `대공 +${L}`,
+  ];
+  return `<div class="facil">${img}<div><b>${strip ? '비행장' : '항공 기지'}</b> ${SIDE_KO[ab.side]}${strip ? '' : ` · 레벨 ${L}`} ${ruleTip(strip ? ['15.2'] : ['15.0b', '15.1'])}`
+    + `<div class="muted">${facts.join(' · ')}</div>`
+    + (own ? `<div class="muted">항공기 ${planes.length}기 (활성 ${act} · 비활성 ${planes.length - act})</div>` : '')
+    + `</div></div>`;
+}
+
 function hexInfo(hex: HexId): string {
   const h = map.hex(hex)!;
   const t = map.terrain;
@@ -915,8 +937,8 @@ function hexInfo(hex: HexId): string {
   const ports = f.ports ?? (f.port ? [f.port] : []);
   for (const p of ports) rows.push(`<div>항구${p.name ? ' ' + esc(p.name) : ''}: 용량 ${esc(p.capacity)}${game.ports[hex] ? ` · ${game.ports[hex]!.owner ? SIDE_KO[game.ports[hex]!.owner!] : '중립'} · 피해 ${game.ports[hex]!.hits}` : ''}</div>`);
   if (f.flak) rows.push(`<div>지도 대공 ${f.flak}</div>`);
-  const ab = airbaseAt(game, hex); if (ab) rows.push(`<div>항공 기지 ${SIDE_KO[ab.side]} ${ab.strip ? '비행장' : '레벨 ' + ab.level}</div>`);
-  const hog = hedgehogAt(game, hex); if (hog) rows.push(`<div>진지 ${SIDE_KO[hog.side]} 레벨 ${hog.level}</div>`);
+  const ab = airbaseAt(game, hex); if (ab) rows.push(airbaseInfo(ab));
+  const hog = hedgehogAt(game, hex); if (hog) rows.push(`<div class="facil"><img src="${esc(counterUrl(`Hedgehog_${Math.min(4, Math.max(1, hog.level))}.png`))}" alt=""><div><b>진지</b> ${SIDE_KO[hog.side]} · 레벨 ${hog.level} ${ruleTip(['16.0'])}<div class="muted">방어 DRM −${hog.level} · 기습 −1 · 중대전차 ${ruleTip(['16.0d', '16.0e'])}</div></div></div>`);
   const vsd = viewerSide();
   const dumps = game.dumps.filter((d) => dumpHex(game, d) === hex && d.tokens > 0 && !(vsd && d.side !== vsd && (d.onUnitId || unitsAt(hex).some((u) => u.side === d.side))));
   for (const d of dumps) rows.push(`<div>보급 ${SIDE_KO[d.side]} ${fmtTokens(d.tokens)}${d.onUnitId ? ` (적재: ${esc(game.units.find((u) => u.id === d.onUnitId)?.name ?? d.onUnitId)})` : ''}</div>`);

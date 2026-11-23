@@ -390,7 +390,9 @@ export function reduceAirbase(s: GameState, ctx: Ctx, hex: HexId, ids: string[])
   if (!ab || ab.side !== side) throw new RuleError('아군 기지 없음 (15.4)');
   if (ab.strip) throw new RuleError('비행장은 감소 불가 (15.2E)');
   if (ab.level <= 1) throw new RuleError('레벨 1 아래로는 불가 (15.4)');
-  ab.level -= 1;
+  const phaseKey = `${s.pos.turn}:${s.pos.playerTurn}:${s.pos.stepIndex}`;
+  if (ab.reducedPhase === phaseKey) throw new RuleError('한 기지는 페이즈당 한 번만 감소 (15.4)');
+  ab.level -= 1; ab.reducedPhase = phaseKey;
   commitBuilders(b);
   logp(s, `${hex} 항공 기지 → 레벨 ${ab.level}`);
 }
