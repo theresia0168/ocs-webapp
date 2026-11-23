@@ -75,7 +75,8 @@ function hqDrawMobility(hq: Unit): Mobility {
 }
 
 /** 사단 HQ 제한 (13.1d) */
-function hqMaySupply(hq: Unit, u: Unit | null): boolean {
+function hqMaySupply(hq: Unit, u: Unit | null, ctx?: Ctx): boolean {
+  if (u && ctx?.rules.hqServes && !ctx.rules.hqServes(hq, u)) return false; // Sicily II 1.8c
   if (!hq.divisionalHq || !u) return true;
   if (u.formation && u.formation === hq.formation) return true;
   const independent = !u.formation && u.steps <= 1;
@@ -97,7 +98,7 @@ export function accessibleDumps(s: GameState, ctx: Ctx, side: Side, hex: HexId, 
     return a;
   };
   const out: Access[] = [];
-  const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && onMap(u) && hqMaySupply(u, consumer));
+  const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && onMap(u) && hqMaySupply(u, consumer, ctx));
   const throwCache = (cache as Map<string, Set<HexId>> | undefined) ?? new Map<string, Set<HexId>>();
   for (const d of s.dumps) {
     if (d.side !== side || (d.tokens <= 0 && !d.unlimited)) continue;
@@ -370,7 +371,7 @@ export function inTraceSupply(s: GameState, ctx: Ctx, u: Unit, cov?: SupplyCover
   if (!u.hex) return false;
   const c = cov && !(cov instanceof Set) ? cov : supplyCoverage(s, ctx, u.side, cov instanceof Set ? cov : undefined);
   if (c.sources.has(u.hex) || c.draw.has(u.hex)) return true;
-  return c.hqs.some((x) => hqMaySupply(x.hq, u) && x.area.has(u.hex!));
+  return c.hqs.some((x) => hqMaySupply(x.hq, u, ctx) && x.area.has(u.hex!));
 }
 
 // ---------------- 보급 페이즈 (2.3, 12.6, 12.8, 12.10e) ----------------

@@ -141,8 +141,8 @@ export function rebuildUnit(s: GameState, ctx: Ctx, unitId: string, hex: HexId, 
   if (u.noRebuild) throw new RuleError('재건 불가 유닛 (13.5c)');
   if (enemyZoc(s, ctx.map, side).has(hex)) throw new RuleError('적 ZOC 안에서는 재건 불가 (4.5a K)');
   const hq = s.units.find((h) => h.side === side && h.kind === 'hq' && onMap(h) && hexDistance(h.hex!, hex) <= 2
-    && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg'));
-  if (!hq) throw new RuleError('2헥스 안에 전투 모드 HQ 필요 (13.5a)');
+    && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg') && (!ctx.rules.hqServes || ctx.rules.hqServes(h, u)));
+  if (!hq) throw new RuleError(`2헥스 안에 전투 모드 HQ 필요 (13.5a)${ctx.rules.hqServes ? ' — 연합은 같은 진영(미군·영연방) HQ만 (Sicily II 1.8c)' : ''}`);
   const cost = ctx.rules.rebuildCost(u);
   const pool = s.repls[side];
   if (u.dead) {

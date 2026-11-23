@@ -127,6 +127,11 @@ export class MapView {
   onShipClick: (id: string, m: ClickMods) => void = () => {};
   /** 강조된 SP 저장소 클릭 */
   onSpClick: (hex: HexId) => void = () => {};
+  /** 지도 위 SP 더미 클릭 (spd:헥스|진영) 또는 트럭 적재분 클릭 (spc:유닛) */
+  onSpMenu: (id: string, clientX: number, clientY: number) => void = () => {};
+  /** SP를 끌어다 놓기: 출발(spd:/spc:), 놓은 곳의 카운터 id(없으면 null)와 헥스 */
+  onSpDrop: (from: string, toId: string | null, toHex: HexId | null, clientX: number, clientY: number) => void = () => {};
+  private spDrag: { id: string; sx: number; sy: number; wx: number; wy: number; moved: boolean } | null = null;
   /** 지상 유닛 오프맵 박스 (data/sicily2/offmap_boxes.json) */
   groundBoxes: Record<string, Rect> = {};
   /** 트레이 칸 (main이 상태에서 만들어 줌) */
@@ -143,10 +148,19 @@ export class MapView {
       const [wx, wy] = this.world(e.clientX, e.clientY);
       const mk = e.button === 0 ? this.markerAt(wx, wy) : null;
       if (mk) { this.markerDrag = { id: mk.id, x: wx, y: wy }; canvas.style.cursor = 'grabbing'; return; }
+      // SP 더미·트럭 적재분: 끌어서 옮기거나 클릭해서 메뉴
+      const sh = e.button === 0 ? this.counterAt(e.clientX, e.clientY) : null;
+      if (sh && (sh.id.startsWith('spd:') || sh.id.startsWith('spc:'))) { this.spDrag = { id: sh.id, sx: e.clientX, sy: e.clientY, wx, wy, moved: false }; return; }
       this.drag = { x: e.clientX, y: e.clientY, ox: this.ox, oy: this.oy, moved: false };
     });
     canvas.addEventListener('pointermove', (e) => {
       if (this.markerDrag) { const [wx, wy] = this.world(e.clientX, e.clientY); this.markerDrag.x = wx; this.markerDrag.y = wy; this.draw(); return; }
+      if (this.spDrag) {
+        const d = this.spDrag;
+        if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 6) { d.moved = true; canvas.style.cursor = 'grabbing'; }
+        if (d.moved) { const p = this.toMap(e.clientX, e.clientY); d.wx = p.x; d.wy = p.y; this.draw(); }
+        return;
+      }
       if (this.drag) {
         const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
         if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true;
@@ -162,6 +176,14 @@ export class MapView {
         const i = mk ? mk.cells.findIndex((r) => inRect(r, wx, wy)) : -1;
         if (mk && i >= 0) mk.drop(i);
         this.draw(); return;
+      }
+      if (this.spDrag) {
+        const sd = this.spDrag; this.spDrag = null; canvas.style.cursor = '';
+        if (!sd.moved) { this.onSpMenu(sd.id, e.clientX, e.clientY); return; }
+        this.draw();
+        const hit = this.hits.slice().reverse().find((b) => { const p = this.toMap(e.clientX, e.clientY); return !b.id.startsWith('sp') && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h; });
+        this.onSpDrop(sd.id, hit?.id ?? null, hit?.hex ?? this.hexAt(e.clientX, e.clientY), e.clientX, e.clientY);
+        return;
       }
       const d = this.drag; this.drag = null;
       if (!d || d.moved) return;
@@ -444,6 +466,12 @@ export class MapView {
     if (s.selectedHex && this.map.hex(s.selectedHex)) { this.path(s.selectedHex); c.strokeStyle = '#ffde3b'; c.lineWidth = 6; c.stroke(); }
     if (s.game) { this.hits = []; this.drawBoxes(s.game); this.drawFacilities(s.game); this.drawUnits(s.game); this.drawGroundBoxes(s.game); this.drawTray(s.game); this.drawSupplySources(); }
     this.drawFocus();
+    if (this.spDrag?.moved) {
+      const im = this.counterImage('SP_1.png'), S = 44;
+      c.globalAlpha = 0.85;
+      if (im) c.drawImage(im, this.spDrag.wx - S / 2, this.spDrag.wy - S / 2, S, S); else { c.fillStyle = '#ddd'; c.fillRect(this.spDrag.wx - S / 2, this.spDrag.wy - S / 2, S, S); }
+      c.globalAlpha = 1;
+    }
   }
 
   // ---------------- 지도 위 보조표 (턴 트랙, 항구 피해 표, 오프맵 항공 기지) ----------------
@@ -597,6 +625,7 @@ export class MapView {
     for (const [k, t] of dumps) {
       const [hx, side] = k.split('|'); const h = this.map.hex(hx!); if (!h) continue;
       this.drawSpStack(h.px.x - 74, h.px.y - 66, t, side as 'allied' | 'axis', 40);
+      this.hits.push({ id: `spd:${hx}|${side}`, hex: hx!, x: h.px.x - 76, y: h.px.y - 86, w: 64, h: 66 });
     }
     // SP를 쓸 수 있는 저장소 강조 + 클릭 영역
     for (const src of this.state.spSources ?? []) {
@@ -688,6 +717,7 @@ export class MapView {
     const carried = this.state.game?.dumps.filter((d) => d.onUnitId === u.id).reduce((a, d) => a + d.tokens, 0) ?? 0;
     if (carried > 0 && showCarried) this.drawCarried(x, y + S, carried, S);
     if (register) this.hits.push({ id: u.id, hex: u.hex!, x, y, w: S, h: S });
+    if (register && carried > 0 && showCarried && u.kind === 'transport') { const s = Math.round(S * 0.42); this.hits.push({ id: `spc:${u.id}`, hex: u.hex!, x: x - 2, y: y + S - s, w: s * 2.4, h: s + 4 }); }
   }
 
   /** 펼친 스택: 헥스 위쪽에 한 줄로 늘어놓는다 */

@@ -773,6 +773,23 @@ describe('방어측 보급 결정 단계 (9.5, 6차 4번)', () => {
   });
 });
 
+describe('Sicily II 1.8c 사령부 진영', () => {
+  it('연합 HQ는 같은 진영만 일반 보급, 추축 HQ는 진영 무관', () => {
+    const m = synth();
+    const ctx: Ctx = { map: m, rules: { ...SICILY2_RULES, supplySources: (_s, _m, side) => (side === 'allied' ? ['1.01'] : side === 'axis' ? ['10.01'] : []) } };
+    const hq = makeUnit(def('hq', 'allied', 'truck', 6, { kind: 'hq', nationality: 'American', faces: { combat: { strength: 1, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' } as never, move: { strength: 1, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' } as never } }), '1.06');
+    const us = makeUnit(def('us', 'allied', 'leg', 4, { nationality: 'American' }), '1.11');
+    const fr = makeUnit(def('fr', 'allied', 'leg', 4, { nationality: 'French' }), '1.11');
+    const cw = makeUnit(def('cw', 'allied', 'leg', 4, { nationality: 'British' }), '1.11');
+    const s = mkState([hq, us, fr, cw]);
+    expect(inTraceSupply(s, ctx, s.units[0]!)).toBe(true);
+    expect(inTraceSupply(s, ctx, s.units[1]!)).toBe(true);
+    expect(inTraceSupply(s, ctx, s.units[2]!)).toBe(true); // 프랑스는 미군 진영 (1.8)
+    expect(inTraceSupply(s, ctx, s.units[3]!)).toBe(false);
+    expect(SICILY2_RULES.hqServes!({ ...hq, side: 'axis', nationality: 'German' }, { ...us, side: 'axis', nationality: 'Italian' })).toBe(true);
+  });
+});
+
 describe('목표 헥스 먼저 전투 화면 (9.1, 9.6)', () => {
   const setup = () => {
     const m = synth();

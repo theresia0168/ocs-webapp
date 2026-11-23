@@ -937,7 +937,7 @@ function computeRange(): { kind: 'hq' | 'dump'; cells: Set<HexId>; origin: HexId
   const us = selUnits();
   if (us.length === 1 && us[0]!.kind === 'hq' && onMap(us[0]!)) {
     const hq = us[0]!, r = hqRange(game, ctx, hq);
-    return { kind: 'hq', cells: r.area, origin: hq.hex!, text: `${hq.name} 보급 범위 ${r.area.size}헥스 (노랑) · 사령부 자신: ${r.fed ? `${r.fed}에서 보급받음` : '보급원·저장소에 닿지 않음 — 이 범위로 SP를 나를 수 없음'}` };
+    return { kind: 'hq', cells: r.area, origin: hq.hex!, text: `${hq.name} 보급 범위 ${r.area.size}헥스 (노랑) · 사령부 자신: ${r.fed ? `${r.fed}에서 보급받음` : '보급원·저장소에 닿지 않음 — 이 범위로 SP를 나를 수 없음'}${hq.side === 'allied' && ctx.rules.factionOf ? ` · ${ctx.rules.factionOf(hq.nationality) === 'Commonwealth' ? '영연방' : '미군(프랑스 포함)'} 유닛만 보급·재건 (Sicily II 1.8c)` : ''}` };
   }
   if (!us.length && selHex) {
     const side: Side = acting() ?? phasingSide(game.pos) ?? 'allied';
@@ -1048,18 +1048,21 @@ function render(): void {
 // ---------------- 버튼 처리 ----------------
 
 /** 페이지 안 대화 상자 (브라우저 prompt·confirm 대신 — Artifact 화면에서는 그 창이 뜨지 않음) */
-function dialog(o: { title: string; text?: string; input?: number; choices?: Array<[string, string]>; ok?: string }): Promise<string | null> {
+function dialog(o: { title: string; text?: string; input?: number; max?: number; chips?: Array<[string, number]>; choices?: Array<[string, string]>; ok?: string }): Promise<string | null> {
   return new Promise((done) => {
     const el = $('dialog');
     const choices = o.choices ?? [];
     el.innerHTML = `<div class="dbox" role="dialog" aria-modal="true"><div class="dt">${esc(o.title)}</div>${o.text ? `<div class="dx">${esc(o.text)}</div>` : ''}`
-      + (o.input !== undefined ? `<input id="dlgInput" type="number" min="0" step="1" value="${o.input}">` : '')
+      + (o.input !== undefined ? `<div class="tokpick"><button data-step="-1" aria-label="1T 빼기">−</button><input id="dlgInput" type="number" min="0" step="1" ${o.max !== undefined ? `max="${o.max}"` : ''} value="${o.input}"><button data-step="1" aria-label="1T 더하기">+</button><span id="dlgFmt" class="muted"></span></div>` : '')
+      + (o.chips?.length ? `<div class="btns chips">${o.chips.map(([l, v]) => `<button data-chip="${v}">${esc(l)}</button>`).join('')}</div>` : '')
       + `<div class="btns dfoot"><button data-dlg="__cancel">취소 (Esc)</button>${choices.map(([l, v], i) => `<button class="${i === 0 ? 'primary' : ''}" data-dlg="${esc(v)}">${esc(l)}</button>`).join('')}`
       + (choices.length ? '' : `<button class="primary" data-dlg="__ok">${esc(o.ok ?? '확인')} (Enter)</button>`) + '</div></div>';
     el.hidden = false;
     const inp = el.querySelector<HTMLInputElement>('#dlgInput');
     (inp ?? el.querySelector<HTMLButtonElement>('button.primary'))?.focus();
     inp?.select();
+    const fmtNow = () => { const f = el.querySelector('#dlgFmt'); if (f && inp) f.textContent = `= ${fmtTokens(Math.max(0, Number(inp.value) || 0))}`; };
+    fmtNow(); inp?.addEventListener('input', fmtNow);
     const finish = (v: string | null) => { el.hidden = true; el.innerHTML = ''; window.removeEventListener('keydown', key, true); done(v); };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null); }
@@ -1067,6 +1070,13 @@ function dialog(o: { title: string; text?: string; input?: number; choices?: Arr
     };
     window.addEventListener('keydown', key, true);
     el.onclick = (e) => {
+      const ch = (e.target as HTMLElement).closest<HTMLElement>('[data-chip],[data-step]');
+      if (ch && inp) {
+        const cur = Math.max(0, Number(inp.value) || 0);
+        let v = ch.dataset.chip !== undefined ? Number(ch.dataset.chip) : cur + Number(ch.dataset.step);
+        if (o.max !== undefined) v = Math.min(o.max, v);
+        inp.value = String(Math.max(0, v)); fmtNow(); return;
+      }
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-dlg]');
       if (!b) return;
       const v = b.dataset.dlg!;
@@ -1075,11 +1085,85 @@ function dialog(o: { title: string; text?: string; input?: number; choices?: Arr
   });
 }
 
-async function askInt(msg: string, def = 1): Promise<number | null> {
-  const v = await dialog({ title: msg, input: def });
+
+/** 보급 양 고르기: 1T·1 SP·… 빠른 버튼과 −/+ (숫자 입력은 그대로 가능) */
+async function askTokens(title: string, max: number | null, def: number, text?: string): Promise<number | null> {
+  const cap = max ?? 400;
+  const chips: Array<[string, number]> = [];
+  for (const v of [1, 2, 4, 8, 12, 20, 40]) if (v <= cap) chips.push([fmtTokens(v), v]);
+  if (max !== null && max > 0 && !chips.some(([, v]) => v === max)) chips.push([`전부 ${fmtTokens(max)}`, max]);
+  chips.unshift(['0', 0]);
+  const v = await dialog({ title, text: text ?? (max !== null ? `최대 ${fmtTokens(max)} · 1 SP = 4T` : '1 SP = 4T'), input: Math.min(def, cap), max: max ?? undefined, chips });
   if (v === null) return null;
   const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+  return Number.isFinite(n) && n >= 0 ? Math.min(cap, Math.floor(n)) : null;
+}
+
+/** 이 헥스의 아군 지상 SP (트럭·상륙정 적재분 제외) */
+const groundTokens = (hex: HexId, side: Side) => game.dumps.filter((d) => d.side === side && !d.onUnitId && dumpHex(game, d) === hex).reduce((a, d) => a + (d.unlimited ? 400 : d.tokens), 0);
+const carriedTokens = (id: string) => game.dumps.filter((d) => d.onUnitId === id).reduce((a, d) => a + d.tokens, 0);
+const truckRoom = (u: Unit) => (u.points ?? 1) * 4 - carriedTokens(u.id);
+
+/** 지도 위 SP 메뉴 (클릭) */
+function showSpMenu(id: string, clientX: number, clientY: number): void {
+  const side = acting();
+  const el = document.getElementById('ctxmenu')!;
+  const b = (label: string, act: string, title = '') => `<button data-act="${esc(act)}" title="${esc(title)}">${esc(label)}</button>`;
+  let html = '';
+  if (id.startsWith('spd:')) {
+    const [hex, sd] = id.slice(4).split('|') as [HexId, Side];
+    if (sd !== side) { flash(side ? '적 보급 저장소' : '지금 행동하는 진영이 없음'); return; }
+    const tot = groundTokens(hex, sd);
+    const trucks = unitsAt(hex).filter((u) => u.side === sd && u.kind === 'transport' && truckRoom(u) > 0);
+    html = `<div class="mh"><div><b>${hex} 보급 ${fmtTokens(tot)}</b><div class="muted">끌어서 트럭에 놓으면 싣기, 다른 헥스에 놓으면 철도·해상 수송</div></div></div>`
+      + (trucks.length ? `<div class="sec">트럭에 싣기 (13.2f)</div>${trucks.map((u) => b(`${u.name} (빈 칸 ${fmtTokens(truckRoom(u))})`, `load:${u.id}`)).join('')}` : '<div class="mi dis">같은 헥스에 빈 트럭 없음</div>')
+      + `<div class="sep"></div>${b('철도로 보내기 — 도착 헥스 고르기', `sprail:${hex}`, '13.3')}${map.hex(hex)?.features.port ? b('해상 수송 — 도착 항구 고르기', `spsea:${hex}`, '19.0') : ''}`
+      + b((game.supplyPrefer ?? []).includes(hex) ? '★ 먼저 쓰기 해제' : '★ 이 저장소부터 쓰기', `spprefer:${hex}`, '공격·연료 등 SP를 낼 때 이 저장소부터 (6차 3번)');
+  } else {
+    const u = U(id.slice(4)); if (!u?.hex) return;
+    if (u.side !== side) { flash('적 트럭'); return; }
+    html = `<div class="mh"><div><b>${esc(u.name)} 적재 ${fmtTokens(carriedTokens(u.id))}</b><div class="muted">끌어서 트럭이 있는 헥스에 놓아도 내림</div></div></div>`
+      + b(`${u.hex}에 내리기 (13.2f)`, `unload:${u.id}`) + (truckRoom(u) > 0 ? b(`더 싣기 (빈 칸 ${fmtTokens(truckRoom(u))})`, `load:${u.id}`) : '');
+  }
+  el.innerHTML = html;
+  el.style.display = 'block';
+  const r = el.getBoundingClientRect();
+  el.style.left = Math.max(4, Math.min(clientX, innerWidth - r.width - 8)) + 'px';
+  el.style.top = Math.max(4, Math.min(clientY, innerHeight - r.height - 8)) + 'px';
+}
+
+/** SP 끌어다 놓기 */
+async function spDrop(from: string, toId: string | null, toHex: HexId | null, cx = 0, cy = 0): Promise<void> {
+  const side = acting();
+  if (!side) return;
+  if (from.startsWith('spc:')) {
+    const tr = U(from.slice(4));
+    if (!tr?.hex || tr.side !== side) return;
+    if (toHex !== tr.hex) { flash('트럭이 있는 헥스에만 내릴 수 있음 — 트럭을 먼저 옮기세요 (13.2f)'); return; }
+    return onAct(`unload:${tr.id}`);
+  }
+  const [hex, sd] = from.slice(4).split('|') as [HexId, Side];
+  if (sd !== side) { flash('적 보급 저장소'); return; }
+  let tgt = toId ? game.units.find((u) => u.id === toId) : undefined;
+  // 같은 헥스 스택 위에 놓으면: 빈 트럭이 하나면 그 트럭, 여럿이면 고르는 메뉴
+  if ((!tgt || tgt.kind !== 'transport') && toHex === hex) {
+    const trucks = unitsAt(hex).filter((u) => u.side === side && u.kind === 'transport' && truckRoom(u) > 0);
+    if (trucks.length === 1) tgt = trucks[0];
+    else if (trucks.length > 1) { showSpMenu(from, cx, cy); return; }
+    else { flash('같은 헥스에 빈 트럭 없음 (13.2f)'); return; }
+  }
+  if (tgt) {
+    if (tgt.kind !== 'transport' || tgt.side !== side) { flash('트럭(수송 유닛)에 놓아야 실립니다'); return; }
+    if (tgt.hex !== hex) { flash('같은 헥스의 트럭에만 실을 수 있음 (13.2f)'); return; }
+    return onAct(`load:${tgt.id}`);
+  }
+  if (!toHex || toHex === hex) return;
+  const port = !!map.hex(hex)?.features.port && !!map.hex(toHex)?.features.port;
+  const how = port ? await dialog({ title: `${hex} → ${toHex}`, text: '어떻게 보낼까요?', choices: [['철도', 'rail'], ['해상 수송', 'sea']] }) : 'rail';
+  if (!how) return;
+  const t = await askTokens(`${hex} → ${toHex} ${how === 'rail' ? '철도' : '해상'} 수송할 보급`, groundTokens(hex, side), 4);
+  if (!t) return;
+  tryDo(() => (how === 'rail' ? Actions.rail : Actions.sea)(ctx, game, [], t, hex, toHex));
 }
 
 async function askYes(title: string, text?: string, ok = '예'): Promise<boolean> {
@@ -1125,7 +1209,7 @@ async function onAct(a: string): Promise<void> {
       if (type === 'antiship') { const t = game.ships.find((s2) => s2.hex === selHex && s2.side !== side && !s2.dead); if (!t) { flash('목표 함선 없음'); return; } o.shipId = t.id; }
       if (type === 'transport' || type === 'drop') {
         const base = game.aircraft.find((p) => p.id === [...selAir][0])?.base;
-        const t = await askInt('수송할 보급 토큰 수 (유닛은 체크된 지상 유닛)', 0); if (t === null) return;
+        const t = await askTokens('수송할 보급 (유닛은 체크된 지상 유닛)', base ? groundTokens(base, side) : null, 0); if (t === null) return;
         o.cargoTokens = t; o.cargoUnitIds = selUnits().filter((u) => u.hex === base || (base && u.hex === ctx.rules.airBaseBox?.[base])).map((u) => u.id);
       }
       if (tryDo(() => Actions.mission(ctx, game, o))) selAir.clear();
@@ -1171,7 +1255,7 @@ async function onAct(a: string): Promise<void> {
       const ids = selUnits().filter((u) => u.hex?.startsWith('box:') && u.side === side2);
       const from = ids[0]?.hex ?? selBox;
       if (!from) { flash('박스를 먼저 고르세요'); return; }
-      const t = await askInt(`${placeName(from)}에서 같이 보낼 보급 토큰 수 (1 SP = 4T, 박스 보급은 무제한)`, ids.length ? 0 : 4); if (t === null) return;
+      const t = await askTokens(`${placeName(from)}에서 같이 보낼 보급 (박스 보급은 무제한)`, Math.max(0, ctx.rules.seaCap(game, side2) * 4 - game.seaCapUsed[side2] * 4), ids.length ? 0 : 4, '해상 수송량 안에서'); if (t === null) return;
       const ports = [...map.hexes.keys()].filter((h) => map.hex(h)!.features.port && game.ports[h]?.owner === side2 && (!ctx.rules.portUsable || ctx.rules.portUsable(h, side2)));
       if (!ports.length) { flash('쓸 수 있는 아군 항구가 없음 (1.2c)'); return; }
       startPick(`도착 항구 (1.2c 사용 가능 아군 항구)`, ports, (h) => { if (tryDo(() => Actions.sea(ctx, game, ids.map((u) => u.id), t, from, h))) { sel.clear(); selBox = null; selHex = h; } });
@@ -1191,13 +1275,30 @@ async function onAct(a: string): Promise<void> {
     case 'breakout': tryDo(() => Actions.breakout(ctx, game, x!)); break;
     case 'fuelhq': tryDo(() => Actions.fuelHq(ctx, game, x!)); break;
     case 'fuelform': tryDo(() => Actions.fuelFormation(ctx, game, a.slice(9))); break;
-    case 'load': { const t = await askInt('실을 토큰 수 (1 SP = 4T)', 4); if (t !== null) tryDo(() => Actions.loadTruck(game, x!, t)); break; }
-    case 'unload': { const t = await askInt('내릴 토큰 수', 4); if (t !== null) tryDo(() => Actions.unloadTruck(ctx, game, x!, t)); break; }
+    case 'load': {
+      const u = U(x!); const max = Math.min(truckRoom(u), groundTokens(u.hex!, u.side));
+      if (max <= 0) { flash(truckRoom(u) <= 0 ? '트럭이 가득 참' : '같은 헥스에 실을 보급 없음 (13.2f)'); break; }
+      const t = await askTokens(`${u.name}에 실을 보급`, max, max); if (t) tryDo(() => Actions.loadTruck(game, x!, t)); break;
+    }
+    case 'unload': {
+      const max = carriedTokens(x!);
+      const t = await askTokens(`${U(x!).name}에서 내릴 보급`, max, max); if (t) tryDo(() => Actions.unloadTruck(ctx, game, x!, t)); break;
+    }
+    case 'spprefer': tryDo(() => toggleSupplyPrefer(game, a.slice(9))); break;
+    case 'sprail': case 'spsea': {
+      const hex = a.slice(k.length + 1) as HexId;
+      const t = await askTokens(`${hex}에서 ${k === 'sprail' ? '철도' : '해상'} 수송할 보급`, groundTokens(hex, side), 4); if (!t) return;
+      const cands = k === 'sprail'
+        ? [...map.hexes.keys()].filter((h) => h !== hex && map.hex(h)!.neighbors.some((n) => map.side(h, n)?.railroad) && (map.hex(h)!.features.settlement || map.hex(h)!.features.port))
+        : [...map.hexes.keys()].filter((h) => h !== hex && map.hex(h)!.features.port && game.ports[h]?.owner === side);
+      startPick(k === 'sprail' ? '철도 도착 헥스' : '도착 항구', cands, (h) => tryDo(() => (k === 'sprail' ? Actions.rail : Actions.sea)(ctx, game, [], t, hex, h)));
+      break;
+    }
     case 'extender': tryDo(() => Actions.makeExtender(ctx, game, x!)); break;
     case 'collapse': tryDo(() => Actions.collapseExtender(game, x!)); break;
     case 'rail': case 'sea': {
       const u = U(x!); const ids = selUnits().filter((v) => v.hex === u.hex).map((v) => v.id);
-      const t = await askInt('같이 보낼 보급 토큰 수', 0); if (t === null) return;
+      const t = await askTokens('같이 보낼 보급', groundTokens(u.hex!, u.side), 0); if (t === null) return;
       const cands = k === 'rail'
         ? [...map.hexes.keys()].filter((h) => map.hex(h)!.neighbors.some((n) => map.side(h, n)?.railroad) && (map.hex(h)!.features.settlement || map.hex(h)!.features.port))
         : [...map.hexes.keys()].filter((h) => map.hex(h)!.features.port && game.ports[h]?.owner === u.side);
@@ -1206,7 +1307,7 @@ async function onAct(a: string): Promise<void> {
     }
     case 'breakdown': tryDo(() => Actions.breakdown(game, x!)); break;
     case 'kill': if (await askYes('이 유닛을 제거할까요?', '스택 초과(4.8a)를 풀 때 씁니다', '제거')) tryDo(() => eliminateUnit(game, x!)); break;
-    case 'lcload': { const t = await askInt('같이 실을 보급 토큰', 0); if (t === null) return; tryDo(() => Actions.loadLC(ctx, game, [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
+    case 'lcload': { const lc0 = game.ships.find((s2) => s2.id === [...selShip][0]); const t = await askTokens('같이 실을 보급', lc0?.hex ? groundTokens(lc0.hex, lc0.side) : null, 0); if (t === null) return; tryDo(() => Actions.loadLC(ctx, game, [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
     case 'land': if (selHex) tryDo(() => Actions.land(ctx, game, [...selShip][0]!, selHex!)); break;
     case 'build': {
       if (!selHex) return;
@@ -1248,6 +1349,8 @@ async function main(): Promise<void> {
   view.onShipClick = onShipClick;
   view.onPlaceClick = onPlaceClick;
   view.onSpClick = (hex) => tryDo(() => toggleSupplyPrefer(game, hex));
+  view.onSpMenu = (id, x, y) => showSpMenu(id, x, y);
+  view.onSpDrop = (from, toId, toHex, x, y) => { void spDrop(from, toId, toHex, x, y); };
   view.tray = (g): TrayBox[] => {
     const out: TrayBox[] = [];
     const groups = new Map<string, Aircraft[]>();

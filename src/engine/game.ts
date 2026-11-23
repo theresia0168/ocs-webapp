@@ -67,6 +67,8 @@ export interface GameRules {
   facilityOnlyAircraft?: RegExp;
   /** 국적 → 진영(faction). 같은 공격·포격·항공 임무에는 한 진영만 (Sicily II 1.8a·b) */
   factionOf?(nationality: string | undefined): string;
+  /** 이 HQ가 이 유닛을 보급·재건할 수 있는가 (Sicily II 1.8c: 연합 HQ는 자기 진영만) */
+  hqServes?(hq: import('./units').Unit, u: import('./units').Unit): boolean;
   /** 턴당 철도 수송량 (13.3b) */
   railCap(s: GameState, side: Side): number;
   /** 턴당 해상 수송량 (19.0f) */

@@ -271,6 +271,8 @@ export const SICILY2_RULES: GameRules = {
   facilityOnlyAircraft: /B-17|B-24|Wellington/, // 1.9c
   // 1.8: 추축 = 독일(루프트바페 포함)·이탈리아, 연합 = 영연방(영국·캐나다·RN)·미국(미군·미 함선·프랑스)
   factionOf: (n) => (n === 'Canadian' || n === 'British' ? 'Commonwealth' : n === 'French' ? 'American' : n ?? ''),
+  // 1.8c: 추축 HQ는 진영 무관, 연합 HQ는 자기 진영(미군·영연방) 유닛만 보급·재건
+  hqServes: (hq, u) => hq.side === 'axis' || SICILY2_RULES.factionOf!(hq.nationality) === SICILY2_RULES.factionOf!(u.nationality),
   refitPerLevel: (side) => (side === 'allied' && SICILY2_OPTIONS.slowRefit ? 1 : 2),
   airStripsAllowed: false, // 가정값
   portCapacityT,
