@@ -112,6 +112,33 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(typeof inTraceSupply(s, ctx, sv)).toBe('boolean');
   });
 
+  it('플레이 구역: GBII 5.1은 지도 C만, 구역 밖은 진입 금지·보급원 아님', () => {
+    const s = beginGame(ctx, build('cbgb2-gbii-5-1'));
+    for (const u of s.units.filter(onMap)) expect(map.hex(u.hex!)!.zone, u.name).toBe('GB C');
+    expect(CBGB2_RULES.forbiddenHex!('axis', 'GB B10.10')).toBe(true);
+    expect(CBGB2_RULES.forbiddenHex!('axis', 'GB C10.10')).toBe(false);
+    for (const side of ['axis', 'allied'] as const) {
+      const src = CBGB2_RULES.supplySources(s, map, side);
+      expect(src.length, side).toBeGreaterThan(0);
+      for (const h of src) expect(map.hex(h)!.zone).toBe('GB C');
+    }
+    // 서쪽 가장자리가 추축, 동쪽 가장자리가 소련
+    const ax = CBGB2_RULES.supplySources(s, map, 'axis').map((h) => map.hex(h)!.px.x), sv = CBGB2_RULES.supplySources(s, map, 'allied').map((h) => map.hex(h)!.px.x);
+    expect(Math.max(...ax)).toBeLessThan(Math.min(...sv));
+    // 전체 지도 시나리오로 바꾸면 제한이 풀린다
+    beginGame(ctx, build('cbgb2-cb-7-1-7-2'));
+    expect(CBGB2_RULES.forbiddenHex!('axis', 'GB B10.10')).toBe(false);
+  });
+
+  it('플레이 구역: GBII 캠페인은 GBII 지도만, CB 6.1은 남동 보드만', () => {
+    build('cbgb2-gbii-7-1');
+    expect(CBGB2_RULES.forbiddenHex!('axis', 'EatG A10.10')).toBe(true);
+    expect(CBGB2_RULES.forbiddenHex!('axis', 'GB F5.10')).toBe(false);
+    const s = build('cbgb2-cb-6-1');
+    expect(s.units.filter(onMap).length).toBeGreaterThan(20);
+    expect(CBGB2_RULES.forbiddenHex!('axis', 'GB C10.10')).toBe(true);
+  });
+
   for (const id of ['cbgb2-gbii-5-1', 'cbgb2-cb-training-chir-river-battles']) {
     it(`${id}: 마지막 턴까지 단계 진행`, () => {
       let s = beginGame(ctx, build(id));

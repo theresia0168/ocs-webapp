@@ -16,6 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
+import { cbPlayArea, setCbPlayArea, type CbArea } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -36,6 +37,8 @@ export interface CbScenario extends ScenarioRules {
   railCap?: Partial<Record<Side, number>>;
   /** 매 턴 받는 SP (작은 시나리오) */
   spPerTurn?: Partial<Record<Side, number>>;
+  /** 쓰는 지도 범위. 없으면 지도 전체 */
+  area?: CbArea;
   /** 어느 게임의 시나리오인가 (타이틀 메뉴 구분) */
   game: 'gb2' | 'cb' | 'combined';
 }
@@ -44,11 +47,15 @@ const GB_VP = ['4.6 독립 플레이 승리 점수(지도의 [숫자] VP 헥스 
 const ASSUMED = '시나리오 책이 자료에 없어 마지막 턴·첫 플레이어·승리 조건은 가정값 — 규칙서를 확인해 고칠 것';
 const END = cbTurn(1943, 5, 29);
 
+/** GBII 지도 구역 전체 (규칙서 'Map Area: All') */
+const GB_ALL = ['GB A', 'GB B', 'GB C', 'GB D', 'GB E', 'GB F'];
+const gbMaps = (s: string) => s.split('').map((c) => `GB ${c}`);
+
 function gb(name: string, start: [number, number, number], last: [number, number, number], first: Side, order: Side[], victory: string[], special: string[] = [], extra: Partial<CbScenario> = {}): CbScenario {
-  return { game: 'gb2', name, startTurn: cbTurn(...start), lastTurn: cbTurn(...last), firstPlayer: first, setupOrder: order as Array<'allied' | 'axis'>, victory, special, ...extra };
+  return { game: 'gb2', area: { zones: GB_ALL }, name, startTurn: cbTurn(...start), lastTurn: cbTurn(...last), firstPlayer: first, setupOrder: order as Array<'allied' | 'axis'>, victory, special, ...extra };
 }
-function cb(game: CbScenario['game'], name: string, start: [number, number, number], last: [number, number, number], first: Side, special: string[] = []): CbScenario {
-  return { game, name, startTurn: cbTurn(...start), lastTurn: cbTurn(...last), firstPlayer: first, setupOrder: ['allied', 'axis'], victory: ['승리 조건: 시나리오 책 확인 필요 (자료 없음)'], special: [ASSUMED, ...special] };
+function cb(game: CbScenario['game'], name: string, start: [number, number, number], last: [number, number, number], first: Side, special: string[] = [], boards?: string[]): CbScenario {
+  return { game, ...(boards ? { area: { boards } } : {}), name, startTurn: cbTurn(...start), lastTurn: cbTurn(...last), firstPlayer: first, setupOrder: ['allied', 'axis'], victory: ['승리 조건: 시나리오 책 확인 필요 (자료 없음)'], special: [ASSUMED, ...special] };
 }
 
 const TYPHOON = ['1941년 10월 1일은 비행 굴림 없이 항상 비행 가능', '소련 예비 마커 없음'];
@@ -56,39 +63,39 @@ export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
   // ---- Guderian's Blitzkrieg II
   'cbgb2-gbii-5-1': gb('GBII 5.1 Drive on Bryansk', [1941, 10, 1], [1941, 10, 8], 'axis', ['allied', 'axis'],
     ['독일이 브랸스크·오룔·므첸스크를 점령해 지키면 승리'], ['지도: C만', '증원 없음, 양측 매 턴 3 SP', ...TYPHOON, 'Tree-Bark Soup 마커 5, 대량 공격 0'],
-    { noReinforcements: true, spPerTurn: { axis: 3, allied: 3 }, reserveMarkers: { allied: 0 } }),
+    { noReinforcements: true, spPerTurn: { axis: 3, allied: 3 }, reserveMarkers: { allied: 0 }, area: { zones: gbMaps('C') } }),
   'cbgb2-gbii-5-2': gb("GBII 5.2 Guderian's Blitzkrieg", [1941, 10, 1], [1941, 11, 15], 'axis', ['allied', 'axis'],
     ['독일 VP 합계가 10보다 크면 독일 승리'], ['지도: C·F', '도착표의 유닛(편제)마다 주사위: 4–6이면 등장 (보충도 같음), 철도 수송량·도착 SP는 절반(내림)', ...TYPHOON, 'Tree-Bark Soup 5, 대량 공격 0'],
-    { reserveMarkers: { allied: 0 } }),
+    { reserveMarkers: { allied: 0 }, area: { zones: gbMaps('CF') } }),
   'cbgb2-gbii-5-3': gb('GBII 5.3 The Northern Pincers', [1941, 10, 1], [1941, 11, 15], 'axis', ['allied', 'axis'],
     ['독일 VP 합계가 23보다 크면 독일 승리'], ['지도: B·E', '도착표의 유닛(편제)마다 주사위: 4–6이면 등장, 철도 수송량·도착 SP는 절반(올림)', ...TYPHOON, 'Tree-Bark Soup 5, 대량 공격 0'],
-    { reserveMarkers: { allied: 0 } }),
+    { reserveMarkers: { allied: 0 }, area: { zones: gbMaps('BE') } }),
   'cbgb2-gbii-6-1': gb('GBII 6.1 Initial German Offensive', [1941, 10, 1], [1941, 12, 5], 'axis', ['allied', 'axis'], ['독일 VP 합계가 74보다 크면 독일 승리', ...GB_VP], ['7.1 배치 사용', ...TYPHOON]),
   'cbgb2-gbii-6-2': gb('GBII 6.2 Stumbling Forward', [1941, 11, 15], [1941, 12, 5], 'axis', ['allied', 'axis'], ['독일 VP 합계가 70보다 크면 독일 승리 (역사상 74)', ...GB_VP], ['7.2 배치 사용', '2.3a·b·c 적용된 상태'], { reserveMarkers: { allied: 12 } }),
   'cbgb2-gbii-6-3': gb('GBII 6.3 The Red Army Returns the Favor!', [1941, 12, 5], [1942, 1, 1], 'allied', ['allied', 'axis'], ['독일 VP 합계가 48보다 크면 독일 승리', ...GB_VP], ['7.3 배치 사용', '2.3a–d 적용된 상태'], { reserveMarkers: { allied: 12 } }),
   'cbgb2-gbii-6-4': gb('GBII 6.4 The General Offensive', [1942, 1, 8], [1942, 4, 1], 'allied', ['allied', 'axis'], ['독일 VP 합계가 43보다 크면 독일 승리', ...GB_VP], ['7.4 배치 사용', '2.3a–d 적용된 상태'], { reserveMarkers: { allied: 12 } }),
-  'cbgb2-gbii-6-5': gb('GBII 6.5 Summer in AGC', [1942, 6, 5], [1942, 7, 29], 'allied', ['allied', 'axis'], ['독일 VP 합계가 35보다 크면 독일 승리', ...GB_VP], ['7.5 배치 사용', '지도: A·B·D·E'], { reserveMarkers: { allied: 12 } }),
+  'cbgb2-gbii-6-5': gb('GBII 6.5 Summer in AGC', [1942, 6, 5], [1942, 7, 29], 'allied', ['allied', 'axis'], ['독일 VP 합계가 35보다 크면 독일 승리', ...GB_VP], ['7.5 배치 사용', '지도: A·B·D·E'], { reserveMarkers: { allied: 12 }, area: { zones: gbMaps('ABDE') } }),
   'cbgb2-gbii-6-6': gb('GBII 6.6 Operation Kremlin (Small)', [1942, 6, 26], [1942, 10, 29], 'axis', ['allied', 'axis'], ['독일 VP 합계가 32보다 크면 독일 승리', ...GB_VP], ['7.6 배치 사용'], { reserveMarkers: { allied: 12 } }),
   'cbgb2-gbii-6-7': gb('GBII 6.7 Full-Bore Moscow (Small)', [1942, 6, 26], [1942, 10, 29], 'axis', ['allied', 'axis'], ['독일 VP 합계가 45보다 크면 독일 승리', ...GB_VP], ['7.7 배치 사용 — 독일 유동 부대의 집결지 배분은 수동'], { reserveMarkers: { allied: 12 } }),
-  'cbgb2-gbii-6-8': gb('GBII 6.8 Operation Mars (Small)', [1942, 11, 26], [1942, 12, 26], 'allied', ['axis', 'allied'], ['승리 조건: 규칙서 6.8 확인'], ['지도: A·B만', '2.9a–d 적용된 상태', '보충·도착 SP·철도 수송량·증원은 전체 지도 값의 100%'], { reserveMarkers: { allied: 12 } }),
+  'cbgb2-gbii-6-8': gb('GBII 6.8 Operation Mars (Small)', [1942, 11, 26], [1942, 12, 26], 'allied', ['axis', 'allied'], ['승리 조건: 규칙서 6.8 확인'], ['지도: A·B만', '2.9a–d 적용된 상태', '보충·도착 SP·철도 수송량·증원은 전체 지도 값의 100%'], { reserveMarkers: { allied: 12 }, area: { zones: gbMaps('AB') } }),
   'cbgb2-gbii-7-1': gb('GBII 7.1 Typhoon — Campaign Start I', [1941, 10, 1], [1943, 5, 29], 'axis', ['allied', 'axis'], GB_VP, [...TYPHOON, '대량 공격 4, Tree-Bark Soup 10']),
   'cbgb2-gbii-7-2': gb('GBII 7.2 Campaign Start II — The Final Lurch', [1941, 11, 15], [1943, 5, 29], 'axis', ['allied', 'axis'], GB_VP, ['2.3a·b·c 적용된 상태', '대량 공격 4, Tree-Bark Soup 3, 스키 대대 16'], { reserveMarkers: { allied: 12 } }),
   'cbgb2-gbii-7-3': gb('GBII 7.3 Campaign Start III — The Russians Strike Back!', [1941, 12, 5], [1943, 5, 29], 'allied', ['allied', 'axis'], GB_VP, ['2.3a–d 적용된 상태', '대량 공격 4, Tree-Bark Soup 3'], { reserveMarkers: { allied: 12 } }),
   'cbgb2-gbii-7-4': gb("GBII 7.4 Campaign Start IV — Stalin's General Offensive", [1942, 1, 8], [1943, 5, 29], 'allied', ['allied', 'axis'], GB_VP, ['2.3a–d 적용된 상태', '대량 공격 3, Tree-Bark Soup 3'], { reserveMarkers: { allied: 12 } }),
-  'cbgb2-gbii-7-5': gb('GBII 7.5 Campaign Start V — Summer 1942', [1942, 6, 5], [1943, 5, 29], 'allied', ['allied', 'axis'], GB_VP, ['지도: A·B·D·E', 'A25.35 단선 철도는 소련 철도망과 이어지지 않음 (철도 종점 역할만)', 'Tree-Bark Soup 7, 대량 공격 0'], { reserveMarkers: { allied: 12 } }),
+  'cbgb2-gbii-7-5': gb('GBII 7.5 Campaign Start V — Summer 1942', [1942, 6, 5], [1943, 5, 29], 'allied', ['allied', 'axis'], GB_VP, ['지도: A·B·D·E', 'A25.35 단선 철도는 소련 철도망과 이어지지 않음 (철도 종점 역할만)', 'Tree-Bark Soup 7, 대량 공격 0'], { reserveMarkers: { allied: 12 }, area: { zones: gbMaps('ABDE') } }),
   'cbgb2-gbii-7-6': gb('GBII 7.6 Campaign Start VI — Operation Kremlin', [1942, 6, 26], [1943, 5, 29], 'axis', ['allied', 'axis'], GB_VP, ['2.3a–d 적용된 상태'], { reserveMarkers: { allied: 12 } }),
   'cbgb2-gbii-7-7': gb('GBII 7.7 Campaign Start VII — Full On Moscow', [1942, 6, 26], [1943, 5, 29], 'axis', ['allied', 'axis'], GB_VP, ['배치 순서: 고정 헥스 유닛(소련→독일) → 독일 유동 부대를 세 집결지에 비밀 배분 → 소련 유동 전차군단 → 항공 → 독일 유동 부대 배치 (수동)', 'GBII 지도 밖으로의 추축 전출은 무시'], { reserveMarkers: { allied: 12 } }),
   'cbgb2-gbii-7-8': gb('GBII 7.8 Campaign Start VIII — Operation Mars', [1942, 11, 19], [1943, 3, 22], 'allied', ['axis', 'allied'], GB_VP, ['대량 공격 진행 중: 소련 플레이어 턴부터 시작(독일 턴은 이미 끝남), 2턴 선공은 소련', '11월 19일 독일 증원(337 보병사단)은 남쪽 가장자리와 독일 궤간 철도로 이어진 하차 가능 헥스에 배치', '대량 공격 2, Tree-Bark Soup 7'], { reserveMarkers: { allied: 12 } }),
   // ---- Case Blue (시나리오 책 없음)
-  'cbgb2-cb-6-1': cb('cb', 'Case Blue 6.1 (CB 남동 지도 — 캅카스)', [1942, 8, 8], [1942, 10, 22], 'axis', ['추축 증원은 따로 적지 않으면 K1.22 북쪽의 서쪽 지도 가장자리', '도착 쪽지의 Option 1·2는 수동 선택']),
-  'cbgb2-cb-6-2': cb('cb', 'Case Blue 6.2 (하리코프, 1942년 5월)', [1942, 5, 12], [1942, 5, 29], 'allied', ['소련: 시작 전선 동쪽 가장자리 철도 헥스에 매 턴 4 SP / 추축: 서쪽 가장자리 철도 헥스에 매 턴 3 SP', '소련 특별 증원은 A52.00']),
-  'cbgb2-cb-training-chir-river-battles': cb('cb', 'Case Blue 연습: Chir River Battles', [1942, 12, 8], [1942, 12, 15], 'allied', ['턴 마커가 없어 시작 날짜도 가정 (1942년 12월 8일)']),
-  'cbgb2-cb-training-stalingrad-relief-operation': cb('cb', 'Case Blue 연습: Stalingrad Relief Operation', [1942, 12, 12], [1942, 12, 26], 'axis', ['턴 마커가 없어 시작 날짜도 가정 (1942년 12월 12일)']),
+  'cbgb2-cb-6-1': cb('cb', 'Case Blue 6.1 (CB 남동 지도 — 캅카스)', [1942, 8, 8], [1942, 10, 22], 'axis', ['추축 증원은 따로 적지 않으면 K1.22 북쪽의 서쪽 지도 가장자리', '도착 쪽지의 Option 1·2는 수동 선택', '플레이 구역: VASSAL 저장 파일의 보드(CB SE) — 가정'], ['CB SE']),
+  'cbgb2-cb-6-2': cb('cb', 'Case Blue 6.2 (하리코프, 1942년 5월)', [1942, 5, 12], [1942, 5, 29], 'allied', ['소련: 시작 전선 동쪽 가장자리 철도 헥스에 매 턴 4 SP / 추축: 서쪽 가장자리 철도 헥스에 매 턴 3 SP', '소련 특별 증원은 A52.00', '플레이 구역: VASSAL 저장 파일의 보드(CB NW) — 가정'], ['CB NW']),
+  'cbgb2-cb-training-chir-river-battles': cb('cb', 'Case Blue 연습: Chir River Battles', [1942, 12, 8], [1942, 12, 15], 'allied', ['턴 마커가 없어 시작 날짜도 가정 (1942년 12월 8일)', '플레이 구역: 보드 CB NE — 가정'], ['CB NE']),
+  'cbgb2-cb-training-stalingrad-relief-operation': cb('cb', 'Case Blue 연습: Stalingrad Relief Operation', [1942, 12, 12], [1942, 12, 26], 'axis', ['턴 마커가 없어 시작 날짜도 가정 (1942년 12월 12일)', '플레이 구역: 보드 CB NE — 가정'], ['CB NE']),
   'cbgb2-cb-7-9': cb('cb', 'Case Blue 7.9 (1942년 7월 26일 시작)', [1942, 7, 26], [1942, 11, 15], 'axis'),
-  'cbgb2-crimea1': cb('cb', 'Crimea 1 (1941년 9월 26일 시작)', [1941, 9, 26], [1941, 11, 15], 'axis', ['Crimea 추가 규칙(4-20)은 미구현', '오데사 보관 박스 3.6c']),
-  'cbgb2-crimea2': cb('cb', 'Crimea 2 (1941년 12월 26일 시작)', [1941, 12, 26], [1942, 2, 26], 'allied', ['Crimea 추가 규칙(4-20)은 미구현']),
-  'cbgb2-crimea3': cb('cb', 'Crimea 3 (1942년 5월 8일 시작)', [1942, 5, 8], [1942, 5, 22], 'axis', ['Crimea 추가 규칙(4-20)은 미구현']),
-  'cbgb2-crimea4': cb('cb', 'Crimea 4 (1942년 6월 5일 시작)', [1942, 6, 5], [1942, 7, 5], 'axis', ['Crimea 추가 규칙(4-20)은 미구현']),
+  'cbgb2-crimea1': cb('cb', 'Crimea 1 (1941년 9월 26일 시작)', [1941, 9, 26], [1941, 11, 15], 'axis', ['Crimea 추가 규칙(4-20)은 미구현', '오데사 보관 박스 3.6c', '플레이 구역: 보드 CB NW·SW — 가정'], ['CB NW', 'CB SW']),
+  'cbgb2-crimea2': cb('cb', 'Crimea 2 (1941년 12월 26일 시작)', [1941, 12, 26], [1942, 2, 26], 'allied', ['Crimea 추가 규칙(4-20)은 미구현', '플레이 구역: 보드 CB NW·SW — 가정'], ['CB NW', 'CB SW']),
+  'cbgb2-crimea3': cb('cb', 'Crimea 3 (1942년 5월 8일 시작)', [1942, 5, 8], [1942, 5, 22], 'axis', ['Crimea 추가 규칙(4-20)은 미구현', '플레이 구역: 보드 CB NW·SW — 가정'], ['CB NW', 'CB SW']),
+  'cbgb2-crimea4': cb('cb', 'Crimea 4 (1942년 6월 5일 시작)', [1942, 6, 5], [1942, 7, 5], 'axis', ['Crimea 추가 규칙(4-20)은 미구현', '플레이 구역: 보드 CB NW·SW — 가정'], ['CB NW', 'CB SW']),
   // ---- 합본 (전 지도)
   'cbgb2-cb-7-1-7-2': cb('combined', '합본 7.1 + 7.2 (1941년 10월 1일 캠페인)', [1941, 10, 1], [1943, 5, 29], 'axis'),
   'cbgb2-cb-7-1-7-2-crimea': cb('combined', '합본 7.1 + 7.2 + Crimea (1941년 9월 26일)', [1941, 9, 26], [1943, 5, 29], 'axis', ['Crimea 추가 규칙(4-20)은 미구현']),
@@ -136,6 +143,9 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   const dumps: Dump[] = [];
   let pooled = 0, approx = 0;
   const start = rules?.startTurn ?? sc.startTurn;
+  setCbPlayArea(map, rules?.area, sc.id);
+  const area = rules?.area ? (h: string) => cbPlayArea()!.has(h) : () => true;
+  let outside = 0;
 
   for (const r of sc.units) {
     const c = byN.get(r.counter);
@@ -144,6 +154,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     // 오프맵 풀(분견대·경보 부대·비상 증원)과 헥스 밖 구역의 말은 아직 게임에 올리지 않는다
     if (L.pool || (L.zone && !L.hex)) { pooled++; continue; }
     if (L.arrives !== undefined && rules?.noReinforcements) continue;
+    if (L.hex && !area(L.hex)) { outside++; continue; } // 이 시나리오가 쓰지 않는 지도의 말
     const u = unitFromCb(c, L.hex ?? null);
     u.id = r.id;
     if (r.stepsLost) u.stepsLost = Math.min(r.stepsLost, u.steps - 1);
@@ -162,6 +173,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     if (r.loadedT) dumps.push({ id: `D_${u.id}`, side: u.side, hex: null, tokens: r.loadedT < 0 ? Math.round((u.points ?? 1) * 4) : r.loadedT, onUnitId: u.id });
   }
   if (pooled) notes.push(`오프맵 풀·보조 구역의 유닛 ${pooled}개는 올리지 않음 (분견대 풀, 경보 부대, 비상 증원 등 — 수동)`);
+  if (outside) notes.push(`플레이 구역 밖에 놓인 유닛 ${outside}개 제외`);
   if (approx) notes.push(`도착 날짜를 달의 첫 턴으로 둔 증원 ${approx}개 (도착표 날짜 머리글을 못 읽은 달)`);
 
   const setupGroups: Record<string, SetupGroup> = {};
@@ -188,7 +200,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
 
   for (const d of sc.dumps) {
     const L = d.loc as Loc;
-    if (L.hex) dumps.push({ id: `D${dumps.length}`, side: d.side, hex: L.hex, tokens: d.tokens });
+    if (L.hex && area(L.hex)) dumps.push({ id: `D${dumps.length}`, side: d.side, hex: L.hex, tokens: d.tokens });
   }
 
   // 철도 통제·항구 소유: 가장 가까운 전투 유닛의 진영 (가정). 헥스가 많아 8헥스 안에 유닛이 있는 곳만
@@ -203,7 +215,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     const next: HexId[] = [];
     for (const h of frontier) {
       for (const n of map.neighbors(h)) {
-        if (control[n] !== undefined || !map.isLand(n)) continue;
+        if (control[n] !== undefined || !map.isLand(n) || !area(n)) continue;
         control[n] = control[h]!;
         next.push(n);
       }
@@ -223,8 +235,8 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   const s = newGame({
     scenarioId: sc.id, rulesId: 'cbgb2', firstPlayer: rules?.firstPlayer ?? 'axis', turn: start, lastTurn: rules?.lastTurn ?? sc.lastTurn, seed: o.seed,
     units, aircraft, dumps, control, ports,
-    airbases: sc.airbases.filter((b) => map.hex(b.hex)).map((b) => ({ ...b })),
-    hedgehogs: (sc.hedgehogs ?? []).filter((h) => map.hex(h.hex)).map((h) => ({ hex: h.hex, level: h.level, side: nearestSide(h.hex) })),
+    airbases: sc.airbases.filter((b) => map.hex(b.hex) && area(b.hex)).map((b) => ({ ...b })),
+    hedgehogs: (sc.hedgehogs ?? []).filter((h) => map.hex(h.hex) && area(h.hex)).map((h) => ({ hex: h.hex, level: h.level, side: nearestSide(h.hex) })),
   });
   if (rules) {
     s.scenario = rules;

@@ -25,35 +25,66 @@ const SALSK = 'CB G49.21', ELISTA = 'CB H16.19', FROLOVO = 'EatG C43.15';
 /** 1.6b 헤르손 근처 철도 진입 헥스 */
 const KHERSON_RAIL = 'CB F12.35';
 
-function edgeSources(map: MapData): Record<Side, HexId[]> {
-  const hit = edgeCache.get(map);
-  if (hit) return hit;
-  let minX = Infinity, maxX = -Infinity;
-  for (const h of map.hexes.values()) { if (h.px.x < minX) minX = h.px.x; if (h.px.x > maxX) maxX = h.px.x; }
+/** 시나리오가 쓰는 지도 범위 (규칙서 'Map Area'). zones = 인쇄 지도 구역('GB C' 등), boards = VASSAL 보드 */
+export interface CbArea { zones?: string[]; boards?: string[] }
+
+/** 지금 게임의 플레이 구역 헥스 (null = 지도 전체). forbiddenHex가 상태를 받지 않아 모듈에 둔다 — 시나리오를 만들 때와 보급원 계산 때 맞춘다 */
+let playArea: { key: string; hexes: Set<HexId>; sources: Record<Side, HexId[]> } | null = null;
+
+export function cbPlayArea(): ReadonlySet<HexId> | null { return playArea?.hexes ?? null; }
+
+export function setCbPlayArea(map: MapData, area: CbArea | undefined, key: string): void {
+  if (!area) { playArea = null; return; }
+  if (playArea?.key === key) return;
+  const rects = (area.boards ?? []).map((b) => map.meta.tiles?.boards.find((x) => x.name === b)).filter((b): b is NonNullable<typeof b> => !!b);
+  const zones = new Set(area.zones ?? []);
+  const hexes = new Set<HexId>();
+  for (const [id, h] of map.hexes) {
+    if (zones.has(h.zone ?? '') || rects.some((r) => h.px.x >= r.x && h.px.x < r.x + r.w && h.px.y >= r.y && h.px.y < r.y + r.h)) hexes.add(id);
+  }
+  playArea = { key, hexes, sources: edgeSourcesOf(map, hexes) };
+}
+
+/** 구역의 서쪽·동쪽 가장자리 보급원 (1.6a·b: 가장자리는 '쓰는 지도' 기준) */
+function edgeSourcesOf(map: MapData, area: ReadonlySet<HexId> | null): Record<Side, HexId[]> {
   const out: Record<Side, HexId[]> = { axis: [], allied: [] };
   for (const [id, h] of map.hexes) {
-    if (!map.isLand(id) || h.neighbors.length >= 6) continue;
-    // 이웃이 빠진 방향 = 지도 밖. 서쪽이 비면 서쪽 가장자리, 동쪽이 비면 동쪽 가장자리
+    if (area && !area.has(id)) continue;
+    if (!map.isLand(id)) continue;
+    const nb = h.neighbors.filter((n) => !area || area.has(n));
+    if (nb.length >= 6) continue;
+    // 이웃이 빠진 방향 = 구역 밖. 서쪽이 비면 서쪽 가장자리, 동쪽이 비면 동쪽 가장자리
     let west = true, east = true;
-    for (const n of h.neighbors) { const o = map.hex(n); if (!o) continue; if (o.px.x < h.px.x - 40) west = false; if (o.px.x > h.px.x + 40) east = false; }
-    const sides = h.neighbors.map((n) => map.side(id, n));
+    for (const n of nb) { const o = map.hex(n); if (!o) continue; if (o.px.x < h.px.x - 40) west = false; if (o.px.x > h.px.x + 40) east = false; }
+    const sides = nb.map((n) => map.side(id, n));
     const rail = sides.some((s) => s?.railroad);
     const anyRoad = rail || sides.some((s) => s?.road || s?.track);
     if (west && rail) out.axis.push(id);
     if (east && anyRoad) out.allied.push(id);
   }
-  if (map.hex(KHERSON_RAIL)) out.axis.push(KHERSON_RAIL);
-  edgeCache.set(map, out);
+  if (map.hex(KHERSON_RAIL) && (!area || area.has(KHERSON_RAIL))) out.axis.push(KHERSON_RAIL);
   return out;
 }
 
+function edgeSources(map: MapData): Record<Side, HexId[]> {
+  if (playArea) return playArea.sources;
+  const hit = edgeCache.get(map);
+  if (hit) return hit;
+  const o = edgeSourcesOf(map, null);
+  edgeCache.set(map, o);
+  return o;
+}
+
 function supplySources(s: GameState, map: MapData, side: Side): HexId[] {
+  // 저장한 게임을 불러온 경우에도 플레이 구역이 맞도록
+  setCbPlayArea(map, (s.scenario as { area?: CbArea } | undefined)?.area, s.scenarioId);
   const sc = s.scenario?.supplySources?.[side];
   const out = new Set<HexId>(sc ?? edgeSources(map)[side]);
   if (!sc) {
     const axisAt = (h: HexId) => s.units.some((u) => u.side === 'axis' && u.hex === h && !u.dead);
-    if (side === 'allied') for (const h of [SALSK, ELISTA, FROLOVO]) if (map.hex(h) && !axisAt(h)) out.add(h);
-    if (side === 'axis' && map.hex(ELISTA) && axisAt(ELISTA)) out.add(ELISTA);
+    const inArea = (h: HexId) => !!map.hex(h) && (!playArea || playArea.hexes.has(h));
+    if (side === 'allied') for (const h of [SALSK, ELISTA, FROLOVO]) if (inArea(h) && !axisAt(h)) out.add(h);
+    if (side === 'axis' && inArea(ELISTA) && axisAt(ELISTA)) out.add(ELISTA);
   }
   // 1.7 항구 (1 SP 이상, 점유 측)
   if (s.scenario?.portsAreSources?.[side] !== false) {
@@ -78,6 +109,8 @@ export const CBGB2_RULES: GameRules = {
   railCap: (s, side) => (s.scenario as { railCap?: Partial<Record<Side, number>> } | undefined)?.railCap?.[side] ?? 0,
   seaCap: (s, side) => (s.scenario as { seaCap?: Partial<Record<Side, number>> } | undefined)?.seaCap?.[side] ?? 0,
   hipShootNationalities: ['German'], // 2.1 독일만. 3.4a 소련 공군은 불가
+  // 지도 일부만 쓰는 시나리오: 구역 밖으로는 못 나간다 (1.4b: 지도 밖으로 밀려난 유닛은 제거 — 여기서는 진입 자체를 막음)
+  forbiddenHex: (_side, hex) => !!playArea && !playArea.hexes.has(hex),
   // 상륙표: 이 게임은 소련 해상 강습(3.2)만 있고 표가 다르다 — 미구현. 엔진 기본 형식만 채움 (가정)
   alt: { open: [2, 4] },
   altModifiers: () => [],
