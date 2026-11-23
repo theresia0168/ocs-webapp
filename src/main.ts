@@ -253,13 +253,16 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
   if (st.groundMove && units.length && units[0]!.hex !== hex) {
     const reach = reachFor(ctx, game, [...sel]);
     if (reach.has(hex)) {
-      const from = units[0]!.hex;
-      if (tryDo(() => moveUnits(ctx, game, [...sel], hex))) { selHex = hex; if (view.state.expandedHex === from) view.state.expandedHex = null; }
-      render(); return;
+      const from = units[0]!.hex, ids = [...sel];
+      void confirmFuel(ids).then((ok) => {
+        if (ok && tryDo(() => moveUnits(ctx, game, ids, hex))) { selHex = hex; if (view.state.expandedHex === from) view.state.expandedHex = null; }
+        render();
+      });
+      return;
     }
     if (combatUnitsAt(game, hex, otherSide(units[0]!.side)).length && hexDistance(units[0]!.hex!, hex) === 1) {
       const ids = [...sel];
-      void askYes(`${hex}에 오버런할까요?`, '오버런은 3 MP를 씁니다 (8.0)', '오버런').then((ok) => { if (ok) { tryDo(() => Actions.overrun(ctx, game, ids, hex, true)); selHex = hex; render(); } });
+      void askYes(`${hex}에 오버런할까요?`, '오버런은 3 MP를 씁니다 (8.0)', '오버런').then(async (ok) => { if (ok && await confirmFuel(ids)) { tryDo(() => Actions.overrun(ctx, game, ids, hex, true)); selHex = hex; render(); } });
       return;
     }
     if (m.right) { flash('선택한 유닛이 갈 수 없는 헥스'); return; }
@@ -1222,6 +1225,30 @@ async function spDrop(from: string, toId: string | null, toHex: HexId | null, cx
   const t = await askTokens(`${hex} → ${toHex} ${how === 'rail' ? '철도' : '해상'} 수송할 보급`, groundTokens(hex, side), 4);
   if (!t) return;
   tryDo(() => (how === 'rail' ? Actions.rail : Actions.sea)(ctx, game, [], t, hex, toHex));
+}
+
+/**
+ * 움직이기 전 연료 (12.5): 연료 없는 유닛이 있으면 방식을 고른다 — 유닛마다 1T(12.5c C) 또는 포메이션 1 SP(12.5c A).
+ * SP를 낼 저장소도 보여 준다 (★ 저장소부터, 없으면 가까운 것). 취소하면 움직이지 않음.
+ */
+async function confirmFuel(ids: string[]): Promise<boolean> {
+  const need = ids.map(U).filter((u) => u && needsFuel(u) && !hasFuel(game, ctx, u));
+  if (!need.length) return true;
+  const src = (u: Unit) => { const a = [...accessibleDumps(game, ctx, u.side, u.hex!, u)].sort((x, y) => Number(!!y.preferred) - Number(!!x.preferred) || y.dump.tokens - x.dump.tokens)[0]; /* payTokens와 같은 순서 */ if (!a) return null; const h = dumpHex(game, a.dump); return `${h}${a.via ? ` (${U(a.via)?.name ?? '사령부'} 경유)` : ''}${a.preferred ? ' ★' : ''}`; };
+  const where = [...new Set(need.map(src).map((x) => x ?? '없음'))];
+  if (where.includes('없음') && where.length === 1) { flash(`연료를 낼 보급 저장소 없음 (12.5a) — ${need.map((u) => u.name).join(', ')} 이동 불가`); return false; }
+  const forms = [...new Set(need.filter((u) => u.formation).map((u) => u.formation!))];
+  const choices: Array<[string, string]> = [[`유닛마다 1T (${fmtTokens(need.length)})`, 'single'], ...forms.slice(0, 3).map((f): [string, string] => [`${f} 포메이션 1 SP`, `form:${f}`])];
+  const v = await dialog({
+    title: `연료 없는 유닛 ${need.length}개 — 연료 방식 (12.5)`,
+    text: `${need.map((u) => u.name).join(', ')}
+SP를 낼 곳: ${where.join(', ')} — 다른 저장소에서 내려면 취소하고 그 SP를 ★로 표시 (SP 클릭 메뉴)${forms.length ? `
+포메이션 1 SP면 그 포메이션 전체가 이번 페이즈 연료` : ''}`,
+    choices,
+  });
+  if (!v) return false;
+  if (v.startsWith('form:')) return tryDo(() => Actions.fuelFormation(ctx, game, v.slice(5)));
+  return true; // 유닛마다 1T는 이동할 때 낸다
 }
 
 async function askYes(title: string, text?: string, ok = '예'): Promise<boolean> {
