@@ -6,6 +6,7 @@
 //   1.6a·b 지도 가장자리 보급원 (추축: 서쪽 가장자리 철도 헥스 / 소련: 동쪽 가장자리 철도·도로·소로 헥스 + 살스크·엘리스타·프롤로보)
 //   1.7    항구는 1 SP 이상이면 점유 측 보급원 (해역 제한은 미구현)
 //   1.3    날씨표 (주사위 1개 = 지면 상태, 1개 = 비행). 제한 비행이면 항공 작전은 이동 페이즈에만
+//   1.13   보충표: 증원 페이즈에 2d6(1941년 −1, 1943년 +1) → 전투기·그 밖 항공·Pax·Eq (지도 세트 일부만 쓰면 포인트마다 주사위로 세트 배정)
 //   1.5    보급표: 증원 페이즈에 2d6 → 받는 SP (지도 세트별 보급 상태 + 역사상 주공 +2). 1.12a 철도 수송량(세트 합계)
 //   2.1·3.4a 힙 샷: 독일만
 //   지형 효과표(보통 날씨), 하천 종류(소·대·볼가급), 호수 헥스변
@@ -20,6 +21,30 @@ import type { MapData, Mobility, MoveEntry } from '../engine/mapdata';
 import type { Side } from '../engine/units';
 import { d6, roll2d6 } from '../engine/rng';
 import { logp } from '../engine/game';
+
+// ---------------- 1.13 보충표 (VASSAL 모듈 CB Axis/Soviet Repl Table.jpg) ----------------
+export interface CbRepl { fighter: number; otherAir: number; pax: number; eq: number; truck: number; arty: number; emergency: number }
+const R = (fighter = 0, otherAir = 0, pax = 0, eq = 0, truck = 0, arty = 0, emergency = 0): CbRepl => ({ fighter, otherAir, pax, eq, truck, arty, emergency });
+/** 수정된 2d6 → 결과. 독일 1–3은 트럭 손실(음수) */
+const GE_REPL: Record<number, CbRepl> = {
+  1: R(0, 0, 0, 0, -2), 2: R(0, 0, 0, 0, -1), 3: R(0, 0, 0, 0, -1), 4: R(), 5: R(0, 0, 1), 6: R(0, 0, 1), 7: R(1, 0, 2), 8: R(1, 0, 2, 1),
+  9: R(1, 1, 2, 1), 10: R(2, 1, 2, 1), 11: R(2, 1, 2, 2, 1, 0, 1), 12: R(2, 2, 3, 2, 1, 0, 2),
+};
+const SV_REPL: Record<number, CbRepl> = {
+  4: R(), 5: R(0, 0, 1), 6: R(0, 0, 2), 7: R(1, 0, 2, 1), 8: R(1, 0, 3, 1), 9: R(1, 1, 4, 1, 0, 1), 10: R(2, 1, 5, 2, 1, 1, 1),
+  11: R(2, 2, 6, 2, 1, 1, 2), 12: R(3, 2, 6, 3, 2, 2, 2),
+};
+/** 보충표 한 번: 2d6 합과 연도 → 결과 (수정: 1941년 −1, 1942년 0, 1943년 +1) */
+export function cbReplRoll(side: Side, dice: number, year: number): CbRepl {
+  const r = dice + (year <= 1941 ? -1 : year >= 1943 ? 1 : 0);
+  return side === 'axis' ? GE_REPL[Math.max(1, Math.min(12, r))]! : SV_REPL[Math.max(4, Math.min(12, r))]!;
+}
+/** 지도 세트 일부만 쓸 때 보충 포인트 하나가 가는 곳: 주사위 1–3 GBII, 4–5 EatG, 6 주공 세트 (CB만 쓰면 6은 CB) */
+export function cbReplGoesTo(die: number, sets: CbMapSet[], main: CbMapSet): CbMapSet {
+  if (die <= 3) return 'GBII';
+  if (die <= 5) return 'EatG';
+  return sets.length === 1 && sets[0] === 'CB' ? 'CB' : main;
+}
 
 let rulesMap: MapData | null = null;
 
@@ -274,8 +299,49 @@ function supplyEntryHex(s: GameState, map: MapData, side: Side): HexId | null {
   return best;
 }
 
-/** 증원 페이즈: 보급표 굴림 (1.5). 시나리오가 턴당 SP를 정했거나 지도 세트가 없으면 굴리지 않는다 */
+/** 증원 페이즈: 보충표 굴림 (1.13). 지도 세트가 없는 시나리오는 굴리지 않는다 */
+function rollCbRepls(s: GameState, side: Side): string[] {
+  const sc = s.scenario as (CbSupplyScenario & { noRepl?: boolean }) | undefined;
+  const d = cbDate(s.pos.turn);
+  if (!sc?.mapSets?.length || sc.noRepl || !d) return [];
+  const who = side === 'axis' ? '추축' : '소련';
+  const r = roll2d6(s.rng).total;
+  const res = { ...cbReplRoll(side, r, d[0]) };
+  const mod = d[0] <= 1941 ? ' −1' : d[0] >= 1943 ? ' +1' : '';
+  const lines: string[] = [];
+  // 세 세트를 다 쓰지 않으면 포인트마다 주사위: 쓰지 않는 세트로 간 것은 잃는다
+  const all = sc.mapSets.length === 3;
+  let lost = 0;
+  if (!all) {
+    const main = cbMainEffort(side, d[0], d[1]);
+    for (const k of ['fighter', 'otherAir', 'pax', 'eq'] as const) {
+      let keep = 0;
+      for (let i = 0; i < res[k]; i++) { if (sc.mapSets.includes(cbReplGoesTo(d6(s.rng), sc.mapSets, main))) keep++; else lost++; }
+      res[k] = keep;
+    }
+  }
+  const pool = s.repls[side];
+  pool.pax += res.pax; pool.eq += res.eq; pool.air += res.fighter + res.otherAir;
+  const got = [res.fighter && `전투기 ${res.fighter}`, res.otherAir && `그 밖 항공 ${res.otherAir}`, res.pax && `Pax ${res.pax}`, res.eq && `Eq ${res.eq}`].filter(Boolean).join(', ') || '없음';
+  lines.push(`보충표: 2d6 = ${r}${mod} → ${got}${lost ? ` (다른 지도 세트로 간 ${lost}포인트 제외)` : ''}`);
+  const onlyCb = sc.mapSets.length === 1 && sc.mapSets[0] === 'CB';
+  if (res.truck > 0) lines.push(`트럭 ${res.truck}포인트 증원 — 직접 추가하세요`);
+  if (res.truck < 0 && !onlyCb) lines.push(`트럭 소모: 정규 트럭 ${-res.truck}포인트를 골라 제거하세요 (편제 트럭 제외)`);
+  if (res.arty) lines.push(`포병·카츄샤 여단 재건 ${res.arty}개 가능 — 데드 파일에 있을 때만 (수동)`);
+  if (res.emergency) lines.push(`비상 증원 풀에서 카운터 ${res.emergency}개 방출 가능 (1.14, 수동)`);
+  if (res.fighter + res.otherAir) lines.push(side === 'axis' ? '항공 보충은 받는 즉시 써야 함: 전투기 = Bf109·Fw190, 그 밖 = Ju88·He111·Ju87' : '항공 보충은 받는 즉시 써야 함. 재건 불가: SB-2, I-15, I-16, G-2, TB-3, Su-2');
+  logp(s, `${who} 보충표 (1.13): 2d6 ${r}${mod} → ${got}`);
+  return lines;
+}
+
+/** 증원 페이즈: 보급표 굴림 (1.5)과 보충표 굴림 (1.13). 시나리오가 턴당 SP를 정했으면 보급표는 굴리지 않는다 */
 function beforeArrivals(s: GameState, side: Side): { title: string; lines: string[] } | null {
+  const a = supplyRoll(s, side), b = rollCbRepls(s, side);
+  if (!a && !b.length) return null;
+  return { title: `${side === 'axis' ? '추축' : '소련'} 보급표·보충표 (1.5, 1.13)`, lines: [...(a?.lines ?? []), ...b] };
+}
+
+function supplyRoll(s: GameState, side: Side): { title: string; lines: string[] } | null {
   const sc = s.scenario as CbSupplyScenario | undefined;
   const d = cbDate(s.pos.turn);
   if (!sc?.mapSets?.length || sc.spPerTurn?.[side] !== undefined || !d || !rulesMap) return null;
@@ -329,8 +395,8 @@ export const CBGB2_RULES: GameRules = {
   // 상륙표: 이 게임은 소련 해상 강습(3.2)만 있고 표가 다르다 — 미구현. 엔진 기본 형식만 채움 (가정)
   alt: { open: [2, 4] },
   altModifiers: () => [],
-  replGroups: { axis: ['Axis'], allied: ['Soviet'] },
-  // 1.13 보충표(CB Axis/Soviet Repl Table)는 아직 옮기지 않았다 → 굴림 결과 없음. 필요한 보충은 수동으로
+  // 1.13 보충표는 표에 Eq 칸·연도 수정·세트 배정이 있어 증원 페이즈 훅(rollCbRepls)에서 직접 굴린다 → 엔진의 일반 보충 굴림은 끔
+  replGroups: { axis: [], allied: [] },
   rollRepl: () => ({ air: 0, paxOrEq: 0, pax: 0 }),
   rebuildCost(u) {
     // 공용 재건표(1.2d)를 옮기기 전의 임시 값 (가정): 기갑·기계화·포병 = Eq 1, 그 밖 = Pax 1 (스텝당)

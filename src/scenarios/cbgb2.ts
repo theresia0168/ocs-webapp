@@ -67,7 +67,7 @@ export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
   // ---- Guderian's Blitzkrieg II
   'cbgb2-gbii-5-1': gb('GBII 5.1 Drive on Bryansk', [1941, 10, 1], [1941, 10, 8], 'axis', ['allied', 'axis'],
     ['독일이 브랸스크·오룔·므첸스크를 점령해 지키면 승리'], ['지도: C만', '증원 없음, 양측 매 턴 3 SP', ...TYPHOON, 'Tree-Bark Soup 마커 5, 대량 공격 0'],
-    { noReinforcements: true, spPerTurn: { axis: 3, allied: 3 }, reserveMarkers: { allied: 0 }, area: { zones: gbMaps('C') } }),
+    { noReinforcements: true, noRepl: true, spPerTurn: { axis: 3, allied: 3 }, reserveMarkers: { allied: 0 }, area: { zones: gbMaps('C') } }),
   'cbgb2-gbii-5-2': gb("GBII 5.2 Guderian's Blitzkrieg", [1941, 10, 1], [1941, 11, 15], 'axis', ['allied', 'axis'],
     ['독일 VP 합계가 10보다 크면 독일 승리'], ['지도: C·F', '도착표의 유닛(편제)마다 주사위: 4–6이면 등장 (보충도 같음), 철도 수송량·도착 SP는 절반(내림)', ...TYPHOON, 'Tree-Bark Soup 5, 대량 공격 0'],
     { reserveMarkers: { allied: 0 }, area: { zones: gbMaps('CF') }, supplyFactor: { mult: 0.5, round: 'down' } }),

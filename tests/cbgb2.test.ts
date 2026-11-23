@@ -7,7 +7,7 @@ import { reachable, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
-import { CBGB2_RULES, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -165,9 +165,33 @@ describe('Case Blue 보급표 (1.5)·철도 수송량 (1.12a)', () => {
     }
   }, 120000);
 
+  it('보충표 (1.13): 표 값과 연도 수정', () => {
+    expect(cbReplRoll('axis', 8, 1942)).toMatchObject({ fighter: 1, otherAir: 0, pax: 2, eq: 1 });
+    expect(cbReplRoll('axis', 8, 1941)).toMatchObject({ fighter: 1, pax: 2, eq: 0 }); // −1 → 7
+    expect(cbReplRoll('axis', 2, 1941)).toMatchObject({ truck: -2 });               // 1
+    expect(cbReplRoll('axis', 12, 1943)).toMatchObject({ fighter: 2, otherAir: 2, pax: 3, eq: 2, truck: 1, emergency: 2 });
+    expect(cbReplRoll('allied', 10, 1942)).toMatchObject({ fighter: 2, otherAir: 1, pax: 5, eq: 2, truck: 1, arty: 1, emergency: 1 });
+    expect(cbReplRoll('allied', 5, 1941)).toMatchObject({ pax: 0 });                 // 4 이하
+    expect(cbReplRoll('allied', 11, 1943)).toMatchObject({ fighter: 3, pax: 6, eq: 3, truck: 2 });
+    expect(cbReplGoesTo(3, ['GBII'], 'EatG')).toBe('GBII');
+    expect(cbReplGoesTo(5, ['GBII'], 'GBII')).toBe('EatG');
+    expect(cbReplGoesTo(6, ['GBII'], 'GBII')).toBe('GBII');
+    expect(cbReplGoesTo(6, ['CB'], 'EatG')).toBe('CB');
+  });
+
+  it('보충 굴림이 풀에 들어간다', () => {
+    const s = beginGame(ctx, build('cbgb2-cb-7-5-7-6')); // 세 세트 전부, 1942년
+    const n = CBGB2_RULES.beforeArrivals!(s, 'allied')!;
+    const line = n.lines.find((l) => l.startsWith('보충표'))!;
+    const dice = Number(/2d6 = (\d+)/.exec(line)![1]);
+    const exp = cbReplRoll('allied', dice, 1942);
+    expect(s.repls.allied).toMatchObject({ pax: exp.pax, eq: exp.eq, air: exp.fighter + exp.otherAir });
+    expect(CBGB2_RULES.replGroups.allied).toEqual([]);
+  });
+
   it('시나리오가 턴당 SP를 정했으면 굴리지 않는다 (GBII 5.1), 5.2는 절반', () => {
     const s51 = build('cbgb2-gbii-5-1');
-    expect(CBGB2_RULES.beforeArrivals!(s51, 'axis')).toBeNull();
+    expect(CBGB2_RULES.beforeArrivals!(s51, 'axis')).toBeNull(); // 증원·보충 없음, 턴당 3 SP
     const s52 = beginGame(ctx, build('cbgb2-gbii-5-2'));
     expect(CBGB2_RULES.railCap(s52, 'axis')).toBe(4); // 9의 절반 내림
     const n = CBGB2_RULES.beforeArrivals!(s52, 'axis')!;
