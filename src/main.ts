@@ -58,6 +58,8 @@ const selAir = new Set<string>();   // 항공기
 const selShip = new Set<string>();  // 함선
 let showZoc = false;
 let showSupply = false;
+/** 여러 개 고르기 (휴대폰처럼 Ctrl·Shift가 없을 때): 켜면 클릭 = Ctrl+클릭 */
+let multiMode = false;
 /** 전장의 안개 (4.9): off | on | curtain(차례가 바뀌면 화면 가림) */
 let fogMode = 'curtain';
 try { fogMode = localStorage.getItem('ocs.fog') ?? 'curtain'; } catch { /* 저장소 없음 */ }
@@ -276,6 +278,7 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
 
 /** 지도에서 카운터 클릭: 그냥 = 그 유닛만, Ctrl = 추가/빼기, Shift = 그 헥스 아군 전체 */
 function onCounterClick(id: string, m: ClickMods): void {
+  if (multiMode && !m.shift) m = { ...m, ctrl: true };
   const u = U(id);
   if (!u?.hex) return;
   const side = acting();
@@ -308,6 +311,7 @@ function onCounterClick(id: string, m: ClickMods): void {
 
 /** 지도·박스·트레이의 항공기 클릭: 그냥 = 그것만, Ctrl = 추가/빼기, Shift = 같은 곳 전체 */
 function onAirClick(id: string, m: ClickMods): void {
+  if (multiMode && !m.shift) m = { ...m, ctrl: true };
   const a = game.aircraft.find((x) => x.id === id); if (!a) return;
   if (m.shift) { if (!m.ctrl) selAir.clear(); for (const x of game.aircraft) if (!x.dead && x.side === a.side && (a.setup ? x.setup === a.setup : x.base === a.base)) selAir.add(x.id); }
   else if (m.ctrl) { if (selAir.has(id)) selAir.delete(id); else selAir.add(id); }
@@ -318,6 +322,7 @@ function onAirClick(id: string, m: ClickMods): void {
 }
 
 function onShipClick(id: string, m: ClickMods): void {
+  if (multiMode && !m.shift) m = { ...m, ctrl: true };
   const sh = game.ships.find((x) => x.id === id); if (!sh?.hex) return;
   // 적 함선 = 그 헥스 대상 (대함 공격 등)
   if (acting() && sh.side !== acting() && !sh.hex.startsWith('box:')) { onHexClick(sh.hex, m); return; }
@@ -428,6 +433,13 @@ function modeMenu(u: Unit): { items: MenuItem[]; note?: string } {
   if (!isTransport) items.push({ label: '전략 이동 모드', act: `mode:${u.id}:move:strat`, current: curMode === 'strat', disabled: ctx.rules.noStratMode?.includes(u.side) ? '이 진영은 사용 불가 (2.5)' : zocWhy('5.8a') });
   if (isTransport && curMode === 'reserve') items.unshift({ label: '예비 모드 해제 → 이동 모드', act: `mode:${u.id}:move:` });
   return { items };
+}
+
+function setMulti(on: boolean): void {
+  multiMode = on;
+  const b = $('zmulti'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+  flash(on ? '여러 개 고르기 켜짐: 카운터를 누를 때마다 넣고 빼기' : '여러 개 고르기 꺼짐');
+  render();
 }
 
 function closeMenu(): void {
@@ -714,7 +726,7 @@ function renderPlace(): void {
     return;
   }
   $('hexTitle').textContent = '헥스';
-  el.innerHTML = selHex ? hexInfo(selHex) : '<div class="muted">헥스·박스를 클릭하세요. 카운터 클릭 = 선택, Ctrl = 추가, Shift = 스택 전체, 더블클릭 = 펼치기, 오른쪽 클릭 = 모드</div>';
+  el.innerHTML = selHex ? hexInfo(selHex) : '<div class="muted">헥스·박스를 클릭하세요. 카운터 클릭 = 선택, Ctrl(휴대폰은 ☑ 버튼) = 추가, Shift(휴대폰은 "이 칸 아군 모두") = 스택 전체, 더블클릭 = 펼치기, 오른쪽 클릭(휴대폰은 길게 누르기) = 모드</div>';
 }
 
 /** 오른쪽 가운데: 그 헥스·박스의 유닛 띠 + 선택한 유닛 상세 (스크롤 없이 최대 3개 상세) */
@@ -749,7 +761,13 @@ function renderUnits(): void {
   for (const x of pickedS.slice(0, Math.max(0, MAX - cards.length))) cards.push(`<div class="unit sel">${shipCard(x)}</div>`);
   const more = pickedU.length + pickedA.length + pickedS.length - cards.length;
   const acts = selectionActions();
-  $('units').innerHTML = (strip.length ? `<div class="strip">${strip.join('')}</div>` : '')
+  // 휴대폰에서도 여러 개 고를 수 있게: 이 칸 아군 모두 / 해제 / 여러 개 고르기
+  const ownSide = acting() ?? ground[0]?.side ?? air[0]?.side;
+  const ownHere = ground.filter((u) => u.side === ownSide).length + air.filter((a) => a.side === ownSide).length;
+  const anySel = sel.size + selAir.size + selShip.size;
+  const selBtns = (ownHere > 1 || anySel)
+    ? `<div class="btns selbtns">${ownHere > 1 ? btn(`이 칸 아군 모두 (${ownHere})`, 'selall', 'Shift+클릭과 같음') : ''}${anySel ? btn(`선택 해제 (${anySel})`, 'selnone') : ''}${btn(multiMode ? '☑ 여러 개 고르기 켜짐' : '☐ 여러 개 고르기', 'multi', '켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭)')}</div>` : '';
+  $('units').innerHTML = (strip.length ? `<div class="strip">${strip.join('')}</div>` : '') + selBtns
     + (cards.length ? cards.join('') : `<div class="muted">${strip.length ? '위 카운터를 클릭해서 고르세요' : '선택 없음'}</div>`)
     + (more > 0 ? `<div class="muted">외 ${more}개 선택됨</div>` : '')
     + (fogHidden > 0 ? `<div class="muted">적 유닛 ${fogHidden}개는 보이지 않음 (전장의 안개 4.9a)</div>` : '')
@@ -1196,6 +1214,15 @@ async function onAct(a: string): Promise<void> {
       if (tryDo(() => Actions.attack(ctx, game, ids, selHex!, { askDefender: true, arAttacker: ar }))) { sel.clear(); atkAr = null; defAr = null; }
       render(); break;
     }
+    case 'selall': {
+      const place = selBox ?? selHex; if (!place) break;
+      const own = acting() ?? game.units.find((u) => u.hex === place && !u.dead)?.side;
+      for (const u of game.units) if (u.hex === place && !u.dead && u.arrivesTurn === undefined && u.side === own) sel.add(u.id);
+      for (const p2 of game.aircraft) if (p2.base === place && !p2.dead && p2.arrivesTurn === undefined && p2.side === own) selAir.add(p2.id);
+      render(); break;
+    }
+    case 'selnone': sel.clear(); selAir.clear(); selShip.clear(); render(); break;
+    case 'multi': setMulti(!multiMode); break;
     case 'atkall': { const t = selHex ? combatTargets().get(selHex) : undefined; if (t) for (const u of t.eligible) sel.add(u.id); render(); break; }
     case 'atkcancel': sel.clear(); selHex = null; atkAr = null; render(); break;
     case 'lossup': { const i = lossOrder.indexOf(x!); if (i > 0) { lossOrder.splice(i, 1); lossOrder.splice(i - 1, 0, x!); } render(); break; }
@@ -1418,6 +1445,7 @@ async function main(): Promise<void> {
   $('undo').onclick = () => { const p = history.pop(); if (p) { game = p; pick = null; render(); } };
   $('fit').onclick = () => view.fit();
   $('zin').onclick = () => view.zoomCenter(1.4);
+  $('zmulti').onclick = () => setMulti(!multiMode);
   const fogSel = $('fogMode') as HTMLSelectElement;
   fogSel.value = fogMode;
   fogSel.onchange = () => { fogMode = fogSel.value; try { localStorage.setItem('ocs.fog', fogMode); } catch { /* 저장소 없음 */ } lastViewer = null; render(); };

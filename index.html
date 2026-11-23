@@ -129,6 +129,7 @@
   .legend { font-size:12px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; margin:0 3px 0 8px; vertical-align:-1px; }
   #zoombar { position:absolute; right:12px; bottom:12px; display:flex; flex-direction:column; gap:4px; z-index:4; }
+  #zoombar button.on { background:#2f5d8a; border-color:#5d9ad4; }
   #zoombar button { width:36px; height:36px; padding:0; font-size:18px; line-height:1; background:rgba(36,39,46,.92); }
   #mtabs { display:none; }
   @media (max-width: 1100px) { #app { grid-template-columns:240px 1fr 260px; } }
@@ -175,10 +176,10 @@
     <section data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
     <section id="logbox" data-tab="log"><h2>기록</h2><div id="log"></div></section>
   </aside>
-  <main><canvas id="map"></canvas><div id="zoombar"><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="flash"></div><div id="pending"></div></main>
+  <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="flash"></div><div id="pending"></div></main>
   <aside id="right">
     <section data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
-    <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl = 추가)</h2><div id="units"></div></section>
+    <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)</h2><div id="units"></div></section>
     <section data-tab="supply"><h2>보급</h2><div id="supply"></div></section>
   </aside>
 </div>
