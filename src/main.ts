@@ -33,7 +33,7 @@ import { BOX_OWNER } from './rules/sicily2';
 import { ruleTitle } from './ui/ruleTitles';
 import { openCharts, chartsOpen, type ChartTab, type CrtPreset } from './ui/charts';
 import { visibleTop, visibleTopAir } from './engine/fog';
-import { ferryRoutesFor, ferryStatus } from './engine/logistics';
+import { ferryRoutesFor, ferryStatus, lcLoad, splittableLC } from './engine/logistics';
 import type { CounterFile } from './scenarios/counters';
 
 let title: TitleDef = TITLES[0]!;
@@ -844,7 +844,7 @@ function renderActions(): void {
   if (selShip.size === 1) {
     const sh = game.ships.find((x) => x.id === [...selShip][0])!;
     if (sh.dukwUnitId) parts.push(`<div class="muted">상륙정으로 움직이는 DUKW (18.4e) · 바다 이동 ${+(8 - sh.mpSpent).toFixed(2)}헥스 남음 · 용량 ${sh.capacity ?? 1}${sh.cargoTokens ? ` · 보급 ${fmtTokens(sh.cargoTokens)}` : ''}${sh.cargoUnits?.length ? ` · 유닛 ${sh.cargoUnits.map((id) => esc(U(id)?.name ?? id)).join(', ')}` : ''}</div><div class="btns">${btn('뭍으로 — 수송 포인트로 (선택 헥스, ALT)', 'dukwland', '18.4e A: 해안 육지 헥스에서 ALT 굴림. 실패·혼합이면 DUKW와 실린 보급을 잃음. 성공이면 남은 이동 x3로 계속. 실린 유닛이 있으면 먼저 상륙')}${btn('선택 헥스 유닛 적재 (항구)', 'lcload', '18.4c·18.4e B: 항구에서, 이동 모드·Leg MA 10 이하 전투 유닛과 SP')}${sh.cargoUnits?.length ? btn('유닛 상륙 (선택 헥스, ALT)', 'land') : ''}</div>`);
-    else if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(`<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
+    else if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(lcInfo(sh) + `<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
     if (sh.portDeployed) parts.push('<div class="muted">LST 항구 (1 SP, 보급원, 18.4f)</div>');
     // 해안 강습 (18.6): 전투 단계, 실린 유닛이 있고, 같은·인접 해안 헥스에 적 전투 유닛
     if (st.id === 'cb.combat' && sh.kind === 'landingCraft' && !sh.portDeployed && sh.hex && sh.side === side && sh.cargoUnits?.length) {
@@ -957,6 +957,16 @@ function airbaseInfo(ab: NonNullable<ReturnType<typeof airbaseAt>>): string {
     + `<div class="muted">${facts.join(' · ')}</div>`
     + (own ? `<div class="muted">항공기 ${planes.length}기 (활성 ${act} · 비활성 ${planes.length - act})</div>` : '')
     + `</div></div>`;
+}
+
+/** 상륙정 용량·짐, 나누기·합치기 버튼 (18.4a, 18.4d) */
+function lcInfo(sh: GameState['ships'][number]): string {
+  const cap = sh.capacity ?? 0, used = lcLoad(game, sh);
+  const mine = sh.side === acting();
+  const others = mine && splittableLC(sh) ? game.ships.filter((x) => x !== sh && x.hex === sh.hex && x.side === sh.side && splittableLC(x)) : [];
+  const units = (sh.cargoUnits ?? []).map((id) => esc(U(id)?.name ?? id));
+  return `<div class="muted">${esc(sh.name)} · 용량 ${cap}포인트 · 짐 ${+used.toFixed(2)}${units.length ? ` (${units.join(', ')})` : ''}${sh.cargoTokens ? ` · 보급 ${fmtTokens(sh.cargoTokens)}` : ''}</div>`
+    + (mine && splittableLC(sh) && (cap >= 2 || others.length) ? `<div class="btns">${cap >= 2 ? btn('상륙정 나누기', `lcsplit:${sh.id}`, '18.4d: 빈 상륙정을 떼어 냄') : ''}${others.length ? btn(`같은 헥스 상륙정 ${others.length + 1}개 합치기`, `lcmerge:${sh.id}`, '18.4d: 포인트와 짐을 하나로') : ''}</div>` : '');
 }
 
 function hexInfo(hex: HexId): string {
@@ -1772,6 +1782,19 @@ async function onAct(a: string): Promise<void> {
     case 'kill': if (await askYes('이 유닛을 제거할까요?', '스택 초과(4.8a)를 풀 때 씁니다', '제거')) tryDo(() => eliminateUnit(game, x!)); break;
     case 'lcload': { const lc0 = game.ships.find((s2) => s2.id === [...selShip][0]); const t = await askTokens('같이 실을 보급', lc0?.hex ? groundTokens(lc0.hex, lc0.side) : null, 0); if (t === null) return; tryDo(() => Actions.loadLC(ctx, game, [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
     case 'land': if (selHex) tryDo(() => Actions.land(ctx, game, [...selShip][0]!, selHex!)); break;
+    case 'lcsplit': {
+      const lc = game.ships.find((q) => q.id === x); if (!lc) break;
+      const cap = lc.capacity ?? 0;
+      const v = await dialog({ title: `상륙정 나누기 (${cap}포인트)`, text: '떼어 낼 빈 상륙정의 포인트 (18.4d). 남은 쪽에 지금 짐이 다 들어가야 합니다.', choices: Array.from({ length: Math.max(0, cap - 1) }, (_, i) => [`${i + 1}포인트 떼기`, String(i + 1)] as [string, string]) });
+      if (!v) break;
+      tryDo(() => Actions.splitLC(game, x!, Number(v))); break;
+    }
+    case 'lcmerge': {
+      const lc = game.ships.find((q) => q.id === x); if (!lc) break;
+      const ids = [lc.id, ...game.ships.filter((q) => q !== lc && q.hex === lc.hex && q.side === lc.side && splittableLC(q)).map((q) => q.id)];
+      if (tryDo(() => Actions.mergeLC(game, ids))) { selShip.clear(); selShip.add(lc.id); render(); }
+      break;
+    }
     case 'dukwsea': if (tryDo(() => Actions.dukwToSea(ctx, game, x!))) { sel.delete(x!); const sh = game.ships.find((q) => q.dukwUnitId === x); if (sh) { selShip.clear(); selShip.add(sh.id); } render(); } break;
     case 'dukwland': {
       const id = [...selShip][0];

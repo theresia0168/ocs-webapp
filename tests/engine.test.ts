@@ -1140,3 +1140,34 @@ describe('DUKW (18.4e)', () => {
     expect(s.units.find((x) => x.id === 'dk1')!.dead).toBe(true);
   });
 });
+
+describe('상륙정 나누기·합치기 (18.4d)', () => {
+  const lc = (id: string, cap: number, name = 'Landing Craft') => ({ id, side: 'allied' as const, name, kind: 'landingCraft' as const, barrage: 0, barrageDamaged: 0, range: 0, flak: 0, protection: 1, slow: true, damaged: false, dg: false, hex: '8.05', mpSpent: 0, firedGroundTurn: null, firedPhase: false, capacity: cap, dead: false });
+  const setup = () => {
+    const m = synth({ '8.05': ['sea'] }), ctx = ctxOf(m);
+    const inf = makeUnit(def('inf', 'allied', 'leg', 4), null as never);
+    let s = mkState([inf, makeUnit(def('x1', 'axis', 'leg', 4), '1.12')], { ships: [lc('A', 2), lc('B', 1), lc('L', 3, 'LST')] });
+    s = goto(ctx, s, 'mv.move');
+    return { ctx, s };
+  };
+  it('같은 헥스 상륙정을 합치면 포인트·짐이 하나로, LST는 제외', () => {
+    let { s } = setup();
+    s.ships.find((x) => x.id === 'B')!.cargoTokens = 4;
+    expect(() => Actions.mergeLC(s, ['A', 'L'])).toThrow(RuleError);
+    s = Actions.mergeLC(s, ['A', 'B']);
+    const a = s.ships.find((x) => x.id === 'A')!;
+    expect(a.capacity).toBe(3);
+    expect(a.cargoTokens).toBe(4);
+    expect(s.ships.some((x) => x.id === 'B')).toBe(false);
+  });
+  it('나누면 빈 상륙정을 떼어 내고, 남은 쪽에 짐이 다 들어가야 함', () => {
+    let { s } = setup();
+    s.ships.find((x) => x.id === 'A')!.cargoTokens = 8; // 2 SP = 2포인트
+    expect(() => Actions.splitLC(s, 'A', 1)).toThrow(RuleError);
+    s.ships.find((x) => x.id === 'A')!.cargoTokens = 4;
+    s = Actions.splitLC(s, 'A', 1);
+    const caps = s.ships.filter((x) => x.name === 'Landing Craft').map((x) => x.capacity).sort();
+    expect(caps).toEqual([1, 1, 1]);
+    expect(() => Actions.splitLC(s, 'L', 1)).toThrow(RuleError);
+  });
+});

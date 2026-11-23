@@ -305,6 +305,58 @@ export function syncDukws(s: GameState): void {
   }
 }
 
+// ---------------- 상륙정 나누기·합치기 (18.4d) ----------------
+
+/** 나누고 합칠 수 있는 상륙정: Landing Craft 카운터 (LST는 3포인트 카운터·항구 전환이라, 상륙정 DUKW는 수송 유닛과 묶여 있어서 제외) */
+export function splittableLC(x: Ship): boolean {
+  return x.kind === 'landingCraft' && !x.dead && !!x.hex && !x.portDeployed && !x.dukwUnitId && !/LST/.test(x.name);
+}
+
+/** 상륙정이 지금 싣고 있는 양 (RE·SP 단위) */
+export function lcLoad(s: GameState, lc: Ship): number {
+  return (lc.cargoUnits ?? []).reduce((a, id) => a + transportEquivalent(unitById(s, id)), 0) + (lc.cargoTokens ?? 0) / 4
+    + s.dumps.filter((d) => d.onUnitId === lc.id).reduce((a, d) => a + d.tokens, 0) / 4;
+}
+
+/** 같은 헥스의 상륙정을 하나로 (18.4d): 포인트·짐을 합친다. 이동한 거리는 가장 많이 간 것 기준 */
+export function mergeLandingCraft(s: GameState, ids: string[]): string {
+  const side = actingSide(s.pos);
+  const list = ids.map((id) => s.ships.find((x) => x.id === id)).filter((x): x is Ship => !!x);
+  if (list.length < 2) throw new RuleError('합칠 상륙정을 둘 이상 고르세요');
+  const [keep, ...rest] = list;
+  for (const x of list) {
+    if (!splittableLC(x)) throw new RuleError(`${x.name}: 합칠 수 없는 상륙정 (LST·상륙정 DUKW·항구 전환 제외)`);
+    if (x.side !== side) throw new RuleError('자기 상륙정만');
+    if (x.hex !== keep!.hex) throw new RuleError('같은 헥스의 상륙정만 합침');
+  }
+  for (const x of rest) {
+    keep!.capacity = (keep!.capacity ?? 0) + (x.capacity ?? 0);
+    keep!.cargoTokens = (keep!.cargoTokens ?? 0) + (x.cargoTokens ?? 0);
+    keep!.cargoUnits = [...(keep!.cargoUnits ?? []), ...(x.cargoUnits ?? [])];
+    keep!.mpSpent = Math.max(keep!.mpSpent, x.mpSpent);
+    for (const id of x.cargoUnits ?? []) (unitById(s, id) as Unit & { onShip?: string }).onShip = keep!.id;
+    for (const d of s.dumps) if (d.onUnitId === x.id) d.onUnitId = keep!.id;
+  }
+  s.ships = s.ships.filter((x) => !rest.includes(x));
+  logp(s, `${keep!.hex}: 상륙정 ${list.length}개를 합침 → ${keep!.capacity}포인트 (18.4d)`);
+  return keep!.id;
+}
+
+/** 상륙정에서 빈 상륙정 points포인트를 떼어 냄 (18.4d). 남은 쪽이 지금 짐을 그대로 실을 수 있어야 함 */
+export function splitLandingCraft(s: GameState, id: string, points: number): string {
+  const lc = s.ships.find((x) => x.id === id);
+  if (!lc || !splittableLC(lc)) throw new RuleError('나눌 수 없는 상륙정 (LST·상륙정 DUKW·항구 전환 제외)');
+  if (lc.side !== actingSide(s.pos)) throw new RuleError('자기 상륙정만');
+  const cap = lc.capacity ?? 0;
+  if (!Number.isInteger(points) || points < 1 || points >= cap) throw new RuleError(`1~${Math.max(1, cap - 1)}포인트만 떼어 낼 수 있음`);
+  if (lcLoad(s, lc) > cap - points + 1e-9) throw new RuleError(`남은 상륙정(${cap - points}포인트)에 지금 짐이 다 들어가지 않음`);
+  const nu: Ship = { ...structuredClone(lc), id: `LC${s.nextId++}`, capacity: points, cargoUnits: [], cargoTokens: 0 };
+  lc.capacity = cap - points;
+  s.ships.push(nu);
+  logp(s, `${lc.hex}: 상륙정 ${cap}포인트 → ${cap - points} + ${points} (18.4d)`);
+  return nu.id;
+}
+
 export function loadLandingCraft(s: GameState, ctx: Ctx, lcId: string, unitIds: string[], tokens: number): void {
   const lc = s.ships.find((x) => x.id === lcId);
   if (!lc || lc.kind !== 'landingCraft' || !lc.hex) throw new RuleError('상륙정 없음');
