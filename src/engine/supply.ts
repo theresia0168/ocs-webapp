@@ -375,13 +375,37 @@ export function inTraceSupply(s: GameState, ctx: Ctx, u: Unit, cov?: SupplyCover
 
 // ---------------- 보급 페이즈 (2.3, 12.6, 12.8, 12.10e) ----------------
 
-export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side): void {
+/** 보급 페이즈 계획: 탄약 재비축(12.10e)과 SP 일반 보급(12.6c)에 SP를 쓸 수 있는 유닛 목록. 지출은 하지 않음 */
+export function planSupplyPhase(s: GameState, ctx: Ctx, side: Side): NonNullable<GameState['supplyPlan']> {
+  const units = s.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u));
+  const cache = new Map<string, unknown>();
+  const refill: Array<{ id: string; cost: string }> = [];
+  for (const u of units) {
+    if (u.internal === 'ok') continue;
+    const per = 2 * (u.steps > 1 ? Math.max(1, currentRE(u)) : 1);
+    const acc = accessibleDumps(s, ctx, side, u.hex!, u, { noOrganic: true, cache });
+    if (!acc.length || totalTokens(acc) < per) continue;
+    refill.push({ id: u.id, cost: `${fmtTokens(u.internal === 'low' ? per : per * 2)}${u.internal === 'exhausted' ? ` (모자라면 ${fmtTokens(per)}로 탄약 부족까지)` : ''}` });
+  }
+  const sources = supplyCoverage(s, ctx, side);
+  const feed: Array<{ id: string; cost: string }> = [];
+  for (const u of units) {
+    if (u.mode === 'strat' || ctx.rules.alwaysSupplied?.(s, ctx.map, u) || inTraceSupply(s, ctx, u, sources)) continue;
+    const acc = accessibleDumps(s, ctx, side, u.hex!, u, { cache });
+    if (!acc.length || totalTokens(acc) <= 0) continue;
+    feed.push({ id: u.id, cost: `RE ${Math.max(currentRE(u), 0.25)} (1T = 2 RE)` });
+  }
+  return { side, refill, feed, skip: [] };
+}
+
+export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<string> = new Set()): void {
   const logStart = s.log.length;
   const units = s.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u));
   const cache = new Map<string, unknown>(); // 이 페이즈 동안 지도·ZOC는 그대로 — 범위 계산 재사용
   // 1) 탄약 재비축 (12.10e) — 일반 보급용 소비보다 우선
   for (const u of units) {
     if (u.internal === 'ok') continue;
+    if (skip.has(u.id)) { logp(s, `${u.name}: 탄약 재비축 안 함 (플레이어 선택)`); continue; }
     const per = 2 * (u.steps > 1 ? Math.max(1, currentRE(u)) : 1);
     const acc = accessibleDumps(s, ctx, side, u.hex!, u, { noOrganic: true, cache });
     if (!acc.length) continue;
@@ -401,7 +425,7 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side): void {
     }
     // 12.6c 보급 포인트로 일반 보급 (전략 이동 모드 불가 12.6e)
     let fed = false;
-    if (u.mode !== 'strat') {
+    if (u.mode !== 'strat' && !skip.has(u.id)) {
       const acc = accessibleDumps(s, ctx, side, u.hex!, u, { cache });
       const re = Math.max(currentRE(u), 0.25);
       for (const a of acc) {

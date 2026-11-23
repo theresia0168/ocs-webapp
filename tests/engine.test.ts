@@ -143,6 +143,7 @@ describe('보급 (12)', () => {
     expect(inTraceSupply(s, ctx, s.units[1]!)).toBe(false);
     s = goto(ctx, beginGame(ctx, s), 'supply');
     if (phasingSide(s.pos) !== 'allied') s = goto(ctx, advanceStep(ctx, s), 'supply'); // 선공에 따라 연합 보급 페이즈까지
+    s = advanceStep(ctx, s); // 보급 페이즈 처리는 단계를 나갈 때 (플레이어가 후보를 고른 뒤)
     expect(s.units[1]!.outOfSupply).toBe(true);
     expect(s.units[0]!.outOfSupply).toBe(false);
   });
@@ -732,5 +733,24 @@ describe('방어측 보급 결정 단계 (9.5, 6차 4번)', () => {
     s = Actions.defSupply(ctx, s, false);
     expect(s.dumps.find((d) => d.id === 'dx')!.tokens).toBe(8);
     expect(s.pending!.summary.some((l) => l.includes('보류'))).toBe(true);
+  });
+});
+
+describe('보급 페이즈 SP 배분 선택 (6차 5번)', () => {
+  it('후보 목록을 만들고, 체크를 푼 유닛은 탄약 재비축을 하지 않음', async () => {
+    const { toggleSupplySkip } = await import('../src/engine/state');
+    const m = synth();
+    const ctx: Ctx = { map: m, rules: { ...SICILY2_RULES, supplySources: (_s, _m, side) => (side === 'allied' ? ['1.01'] : []) } };
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '1.04'); a.internal = 'low';
+    const b = makeUnit(def('b', 'allied', 'leg', 4), '1.05'); b.internal = 'low';
+    let s = mkState([a, b], { dumps: [{ id: 'd', side: 'allied', hex: '1.04', tokens: 8 }] });
+    s = goto(ctx, beginGame(ctx, s), 'supply');
+    if (phasingSide(s.pos) !== 'allied') s = goto(ctx, advanceStep(ctx, s), 'supply');
+    expect(s.supplyPlan!.refill.map((r) => r.id).sort()).toEqual(['a', 'b']);
+    s = toggleSupplySkip(s, 'b');
+    s = advanceStep(ctx, s);
+    expect(s.units.find((u) => u.id === 'a')!.internal).toBe('ok');
+    expect(s.units.find((u) => u.id === 'b')!.internal).toBe('low');
+    expect(s.dumps.find((d) => d.id === 'd')!.tokens).toBe(6);
   });
 });

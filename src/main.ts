@@ -22,7 +22,7 @@ import { loadCounters } from './scenarios/counters';
 import { SICILY2_RULES } from './rules/sicily2';
 import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView';
 import { buildScenario, loadScenario, loadScenarioIndex, type ScenarioIndexEntry } from './scenarios/vassal';
-import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, resolvePendingLanding, resolvePendingDrop, toggleSupplyPrefer } from './engine/state';
+import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, resolvePendingLanding, resolvePendingDrop, toggleSupplyPrefer, toggleSupplySkip } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
 import { supplyCoverage, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
@@ -484,7 +484,14 @@ function renderActions(): void {
     const deadAir = game.aircraft.filter((a) => a.side === ph && (a.dead || a.stepsLost > 0));
     if (deadAir.length && p.air) parts.push(`<div class="btns">${deadAir.map((a) => btn(`항공 재건: ${a.name}`, `rebuildAir:${a.id}`)).join('')}</div>`);
   }
-  if (st.id === 'supply') parts.push('<div class="muted">보급 페이즈는 들어올 때 자동 처리됨: 탄약 재비축(12.10e) → 일반 보급 확인(12.6, 안 되면 SP로 일반 보급 12.6c) → 보급 부족 유닛 손실 판정(12.8). 결과는 기록과 카운터의 \'보급부족\' 표시. 헤더의 \'보급 범위\'로 범위를 볼 수 있음</div>');
+  const plan = game.supplyPlan;
+  if (st.id === 'supply' && plan) {
+    const row = (it: { id: string; cost: string }) => { const u = U(it.id); return `<label class="uhead"><input type="checkbox" data-act="skip:${it.id}" ${plan.skip.includes(it.id) ? '' : 'checked'}> <span class="uname ${u.side}">${esc(u.name)}</span> <span class="muted">${esc(u.hex ?? '')} · ${esc(it.cost)}</span></label>`; };
+    parts.push(`<div class="pick">▶ ${SIDE_KO[plan.side]} 보급 페이즈: SP를 쓸 유닛을 고르세요. 체크를 풀면 그 유닛에는 SP를 쓰지 않습니다. '다음 단계'를 누르면 처리합니다.</div>`
+      + (plan.refill.length ? `<div><b>탄약 재비축</b> (12.10e, 탄약 부족 2T·고갈 4T, 다단계는 RE배)</div>${plan.refill.map(row).join('')}` : '<div class="muted">탄약 재비축할 수 있는 유닛 없음</div>')
+      + (plan.feed.length ? `<div><b>SP로 일반 보급</b> (12.6c, 일반 보급 범위 밖 유닛)</div>${plan.feed.map(row).join('')}` : '<div class="muted">SP로 일반 보급할 유닛 없음 — 범위 밖 유닛은 손실 판정 (12.8)</div>'));
+  }
+  if (st.id === 'supply') parts.push('<div class="muted">처리 순서: 탄약 재비축(12.10e) → 일반 보급 확인(12.6, 안 되면 SP로 일반 보급 12.6c) → 보급 부족 유닛 손실 판정(12.8). 결과는 알림 창과 카운터의 \'보급부족\' 표시. 헤더의 \'보급 범위\'로 범위를 볼 수 있음</div>');
   if (st.id === 'mv.move' && phasingSide(game.pos) === acting()) parts.push(`<div class="muted">보급 들여오기: 박스(${Object.entries(BOX_OWNER).filter(([p, sd]) => sd === acting() && p.startsWith('box:')).map(([p]) => p.slice(4)).join(', ')})를 클릭 → '해상 수송' (남은 수송량 ${fmtTokens(Math.max(0, ctx.rules.seaCap(game, acting()!) * 4 - game.seaCapUsed[acting()!] * 4))}), 또는 오프맵 기지의 수송기로 항공 수송</div>`);
   // 전투
   if ((st.id === 'cb.combat' || st.id === 'ex.combat') && side) {
@@ -1005,6 +1012,7 @@ async function onAct(a: string): Promise<void> {
     case 'pland': tryDo(() => resolvePendingLanding(ctx, game, a.slice(6))); break;
     case 'pdrop': tryDo(() => resolvePendingDrop(ctx, game, a.slice(6))); break;
     case 'dsup': tryDo(() => Actions.defSupply(ctx, game, x === 'pay')); break;
+    case 'skip': tryDo(() => toggleSupplySkip(game, x!)); break;
     case 'autosetup': tryDo(() => autoAssignSetup(ctx, game)); selAir.clear(); render(); break;
     case 'shipbox': {
       const side2 = acting()!;

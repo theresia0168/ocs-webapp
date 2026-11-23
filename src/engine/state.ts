@@ -9,7 +9,7 @@ import {
 import { enemyZoc, pathTo, reachable, type ReachNode } from './movement';
 import { d6, newRng } from './rng';
 import { actingSide, currentStep, nextPos, phasingSide, type TurnPos } from './sequence';
-import { ensureFuel, inTraceSupply, runSupplyPhase, breakout as doBreakout, fuelHq, fuelFormation, needsFuel, type Ctx } from './supply';
+import { ensureFuel, inTraceSupply, runSupplyPhase, planSupplyPhase, breakout as doBreakout, fuelHq, fuelFormation, needsFuel, type Ctx } from './supply';
 import * as C from './combat';
 import * as B from './barrage';
 import * as A from './air';
@@ -121,7 +121,7 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
       break;
     case 'mv.breakout': break;
     case 'mv.move': s.railCapUsed[ph!] = 0; s.seaCapUsed[ph!] = 0; s.ferryUsed = {}; break;
-    case 'supply': runSupplyPhase(s, ctx, ph!); break;
+    case 'supply': s.supplyPlan = planSupplyPhase(s, ctx, ph!); break; // 처리는 단계를 나갈 때 (플레이어가 후보를 고른 뒤)
     case 're.move': case 'ex.move': for (const u of s.units) u.released = false; break;
     case 'cb.combat': case 'ex.combat': s.attackedHexes = []; for (const u of s.units) u.attacked = false; break;
     case 'cleanup': {
@@ -187,6 +187,11 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
     const over = L.overstacked(s);
     // 4.8a: 소유자가 유닛을 골라 제거해야 한다. 카운터 크기(RE) 판독에 불확실한 값(Grp 등)이 있어 진행은 막지 않고 경고만 남긴다.
     if (over.length) logp(s, `⚠ 스택 초과 (10 RE, 4.8a): ${over.map((o) => `${o.hex}(${o.re} RE)`).join(', ')} — 소유자가 유닛을 제거해야 함`);
+  }
+  if (st.id === 'supply') {
+    const plan = s.supplyPlan;
+    runSupplyPhase(s, ctx, plan?.side ?? phasingSide(s.pos)!, new Set(plan?.skip ?? []));
+    s.supplyPlan = undefined;
   }
   if (st.id === 'reinforcement' && ctx.rules.replsExpireEndOfPhase) {
     const p = s.repls[phasingSide(s.pos)!];
@@ -386,6 +391,15 @@ export function placeFromBox(ctx: Ctx, prev: GameState, unitIds: string[], shipI
 }
 
 export const ISLAND_ARRIVAL_BOX = 'box:섬 도착 (항구 배치)';
+
+/** 보급 페이즈: 이 유닛에 SP를 쓸지 켜고 끔 */
+export function toggleSupplySkip(prev: GameState, unitId: string): GameState {
+  const s = clone(prev);
+  if (!s.supplyPlan) throw new RuleError('보급 페이즈가 아님');
+  const sk = s.supplyPlan.skip;
+  s.supplyPlan.skip = sk.includes(unitId) ? sk.filter((x) => x !== unitId) : [...sk, unitId];
+  return s;
+}
 
 /** 보급 지출을 먼저 할 저장소 헥스를 켜고 끔 (12.0: 어느 저장소에서 낼지는 소유자가 고름) */
 export function toggleSupplyPrefer(prev: GameState, hex: HexId): GameState {
