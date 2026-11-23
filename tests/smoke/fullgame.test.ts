@@ -5,7 +5,7 @@ import { MapData, type HexRecord, type TerrainFile } from '../../src/engine/mapd
 import { advanceStep, beginGame, resolvePendingDrop, resolvePendingLanding, type GameState } from '../../src/engine/state';
 import type { Ctx } from '../../src/engine/supply';
 import { SICILY2_RULES } from '../../src/rules/sicily2';
-import { autoAssignSetup, autoStartActive, confirmStartActive } from '../../src/engine/setup';
+import { autoSetupAll } from '../../src/engine/state';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
 
@@ -34,8 +34,7 @@ describe('전체 진행 점검', () => {
       const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), read<TerrainFile>('data/sicily2/terrain_types.json'), read<any>('data/sicily2/map_meta.json'));
       const ctx: Ctx = { map, rules: SICILY2_RULES };
       let s: GameState = beginGame(ctx, buildScenario(read<any>(`data/sicily2/scenarios/${e.id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 7 }));
-      s = autoAssignSetup(ctx, s);
-      if (s.airActivation) s = confirmStartActive(autoStartActive(s));
+      s = autoSetupAll(ctx, s);
       for (const p of [...(s.pendingLandings ?? [])]) s = resolvePendingLanding(ctx, s, p.hex);
       for (const p of [...(s.pendingDrops ?? [])]) s = resolvePendingDrop(ctx, s, p.hex);
       let steps = 0;
@@ -46,8 +45,7 @@ describe('전체 진행 점검', () => {
           throw new Error(`${e.id} ${st}: ${(err as Error).message}`);
         }
         // 진행 중 생기는 대기 (시작 배치·활성 항공기 등)
-        if (s.aircraft.some((a) => a.setup && !a.dead)) s = autoAssignSetup(ctx, s);
-        if (s.airActivation && !s.airActivation.done) s = confirmStartActive(autoStartActive(s));
+        if (s.setupPhase) s = autoSetupAll(ctx, s);
         steps++;
         const bad = invariants(s, map);
         if (bad.length) throw new Error(`${e.id} ${JSON.stringify(s.pos)}: ${bad.slice(0, 5).join(' / ')}`);

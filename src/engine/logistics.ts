@@ -236,7 +236,8 @@ export function loadLandingCraft(s: GameState, ctx: Ctx, lcId: string, unitIds: 
 }
 
 /** 상륙 (18.5): ALT 굴림 — 이동 페이즈, 해안 헥스, 적 전투 유닛 없는 곳 */
-export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o: { anyStep?: boolean } = {}): { loads: number; lost: number } {
+export interface AltRoll { dice: number[]; total: number; drm: number; mods: string; terrain: string; res: 'ok' | 'mixed' | 'fail'; units: string[]; killed: string[] }
+export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o: { anyStep?: boolean } = {}): { loads: number; lost: number; rolls: AltRoll[]; lostT: number; keptT: number } {
   if (!o.anyStep) needStep(s, ['mv.move'], 'ALT 상륙은 이동 페이즈에만 (18.5d)'); // 18.6b 해안 강습을 ALT로 해결할 때는 전투 페이즈
   const lc = s.ships.find((x) => x.id === lcId);
   if (!lc || lc.kind !== 'landingCraft' || lc.dead) throw new RuleError('상륙정 없음');
@@ -261,8 +262,10 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
   if (cur.length) groups.push(cur);
   if (!groups.length) groups.push([]);
   let bad = 0;
+  const rolls: AltRoll[] = [];
   for (const g of groups) {
-    const r = roll2d6(s.rng).total + drm;
+    const rr = roll2d6(s.rng);
+    const r = rr.total + drm;
     const res = r <= failMax ? 'fail' : r <= mixedMax ? 'mixed' : 'ok';
     logp(s, `ALT ${hex} (${key}): ${r - drm}${drm ? (drm > 0 ? '+' : '') + drm : ''}=${r} → ${res === 'fail' ? '실패' : res === 'mixed' ? '혼합' : '성공'}${mods.length ? ' [' + mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', ') + ']' : ''}`);
     if (res !== 'ok') bad++; // 그 묶음을 실은 상륙정만 파괴 (ALT 표: 실패·혼합 = LC destroyed)
@@ -273,6 +276,7 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
       for (const u of shuffled.slice(0, kill)) { u.dead = true; logp(s, `  ✖ ${u.name}`); }
       landed = g.filter((u) => !u.dead);
     }
+    rolls.push({ dice: [...rr.dice], total: r, drm, mods: mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', '), terrain: key, res, units: g.map((u) => u.name), killed: g.filter((u) => u.dead).map((u) => u.name) });
     for (const u of landed) {
       u.hex = hex;
       if (res !== 'ok') u.mode = 'dg';
@@ -284,10 +288,12 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
   // 18.5f B·C: 결과는 3 RE 묶음마다 따로. 파괴된 묶음의 상륙정과 거기 실린 SP만 잃는다.
   // (어느 상륙정에 SP가 실렸는지는 기록이 없어 묶음 수에 비례해 잃는 것으로 가정)
   const lcLost = bad === groups.length;
+  let lostTAll = 0, keptTAll = 0;
   if (lc.cargoTokens) {
     const lostT = lcLost ? lc.cargoTokens : Math.round((lc.cargoTokens * bad) / groups.length);
     if (lostT) logp(s, `  실린 보급 ${lostT}T 상실 — 파괴된 상륙정 ${bad}/${groups.length}묶음 몫 (ALT 표, 18.5f C)`);
     const keep = lc.cargoTokens - lostT;
+    lostTAll = lostT; keptTAll = lcLost ? 0 : keep;
     if (keep > 0 && !lcLost) {
       logp(s, `  보급 ${keep}T는 남은 상륙정에 — 인접 유닛이 직접 보급으로 씀 (18.5e)`);
       s.dumps.push({ id: `D${s.nextId++}`, side: lc.side, hex: null, tokens: keep, onUnitId: lc.id });
@@ -297,7 +303,7 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
   lc.cargoUnits = [];
   if (lcLost) { lc.dead = true; lc.hex = null; }
   else lc.hex = hex;
-  return { loads: groups.length, lost: bad };
+  return { loads: groups.length, lost: bad, rolls, lostT: lostTAll, keptT: keptTAll };
 }
 
 // ---------------- 공사 (13.8d, 15.3, 15.4, 16.0, 19.0) ----------------

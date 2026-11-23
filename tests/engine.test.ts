@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { hexCenter, hexDistance, hexId, neighborCoords, pixelToHex, SICILY2_GRID } from '../src/engine/hexgrid';
 import { MapData, type HexRecord, type HexsideRecord, type TerrainFile, type TerrainKey } from '../src/engine/mapdata';
 import { reachable, stepCost } from '../src/engine/movement';
+import { autoSetupAll, finishSetupSide } from '../src/engine/state';
 import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, resolvePendingDrop, resolvePendingLanding, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide } from '../src/engine/sequence';
 import { makeUnit, type Unit, type UnitDef } from '../src/engine/units';
@@ -368,8 +369,7 @@ describe('VASSAL 시나리오 (data/sicily2/scenarios)', () => {
       const sc = read<any>(`data/sicily2/scenarios/${e.id}.json`);
       let s = beginGame(ctx, buildScenario(sc, cf, map, { seed: 11 }));
       expect(s.pos.turn).toBe(e.startTurn);
-      s = autoAssignSetup(ctx, s); // 시작 배치 (규칙서 6.0 '어디든 배치' 항공기)
-      if (s.airActivation) s = confirmStartActive(autoStartActive(s)); // 시나리오 4~6 활성 항공 유닛
+      s = autoSetupAll(ctx, s); // 게임 전 배치 (규칙서 6.0, 시나리오 배치 순서) + 활성 항공 유닛
       for (const p of [...(s.pendingLandings ?? [])]) s = resolvePendingLanding(ctx, s, p.hex); // 시나리오 5 상륙·공수 대기
       for (const p of [...(s.pendingDrops ?? [])]) s = resolvePendingDrop(ctx, s, p.hex);
       for (const u of s.units) if (u.hex && !u.hex.startsWith('box:')) expect(map.hex(u.hex), `${e.id} ${u.name} ${u.hex}`).toBeTruthy();
@@ -416,7 +416,14 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     const g = assignSetupBase(ctx, s, [sic.id], base);
     expect(g.aircraft.find((a) => a.id === sic.id)!.base).toBe(base);
     expect(() => advanceStep(ctx, g)).toThrow(RuleError); // 남은 배치가 있으면 진행 불가
-    expect(setupPending(autoAssignSetup(ctx, g)).length).toBe(0);
+    // 시나리오 5 배치 순서는 추축 → 연합: 추축 차례에 연합 항공기는 못 놓음
+    expect(g.setupPhase?.order).toEqual(['axis', 'allied']);
+    const al = setupPending(g).find((a) => g.setupGroups![a.setup!]!.side === 'allied')!;
+    expect(() => assignSetupBase(ctx, g, [al.id], allowedBases(g, ctx, g.setupGroups![al.setup!]!)[0]!)).toThrow(/추축 배치 차례/);
+    expect(() => finishSetupSide(g)).toThrow(RuleError); // 추축 배치가 남음
+    const done = autoSetupAll(ctx, g);
+    expect(setupPending(done).length).toBe(0);
+    expect(done.setupPhase).toBeUndefined();
   });
   it('1.4: 오프맵 박스 보급은 무제한, 박스 밖에서는 못 씀', async () => {
     const { ctx, s } = await load('sicily2-5b');
@@ -432,6 +439,7 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
     for (const a of g.aircraft) a.setup = undefined;
     if (g.airActivation) g.airActivation.done = true;
+    g.setupPhase = undefined;
     g = goto(ctx, g, 'cb.combat');
     // 적 전투 유닛이 있는 해안 헥스와 그 옆 바다
     const m = ctx.map;
@@ -524,6 +532,7 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     const g = beginGame(ctx, s);
     for (const a of g.aircraft) a.setup = undefined;
     if (g.airActivation) g.airActivation.done = true;
+    g.setupPhase = undefined;
     expect(currentStep(g.pos).id).toBe('mv.move');
     expect(g.pendingLandings!.length).toBeGreaterThan(0);
     expect(() => advanceStep(ctx, g)).toThrow(/상륙 대기/);
@@ -549,7 +558,9 @@ describe('시나리오 시작 굴림 (1.10a, 시나리오 4~6)', () => {
   it('활성 항공 유닛: 배치가 끝나면 굴림, 굴림 수보다 많이 켤 수 없고 다 채워야 확정', async () => {
     const { ctx, s } = await load('sicily2-5b');
     expect(s.airActivation).toBeUndefined(); // 배치 대기 중에는 아직
-    const g = autoAssignSetup(ctx, s);
+    let g = finishSetupSide(autoAssignSetup(ctx, s, 'axis'));
+    expect(g.airActivation).toBeUndefined(); // 두 진영 배치가 끝난 뒤
+    g = finishSetupSide(autoAssignSetup(ctx, g, 'allied'));
     expect(g.airActivation).toBeTruthy();
     const ger = g.aircraft.filter((a) => a.side === 'axis' && a.nationality === 'German' && a.base && !a.dead && a.arrivesTurn === undefined);
     expect(ger.every((a) => !a.active)).toBe(true);
@@ -558,6 +569,7 @@ describe('시나리오 시작 굴림 (1.10a, 시나리오 4~6)', () => {
     if (allowed) expect(() => confirmStartActive(g)).toThrow(RuleError);
     const ok = confirmStartActive(autoStartActive(g));
     expect(airActivationLeft(ok).German!.active).toBe(allowed);
+    expect(ok.setupPhase).toBeUndefined();
     ok.pendingLandings = []; ok.pendingDrops = []; // 상륙 판정은 따로 시험
     expect(() => advanceStep(ctx, ok)).not.toThrow();
   });
@@ -580,7 +592,7 @@ describe('Sicily II 작은 특별 규칙 (1.8, 1.9a, 1.9c, 2.5)', () => {
     const { buildScenario } = await import('../src/scenarios/vassal');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
-    let s = autoAssignSetup(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-3b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 2 })));
+    let s = autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-3b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 2 })));
     for (let i = 0; i < 40 && s.pos.turn < 3; i++) s = advanceStep(ctx, s);
     expect(s.gsAvail).toEqual({ allied: 2, axis: 2 });
   });
@@ -624,8 +636,7 @@ describe('Sicily II 2.2b 메시나 페리, 1.2d 토', () => {
     const { ferryCross, ferryStatus } = await import('../src/engine/logistics');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
-    let s = autoAssignSetup(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-4a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 4 })));
-    if (s.airActivation) s = confirmStartActive(autoStartActive(s));
+    let s = autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-4a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 4 })));
     for (let i = 0; i < 60 && !(currentStep(s.pos).id === 'mv.move' && phasingSide(s.pos) === 'axis'); i++) s = advanceStep(ctx, s);
     expect(currentStep(s.pos).id).toBe('mv.move');
     const inf = s.units.filter((u) => u.side === 'axis' && u.hex && !u.hex.startsWith('box:') && !u.dead && !['hq', 'transport', 'extender'].includes(u.kind) && u.re === 1 && u.mode === null);

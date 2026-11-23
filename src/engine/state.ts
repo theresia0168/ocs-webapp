@@ -5,6 +5,7 @@ import type { HexId } from './hexgrid';
 import {
   logp, notify, RuleError, unitById, enemyNonCombatAt,
   type GameRules, type GameState,
+  type NoticeStep,
 } from './game';
 import { enemyZoc, pathTo, reachable, type ReachNode } from './movement';
 import { d6, newRng } from './rng';
@@ -15,7 +16,7 @@ import * as B from './barrage';
 import * as A from './air';
 import * as L from './logistics';
 import * as R from './reinforce';
-import { islandArrivalPorts, scenarioStartRolls } from './setup';
+import { autoAssignSetup, autoStartActive, confirmStartActive, islandArrivalPorts, maybeStartAirActivation, scenarioStartRolls } from './setup';
 import {
   airFace, effectiveMA, isCombatUnit, onMap, otherSide,
   type Aircraft, type ModeMarker, type Orientation, type Side, type Unit,
@@ -167,10 +168,60 @@ export function beginGame(ctx: Ctx, prev: GameState): GameState {
     notify(s, s.scenarioTitle ?? s.scenario.name, [
       `${s.pos.turn}턴부터 ${s.lastTurn}턴까지 · 첫 플레이어 ${s.scenario.firstPlayer === 'axis' ? '추축' : '연합'}`,
       ...s.scenario.victory.map((v) => `승리: ${v}`),
-      ...(s.setupGroups && Object.keys(s.setupGroups).length && s.aircraft.some((a) => a.setup) ? ['먼저 지도 아래 칸의 배치 대기 항공기를 기지에 놓으세요 (규칙서 6.0)'] : []),
+      ...(s.setupGroups && Object.keys(s.setupGroups).length && s.aircraft.some((a) => a.setup) ? [`게임 전 배치: ${(s.scenario.setupOrder ?? ['axis', 'allied']).map((x) => (x === 'axis' ? '추축' : '연합')).join(' → ')} 순서로 지도 아래 칸의 배치 대기 항공기를 기지에 놓습니다 (규칙서 시나리오 배치 순서)`] : []),
     ]);
     s.notices!.unshift(s.notices!.pop()!); // 시나리오 소개가 맨 앞
+    // 게임 전 배치: 플레이어가 놓을 것(시작 배치 항공기)이 있으면 시나리오의 배치 순서대로 한 진영씩
+    if (s.aircraft.some((a) => a.setup && !a.dead) || s.scenario.axisAirActivation) {
+      const order = s.scenario.setupOrder ?? ['axis', 'allied'];
+      s.setupPhase = { order, idx: 0 };
+      skipEmptySetupSides(s);
+    }
     scenarioStartRolls(s, ctx);
+  }
+  return s;
+}
+
+/** 배치할 것이 없는 진영은 건너뛴다. 모든 진영이 끝나면 활성 항공 굴림(있으면) 뒤 배치 단계 끝 */
+function skipEmptySetupSides(s: GameState): void {
+  const ph = s.setupPhase;
+  if (!ph) return;
+  while (ph.idx < ph.order.length && !s.aircraft.some((a) => a.setup && !a.dead && s.setupGroups?.[a.setup]?.side === ph.order[ph.idx])) ph.idx++;
+  if (ph.idx >= ph.order.length) {
+    maybeStartAirActivation(s);
+    if (!s.airActivation || s.airActivation.done) s.setupPhase = undefined;
+  }
+}
+
+/** 지금 배치하는 진영 (게임 전 배치 중이 아니면 null) */
+export function setupSide(s: GameState): 'allied' | 'axis' | null {
+  const ph = s.setupPhase;
+  if (!ph) return null;
+  return ph.idx < ph.order.length ? ph.order[ph.idx]! : 'axis'; // 마지막은 추축 활성 항공 선택
+}
+
+/** 이 진영의 배치를 마침 → 다음 진영 (또는 활성 항공 굴림) */
+export function finishSetupSide(prev: GameState): GameState {
+  const s = clone(prev);
+  const ph = s.setupPhase;
+  if (!ph || ph.idx >= ph.order.length) throw new RuleError('지금은 배치 차례가 아님');
+  const side = ph.order[ph.idx]!;
+  const left = s.aircraft.filter((a) => a.setup && !a.dead && s.setupGroups?.[a.setup]?.side === side);
+  if (left.length) throw new RuleError(`${side === 'axis' ? '추축' : '연합'} 배치 대기 항공기 ${left.length}기를 먼저 놓으세요`);
+  logp(s, `게임 전 배치: ${side === 'axis' ? '추축' : '연합'} 배치 완료`);
+  ph.idx++;
+  skipEmptySetupSides(s);
+  return s;
+}
+
+/** 게임 전 배치를 자동으로 끝낸다 (첫 허용 기지, 활성 항공 자동 선택) — 테스트·빠른 시작용 */
+export function autoSetupAll(ctx: Ctx, prev: GameState): GameState {
+  let s = prev;
+  for (let i = 0; i < 6 && s.setupPhase; i++) {
+    const ph = s.setupPhase;
+    if (ph.idx < ph.order.length) { s = autoAssignSetup(ctx, s, ph.order[ph.idx]); s = finishSetupSide(s); }
+    else if (s.airActivation && !s.airActivation.done) s = confirmStartActive(autoStartActive(s));
+    else break;
   }
   return s;
 }
@@ -179,6 +230,7 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   actCtx = ctx;
   const s = clone(prev);
   if (s.pending) throw new RuleError('처리 중인 전투를 먼저 끝내세요');
+  if (s.setupPhase) throw new RuleError('게임 전 배치를 먼저 끝내세요 (왼쪽 패널의 "배치 완료")');
   if (s.airActivation && !s.airActivation.done) throw new RuleError('시작 배치: 활성 추축 항공 유닛을 먼저 고르고 확정하세요 (왼쪽 패널)');
   if (s.aircraft.some((a) => a.setup && !a.dead)) throw new RuleError('시작 배치: 배치 대기 중인 항공기의 기지를 먼저 고르세요 (지도 아래 배치 대기 칸)');
   if (currentStep(s.pos).id === 'mv.move' && (s.pendingLandings?.length || s.pendingDrops?.length)) {
@@ -451,7 +503,33 @@ export function resolvePendingLanding(ctx: Ctx, prev: GameState, hex: HexId): Ga
   if (temp) { for (const d of s.dumps) if (d.onUnitId === lc.id) { d.onUnitId = undefined; d.hex = hex; } s.ships = s.ships.filter((x) => x !== lc); }
   shipReturns(s, ctx);
   const lines = s.log.slice(logStart).filter((l) => l.startsWith('ALT') || l.includes('✖') || l.includes('보급'));
-  notify(s, `ALT 상륙 판정 — ${hex}`, lines, 'roll');
+  const RES_KO = { ok: '성공', mixed: '혼합 — 상륙정 파괴, 유닛 DG', fail: '실패 — 상륙정과 화물 절반 이상 파괴, 유닛 DG' } as const;
+  const TER_KO: Record<string, string> = { open: '개활지', village: '마을', lowhills: '낮은 구릉', hills: '구릉', rough: '험지·산지', city: '도시', port: '항구' };
+  const steps: NoticeStep[] = alt.rolls.map((r, i) => ({
+    hex, place: `${hex} 상륙 (ALT${alt.rolls.length > 1 ? ` ${i + 1}/${alt.rolls.length}` : ''}) · ${r.units.join(', ') || '보급만'}`,
+    dice: r.dice, mod: `${r.drm ? `수정 ${r.drm > 0 ? '+' : ''}${r.drm}${r.mods ? ` (${r.mods})` : ''} = ${r.total}` : `= ${r.total}`} · ALT 표 ${TER_KO[r.terrain] ?? r.terrain}`,
+    result: RES_KO[r.res], detail: [r.killed.length ? `제거: ${r.killed.join(', ')}` : '', i === alt.rolls.length - 1 && (alt.keptT || alt.lostT) ? `보급: 상륙정에 남음 ${alt.keptT}T${alt.lostT ? `, 상실 ${alt.lostT}T` : ''}` : ''].filter(Boolean).join(' · ') || undefined,
+    severity: r.res === 'ok' ? 0 : r.res === 'mixed' ? 2 : 3,
+  }));
+  notify(s, `ALT 상륙 판정 — ${hex}`, lines, 'roll', steps);
+  return s;
+}
+
+/** 시나리오 5: 남은 상륙·공수 대기를 모두 차례로 판정하고, 알림을 하나로 묶는다 (시작 항구 피해처럼 한 곳씩 보여 줌) */
+export function resolveAllPending(ctx: Ctx, prev: GameState): GameState {
+  let s = prev;
+  const n0 = prev.notices?.length ?? 0;
+  for (const p of [...(s.pendingLandings ?? [])]) s = resolvePendingLanding(ctx, s, p.hex);
+  for (const p of [...(s.pendingDrops ?? [])]) s = resolvePendingDrop(ctx, s, p.hex);
+  if (s === prev) throw new RuleError('판정할 상륙·공수 대기가 없음');
+  const added = (s.notices ?? []).slice(n0);
+  if (added.length > 1) {
+    s.notices = [...(s.notices ?? []).slice(0, n0), {
+      title: `상륙·공수 판정 (규칙서 6.0, 18.5, 3.3e)`, tone: 'roll',
+      lines: added.flatMap((x) => [`— ${x.title}`, ...x.lines]),
+      steps: added.flatMap((x) => x.steps ?? []),
+    }];
+  }
   return s;
 }
 

@@ -19,6 +19,7 @@ const VP_RULES = [
 
 export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
   'sicily2-1a': {
+    setupOrder: ['axis', 'allied'],
     name: '시나리오 1: Western Sicily', reserveMarkers: { axis: 1, allied: 3 }, startTurn: 3, lastTurn: 5, firstPlayer: 'allied',
     supplySources: { axis: ['31.25'], allied: ['31.12'] }, portsAreSources: { axis: false, allied: false },
     noRepl: true, noReinforcements: true,
@@ -26,6 +27,7 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
     special: ['지도: 31.xx 열과 그 서쪽만', '이탈리아군은 아무도 충성도 검사를 하지 않은 상태', '보충 굴림·증원·새 SP 없음', '보급원: 추축 31.25, 연합 31.12 (항구는 보급원 아님)'],
   },
   'sicily2-2a': {
+    setupOrder: ['allied', 'axis'],
     name: '시나리오 2: Gela Counterattack', reserveMarkers: { axis: 3, allied: 0 }, startTurn: 1, lastTurn: 1, firstPlayer: 'axis',
     supplySources: { axis: ['38.17'] }, portsAreSources: { axis: false },
     noRepl: true, noReinforcements: true, gs: { axis: 2 },
@@ -33,6 +35,7 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
     special: ['7월 10일 추축 플레이어 턴만 진행 (1/2턴, 1인용)', '지도: 38.xx ~ 45.xx 열', '증원 없음', '추축 보급원 38.17', '함선은 포격을 아껴 둔 상태'],
   },
   'sicily2-3b': {
+    setupOrder: ['allied', 'axis'],
     name: '시나리오 3: Primosole Bridge', reserveMarkers: { axis: 4, allied: 4 }, startTurn: 2, lastTurn: 3, firstPlayer: 'allied',
     supplySources: { axis: ['52.18', '52.20', '53.20'] }, portsAreSources: { axis: false },
     noRepl: true, gs: { axis: 2, allied: 2 }, gsEveryTurn: true,
@@ -41,16 +44,19 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
       '7월 14일 끝: Ju.52+Gldr·Halfx+Gldr 제거, Gldr BG 1개가 적 ZOC 밖 사용 가능 항구에 도착'],
   },
   'sicily2-4a': {
+    setupOrder: ['axis', 'allied'],
     name: '시나리오 4: Driving to Messina', reserveMarkers: { axis: 8, allied: 8 }, startTurn: 5, lastTurn: 16, firstPlayer: 'allied', gs: { axis: 'roll', allied: 'roll' }, portDamage: 'byControl', axisAirActivation: true, cdPassedNear: 2,
     victory: VP_RULES,
     special: ['배치 뒤 주사위로 활성 독일 항공 유닛 수, 다시 이탈리아 수를 정함 (나머지 비활성)', '연합 유닛 2헥스 안의 이탈리아 해안 방어 유닛은 충성도 검사 통과', '항구 피해(1.10a): 추축 항구 +1, 연합 항구 −1'],
   },
   'sicily2-5b': {
+    setupOrder: ['axis', 'allied'],
     name: '시나리오 5: Operation Husky', startStep: 'mv.move', reserveMarkers: { axis: 0, allied: 0 }, startTurn: 1, lastTurn: 16, firstPlayer: 'allied', gs: { axis: 2, allied: 4 }, portDamage: 'roll', axisAirActivation: true,
     victory: VP_RULES,
     special: ['배치 뒤 주사위로 활성 독일 항공 유닛 수, 다시 이탈리아 수를 정함', '항구 피해(1.10a)', '연합 이동 페이즈 도중에서 시작: 상륙정 이동 완료, ALT 굴림과 상륙 후 이동부터', '공수 임무가 이미 놓여 있음 (추축 전투기 초계 후 실행)'],
   },
   'sicily2-6b': {
+    setupOrder: ['axis', 'allied'],
     name: '시나리오 6: Triumph & Folly', reserveMarkers: { axis: 0, allied: 0 }, startTurn: 1, lastTurn: 16, firstPlayer: 'allied', gs: { axis: 2, allied: 4 }, portDamage: 'roll', axisAirActivation: true,
     victory: VP_RULES,
     special: ['추축 배치는 시나리오 5와 같음', '배치 뒤 주사위로 활성 독일·이탈리아 항공 유닛 수를 정함', '7월 10일에 항모·순양함·구축함은 NRP 두 곳만 사용, 상륙정은 모든 NRP', '항구 피해(1.10a)와 상륙정 분할(1.10b)', '7월 10일 연합 보충 굴림 생략'],

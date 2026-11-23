@@ -7,7 +7,7 @@ import { Actions, advanceStep, beginGame, moveUnits, reachFor, resolvePendingDro
 import { currentStep, actingSide } from '../../src/engine/sequence';
 import type { Ctx } from '../../src/engine/supply';
 import { SICILY2_RULES } from '../../src/rules/sicily2';
-import { autoAssignSetup, autoStartActive, confirmStartActive } from '../../src/engine/setup';
+import { autoSetupAll } from '../../src/engine/state';
 import { attackTargets } from '../../src/engine/combat';
 import { onMap } from '../../src/engine/units';
 
@@ -41,8 +41,7 @@ describe('무작위 자동 플레이', () => {
       const start = s.pos.turn;
       let moves = 0, attacks = 0;
       for (let k = 0; k < 3000 && !s.over && s.pos.turn < start + turns; k++) {
-        if (s.aircraft.some((a) => a.setup && !a.dead)) s = autoAssignSetup(ctx, s);
-        if (s.airActivation && !s.airActivation.done) s = confirmStartActive(autoStartActive(s));
+        if (s.setupPhase) s = autoSetupAll(ctx, s);
         for (const p of [...(s.pendingLandings ?? [])]) s = resolvePendingLanding(ctx, s, p.hex);
         for (const p of [...(s.pendingDrops ?? [])]) s = resolvePendingDrop(ctx, s, p.hex);
         const st = currentStep(s.pos), side = actingSide(s.pos);

@@ -191,6 +191,8 @@ export interface GameState {
   ferryUsed?: Record<number, number>;
   /** 3.3d 편제별로 강하(낙하산·글라이더)한 BG 수 */
   airborneDropped?: Record<string, number>;
+  /** 게임 전 배치 (시나리오의 배치 순서대로 한 진영씩, 그다음 활성 항공 굴림) */
+  setupPhase?: { order: Array<'allied' | 'axis'>; idx: number };
   /** Sicily II 3.3d: 7월 14일 끝에 튀니지에 남은 여분 BG — 죽은 BG와 1:1 교환 가능 (그 다음 턴 동안) */
   airborneTrade?: { turn: number; extras: string[]; formations: string[] };
   /** 다음 증원 페이즈에 더해 줄 보충 (도착표 이벤트) */
@@ -226,6 +228,8 @@ export interface GameState {
 
 export interface ScenarioRules {
   name: string;
+  /** 배치 순서 (규칙서 각 시나리오의 Set-Up Order) */
+  setupOrder?: Array<'allied' | 'axis'>;
   startTurn: number;
   /** 첫 턴의 첫 플레이어 (6.0 a — 이후는 매 턴 결정) */
   firstPlayer: Side;

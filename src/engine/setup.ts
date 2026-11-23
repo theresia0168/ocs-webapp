@@ -43,21 +43,23 @@ export function assignSetupBase(ctx: Ctx, prev: GameState, ids: string[], base: 
     if (!a?.setup) throw new RuleError('배치 대기 중인 항공기가 아님');
     const g = s.setupGroups?.[a.setup];
     if (!g) throw new RuleError('배치 묶음 정보 없음');
+    const ph = s.setupPhase;
+    if (ph && ph.idx < ph.order.length && g.side !== ph.order[ph.idx]) throw new RuleError(`지금은 ${ph.order[ph.idx] === 'axis' ? '추축' : '연합'} 배치 차례 (시나리오 배치 순서)`);
     const ok = allowedBases(s, ctx, g);
     if (!ok.includes(base)) throw new RuleError(`${a.name}: '${g.label}' — 여기에는 놓을 수 없음`);
     a.base = base; a.setup = undefined;
     logp(s, `[시작 배치] ${a.name} → ${base.startsWith('off:') ? base.slice(4) + ' 오프맵 기지' : base}`);
   }
-  if (!setupPending(s).length) { notify(s, '시작 항공기 배치 완료', ['배치 대기 항공기를 모두 놓았습니다.']); maybeStartAirActivation(s); }
+  if (!s.setupPhase && !setupPending(s).length) { notify(s, '시작 항공기 배치 완료', ['배치 대기 항공기를 모두 놓았습니다.']); maybeStartAirActivation(s); }
   return s;
 }
 
 /** 남은 배치 대기 항공기를 첫 번째 허용 기지(오프맵 우선)에 놓는다 */
-export function autoAssignSetup(ctx: Ctx, prev: GameState): GameState {
+export function autoAssignSetup(ctx: Ctx, prev: GameState, side?: 'allied' | 'axis'): GameState {
   let s = prev;
   for (const a of setupPending(prev)) {
     const g = prev.setupGroups?.[a.setup!];
-    if (!g) continue;
+    if (!g || (side && g.side !== side)) continue;
     const bases = allowedBases(s, ctx, g);
     if (!bases.length) throw new RuleError(`${a.name}: 놓을 수 있는 기지가 없음 ('${g.label}')`);
     s = assignSetupBase(ctx, s, [a.id], bases[0]!);
@@ -121,6 +123,7 @@ function axisAir(s: GameState, nat: string): Aircraft[] {
 /** 시작 배치가 끝나면 활성 항공 유닛 수 굴림 (시나리오 4~6 특별 규칙) */
 export function maybeStartAirActivation(s: GameState): void {
   if (!s.scenario?.axisAirActivation || s.airActivation || setupPending(s).length) return;
+  if (s.setupPhase && s.setupPhase.idx < s.setupPhase.order.length) return; // 두 진영 배치가 끝난 뒤
   const rolls: Record<string, number> = {};
   const lines: string[] = [];
   const steps: NoticeStep[] = [];
@@ -178,6 +181,7 @@ export function confirmStartActive(prev: GameState): GameState {
   const left = airActivationLeft(s);
   for (const [n, v] of Object.entries(left)) if (v.active < v.allowed) throw new RuleError(`${natKo(n)} 항공기를 ${v.allowed - v.active}기 더 활성으로 고르세요`);
   s.airActivation.done = true;
+  s.setupPhase = undefined; // 게임 전 배치 끝
   const msg = Object.entries(left).map(([n, v]) => `${natKo(n)} ${v.active}기`).join(', ');
   logp(s, `활성 추축 항공 유닛 확정: ${msg}`);
   notify(s, '활성 항공 유닛 확정', [msg + ' 활성, 나머지 비활성. 이제 "다음 단계"로 진행할 수 있습니다.']);
