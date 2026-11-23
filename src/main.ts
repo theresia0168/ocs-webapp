@@ -767,11 +767,12 @@ function renderUnits(): void {
   const anySel = sel.size + selAir.size + selShip.size;
   const selBtns = (ownHere > 1 || anySel)
     ? `<div class="btns selbtns">${ownHere > 1 ? btn(`이 칸 아군 모두 (${ownHere})`, 'selall', 'Shift+클릭과 같음') : ''}${anySel ? btn(`선택 해제 (${anySel})`, 'selnone') : ''}${btn(multiMode ? '☑ 여러 개 고르기 켜짐' : '☐ 여러 개 고르기', 'multi', '켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭)')}</div>` : '';
+  // 행동 버튼은 카드 위에 (휴대폰에서 카드에 밀려 화면 밖으로 나가지 않게)
   $('units').innerHTML = (strip.length ? `<div class="strip">${strip.join('')}</div>` : '') + selBtns
+    + (acts ? `<div class="btns selacts">${acts}</div>` : '')
     + (cards.length ? cards.join('') : `<div class="muted">${strip.length ? '위 카운터를 클릭해서 고르세요' : '선택 없음'}</div>`)
     + (more > 0 ? `<div class="muted">외 ${more}개 선택됨</div>` : '')
-    + (fogHidden > 0 ? `<div class="muted">적 유닛 ${fogHidden}개는 보이지 않음 (전장의 안개 4.9a)</div>` : '')
-    + (acts ? `<div class="btns">${acts}</div>` : '');
+    + (fogHidden > 0 ? `<div class="muted">적 유닛 ${fogHidden}개는 보이지 않음 (전장의 안개 4.9a)</div>` : '');
 }
 
 function shipCard(sh: GameState['ships'][number]): string {
@@ -787,12 +788,21 @@ function selectionActions(): string {
   const mv = st.id === 'mv.move' && side === phasingSide(game.pos);
   if (mv && (boxUnits.length || (selBox && ctx.rules.unlimitedSupplyBox?.(game, selBox, side!)))) b.push(btn(boxUnits.length ? `해상 수송: ${boxUnits.length}유닛 → 항구` : '보급 해상 수송 → 항구', 'shipbox', '2.2a/3.2a 해상 수송량, 1.2c 사용 가능 항구'));
   if (mv && us.length && us.every((u) => u.hex && !u.hex.startsWith('box:') && map.hex(u.hex)?.features.port) && us.every((u) => u.hex === us[0]!.hex)) b.push(btn('해상 수송: 항구 → 박스', 'shiptobox', '아군 오프맵 박스로 (1.4a)'));
+  // 연료 (12.5c): 고른 유닛 수와 상관없이 — 포메이션 1 SP, 사령부 1 SP. 단일 유닛 1T는 움직일 때 자동
+  if (st.groundMove && us.some((u) => onMap(u))) {
+    const forms = [...new Set(us.filter((u) => onMap(u) && u.formation && needsFuel(u)).map((u) => u.formation!))];
+    for (const f of forms) {
+      const done = game.fueledFormations[side!]?.includes(f);
+      b.push(done ? `<button disabled title="이번 페이즈 연료 있음">⛽ ${esc(f)} 연료 있음</button>` : btn(`⛽ ${f} 포메이션 연료 1SP`, `fuelform:${f}`, '12.5c A: 포메이션 전체가 이번 페이즈 연료'));
+    }
+    for (const u of us.filter((x) => x.kind === 'hq' && onMap(x))) b.push(u.hqFuelMarker ? `<button disabled>⛽ ${esc(u.name)} 연료 있음</button>` : btn(`⛽ ${u.name} 사령부 연료 1SP`, `fuelhq:${u.id}`, '12.5c B: 보급 범위 안 독립 유닛 무료'));
+    const single = us.filter((u) => onMap(u) && needsFuel(u) && !hasFuel(game, ctx, u));
+    if (single.length && !forms.length) b.push(`<span class="muted">연료 없는 유닛은 움직일 때 1T씩 자동 (12.5c C)</span>`);
+  }
   if (us.length === 1) {
     const u = us[0]!;
     if (onMap(u)) {
       if (st.groundMove === 'movement') {
-        if (u.kind === 'hq') b.push(btn('사령부 연료 1SP', `fuelhq:${u.id}`));
-        if (u.formation) b.push(btn(`${u.formation} 포메이션 연료 1SP`, `fuelform:${u.formation}`));
         if (u.kind === 'transport') b.push(btn('적재', `load:${u.id}`), btn('하역', `unload:${u.id}`), btn('확장기지로 변환', `extender:${u.id}`));
         if (u.kind === 'extender') b.push(btn('수송 유닛으로 복귀', `collapse:${u.id}`));
         if (u.orientation === 'move' && u.mode === null) b.push(btn('철도 수송', `rail:${u.id}`), btn('항구 → 항구 해상 수송', `sea:${u.id}`));
