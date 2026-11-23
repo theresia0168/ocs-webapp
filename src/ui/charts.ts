@@ -28,13 +28,14 @@ const ratio = (r: number) => (r >= 1 ? `${r}:1` : `1:${Math.round(1 / r)}`);
 const rowLabel = (i: number, n: number) => (i === 0 ? '1 이하' : i === n - 1 ? `${n} 이상` : String(i + 1));
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
-interface OrigChart { id: string; file: string; title: string; w: number; h: number }
+interface OrigChart { id: string; file: string; title: string; w: number; h: number; kr?: { file: string; w: number; h: number } }
 let origIndex: OrigChart[] | null = null;
 
 let root: HTMLElement | null = null;
-let state: { tab: ChartTab; crt: Required<CrtPreset>; orig: string; zoom: 'fit' | number } = {
-  tab: 'crt', crt: { att: 12, def: 4, cat: 'close', drm: 0, hedgehog: 0, overrun: false }, orig: 'ocs43-3', zoom: 'fit',
+let state: { tab: ChartTab; crt: Required<CrtPreset>; orig: string; zoom: 'fit' | number; lang: 'en' | 'kr' } = {
+  tab: 'crt', crt: { att: 12, def: 4, cat: 'close', drm: 0, hedgehog: 0, overrun: false }, orig: 'ocs43-3', zoom: 'fit', lang: 'kr',
 };
+try { const l = localStorage.getItem('ocs.chartLang'); if (l === 'en' || l === 'kr') state.lang = l; } catch { /* 저장소 없음 */ }
 let env: ChartEnv | null = null;
 
 export function chartsOpen(): boolean { return !!root && !root.hidden; }
@@ -69,6 +70,7 @@ function onClick(ev: Event): void {
   else if (k === 'tab') { state.tab = v as ChartTab; render(); }
   else if (k === 'orig') { state.orig = v; render(); }
   else if (k === 'zoom') { state.zoom = v === 'fit' ? 'fit' : Number(v); render(); }
+  else if (k === 'lang') { state.lang = v as 'en' | 'kr'; try { localStorage.setItem('ocs.chartLang', v); } catch { /* 저장소 없음 */ } render(); }
 }
 
 function onInput(ev: Event): void {
@@ -249,9 +251,13 @@ function origTab(): string {
   if (!origIndex.length) return '<div class="bad">차트 그림을 불러오지 못했습니다.</div>';
   const cur = origIndex.find((c) => c.id === state.orig) ?? origIndex[0]!;
   const list = origIndex.map((c) => `<button data-ch="orig:${c.id}" class="${c.id === cur.id ? 'on' : ''}">${esc(c.title.replace(/ — .*/, ''))}</button>`).join('');
+  // 원본 그림이 크면(PDF에서 만든 2400px) 100% = 그 절반 폭 (화면에서 읽기 좋은 크기)
+  const pic = state.lang === 'kr' && cur.kr ? cur.kr : cur;
+  const base = pic.w > 1600 ? pic.w / 2 : pic.w;
   const zooms: Array<['fit' | number, string]> = [['fit', '폭 맞춤'], [1, '100%'], [1.5, '150%'], [2, '200%']];
   const zb = zooms.map(([z, l]) => `<button data-ch="zoom:${z}" class="${state.zoom === z ? 'on' : ''}">${l}</button>`).join('');
-  const style = state.zoom === 'fit' ? 'width:100%' : `width:${Math.round(cur.w * (state.zoom as number))}px;max-width:none`;
-  return `<div class="chorigbar"><div class="chlistb">${list}</div><div class="chzoom">${zb}</div></div><div class="chnote">${esc(cur.title)}</div>
-  <div class="chimg"><img src="${esc(cur.file)}" alt="${esc(cur.title)}" style="${style}"></div>`;
+  const lb = cur.kr ? `<div class="chzoom">${(['kr', 'en'] as const).map((l) => `<button data-ch="lang:${l}" class="${state.lang === l ? 'on' : ''}">${l === 'kr' ? '한국어판' : '영문'}</button>`).join('')}</div>` : '';
+  const style = state.zoom === 'fit' ? 'width:100%' : `width:${Math.round(base * (state.zoom as number))}px;max-width:none`;
+  return `<div class="chorigbar"><div class="chlistb">${list}</div>${lb}<div class="chzoom">${zb}</div></div><div class="chnote">${esc(cur.title)}${pic !== cur ? ' · 한국어판' : ''}</div>
+  <div class="chimg"><img src="${esc(pic.file)}" alt="${esc(cur.title)}" style="${style}"></div>`;
 }

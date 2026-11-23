@@ -3,29 +3,49 @@
   "id": "ocs43-1",
   "file": "assets/charts/ocs43-1.webp",
   "title": "OCS 4.3 차트 1 — 턴 순서·공중전·항공 수송·기지 노획·대공·임무 손실",
-  "w": 1000,
-  "h": 736
+  "w": 2400,
+  "h": 1855,
+  "kr": {
+   "file": "assets/charts/ocs43-1-kr.webp",
+   "w": 2400,
+   "h": 1698
+  }
  },
  {
   "id": "ocs43-2",
   "file": "assets/charts/ocs43-2.webp",
   "title": "OCS 4.3 차트 2 — 전투 순서·대전차·노획·소모·저장소 파괴·결과 설명·기습·전투 보급",
-  "w": 1000,
-  "h": 736
+  "w": 2400,
+  "h": 1855,
+  "kr": {
+   "file": "assets/charts/ocs43-2-kr.webp",
+   "w": 2400,
+   "h": 1698
+  }
  },
  {
   "id": "ocs43-3",
   "file": "assets/charts/ocs43-3.webp",
   "title": "OCS 4.3 차트 3 — 전투 결과표 (CRT)",
-  "w": 1000,
-  "h": 736
+  "w": 2400,
+  "h": 1855,
+  "kr": {
+   "file": "assets/charts/ocs43-3-kr.webp",
+   "w": 2400,
+   "h": 1698
+  }
  },
  {
   "id": "ocs43-4",
   "file": "assets/charts/ocs43-4.webp",
   "title": "OCS 4.3 차트 4 — 포격표·밀도 이동·시설 포격·항구 피해",
-  "w": 1000,
-  "h": 736
+  "w": 2400,
+  "h": 1855,
+  "kr": {
+   "file": "assets/charts/ocs43-4-kr.webp",
+   "w": 2400,
+   "h": 1698
+  }
  },
  {
   "id": "sicily-tec",
