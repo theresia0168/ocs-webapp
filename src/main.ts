@@ -537,7 +537,8 @@ function renderActions(): void {
   // 함선 선택
   if (selShip.size === 1) {
     const sh = game.ships.find((x) => x.id === [...selShip][0])!;
-    if (sh.kind === 'landingCraft') parts.push(`<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}</div>`);
+    if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(`<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
+    if (sh.portDeployed) parts.push('<div class="muted">LST 항구 (1 SP, 보급원, 18.4f)</div>');
     if (st.groundMove) parts.push('<div class="muted">함선 이동: 바다 헥스 클릭</div>');
   }
   if (st.id === 'cleanup') parts.push('<div class="muted">정리 페이즈 자동 처리됨</div>');
@@ -1043,6 +1044,7 @@ async function onAct(a: string): Promise<void> {
     case 'pdrop': tryDo(() => resolvePendingDrop(ctx, game, a.slice(6))); break;
     case 'dsup': tryDo(() => Actions.defSupply(ctx, game, x === 'pay')); break;
     case 'skip': tryDo(() => toggleSupplySkip(game, x!)); break;
+    case 'lstport': tryDo(() => Actions.lstPort(ctx, game, x!)); break;
     case 'autosetup': tryDo(() => autoAssignSetup(ctx, game)); selAir.clear(); render(); break;
     case 'shipbox': {
       const side2 = acting()!;

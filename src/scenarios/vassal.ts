@@ -122,6 +122,7 @@ export function buildScenario(sc: ScenarioFile, cf: CounterFile, map: MapData, o
     s.id = r.id;
     if (r.damaged) { s.damaged = true; if (s.kind === 'ship') s.slow = true; }
     if (r.capacity) s.capacity = r.capacity;
+    if (r.deployed && /LST/.test(c.name)) s.portDeployed = true; // 시나리오의 'Deployed LST Port'
     if (r.loc.dead) { s.dead = true; s.hex = null; }
     if (r.loc.arrives) s.arrivesTurn = r.loc.arrives;
     ships.push(s);

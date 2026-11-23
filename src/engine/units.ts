@@ -308,6 +308,10 @@ export interface Ship {
   side: Side;
   name: string;
   nationality?: string;
+  /** LST가 항구로 전환됨 (18.4f) — 1 SP 항구, 그 페이즈에는 작동 안 함 */
+  portDeployed?: boolean;
+  /** 전환한 페이즈 (턴:플레이어 턴:페이즈) */
+  deployedAt?: string;
   kind: 'ship' | 'landingCraft' | 'carrier';
   barrage: number;
   barrageDamaged: number;

@@ -352,7 +352,7 @@ let actCtx: Ctx | null = null;
 /** Sicily II 3.2c C: 제거된 LST는 1–6턴 뒤 Floating Forces 박스로 증원 */
 export function shipReturns(s: GameState, ctx: Ctx): void {
   for (const sh of s.ships) {
-    if (!sh.dead) continue;
+    if (!sh.dead || sh.portDeployed) continue;
     const r = ctx.rules.shipReturns?.(sh);
     if (!r) continue;
     const d = d6(s.rng);
@@ -426,15 +426,25 @@ export function resolvePendingLanding(ctx: Ctx, prev: GameState, hex: HexId): Ga
     lc = { id: `tmpLC${s.nextId++}`, side: pl.side, name: 'DUKW 상륙', kind: 'landingCraft', barrage: 0, barrageDamaged: 0, range: 0, flak: 0, protection: 1, slow: true, damaged: false, dg: false, hex, mpSpent: 0, firedGroundTurn: null, firedPhase: false, capacity: 0, dead: false } as GameState['ships'][number];
     s.ships.push(lc);
   }
-  lc.hex = hex; lc.cargoUnits = [...pl.unitIds]; lc.cargoTokens = pl.tokens;
+  // 18.4e: DUKW는 같은 ALT 굴림으로 트럭(수송 포인트)이 되어 SP를 해안으로 나름 — 실을 수 있는 만큼 DUKW에, 나머지는 상륙정에
+  const dukws = pl.unitIds.map((id) => unitById(s, id)).filter((u) => /DUKW/.test(u.name));
+  let left = pl.tokens;
+  const onDukw = new Map<string, number>();
+  for (const d of dukws) { const t = Math.min(left, Math.round((d.points ?? 1) * 4)); if (t > 0) { onDukw.set(d.id, t); left -= t; } }
+  lc.hex = hex; lc.cargoUnits = [...pl.unitIds]; lc.cargoTokens = left;
   const logStart = s.log.length;
   L.amphibiousLanding(s, ctx, lc.id, hex);
+  for (const [id, t] of onDukw) {
+    const d = unitById(s, id);
+    if (d.dead) { logp(s, `  ${d.name}에 실린 보급 ${t}T 상실`); continue; }
+    s.dumps.push({ id: `D${s.nextId++}`, side: pl.side, hex: null, tokens: t, onUnitId: d.id });
+    logp(s, `  ${d.name}: 트럭으로 바뀌어 보급 ${t}T를 해안에 (18.4e)`);
+  }
   const lost = lc.dead;
   // 같은 상륙의 다른 상륙정도 같은 결과 (상륙정 손실)
   for (const id of pl.lcIds.slice(1)) { const o = s.ships.find((x) => x.id === id); if (o && lost) { o.dead = true; o.hex = null; } }
   // 성공한 상륙의 SP는 해안 헥스의 상륙정에 남음 (18.5e)
-  if (!lost && pl.tokens) { lc.cargoTokens = 0; s.dumps.push({ id: `D${s.nextId++}`, side: pl.side, hex: temp ? hex : null, tokens: pl.tokens, onUnitId: temp ? undefined : lc.id }); }
-  if (temp) s.ships = s.ships.filter((x) => x !== lc);
+  if (temp) { for (const d of s.dumps) if (d.onUnitId === lc.id) { d.onUnitId = undefined; d.hex = hex; } s.ships = s.ships.filter((x) => x !== lc); }
   shipReturns(s, ctx);
   const lines = s.log.slice(logStart).filter((l) => l.startsWith('ALT') || l.includes('✖') || l.includes('보급'));
   notify(s, `ALT 상륙 판정 — ${hex}`, lines, 'roll');
@@ -553,6 +563,7 @@ export const Actions = {
   // 수송
   rail: (ctx: Ctx, p: GameState, ids: string[], tokens: number, from: HexId, to: HexId) => act(p, (s) => L.railMove(s, ctx, ids, tokens, from, to)),
   sea: (ctx: Ctx, p: GameState, ids: string[], tokens: number, from: HexId, to: HexId) => act(p, (s) => L.seaShip(s, ctx, ids, tokens, from, to)),
+  lstPort: (ctx: Ctx, p: GameState, lstId: string) => act(p, (s) => L.convertLstToPort(s, ctx, lstId)),
   ferry: (ctx: Ctx, p: GameState, unitId: string, route: number) => act(p, (s) => L.ferryCross(s, ctx, unitId, route)),
   loadTruck: (p: GameState, id: string, t: number) => act(p, (s) => L.loadTruck(s, id, t)),
   unloadTruck: (ctx: Ctx, p: GameState, id: string, t: number) => act(p, (s) => L.unloadTruck(s, ctx.map, id, t)),

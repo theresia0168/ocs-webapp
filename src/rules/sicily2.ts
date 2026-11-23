@@ -11,6 +11,7 @@ import type { MapData } from '../engine/mapdata';
 import { logp, type GameRules, type GameState, type NoticeStep } from '../engine/game';
 import { enemyZoc } from '../engine/movement';
 import { d6 } from '../engine/rng';
+import { currentStep } from '../engine/sequence';
 import * as V from './sicily2-victory';
 import { PORT_DAMAGE_PCT } from './ocs43-charts';
 import type { Side, Unit } from '../engine/units';
@@ -66,6 +67,12 @@ function supplySources(s: GameState, map: MapData, side: Side): HexId[] {
     if (portCapacityT(map, id, s.ports[id]?.hits ?? 0) < 4) continue;
     if (zoc.has(id)) continue;
     if (!out.includes(id)) out.push(id);
+  }
+  // 18.4f D: 작동하는 LST 항구는 1 SP 항구 = 보급원 (가정: 1.2c 범위 안으로 봄 — 상륙 해안은 모두 연합 범위)
+  for (const x of s.ships) {
+    if (!x.portDeployed || x.dead || x.side !== side || !x.hex || zoc.has(x.hex)) continue;
+    if (x.deployedAt === `${s.pos.turn}:${s.pos.playerTurn}:${currentStep(s.pos).phase}`) continue;
+    if (!out.includes(x.hex)) out.push(x.hex);
   }
   if (side === 'axis') {
     // 2.2b 페리: 시칠리아 쪽 페리 항구가 적 ZOC 밖이면 작동 (ZOC 무효화 불가)

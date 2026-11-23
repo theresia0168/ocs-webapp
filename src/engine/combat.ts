@@ -648,6 +648,8 @@ export function specializedCombat(s: GameState, ctx: Ctx, hex: HexId, side: Side
     const group = trans.filter((t) => (t.faces.move.ma <= 10) === wagon && !t.dead && t.hex === hex);
     if (group.length) captureTransports(s, ctx, group, hex, side, wagon);
   }
+  // 18.4f B: LST 항구는 적 공격 가능 유닛이 들어오면 파괴 (노획 불가)
+  for (const x of s.ships) if (x.portDeployed && !x.dead && x.hex === hex && x.side === en) { x.dead = true; x.hex = null; logp(s, `${x.name} LST 항구 파괴 (18.4f B)`); }
   // 9.14e 진지
   const hog = hedgehogAt(s, hex);
   if (hog && hog.side === en) { hog.side = side; logp(s, `진지 노획 (9.14e)`); }

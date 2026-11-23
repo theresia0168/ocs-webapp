@@ -628,6 +628,7 @@ export class MapView {
         if (this.state.selectedShips?.has(sh.id)) { this.ctx.strokeStyle = '#ffde3b'; this.ctx.lineWidth = 4; this.ctx.strokeRect(x, y, 56, 56); }
         const onShip = g.dumps.filter((d) => d.onUnitId === sh.id).reduce((a, d) => a + d.tokens, 0) + (sh.cargoTokens ?? 0);
         if (onShip > 0) this.drawCarried(x, y + 56, onShip, 56);
+        if (sh.portDeployed) this.badge(x + 28, y + 64, 'LST 항구', '#1f4d7a', '#fff', 12);
         this.hits.push({ id: `ship:${sh.id}`, hex: hx, x, y, w: 56, h: 56 });
       });
     }

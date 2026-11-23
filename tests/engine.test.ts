@@ -767,3 +767,50 @@ describe('전장의 안개·스택 순서 (4.9a, 4.8b)', () => {
     expect(order[order.length - 1]!.id).toBe('inf');
   });
 });
+
+describe('상륙 후 이동·LST 항구·DUKW (18.5h, 18.4f, 18.4e)', () => {
+  const load5 = async (seed: number) => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    return { ctx, s: beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed })) };
+  };
+  it('혼란으로 상륙한 유닛도 1/4 MA는 남고, 정상 상륙은 1/2', async () => {
+    const { resolvePendingLanding } = await import('../src/engine/state');
+    const { effectiveMA } = await import('../src/engine/units');
+    let sawDg = false, sawOk = false;
+    for (let seed = 1; seed <= 25 && !(sawDg && sawOk); seed++) {
+      const { ctx, s } = await load5(seed);
+      const g = resolvePendingLanding(ctx, s, '41.07');
+      for (const u of g.units.filter((x) => x.hex === '41.07' && !x.dead && x.faces.move.ma > 0)) {
+        const left = effectiveMA(u, 'movement') - u.mpSpent;
+        const base = u.faces[u.orientation === 'combat' && u.faces.combat ? 'combat' : 'move']!.ma;
+        if (u.mode === 'dg') { sawDg = true; expect(left).toBeCloseTo(base / 4); } else { sawOk = true; expect(left).toBeCloseTo(base / 2); }
+      }
+    }
+    expect(sawDg && sawOk).toBe(true);
+  });
+  it('DUKW는 SP를 싣고 해안으로, LST는 항구로 전환하면 다음 페이즈부터 보급원', async () => {
+    const { resolvePendingLanding } = await import('../src/engine/state');
+    const { convertLstToPort, lstPortAt } = await import('../src/engine/logistics');
+    let dukwOk = false, lstOk = false;
+    for (let seed = 1; seed <= 40 && !(dukwOk && lstOk); seed++) {
+      const { ctx, s } = await load5(seed);
+      const g = resolvePendingLanding(ctx, s, '33.07');
+      const d = g.units.find((u) => /DUKW/.test(u.name) && u.hex === '33.07' && !u.dead);
+      if (d && g.dumps.some((x) => x.onUnitId === d.id && x.tokens > 0)) dukwOk = true;
+      const g2 = resolvePendingLanding(ctx, g, '37.08');
+      const lst = g2.ships.find((x) => /LST/.test(x.name) && x.hex === '37.08' && !x.dead);
+      if (!lst) continue;
+      convertLstToPort(g2, ctx, lst.id);
+      if (!lst.portDeployed) continue;
+      expect(lstPortAt(g2, '37.08', 'allied')).toBeNull(); // 전환한 페이즈에는 작동 안 함
+      lst.deployedAt = 'earlier';
+      expect(lstPortAt(g2, '37.08', 'allied')).toBeTruthy();
+      expect(ctx.rules.supplySources(g2, ctx.map, 'allied')).toContain('37.08');
+      lstOk = true;
+    }
+    expect(dukwOk).toBe(true);
+    expect(lstOk).toBe(true);
+  });
+});

@@ -5,7 +5,7 @@ import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData } from './mapdata';
 import {
-  airbaseAt, combatUnitsAt, dumpsAt, hedgehogAt, logp, RuleError, stackRE, unitById, unitsAt, type GameState,
+  airbaseAt, combatUnitsAt, dumpsAt, hedgehogAt, logp, notify, RuleError, stackRE, unitById, unitsAt, type GameState,
 } from './game';
 import { enemyZoc } from './movement';
 import { d6, roll2d6 } from './rng';
@@ -13,8 +13,8 @@ import { actingSide, currentStep, phasingSide } from './sequence';
 import { accessibleDumps, ensureFuel, payTokens, railNetwork, traceSources, inTraceSupply, type Ctx } from './supply';
 import { DUMP_BLOW } from '../rules/ocs43-charts';
 import {
-  currentRE, engineerCapable, face, isCombatUnit, onMap, otherSide, transportEquivalent,
-  type Side, type Unit,
+  currentRE, effectiveMA, engineerCapable, face, isCombatUnit, onMap, otherSide, transportEquivalent,
+  type Ship, type Side, type Unit,
 } from './units';
 
 function needStep(s: GameState, ids: string[], msg: string): void {
@@ -62,6 +62,7 @@ export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: numb
 // ---------------- 해상 수송 (19.0f) ----------------
 
 export function portCapacityT(s: GameState, ctx: Ctx, hex: HexId, side: Side, forTrace = false): number {
+  if (lstPortAt(s, hex, side) && !ctx.map.hex(hex)?.features.port) return 4; // 18.4f D: 1 SP 항구
   const h = ctx.map.hex(hex);
   if (!h?.features.port && !h?.features.ports) return 0;
   const ps = s.ports[hex];
@@ -89,7 +90,7 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
   for (const h of [from, to]) {
     if (h === 'box:Floating Forces') throw new RuleError('Floating Forces 박스는 해상 수송으로 오가지 못함 — 상륙정만 (3.2b, 3.2d)');
     if (isBox(h) && !ctx.rules.unlimitedSupplyBox?.(s, h, side)) throw new RuleError(`${h.slice(4)}: 아군 오프맵 박스가 아님 (1.4c)`);
-    if (!isBox(h) && ctx.rules.portUsable && !ctx.rules.portUsable(h, side)) throw new RuleError(`${h}: 이 진영이 쓸 수 없는 항구 (1.2c)`);
+    if (!isBox(h) && ctx.rules.portUsable && !ctx.rules.portUsable(h, side) && !lstPortAt(s, h, side)) throw new RuleError(`${h}: 이 진영이 쓸 수 없는 항구 (1.2c)`);
   }
   if (isBox(from) && isBox(to)) throw new RuleError('박스 사이 이동은 해상 수송 대상이 아님');
   const capFrom = isBox(from) ? Infinity : portCapacityT(s, ctx, from, side) - (s.ports[from]?.usedT ?? 0);
@@ -276,13 +277,17 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
       u.hex = hex;
       if (res !== 'ok') u.mode = 'dg';
       u.fuel = 'phase'; // 18.5h 무료 연료
-      u.mpSpent = u.faces[u.orientation === 'combat' && u.faces.combat ? 'combat' : 'move']!.ma / 2; // 남은 MP = MA/2
+      u.mpSpent = effectiveMA(u, 'movement') / 2; // 18.5h 상륙 후 이동은 MA의 1/2 (혼란이면 이미 1/2된 MA의 1/2)
       (u as Unit & { onShip?: string }).onShip = undefined;
     }
   }
   if (lc.cargoTokens) {
     if (lcLost) logp(s, `  실린 보급 ${lc.cargoTokens}T 상실 (18.5e: ALT로는 보급 하역 불가)`);
-    else logp(s, `  보급 ${lc.cargoTokens}T는 상륙정에 남음 (18.5e)`);
+    else {
+      logp(s, `  보급 ${lc.cargoTokens}T는 상륙정에 남음 — 인접 유닛이 직접 보급으로 씀 (18.5e)`);
+      s.dumps.push({ id: `D${s.nextId++}`, side: lc.side, hex: null, tokens: lc.cargoTokens, onUnitId: lc.id });
+      lc.cargoTokens = 0;
+    }
   }
   lc.cargoUnits = [];
   if (lcLost) { lc.dead = true; lc.hex = null; if (lc.cargoTokens) lc.cargoTokens = 0; }
@@ -483,4 +488,30 @@ export function ferryCross(s: GameState, ctx: Ctx, unitId: string, i: number): v
   u.hex = dest; u.moved = true; u.phaseStartHex = dest;
   s.activeIds = s.activeIds.filter((x) => x !== u.id);
   logp(s, `메시나 페리: ${u.name} ${from} → ${dest} (${load}T, 노선 남은 용량 ${st.leftT - load}T, 건넌 뒤 이동 불가) (2.2b)`);
+}
+
+// ---------------- LST 항구 (18.4f) ----------------
+
+const phaseKey = (s: GameState) => `${s.pos.turn}:${s.pos.playerTurn}:${currentStep(s.pos).phase}`;
+
+/** 이 헥스의 작동하는 아군 LST 항구 (전환한 페이즈에는 작동 안 함, 18.4f E) */
+export function lstPortAt(s: GameState, hex: HexId, side: Side): Ship | null {
+  return s.ships.find((x) => x.portDeployed && !x.dead && x.hex === hex && x.side === side && x.deployedAt !== phaseKey(s)) ?? null;
+}
+
+/** 18.4f: 해안 헥스의 LST를 ALT 굴림으로 1 SP 항구로 전환. 실린 짐은 같은 굴림으로 내림 (18.5e 제한) */
+export function convertLstToPort(s: GameState, ctx: Ctx, lstId: string): void {
+  needStep(s, ['mv.move'], 'LST 항구 전환은 이동 페이즈에 (18.4f, 18.5d)');
+  const lc = s.ships.find((x) => x.id === lstId);
+  if (!lc || lc.dead || !/LST/.test(lc.name) || lc.kind !== 'landingCraft') throw new RuleError('LST가 아님');
+  if (lc.portDeployed) throw new RuleError('이미 항구로 전환됨');
+  const hex = lc.hex;
+  if (!hex || !ctx.map.isLand(hex) || !ctx.map.hex(hex)?.coastal) throw new RuleError('LST가 해안 헥스에 있어야 함 (18.4f)');
+  const h = ctx.map.hex(hex)!;
+  if (h.features.port || h.features.ports || s.ships.some((x) => x !== lc && x.portDeployed && !x.dead && x.hex === hex)) throw new RuleError('다른 항구가 있는 헥스에서는 전환 불가 (18.4f F)');
+  amphibiousLanding(s, ctx, lc.id, hex);
+  if (lc.dead) { logp(s, `${lc.name}: 항구 전환 실패 (ALT)`); return; }
+  lc.portDeployed = true; lc.deployedAt = phaseKey(s);
+  logp(s, `${lc.name}: ${hex}에 LST 항구 (1 SP 항구, 보급원 — 이 페이즈에는 작동 안 함, 18.4f)`);
+  notify(s, `LST 항구 전환 — ${hex}`, [`1 SP 항구가 되어 보급원이 됩니다 (18.4f D).`, '이 페이즈에는 해상 수송·다른 ALT에 쓸 수 없음 (E)', '적 공격 가능 유닛이 들어오면 파괴 (B)']);
 }
