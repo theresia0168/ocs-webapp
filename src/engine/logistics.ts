@@ -265,6 +265,7 @@ export function dukwToLand(s: GameState, ctx: Ctx, shipId: string, hex: HexId): 
   const h = ctx.map.hex(hex);
   if (!h || !ctx.map.isLand(hex) || !h.coastal) throw new RuleError('해안 육지 헥스만');
   if (combatUnitsAt(s, hex, otherSide(sh.side)).length) throw new RuleError('적이 있는 헥스는 해안 강습 (18.6)');
+  if (sh.cargoUnits?.length) throw new RuleError("실린 유닛을 먼저 '상륙 (ALT)'으로 내리세요 — 수송 포인트로는 SP만 싣습니다 (18.4e C)");
   const u = unitById(s, sh.dukwUnitId);
   const key = altTerrainKey(ctx, hex);
   const [failMax, mixedMax] = ctx.rules.alt[key] ?? ctx.rules.alt['open']!;
@@ -275,17 +276,20 @@ export function dukwToLand(s: GameState, ctx: Ctx, shipId: string, hex: HexId): 
   const resKo = res === 'fail' ? '실패' : res === 'mixed' ? '혼합' : '성공';
   logp(s, `DUKW 상륙 ALT ${hex} (${key}): ${rr.total}${drm ? (drm > 0 ? '+' : '') + drm : ''}=${total} → ${resKo}${mods.length ? ' [' + mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', ') + ']' : ''} (18.4e A)`);
   const seaLeft = Math.max(0, DUKW_SEA_MP - sh.mpSpent);
+  // 실린 보급: 상륙정 짐(cargoTokens) + 상륙 뒤 상륙정에 남겨 둔 저장소(onUnitId = 이 배)
+  const tokens = (sh.cargoTokens ?? 0) + s.dumps.filter((d) => d.onUnitId === sh.id).reduce((a, d) => a + d.tokens, 0);
+  s.dumps = s.dumps.filter((d) => d.onUnitId !== sh.id);
   s.ships = s.ships.filter((x) => x !== sh);
   (u as Unit & { onShip?: string }).onShip = undefined;
   if (res !== 'ok') {
     u.dead = true; u.hex = null;
-    logp(s, `  ✖ ${u.name} 상실${sh.cargoTokens ? ` · 실린 보급 ${sh.cargoTokens}T 상실` : ''} (ALT 표: 상륙정 파괴)`);
+    logp(s, `  ✖ ${u.name} 상실${tokens ? ` · 실린 보급 ${tokens}T 상실` : ''} (ALT 표: 상륙정 파괴)`);
   } else {
     u.hex = hex;
     u.mpSpent = Math.max(0, effectiveMA(u, 'movement') - seaLeft * 3);
     u.moved = true;
-    if (sh.cargoTokens) s.dumps.push({ id: `D${s.nextId++}`, side: sh.side, hex: null, tokens: sh.cargoTokens, onUnitId: u.id });
-    logp(s, `  ${u.name} ${hex}: 뭍으로 — 수송 포인트로 (남은 이동력 ${+(seaLeft * 3).toFixed(2)}${sh.cargoTokens ? `, 보급 ${sh.cargoTokens}T 그대로` : ''})`);
+    if (tokens) s.dumps.push({ id: `D${s.nextId++}`, side: sh.side, hex: null, tokens, onUnitId: u.id });
+    logp(s, `  ${u.name} ${hex}: 뭍으로 — 수송 포인트로 (남은 이동력 ${+(seaLeft * 3).toFixed(2)}${tokens ? `, 보급 ${tokens}T 그대로` : ''})`);
   }
   return { res, total };
 }
@@ -309,6 +313,8 @@ export function loadLandingCraft(s: GameState, ctx: Ctx, lcId: string, unitIds: 
   let load = tokens / 4;
   for (const u of units) {
     if (u.hex !== lc.hex || u.mpSpent > 0 || u.moved) throw new RuleError(`${u.name}: 같은 항구에서 움직이지 않은 유닛만 (18.4c)`);
+    // 18.4e B: 상륙정 DUKW는 항공 수송과 같은 짐만 (14.9c: 이동 모드, Leg MA 10 이하 전투 유닛)
+    if (lc.dukwUnitId && (!isCombatUnit(u) || u.orientation !== 'move' || u.faces.move.mobility !== 'leg' || u.faces.move.ma > 10)) throw new RuleError(`${u.name}: DUKW에는 이동 모드, Leg MA 10 이하 전투 유닛만 (18.4e B, 14.9c)`);
     load += transportEquivalent(u);
   }
   const used = (lc.cargoUnits ?? []).reduce((a, id) => a + transportEquivalent(unitById(s, id)), 0) + (lc.cargoTokens ?? 0) / 4;

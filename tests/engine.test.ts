@@ -1090,6 +1090,19 @@ describe('DUKW (18.4e)', () => {
     else { expect(after.hex).toBe('5.08'); expect(s.dumps.find((d) => d.onUnitId === 'dk')!.tokens).toBe(4); }
     expect(s.log.some((l) => l.includes('DUKW 상륙 ALT'))).toBe(true);
   });
+  it('항구에서 이동 모드·Leg MA 10 이하 유닛만 실음 (18.4e B), 유닛을 실은 채로는 뭍으로 못 올라감', () => {
+    const m = coastMap(), ctx = ctxOf(m);
+    m.hex('5.05')!.features.port = { capacity: '1 SP' } as never;
+    const inf = makeUnit(def('inf', 'allied', 'leg', 4), '5.05'); inf.orientation = 'move';
+    const mot = makeUnit(def('mot', 'allied', 'truck', 8), '5.05'); mot.orientation = 'move';
+    let s = goto(ctx, mkState([dukw('5.05'), inf, mot, makeUnit(def('x1', 'axis', 'leg', 4), '1.12')]), 'mv.move');
+    s = Actions.dukwToSea(ctx, s, 'dk');
+    const id = s.ships.find((x) => x.dukwUnitId === 'dk')!.id;
+    expect(() => Actions.loadLC(ctx, s, id, ['mot'], 0)).toThrow(RuleError);
+    s = Actions.loadLC(ctx, s, id, ['inf'], 0);
+    expect(s.ships.find((x) => x.id === id)!.cargoUnits).toEqual(['inf']);
+    expect(() => Actions.dukwToLand(ctx, s, id, '5.05')).toThrow(RuleError);
+  });
   it('해안이 아니면 바다로 못 나감, 상륙정 DUKW가 파괴되면 유닛도 제거', () => {
     const m = coastMap(), ctx = ctxOf(m);
     let s = goto(ctx, mkState([dukw('2.05'), dukw('5.05')].map((u, i) => Object.assign(u, { id: `dk${i}` }))), 'mv.move');
