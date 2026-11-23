@@ -5,10 +5,11 @@
 // 구현한 것
 //   1.6a·b 지도 가장자리 보급원 (추축: 서쪽 가장자리 철도 헥스 / 소련: 동쪽 가장자리 철도·도로·소로 헥스 + 살스크·엘리스타·프롤로보)
 //   1.7    항구는 1 SP 이상이면 점유 측 보급원 (해역 제한은 미구현)
+//   1.3    날씨표 (주사위 1개 = 지면 상태, 1개 = 비행). 제한 비행이면 항공 작전은 이동 페이즈에만
 //   2.1·3.4a 힙 샷: 독일만
 //   지형 효과표(보통 날씨), 하천 종류(소·대·볼가급), 호수 헥스변
 // 아직 수동·미구현 (docs/cbgb2.md 참고)
-//   1.3 날씨·진창·결빙 지형, 1.5 보급표, 1.9 경제, 1.10 Tree Bark Soup, 1.11 Sausages, 1.12 철도 궤간·구역별 수송량,
+//   1.3 날씨의 지형 효과(진창·결빙 칸)와 2.3 겨울 규칙, 1.5 보급표, 1.9 경제, 1.10 Tree Bark Soup, 1.11 Sausages, 1.12 철도 궤간·구역별 수송량,
 //   1.13 보충표, 1.14 비상 풀, 2.x·3.x·4.x 특별 규칙(대량 공격, 파르티잔, 스탈린 등), 5.0 승리 점수
 // 값이 규칙서에 없어 가정한 것은 '가정'이라고 적었다.
 
@@ -16,6 +17,7 @@ import type { GameRules, GameState } from '../engine/game';
 import type { HexId } from '../engine/hexgrid';
 import type { MapData } from '../engine/mapdata';
 import type { Side } from '../engine/units';
+import { d6 } from '../engine/rng';
 
 /** 지도 가장자리 보급원 헥스 (지도 데이터에서 한 번 계산) */
 const edgeCache = new WeakMap<MapData, Record<Side, HexId[]>>();
@@ -100,8 +102,61 @@ for (let y = 1941, m = 9; y < 1943 || m <= 5; m === 12 ? (y++, m = 1) : m++) {
 }
 export function cbDate(turn: number): [number, number, number] | undefined { return TURN_DATES[turn - 1]; }
 
+// ---------------- 1.3 날씨표 (VASSAL 모듈 CB Weather Table.jpg) ----------------
+/** 지면 상태. 북부(GBII·EatG 지도) 기준 — 남부(Case Blue 지도)는 같은 주사위로 한 단계 가벼운 칸 */
+export const CB_GROUND = ['Dry', 'Lt Mud', 'Mud', 'Lt Freeze', 'Mod Freeze', 'Deep Freeze'] as const;
+const GROUND_KO = ['건조', '약한 진창', '진창', '약한 결빙', '보통 결빙', '강한 결빙'];
+/** 남부 지면 상태: 북부 칸 → 남부 칸 (표 머리줄: Dry/Dry, Lt Mud/Dry, Mud/Lt Mud, Lt Frze/Lt Mud, Mod Frze/Lt Frze, Dp Frze/Mod Frze) */
+const SOUTH_OF = [0, 0, 1, 1, 3, 4];
+/** [월, 시작 일, 끝 일, 주사위 1–6의 북부 지면 상태, 제한 비행이 되는 비행 주사위 최댓값] */
+const WEATHER_ROWS: Array<[number, number, number, number[], number]> = [
+  [1, 1, 8, [5, 5, 5, 5, 5, 5], 3], [1, 12, 19, [4, 4, 5, 5, 5, 5], 3], [1, 22, 29, [3, 3, 4, 4, 5, 5], 3],
+  [2, 1, 8, [3, 3, 4, 4, 4, 5], 3], [2, 12, 19, [3, 3, 3, 4, 4, 4], 4], [2, 22, 26, [3, 3, 3, 3, 3, 4], 4],
+  [3, 1, 8, [3, 3, 3, 3, 3, 3], 3], [3, 12, 19, [1, 2, 2, 3, 3, 3], 3], [3, 22, 29, [1, 1, 1, 2, 2, 3], 3],
+  [4, 1, 8, [1, 1, 1, 1, 2, 2], 2], [4, 12, 19, [0, 1, 1, 1, 2, 2], 2], [4, 22, 29, [0, 0, 0, 1, 1, 1], 2],
+  [5, 1, 29, [0, 0, 0, 0, 0, 0], 1], [6, 1, 29, [0, 0, 0, 0, 0, 0], 1], [7, 1, 29, [0, 0, 0, 0, 0, 0], 1], [8, 1, 29, [0, 0, 0, 0, 0, 0], 1], [9, 1, 29, [0, 0, 0, 0, 0, 0], 1],
+  [10, 1, 8, [0, 0, 0, 0, 0, 0], 1], [10, 12, 19, [0, 0, 0, 0, 1, 1], 1], [10, 22, 29, [0, 0, 1, 1, 1, 2], 2],
+  [11, 1, 8, [1, 1, 1, 2, 3, 3], 3], [11, 12, 15, [1, 1, 2, 3, 3, 3], 3], [11, 19, 29, [3, 3, 3, 3, 4, 5], 4],
+  [12, 1, 8, [3, 3, 4, 4, 5, 5], 4], [12, 12, 19, [3, 4, 4, 5, 5, 5], 4], [12, 22, 29, [5, 5, 5, 5, 5, 5], 4],
+];
+
+export interface CbWeather { north: number; south: number; limited: boolean }
+
+/** 날씨표 한 번 읽기: 지면 주사위·비행 주사위 → 북부·남부 지면 상태와 비행 */
+export function cbWeather(month: number, day: number, groundDie: number, flightDie: number): CbWeather {
+  const row = WEATHER_ROWS.find((r) => r[0] === month && day >= r[1] && day <= r[2]);
+  if (!row) throw new Error(`날씨표에 없는 날짜: ${month}월 ${day}일`);
+  const north = row[3][groundDie - 1]!;
+  return { north, south: SOUTH_OF[north]!, limited: flightDie <= row[4] };
+}
+
+/** s.weather 문자열 ↔ 구조 (엔진은 날씨를 문자열 하나로 들고 있다) */
+export function cbWeatherText(w: CbWeather): string {
+  return `북부 ${GROUND_KO[w.north]} · 남부 ${GROUND_KO[w.south]} · 비행 ${w.limited ? '제한' : '정상'}`;
+}
+export function cbWeatherParse(text: string): CbWeather | null {
+  const m = /북부 (.+?) · 남부 (.+?) · 비행 (제한|정상)/.exec(text);
+  if (!m) return null;
+  return { north: GROUND_KO.indexOf(m[1]!), south: GROUND_KO.indexOf(m[2]!), limited: m[3] === '제한' };
+}
+
+function rollWeather(s: GameState): string {
+  const d = cbDate(s.pos.turn);
+  if (!d) return '맑음';
+  const g = d6(s.rng), f = d6(s.rng);
+  const w = cbWeather(d[1], d[2], g, f);
+  // GBII 시나리오 5.1·5.2·5.3·7.1: 1941년 10월 1일은 비행 굴림 없이 항상 비행 가능
+  const freeFlight = d[0] === 1941 && d[1] === 10 && d[2] === 1 && s.scenario?.startTurn === s.pos.turn;
+  if (freeFlight) w.limited = false;
+  return `${cbWeatherText(w)} (지면 주사위 ${g}${freeFlight ? ', 첫 턴은 비행 굴림 없음' : `, 비행 주사위 ${f}`})`;
+}
+
 export const CBGB2_RULES: GameRules = {
   id: 'cbgb2',
+  // 1.3: 지면 주사위 1개 + 비행 주사위 1개 (엔진이 넘기는 2d6 값은 쓰지 않는다). 진창·결빙의 지형 효과는 아직 수동
+  rollWeather: (s) => rollWeather(s),
+  // 날씨표 Flight Effects: 제한 비행 = 항공 작전은 자기 정규 이동 페이즈에만 (정비는 평소대로)
+  flightAllowed: (weather, phase) => !/비행 제한/.test(weather) || phase === 'movement',
   name: 'Case Blue + GBII',
   turnName: (t) => { const d = cbDate(t); return d ? `${d[0]}년 ${d[1]}월 ${d[2]}일` : `${t}턴`; },
   supplySources,

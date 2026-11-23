@@ -7,7 +7,7 @@ import { reachable, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
-import { CBGB2_RULES } from '../src/rules/cbgb2';
+import { CBGB2_RULES, cbWeather, cbWeatherParse, cbWeatherText } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -66,6 +66,44 @@ describe('Case Blue + GBII 지도', () => {
     expect(cbTurn(1941, 10, 1)).toBe(10);
     expect(cbTurn(1943, 5, 29)).toBe(187);
     for (const e of index) expect(CBGB2_SCENARIOS[e.id]!.startTurn, e.id).toBe(e.startTurn);
+  });
+});
+
+describe('Case Blue 날씨표 (1.3)', () => {
+  it('표 값: 날짜·주사위 → 북부·남부 지면, 비행', () => {
+    // Jan 12-19: Mod Frze 1-2, Dp Frze 3-6 / 제한 비행 1-3
+    expect(cbWeather(1, 15, 2, 3)).toEqual({ north: 4, south: 3, limited: true });
+    expect(cbWeather(1, 15, 3, 4)).toEqual({ north: 5, south: 4, limited: false });
+    // Mar 12-19: Lt Mud 1, Mud 2-3, Lt Frze 4-6
+    expect([1, 2, 3, 4, 5, 6].map((d) => cbWeather(3, 12, d, 6).north)).toEqual([1, 2, 2, 3, 3, 3]);
+    // 5–9월과 10월 1–8일은 자동 건조, 제한 비행은 1뿐
+    for (const m of [5, 6, 7, 8, 9]) for (const d of [1, 2, 3, 4, 5, 6]) expect(cbWeather(m, 15, d, 2)).toEqual({ north: 0, south: 0, limited: false });
+    expect(cbWeather(10, 5, 6, 1).limited).toBe(true);
+    // Oct 22-29: Dry 1-2, Lt Mud 3-5, Mud 6 → 남부는 Dry, Dry, Lt Mud
+    expect(cbWeather(10, 26, 4, 3)).toEqual({ north: 1, south: 0, limited: false });
+    expect(cbWeather(10, 26, 6, 2)).toEqual({ north: 2, south: 1, limited: true });
+    // Nov 19-29: Lt Frze 1-4, Mod Frze 5, Dp Frze 6 / 제한 1-4
+    expect(cbWeather(11, 19, 6, 5)).toEqual({ north: 5, south: 4, limited: false });
+    // Feb 22-26, Dec 22-29
+    expect(cbWeather(2, 26, 6, 4)).toEqual({ north: 4, south: 3, limited: true });
+    expect(cbWeather(12, 29, 1, 5)).toEqual({ north: 5, south: 4, limited: false });
+  });
+
+  it('모든 턴 날짜가 표에 있고 문자열로 오갈 수 있다', () => {
+    for (let t = 1; t <= 187; t++) {
+      const name = CBGB2_RULES.turnName!(t);
+      const m = /(\d+)년 (\d+)월 (\d+)일/.exec(name)!;
+      const w = cbWeather(Number(m[2]), Number(m[3]), 3, 3);
+      expect(cbWeatherParse(cbWeatherText(w))).toEqual(w);
+    }
+  });
+
+  it('제한 비행이면 이동 페이즈에만 비행', () => {
+    const lim = cbWeatherText({ north: 2, south: 1, limited: true }), ok = cbWeatherText({ north: 0, south: 0, limited: false });
+    expect(CBGB2_RULES.flightAllowed!(lim, 'movement')).toBe(true);
+    expect(CBGB2_RULES.flightAllowed!(lim, 'reaction')).toBe(false);
+    expect(CBGB2_RULES.flightAllowed!(lim, 'exploitation')).toBe(false);
+    expect(CBGB2_RULES.flightAllowed!(ok, 'exploitation')).toBe(true);
   });
 });
 
