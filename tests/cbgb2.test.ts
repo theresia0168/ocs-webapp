@@ -7,7 +7,7 @@ import { reachable, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
-import { CBGB2_RULES, cbWeather, cbWeatherParse, cbWeatherText } from '../src/rules/cbgb2';
+import { CBGB2_RULES, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -104,6 +104,57 @@ describe('Case Blue 날씨표 (1.3)', () => {
     expect(CBGB2_RULES.flightAllowed!(lim, 'reaction')).toBe(false);
     expect(CBGB2_RULES.flightAllowed!(lim, 'exploitation')).toBe(false);
     expect(CBGB2_RULES.flightAllowed!(ok, 'exploitation')).toBe(true);
+  });
+});
+
+describe('Case Blue 날씨의 지형 효과', () => {
+  installCbWeatherTerrain(map);
+  const wx = (north: number, south: number) => cbWeatherText({ north, south, limited: false });
+  const only = (t: string, zone: string) => hexes.find((h) => h.terrains.length === 1 && h.terrains[0] === t && h.zone?.startsWith(zone) && h.neighbors.length === 6)!;
+  const cost = (id: string, m: 'leg' | 'truck' | 'track', weather: string, side: 'axis' | 'allied' = 'axis') => map.moveEntry('hex', map.hex(id)!.terrains[0]!, m, id, { weather, side });
+
+  it('진창: 개활지 트럭 8 / All, 궤도는 독일—소련 값', () => {
+    const o = only('open', 'GB').id;
+    expect(cost(o, 'truck', wx(0, 0))).toBe(1);
+    expect(cost(o, 'truck', wx(1, 0))).toBe(8);
+    expect(cost(o, 'track', wx(1, 0))).toBe(3);
+    expect(cost(o, 'truck', wx(2, 1))).toBe('All');
+    expect(cost(o, 'track', wx(2, 1), 'axis')).toBe(8);
+    expect(cost(o, 'track', wx(2, 1), 'allied')).toBe(3);
+    expect(cost(o, 'leg', wx(2, 1))).toBe(3);
+    // 숲: 진창이면 독일 궤도는 못 들어가고(P) 소련 궤도는 All
+    const hw = only('heavywoods', 'GB').id;
+    expect(cost(hw, 'track', wx(2, 1), 'axis')).toBe('P');
+    expect(cost(hw, 'track', wx(2, 1), 'allied')).toBe('All');
+  });
+
+  it('북부와 남부가 따로', () => {
+    const n = only('open', 'GB').id, s = only('open', 'CB').id;
+    const w = wx(2, 1); // 북부 진창, 남부 약한 진창
+    expect(cost(n, 'leg', w)).toBe(3);
+    expect(cost(s, 'leg', w)).toBe(2);
+    expect(cost(s, 'truck', w)).toBe(8);
+  });
+
+  it('결빙: 늪과 하천', () => {
+    const sw = only('swamp', 'GB').id;
+    expect(cost(sw, 'truck', wx(0, 0))).toBe('P');
+    expect(cost(sw, 'truck', wx(3, 1))).toBe('P');   // 약한 결빙은 그대로
+    expect(cost(sw, 'truck', wx(4, 3))).toBe(6);     // 보통 결빙: 늪 결빙
+    expect(map.moveEntry('line', 'majorRiver', 'truck', sw, { weather: wx(4, 3) })).toBe('P');
+    expect(map.moveEntry('line', 'majorRiver', 'truck', sw, { weather: wx(5, 4) })).toBe('+6');
+    expect(map.moveEntry('line', 'minorRiver', 'leg', sw, { weather: wx(4, 3) })).toBe('ne');
+  });
+
+  it('이동 범위가 진창에서 줄어든다', () => {
+    const s = beginGame(ctx, build('cbgb2-gbii-5-1'));
+    const u = s.units.find((x) => x.side === 'axis' && onMap(x) && x.faces.combat?.mobility === 'track')!;
+    s.weather = wx(0, 0);
+    const dry = reachable(s, map, [u], 'movement').size;
+    s.weather = wx(2, 1);
+    const mud = reachable(s, map, [u], 'movement').size;
+    expect(mud).toBeLessThan(dry);
+    expect(mud).toBeGreaterThan(0);
   });
 });
 

@@ -94,7 +94,23 @@ export interface MapMeta {
   offMapDisplays?: Record<string, { x0: number; y0: number; x1: number; y1: number }>;
 }
 
+/** 이동 칸을 물을 때의 상황 (날씨에 따라 지형 칸이 달라지는 게임용) */
+export interface MoveCtx { weather?: string; side?: 'axis' | 'allied' }
+
 export class MapData {
+  /**
+   * 게임 규칙이 꽂는 이동 칸 바꿔치기 (예: Case Blue의 진창·결빙 칸). undefined를 돌려주면 terrain_types.json의 보통 칸을 쓴다.
+   * kind 'hex' = hexTerrain 행, 'line' = lineFeatures 행. at = 그 지형이 있는 헥스(헥스변이면 들어가는 헥스)
+   */
+  moveLookup?: (kind: 'hex' | 'line', key: string, m: Mobility, at: HexId, c: MoveCtx) => MoveEntry | undefined;
+
+  /** 이동 칸 값: 바꿔치기가 있으면 그것, 없으면 표의 보통 칸 */
+  moveEntry(kind: 'hex' | 'line', key: string, m: Mobility, at: HexId, c: MoveCtx = {}): MoveEntry | undefined {
+    const o = this.moveLookup?.(kind, key, m, at, c);
+    if (o !== undefined) return o;
+    return (kind === 'hex' ? this.terrain.hexTerrain[key as TerrainKey] : this.terrain.lineFeatures[key])?.move[m];
+  }
+
   readonly hexes = new Map<HexId, HexRecord>();
   private readonly sides = new Map<string, HexsideRecord>();
   readonly ferryRoutes: FerryRoute[];

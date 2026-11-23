@@ -15,7 +15,7 @@
 
 import type { GameRules, GameState } from '../engine/game';
 import type { HexId } from '../engine/hexgrid';
-import type { MapData } from '../engine/mapdata';
+import type { MapData, Mobility, MoveEntry } from '../engine/mapdata';
 import type { Side } from '../engine/units';
 import { d6 } from '../engine/rng';
 
@@ -78,6 +78,7 @@ function edgeSources(map: MapData): Record<Side, HexId[]> {
 }
 
 function supplySources(s: GameState, map: MapData, side: Side): HexId[] {
+  installCbWeatherTerrain(map);
   // 저장한 게임을 불러온 경우에도 플레이 구역이 맞도록
   setCbPlayArea(map, (s.scenario as { area?: CbArea } | undefined)?.area, s.scenarioId);
   const sc = s.scenario?.supplySources?.[side];
@@ -140,6 +141,39 @@ export function cbWeatherParse(text: string): CbWeather | null {
   return { north: GROUND_KO.indexOf(m[1]!), south: GROUND_KO.indexOf(m[2]!), limited: m[3] === '제한' };
 }
 
+type WeatherRows = Record<string, Record<string, Partial<Record<Mobility, MoveEntry>>>>;
+
+/** 진창 칸의 '8—3'(독일 궤도—소련 궤도) 같은 값에서 진영 몫을 고른다 */
+function sideValue(v: MoveEntry | undefined, side: Side | undefined): MoveEntry | undefined {
+  if (typeof v !== 'string' || !v.includes('—')) return v;
+  const part = v.split('—')[side === 'allied' ? 1 : 0]!;
+  return /^\d+$/.test(part) ? Number(part) : part;
+}
+
+/**
+ * 날씨에 따른 이동 칸 (Terrain Effects on Movement의 Lt Mud·Mud·Frozen 칸). 값은 data/cbgb2/terrain_types.json의 weather.
+ *  - 북부 = GBII·EatG 지도 구역, 남부 = Case Blue 지도 구역 (날씨표 North vs South)
+ *  - 약한 진창·진창: 그 칸에 값이 있는 지형만 바뀜 (산악·대하천 등은 보통 칸과 같음). 마른 호수 = 개활지 칸
+ *  - 보통 결빙: 소하천·늪 결빙 / 강한 결빙: 모든 하천·늪 결빙 (호수·케르치 해협은 헥스 데이터가 물이라 아직 미적용)
+ *  - 약한 결빙은 이동 칸이 보통과 같다 (볼가급 하천의 유빙은 통과 불가로 같음)
+ */
+export function installCbWeatherTerrain(map: MapData): void {
+  if (map.moveLookup) return;
+  const W = (map.terrain as unknown as { weather?: WeatherRows }).weather;
+  if (!W) return;
+  map.moveLookup = (_kind, key0, m, at, c) => {
+    const w = c.weather ? cbWeatherParse(c.weather) : null;
+    if (!w) return undefined;
+    const south = (map.hex(at)?.zone ?? '').startsWith('CB');
+    const g = south ? w.south : w.north;
+    const key = key0 === 'drylake' ? 'open' : key0;
+    if (g === 1 || g === 2) return sideValue(W[g === 1 ? 'ltMud' : 'mud']?.[key]?.[m], c.side);
+    if (g === 4 && (key === 'minorRiver' || key === 'swamp')) return W['frozen']?.[key]?.[m];
+    if (g === 5 && (key === 'minorRiver' || key === 'majorRiver' || key === 'volgaRiver' || key === 'swamp')) return W['frozen']?.[key]?.[m];
+    return undefined;
+  };
+}
+
 function rollWeather(s: GameState): string {
   const d = cbDate(s.pos.turn);
   if (!d) return '맑음';
@@ -153,7 +187,7 @@ function rollWeather(s: GameState): string {
 
 export const CBGB2_RULES: GameRules = {
   id: 'cbgb2',
-  // 1.3: 지면 주사위 1개 + 비행 주사위 1개 (엔진이 넘기는 2d6 값은 쓰지 않는다). 진창·결빙의 지형 효과는 아직 수동
+  // 1.3: 지면 주사위 1개 + 비행 주사위 1개 (엔진이 넘기는 2d6 값은 쓰지 않는다). 지형 효과는 installCbWeatherTerrain
   rollWeather: (s) => rollWeather(s),
   // 날씨표 Flight Effects: 제한 비행 = 항공 작전은 자기 정규 이동 페이즈에만 (정비는 평소대로)
   flightAllowed: (weather, phase) => !/비행 제한/.test(weather) || phase === 'movement',

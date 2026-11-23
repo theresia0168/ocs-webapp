@@ -11,7 +11,7 @@
 //  - 적 전투 유닛 헥스 진입 불가, 적 비전투만 있으면 공격 가능 유닛만 진입 (4.8c)
 
 import type { HexId } from './hexgrid';
-import type { MapData, Mobility, MoveEntry } from './mapdata';
+import type { MapData, Mobility, MoveCtx, MoveEntry } from './mapdata';
 import {
   combatUnitsAt, enemyNonCombatAt, type GameState,
 } from './game';
@@ -35,12 +35,12 @@ function entryCost(v: MoveEntry | undefined): number | typeof ALL | null {
 }
 
 /** 헥스 진입 비용 (도로 미사용). null = 금지 */
-export function hexEntryCost(map: MapData, id: HexId, m: Mobility): number | typeof ALL | null {
+export function hexEntryCost(map: MapData, id: HexId, m: Mobility, mc: MoveCtx = {}): number | typeof ALL | null {
   const h = map.hex(id);
   if (!h) return null;
   let worst: number | typeof ALL = 0;
   for (const t of h.terrains) {
-    const c = entryCost(map.terrain.hexTerrain[t]?.move[m]);
+    const c = entryCost(map.moveEntry('hex', t, m, id, mc));
     if (c === null) return null;
     if (c === ALL) worst = ALL;
     else if (worst !== ALL && c > worst) worst = c;
@@ -51,16 +51,18 @@ export function hexEntryCost(map: MapData, id: HexId, m: Mobility): number | typ
 const RIVER_ROW = { minor: 'minorRiver', major: 'majorRiver', volga: 'volgaRiver' } as const;
 
 /** 하천 헥스변을 건너는 추가 비용. null = 건널 수 없음, ALL = 그 페이즈 MP를 안 쓴 유닛만 (TEC 'All') */
-function riverAdd(map: MapData, kind: 'minor' | 'major' | 'volga', m: Mobility): number | typeof ALL | null {
-  const v = map.terrain.lineFeatures[RIVER_ROW[kind]]?.move[m];
-  if (v === undefined) return 0;
+function riverAdd(map: MapData, kind: 'minor' | 'major' | 'volga', m: Mobility, at: HexId, mc: MoveCtx = {}): number | typeof ALL | null {
+  const v = map.moveEntry('line', RIVER_ROW[kind], m, at, mc);
+  if (v === undefined || v === 'ne') return 0;
   if (v === 'P') return null;
   if (v === 'All') return ALL;
   return typeof v === 'number' ? v : Number(String(v).replace('+', '')) || 0;
 }
 
-function roadCost(map: MapData, key: 'road' | 'track' | 'railroad', m: Mobility): number {
-  const v = map.terrain.lineFeatures[key]?.move[m];
+/** 도로류를 따라 한 칸 가는 비용. null = 이 날씨·이동 유형으로는 못 씀 */
+function roadCost(map: MapData, key: 'road' | 'track' | 'railroad', m: Mobility, at: HexId, mc: MoveCtx = {}): number | null {
+  const v = map.moveEntry('line', key, m, at, mc);
+  if (v === 'P' || v === 'All') return null;
   return typeof v === 'number' ? v : 1;
 }
 
@@ -69,30 +71,35 @@ export interface StepOpts {
   bridged?: boolean;
   /** 도로 사용 금지 (오버런 8.1c) */
   noRoad?: boolean;
+  /** 날씨·진영 (날씨에 따라 지형 칸이 달라지는 게임) */
+  weather?: string;
+  side?: Side;
 }
 
 /** from → to 한 칸 이동 비용 (인접 가정). null = 이동 불가 */
 export function stepCost(map: MapData, from: HexId, to: HexId, m: Mobility, o: StepOpts = {}): StepCost | null {
   if (!map.isLand(to)) return null;
   const side = map.side(from, to);
+  const mc: MoveCtx = { weather: o.weather, side: o.side };
 
   let road: StepCost | null = null;
   if (!o.noRoad) {
     for (const via of ['road', 'track', 'railroad'] as const) {
       if (!side?.[via]) continue;
-      const c = roadCost(map, via, m);
+      const c = roadCost(map, via, m, to, mc);
+      if (c === null) continue;
       if (!road || c < road.cost) road = { kind: 'road', cost: c, via };
     }
   }
 
   let off: StepCost | null = null;
   if (!side?.seaBlocked && !side?.lakeSide) {
-    const enter = hexEntryCost(map, to, m);
-    const back = hexEntryCost(map, from, m);
+    const enter = hexEntryCost(map, to, m, mc);
+    const back = hexEntryCost(map, from, m, mc);
     if (enter !== null && back !== null) {
       const rk = map.riverKind(from, to);
       // 교량(13.8b)은 소하천만 무시한다
-      const add = rk && !(o.bridged && rk === 'minor') ? riverAdd(map, rk, m) : 0;
+      const add = rk && !(o.bridged && rk === 'minor') ? riverAdd(map, rk, m, to, mc) : 0;
       if (add !== null) off = { kind: 'off', cost: enter === ALL || add === ALL ? ALL : enter + add };
     }
   }
@@ -200,7 +207,7 @@ export function search(s: GameState, map: MapData, o: SearchOpts): Map<HexId, Re
       if (nonCombatEnemy && !o.enterEnemyNonCombat && o.unitRules) continue;
       const inZoc = !!o.zoc?.has(next) && !o.negated?.has(next);
       if (inZoc && (o.zocMode === 'enterBlock' || o.zocMode === 'block')) continue;
-      const sc = stepCost(map, cur.hex, next, o.mobility, { bridged: bridgedFor(s, o.side, cur.hex, next) });
+      const sc = stepCost(map, cur.hex, next, o.mobility, { bridged: bridgedFor(s, o.side, cur.hex, next), weather: s.weather, side: o.side });
       if (!sc) continue;
       const extra = o.trainbusting ? trainbustCost(s, map, o.side, next, o.mobility) : 0;
 
