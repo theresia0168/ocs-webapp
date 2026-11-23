@@ -228,10 +228,14 @@ export type MovePhase = 'movement' | 'reaction' | 'exploitation';
  * - 돌파 페이즈: 해제된 Reserve 전체 MA, 돌파 모드 1/2 (2.3, 5.9, 11.0b)
  * 감소한 MA는 반올림하지 않는다 (6.1h).
  */
+/** DUKW 수송 유닛 (18.4e) */
+export const isDukw = (u: Pick<Unit, 'type' | 'name'>): boolean => u.type === 'dukw' || /DUKW/.test(u.name);
+
 export function effectiveMA(u: Unit, phase: MovePhase): number {
   const base = face(u).ma;
   if (base <= 0) return 0;
-  if (u.kind === 'transport') return phase === 'movement' ? base : 0; // 13.2c 수송은 이동 페이즈 (Organic Reserve는 아래)
+  // 18.4e: DUKW는 수송 포인트로 움직일 때 MA 3배 (카운터의 8은 상륙정 이동력)
+  if (u.kind === 'transport') return phase === 'movement' ? (isDukw(u) ? base * 3 : base) : 0; // 13.2c 수송은 이동 페이즈 (Organic Reserve는 아래)
   switch (phase) {
     case 'movement':
       if (u.mode === 'reserve') return base / 4;
@@ -331,6 +335,8 @@ export interface Ship {
   /** 실은 유닛 id, 보급(토큰) */
   cargoUnits?: string[];
   cargoTokens?: number;
+  /** 상륙정으로 움직이는 DUKW (18.4e): 원래 수송 유닛 id. 그 유닛은 배 위(hex null, onShip = 이 배) */
+  dukwUnitId?: string;
   dead: boolean;
   arrivesTurn?: number;
   /** 카운터 이미지 [정상, 손상] */

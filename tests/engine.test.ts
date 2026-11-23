@@ -4,9 +4,10 @@ import { hexCenter, hexDistance, hexId, neighborCoords, pixelToHex, SICILY2_GRID
 import { MapData, type HexRecord, type HexsideRecord, type TerrainFile, type TerrainKey } from '../src/engine/mapdata';
 import { reachable, stepCost } from '../src/engine/movement';
 import { autoSetupAll, finishSetupSide, autoResolveTrivial, advanceSkippingIdle } from '../src/engine/state';
+import { syncDukws } from '../src/engine/logistics';
 import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, resolvePendingDrop, resolvePendingLanding, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { makeUnit, type Unit, type UnitDef } from '../src/engine/units';
+import { effectiveMA, makeUnit, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, type Ctx } from '../src/engine/supply';
 import { oddsColumn, loyaltyTests, specializedCombat } from '../src/engine/combat';
 import { COMBAT_TABLE, COMBAT_COLUMNS, parseCombatResult, attritionLoss } from '../src/rules/ocs43-charts';
@@ -1049,5 +1050,54 @@ describe('고를 것이 없는 단계 넘기기 (차례 가림 줄이기)', () =
     let r = goto(ctx, mkState(units), 'supply');
     r = advanceSkippingIdle(ctx, r);
     expect(currentStep(r.pos).id).toBe('re.move');
+  });
+});
+
+describe('DUKW (18.4e)', () => {
+  const dukw = (hex: string) => {
+    const u = makeUnit(def('dk', 'allied', 'truck', 8, { name: 'DUKW', type: 'dukw', kind: 'transport', points: 2, faces: { move: { strength: 0, attackCapable: false, ma: 8, mobility: 'truck' } } } as never), hex);
+    return u;
+  };
+  const coastMap = () => {
+    // 6열은 바다, 5열은 해안 육지
+    const terr: Record<string, ['sea']> = {};
+    for (let r = 1; r <= 12; r++) terr[`6.${String(r).padStart(2, '0')}`] = ['sea'];
+    const m = synth(terr);
+    for (let r = 1; r <= 12; r++) { const h = m.hex(`5.${String(r).padStart(2, '0')}`); if (h) h.coastal = true; }
+    return m;
+  };
+  it('수송 포인트로 움직일 때 MA 3배 (카운터 8 → 24)', () => {
+    const u = dukw('5.05');
+    expect(effectiveMA(u, 'movement')).toBe(24);
+  });
+  it('해안에서 바다로 → 상륙정 (남은 MA/3, 실은 SP 그대로), 다시 뭍으로 ALT', () => {
+    const m = coastMap(), ctx = ctxOf(m);
+    const u = dukw('5.05');
+    let s = mkState([u, makeUnit(def('x1', 'axis', 'leg', 4), '1.12')], { dumps: [{ id: 'c', side: 'allied', hex: null, tokens: 4, onUnitId: 'dk' }] });
+    s = goto(ctx, s, 'mv.move');
+    s = Actions.dukwToSea(ctx, s, 'dk');
+    const sh = s.ships.find((x) => x.dukwUnitId === 'dk')!;
+    expect(sh.kind).toBe('landingCraft');
+    expect(sh.cargoTokens).toBe(4);
+    expect(sh.mpSpent).toBe(0); // 24 중 0 사용 → 바다 8헥스 그대로
+    expect(s.units.find((x) => x.id === 'dk')!.hex).toBeNull();
+    expect(s.dumps.some((d) => d.onUnitId === 'dk')).toBe(false);
+    s = Actions.moveShip(ctx, s, sh.id, '6.08');
+    s = Actions.dukwToLand(ctx, s, sh.id, '5.08');
+    expect(s.ships.some((x) => x.dukwUnitId === 'dk' && !x.dead)).toBe(false);
+    const after = s.units.find((x) => x.id === 'dk')!;
+    if (after.dead) expect(s.dumps.some((d) => d.onUnitId === 'dk')).toBe(false); // 실패·혼합: DUKW·보급 상실
+    else { expect(after.hex).toBe('5.08'); expect(s.dumps.find((d) => d.onUnitId === 'dk')!.tokens).toBe(4); }
+    expect(s.log.some((l) => l.includes('DUKW 상륙 ALT'))).toBe(true);
+  });
+  it('해안이 아니면 바다로 못 나감, 상륙정 DUKW가 파괴되면 유닛도 제거', () => {
+    const m = coastMap(), ctx = ctxOf(m);
+    let s = goto(ctx, mkState([dukw('2.05'), dukw('5.05')].map((u, i) => Object.assign(u, { id: `dk${i}` }))), 'mv.move');
+    expect(() => Actions.dukwToSea(ctx, s, 'dk0')).toThrow(RuleError);
+    s = Actions.dukwToSea(ctx, s, 'dk1');
+    const sh = s.ships.find((x) => x.dukwUnitId === 'dk1')!;
+    sh.dead = true; sh.hex = null; // 포격·오버런으로 파괴된 것처럼
+    syncDukws(s);
+    expect(s.units.find((x) => x.id === 'dk1')!.dead).toBe(true);
   });
 });

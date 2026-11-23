@@ -13,7 +13,7 @@ import { actingSide, currentStep, phasingSide } from './sequence';
 import { accessibleDumps, ensureFuel, payTokens, railNetwork, traceSources, inTraceSupply, type Ctx } from './supply';
 import { DUMP_BLOW } from '../rules/ocs43-charts';
 import {
-  currentRE, effectiveMA, engineerCapable, face, isCombatUnit, onMap, otherSide, transportEquivalent,
+  currentRE, effectiveMA, engineerCapable, face, isCombatUnit, isDukw, onMap, otherSide, transportEquivalent,
   type Ship, type Side, type Unit,
 } from './units';
 
@@ -212,6 +212,95 @@ export function moveShip(s: GameState, ctx: Ctx, shipId: string, to: HexId): voi
   sh.hex = to;
 }
 
+// ---------------- DUKW (18.4e): 수송 포인트 ↔ 상륙정 ----------------
+
+/** 상륙정 이동력 (18.4b: DUKW 8헥스) */
+const DUKW_SEA_MP = 8;
+
+/** ALT 표의 지형 줄 (18.5f A: 헥스의 가장 어려운 지형) */
+function altTerrainKey(ctx: Ctx, hex: HexId): string {
+  const h = ctx.map.hex(hex)!;
+  const order = ['open', 'lowhills', 'hills', 'rough', 'city'];
+  let key = 'open';
+  for (const t of h.terrains) { const k = t === 'mountain' || t === 'lava' ? 'rough' : t; if (order.indexOf(k) > order.indexOf(key)) key = k; }
+  if (h.features.settlement === 'city' && order.indexOf('city') > order.indexOf(key)) key = 'city';
+  return key;
+}
+
+/** 수송 포인트로 움직이던 DUKW를 상륙정으로 (이동 페이즈 아무 때나, 해안 헥스에서). 남은 MA는 3으로 나눔. 실은 SP는 그대로 */
+export function dukwToSea(s: GameState, ctx: Ctx, unitId: string): string {
+  needStep(s, ['mv.move'], 'DUKW 전환은 이동 페이즈에만 (18.4e)');
+  const side = phasingSide(s.pos)!;
+  const u = unitById(s, unitId);
+  if (!isDukw(u) || u.side !== side || !onMap(u) || u.dead) throw new RuleError('움직일 수 있는 아군 DUKW가 아님');
+  if (!ctx.map.hex(u.hex!)?.coastal) throw new RuleError('해안 헥스에서만 바다로 나갈 수 있음 (18.1c)');
+  const ma = effectiveMA(u, 'movement');
+  const left = Math.max(0, ma - u.mpSpent);
+  if (left <= 0) throw new RuleError('남은 이동력이 없음');
+  const carried = s.dumps.filter((d) => d.onUnitId === u.id);
+  const tokens = carried.reduce((a, d) => a + d.tokens, 0);
+  s.dumps = s.dumps.filter((d) => d.onUnitId !== u.id);
+  const sh: Ship = {
+    id: `DK${s.nextId++}`, side, name: 'DUKW', nationality: u.nationality, kind: 'landingCraft',
+    barrage: 0, barrageDamaged: 0, range: 0, flak: 0, protection: 1, slow: true, damaged: false, dg: false,
+    hex: u.hex, mpSpent: Math.min(DUKW_SEA_MP, DUKW_SEA_MP - left / 3), firedGroundTurn: null, firedPhase: false,
+    capacity: u.points ?? 1, cargoTokens: tokens, dukwUnitId: u.id, dead: false,
+    images: u.images ? [u.images[0]!, u.images[1] ?? null] : undefined,
+  };
+  s.ships.push(sh);
+  (u as Unit & { onShip?: string }).onShip = sh.id;
+  u.hex = null;
+  logp(s, `${u.name} ${sh.hex}: 바다로 — 상륙정으로 (남은 이동 ${+(left / 3).toFixed(2)}헥스${tokens ? `, 보급 ${tokens}T 실음` : ''}, 18.4e)`);
+  return sh.id;
+}
+
+/** 상륙정으로 움직이던 DUKW를 해안 육지 헥스에서 다시 수송 포인트로 (18.4e A: ALT 굴림 18.5f).
+ * 실패·혼합이면 상륙정이 파괴되는 ALT 표 결과 그대로 DUKW와 실린 보급을 잃는다. 성공이면 남은 MA x3로 계속 움직일 수 있다 */
+export function dukwToLand(s: GameState, ctx: Ctx, shipId: string, hex: HexId): { res: 'ok' | 'mixed' | 'fail'; total: number } {
+  needStep(s, ['mv.move'], 'DUKW 전환은 이동 페이즈에만 (18.4e)');
+  const sh = s.ships.find((x) => x.id === shipId);
+  if (!sh || !sh.dukwUnitId || sh.dead || !sh.hex) throw new RuleError('상륙정으로 움직이는 DUKW가 아님');
+  if (sh.side !== phasingSide(s.pos)) throw new RuleError('자기 이동 페이즈에만');
+  if (sh.hex !== hex && !ctx.map.neighbors(sh.hex).includes(hex)) throw new RuleError('DUKW가 있는 해안 헥스나 인접한 해안 헥스만');
+  const h = ctx.map.hex(hex);
+  if (!h || !ctx.map.isLand(hex) || !h.coastal) throw new RuleError('해안 육지 헥스만');
+  if (combatUnitsAt(s, hex, otherSide(sh.side)).length) throw new RuleError('적이 있는 헥스는 해안 강습 (18.6)');
+  const u = unitById(s, sh.dukwUnitId);
+  const key = altTerrainKey(ctx, hex);
+  const [failMax, mixedMax] = ctx.rules.alt[key] ?? ctx.rules.alt['open']!;
+  const mods = ctx.rules.altModifiers(s, ctx.map, hex, sh.side, []);
+  const drm = mods.reduce((a, [, v]) => a + v, 0);
+  const rr = roll2d6(s.rng), total = rr.total + drm;
+  const res = total <= failMax ? 'fail' : total <= mixedMax ? 'mixed' : 'ok';
+  const resKo = res === 'fail' ? '실패' : res === 'mixed' ? '혼합' : '성공';
+  logp(s, `DUKW 상륙 ALT ${hex} (${key}): ${rr.total}${drm ? (drm > 0 ? '+' : '') + drm : ''}=${total} → ${resKo}${mods.length ? ' [' + mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', ') + ']' : ''} (18.4e A)`);
+  const seaLeft = Math.max(0, DUKW_SEA_MP - sh.mpSpent);
+  s.ships = s.ships.filter((x) => x !== sh);
+  (u as Unit & { onShip?: string }).onShip = undefined;
+  if (res !== 'ok') {
+    u.dead = true; u.hex = null;
+    logp(s, `  ✖ ${u.name} 상실${sh.cargoTokens ? ` · 실린 보급 ${sh.cargoTokens}T 상실` : ''} (ALT 표: 상륙정 파괴)`);
+  } else {
+    u.hex = hex;
+    u.mpSpent = Math.max(0, effectiveMA(u, 'movement') - seaLeft * 3);
+    u.moved = true;
+    if (sh.cargoTokens) s.dumps.push({ id: `D${s.nextId++}`, side: sh.side, hex: null, tokens: sh.cargoTokens, onUnitId: u.id });
+    logp(s, `  ${u.name} ${hex}: 뭍으로 — 수송 포인트로 (남은 이동력 ${+(seaLeft * 3).toFixed(2)}${sh.cargoTokens ? `, 보급 ${sh.cargoTokens}T 그대로` : ''})`);
+  }
+  return { res, total };
+}
+
+/** 상륙정 DUKW와 그 수송 유닛을 맞춤: 배가 파괴되면 유닛도, 유닛이 없어지면 배도 (포격·오버런·턴 끝 축소 등) */
+export function syncDukws(s: GameState): void {
+  for (const sh of s.ships) {
+    if (!sh.dukwUnitId) continue;
+    const u = s.units.find((x) => x.id === sh.dukwUnitId);
+    if (!u) continue;
+    if (sh.dead && !u.dead) { u.dead = true; u.hex = null; (u as Unit & { onShip?: string }).onShip = undefined; }
+    if (u.dead && !sh.dead) { sh.dead = true; sh.hex = null; }
+  }
+}
+
 export function loadLandingCraft(s: GameState, ctx: Ctx, lcId: string, unitIds: string[], tokens: number): void {
   const lc = s.ships.find((x) => x.id === lcId);
   if (!lc || lc.kind !== 'landingCraft' || !lc.hex) throw new RuleError('상륙정 없음');
@@ -248,10 +337,7 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
   const cargo = (lc.cargoUnits ?? []).map((id) => unitById(s, id));
   for (const u of cargo) if (u.mode !== null) u.mode = null; // 18.5c Combat 또는 Move
   // 지형: 가장 어려운 것 (18.5f A)
-  const order = ['open', 'lowhills', 'hills', 'rough', 'city'];
-  let key = 'open';
-  for (const t of h.terrains) { const k = t === 'mountain' || t === 'lava' ? 'rough' : t; if (order.indexOf(k) > order.indexOf(key)) key = k; }
-  if (h.features.settlement === 'city' && order.indexOf('city') > order.indexOf(key)) key = 'city';
+  const key = altTerrainKey(ctx, hex);
   const [failMax, mixedMax] = ctx.rules.alt[key] ?? ctx.rules.alt['open']!;
   const mods = ctx.rules.altModifiers(s, ctx.map, hex, lc.side, cargo);
   const drm = mods.reduce((a, [, v]) => a + v, 0);

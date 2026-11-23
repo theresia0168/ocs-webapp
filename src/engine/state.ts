@@ -401,6 +401,7 @@ export function eliminateUnit(prev: GameState, unitId: string): GameState {
 function act(prev: GameState, f: (s: GameState) => void): GameState {
   const s = clone(prev);
   f(s);
+  L.syncDukws(s);
   if (actCtx) shipReturns(s, actCtx);
   return s;
 }
@@ -681,6 +682,8 @@ export const Actions = {
   moveShip: (ctx: Ctx, p: GameState, id: string, to: HexId) => act(p, (s) => L.moveShip(s, ctx, id, to)),
   loadLC: (ctx: Ctx, p: GameState, lc: string, ids: string[], t: number) => act(p, (s) => L.loadLandingCraft(s, ctx, lc, ids, t)),
   land: (ctx: Ctx, p: GameState, lc: string, hex: HexId) => act(p, (s) => L.amphibiousLanding(s, ctx, lc, hex)),
+  dukwToSea: (ctx: Ctx, p: GameState, unitId: string) => act(p, (s) => { finishActive(s); L.dukwToSea(s, ctx, unitId); }),
+  dukwToLand: (ctx: Ctx, p: GameState, shipId: string, hex: HexId) => act(p, (s) => { L.dukwToLand(s, ctx, shipId, hex); }),
   // 공사
   buildHedgehog: (ctx: Ctx, p: GameState, hex: HexId, ids: string[]) => act(p, (s) => L.buildHedgehog(s, ctx, hex, ids)),
   reduceHedgehog: (ctx: Ctx, p: GameState, hex: HexId, ids: string[]) => act(p, (s) => L.reduceHedgehog(s, ctx, hex, ids)),

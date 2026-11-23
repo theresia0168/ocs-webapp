@@ -14,7 +14,7 @@ import { isOffMap, type MissionType } from './engine/air';
 import type { Ctx } from './engine/supply';
 import { accessibleDumps, totalTokens } from './engine/supply';
 import {
-  airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, modeName, onMap, otherSide, stepsLeft,
+  airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit,
 } from './engine/units';
 import { loadCounters } from './scenarios/counters';
@@ -210,14 +210,20 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error(`${src} 읽기 실패`)); i.src = src; });
 }
 
+/** 없어졌거나 지도에서 빠진 것은 선택에서 뺀다 (행동 뒤·되돌리기 뒤). 남겨 두면 패널이 없는 배·유닛을 읽다 멈춤 */
+function pruneSelection(): void {
+  for (const id of [...sel]) { const u = game.units.find((x) => x.id === id); if (!u || u.dead || !u.hex) sel.delete(id); }
+  for (const id of [...selAir]) { const a = game.aircraft.find((x) => x.id === id); if (!a || a.dead) selAir.delete(id); }
+  for (const id of [...selShip]) { const x = game.ships.find((q) => q.id === id); if (!x || x.dead || !x.hex) selShip.delete(id); }
+}
+
 function commit(next: GameState): void {
   $('flash').classList.remove('show');
   history.push(game);
   if (history.length > 300) history.shift();
   takeNotices(next, game.log.length);
   game = next;
-  for (const id of [...sel]) { const u = game.units.find((x) => x.id === id); if (!u || u.dead || !u.hex) sel.delete(id); }
-  for (const id of [...selAir]) { const a = game.aircraft.find((x) => x.id === id); if (!a || a.dead) selAir.delete(id); }
+  pruneSelection();
   render();
   autosave();
 }
@@ -569,6 +575,11 @@ function onCounterMenu(id: string, clientX: number, clientY: number): void {
   const extra: MenuItem[] = [];
   if (game.activeIds.includes(u.id)) extra.push({ label: '이 유닛 이동 끝', act: 'endmove' });
   if (step().id === 'mv.breakout' && u.side === acting()) extra.push({ label: '탈출 시도 (12.8e)', act: `breakout:${u.id}` });
+  // 18.4e: DUKW는 이동 페이즈에 해안 헥스에서 상륙정으로 바꿀 수 있다
+  if (isDukw(u) && u.side === acting()) {
+    const why = step().id !== 'mv.move' ? '이동 단계에만' : !map.hex(u.hex)?.coastal ? '해안 헥스에서만' : effectiveMA(u, 'movement') - u.mpSpent <= 0 ? '남은 이동력 없음' : '';
+    extra.push({ label: '바다로 — 상륙정으로 (18.4e, 남은 MA ÷3)', act: `dukwsea:${u.id}`, disabled: why || undefined });
+  }
   if (unitsAt(u.hex).length > 1) extra.push({ label: view.state.expandedHex === u.hex ? '스택 접기' : '스택 펼치기', act: `expand:${u.hex}` });
   const row = (it: MenuItem) => it.act && !it.disabled && !it.current
     ? `<button data-act="${esc(it.act)}">${esc(it.label)}</button>`
@@ -820,7 +831,8 @@ function renderActions(): void {
   // 함선 선택
   if (selShip.size === 1) {
     const sh = game.ships.find((x) => x.id === [...selShip][0])!;
-    if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(`<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
+    if (sh.dukwUnitId) parts.push(`<div class="muted">상륙정으로 움직이는 DUKW (18.4e) · 바다 이동 ${+(8 - sh.mpSpent).toFixed(2)}헥스 남음${sh.cargoTokens ? ` · 보급 ${fmtTokens(sh.cargoTokens)}` : ''}</div><div class="btns">${btn('뭍으로 — 수송 포인트로 (선택 헥스, ALT)', 'dukwland', '18.4e A: 해안 육지 헥스에서 ALT 굴림. 실패·혼합이면 DUKW와 실린 보급을 잃음. 성공이면 남은 이동 x3로 계속')}</div>`);
+    else if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(`<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
     if (sh.portDeployed) parts.push('<div class="muted">LST 항구 (1 SP, 보급원, 18.4f)</div>');
     // 해안 강습 (18.6): 전투 단계, 실린 유닛이 있고, 같은·인접 해안 헥스에 적 전투 유닛
     if (st.id === 'cb.combat' && sh.kind === 'landingCraft' && !sh.portDeployed && sh.hex && sh.side === side && sh.cargoUnits?.length) {
@@ -1746,6 +1758,14 @@ async function onAct(a: string): Promise<void> {
     case 'kill': if (await askYes('이 유닛을 제거할까요?', '스택 초과(4.8a)를 풀 때 씁니다', '제거')) tryDo(() => eliminateUnit(game, x!)); break;
     case 'lcload': { const lc0 = game.ships.find((s2) => s2.id === [...selShip][0]); const t = await askTokens('같이 실을 보급', lc0?.hex ? groundTokens(lc0.hex, lc0.side) : null, 0); if (t === null) return; tryDo(() => Actions.loadLC(ctx, game, [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
     case 'land': if (selHex) tryDo(() => Actions.land(ctx, game, [...selShip][0]!, selHex!)); break;
+    case 'dukwsea': if (tryDo(() => Actions.dukwToSea(ctx, game, x!))) { sel.delete(x!); const sh = game.ships.find((q) => q.dukwUnitId === x); if (sh) { selShip.clear(); selShip.add(sh.id); } render(); } break;
+    case 'dukwland': {
+      const id = [...selShip][0];
+      if (!id || !selHex) { flash('상륙할 해안 육지 헥스를 먼저 고르세요'); break; }
+      const uid = game.ships.find((q) => q.id === id)?.dukwUnitId;
+      if (tryDo(() => Actions.dukwToLand(ctx, game, id, selHex!))) { selShip.clear(); if (uid && !U(uid)?.dead) { sel.clear(); sel.add(uid); } render(); }
+      break;
+    }
     case 'build': {
       if (!selHex) return;
       const ids = selUnits().map((u) => u.id);
@@ -1905,7 +1925,7 @@ async function main(): Promise<void> {
   $('chartBtn').onclick = () => showCharts();
 
   $('next').onclick = () => { pick = null; if (tryDo(() => advanceSkippingIdle(ctx, game))) { sel.clear(); selAir.clear(); selShip.clear(); render(); } };
-  $('undo').onclick = () => { const p = history.pop(); if (p) { game = p; pick = null; render(); autosave(); } };
+  $('undo').onclick = () => { const p = history.pop(); if (p) { game = p; pick = null; pruneSelection(); render(); autosave(); } };
   $('fit').onclick = () => view.fit();
   $('zin').onclick = () => view.zoomCenter(1.4);
   const dock = $('logdock'), fold = $('logfold');
