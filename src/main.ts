@@ -31,6 +31,7 @@ import type { Notice } from './engine/game';
 import { supplyCoverage, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
 import { BOX_OWNER } from './rules/sicily2';
 import { ruleTitle } from './ui/ruleTitles';
+import { openCharts, chartsOpen, type ChartTab, type CrtPreset } from './ui/charts';
 import { visibleTop, visibleTopAir } from './engine/fog';
 import { ferryRoutesFor, ferryStatus } from './engine/logistics';
 import type { CounterFile } from './scenarios/counters';
@@ -857,12 +858,13 @@ function attackPanel(t: AttackTarget): string {
       const p = previewAttack(game, ctx, chosen.map((u) => u.id), t.hex);
       const need = attackSupplyNeed(game, ctx, chosen);
       const sup = `공격 보급 ${fmtTokens(need.tokens)} (스텝당 1T, 12.4)${need.internal.length ? ` · 보급이 모자라 내부 비축 사용: ${esc(need.internal.join(', '))}` : ''}`;
-      if (fogged) pv = `<div>공격 전투력 <b>${+p.att.toFixed(2)}</b> · 방어 지형 ${CAT_KO[p.cat]}${top ? ` · 보이는 방어 유닛 ${esc(top.name)}` : ''}</div><div class="muted">방어측 전투력·승산은 판정 때 공개 (전장의 안개 4.9b)</div><div>${sup}</div>`;
+      if (fogged) pv = `<div>공격 전투력 <b>${+p.att.toFixed(2)}</b> · 방어 지형 ${CAT_KO[p.cat]}${top ? ` · 보이는 방어 유닛 ${esc(top.name)}` : ''}</div><div class="muted">방어측 전투력·승산은 판정 때 공개 (전장의 안개 4.9b)</div><div>${sup}</div><div class="btns">${btn('전투 결과표에서 보기', `chart:crt:${+p.att.toFixed(2)}::${p.cat}::${p.hedgehog}`, '방어 전투력은 직접 넣어 계산')}</div>`;
       else {
         const dAr = Math.max(...p.defenders.map((u) => effectiveAR(u)));
         const drm = (ar ? effectiveAR(ar) : 0) - dAr;
         const fc = combatForecast(p.cat, p.col, drm, p.hedgehog);
         pv = `<div>예상 <b>${+p.att.toFixed(2)} : ${+p.def.toFixed(2)} → ${p.oddsLabel}</b> (${CAT_KO[p.cat]}, 방어 지형 ${esc(p.defTerrain.label)}${p.hedgehog ? `, 진지 ${p.hedgehog}` : ''}) · AR ${ar ? effectiveAR(ar) : '-'} − 방어 최고 ${dAr} = DRM ${drm >= 0 ? '+' : ''}${drm}</div>`
+          + `<div class="btns">${btn('전투 결과표에서 보기', `chart:crt:${+p.att.toFixed(2)}:${+p.def.toFixed(2)}:${p.cat}:${drm}:${p.hedgehog}`, '이 공격의 열과 판정 행을 표에 표시')}</div>`
           + `<div class="muted">방어측이 보급을 내는 경우 · 기습: 공격측 ${pct(fc.atkSurprise)} / 방어측 ${pct(fc.defSurprise)} · 방어측 손실·옵션 ${pct(fc.defHit)} · 공격측 손실 ${pct(fc.atkHit)} · 돌파 ${pct(fc.exploit)}</div><div>${sup}</div>`;
       }
     } catch (e) { pv = `<div class="bad">${esc((e as Error).message)}</div>`; }
@@ -1541,6 +1543,13 @@ async function askYes(title: string, text?: string, ok = '예'): Promise<boolean
   return (await dialog({ title, text, ok })) !== null;
 }
 
+/** 차트 창 (전투·지형·포격 등). 고른 헥스의 지형을 지형표에서 강조 */
+function showCharts(tab?: ChartTab, crt?: CrtPreset): void {
+  const h = selHex ? map.hex(selHex) : undefined;
+  const hexTerrains = h ? [...h.terrains, ...(h.features.settlement ? [h.features.settlement] : [])] : [];
+  openCharts({ terrain: map.terrain, ruleTip, tab, crt, hexTerrains });
+}
+
 async function onAct(a: string): Promise<void> {
   const [k, x, y, z] = a.split(':');
   const side = acting() as Side;
@@ -1667,6 +1676,12 @@ async function onAct(a: string): Promise<void> {
       const boxes = Object.entries(BOX_OWNER).filter(([p, sd]) => sd === side2 && p.startsWith('box:')).map(([p]) => p);
       const box = await dialog({ title: '보낼 오프맵 박스', choices: boxes.map((b) => [placeName(b), b] as [string, string]) }); if (!box) return;
       tryDo(() => Actions.sea(ctx, game, us.map((u) => u.id), 0, us[0]!.hex!, box)); sel.clear(); render(); break;
+    }
+    case 'chart': {
+      // chart:crt:공격:방어:지형:DRM:진지
+      const [, , att, def, cat, drm, hh] = a.split(':');
+      showCharts(x as ChartTab, x === 'crt' ? { att: Number(att) || 0, def: def === '' || def === undefined ? undefined : Number(def), cat: (cat || undefined) as CrtPreset['cat'], drm: drm === '' || drm === undefined ? undefined : Number(drm), hedgehog: Number(hh) || 0 } : undefined);
+      break;
     }
     case 'expand': { const h = a.slice(7); view.state.expandedHex = view.state.expandedHex === h ? null : h; render(); break; }
     case 'mode': tryDo(() => changeMode(ctx, game, x!, y as 'combat' | 'move', (z || null) as never)); break;
@@ -1881,6 +1896,7 @@ async function main(): Promise<void> {
   menu.show('home');
   $('menuBtn').onclick = () => { closeMenu(); menu.show('home'); };
   $('saveBtn').onclick = () => { closeMenu(); menu.show('save'); };
+  $('chartBtn').onclick = () => showCharts();
 
   $('next').onclick = () => { pick = null; if (tryDo(() => advanceStep(ctx, game))) { sel.clear(); selAir.clear(); selShip.clear(); render(); } };
   $('undo').onclick = () => { const p = history.pop(); if (p) { game = p; pick = null; render(); autosave(); } };
@@ -1939,7 +1955,7 @@ async function main(): Promise<void> {
     if (t.dataset.defar) { defAr = t.dataset.defar; render(); }
   });
   window.addEventListener('keydown', (e) => {
-    if (menu.open) return;
+    if (menu.open || chartsOpen()) return;
     if (!$('curtain').hidden) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('curtain').hidden = true; } return; } // 차례 가림 중에는 다른 키 무시
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
     if (noticeQ.length && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) {
@@ -1955,6 +1971,7 @@ async function main(): Promise<void> {
     if (e.key === '+' || e.key === '=') view.zoomCenter(1.4);
     if (e.key === '-') view.zoomCenter(1 / 1.4);
     if (e.key === '0') view.fit();
+    if (e.key === 'c' || e.key === 'C') { if (!e.ctrlKey && !e.metaKey) showCharts(); }
     if (e.key === 's' || e.key === 'S') { const cb = $('supplyToggle') as HTMLInputElement; cb.checked = !cb.checked; cb.onchange?.(new Event('change')); }
   });
   // 개발용: 콘솔에서 상태 확인

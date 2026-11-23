@@ -1,0 +1,65 @@
+[
+ {
+  "id": "ocs43-1",
+  "file": "assets/charts/ocs43-1.webp",
+  "title": "OCS 4.3 차트 1 — 턴 순서·공중전·항공 수송·기지 노획·대공·임무 손실",
+  "w": 1000,
+  "h": 736
+ },
+ {
+  "id": "ocs43-2",
+  "file": "assets/charts/ocs43-2.webp",
+  "title": "OCS 4.3 차트 2 — 전투 순서·대전차·노획·소모·저장소 파괴·결과 설명·기습·전투 보급",
+  "w": 1000,
+  "h": 736
+ },
+ {
+  "id": "ocs43-3",
+  "file": "assets/charts/ocs43-3.webp",
+  "title": "OCS 4.3 차트 3 — 전투 결과표 (CRT)",
+  "w": 1000,
+  "h": 736
+ },
+ {
+  "id": "ocs43-4",
+  "file": "assets/charts/ocs43-4.webp",
+  "title": "OCS 4.3 차트 4 — 포격표·밀도 이동·시설 포격·항구 피해",
+  "w": 1000,
+  "h": 736
+ },
+ {
+  "id": "sicily-tec",
+  "file": "assets/charts/sicily-tec.webp",
+  "title": "Sicily II 지형 효과표 (TEC)",
+  "w": 1370,
+  "h": 791
+ },
+ {
+  "id": "sicily-alt",
+  "file": "assets/charts/sicily-alt.webp",
+  "title": "Sicily II 상륙표 (ALT)",
+  "w": 1383,
+  "h": 707
+ },
+ {
+  "id": "sicily-repl",
+  "file": "assets/charts/sicily-repl.webp",
+  "title": "Sicily II 보충·재건표",
+  "w": 1368,
+  "h": 477
+ },
+ {
+  "id": "sicily-ooa-axis",
+  "file": "assets/charts/sicily-ooa-axis.webp",
+  "title": "Sicily II 추축 증원 일정 (OOA)",
+  "w": 609,
+  "h": 787
+ },
+ {
+  "id": "sicily-ooa-allied",
+  "file": "assets/charts/sicily-ooa-allied.webp",
+  "title": "Sicily II 연합 증원 일정 (OOA)",
+  "w": 610,
+  "h": 776
+ }
+]

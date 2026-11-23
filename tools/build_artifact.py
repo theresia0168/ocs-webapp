@@ -42,6 +42,10 @@ for f in glob.glob(os.path.join(ROOT, 'dist', 'assets', '*')):
 os.makedirs(os.path.join(OUT, 'assets', 'maps'), exist_ok=True)
 shutil.copy(os.path.join(ROOT, 'assets', 'maps', 'sicily2_map.png'), os.path.join(OUT, 'assets', 'maps', 'sicily2_map.png'))
 
+# 차트 그림 (차트 창의 '원본 차트')
+if os.path.isdir(os.path.join(ROOT, 'assets', 'charts')):
+    shutil.copytree(os.path.join(ROOT, 'assets', 'charts'), os.path.join(OUT, 'assets', 'charts'), dirs_exist_ok=True)
+
 # 카운터 그림 묶음
 bundle = {}
 for f in sorted(glob.glob(os.path.join(ROOT, 'assets', 'counters', 'sicily2', '*.png'))):

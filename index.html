@@ -195,6 +195,53 @@
   #ctxmenu .mi span { font-size:11px; }
   #ctxmenu .note { color:#c9a35c; font-size:12px; padding:6px 8px; }
   #ctxmenu .sep { border-top:1px solid #3a3f48; margin:4px 0; }
+
+  /* 차트 창 */
+  #charts { position:fixed; inset:0; z-index:45; background:rgba(0,0,0,.55); display:flex; align-items:stretch; justify-content:center; padding:16px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)); }
+  #charts[hidden] { display:none; }
+  #charts .chbox { width:min(1240px, 100%); display:flex; flex-direction:column; min-height:0; background:#1c1f24; border:1px solid #4a505b; border-radius:10px; box-shadow:0 12px 40px rgba(0,0,0,.6); }
+  #charts .chhead { display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  #charts .chhead > b { font-size:15px; }
+  #charts .chtabs { display:flex; gap:4px; flex-wrap:wrap; flex:1; }
+  #charts .chtabs button.on, #charts .chorigbar button.on { background:#2f5d8a; border-color:#5d9ad4; color:#fff; }
+  #charts .chx { width:32px; height:32px; padding:0; font-size:16px; }
+  #charts .chbody { flex:1; min-height:0; overflow:auto; padding:10px 14px 16px; overscroll-behavior:contain; }
+  #charts h4 { margin:12px 0 6px; font-size:13px; color:var(--accent); }
+  #charts .chscroll { overflow-x:auto; max-width:100%; }
+  #charts .chtab { border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; }
+  #charts .chtab th, #charts .chtab td { border:1px solid #343a43; padding:3px 6px; text-align:center; white-space:nowrap; }
+  #charts .chtab thead th, #charts .chtab tr.sub th { background:#26303b; color:#cfe0f2; }
+  #charts .chtab tbody th { background:#23272e; color:#d7dae0; }
+  #charts .chtab.small { margin-bottom:4px; }
+  #charts .chtab .dim { color:#5d636d; }
+  #charts .crt td { font-size:11.5px; line-height:1.35; }
+  #charts .crt .ra { color:#ffb3ad; } #charts .crt .rd { color:#a6e3b8; }
+  #charts .rd { color:#a6e3b8; } #charts .rdg { color:#ffe98a; }
+  #charts .crt thead tr.cur th { background:#3d5f86; color:#fff; }
+  #charts .crt thead tr.cur th.pick { background:var(--accent); color:#222; }
+  #charts .crt th.cat { min-width:52px; }
+  #charts .crt td.pcol { background:#2c3440; }
+  #charts .crt td.hit { background:#5a4c12; outline:1px solid var(--accent); }
+  #charts .tec tr.cur td, #charts .tec tr.cur th { background:#4a4214; }
+  #charts .tec td.grp { color:var(--muted); font-size:11px; }
+  #charts .tec th { text-align:left; }
+  #charts .chcalc { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:8px 10px; background:#23272e; border:1px solid var(--line); border-radius:8px; margin-bottom:6px; }
+  #charts .chcalc label { display:flex; align-items:center; gap:5px; color:var(--ink); font-size:12.5px; }
+  #charts .chcalc input[type=number] { width:64px; background:#16181c; color:var(--ink); border:1px solid #4a505b; border-radius:5px; padding:3px 6px; font:inherit; }
+  #charts .chcalc select { background:#16181c; color:var(--ink); border:1px solid #4a505b; border-radius:5px; padding:3px 6px; font:inherit; }
+  #charts .chres { font-size:14px; margin:2px 0; } #charts .chres b { color:var(--accent); }
+  #charts .chnote { font-size:12px; color:#c3c8cf; line-height:1.6; margin:8px 0; max-width:90ch; }
+  #charts .chnote code { background:#30353d; padding:0 4px; border-radius:3px; color:#fff; }
+  #charts .chlist { font-size:12px; color:var(--muted); margin:6px 0; padding-left:18px; }
+  #charts .chgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:4px 24px; align-items:start; }
+  #charts .chgrid > div { min-width:0; overflow-x:auto; }
+  #charts .chorig summary { margin-top:8px; }
+  #charts .chorig img { display:block; max-width:100%; margin-top:6px; border-radius:4px; }
+  #charts .chorigbar { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; }
+  #charts .chlistb, #charts .chzoom { display:flex; flex-wrap:wrap; gap:4px; }
+  #charts .chimg { overflow:auto; max-width:100%; background:#fff; border-radius:4px; }
+  #charts .chimg img { display:block; }
+  @media (max-width: 900px) { #charts { padding:0; } #charts .chbox { border-radius:0; border:none; } #charts .chbody { padding:8px 10px 16px; } }
   #menu { position:fixed; inset:0; z-index:50; overflow:auto; background:radial-gradient(ellipse at top, #232831 0%, var(--bg) 70%); display:flex; justify-content:center; align-items:flex-start; padding:48px 16px; }
   #menu[hidden] { display:none; }
   .mcard { position:relative; width:100%; max-width:440px; display:flex; flex-direction:column; gap:10px; }
@@ -285,6 +332,7 @@
     <button id="menuBtn" title="메뉴: 새 게임 · 불러오기 · 저장">☰ 메뉴</button>
     <h1>OCS · <span id="titleName"></span></h1>
     <button id="saveBtn" title="지금 게임 저장">저장</button>
+    <button id="chartBtn" title="차트: 전투 결과표·지형 효과표·포격표 등 (C)">차트</button>
     <div id="step">불러오는 중…</div>
     <button id="undo" title="Ctrl+Z">되돌리기</button>
     <button id="next" class="primary" title="N">다음 단계 ▶</button>
