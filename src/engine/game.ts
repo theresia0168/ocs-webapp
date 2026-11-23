@@ -346,7 +346,7 @@ export interface NoticeStep {
   /** 0 = 무해 … 3 = 심각 (색) */
   severity?: number;
 }
-export interface Notice { title: string; lines: string[]; tone?: 'info' | 'roll' | 'warn'; steps?: NoticeStep[] }
+export interface Notice { title: string; lines: string[]; tone?: 'info' | 'roll' | 'warn'; steps?: NoticeStep[]; /** 시나리오 소개 (화면에서 카드로) */ intro?: boolean }
 export function notify(s: GameState, title: string, lines: string[], tone: Notice['tone'] = 'info', steps?: NoticeStep[]): void {
   const MAX = 14;
   const shown = lines.length > MAX ? [...lines.slice(0, MAX), `… 외 ${lines.length - MAX}건 (기록 참고)`] : lines;

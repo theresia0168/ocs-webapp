@@ -169,9 +169,21 @@ function renderNotice(): void {
   const body = steps.length
     ? `<table class="ntab">${steps.map((s2) => `<tr><td>${esc(s2.place)}</td><td class="dd">${s2.dice.map((d) => dieHTML(d, 'mini')).join('')}</td><td><span class="chip sev${Math.min(3, s2.severity ?? 0)}">${esc(s2.result)}</span></td></tr>`).join('')}</table>`
       + n.lines.filter((l) => !steps.some((s2) => l.includes(s2.place.split(' ')[0]!))).slice(0, 3).map((l) => `<div class="nl muted">${esc(l)}</div>`).join('')
-    : n.lines.map((l) => `<div class="nl">${esc(l)}</div>`).join('');
+    : n.intro ? introCard(n) : n.lines.map((l) => `<div class="nl">${rich(l)}</div>`).join('');
   el.innerHTML = `<div class="nt">${icon} ${esc(n.title)}${steps.length ? '<span class="cnt">요약</span>' : ''}</div>${body}`
     + `<div class="nf">${noticeQ.length > 1 ? '<button data-notice="all" title="Esc">모두 확인</button>' : ''}<button class="primary" data-notice="one">확인 (Enter)</button></div>${cnt}`;
+}
+
+/** 시나리오 소개 카드: 기간·첫 플레이어·배치 순서 칩, 승리 조건(규칙 번호 칩), 할 일 */
+function introCard(n: Notice): string {
+  const sc = game.scenario;
+  if (!sc) return n.lines.map((l) => `<div class="nl">${rich(l)}</div>`).join('');
+  const order = (sc.setupOrder ?? ['axis', 'allied']).map((x) => `<span class="schip ${x}">${SIDE_KO[x]}</span>`).join('<span class="muted">→</span>');
+  const special = sc.special.slice(0, 4);
+  return `<div class="ichips"><span class="ichip">${sc.startTurn}턴 ~ ${game.lastTurn}턴</span><span class="ichip">첫 플레이어 <span class="schip ${sc.firstPlayer}">${SIDE_KO[sc.firstPlayer]}</span></span>${game.setupPhase ? `<span class="ichip">배치 ${order}</span>` : ''}</div>`
+    + `<div class="isec">승리 조건</div><ul class="ilist">${sc.victory.map((v) => `<li>${rich(v)}</li>`).join('')}</ul>`
+    + (special.length ? `<div class="isec">특별 규칙</div><ul class="ilist">${special.map((v) => `<li>${rich(v)}</li>`).join('')}${sc.special.length > 4 ? `<li class="muted">… 왼쪽 '시나리오' 칸에 ${sc.special.length - 4}개 더</li>` : ''}</ul>` : '')
+    + (game.setupPhase ? `<div class="inext">▶ 먼저 <b>게임 전 배치</b>: ${order} 순서로 지도 아래(또는 왼쪽 패널)의 배치 대기 항공기를 기지에 놓습니다</div>` : '');
 }
 
 /** Enter: 다음 단계 → 요약 → 다음 알림. skip: 요약으로. all: 모두 닫기 */
@@ -603,6 +615,30 @@ function phaseBar(): string {
   return `<div class="phasebar" aria-label="단계 진행"><span class="phwho">${esc(who)}</span>${chips}</div>`;
 }
 
+/**
+ * 글 한 줄을 읽기 쉽게: 규칙 번호는 작은 칩, 헥스 번호는 누르면 지도로 가는 링크, 굴림 숫자는 주사위 칩,
+ * 줄 머리의 유닛 이름은 진영 색, '→ 결과'는 굵게. 입력은 일반 글(여기서 이스케이프)
+ */
+function rich(text: string): string {
+  // 엔진 기록 속 내부 이름 (box:Tunisia, off:Malta, setup:…) → 화면 이름
+  let h = esc(text.replace(/\b(?:box|off|setup|pland|pdrop):[A-Za-z0-9][A-Za-z0-9 .:_-]*[A-Za-z0-9]/g, (m) => placeName(m).replace(/ \([^)]*\)$/, '')));
+  // 줄 머리 규칙 번호 ("5.1a 8월 31일 …")
+  h = h.replace(/^(\d{1,2}\.\d{1,2}[a-z]?)\s/, '<span class="rref">$1</span> ');
+  // 괄호 속 규칙 번호 ("(1.10a)", "(12.8b)", "(10.0e A)", "(Sicily II 1.8a)")
+  h = h.replace(/\(((?:Sicily II |OCS )?\d{1,2}\.\d{1,2}[a-z]?(?:[ ,·][A-Z0-9가-힣.·, ]{0,12})?)\)/g, '<span class="rref">$1</span>');
+  // 헥스 번호 (31.25, 9.13) — 규칙 번호(1.10a, 18.5)와 겹치지 않게: 소수점 뒤 두 자리, 뒤에 글자·숫자 없음
+  h = h.replace(/(^|[\s(·,:→])(\d{1,2}\.\d{2})(?![\d.a-z])/g, '$1<a href="#" class="hexref" data-goto="$2">$2</a>');
+  // 굴림 숫자
+  h = h.replace(/(굴림|주사위) (\d{1,2})(?=[\s+\-−=,)→]|$)/g, '$1 <b class="dnum">$2</b>');
+  // 줄 머리의 유닛 이름 (진영 색)
+  h = h.replace(/^(\s*(?:✖\s*)?)((?:US|CW|Fr|Can) [^:→(]{1,40}?)(?=:| 제거| 공수| 산개| 연료| →)/, '$1<span class="uname allied">$2</span>')
+       .replace(/^(\s*(?:✖\s*)?)((?:It|Ge) [^:→(]{1,40}?)(?=:| 제거| 공수| 산개| 연료| →)/, '$1<span class="uname axis">$2</span>');
+  // 마지막 '→' 뒤 결과 굵게
+  const k = h.lastIndexOf('→');
+  if (k >= 0 && k < h.length - 1 && !h.slice(k).includes('<a') ) h = h.slice(0, k + 1) + ' <b class="rres">' + h.slice(k + 1).trim() + '</b>';
+  return h;
+}
+
 function btn(label: string, data: string, title = ''): string {
   return `<button data-act="${esc(data)}" title="${esc(title)}">${esc(label)}</button>`;
 }
@@ -994,15 +1030,31 @@ function selectionActions(): string {
   return b.join('');
 }
 
+/** 승패 글에서 진영 색 */
+const verdictSide = (v: string) => (/추축 승/.test(v) ? 'axis' : /연합 승/.test(v) ? 'allied' : 'draw');
+
 function scenarioPanel(): string {
   const sc = game.scenario;
-  const rows: string[] = [`<div><b>${esc(game.scenarioTitle ?? game.scenarioId)}</b> · ${game.pos.turn}턴 / 마지막 ${game.lastTurn}턴</div>`];
-  if (game.reserveMarkers) rows.push(`<div>예비 마커 남음 (5.7): 추축 ${game.reserveMarkers.axis ?? '-'} · 연합 ${game.reserveMarkers.allied ?? '-'}</div>`);
+  const first = sc?.startTurn ?? 1, last = game.lastTurn, turn = Math.min(game.pos.turn, last);
+  const pct = last > first ? Math.round(((turn - first) / (last - first)) * 100) : 100;
+  const rows: string[] = [
+    `<div class="sctitle">${esc(game.scenarioTitle ?? game.scenarioId)}</div>`,
+    `<div class="turnbar" title="${first}턴 ~ ${last}턴"><span class="tb-lab">${turn}턴 <span class="muted">/ ${last}</span></span><span class="tb-track"><i style="width:${pct}%"></i></span></div>`,
+  ];
+  if (game.reserveMarkers) rows.push(`<div class="chips"><span class="muted">예비 마커 (5.7)</span><span class="schip axis">추축 ${game.reserveMarkers.axis ?? '-'}</span><span class="schip allied">연합 ${game.reserveMarkers.allied ?? '-'}</span></div>`);
   const v = ctx.rules.victory?.evaluate(game, ctx);
-  if (v) rows.push(`<details open><summary>${game.over ? "최종 판정" : "지금 끝나면"}: <b>${esc(v.verdict)}</b></summary>${v.lines.map((l) => `<div>· ${esc(l)}</div>`).join('')}</details>`);
+  if (v) {
+    const sd = verdictSide(v.verdict);
+    const head = v.vp !== undefined
+      ? `<div class="vpboard"><div class="vpnum">${v.vp}<small>VP</small></div><div class="vpright"><span class="verdict ${sd}">${esc(v.verdict.replace(/^합계 \d+ VP → /, '').replace(/ \(5\.2.*$/, ''))}</span>`
+        + `<div class="vpscale" title="5.2: 5 이하 연합 승 · 6 무승부 · 7 이상 추축 승"><span class="z allied">≤5 연합</span><span class="z draw">6</span><span class="z axis">7+ 추축</span><i style="left:${Math.max(0, Math.min(100, (v.vp / 12) * 100))}%"></i></div></div></div>`
+      : `<div><span class="verdict ${sd}">${esc(v.verdict)}</span></div>`;
+    rows.push(`<div class="vphead muted">${game.over ? '최종 판정' : '지금 끝나면'}</div>${head}`
+      + `<details ${v.vp !== undefined ? '' : 'open'}><summary>점수 내역</summary>${v.lines.map((l) => `<div class="vline">${rich(l)}</div>`).join('')}</details>`);
+  }
   if (sc) {
-    rows.push(`<details><summary>승리 조건</summary>${sc.victory.map((v) => `<div>· ${esc(v)}</div>`).join('')}</details>`);
-    rows.push(`<details><summary>특별 규칙 (${sc.special.length})</summary>${sc.special.map((v) => `<div>· ${esc(v)}</div>`).join('')}</details>`);
+    rows.push(`<details><summary>승리 조건</summary>${sc.victory.map((v) => `<div class="vline">${rich(v)}</div>`).join('')}</details>`);
+    rows.push(`<details><summary>특별 규칙 (${sc.special.length})</summary>${sc.special.map((v) => `<div class="vline">${rich(v)}</div>`).join('')}</details>`);
   }
   const notes = game.scenarioNotes ?? [];
   if (notes.length) rows.push(`<details><summary>변환 메모 (${notes.length})</summary>${notes.map((v) => `<div>· ${esc(v)}</div>`).join('')}</details>`);
@@ -1057,7 +1109,15 @@ function renderSide(): void {
   $('scen').innerHTML = scenarioPanel();
   const logEl = $('log');
   const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 30;
-  logEl.innerHTML = game.log.slice(-300).map((l) => `<div class="${l.startsWith('→') ? 'lstep' : l.includes('✖') ? 'lkill' : /굴림|판정/.test(l) ? 'lroll' : ''}">${esc(l)}</div>`).join('');
+  logEl.innerHTML = game.log.slice(-300).map((l) => {
+    if (l.startsWith('→')) { // 단계 구분선: 'N턴 진영 턴 · 페이즈 / 단계'
+      const sd = /연합 턴/.test(l) ? 'allied' : /추축 턴/.test(l) ? 'axis' : '';
+      return `<div class="lstep ${sd}">${esc(l.slice(1).trim())}</div>`;
+    }
+    const sub = /^\s/.test(l);
+    const cls = l.includes('✖') ? 'lkill' : /굴림|판정/.test(l) ? 'lroll' : '';
+    return `<div class="lline ${cls} ${sub ? 'lsub' : ''}">${rich(l.trim())}</div>`;
+  }).join('');
   if (atBottom || logEl.dataset.n !== String(game.log.length)) { if (atBottom || !logEl.dataset.n) logEl.scrollTop = logEl.scrollHeight; }
   logEl.dataset.n = String(game.log.length);
 }

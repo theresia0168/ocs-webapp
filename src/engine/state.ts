@@ -170,6 +170,7 @@ export function beginGame(ctx: Ctx, prev: GameState): GameState {
       ...s.scenario.victory.map((v) => `승리: ${v}`),
       ...(s.setupGroups && Object.keys(s.setupGroups).length && s.aircraft.some((a) => a.setup) ? [`게임 전 배치: ${(s.scenario.setupOrder ?? ['axis', 'allied']).map((x) => (x === 'axis' ? '추축' : '연합')).join(' → ')} 순서로 지도 아래 칸의 배치 대기 항공기를 기지에 놓습니다 (규칙서 시나리오 배치 순서)`] : []),
     ]);
+    s.notices!.at(-1)!.intro = true;
     s.notices!.unshift(s.notices!.pop()!); // 시나리오 소개가 맨 앞
     // 게임 전 배치: 플레이어가 놓을 것(시작 배치 항공기)이 있으면 시나리오의 배치 순서대로 한 진영씩
     if (s.aircraft.some((a) => a.setup && !a.dead) || s.scenario.axisAirActivation) {
