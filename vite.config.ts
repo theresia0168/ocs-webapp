@@ -6,7 +6,7 @@ export default defineConfig({
   root: '.',
   publicDir: false,
   server: {
-    port: 5173,
+    port: 5180,
     watch: {
       // 헥스 편집기가 data/를 저장할 때마다 게임 화면이 새로고침되지 않도록 감시에서 뺀다.
       ignored: ['**/data/**', '**/assets/**', '**/docs/**'],

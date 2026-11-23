@@ -17,13 +17,14 @@ import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit,
 } from './engine/units';
-import { demoFromCounters } from './scenarios/sicily2-demo';
 import { loadCounters } from './scenarios/counters';
-import { SICILY2_RULES } from './rules/sicily2';
 import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView';
-import { buildScenario, loadScenario, loadScenarioIndex, type ScenarioIndexEntry } from './scenarios/vassal';
+import { buildScenario, loadScenario } from './scenarios/vassal';
+import { TITLES, titleById, type PlayMode, type TitleDef } from './titles';
+import { AUTO_SLOT, SAVE_VERSION, newSlotId, writeSave, metaOf, type SaveFile, type SaveMeta } from './saves';
+import { Menu, type NewGameOpts } from './ui/menu';
 import { tradeableDead } from './engine/reinforce';
-import { setupSide, finishSetupSide, resolveAllPending } from './engine/state';
+import { setupSide, finishSetupSide, resolveAllPending, bindCtx } from './engine/state';
 import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, resolvePendingLanding, resolvePendingDrop, toggleSupplyPrefer, toggleSupplySkip } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
@@ -34,11 +35,10 @@ import { visibleTop, visibleTopAir } from './engine/fog';
 import { ferryRoutesFor, ferryStatus } from './engine/logistics';
 import type { CounterFile } from './scenarios/counters';
 
-const DATA = 'data/sicily2/';
-const COUNTERS = 'assets/counters/sicily2/';
+let title: TitleDef = TITLES[0]!;
 /** 카운터 그림 묶음 (Artifact 배포판: 파일 수 한도 때문에 그림을 한 JSON에 data: URL로 묶음) */
 const counterBundle = new Map<string, string>();
-const counterUrl = (name: string) => counterBundle.get(name) ?? COUNTERS + name;
+const counterUrl = (name: string) => counterBundle.get(name) ?? title.counters + name;
 const thumb = (name: string | null | undefined, cls = 'thumb') => (name ? `<img class="${cls}" src="${esc(counterUrl(name))}" alt="">` : '');
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -215,6 +215,7 @@ function commit(next: GameState): void {
   for (const id of [...sel]) { const u = game.units.find((x) => x.id === id); if (!u || u.dead || !u.hex) sel.delete(id); }
   for (const id of [...selAir]) { const a = game.aircraft.find((x) => x.id === id); if (!a || a.dead) selAir.delete(id); }
   render();
+  autosave();
 }
 
 function tryDo(f: () => GameState): boolean {
@@ -1736,25 +1737,44 @@ function renderTools(): void {
 
 // ---------------- 시작 ----------------
 
-async function main(): Promise<void> {
-  map = await loadMapData(DATA);
-  ctx = makeCtx(map, SICILY2_RULES);
-  const img = await loadImage(map.meta.image.path);
-  view = new MapView($('map') as HTMLCanvasElement, map, img);
+let loadedTitle = '';
+let counters: CounterFile;
+/** 지금 게임의 플레이 방식·선택 규칙 (저장 파일에 같이 넣음) */
+let session: { mode: PlayMode; optionals: string[] } = { mode: 'hotseat', optionals: [] };
+let menu: Menu;
+let autoTimer = 0;
+
+/** 타이틀의 지도·카운터·보조표를 읽어 화면에 연결 (이미 열린 타이틀이면 그대로) */
+async function ensureTitle(t: TitleDef): Promise<void> {
+  if (loadedTitle === t.id) return;
+  const m = await loadMapData(t.data);
+  const [img, cf] = await Promise.all([loadImage(m.meta.image.path), loadCounters(t.data)]);
+  const bundle: Record<string, string> = {};
   try {
-    const r = await fetch(COUNTERS + 'bundle.json');
-    if (r.ok) for (const [k, v] of Object.entries((await r.json()) as Record<string, string>)) counterBundle.set(k, v);
+    const r = await fetch(t.counters + 'bundle.json');
+    if (r.ok) Object.assign(bundle, await r.json());
   } catch { /* 개발 서버: 그림 파일을 하나씩 */ }
+  let boxes: MapView['boxes'] = null;
+  let ground: MapView['groundBoxes'] | undefined;
+  try { boxes = await (await fetch(t.data + 'map_boxes.json', { cache: 'no-store' })).json(); } catch { /* 보조표 없이 진행 */ }
+  try { ground = (await (await fetch(t.data + 'offmap_boxes.json', { cache: 'no-store' })).json()).boxes; } catch { /* 박스 없이 진행 */ }
+  title = t; map = m; ctx = makeCtx(m, t.rules); counters = cf;
+  counterBundle.clear();
+  for (const [k, v] of Object.entries(bundle)) counterBundle.set(k, v);
+  if (view) view.setMap(m, img);
+  else { view = new MapView($('map') as HTMLCanvasElement, m, img); wireView(); }
+  view.boxes = boxes;
+  view.groundBoxes = ground ?? {};
+  loadedTitle = t.id;
+}
+
+function wireView(): void {
+  const tip = $('tip');
   view.counterUrl = counterUrl;
   view.onHexClick = onHexClick;
   view.onCounterClick = onCounterClick;
   view.onStackDblClick = onStackDblClick;
   view.onCounterMenu = onCounterMenu;
-  document.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#ctxmenu')) closeMenu(); }, true);
-  document.addEventListener('wheel', closeMenu, { passive: true });
-  const tip = $('tip');
-  try { view.boxes = await (await fetch(DATA + 'map_boxes.json', { cache: 'no-store' })).json(); } catch { /* 보조표 없이 진행 */ }
-  try { view.groundBoxes = (await (await fetch(DATA + 'offmap_boxes.json', { cache: 'no-store' })).json()).boxes; } catch { /* 박스 없이 진행 */ }
   view.onAirClick = onAirClick;
   view.onShipClick = onShipClick;
   view.onPlaceClick = onPlaceClick;
@@ -1798,35 +1818,65 @@ async function main(): Promise<void> {
     tip.textContent = `${id} ${h.terrains.map((k) => map.terrain.hexTerrain[k]?.nameKo ?? k).join('/')}${h.features.names ? ' · ' + h.features.names.join(', ') : ''}`;
     tip.style.display = 'block'; tip.style.left = x + 14 + 'px'; tip.style.top = y + 14 + 'px';
   };
-  const counters: CounterFile = await loadCounters(DATA);
-  let scenarios: ScenarioIndexEntry[] = [];
-  try { scenarios = await loadScenarioIndex(DATA); } catch { scenarios = []; }
-  const selEl = $('scenario') as HTMLSelectElement;
-  selEl.innerHTML = scenarios.map((s) => `<option value="${s.id}">${esc(s.title)} · ${esc(s.startDate)} 시작 (유닛 ${s.units})</option>`).join('')
-    + '<option value="demo">데모 (실제 카운터, 가짜 배치)</option>';
-  const startScenario = async (id: string) => {
-    if (id === 'demo') game = beginGame(ctx, demoFromCounters(counters));
-    else {
-      const sc = await loadScenario(DATA, id);
-      const optionals = ($('optionals') as HTMLInputElement).checked ? ['4.1', '4.3', '4.4', '4.3/4.4'] : [];
-      game = beginGame(ctx, buildScenario(sc, counters, map, { optionals }));
-    }
-    history.length = 0; noticeQ.length = 0; noticeStep = 0; sel.clear(); selAir.clear(); selShip.clear(); pick = null; selHex = null; selBox = null;
-    view.state.expandedHex = null;
-    try { localStorage.setItem('ocs.scenario', id); } catch { /* 저장소 없음 */ }
-    render(); view.fit();
+}
+
+const scenarioName = () => game.scenario?.name ?? game.scenarioTitle ?? (game.scenarioId.includes('demo') ? '데모' : game.scenarioId);
+const whereText = () => (game.setupPhase ? '게임 전 배치' : describeStep(game)) + (game.over ? ' · 종료' : '');
+
+function snapshot(slot: string, label: string): SaveFile {
+  return {
+    app: 'ocs-webapp', v: SAVE_VERSION, slot, label, titleId: title.id, titleName: title.name,
+    scenarioId: game.scenarioId, scenarioName: scenarioName(), mode: session.mode, optionals: session.optionals,
+    where: whereText(), savedAt: Date.now(), game,
   };
-  let saved = 'sicily2-1a';
-  try { saved = localStorage.getItem('ocs.scenario') ?? saved; } catch { /* 저장소 없음 */ }
-  if (![...selEl.options].some((o) => o.value === saved)) saved = selEl.options[0]?.value ?? 'demo';
-  selEl.value = saved;
-  selEl.onchange = async () => { const v = selEl.value; if (history.length && !(await askYes('새 시나리오를 시작할까요?', '지금 게임은 사라집니다', '새로 시작'))) { selEl.value = game.scenarioId; return; } void startScenario(v); };
-  ($('optionals') as HTMLInputElement).onchange = async () => { if (!history.length || (await askYes('선택 규칙을 바꿔 다시 시작할까요?', '지금 게임은 사라집니다', '다시 시작'))) void startScenario(selEl.value); };
-  if (saved === 'demo') game = beginGame(ctx, demoFromCounters(counters));
-  else game = beginGame(ctx, buildScenario(await loadScenario(DATA, saved), counters, map, {}));
+}
+
+/** 행동할 때마다 자동 저장 칸을 덮어씀 (잠깐 모아서) */
+function autosave(): void {
+  clearTimeout(autoTimer);
+  autoTimer = window.setTimeout(() => { if (game) try { writeSave(snapshot(AUTO_SLOT, '')); } catch { /* 저장소 가득·없음 */ } }, 400);
+}
+
+function enterGame(g: GameState, s: typeof session): void {
+  game = g; session = s;
+  history.length = 0; noticeQ.length = 0; noticeStep = 0; sel.clear(); selAir.clear(); selShip.clear(); pick = null; selHex = null; selBox = null;
+  lastViewer = null;
+  view.state.expandedHex = null;
+  $('titleName').textContent = title.name;
+  document.title = `OCS ${title.name}`;
+  render(); renderTools(); view.fit();
+  autosave();
+}
+
+async function main(): Promise<void> {
+  document.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#ctxmenu')) closeMenu(); }, true);
+  document.addEventListener('wheel', closeMenu, { passive: true });
+  menu = new Menu($('menu'), {
+    start: async (o: NewGameOpts) => {
+      const t = titleById(o.titleId);
+      if (!t) throw new Error('알 수 없는 타이틀');
+      await ensureTitle(t);
+      const init = o.scenarioId === 'demo' && t.demo ? t.demo(counters) : buildScenario(await loadScenario(t.data, o.scenarioId), counters, map, { optionals: o.optionals });
+      enterGame(beginGame(ctx, init), { mode: o.mode, optionals: o.optionals });
+    },
+    load: async (f: SaveFile) => {
+      const t = titleById(f.titleId);
+      if (!t) throw new Error(`이 앱에 없는 타이틀의 저장입니다: ${f.titleName ?? f.titleId}`);
+      await ensureTitle(t);
+      bindCtx(ctx);
+      enterGame(f.game, { mode: f.mode ?? 'hotseat', optionals: f.optionals ?? [] });
+    },
+    current: () => (game ? { titleName: title.name, scenarioName: scenarioName(), where: whereText() } : null),
+    save: (slot: string | null, label: string): SaveMeta => { const f = snapshot(slot ?? newSlotId(), label); writeSave(f); return metaOf(f); },
+    snapshot: () => snapshot('file', ''),
+  });
+  menu.onSaved = (m) => flashInfo(`저장했습니다: ${m.label || m.scenarioName}`);
+  menu.show('home');
+  $('menuBtn').onclick = () => { closeMenu(); menu.show('home'); };
+  $('saveBtn').onclick = () => { closeMenu(); menu.show('save'); };
 
   $('next').onclick = () => { pick = null; if (tryDo(() => advanceStep(ctx, game))) { sel.clear(); selAir.clear(); selShip.clear(); render(); } };
-  $('undo').onclick = () => { const p = history.pop(); if (p) { game = p; pick = null; render(); } };
+  $('undo').onclick = () => { const p = history.pop(); if (p) { game = p; pick = null; render(); autosave(); } };
   $('fit').onclick = () => view.fit();
   $('zin').onclick = () => view.zoomCenter(1.4);
   const dock = $('logdock'), fold = $('logfold');
@@ -1882,6 +1932,7 @@ async function main(): Promise<void> {
     if (t.dataset.defar) { defAr = t.dataset.defar; render(); }
   });
   window.addEventListener('keydown', (e) => {
+    if (menu.open) return;
     if (!$('curtain').hidden) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('curtain').hidden = true; } return; } // 차례 가림 중에는 다른 키 무시
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
     if (noticeQ.length && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) {
@@ -1899,10 +1950,8 @@ async function main(): Promise<void> {
     if (e.key === '0') view.fit();
     if (e.key === 's' || e.key === 'S') { const cb = $('supplyToggle') as HTMLInputElement; cb.checked = !cb.checked; cb.onchange?.(new Event('change')); }
   });
-  renderTools();
-  render();
   // 개발용: 콘솔에서 상태 확인
-  (window as any).ocs = { get game() { return game; }, map, view, ctx, accessibleDumps, totalTokens, isCombatUnit };
+  (window as any).ocs = { get game() { return game; }, get map() { return map; }, get view() { return view; }, get ctx() { return ctx; }, accessibleDumps, totalTokens, isCombatUnit };
 }
 
 main().catch((e) => { document.body.innerHTML = `<pre style="color:#f88;padding:16px">${esc(String(e?.stack ?? e))}</pre>`; });

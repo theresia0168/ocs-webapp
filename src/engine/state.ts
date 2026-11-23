@@ -404,6 +404,8 @@ function act(prev: GameState, f: (s: GameState) => void): GameState {
   return s;
 }
 let actCtx: Ctx | null = null;
+/** 저장한 게임을 불러올 때 (beginGame 없이 이어서 진행) 규칙 문맥을 묶는다 */
+export function bindCtx(ctx: Ctx): void { actCtx = ctx; }
 
 /** Sicily II 3.2c C: 제거된 LST는 1–6턴 뒤 Floating Forces 박스로 증원 */
 export function shipReturns(s: GameState, ctx: Ctx): void {

@@ -285,6 +285,14 @@ export class MapView {
   }
 
   /** 화면 가운데 기준 확대·축소 (버튼용) */
+  /** 다른 타이틀로 바꿀 때 지도·그림 교체 */
+  setMap(map: MapData, img: HTMLImageElement): void {
+    this.map = map; this.img = img;
+    this.imgCache.clear();
+    this.boxes = null; this.groundBoxes = {};
+    this.state = { ...this.state, game: null, selectedHex: null, selectedIds: new Set(), reach: null, zoc: null, targets: null, expandedHex: null };
+  }
+
   zoomCenter(f: number): void {
     const r = this.canvas.getBoundingClientRect();
     this.zoomAt(r.width / 2, r.height / 2, f);
