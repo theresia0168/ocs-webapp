@@ -2,7 +2,7 @@
 
 MMP의 Operational Combat Series(OCS) v4.3 규칙으로 **Sicily II**를 브라우저에서 플레이하는 프로젝트입니다.
 
-- **현재 버전: v0.2.0** — [패치노트](docs/patch-notes/v0.2.0.md) · [전체 변경 기록](CHANGELOG.md)
+- **현재 버전: v0.3.0** — [패치노트](docs/patch-notes/v0.3.0.md) · [전체 변경 기록](CHANGELOG.md)
 - 남은 작업: [docs/backlog.md](docs/backlog.md)
 
 > ⚠ 규칙서·차트·지도·카운터 그림과 시나리오 배치는 MMP 저작물입니다. 이 저장소는 비공개로 유지하고, 공개할 때는 `assets/`의 그림과 MMP 수치를 분리해야 합니다.
@@ -15,6 +15,12 @@ npm run dev      # http://localhost:5173 (헥스 편집기: /tools/hex-editor/)
 npm test         # 엔진 테스트 (vitest)
 npm run typecheck
 ```
+
+## 원격으로 플레이 (비공개 Artifact)
+
+claude.ai에 로그인한 기기라면 어디서나: https://claude.ai/artifact/W55D1vCf7oaSyVpUn5TPwj (소유자만 열 수 있는 비공개 페이지)
+
+다시 올리기: `python tools/build_artifact.py`로 `artifact/` 폴더를 만든 뒤 같은 Artifact로 다시 게시. 진행 상태는 기기마다 그 브라우저에만 남습니다.
 
 ## 플레이 방법
 

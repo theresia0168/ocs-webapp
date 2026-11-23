@@ -96,7 +96,8 @@ export class MapView {
   /** 마지막으로 그린 카운터의 클릭 영역 (지도 좌표, 위에 그린 것이 뒤쪽) */
   private hits: Array<{ id: string; hex: HexId; x: number; y: number; w: number; h: number }> = [];
   /** 카운터 이미지 경로 (예: 'assets/counters/sicily2/') */
-  counterBase = '';
+  /** 카운터 그림 이름 → 주소 (main에서 설정) */
+  counterUrl: (name: string) => string = (n) => n;
   private imgCache = new Map<string, HTMLImageElement | null>();
   onHexClick: (id: HexId, m: ClickMods) => void = () => {};
   onCounterClick: (unitId: string, m: ClickMods) => void = () => {};
@@ -288,12 +289,12 @@ export class MapView {
 
   /** 카운터 이미지 (불러오는 중이면 null, 다 불러오면 다시 그림) */
   counterImage(name: string | null | undefined): HTMLImageElement | null {
-    if (!name || !this.counterBase) return null;
+    if (!name) return null;
     if (this.imgCache.has(name)) return this.imgCache.get(name) ?? null;
     this.imgCache.set(name, null);
     const im = new Image();
     im.onload = () => { this.imgCache.set(name, im); this.scheduleDraw(); };
-    im.src = this.counterBase + name;
+    im.src = this.counterUrl(name);
     return null;
   }
 

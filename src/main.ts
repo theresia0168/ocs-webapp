@@ -32,7 +32,10 @@ import type { CounterFile } from './scenarios/counters';
 
 const DATA = 'data/sicily2/';
 const COUNTERS = 'assets/counters/sicily2/';
-const thumb = (name: string | null | undefined, cls = 'thumb') => (name ? `<img class="${cls}" src="${COUNTERS}${esc(name)}" alt="">` : '');
+/** 카운터 그림 묶음 (Artifact 배포판: 파일 수 한도 때문에 그림을 한 JSON에 data: URL로 묶음) */
+const counterBundle = new Map<string, string>();
+const counterUrl = (name: string) => counterBundle.get(name) ?? COUNTERS + name;
+const thumb = (name: string | null | undefined, cls = 'thumb') => (name ? `<img class="${cls}" src="${esc(counterUrl(name))}" alt="">` : '');
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const SIDE_KO = { allied: '연합', axis: '추축' } as const;
@@ -216,7 +219,9 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
       render(); return;
     }
     if (combatUnitsAt(game, hex, otherSide(units[0]!.side)).length && hexDistance(units[0]!.hex!, hex) === 1) {
-      if (confirm(`${hex}에 오버런 (3 MP, 8.0)?`)) { tryDo(() => Actions.overrun(ctx, game, [...sel], hex)); selHex = hex; render(); return; }
+      const ids = [...sel];
+      void askYes(`${hex}에 오버런할까요?`, '오버런은 3 MP를 씁니다 (8.0)', '오버런').then((ok) => { if (ok) { tryDo(() => Actions.overrun(ctx, game, ids, hex)); selHex = hex; render(); } });
+      return;
     }
     if (m.right) { flash('선택한 유닛이 갈 수 없는 헥스'); return; }
   }
@@ -607,9 +612,9 @@ function renderUnits(): void {
   const pickedU = selUnits(), pickedA = [...selAir].map((id) => game.aircraft.find((a) => a.id === id)!).filter(Boolean);
   const pickedS = [...selShip].map((id) => game.ships.find((x) => x.id === id)!).filter(Boolean);
   const strip = [
-    ...ground.map((u) => `<img src="${COUNTERS}${esc(faceImage(u) ?? '')}" class="${sel.has(u.id) ? 'sel' : ''}" data-pick="u:${u.id}" title="${esc(u.name)}">`),
-    ...ships.map((x) => `<img src="${COUNTERS}${esc(x.images?.[x.damaged ? 1 : 0] ?? '')}" class="${selShip.has(x.id) ? 'sel' : ''}" data-pick="s:${x.id}" title="${esc(x.name)}">`),
-    ...air.map((a) => `<img src="${COUNTERS}${esc(a.images?.[a.stepsLost ? 1 : 0] ?? '')}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`),
+    ...ground.map((u) => `<img src="${esc(counterUrl(faceImage(u) ?? ''))}" class="${sel.has(u.id) ? 'sel' : ''}" data-pick="u:${u.id}" title="${esc(u.name)}">`),
+    ...ships.map((x) => `<img src="${esc(counterUrl(x.images?.[x.damaged ? 1 : 0] ?? ''))}" class="${selShip.has(x.id) ? 'sel' : ''}" data-pick="s:${x.id}" title="${esc(x.name)}">`),
+    ...air.map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`),
   ];
   const cards: string[] = [];
   const MAX = 3;
@@ -807,14 +812,46 @@ function render(): void {
 
 // ---------------- 버튼 처리 ----------------
 
-function askInt(msg: string, def = 1): number | null {
-  const v = prompt(msg, String(def));
+/** 페이지 안 대화 상자 (브라우저 prompt·confirm 대신 — Artifact 화면에서는 그 창이 뜨지 않음) */
+function dialog(o: { title: string; text?: string; input?: number; choices?: Array<[string, string]>; ok?: string }): Promise<string | null> {
+  return new Promise((done) => {
+    const el = $('dialog');
+    const choices = o.choices ?? [];
+    el.innerHTML = `<div class="dbox" role="dialog" aria-modal="true"><div class="dt">${esc(o.title)}</div>${o.text ? `<div class="dx">${esc(o.text)}</div>` : ''}`
+      + (o.input !== undefined ? `<input id="dlgInput" type="number" min="0" step="1" value="${o.input}">` : '')
+      + `<div class="btns dfoot"><button data-dlg="__cancel">취소 (Esc)</button>${choices.map(([l, v], i) => `<button class="${i === 0 ? 'primary' : ''}" data-dlg="${esc(v)}">${esc(l)}</button>`).join('')}`
+      + (choices.length ? '' : `<button class="primary" data-dlg="__ok">${esc(o.ok ?? '확인')} (Enter)</button>`) + '</div></div>';
+    el.hidden = false;
+    const inp = el.querySelector<HTMLInputElement>('#dlgInput');
+    (inp ?? el.querySelector<HTMLButtonElement>('button.primary'))?.focus();
+    inp?.select();
+    const finish = (v: string | null) => { el.hidden = true; el.innerHTML = ''; window.removeEventListener('keydown', key, true); done(v); };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null); }
+      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); finish(inp ? inp.value : choices[0]?.[1] ?? '__ok'); }
+    };
+    window.addEventListener('keydown', key, true);
+    el.onclick = (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-dlg]');
+      if (!b) return;
+      const v = b.dataset.dlg!;
+      finish(v === '__cancel' ? null : v === '__ok' ? (inp ? inp.value : '__ok') : v);
+    };
+  });
+}
+
+async function askInt(msg: string, def = 1): Promise<number | null> {
+  const v = await dialog({ title: msg, input: def });
   if (v === null) return null;
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
 }
 
-function onAct(a: string): void {
+async function askYes(title: string, text?: string, ok = '예'): Promise<boolean> {
+  return (await dialog({ title, text, ok })) !== null;
+}
+
+async function onAct(a: string): Promise<void> {
   const [k, x, y, z] = a.split(':');
   const side = acting() as Side;
   switch (k) {
@@ -842,11 +879,11 @@ function onAct(a: string): void {
       if (!selHex) { flash('목표 헥스를 먼저 선택'); return; }
       const type = x as MissionType;
       const o: Parameters<typeof Actions.mission>[2] = { type, aircraftIds: [...selAir], target: selHex };
-      if (type === 'facility') o.facility = confirm('항구를 목표로? (취소 = 항공 기지)') ? 'port' : 'airbase';
+      if (type === 'facility') { const f = await dialog({ title: '시설 포격/폭격 목표', choices: [['항구', 'port'], ['항공 기지', 'airbase']] }); if (!f) return; o.facility = f as 'port' | 'airbase'; }
       if (type === 'antiship') { const t = game.ships.find((s2) => s2.hex === selHex && s2.side !== side && !s2.dead); if (!t) { flash('목표 함선 없음'); return; } o.shipId = t.id; }
       if (type === 'transport' || type === 'drop') {
         const base = game.aircraft.find((p) => p.id === [...selAir][0])?.base;
-        const t = askInt('수송할 보급 토큰 수 (유닛은 체크된 지상 유닛)', 0); if (t === null) return;
+        const t = await askInt('수송할 보급 토큰 수 (유닛은 체크된 지상 유닛)', 0); if (t === null) return;
         o.cargoTokens = t; o.cargoUnitIds = selUnits().filter((u) => u.hex === base || (base && u.hex === ctx.rules.airBaseBox?.[base])).map((u) => u.id);
       }
       if (tryDo(() => Actions.mission(ctx, game, o))) selAir.clear();
@@ -883,7 +920,7 @@ function onAct(a: string): void {
       const ids = selUnits().filter((u) => u.hex?.startsWith('box:') && u.side === side2);
       const from = ids[0]?.hex ?? selBox;
       if (!from) { flash('박스를 먼저 고르세요'); return; }
-      const t = askInt(`${placeName(from)}에서 같이 보낼 보급 토큰 수 (1 SP = 4T, 박스 보급은 무제한)`, ids.length ? 0 : 4); if (t === null) return;
+      const t = await askInt(`${placeName(from)}에서 같이 보낼 보급 토큰 수 (1 SP = 4T, 박스 보급은 무제한)`, ids.length ? 0 : 4); if (t === null) return;
       const ports = [...map.hexes.keys()].filter((h) => map.hex(h)!.features.port && game.ports[h]?.owner === side2 && (!ctx.rules.portUsable || ctx.rules.portUsable(h, side2)));
       if (!ports.length) { flash('쓸 수 있는 아군 항구가 없음 (1.2c)'); return; }
       startPick(`도착 항구 (1.2c 사용 가능 아군 항구)`, ports, (h) => { if (tryDo(() => Actions.sea(ctx, game, ids.map((u) => u.id), t, from, h))) { sel.clear(); selBox = null; selHex = h; } });
@@ -893,8 +930,7 @@ function onAct(a: string): void {
       const side2 = acting()!;
       const us = selUnits().filter((u) => u.side === side2);
       const boxes = Object.entries(BOX_OWNER).filter(([p, sd]) => sd === side2 && p.startsWith('box:')).map(([p]) => p);
-      const ch = prompt(`보낼 박스 번호: ${boxes.map((b, i) => `${i + 1}=${b.slice(4)}`).join(', ')}`, '1'); if (ch === null) return;
-      const box = boxes[Number(ch) - 1]; if (!box) { flash('번호가 맞지 않음'); return; }
+      const box = await dialog({ title: '보낼 오프맵 박스', choices: boxes.map((b) => [placeName(b), b] as [string, string]) }); if (!box) return;
       tryDo(() => Actions.sea(ctx, game, us.map((u) => u.id), 0, us[0]!.hex!, box)); sel.clear(); render(); break;
     }
     case 'expand': { const h = a.slice(7); view.state.expandedHex = view.state.expandedHex === h ? null : h; render(); break; }
@@ -904,13 +940,13 @@ function onAct(a: string): void {
     case 'breakout': tryDo(() => Actions.breakout(ctx, game, x!)); break;
     case 'fuelhq': tryDo(() => Actions.fuelHq(ctx, game, x!)); break;
     case 'fuelform': tryDo(() => Actions.fuelFormation(ctx, game, a.slice(9))); break;
-    case 'load': { const t = askInt('실을 토큰 수 (1 SP = 4T)', 4); if (t !== null) tryDo(() => Actions.loadTruck(game, x!, t)); break; }
-    case 'unload': { const t = askInt('내릴 토큰 수', 4); if (t !== null) tryDo(() => Actions.unloadTruck(ctx, game, x!, t)); break; }
+    case 'load': { const t = await askInt('실을 토큰 수 (1 SP = 4T)', 4); if (t !== null) tryDo(() => Actions.loadTruck(game, x!, t)); break; }
+    case 'unload': { const t = await askInt('내릴 토큰 수', 4); if (t !== null) tryDo(() => Actions.unloadTruck(ctx, game, x!, t)); break; }
     case 'extender': tryDo(() => Actions.makeExtender(ctx, game, x!)); break;
     case 'collapse': tryDo(() => Actions.collapseExtender(game, x!)); break;
     case 'rail': case 'sea': {
       const u = U(x!); const ids = selUnits().filter((v) => v.hex === u.hex).map((v) => v.id);
-      const t = askInt('같이 보낼 보급 토큰 수', 0); if (t === null) return;
+      const t = await askInt('같이 보낼 보급 토큰 수', 0); if (t === null) return;
       const cands = k === 'rail'
         ? [...map.hexes.keys()].filter((h) => map.hex(h)!.neighbors.some((n) => map.side(h, n)?.railroad) && (map.hex(h)!.features.settlement || map.hex(h)!.features.port))
         : [...map.hexes.keys()].filter((h) => map.hex(h)!.features.port && game.ports[h]?.owner === u.side);
@@ -918,8 +954,8 @@ function onAct(a: string): void {
       break;
     }
     case 'breakdown': tryDo(() => Actions.breakdown(game, x!)); break;
-    case 'kill': if (confirm('이 유닛을 제거할까요?')) tryDo(() => eliminateUnit(game, x!)); break;
-    case 'lcload': { const t = askInt('같이 실을 보급 토큰', 0); if (t === null) return; tryDo(() => Actions.loadLC(ctx, game, [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
+    case 'kill': if (await askYes('이 유닛을 제거할까요?', '스택 초과(4.8a)를 풀 때 씁니다', '제거')) tryDo(() => eliminateUnit(game, x!)); break;
+    case 'lcload': { const t = await askInt('같이 실을 보급 토큰', 0); if (t === null) return; tryDo(() => Actions.loadLC(ctx, game, [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
     case 'land': if (selHex) tryDo(() => Actions.land(ctx, game, [...selShip][0]!, selHex!)); break;
     case 'build': {
       if (!selHex) return;
@@ -943,7 +979,11 @@ async function main(): Promise<void> {
   ctx = makeCtx(map, SICILY2_RULES);
   const img = await loadImage(map.meta.image.path);
   view = new MapView($('map') as HTMLCanvasElement, map, img);
-  view.counterBase = COUNTERS;
+  try {
+    const r = await fetch(COUNTERS + 'bundle.json');
+    if (r.ok) for (const [k, v] of Object.entries((await r.json()) as Record<string, string>)) counterBundle.set(k, v);
+  } catch { /* 개발 서버: 그림 파일을 하나씩 */ }
+  view.counterUrl = counterUrl;
   view.onHexClick = onHexClick;
   view.onCounterClick = onCounterClick;
   view.onStackDblClick = onStackDblClick;
@@ -1014,8 +1054,8 @@ async function main(): Promise<void> {
   try { saved = localStorage.getItem('ocs.scenario') ?? saved; } catch { /* 저장소 없음 */ }
   if (![...selEl.options].some((o) => o.value === saved)) saved = selEl.options[0]?.value ?? 'demo';
   selEl.value = saved;
-  selEl.onchange = () => { if (history.length && !confirm('지금 게임을 버리고 새 시나리오를 시작할까요?')) { selEl.value = game.scenarioId; return; } void startScenario(selEl.value); };
-  ($('optionals') as HTMLInputElement).onchange = () => { if (!history.length || confirm('선택 규칙을 바꿔 다시 시작할까요?')) void startScenario(selEl.value); };
+  selEl.onchange = async () => { const v = selEl.value; if (history.length && !(await askYes('새 시나리오를 시작할까요?', '지금 게임은 사라집니다', '새로 시작'))) { selEl.value = game.scenarioId; return; } void startScenario(v); };
+  ($('optionals') as HTMLInputElement).onchange = async () => { if (!history.length || (await askYes('선택 규칙을 바꿔 다시 시작할까요?', '지금 게임은 사라집니다', '다시 시작'))) void startScenario(selEl.value); };
   if (saved === 'demo') game = beginGame(ctx, demoFromCounters(counters));
   else game = beginGame(ctx, buildScenario(await loadScenario(DATA, saved), counters, map, {}));
 
@@ -1030,7 +1070,7 @@ async function main(): Promise<void> {
     const nb = t.closest<HTMLElement>('[data-notice]');
     if (nb) { dismissNotice(nb.dataset.notice as 'one' | 'next' | 'skip' | 'all'); return; }
     const act = t.closest<HTMLElement>('[data-act]');
-    if (act) { closeMenu(); onAct(act.dataset.act!); return; }
+    if (act) { closeMenu(); void onAct(act.dataset.act!); return; }
     const pk = t.closest<HTMLElement>('[data-pick]');
     if (pk) {
       const [kind, id] = [pk.dataset.pick!.slice(0, 1), pk.dataset.pick!.slice(2)];

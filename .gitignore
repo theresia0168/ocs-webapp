@@ -26,3 +26,7 @@ desktop.ini
 # 공개로 바꾸기 전에 assets/private/로 옮기고 git 기록에서도 지울 것.
 *.pdf
 assets/private/
+
+# Artifact 배포 폴더 (MMP 저작물 포함, 빌드 산출물)
+artifact/
+artifact-files.json
