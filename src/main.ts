@@ -942,7 +942,7 @@ function hexInfo(hex: HexId): string {
   const hog = hedgehogAt(game, hex); if (hog) rows.push(`<div class="facil"><img src="${esc(counterUrl(`Hedgehog_${Math.min(4, Math.max(1, hog.level))}.png`))}" alt=""><div><b>진지</b> ${SIDE_KO[hog.side]} · 레벨 ${hog.level} ${ruleTip(['16.0'])}<div class="muted">방어 DRM −${hog.level} · 기습 −1 · 중대전차 ${ruleTip(['16.0d', '16.0e'])}</div></div></div>`);
   const vsd = viewerSide();
   const dumps = game.dumps.filter((d) => dumpHex(game, d) === hex && d.tokens > 0 && !(vsd && d.side !== vsd && (d.onUnitId || unitsAt(hex).some((u) => u.side === d.side))));
-  for (const d of dumps) rows.push(`<div>보급 ${SIDE_KO[d.side]} ${fmtTokens(d.tokens)}${d.onUnitId ? ` (적재: ${esc(game.units.find((u) => u.id === d.onUnitId)?.name ?? d.onUnitId)})` : ''}</div>`);
+  for (const d of dumps) rows.push(vsd && d.side !== vsd ? `<div>보급 ${SIDE_KO[d.side]} 저장소 있음 — 양은 비공개 ${ruleTip(['4.9a'])}</div>` : `<div>보급 ${SIDE_KO[d.side]} ${fmtTokens(d.tokens)}${d.onUnitId ? ` (적재: ${esc(game.units.find((u) => u.id === d.onUnitId)?.name ?? d.onUnitId)})` : ''}</div>`);
   if (game.control[hex]) rows.push(`<div class="muted">철도 통제: ${SIDE_KO[game.control[hex]!]}</div>`);
   const sides: string[] = [];
   for (const n of h.neighbors) {
@@ -962,11 +962,12 @@ function unitCard(u: Unit): string {
   const cm = canMove(game, u);
   const st = step();
   const mine = u.side === acting();
+  const fogU = !!viewerSide() && u.side !== viewerSide(); // 4.9a: 적의 스텝 손실·내부 비축은 모른다
   const out = [
     `<label class="uhead"><input type="checkbox" data-sel="${u.id}" ${sel.has(u.id) ? 'checked' : ''}>${thumb(faceImage(u))} <span class="uname ${u.side}">${esc(u.name)}</span>${u.hex?.startsWith('box:') ? ` <span class="muted">${esc(u.hex.slice(4))}</span>` : ''}</label>`,
-    `<div>${SIDE_KO[u.side]} · ${u.kind === 'hq' ? '사령부' : u.kind === 'artillery' ? '포병' : u.kind === 'transport' ? '수송 유닛' : u.kind === 'extender' ? '확장기지' : CLASS_KO[u.combatClass]}${u.formation ? ' · ' + esc(u.formation) : ''} · 부대 등급 ${u.ar} · RE ${u.re}${u.steps > 1 ? ` · 스텝 ${stepsLeft(u)}/${u.steps}` : ''}</div>`,
+    `<div>${SIDE_KO[u.side]} · ${u.kind === 'hq' ? '사령부' : u.kind === 'artillery' ? '포병' : u.kind === 'transport' ? '수송 유닛' : u.kind === 'extender' ? '확장기지' : CLASS_KO[u.combatClass]}${u.formation ? ' · ' + esc(u.formation) : ''} · 부대 등급 ${u.ar} · RE ${u.re}${u.steps > 1 ? (fogU ? ` · ${u.steps}스텝 유닛` : ` · 스텝 ${stepsLeft(u)}/${u.steps}`) : ''}</div>`,
     `<div><b>${!u.faces.combat ? '단면' : u.orientation === 'combat' ? '전투 모드면' : '이동 모드면'}</b>: 전투력 ${f.attackCapable ? f.strength : `(${f.strength})`}, 이동력 ${f.ma} ${MOB_KO[f.mobility] ?? f.mobility}${f.barrage ? `, 포격력 ${f.barrage} 사거리 ${u.range}` : ''}${f.throwRange ? `, 보급 범위 ${f.throwRange}` : ''}</div>`,
-    `<div>${MODE_KO[modeName(u)] ?? modeName(u)}${u.outOfSupply ? ' · 보급 부족' : ''}${u.coastal ? (u.loyalty ? ' · 충성도 통과' : ' · 충성도 미검사 (2.6b)') : ''}${u.internal !== 'ok' ? ` · ${INTERNAL_KO[u.internal]}` : ''}${u.fuel !== 'none' || u.hqFuelMarker ? ' · 연료' : ''}${mc ? ` · 이번 페이즈 이동력 ${+ma.toFixed(2)}, 사용 ${+u.mpSpent.toFixed(2)}` : ''}</div>`,
+    `<div>${MODE_KO[modeName(u)] ?? modeName(u)}${u.outOfSupply ? ' · 보급 부족' : ''}${u.coastal && !fogU ? (u.loyalty ? ' · 충성도 통과' : ' · 충성도 미검사 (2.6b)') : ''}${u.internal !== 'ok' && !fogU ? ` · ${INTERNAL_KO[u.internal]}` : ''}${(u.fuel !== 'none' || u.hqFuelMarker) && !fogU ? ' · 연료' : ''}${fogU ? ` · <span class="muted">스텝·비축은 비공개 ${ruleTip(['4.9a'])}</span>` : ''}${mc ? ` · 이번 페이즈 이동력 ${+ma.toFixed(2)}, 사용 ${+u.mpSpent.toFixed(2)}` : ''}</div>`,
   ];
   if (mc && !cm.ok && mine) out.push(`<div class="muted">${esc(cm.reason ?? '')}</div>`);
   return out.join('');
@@ -1010,10 +1011,15 @@ function renderPlace(): void {
     const units = game.units.filter((u) => u.hex === selBox && !u.dead && u.arrivesTurn === undefined);
     const ships = game.ships.filter((x) => x.hex === selBox && !x.dead);
     const air = game.aircraft.filter((a) => (a.base === selBox || (selBox!.startsWith('setup:') && a.setup === selBox!.slice(6))) && !a.dead && a.arrivesTurn === undefined);
-    const sp = game.dumps.filter((d) => d.hex === selBox && !d.onUnitId);
+    const sp0 = game.dumps.filter((d) => d.hex === selBox && !d.onUnitId);
+    // 4.9a: 안개를 켜면 박스 속 적은 있다는 것만
+    const bvs = viewerSide(), mineOnly = <T extends { side: Side }>(l: T[]) => (bvs ? l.filter((x) => x.side === bvs) : l);
+    const enemyThere = !!bvs && [...units, ...ships, ...air, ...sp0.filter((d) => !d.unlimited)].some((x) => x.side !== bvs);
+    const sp = sp0.filter((d) => d.unlimited || !bvs || d.side === bvs);
     el.innerHTML = `<div class="hid">${esc(placeName(selBox))}</div>`
       + `<div class="muted">${esc(BOX_RULE[selBox] ?? (selBox.startsWith('off:') ? '오프맵 항공 기지: 쌓기·활성 한도 없음, 정비 한도는 지도 표시 (1.4b). 보급 무제한 (1.4)' : ''))}</div>`
-      + `<div>유닛 ${units.length} · 함선 ${ships.length} · 항공기 ${air.length}${sp.length ? ` · 보급 ${sp.some((d) => d.unlimited) ? '무제한' : fmtTokens(sp.reduce((a, d) => a + d.tokens, 0))}` : ''}</div>`;
+      + `<div>${bvs ? `${SIDE_KO[bvs]} ` : ''}유닛 ${mineOnly(units).length} · 함선 ${mineOnly(ships).length} · 항공기 ${mineOnly(air).length}${sp.length ? ` · 보급 ${sp.some((d) => d.unlimited) ? '무제한' : fmtTokens(sp.reduce((a, d) => a + d.tokens, 0))}` : ''}</div>`
+      + (enemyThere ? `<div class="muted">적 유닛·보급 있음 — 내용은 비공개 ${ruleTip(['4.9a'])}</div>` : '');
     return;
   }
   $('hexTitle').textContent = '헥스';
@@ -1157,7 +1163,7 @@ function coverage(side: Side): SupplyCoverage {
 
 /** 오른쪽 아래: 보급 요약 (12.x, Sicily II 2.1a·3.1a·1.4) */
 function renderSupply(): void {
-  const side: Side = acting() ?? phasingSide(game.pos) ?? 'allied';
+  const side: Side = viewerSide() ?? acting() ?? phasingSide(game.pos) ?? 'allied';
   const cov = coverage(side);
   const src = [...cov.sources];
   const mapT = game.dumps.filter((d) => d.side === side && !d.unlimited && dumpHex(game, d) && !dumpHex(game, d)!.startsWith('box:') && !dumpHex(game, d)!.startsWith('off:')).reduce((a, d) => a + d.tokens, 0);
@@ -1287,7 +1293,8 @@ function computeRange(): { kind: 'hq' | 'dump'; cells: Set<HexId>; origin: HexId
     if (sd) {
       const cells = dumpDrawArea(game, ctx, sd, selHex);
       const t = game.dumps.filter((d) => d.side === sd && !d.onUnitId && dumpHex(game, d) === selHex).reduce((a, d) => a + d.tokens, 0);
-      return { kind: 'dump', cells, origin: selHex, text: `${selHex} 저장소(${SIDE_KO[sd]} ${fmtTokens(t)})의 직접 보급 범위 ${cells.size}헥스 (초록) — 이 안의 유닛·사령부가 여기서 SP를 씀 (5 MP 차량 + 인접, 12.3)` };
+      const tv = viewerSide() && viewerSide() !== sd ? '양 비공개' : fmtTokens(t);
+      return { kind: 'dump', cells, origin: selHex, text: `${selHex} 저장소(${SIDE_KO[sd]} ${tv})의 직접 보급 범위 ${cells.size}헥스 (초록) — 이 안의 유닛·사령부가 여기서 SP를 씀 (5 MP 차량 + 인접, 12.3)` };
     }
   }
   return null;

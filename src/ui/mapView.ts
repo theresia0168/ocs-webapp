@@ -664,6 +664,8 @@ export class MapView {
     }
     for (const [k, t] of dumps) {
       const [hx, side] = k.split('|'); const h = this.map.hex(hx!); if (!h) continue;
+      // 4.9a: 적 저장소는 있다는 것만 보이고 양은 모른다
+      if (this.hidden(side as 'allied' | 'axis')) { this.drawHiddenSp(h.px.x - 74, h.px.y - 66, 40, side as 'allied' | 'axis'); continue; }
       this.drawSpStack(h.px.x - 74, h.px.y - 66, t, side as 'allied' | 'axis', 40);
       this.hits.push({ id: `spd:${hx}|${side}`, hex: hx!, x: h.px.x - 76, y: h.px.y - 86, w: 64, h: 66 });
     }
@@ -710,7 +712,7 @@ export class MapView {
         else this.badge(h.px.x, h.px.y + 10, sh.kind === 'landingCraft' ? 'LC' : '⚓', '#16324a', '#fff', 18);
         if (this.state.selectedShips?.has(sh.id)) { this.ctx.strokeStyle = '#ffde3b'; this.ctx.lineWidth = 4; this.ctx.strokeRect(x, y, 56, 56); }
         const onShip = g.dumps.filter((d) => d.onUnitId === sh.id).reduce((a, d) => a + d.tokens, 0) + (sh.cargoTokens ?? 0);
-        if (onShip > 0) this.drawCarried(x, y + 56, onShip, 56);
+        if (onShip > 0 && !this.hidden(sh.side)) this.drawCarried(x, y + 56, onShip, 56);
         if (sh.portDeployed) this.badge(x + 28, y + 64, 'LST 항구', '#1f4d7a', '#fff', 12);
         this.hits.push({ id: `ship:${sh.id}`, hex: hx, x, y, w: 56, h: 56 });
       });
@@ -840,6 +842,7 @@ export class MapView {
       const sp = g.dumps.filter((d) => d.hex === place && !d.onUnitId);
       if (this.state.targetBoxes?.has(place)) { c.strokeStyle = 'rgba(60,220,120,0.95)'; c.lineWidth = 8; c.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); }
       if (sp.some((d) => d.unlimited)) this.badge(r[2] - 110, r[1] + 22, '보급 무제한 (1.4)', '#2e5a2a', '#fff', 15);
+      else if (sp.length && this.hidden(sp[0]!.side)) this.drawHiddenSp(r[2] - 66, r[1] + 6, 44, sp[0]!.side);
       else if (sp.length) { const tot = sp.reduce((a, d) => a + d.tokens, 0); this.drawSpStack(r[2] - 66, r[1] + 6, tot, sp[0]!.side, 44, 8); }
       const n = units.length + ships.length;
       const S = n > 40 ? 44 : n > 24 ? 52 : 60;
@@ -893,6 +896,16 @@ export class MapView {
     });
     const n = shown.length;
     this.badge(x + S / 2 + (n - 1) * step / 2, y + S + 8 - (n - 1) * step, fmtTokens(tokens) + (pieces.length > 4 ? ` (${pieces.length}장)` : ''), SIDE_INK[side], '#fff', 12);
+  }
+
+  /** 양을 알 수 없는 적 보급 저장소 (4.9a) */
+  private drawHiddenSp(x: number, y: number, S: number, side: 'allied' | 'axis'): void {
+    const c = this.ctx;
+    c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(x + 2, y + 2, S, S);
+    c.fillStyle = SIDE_COLOR[side]; c.fillRect(x, y, S, S);
+    c.strokeStyle = SIDE_INK[side]; c.lineWidth = 2.5; c.strokeRect(x, y, S, S);
+    c.fillStyle = SIDE_INK[side]; c.font = `bold ${Math.round(S * 0.36)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('SP', x + S / 2, y + S * 0.4); c.font = `bold ${Math.round(S * 0.3)}px system-ui, sans-serif`; c.fillText('?', x + S / 2, y + S * 0.75);
   }
 
   /** 트럭·상륙정에 실은 SP: 카운터 아래 작은 SP 그림 + 양 */
