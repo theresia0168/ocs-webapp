@@ -191,6 +191,8 @@ export interface GameState {
   ferryUsed?: Record<number, number>;
   /** 3.3d 편제별로 강하(낙하산·글라이더)한 BG 수 */
   airborneDropped?: Record<string, number>;
+  /** Sicily II 3.3d: 7월 14일 끝에 튀니지에 남은 여분 BG — 죽은 BG와 1:1 교환 가능 (그 다음 턴 동안) */
+  airborneTrade?: { turn: number; extras: string[]; formations: string[] };
   /** 다음 증원 페이즈에 더해 줄 보충 (도착표 이벤트) */
   bonusRepls?: Partial<Record<Side, { pax: number; eq: number; air: number; choice: number }>>;
   /** 승리 판정 기록: 상황 점수(턴별), 시나리오 표시 */

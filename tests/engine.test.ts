@@ -486,6 +486,26 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     }
     expect(found).toBe(true);
   });
+  it('3.3d 공수 BG 교환: 튀니지의 여분 BG 하나로 죽은 BG를 항구에 재건', async () => {
+    const R = await import('../src/engine/reinforce');
+    const { islandArrivalPorts } = await import('../src/engine/setup');
+    const { enemyZoc } = await import('../src/engine/movement');
+    const { ctx, s } = await load('sicily2-5b');
+    const g = structuredClone(s);
+    g.airborneDropped = { '82.Abn': 5, '1.Abn': 6 };
+    const extra = g.units.find((u) => u.formation === '82.Abn' && u.para && u.kind === 'combat' && !u.dead && u.hex === 'box:Tunisia' && u.arrivesTurn === undefined)!;
+    const victim = g.units.find((u) => u.formation === '1.Abn' && u.para && u.kind === 'combat' && u.id !== extra.id && u.arrivesTurn === undefined)!;
+    victim.dead = true; victim.hex = null; victim.noRebuild = true; // 공수 BG는 평소 재건 불가여도 교환은 허용
+    g.pos = { ...g.pos, turn: 3 };
+    R.checkUseItOrLoseIt(g, ctx);
+    expect(g.airborneTrade?.extras).toContain(extra.id);
+    for (const h of Object.keys(g.ports)) g.ports[h]!.owner = 'allied';
+    const port = islandArrivalPorts(g, ctx, 'allied', enemyZoc(g, ctx.map, 'allied'))[0]!;
+    expect(() => R.tradeAirborne(g, ctx, extra.id, victim.id, '30.30')).toThrow(RuleError);
+    R.tradeAirborne(g, ctx, extra.id, victim.id, port);
+    expect(g.units.find((u) => u.id === victim.id)!.hex).toBe(port);
+    expect(g.units.find((u) => u.id === extra.id)!.dead).toBe(true);
+  });
   it('시나리오 5 예약 공수: 적 전투기가 있으면 요격·대공을 거친다 (14.4, 14.5)', async () => {
     const { ctx, s } = await load('sicily2-5b');
     const g = structuredClone(s);

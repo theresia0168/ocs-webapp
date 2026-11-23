@@ -22,6 +22,7 @@ import { loadCounters } from './scenarios/counters';
 import { SICILY2_RULES } from './rules/sicily2';
 import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView';
 import { buildScenario, loadScenario, loadScenarioIndex, type ScenarioIndexEntry } from './scenarios/vassal';
+import { tradeableDead } from './engine/reinforce';
 import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, resolvePendingLanding, resolvePendingDrop, toggleSupplyPrefer, toggleSupplySkip } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
@@ -612,6 +613,14 @@ function renderActions(): void {
     parts.push(`<div class="pick">▶ 활성 추축 항공 유닛 고르기 (시나리오 특별 규칙): 지도·오프맵 기지에서 추축 항공기를 고른 뒤 버튼. 흐린 카운터 = 비활성</div>`
       + Object.entries(left).map(([n, v]) => `<div>· ${natKo(n)}: 굴림 ${game.airActivation!.rolls[n]} → 활성 <b class="${v.active === v.allowed ? 'ok' : 'bad'}">${v.active} / ${v.allowed}</b></div>`).join('')
       + `<div class="btns">${btn('선택한 항공기 활성으로', 'act:on')}${btn('비활성으로', 'act:off')}${btn('자동 선택', 'act:auto')}${btn('확정', 'act:ok')}</div>`);
+  }
+  // Sicily II 3.3d: 튀니지에 남은 여분 공수 BG ↔ 죽은 BG 1:1 교환
+  if (game.airborneTrade && game.airborneTrade.turn === game.pos.turn) {
+    const forms = game.airborneTrade?.formations ?? [];
+    const dead = tradeableDead(game, forms);
+    const ex = game.airborneTrade.extras.map(U).filter((u) => u && !u.dead && u.hex === 'box:Tunisia');
+    if (ex.length && dead.length) parts.push(`<div class="pick">▶ 공수 BG 교환 (3.3d): 튀니지의 여분 BG 하나를 없애고, 죽은 BG 하나를 적 ZOC 밖 사용 가능 항구에 재건합니다 (부대 등급·전투력·진영은 달라도 됨). 이번 턴 동안 가능</div>`
+      + `<div class="btns">${ex.map((u) => btn(`${u.name} → 교환`, `abtrade:${u.id}`)).join('')}${btn('교환 안 함', 'abskip')}</div><div class="muted">재건 가능: ${dead.map((u) => esc(u.name)).join(', ')}</div>`);
   }
   if ((game.pendingLandings?.length || game.pendingDrops?.length) && st.id === 'mv.move') {
     parts.push(`<div class="pick">▶ 시나리오 5: 상륙정은 이미 도착했습니다. 전투기 초계·함선 이동을 먼저 하고, 아래에서 상륙(ALT)과 공수 강하를 판정하세요 (규칙서 6.0)</div>`
@@ -1447,6 +1456,17 @@ async function onAct(a: string): Promise<void> {
       if (tryDo(() => Actions.beach(ctx, game, x!, hex, { defenderAlt: v === 'alt', askDefender: true }))) { selShip.clear(); selHex = hex; }
       render(); break;
     }
+    case 'abtrade': {
+      const forms = game.airborneTrade?.formations ?? [];
+      const dead = tradeableDead(game, forms);
+      const pickDead = dead.length === 1 ? dead[0]!.id : await dialog({ title: `${U(x!).name}와 바꿔 재건할 BG`, choices: dead.map((u): [string, string] => [u.name, u.id]) });
+      if (!pickDead) return;
+      const ports = islandArrivalPorts(game, ctx, 'allied', enemyZoc(game, map, 'allied'));
+      if (!ports.length) { flash('적 ZOC 밖의 사용 가능한 연합 항구가 없음 (1.2c)'); return; }
+      startPick(`${U(pickDead).name} 재건 항구 (1.2c, 적 ZOC 밖)`, ports, (h) => tryDo(() => Actions.tradeAirborne(ctx, game, x!, pickDead, h)));
+      break;
+    }
+    case 'abskip': tryDo(() => Actions.skipAirborneTrade(game)); break;
     case 'dsup': tryDo(() => Actions.defSupply(ctx, game, x === 'pay', defAr ?? undefined)); defAr = null; break;
     case 'skip': tryDo(() => toggleSupplySkip(game, x!)); break;
     case 'lstport': tryDo(() => Actions.lstPort(ctx, game, x!)); break;

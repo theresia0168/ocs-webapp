@@ -558,6 +558,8 @@ export const Actions = {
   // 전투
   attack: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, o: Parameters<typeof C.declareAttack>[4] = {}) => act(p, (s) => { finishActive(s); C.declareAttack(s, ctx, ids, hex, o); }),
   beach: (ctx: Ctx, p: GameState, lcId: string, hex: HexId, o: Parameters<typeof C.beachAssault>[4] = {}) => act(p, (s) => { finishActive(s); C.beachAssault(s, ctx, lcId, hex, o); }),
+  skipAirborneTrade: (p: GameState) => act(p, (s) => { s.airborneTrade = undefined; logp(s, '공수 BG 교환 안 함 (3.3d)'); }),
+  tradeAirborne: (ctx: Ctx, p: GameState, extraId: string, deadId: string, port: HexId) => act(p, (s) => R.tradeAirborne(s, ctx, extraId, deadId, port)),
   defSupply: (ctx: Ctx, p: GameState, pay: boolean, arDefender?: string) => act(p, (s) => C.defenderSupplyChoice(s, ctx, pay, arDefender)),
   overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false) => act(p, (s) => {
     const mc = moveContext(s); if (!mc) throw new RuleError('오버런은 이동 단계에만 (9.1a)');
