@@ -8,7 +8,8 @@
   :root { color-scheme:dark; --bg:#16181c; --panel:#202329; --line:#33373f; --ink:#e6e6e6; --muted:#8a8f98; --accent:#ffde3b; }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui, "Malgun Gothic", sans-serif; }
-  #app { display:grid; grid-template-rows:auto 1fr; grid-template-columns:290px 1fr 320px; height:100vh; overflow:hidden; }
+  #app { display:grid; grid-template-rows:auto 1fr auto; grid-template-columns:290px minmax(0,1fr) 320px; height:100vh; overflow:hidden; }
+  #left, #right { grid-row:2 / 4; } main { grid-row:2; grid-column:2; }
   header { grid-column:1/4; display:flex; gap:10px; align-items:center; padding:6px 12px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
   header h1 { font-size:15px; margin:0 8px 0 0; }
   #step { flex:1; min-width:200px; }
@@ -46,8 +47,20 @@
   .btns { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
   #actsec { flex:0 1 auto; min-height:90px; overflow-y:auto; }
   #scensec { flex:0 1 auto; min-height:0; max-height:30%; overflow-y:auto; }
-  #logbox { flex:1 1 160px; min-height:120px; display:flex; flex-direction:column; }
-  #log { flex:1 1 auto; min-height:0; overflow-y:auto; font-size:12px; color:#b9bec7; overscroll-behavior:contain; }
+  #logdock { grid-row:3; grid-column:2; min-width:0; display:flex; flex-direction:column; height:var(--logh, 190px); min-height:0; background:var(--panel); border-top:1px solid var(--line); }
+  #logdock.collapsed { height:auto; } #logdock.collapsed #log { display:none; }
+  #loghead { display:flex; align-items:center; gap:4px; padding:4px 8px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  #loghead h2 { font-size:12px; color:var(--muted); margin:0 6px 0 0; font-weight:600; }
+  #logtabs { display:flex; gap:3px; flex-wrap:wrap; flex:1; }
+  #logtabs button { padding:1px 8px; font-size:12px; border-radius:10px; }
+  #logtabs button.on { background:#2f5d8a; border-color:#5d9ad4; }
+  #logtabs button b { font-weight:400; color:var(--muted); margin-left:3px; font-size:11px; }
+  #logtabs button.on b { color:#cfe0f2; }
+  #logfold { padding:1px 8px; font-size:12px; }
+  #log { flex:1 1 auto; min-height:0; overflow-y:auto; font-size:12.5px; color:#b9bec7; overscroll-behavior:contain; padding:2px 10px 6px; }
+  #log .lline { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rtip { display:inline-block; width:14px; height:14px; line-height:14px; text-align:center; font-size:10px; border-radius:50%; background:#30353d; color:#9aa3ae; cursor:help; margin:0 2px; vertical-align:1px; font-style:normal; }
+  .rtip:hover, .rtip:focus { background:#3d74aa; color:#fff; outline:none; }
   #log .lstep { margin:8px 0 3px; padding:2px 8px; border-left:3px solid #5d7fa3; background:#262a31; color:#cfd8e3; font-weight:600; border-radius:0 4px 4px 0; }
   #log .lstep.allied { border-left-color:#c9b27a; } #log .lstep.axis { border-left-color:#8fa3b8; }
   #log .lline { padding:1px 0 1px 2px; line-height:1.5; }
@@ -94,6 +107,7 @@
   #tip { position:fixed; pointer-events:none; background:rgba(0,0,0,.8); color:#fff; padding:3px 7px; border-radius:4px; font-size:12px; display:none; z-index:10; }
   #flash { position:absolute; left:50%; bottom:16px; z-index:6; transform:translateX(-50%); background:#8a2433; color:#fff; padding:6px 12px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none; }
   #flash.show { opacity:1; }
+  #flash.info { background:#24364a; white-space:pre-line; }
   #notice { display:none; position:absolute; left:50%; top:10px; transform:translateX(-50%); z-index:5; width:min(520px, calc(100% - 24px)); max-height:calc(100% - 20px); overflow-y:auto; overscroll-behavior:contain;
     background:rgba(24,26,31,.97); border:1px solid #4a505b; border-top:4px solid #3d74aa; border-radius:8px; padding:10px 14px; box-shadow:0 8px 24px rgba(0,0,0,.55); font-size:13px; animation:noticeIn .18s ease-out; }
   #notice.roll { border-top-color:var(--accent); } #notice.warn { border-top-color:#d0503f; }
@@ -188,7 +202,7 @@
   #zoombar button.on { background:#2f5d8a; border-color:#5d9ad4; }
   #zoombar button { width:36px; height:36px; padding:0; font-size:18px; line-height:1; background:rgba(36,39,46,.92); }
   #mtabs { display:none; }
-  @media (max-width: 1100px) { #app { grid-template-columns:240px 1fr 260px; } }
+  @media (max-width: 1100px) { #app { grid-template-columns:240px minmax(0,1fr) 260px; } }
   /* 지도 폭이 너무 좁아지기 전에 휴대폰식 탭 화면으로 (예전 760px에서는 800px대 화면의 지도가 150px까지 줄었음) */
   @media (max-width: 900px) {
     #app { grid-template-columns:1fr; grid-template-rows:auto 1fr; height:calc(100% - 52px - env(safe-area-inset-bottom, 0px)); }
@@ -198,10 +212,14 @@
     header label { font-size:12px; }
     #fit { display:none; }
     aside { display:none; position:fixed; left:0; right:0; bottom:calc(52px + env(safe-area-inset-bottom, 0px)); max-height:58%; overflow:auto; z-index:8; border:none; border-top:2px solid var(--accent); box-shadow:0 -8px 24px rgba(0,0,0,.5); }
-    #app[data-tab="actions"] #left, #app[data-tab="log"] #left, #app[data-tab="place"] #right, #app[data-tab="supply"] #right { display:flex; }
+    #app[data-tab="actions"] #left, #app[data-tab="place"] #right, #app[data-tab="supply"] #right { display:flex; }
+    main { grid-column:1; }
+    #logdock { display:none; position:fixed; left:0; right:0; bottom:calc(52px + env(safe-area-inset-bottom, 0px)); height:58%; z-index:8; border-top:2px solid var(--accent); box-shadow:0 -8px 24px rgba(0,0,0,.5); }
+    #app[data-tab="log"] #logdock { display:flex; }
+    #logfold { display:none; } #log .lline { white-space:normal; }
     #app[data-tab="actions"] aside section:not([data-tab="actions"]), #app[data-tab="log"] aside section:not([data-tab="log"]),
     #app[data-tab="place"] aside section:not([data-tab="place"]), #app[data-tab="supply"] aside section:not([data-tab="supply"]) { display:none; }
-    #logbox { min-height:40vh; } #actsec, #scensec, #hexsec, #supsec { max-height:none; }
+    #actsec, #scensec, #hexsec, #supsec { max-height:none; }
     #mtabs { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:9; background:var(--panel); border-top:1px solid var(--line); padding:4px max(8px, env(safe-area-inset-left, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-right, 0px)); gap:4px; }
     #mtabs button { flex:1; height:44px; font-size:13px; position:relative; }
     #mtabs button.on { background:#2f5d8a; border-color:#3d74aa; }
@@ -230,9 +248,9 @@
   <aside id="left">
     <section id="actsec" data-tab="actions"><h2>지금 할 일</h2><div id="actions"></div><div id="tools"></div></section>
     <section id="scensec" data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
-    <section id="logbox" data-tab="log"><h2>기록</h2><div id="log"></div></section>
   </aside>
   <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="flash"></div><div id="pending"></div></main>
+  <section id="logdock" data-tab="log"><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div></section>
   <aside id="right">
     <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
     <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)</h2><div id="units"></div></section>

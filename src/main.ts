@@ -29,6 +29,7 @@ import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, set
 import type { Notice } from './engine/game';
 import { supplyCoverage, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
 import { BOX_OWNER } from './rules/sicily2';
+import { ruleTitle } from './ui/ruleTitles';
 import { visibleTop, visibleTopAir } from './engine/fog';
 import { ferryRoutesFor, ferryStatus } from './engine/logistics';
 import type { CounterFile } from './scenarios/counters';
@@ -221,6 +222,12 @@ function tryDo(f: () => GameState): boolean {
     if (e instanceof RuleError) { flash(e.message); render(); return false; }
     throw e;
   }
+}
+
+/** 안내용 짧은 표시 (규칙 툴팁을 휴대폰에서 누를 때) */
+function flashInfo(msg: string): void {
+  const el = $('flash'); el.textContent = msg; el.classList.add('show', 'info');
+  clearTimeout((flash as any).t); (flash as any).t = setTimeout(() => el.classList.remove('show', 'info'), 3500);
 }
 
 function flash(msg: string): void {
@@ -582,12 +589,12 @@ function renderTop(): void {
     const ph = game.setupPhase, sd = setupSide(game)!;
     const order = ph.order.map((x, i) => `<span class="ph ${i < ph.idx ? 'done' : i === ph.idx ? 'cur' : 'todo'}">${SIDE_KO[x]} 배치</span>`).join('<span class="phsep">›</span>')
       + (game.scenario?.axisAirActivation ? `<span class="phsep">›</span><span class="ph ${ph.idx >= ph.order.length ? 'cur' : 'todo'}">추축 활성 항공</span>` : '');
-    $('step').innerHTML = `게임 전 배치 · ${ph.idx < ph.order.length ? `${SIDE_KO[sd]} 차례` : '추축 활성 항공 유닛 고르기'} <span class="rule">[규칙서 6.0, 시나리오 배치 순서]</span> <span class="side ${sd}">행동: ${SIDE_KO[sd]}</span>`
+    $('step').innerHTML = `게임 전 배치 · ${ph.idx < ph.order.length ? `${SIDE_KO[sd]} 차례` : '추축 활성 항공 유닛 고르기'} ${ruleTip(['Sicily II 6.0'])} <span class="side ${sd}">행동: ${SIDE_KO[sd]}</span>`
       + `<div class="phasebar"><span class="phwho">배치 순서</span>${order}</div>`;
     ($('undo') as HTMLButtonElement).disabled = history.length === 0;
     return;
   }
-  $('step').innerHTML = `${esc(describeStep(game))} <span class="rule">[${st.rule}]</span>` +
+  $('step').innerHTML = `${esc(describeStep(game))} ${ruleTip(st.rule.split(/,\s*/))}` +
     (side ? ` <span class="side ${side}">행동: ${SIDE_KO[side]}</span>` : '') +
     ` <span class="rule">날씨 ${esc(game.weather)}</span>` +
     (st.implemented ? '' : ' <span class="todo">이 단계는 처리할 것이 없거나 아래 패널에서 진행</span>') +
@@ -622,10 +629,16 @@ function phaseBar(): string {
 function rich(text: string): string {
   // 엔진 기록 속 내부 이름 (box:Tunisia, off:Malta, setup:…) → 화면 이름
   let h = esc(text.replace(/\b(?:box|off|setup|pland|pdrop):[A-Za-z0-9][A-Za-z0-9 .:_-]*[A-Za-z0-9]/g, (m) => placeName(m).replace(/ \([^)]*\)$/, '')));
-  // 줄 머리 규칙 번호 ("5.1a 8월 31일 …")
-  h = h.replace(/^(\d{1,2}\.\d{1,2}[a-z]?)\s/, '<span class="rref">$1</span> ');
-  // 괄호 속 규칙 번호 ("(1.10a)", "(12.8b)", "(10.0e A)", "(Sicily II 1.8a)") — 소수점 아래 두 자리이고 글자가 없으면 헥스 번호 (5.15)
-  h = h.replace(/\(((?:Sicily II |OCS )?\d{1,2}\.(?:\d[a-z]?|\d{2}[a-z])(?:[ ,·][A-Z0-9가-힣.·, ]{0,12})?)\)/g, '<span class="rref">$1</span>');
+  // 규칙 번호는 본문에서 빼고 작은 ⓘ 툴팁으로 (마우스를 올리거나 누르면 '규칙 1.10a — 항구 피해')
+  // 규칙 번호 = 소수점 아래 한 자리, 또는 글자가 붙은 것. 소수점 아래 두 자리이고 글자가 없으면 헥스 번호 (5.15)
+  const RULE = /(?:(?:Sicily II|OCS|규칙서) )?\d{1,2}\.(?:\d[a-z]?|\d{2}[a-z])(?: [A-Ha-h](?![가-힣A-Za-z]))?(?![\d])/g;
+  h = h.replace(/^(\d{1,2}\.\d{1,2}[a-z]?)\s/, (_m, r: string) => `${ruleTip([r])} `);
+  h = h.replace(/\(([^()]{0,60})\)/g, (m, inner: string) => {
+    const refs = inner.match(RULE);
+    if (!refs) return m;
+    const rest = inner.replace(RULE, '').replace(/^[\s,·]+|[\s,·]+$/g, '').replace(/\s*[,·]\s*[,·]\s*/g, ', ');
+    return rest ? `(${rest}${ruleTip(refs)})` : ruleTip(refs);
+  });
   // 헥스 번호 (31.25, 9.13) — 규칙 번호(1.10a, 18.5)와 겹치지 않게: 소수점 뒤 두 자리, 뒤에 글자·숫자 없음
   h = h.replace(/(^|[\s(·,:→])(\d{1,2}\.\d{2})(?![\d.a-z])/g, '$1<a href="#" class="hexref" data-goto="$2">$2</a>');
   // 굴림 숫자
@@ -637,6 +650,56 @@ function rich(text: string): string {
   const k = h.lastIndexOf('→');
   if (k >= 0 && k < h.length - 1 && !h.slice(k).includes('<a') ) h = h.slice(0, k + 1) + ' <b class="rres">' + h.slice(k + 1).trim() + '</b>';
   return h;
+}
+
+// ---------------- 기록 (지도 아래 띠, 분류 탭) ----------------
+
+const LOG_CATS: Array<[string, string, RegExp | null]> = [
+  ['all', '전체', null],
+  ['combat', '전투', /공격|전투|오버런|기습|후퇴|전진|손실 L|옵션|해안 강습|방어측|공격측|항복|충성도/],
+  ['fire', '포격·항공·함선', /포격|폭격|항공|요격|공중전|대공|함포|함선|수송기|공수|활성|정비|LST|상륙정/],
+  ['move', '이동', /\(\d+헥스|이동|모드|상륙|ALT|페리|철도|돌파/],
+  ['supply', '보급', /보급|SP|연료|탄약|저장소|해상 수송|\dT\b|손실 판정/],
+  ['reinf', '증원·배치', /증원|재건|보충|도착|배치|교환|철수/],
+];
+let logTab = 'all';
+try { logTab = localStorage.getItem('ocs.logTab') ?? 'all'; } catch { /* 저장소 없음 */ }
+
+function renderLog(): void {
+  const logEl = $('log');
+  const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 30;
+  const lines = game.log.slice(-400);
+  // 분류별 개수 (단계 구분선 제외)
+  const counts: Record<string, number> = {};
+  for (const l of lines) if (!l.startsWith('→')) for (const [k, , re] of LOG_CATS) if (!re || re.test(l)) counts[k] = (counts[k] ?? 0) + 1;
+  $('logtabs').innerHTML = LOG_CATS.map(([k, label]) => `<button data-logtab="${k}" class="${logTab === k ? 'on' : ''}">${label}<b>${counts[k] ?? 0}</b></button>`).join('');
+  const re = LOG_CATS.find(([k]) => k === logTab)?.[2] ?? null;
+  // 분류 탭에서는 해당 줄이 있는 단계의 구분선만 남김
+  const out: string[] = [];
+  let pendingHead: string | null = null;
+  for (const l of lines) {
+    if (l.startsWith('→')) {
+      const sd = /연합 턴/.test(l) ? 'allied' : /추축 턴/.test(l) ? 'axis' : '';
+      const head = `<div class="lstep ${sd}">${esc(l.slice(1).trim())}</div>`;
+      pendingHead = head; // 내용이 있는 단계의 구분선만 (마지막 = 지금 단계는 아래에서 남김)
+      continue;
+    }
+    if (re && !re.test(l)) continue;
+    if (pendingHead) { out.push(pendingHead); pendingHead = null; }
+    const sub = /^\s/.test(l);
+    const cls = l.includes('✖') ? 'lkill' : /굴림|판정/.test(l) ? 'lroll' : '';
+    out.push(`<div class="lline ${cls} ${sub ? 'lsub' : ''}" title="${esc(l.trim())}">${rich(l.trim())}</div>`);
+  }
+  if (pendingHead && !re) out.push(pendingHead);
+  logEl.innerHTML = out.join('') || '<div class="muted">이 분류의 기록이 아직 없습니다</div>';
+  if (atBottom || !logEl.dataset.n) logEl.scrollTop = logEl.scrollHeight;
+  logEl.dataset.n = String(game.log.length);
+}
+
+/** 규칙 번호 툴팁 아이콘 */
+function ruleTip(refs: string[]): string {
+  const t = refs.map((r) => ruleTitle(r.replace(/^규칙서 /, ''))).join('\n');
+  return `<i class="rtip" tabindex="0" title="${esc(t)}" data-tip="${esc(t)}">i</i>`;
 }
 
 function btn(label: string, data: string, title = ''): string {
@@ -1107,19 +1170,7 @@ function renderSide(): void {
   renderUnits();
   renderSupply();
   $('scen').innerHTML = scenarioPanel();
-  const logEl = $('log');
-  const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 30;
-  logEl.innerHTML = game.log.slice(-300).map((l) => {
-    if (l.startsWith('→')) { // 단계 구분선: 'N턴 진영 턴 · 페이즈 / 단계'
-      const sd = /연합 턴/.test(l) ? 'allied' : /추축 턴/.test(l) ? 'axis' : '';
-      return `<div class="lstep ${sd}">${esc(l.slice(1).trim())}</div>`;
-    }
-    const sub = /^\s/.test(l);
-    const cls = l.includes('✖') ? 'lkill' : /굴림|판정/.test(l) ? 'lroll' : '';
-    return `<div class="lline ${cls} ${sub ? 'lsub' : ''}">${rich(l.trim())}</div>`;
-  }).join('');
-  if (atBottom || logEl.dataset.n !== String(game.log.length)) { if (atBottom || !logEl.dataset.n) logEl.scrollTop = logEl.scrollHeight; }
-  logEl.dataset.n = String(game.log.length);
+  renderLog();
 }
 
 function renderPending(): void {
@@ -1756,6 +1807,10 @@ async function main(): Promise<void> {
   $('undo').onclick = () => { const p = history.pop(); if (p) { game = p; pick = null; render(); } };
   $('fit').onclick = () => view.fit();
   $('zin').onclick = () => view.zoomCenter(1.4);
+  const dock = $('logdock'), fold = $('logfold');
+  const setFold = (c: boolean) => { dock.classList.toggle('collapsed', c); fold.textContent = c ? '▴ 펴기' : '▾ 접기'; try { localStorage.setItem('ocs.logFold', c ? '1' : ''); } catch { /* 저장소 없음 */ } };
+  try { setFold(localStorage.getItem('ocs.logFold') === '1'); } catch { setFold(false); }
+  fold.onclick = () => setFold(!dock.classList.contains('collapsed'));
   $('zmulti').onclick = () => setMulti(!multiMode);
   const fogSel = $('fogMode') as HTMLSelectElement;
   fogSel.value = fogMode;
@@ -1788,6 +1843,10 @@ async function main(): Promise<void> {
       if (kind === 'u') onCounterClick(id, m); else if (kind === 'a') onAirClick(id, m); else onShipClick(id, m);
       return;
     }
+    const lt = t.closest<HTMLElement>('[data-logtab]');
+    if (lt) { logTab = lt.dataset.logtab!; try { localStorage.setItem('ocs.logTab', logTab); } catch { /* 저장소 없음 */ } const lg = $('log'); delete lg.dataset.n; renderLog(); return; }
+    const tip = t.closest<HTMLElement>('.rtip');
+    if (tip) { flashInfo(tip.dataset.tip ?? ''); return; }
     const go = t.closest<HTMLElement>('[data-goto]');
     if (go) { e.preventDefault(); selHex = go.dataset.goto!; selBox = null; view.centerOn(selHex); render(); }
   });
