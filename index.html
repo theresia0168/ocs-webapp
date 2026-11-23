@@ -94,13 +94,14 @@
   #tip { position:fixed; pointer-events:none; background:rgba(0,0,0,.8); color:#fff; padding:3px 7px; border-radius:4px; font-size:12px; display:none; z-index:10; }
   #flash { position:absolute; left:50%; bottom:16px; z-index:6; transform:translateX(-50%); background:#8a2433; color:#fff; padding:6px 12px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none; }
   #flash.show { opacity:1; }
-  #notice { display:none; position:absolute; left:50%; top:10px; transform:translateX(-50%); z-index:5; width:min(520px, calc(100% - 24px)); max-height:70%; overflow:hidden;
+  #notice { display:none; position:absolute; left:50%; top:10px; transform:translateX(-50%); z-index:5; width:min(520px, calc(100% - 24px)); max-height:calc(100% - 20px); overflow-y:auto; overscroll-behavior:contain;
     background:rgba(24,26,31,.97); border:1px solid #4a505b; border-top:4px solid #3d74aa; border-radius:8px; padding:10px 14px; box-shadow:0 8px 24px rgba(0,0,0,.55); font-size:13px; animation:noticeIn .18s ease-out; }
   #notice.roll { border-top-color:var(--accent); } #notice.warn { border-top-color:#d0503f; }
   #notice .nt { display:flex; align-items:center; gap:8px; font-weight:700; font-size:14px; margin-bottom:6px; }
   #notice .nt .cnt { margin-left:auto; color:var(--muted); font-weight:400; font-size:12px; }
   #notice .nl { color:#d7dae0; line-height:1.5; }
-  #notice .nf { display:flex; gap:6px; justify-content:flex-end; margin-top:8px; }
+  /* 내용이 길면 창 안에서 스크롤, 버튼 줄은 늘 아래에 보이게 */
+  #notice .nf { display:flex; gap:6px; justify-content:flex-end; margin-top:8px; position:sticky; bottom:-10px; padding:8px 0 10px; background:linear-gradient(transparent, rgba(24,26,31,.97) 30%); }
   #notice .sp { font-size:16px; font-weight:700; color:#fff; margin:2px 0 8px; }
   #notice .sdice { display:flex; align-items:center; gap:10px; margin:4px 0 8px; min-height:52px; }
   #notice .sum { font-size:22px; font-weight:700; color:var(--accent); transition:opacity .25s; }

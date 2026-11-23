@@ -48,8 +48,11 @@ export function assignSetupBase(ctx: Ctx, prev: GameState, ids: string[], base: 
     const ok = allowedBases(s, ctx, g);
     if (!ok.includes(base)) throw new RuleError(`${a.name}: '${g.label}' — 여기에는 놓을 수 없음`);
     a.base = base; a.setup = undefined;
-    logp(s, `[시작 배치] ${a.name} → ${base.startsWith('off:') ? base.slice(4) + ' 오프맵 기지' : base}`);
   }
+  // 기록은 한 번에 한 줄 (항공기마다 한 줄이면 기록이 수십 줄로 길어짐)
+  const names = ids.map((id) => s.aircraft.find((x) => x.id === id)!.name);
+  const side = s.aircraft.find((x) => x.id === ids[0])!.side;
+  logp(s, `[시작 배치] ${side === 'axis' ? '추축' : '연합'} ${ids.length}기 → ${base}: ${names.join(', ')}`);
   if (!s.setupPhase && !setupPending(s).length) { notify(s, '시작 항공기 배치 완료', ['배치 대기 항공기를 모두 놓았습니다.']); maybeStartAirActivation(s); }
   return s;
 }
@@ -57,12 +60,18 @@ export function assignSetupBase(ctx: Ctx, prev: GameState, ids: string[], base: 
 /** 남은 배치 대기 항공기를 첫 번째 허용 기지(오프맵 우선)에 놓는다 */
 export function autoAssignSetup(ctx: Ctx, prev: GameState, side?: 'allied' | 'axis'): GameState {
   let s = prev;
+  // 묶음마다 첫 허용 기지에 한꺼번에 (기록도 묶음별 한 줄)
+  const byGroup = new Map<string, string[]>();
   for (const a of setupPending(prev)) {
     const g = prev.setupGroups?.[a.setup!];
     if (!g || (side && g.side !== side)) continue;
+    (byGroup.get(a.setup!) ?? byGroup.set(a.setup!, []).get(a.setup!)!).push(a.id);
+  }
+  for (const [k, ids] of byGroup) {
+    const g = prev.setupGroups![k]!;
     const bases = allowedBases(s, ctx, g);
-    if (!bases.length) throw new RuleError(`${a.name}: 놓을 수 있는 기지가 없음 ('${g.label}')`);
-    s = assignSetupBase(ctx, s, [a.id], bases[0]!);
+    if (!bases.length) throw new RuleError(`'${g.label}': 놓을 수 있는 기지가 없음`);
+    s = assignSetupBase(ctx, s, ids, bases[0]!);
   }
   return s;
 }

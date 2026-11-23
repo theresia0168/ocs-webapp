@@ -624,8 +624,8 @@ function rich(text: string): string {
   let h = esc(text.replace(/\b(?:box|off|setup|pland|pdrop):[A-Za-z0-9][A-Za-z0-9 .:_-]*[A-Za-z0-9]/g, (m) => placeName(m).replace(/ \([^)]*\)$/, '')));
   // 줄 머리 규칙 번호 ("5.1a 8월 31일 …")
   h = h.replace(/^(\d{1,2}\.\d{1,2}[a-z]?)\s/, '<span class="rref">$1</span> ');
-  // 괄호 속 규칙 번호 ("(1.10a)", "(12.8b)", "(10.0e A)", "(Sicily II 1.8a)")
-  h = h.replace(/\(((?:Sicily II |OCS )?\d{1,2}\.\d{1,2}[a-z]?(?:[ ,·][A-Z0-9가-힣.·, ]{0,12})?)\)/g, '<span class="rref">$1</span>');
+  // 괄호 속 규칙 번호 ("(1.10a)", "(12.8b)", "(10.0e A)", "(Sicily II 1.8a)") — 소수점 아래 두 자리이고 글자가 없으면 헥스 번호 (5.15)
+  h = h.replace(/\(((?:Sicily II |OCS )?\d{1,2}\.(?:\d[a-z]?|\d{2}[a-z])(?:[ ,·][A-Z0-9가-힣.·, ]{0,12})?)\)/g, '<span class="rref">$1</span>');
   // 헥스 번호 (31.25, 9.13) — 규칙 번호(1.10a, 18.5)와 겹치지 않게: 소수점 뒤 두 자리, 뒤에 글자·숫자 없음
   h = h.replace(/(^|[\s(·,:→])(\d{1,2}\.\d{2})(?![\d.a-z])/g, '$1<a href="#" class="hexref" data-goto="$2">$2</a>');
   // 굴림 숫자
