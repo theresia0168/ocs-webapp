@@ -2,7 +2,7 @@ import { loadMapData, type MapData } from './engine/mapdata';
 import type { HexId } from './engine/hexgrid';
 import { hexDistance } from './engine/hexgrid';
 import { enemyZoc } from './engine/movement';
-import { currentStep, actingSide, phasingSide } from './engine/sequence';
+import { currentStep, actingSide, phasingSide, PLAYER_TURN, PRE_TURN } from './engine/sequence';
 import {
   Actions, advanceStep, beginGame, canMove, changeMode, describeStep, endMove, eliminateUnit, moveContext, moveUnits,
   reachFor, releaseReserve, RuleError, makeCtx, type GameState,
@@ -558,8 +558,28 @@ function renderTop(): void {
     (side ? ` <span class="side ${side}">행동: ${SIDE_KO[side]}</span>` : '') +
     ` <span class="rule">날씨 ${esc(game.weather)}</span>` +
     (st.implemented ? '' : ' <span class="todo">이 단계는 처리할 것이 없거나 아래 패널에서 진행</span>') +
-    (game.over ? ' <span class="todo">게임 종료</span>' : '');
+    (game.over ? ' <span class="todo">게임 종료</span>' : '') + phaseBar();
   ($('undo') as HTMLButtonElement).disabled = history.length === 0;
+}
+
+/** 단계 진행 막대: 이번 플레이어 턴의 페이즈들, 지난 것·지금·남은 것 (지금 페이즈는 단계 n/m) */
+function phaseBar(): string {
+  const p = game.pos, list = p.playerTurn === 0 ? PRE_TURN : PLAYER_TURN;
+  const phases: Array<{ name: string; from: number; to: number; segs: string[] }> = [];
+  list.forEach((s, i) => {
+    const last = phases[phases.length - 1];
+    if (last && last.name === s.phaseKo) { last.to = i; last.segs.push(s.segmentKo ?? s.phaseKo); }
+    else phases.push({ name: s.phaseKo, from: i, to: i, segs: [s.segmentKo ?? s.phaseKo] });
+  });
+  const ph = phasingSide(p);
+  const who = p.playerTurn === 0 ? '턴 준비' : `${p.turn}턴 ${p.playerTurn === 1 ? '첫' : '둘째'} 플레이어 (${ph ? SIDE_KO[ph] : ''})`;
+  const chips = phases.map((f) => {
+    const cls = p.stepIndex > f.to ? 'done' : p.stepIndex >= f.from ? 'cur' : 'todo';
+    const short = f.name.replace(/ ?(페이즈|순서)$/, '').replace('항공 유닛 정비', '정비');
+    const seg = cls === 'cur' && f.segs.length > 1 ? ` ${p.stepIndex - f.from + 1}/${f.segs.length}` : '';
+    return `<span class="ph ${cls}" title="${esc(f.name + ': ' + f.segs.join(' → '))}">${esc(short)}${seg}</span>`;
+  }).join('<span class="phsep">›</span>');
+  return `<div class="phasebar" aria-label="단계 진행"><span class="phwho">${esc(who)}</span>${chips}</div>`;
 }
 
 function btn(label: string, data: string, title = ''): string {

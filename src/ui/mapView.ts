@@ -206,6 +206,7 @@ export class MapView {
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('dblclick', (e) => {
+      if (performance.now() - this.touchDblAt < 600) return; // 두 번 탭으로 이미 처리 (브라우저가 dblclick도 보내는 경우)
       const hit = this.counterAt(e.clientX, e.clientY);
       const h = hit?.hex ?? this.hexAt(e.clientX, e.clientY);
       if (h) this.onStackDblClick(h);
@@ -222,6 +223,10 @@ export class MapView {
   private touches = new Map<number, { x: number; y: number }>();
   private pinch: { d: number; mx: number; my: number } | null = null;
   private longPress: { timer: number; x: number; y: number } | null = null;
+  /** 두 번 탭 = 스택 펼치기 (휴대폰에는 더블클릭이 없음) */
+  private tapStart: { x: number; y: number; t: number } | null = null;
+  private lastTap: { x: number; y: number; t: number } | null = null;
+  private touchDblAt = 0;
 
   private setupTouch(canvas: HTMLCanvasElement): void {
     const mid = () => { const p = [...this.touches.values()]; return { x: (p[0]!.x + p[1]!.x) / 2, y: (p[0]!.y + p[1]!.y) / 2, d: Math.hypot(p[0]!.x - p[1]!.x, p[0]!.y - p[1]!.y) }; };
@@ -233,6 +238,7 @@ export class MapView {
         cancelLong(); this.drag = null;
         const m = mid(); this.pinch = { d: m.d, mx: m.x, my: m.y };
       } else if (this.touches.size === 1) {
+        this.tapStart = { x: e.clientX, y: e.clientY, t: performance.now() };
         // 길게 누르기 = 오른쪽 클릭 (모드 메뉴)
         const x = e.clientX, y = e.clientY;
         this.longPress = { x, y, timer: window.setTimeout(() => {
@@ -258,8 +264,20 @@ export class MapView {
     });
     const end = (e: PointerEvent) => {
       if (e.pointerType !== 'touch') return;
+      const wasPinch = !!this.pinch || this.touches.size > 1;
       this.touches.delete(e.pointerId);
+      const longFired = !this.longPress && !!this.tapStart && performance.now() - this.tapStart.t >= 550;
       cancelLong();
+      // 짧고 제자리인 탭 두 번 (350ms·30px 안) = 스택 펼치기
+      const st = this.tapStart; this.tapStart = null;
+      if (e.type === 'pointerup' && st && !wasPinch && !longFired && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 12) {
+        const now = performance.now(), lt = this.lastTap;
+        if (lt && now - lt.t < 350 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 30) {
+          this.lastTap = null; this.touchDblAt = now;
+          const x = e.clientX, y = e.clientY;
+          setTimeout(() => { const hit = this.counterAt(x, y); const h = hit?.hex ?? this.hexAt(x, y); if (h) this.onStackDblClick(h); }, 0);
+        } else this.lastTap = { x: e.clientX, y: e.clientY, t: now };
+      }
       if (this.touches.size < 2 && this.pinch) { this.pinch = null; this.drag = null; }
     };
     canvas.addEventListener('pointerup', end);
