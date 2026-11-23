@@ -82,7 +82,7 @@ function hqMaySupply(hq: Unit, u: Unit | null): boolean {
   return independent && (!hq.nationality || hq.nationality === u.nationality);
 }
 
-export interface Access { dump: Dump; via: string | null }
+export interface Access { dump: Dump; via: string | null; preferred?: boolean }
 
 /** 어떤 헥스(유닛)가 쓸 수 있는 보급 저장소 목록 */
 export function accessibleDumps(s: GameState, ctx: Ctx, side: Side, hex: HexId, consumer: Unit | null, opts: { noOrganic?: boolean; cache?: Map<string, unknown> } = {}): Access[] {
@@ -126,6 +126,12 @@ export function accessibleDumps(s: GameState, ctx: Ctx, side: Side, hex: HexId, 
       if (ta.has(hex)) out.push({ dump: d, via: hq.id });
     }
   }
+  // 플레이어가 고른 저장소를 앞으로 (지불 순서, 포격 A·B 탐색 순서)
+  const pref = new Set(s.supplyPrefer ?? []);
+  if (pref.size) {
+    for (const a of out) { const h = dumpHex(s, a.dump); a.preferred = !!h && pref.has(h); }
+    out.sort((a, b) => Number(!!b.preferred) - Number(!!a.preferred));
+  }
   return out;
 }
 
@@ -136,7 +142,8 @@ export function totalTokens(acc: Access[]): number {
 /** 접근 가능한 보급 저장소에서 토큰을 낸다(큰 것부터). 모자라면 false, 아무것도 안 바뀜 */
 export function payTokens(acc: Access[], tokens: number): boolean {
   if (tokens <= 0) return true;
-  const uniq = [...new Map(acc.map((a) => [a.dump.id, a.dump])).values()].sort((a, b) => b.tokens - a.tokens);
+  const pref = new Set(acc.filter((a) => a.preferred).map((a) => a.dump.id));
+  const uniq = [...new Map(acc.map((a) => [a.dump.id, a.dump])).values()].sort((a, b) => Number(pref.has(b.id)) - Number(pref.has(a.id)) || b.tokens - a.tokens);
   if (uniq.some((d) => d.unlimited)) return true; // 오프맵 박스의 무제한 보급 (Sicily II 1.4)
   if (uniq.reduce((a, d) => a + d.tokens, 0) < tokens) return false;
   let left = tokens;

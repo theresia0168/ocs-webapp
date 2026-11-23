@@ -26,6 +26,8 @@ export interface MapViewState {
   supply?: { sources: Set<HexId>; draw: Set<HexId>; hq: Set<HexId>; side: 'allied' | 'axis' } | null;
   /** 고른 저장소·사령부의 범위 (헥스 집합, 기준 헥스, 색) */
   range?: { cells: Set<HexId>; origin: HexId; color: string } | null;
+  /** SP를 쓰려는 유닛이 쓸 수 있는 저장소 (직접 = 초록, 사령부 경유 = 노랑) */
+  spSources?: Array<{ hex: HexId; direct: boolean; hqHexes: HexId[]; preferred: boolean }> | null;
   /** 강조할 오프맵 기지·박스 ('off:Tunisia', 'box:Tunisia') */
   targetBoxes?: Set<string> | null;
 }
@@ -112,6 +114,8 @@ export class MapView {
   /** 항공기·함선 카운터 클릭 */
   onAirClick: (id: string, m: ClickMods) => void = () => {};
   onShipClick: (id: string, m: ClickMods) => void = () => {};
+  /** 강조된 SP 저장소 클릭 */
+  onSpClick: (hex: HexId) => void = () => {};
   /** 지상 유닛 오프맵 박스 (data/sicily2/offmap_boxes.json) */
   groundBoxes: Record<string, Rect> = {};
   /** 트레이 칸 (main이 상태에서 만들어 줌) */
@@ -154,6 +158,7 @@ export class MapView {
       const hit = this.counterAt(e.clientX, e.clientY);
       if (hit?.id.startsWith('air:')) { this.onAirClick(hit.id.slice(4), m); return; }
       if (hit?.id.startsWith('ship:')) { this.onShipClick(hit.id.slice(5), m); return; }
+      if (hit?.id.startsWith('sp:')) { this.onSpClick(hit.hex); return; }
       if (hit && m.right) { this.onCounterMenu(hit.id, e.clientX, e.clientY); return; }
       if (hit) { this.onCounterClick(hit.id, m); return; }
       const place = this.placeAt(wx, wy);
@@ -571,6 +576,20 @@ export class MapView {
     for (const [k, t] of dumps) {
       const [hx, side] = k.split('|'); const h = this.map.hex(hx!); if (!h) continue;
       this.drawSpStack(h.px.x - 74, h.px.y - 66, t, side as 'allied' | 'axis', 40);
+    }
+    // SP를 쓸 수 있는 저장소 강조 + 클릭 영역
+    for (const src of this.state.spSources ?? []) {
+      const h = this.map.hex(src.hex); if (!h) continue;
+      const c = this.ctx, col = src.direct ? 'rgba(60,220,120,1)' : 'rgba(250,200,40,1)';
+      for (const q of src.hqHexes) {
+        const hq = this.map.hex(q); if (!hq) continue;
+        c.setLineDash([14, 10]); c.strokeStyle = 'rgba(250,200,40,0.9)'; c.lineWidth = 5;
+        c.beginPath(); c.moveTo(h.px.x - 52, h.px.y - 44); c.lineTo(hq.px.x, hq.px.y); c.stroke(); c.setLineDash([]);
+      }
+      c.lineWidth = 6; c.strokeStyle = col;
+      c.beginPath(); c.arc(h.px.x - 52, h.px.y - 44, 40, 0, Math.PI * 2); c.stroke();
+      if (src.preferred) { c.fillStyle = '#ffde3b'; c.font = 'bold 30px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('★', h.px.x - 52, h.px.y - 96); }
+      this.hits.push({ id: `sp:${src.hex}`, hex: src.hex, x: h.px.x - 92, y: h.px.y - 84, w: 80, h: 80 });
     }
     // 지도 위 기지의 항공기: 카운터 이미지를 작게 겹쳐서
     const air = new Map<string, typeof g.aircraft>();

@@ -684,3 +684,22 @@ describe('보급 범위 화면용 (6차 2번)', () => {
     expect(r.fed).toContain('5.02');
   });
 });
+
+describe('보급 지출 저장소 고르기 (6차 3번)', () => {
+  it('★ 고른 저장소에서 먼저 내고, 없으면 큰 저장소부터', async () => {
+    const { toggleSupplyPrefer } = await import('../src/engine/state');
+    const m = synth({}, [], 20);
+    const ctx = ctxOf(m);
+    const u = makeUnit(def('u', 'allied', 'leg', 4), '5.05');
+    let s = mkState([u], { dumps: [{ id: 'big', side: 'allied', hex: '5.04', tokens: 8 }, { id: 'small', side: 'allied', hex: '5.06', tokens: 3 }] });
+    let acc = accessibleDumps(s, ctx, 'allied', '5.05', s.units[0]!);
+    payTokens(acc, 1);
+    expect(s.dumps.find((d) => d.id === 'big')!.tokens).toBe(7);
+    s = toggleSupplyPrefer(s, '5.06');
+    acc = accessibleDumps(s, ctx, 'allied', '5.05', s.units[0]!);
+    expect(acc[0]!.dump.id).toBe('small');
+    payTokens(acc, 2);
+    expect(s.dumps.find((d) => d.id === 'small')!.tokens).toBe(1);
+    expect(s.dumps.find((d) => d.id === 'big')!.tokens).toBe(7);
+  });
+});

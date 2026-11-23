@@ -198,6 +198,8 @@ export interface GameState {
   pendingLandings?: Array<{ hex: HexId; side: Side; unitIds: string[]; tokens: number; lcIds: string[] }>;
   /** 시나리오 5: 이미 놓인 공수 임무 (판정만 남음) */
   pendingDrops?: Array<{ hex: HexId; side: Side; unitIds: string[]; aircraftIds: string[] }>;
+  /** 플레이어가 고른 '먼저 낼' 보급 저장소 헥스 (보급 지출은 소유자가 고름) */
+  supplyPrefer?: HexId[];
   /** 아직 확인하지 않은 알림 (UI가 꺼내 간다) */
   notices?: Notice[];
   /** 시나리오 시작 굴림을 했는지 (1.10a 항구 피해 등) */

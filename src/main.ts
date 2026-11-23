@@ -22,10 +22,10 @@ import { loadCounters } from './scenarios/counters';
 import { SICILY2_RULES } from './rules/sicily2';
 import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView';
 import { buildScenario, loadScenario, loadScenarioIndex, type ScenarioIndexEntry } from './scenarios/vassal';
-import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, resolvePendingLanding, resolvePendingDrop } from './engine/state';
+import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, resolvePendingLanding, resolvePendingDrop, toggleSupplyPrefer } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
-import { supplyCoverage, inTraceSupply, dumpDrawArea, hqRange, type SupplyCoverage } from './engine/supply';
+import { supplyCoverage, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
 import { BOX_OWNER } from './rules/sicily2';
 import { ferryRoutesFor, ferryStatus } from './engine/logistics';
 import type { CounterFile } from './scenarios/counters';
@@ -441,6 +441,12 @@ function renderActions(): void {
   const ph = phasingSide(game.pos);
   const parts: string[] = [];
   if (pick) parts.push(`<div class="pick">▶ ${esc(pick.label)} — 초록 헥스를 클릭 (다른 곳 클릭 = 취소)</div>`);
+  const sn = spNeed();
+  if (sn) {
+    const have = sn.direct + sn.viaHq;
+    parts.push(`<div class="${have >= sn.need ? '' : 'bad'}">${esc(sn.what)}: 필요 ${fmtTokens(sn.need)} · 쓸 수 있는 SP 직접 ${fmtTokens(sn.direct)}, 사령부 경유 ${fmtTokens(sn.viaHq)}${have < sn.need ? ' — 모자람' : ''}</div>`
+      + `<div class="muted">지도의 초록 고리 = 직접 보급, 노랑 고리 = 사령부 경유(점선 = 거쳐 가는 사령부). 고리 안 SP를 클릭하면 ★ 그 저장소부터 씀 (다시 클릭 = 해제)</div>`);
+  }
   const pend = setupPending(game);
   if (pend.length) {
     const groups = new Map<string, number>();
@@ -811,6 +817,44 @@ function rangeOverlay(): MapView['state']['range'] {
   return v;
 }
 
+/** 지금 SP를 써야 하는 행동과, 그 유닛들이 쓸 수 있는 저장소 (사용자 제안: 소모 위치에서 쓸 수 있는 SP 강조) */
+let spCache: { key: string; v: ReturnType<typeof computeSpNeed> } | null = null;
+function spNeed() {
+  const key = `${history.length}|${game.log.length}|${[...sel].join(',')}|${selHex}|${(game.supplyPrefer ?? []).join(',')}`;
+  if (spCache?.key !== key) spCache = { key, v: computeSpNeed() };
+  return spCache.v;
+}
+function computeSpNeed(): { what: string; need: number; units: Unit[]; sources: NonNullable<MapView['state']['spSources']>; direct: number; viaHq: number } | null {
+  const st = step(), side = acting();
+  if (!side) return null;
+  const us = selUnits().filter((u) => u.side === side && onMap(u));
+  if (!us.length) return null;
+  let what = '', need = 0, users: Unit[] = [];
+  if ((st.id === 'cb.combat' || st.id === 'ex.combat') && selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
+    users = us; need = us.reduce((a, u) => a + Math.max(1, stepsLeft(u)), 0); what = `공격 보급 (공격 스텝당 1T, 9.2)`;
+  } else if (st.id.endsWith('barrage')) {
+    users = us.filter((u) => (face(u).barrage ?? 0) > 0);
+    if (!users.length) return null;
+    need = barrageCost(users.reduce((a, u) => a + (face(u).barrage ?? 0) / (u.mode === 'dg' ? 2 : 1), 0)); what = '포격 보급 (10.1b: 저장소 하나 또는 사령부 하나에서)';
+  } else if (st.groundMove) {
+    users = us.filter((u) => needsFuel(u) && !hasFuel(game, ctx, u));
+    if (!users.length) return null;
+    need = users.length; what = '연료 (12.5, 유닛마다 1T — 사령부·편제 연료는 버튼으로)';
+  } else return null;
+  const byHex = new Map<HexId, { direct: boolean; hq: Set<HexId>; preferred: boolean; dumps: Set<string> }>();
+  for (const u of users) for (const a of accessibleDumps(game, ctx, side, u.hex!, u)) {
+    const h = dumpHex(game, a.dump); if (!h || h.startsWith('box:') || h.startsWith('off:')) continue;
+    const e = byHex.get(h) ?? byHex.set(h, { direct: false, hq: new Set(), preferred: !!a.preferred, dumps: new Set() }).get(h)!;
+    if (!a.via) e.direct = true; else { const hq = game.units.find((x) => x.id === a.via); if (hq?.hex) e.hq.add(hq.hex); }
+    e.dumps.add(a.dump.id);
+  }
+  const tok = (pred: (e: { direct: boolean }) => boolean) => [...byHex.values()].filter(pred).reduce((acc, e) => acc + [...e.dumps].reduce((t, id) => t + (game.dumps.find((d) => d.id === id)?.tokens ?? 0), 0), 0);
+  return {
+    what, need, units: users, direct: tok((e) => e.direct), viaHq: tok((e) => !e.direct),
+    sources: [...byHex].map(([hex, e]) => ({ hex, direct: e.direct, hqHexes: e.direct ? [] : [...e.hq], preferred: e.preferred })),
+  };
+}
+
 function supplyOverlay(): MapView['state']['supply'] {
   if (!showSupply) return null;
   const side: Side = acting() ?? phasingSide(game.pos) ?? 'allied';
@@ -841,6 +885,7 @@ function render(): void {
     targetBoxes: setupTargets().places,
     supply: supplyOverlay(),
     range: rangeOverlay(),
+    spSources: spNeed()?.sources ?? null,
   };
   view.draw();
 }
@@ -1031,6 +1076,7 @@ async function main(): Promise<void> {
   view.onAirClick = onAirClick;
   view.onShipClick = onShipClick;
   view.onPlaceClick = onPlaceClick;
+  view.onSpClick = (hex) => tryDo(() => toggleSupplyPrefer(game, hex));
   view.tray = (g): TrayBox[] => {
     const out: TrayBox[] = [];
     const groups = new Map<string, Aircraft[]>();

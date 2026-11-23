@@ -387,6 +387,15 @@ export function placeFromBox(ctx: Ctx, prev: GameState, unitIds: string[], shipI
 
 export const ISLAND_ARRIVAL_BOX = 'box:섬 도착 (항구 배치)';
 
+/** 보급 지출을 먼저 할 저장소 헥스를 켜고 끔 (12.0: 어느 저장소에서 낼지는 소유자가 고름) */
+export function toggleSupplyPrefer(prev: GameState, hex: HexId): GameState {
+  const s = clone(prev);
+  const list = s.supplyPrefer ?? [];
+  s.supplyPrefer = list.includes(hex) ? list.filter((h) => h !== hex) : [...list, hex];
+  logp(s, `보급 지출 순서: ${hex} 저장소 ${s.supplyPrefer.includes(hex) ? '먼저 씀 (★)' : '표시 해제'}`);
+  return s;
+}
+
 /** 시나리오 5: 대기 중인 상륙을 ALT로 판정 (18.5) */
 export function resolvePendingLanding(ctx: Ctx, prev: GameState, hex: HexId): GameState {
   const s = clone(prev);
