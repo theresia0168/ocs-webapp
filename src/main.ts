@@ -627,7 +627,8 @@ function renderActions(): void {
     for (const a of pend) groups.set(a.setup!, (groups.get(a.setup!) ?? 0) + 1);
     const next = game.setupPhase!.order[game.setupPhase!.idx + 1];
     parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: 지도 아래 칸의 항공기를 고르고 초록 기지(헥스) 또는 초록 테두리 오프맵 기지를 클릭. Shift+클릭 = 그 묶음 전체</div>`
-      + (pend.length ? [...groups].map(([k, n]) => `<div>· ${esc(game.setupGroups?.[k]?.label ?? k)}: ${n}기</div>`).join('') : `<div class="ok">${SIDE_KO[ssd]} 항공기를 모두 놓았습니다</div>`)
+      + (pend.length ? [...groups].map(([k, n]) => `<div>· ${esc(game.setupGroups?.[k]?.label ?? k)}: ${n}기 ${btn('묶음 전체 고르기', `setupsel:${k}`)}</div><div class="setupstrip">${pend.filter((a) => a.setup === k).map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`).join('')}</div>`).join('')
+        + (selAir.size ? `<div class="muted">${selAir.size}기 고름 → 지도의 초록 기지(또는 초록 테두리 오프맵 기지)를 누르세요</div>` : '') : `<div class="ok">${SIDE_KO[ssd]} 항공기를 모두 놓았습니다</div>`)
       + `<div class="btns">${pend.length ? btn('남은 항공기 자동 배치', 'autosetup', '각 묶음의 첫 허용 기지(오프맵 우선)') : ''}${btn(`${SIDE_KO[ssd]} 배치 완료 → ${next ? `${SIDE_KO[next]} 차례` : game.scenario?.axisAirActivation ? '활성 항공 굴림' : '게임 시작'}`, 'setupdone')}</div>`);
   }
   if (game.airActivation && !game.airActivation.done) {
@@ -894,7 +895,7 @@ function renderPlace(): void {
     return;
   }
   $('hexTitle').textContent = '헥스';
-  el.innerHTML = selHex ? hexInfo(selHex) : '<div class="muted">헥스·박스를 클릭하세요. 카운터 클릭 = 선택, Ctrl(휴대폰은 ☑ 버튼) = 추가, Shift(휴대폰은 "이 칸 아군 모두") = 스택 전체, 더블클릭 = 펼치기, 오른쪽 클릭(휴대폰은 길게 누르기) = 모드</div>';
+  el.innerHTML = selHex ? hexInfo(selHex) : '<div class="muted">지도에서 헥스나 박스를 누르세요.</div><details><summary>조작법</summary><div class="help">카운터 누르기 = 선택<br>Ctrl+누르기 (휴대폰: ☑ 여러 개 고르기) = 넣고 빼기<br>Shift+누르기 (휴대폰: "이 칸 아군 모두") = 스택 전체<br>더블클릭 (휴대폰: 두 번 탭) = 스택 펼치기<br>오른쪽 클릭 (휴대폰: 길게 누르기) = 모드 메뉴<br>파란 헥스 누르기 = 이동 · Esc = 선택 해제 · N = 다음 단계 · Ctrl+Z = 되돌리기</div></details>';
 }
 
 /** 오른쪽 가운데: 그 헥스·박스의 유닛 띠 + 선택한 유닛 상세 (스크롤 없이 최대 3개 상세) */
@@ -1054,7 +1055,11 @@ function renderSide(): void {
   renderUnits();
   renderSupply();
   $('scen').innerHTML = scenarioPanel();
-  $('log').innerHTML = game.log.slice(-60).map((l) => `<div>${esc(l)}</div>`).join('');
+  const logEl = $('log');
+  const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 30;
+  logEl.innerHTML = game.log.slice(-300).map((l) => `<div class="${l.startsWith('→') ? 'lstep' : l.includes('✖') ? 'lkill' : /굴림|판정/.test(l) ? 'lroll' : ''}">${esc(l)}</div>`).join('');
+  if (atBottom || logEl.dataset.n !== String(game.log.length)) { if (atBottom || !logEl.dataset.n) logEl.scrollTop = logEl.scrollHeight; }
+  logEl.dataset.n = String(game.log.length);
 }
 
 function renderPending(): void {
@@ -1502,6 +1507,7 @@ async function onAct(a: string): Promise<void> {
     case 'skip': tryDo(() => toggleSupplySkip(game, x!)); break;
     case 'lstport': tryDo(() => Actions.lstPort(ctx, game, x!)); break;
     case 'autosetup': tryDo(() => autoAssignSetup(ctx, game, setupSide(game) ?? undefined)); selAir.clear(); render(); break;
+    case 'setupsel': { selAir.clear(); sel.clear(); for (const p2 of game.aircraft) if (p2.setup === a.slice(9) && !p2.dead) selAir.add(p2.id); render(); break; }
     case 'setupdone': if (tryDo(() => finishSetupSide(game))) { selAir.clear(); sel.clear(); } render(); break;
     case 'shipbox': {
       const side2 = acting()!;
@@ -1591,7 +1597,8 @@ async function onAct(a: string): Promise<void> {
 
 function renderTools(): void {
   // 공사·보급 저장소 파괴는 이동 페이즈 공통 도구
-  $('tools').innerHTML = `<div class="btns">${btn('진지 +', 'build:hog', '16.0b 체크한 유닛이 작업 (1 RE 전투 모드 유닛 또는 공병 능력 유닛)')}${btn('진지 −', 'build:hogdown')}${btn('항공 기지 +', 'build:ab', '15.3 공병 능력')}${btn('항공 기지 −', 'build:abdown')}${btn('항구 수리', 'build:portfix')}${btn('항구 파괴', 'build:portdmg')}${btn('보급 저장소 파괴', 'blow')}</div>`;
+  const toolsOn = !game.setupPhase && step().id === 'mv.move' && acting() === phasingSide(game.pos);
+  $('tools').innerHTML = !toolsOn ? '' : `<details class="tools"><summary>공사·파괴 (진지·항공 기지·항구·저장소, 13.8d·15·16장) — 헥스를 고른 뒤</summary><div class="btns">${btn('진지 +', 'build:hog', '16.0b 체크한 유닛이 작업 (1 RE 전투 모드 유닛 또는 공병 능력 유닛)')}${btn('진지 −', 'build:hogdown')}${btn('항공 기지 +', 'build:ab', '15.3 공병 능력')}${btn('항공 기지 −', 'build:abdown')}${btn('항구 수리', 'build:portfix')}${btn('항구 파괴', 'build:portdmg')}${btn('보급 저장소 파괴', 'blow')}</div></details>`;
 }
 
 // ---------------- 시작 ----------------

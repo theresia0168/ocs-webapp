@@ -44,8 +44,23 @@
   .unit.sel { border-color:var(--accent); }
   .uname { font-weight:700; } .uname.allied { color:#e3cc8f; } .uname.axis { color:#a9c0d8; }
   .btns { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
-  #logbox { flex:1 1 auto; min-height:80px; display:flex; flex-direction:column; }
-  #log { flex:1; overflow:hidden; font-size:12px; color:#b9bec7; display:flex; flex-direction:column; justify-content:flex-end; }
+  #actsec { flex:0 1 auto; min-height:90px; overflow-y:auto; }
+  #scensec { flex:0 1 auto; min-height:0; max-height:30%; overflow-y:auto; }
+  #logbox { flex:1 1 160px; min-height:120px; display:flex; flex-direction:column; }
+  #log { flex:1 1 auto; min-height:0; overflow-y:auto; font-size:12px; color:#b9bec7; overscroll-behavior:contain; }
+  #log .lstep { color:#7fb2e5; margin-top:4px; }
+  #log .lkill { color:#ff9a9a; }
+  #log .lroll { color:#d7dae0; }
+  #hexsec { flex:0 1 auto; min-height:0; max-height:40%; overflow-y:auto; }
+  #supsec { flex:0 1 auto; min-height:0; max-height:35%; overflow-y:auto; }
+  #selsec { overflow-y:auto !important; }
+  aside a { color:#8cc4ff; text-decoration:none; } aside a:hover { text-decoration:underline; }
+  aside ::-webkit-scrollbar, #notice ::-webkit-scrollbar { width:8px; } aside ::-webkit-scrollbar-thumb { background:#3a3f48; border-radius:4px; }
+  .tools summary { margin-top:6px; }
+  .setupstrip { display:flex; flex-wrap:wrap; gap:3px; margin:3px 0 6px; }
+  .setupstrip img { width:36px; height:36px; border-radius:3px; cursor:pointer; outline:2px solid transparent; }
+  .setupstrip img.sel { outline-color:var(--accent); }
+  .help { font-size:12px; color:var(--muted); line-height:1.6; }
   #tip { position:fixed; pointer-events:none; background:rgba(0,0,0,.8); color:#fff; padding:3px 7px; border-radius:4px; font-size:12px; display:none; z-index:10; }
   #flash { position:absolute; left:50%; bottom:16px; z-index:6; transform:translateX(-50%); background:#8a2433; color:#fff; padding:6px 12px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none; }
   #flash.show { opacity:1; }
@@ -155,7 +170,7 @@
     #app[data-tab="actions"] #left, #app[data-tab="log"] #left, #app[data-tab="place"] #right, #app[data-tab="supply"] #right { display:flex; }
     #app[data-tab="actions"] aside section:not([data-tab="actions"]), #app[data-tab="log"] aside section:not([data-tab="log"]),
     #app[data-tab="place"] aside section:not([data-tab="place"]), #app[data-tab="supply"] aside section:not([data-tab="supply"]) { display:none; }
-    #logbox { min-height:40vh; } #log { overflow:auto; justify-content:flex-start; }
+    #logbox { min-height:40vh; } #actsec, #scensec, #hexsec, #supsec { max-height:none; }
     #mtabs { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:9; background:var(--panel); border-top:1px solid var(--line); padding:4px max(8px, env(safe-area-inset-left, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-right, 0px)); gap:4px; }
     #mtabs button { flex:1; height:44px; font-size:13px; position:relative; }
     #mtabs button.on { background:#2f5d8a; border-color:#3d74aa; }
@@ -182,15 +197,15 @@
     <label title="지금 행동하는 진영의 일반 보급 범위 (12.6): 진한 초록 = 보급원에서 직접, 연한 초록 = 사령부 보급, S = 보급원"><input type="checkbox" id="supplyToggle"> 보급 범위</label>
   </header>
   <aside id="left">
-    <section data-tab="actions"><h2>지금 할 일</h2><div id="actions"></div><div id="tools" style="margin-top:6px"></div></section>
-    <section data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
+    <section id="actsec" data-tab="actions"><h2>지금 할 일</h2><div id="actions"></div><div id="tools"></div></section>
+    <section id="scensec" data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
     <section id="logbox" data-tab="log"><h2>기록</h2><div id="log"></div></section>
   </aside>
   <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="flash"></div><div id="pending"></div></main>
   <aside id="right">
-    <section data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
+    <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
     <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)</h2><div id="units"></div></section>
-    <section data-tab="supply"><h2>보급</h2><div id="supply"></div></section>
+    <section id="supsec" data-tab="supply"><h2>보급</h2><div id="supply"></div></section>
   </aside>
 </div>
 <nav id="mtabs" aria-label="패널">
