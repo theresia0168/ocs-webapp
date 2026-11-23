@@ -17,7 +17,7 @@ import * as L from './logistics';
 import * as R from './reinforce';
 import { islandArrivalPorts, scenarioStartRolls } from './setup';
 import {
-  effectiveMA, isCombatUnit, onMap, otherSide,
+  airFace, effectiveMA, isCombatUnit, onMap, otherSide,
   type Aircraft, type ModeMarker, type Orientation, type Side, type Unit,
 } from './units';
 
@@ -455,7 +455,7 @@ export function resolvePendingLanding(ctx: Ctx, prev: GameState, hex: HexId): Ga
   return s;
 }
 
-/** 시나리오 5: 이미 놓인 공수 임무를 판정 (요격·대공은 생략) */
+/** 시나리오 5: 이미 놓인 공수 임무를 판정 (요격 14.5·대공 14.4 → 산개·성공 굴림) */
 export function resolvePendingDrop(ctx: Ctx, prev: GameState, hex: HexId): GameState {
   const s = clone(prev);
   const i = (s.pendingDrops ?? []).findIndex((x) => x.hex === hex);
@@ -463,7 +463,26 @@ export function resolvePendingDrop(ctx: Ctx, prev: GameState, hex: HexId): GameS
   if (currentStep(s.pos).id !== 'mv.move') throw new RuleError('유닛 공수는 이동 페이즈에만 (14.10b)');
   const pd = s.pendingDrops![i]!;
   s.pendingDrops!.splice(i, 1);
-  const units = pd.unitIds.map((id) => unitById(s, id));
+  let units = pd.unitIds.map((id) => unitById(s, id));
+  // 요격(14.5)·대공(14.4): 이탈한 수송기의 화물은 기지로 돌아가고, 대공으로 줄어든 수송량만큼 화물을 잃는다 (14.4g, 화물 쪽으로 반올림)
+  const planes = pd.aircraftIds.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a && !a.dead);
+  const cap = (list: typeof planes) => list.reduce((x, a) => x + (a.dead ? 0 : airFace(a).capacityT ?? 0), 0);
+  const cap0 = cap(planes);
+  const aborted: typeof planes = [];
+  const logStart = s.log.length;
+  const alive = planes.length ? A.defendMission(s, ctx, pd.side, planes, hex, 'drop', true, (a) => { aborted.push(a); }) : [];
+  if (cap0 > 0 && planes.length) {
+    const n = units.length;
+    const back = Math.floor((n * cap(aborted)) / cap0);
+    const lost = Math.floor((n * Math.max(0, cap0 - cap(aborted) - cap(alive))) / cap0);
+    const home = aborted[0]?.base ? (ctx.rules.airBaseBox?.[aborted[0].base] ?? aborted[0].base) : null;
+    for (const u of units.slice(n - back)) { u.hex = home; logp(s, `  ${u.name}: 수송기 이탈 → ${home ?? '기지'}로 돌아감 (14.5)`); }
+    units = units.slice(0, n - back);
+    for (const u of units.slice(units.length - lost)) { u.dead = true; u.hex = null; logp(s, `  ✖ ${u.name}: 대공으로 수송량 감소 → 화물 상실 (14.4g)`); }
+    units = units.slice(0, units.length - lost);
+    const lines = s.log.slice(logStart);
+    if (lines.length) notify(s, `공수 강하 ${hex}: 요격·대공`, lines, 'roll');
+  }
   A.dropUnitsAt(s, ctx, pd.side, hex, units, (u) => /Gldr/.test(u.name));
   for (const id of pd.aircraftIds) { const a = s.aircraft.find((x) => x.id === id); if (a) a.flown = true; }
   return s;

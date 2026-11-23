@@ -205,48 +205,9 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   if (enemyHere.length) {
     mission = airCombat(s, mission, enemyHere, (a, wasAtt) => { if (wasAtt) abort(a); else { a.active = false; } });
   }
-  // D) 요격 (14.5): 대공 대상 임무 + 적 경계 영공 안
-  const subjectToFlak = ['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot'].includes(o.type)
-    || (['transport', 'drop', 'transfer'].includes(o.type) && inPatrolZone(s, ctx, en, target));
-  const inPZ = inPatrolZone(s, ctx, en, target);
-  if (mission.length && subjectToFlak && inPZ && o.autoIntercept !== false) {
-    const icpt = s.aircraft.filter((a) => !a.dead && a.side === en && a.active && isFighter(a) && a.base && airDistance(ctx, a.base, target) <= 10)
-      .sort((x, y) => airFace(y).airCombat - airFace(x).airCombat)[0];
-    if (icpt) {
-      logp(s, `  요격: ${icpt.name}`);
-      // 공격측 = 요격기. 진 요격기는 비활성, 이긴 요격기는 활성 유지 (14.5)
-      airCombat(s, [icpt], [...mission], (a, wasAtt) => {
-        if (wasAtt) { a.active = false; logp(s, `  ${a.name} 비활성`); } else abort(a);
-      });
-    }
-  }
-  mission = mission.filter((a) => !a.dead && a.active);
-  if (!mission.length) { logp(s, '  임무 기체 모두 이탈 — 임무 취소'); return; }
+  mission = defendMission(s, ctx, side, mission, target, o.type, o.autoIntercept !== false, abort);
+  if (!mission.length) { logp(s, '  임무 기체 모두 이탈·격파 — 임무 취소'); return; }
 
-  // E) 대공 (14.4)
-  if (subjectToFlak) {
-    let mod = 0; const notes: string[] = [];
-    if (mission.length >= 3) { mod += 1; notes.push('3기 이상 +1'); }
-    if (unitsAt(s, target).some((u) => u.side === en && u.kind === 'hq')) { mod += 1; notes.push('사령부 +1'); }
-    const ab = airbaseAt(s, target);
-    if (ab && ab.side === en && !ab.strip) { mod += ab.level; notes.push(`기지 +${ab.level}`); }
-    const mapFlak = (ctx.map.hex(target)?.features.flak as number | undefined) ?? 0;
-    const shipFlak = s.ships.filter((x) => x.hex === target && x.side === en && !x.dead).reduce((a, x) => a + x.flak, 0);
-    const pf = Math.max(mapFlak, shipFlak) + (mapFlak && shipFlak ? Math.min(mapFlak, shipFlak) : 0);
-    if (pf) { mod += pf; notes.push(`지도·함선 대공 +${pf}`); }
-    if (inPZ) { const f = mission.some(isFighter); mod += f ? 1 : 2; notes.push(`적 경계 영공 ${f ? '+1' : '+2'}`); if (o.type === 'trainbusting') { mod += 1; notes.push('항공 저지 +1'); } }
-    const r = roll2d6(s.rng);
-    logp(s, `  대공 사격 굴림 ${r.total}+${mod}=${r.total + mod}${notes.length ? ' (' + notes.join(', ') + ')' : ''}`);
-    if (r.total + mod >= FLAK_KILL) {
-      const tbl = MISSION_LOSS[mission.length]!;
-      const pick = tbl[d6(s.rng) - 1]!;
-      const byB = [...mission].sort((x, y) => airFace(x).barrage - airFace(y).barrage);
-      const victim = pick === 'W' ? byB[0]! : pick === 'S' ? byB[byB.length - 1]! : mission[pick - 1]!;
-      stepLoss(s, victim);
-      mission = mission.filter((a) => !a.dead);
-    }
-  }
-  if (!mission.length) { logp(s, '  임무 기체 전멸'); return; }
 
   // 임무 실행
   const allShort = mission.every((a) => airDistance(ctx, a.base!, target) <= 10);
@@ -290,6 +251,56 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   }
   // G) 귀환·비활성 (14.1c)
   for (const a of mission) returnToBase(s, ctx, a, target, false);
+}
+
+
+/** 요격(14.5)·대공(14.4): 살아서 임무를 마치는 기체를 돌려준다. 이탈한 기체는 abort로 */
+export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircraft[], target: HexId, type: MissionType, autoIntercept: boolean, abort: (a: Aircraft) => void): Aircraft[] {
+  const en = otherSide(side);
+  let mission = [...planes];
+  const abortX = (a: Aircraft) => { abort(a); mission = mission.filter((x) => x !== a); };
+  // D) 요격 (14.5): 대공 대상 임무 + 적 경계 영공 안
+  const subjectToFlak = ['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot'].includes(type)
+    || (['transport', 'drop', 'transfer'].includes(type) && inPatrolZone(s, ctx, en, target));
+  const inPZ = inPatrolZone(s, ctx, en, target);
+  if (mission.length && subjectToFlak && inPZ && autoIntercept) {
+    const icpt = s.aircraft.filter((a) => !a.dead && a.side === en && a.active && isFighter(a) && a.base && airDistance(ctx, a.base, target) <= 10)
+      .sort((x, y) => airFace(y).airCombat - airFace(x).airCombat)[0];
+    if (icpt) {
+      logp(s, `  요격: ${icpt.name}`);
+      // 공격측 = 요격기. 진 요격기는 비활성, 이긴 요격기는 활성 유지 (14.5)
+      airCombat(s, [icpt], [...mission], (a, wasAtt) => {
+        if (wasAtt) { a.active = false; logp(s, `  ${a.name} 비활성`); } else abortX(a);
+      });
+    }
+  }
+  mission = mission.filter((a) => !a.dead && a.active);
+  if (!mission.length) return mission;
+
+  // E) 대공 (14.4)
+  if (subjectToFlak) {
+    let mod = 0; const notes: string[] = [];
+    if (mission.length >= 3) { mod += 1; notes.push('3기 이상 +1'); }
+    if (unitsAt(s, target).some((u) => u.side === en && u.kind === 'hq')) { mod += 1; notes.push('사령부 +1'); }
+    const ab = airbaseAt(s, target);
+    if (ab && ab.side === en && !ab.strip) { mod += ab.level; notes.push(`기지 +${ab.level}`); }
+    const mapFlak = (ctx.map.hex(target)?.features.flak as number | undefined) ?? 0;
+    const shipFlak = s.ships.filter((x) => x.hex === target && x.side === en && !x.dead).reduce((a, x) => a + x.flak, 0);
+    const pf = Math.max(mapFlak, shipFlak) + (mapFlak && shipFlak ? Math.min(mapFlak, shipFlak) : 0);
+    if (pf) { mod += pf; notes.push(`지도·함선 대공 +${pf}`); }
+    if (inPZ) { const f = mission.some(isFighter); mod += f ? 1 : 2; notes.push(`적 경계 영공 ${f ? '+1' : '+2'}`); if (type === 'trainbusting') { mod += 1; notes.push('항공 저지 +1'); } }
+    const r = roll2d6(s.rng);
+    logp(s, `  대공 사격 굴림 ${r.total}+${mod}=${r.total + mod}${notes.length ? ' (' + notes.join(', ') + ')' : ''}`);
+    if (r.total + mod >= FLAK_KILL) {
+      const tbl = MISSION_LOSS[mission.length]!;
+      const pick = tbl[d6(s.rng) - 1]!;
+      const byB = [...mission].sort((x, y) => airFace(x).barrage - airFace(y).barrage);
+      const victim = pick === 'W' ? byB[0]! : pick === 'S' ? byB[byB.length - 1]! : mission[pick - 1]!;
+      stepLoss(s, victim);
+      mission = mission.filter((a) => !a.dead);
+    }
+  }
+  return mission.filter((a) => !a.dead);
 }
 
 /** 범위 안 아군 기지로 귀환해 비활성화. 없으면 격파 */

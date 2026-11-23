@@ -486,6 +486,19 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     }
     expect(found).toBe(true);
   });
+  it('시나리오 5 예약 공수: 적 전투기가 있으면 요격·대공을 거친다 (14.4, 14.5)', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    const g = structuredClone(s);
+    const pd = g.pendingDrops![0]!;
+    const ftr = g.aircraft.find((a) => a.side === 'axis' && !a.dead && /Bf\.109|MC\.20|Fw/.test(a.name))!;
+    ftr.base = pd.hex; ftr.active = true; ftr.arrivesTurn = undefined; ftr.setup = undefined;
+    const hx = ctx.map.hex(pd.hex)!; const old = hx.features.flak; (hx.features as { flak?: number }).flak = 30;
+    try {
+      const r = resolvePendingDrop(ctx, g, pd.hex);
+      const log = r.log.slice(g.log.length).join(' ');
+      expect(log).toMatch(/요격|대공 사격/);
+    } finally { (hx.features as { flak?: number }).flak = old; }
+  });
   it('시나리오 5: 상륙·공수 대기를 판정하기 전에는 이동 단계를 넘길 수 없음', async () => {
     const { ctx, s } = await load('sicily2-5b');
     const g = beginGame(ctx, s);

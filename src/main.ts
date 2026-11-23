@@ -616,7 +616,7 @@ function renderActions(): void {
   if ((game.pendingLandings?.length || game.pendingDrops?.length) && st.id === 'mv.move') {
     parts.push(`<div class="pick">▶ 시나리오 5: 상륙정은 이미 도착했습니다. 전투기 초계·함선 이동을 먼저 하고, 아래에서 상륙(ALT)과 공수 강하를 판정하세요 (규칙서 6.0)</div>`
       + `<div class="btns">${(game.pendingLandings ?? []).map((p) => btn(`ALT 상륙 ${p.hex} (${p.unitIds.length}유닛${p.tokens ? `, ${fmtTokens(p.tokens)}` : ''})`, `pland:${p.hex}`, '18.5 ALT: 3 RE마다 2d6')).join('')}`
-      + `${(game.pendingDrops ?? []).map((p) => btn(`공수 강하 ${p.hex} (${p.unitIds.length}유닛)`, `pdrop:${p.hex}`, '3.3e 산개 후 성공 굴림 (요격·대공 생략)')).join('')}${btn('남은 것 모두 판정', 'pall')}</div>`
+      + `${(game.pendingDrops ?? []).map((p) => btn(`공수 강하 ${p.hex} (${p.unitIds.length}유닛)`, `pdrop:${p.hex}`, '요격(14.5)·대공(14.4) 뒤 3.3e 산개·성공 굴림 — 적 전투기는 초계로 먼저 치우세요')).join('')}${btn('남은 것 모두 판정', 'pall')}</div>`
       + '<div class="muted">모두 판정해야 다음 단계로 넘어갈 수 있습니다</div>');
   }
   const island = game.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined && u.side === acting());
