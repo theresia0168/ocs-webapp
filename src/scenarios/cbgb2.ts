@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { cbPlayArea, installCbWeatherTerrain, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
+import { cbPlayArea, cbRebuild, installCbWeatherTerrain, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -134,7 +134,9 @@ function unitFromCb(c: CounterUnit, hex: HexId | null): Unit {
     para: c.para, engineer: c.engineer, breakdown: c.breakdown, railRepair: x.railRepair, formation: c.formation, points: c.points, organic: c.organic,
     images: [c.images[0].replace(/ /g, '_'), c.images[1] ? c.images[1].replace(/ /g, '_') : null],
   };
-  return makeUnit(def, hex);
+  const u = makeUnit(def, hex);
+  if (cbRebuild(u).none) u.noRebuild = true; // 1.2d 재건표의 'No Rebuild'·'Return to Pool'
+  return u;
 }
 
 export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: MapData, o: BuildOpts = {}): GameState {

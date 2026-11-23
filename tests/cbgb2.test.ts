@@ -7,7 +7,7 @@ import { reachable, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
-import { CBGB2_RULES, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -196,6 +196,57 @@ describe('Case Blue 보급표 (1.5)·철도 수송량 (1.12a)', () => {
     expect(CBGB2_RULES.railCap(s52, 'axis')).toBe(4); // 9의 절반 내림
     const n = CBGB2_RULES.beforeArrivals!(s52, 'axis')!;
     expect(n.lines[0]).toMatch(/×0\.5/);
+  });
+});
+
+describe('공용 재건표 (1.2d)', () => {
+  const byName = new Map<string, any>((counters.units as any[]).map((c) => [c.name, c]));
+  const rb = (name: string) => {
+    const c = byName.get(name);
+    expect(c, name).toBeTruthy();
+    return cbRebuild({ name: c.name, kind: c.kind, nationality: c.nationality, combatClass: c.combatClass, faces: c.faces });
+  };
+  it('병과별 비용', () => {
+    expect(rb('Sv 260 RD')).toMatchObject({ eq: 0, pax: 2 });              // Infantry Div Step
+    expect(rb('Ge 1 Geb Div')).toMatchObject({ eq: 0, pax: 2 });           // 산악 = 보병
+    expect(rb('Sv 4 Cav Div')).toMatchObject({ eq: 0, pax: 2 });
+    expect(rb('Ge 1.Pz I/1 Pz Bn')).toMatchObject({ eq: 1, pax: 0 });      // Panzer Bn
+    expect(rb('Sv 1.Tk 1 Gd Tk Bde')).toMatchObject({ eq: 1, pax: 0 });    // Tank Bde (Soviet)
+    expect(rb('Ge 521 PJ Bn')).toMatchObject({ eq: 1, pax: 0 });
+    expect(rb('Ge 177 AG Bn')).toMatchObject({ eq: 1, pax: 0 });
+    expect(rb('Ge 400 Arty Bn')).toMatchObject({ eq: 1, pax: 0 });
+    expect(rb('Ge 1 Werfer Rgt')).toMatchObject({ eq: 2, pax: 0 });
+    expect(rb('Sv 10 Army')).toMatchObject({ eq: 1, pax: 1 });             // HQ
+    expect(rb('Sv 1 UR Bde')).toMatchObject({ eq: 0, pax: 1 });
+    expect(rb('Sv 71 Naval Bde')).toMatchObject({ eq: 0, pax: 2 });
+    expect(rb('Ge 22 Flak Bn')).toMatchObject({ eq: 1, pax: 0 });
+    expect(rb('Ge 620 Ost Bn')).toMatchObject({ pax: 1, two: true });
+    expect(rb('Ge 582 Koruck Bn')).toMatchObject({ eq: 0, pax: 1 });
+    expect(rb('Ge I/1 RR Bn')).toMatchObject({ eq: 0, pax: 1 });
+    expect(rb('Sv 1 Abn Corps 1 Bde')).toMatchObject({ eq: 0, pax: 3 });
+    expect(rb('Ge 3.Mtr 53 Krd Bn')).toMatchObject({ eq: 1, pax: 0 });     // MC Bn (Track)
+  });
+  it('재건 불가·풀로 돌아가는 유닛', () => {
+    expect(rb('Sv 2 NKVD Bdr Rgt').none).toBe('no');
+    expect(rb('Ge 100 Flm Pz Bn').none).toBe('no');
+    expect(rb('Ge Bryansk Train').none).toBe('no');
+    expect(rb('Ge 17 Lehr AG Co').none).toBe('no');
+    expect(rb('Ge Alert Bn').none).toBe('pool');
+    expect(rb('Sv Separate Ski Bn').none).toBe('pool');
+    const s = build('cbgb2-gbii-7-1');
+    expect(s.units.filter((u) => /Bdr Rgt/.test(u.name)).every((u) => u.noRebuild)).toBe(true);
+    expect(s.units.find((u) => u.name === 'Sv 260 RD')!.noRebuild).toBeFalsy();
+  });
+  it('모든 카운터에 값이 나온다', () => {
+    const tally: Record<string, number> = {};
+    for (const c of counters.units as any[]) {
+      if (c.kind === 'transport') continue;
+      const r = cbRebuild({ name: c.name, kind: c.kind, nationality: c.nationality, combatClass: c.combatClass, faces: c.faces });
+      const k = r.none ?? `${r.eq}/${r.pax}`;
+      tally[k] = (tally[k] ?? 0) + 1;
+      expect(r.none || r.eq + r.pax > 0, c.name).toBeTruthy();
+    }
+    console.log('재건표 분포', tally);
   });
 });
 
