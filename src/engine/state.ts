@@ -538,6 +538,7 @@ export function mapToBox(ctx: Ctx, prev: GameState, unitIds: string[], shipIds: 
 export const Actions = {
   // 전투
   attack: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, o: Parameters<typeof C.declareAttack>[4] = {}) => act(p, (s) => { finishActive(s); C.declareAttack(s, ctx, ids, hex, o); }),
+  beach: (ctx: Ctx, p: GameState, lcId: string, hex: HexId, o: Parameters<typeof C.beachAssault>[4] = {}) => act(p, (s) => { finishActive(s); C.beachAssault(s, ctx, lcId, hex, o); }),
   defSupply: (ctx: Ctx, p: GameState, pay: boolean, arDefender?: string) => act(p, (s) => C.defenderSupplyChoice(s, ctx, pay, arDefender)),
   overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false) => act(p, (s) => {
     const mc = moveContext(s); if (!mc) throw new RuleError('오버런은 이동 단계에만 (9.1a)');

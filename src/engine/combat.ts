@@ -8,6 +8,7 @@ import {
   type GameState, type NoticeStep, type PendingCombat,
 } from './game';
 import { canEnterForCombat, enemyZoc, stepCost } from './movement';
+import { amphibiousLanding } from './logistics';
 import { d6, roll2d6 } from './rng';
 import { currentStep } from './sequence';
 import { accessibleDumps, applyStepLosses, ensureFuel, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx } from './supply';
@@ -54,6 +55,11 @@ function hexTerrainOptions(map: MapData, hex: HexId): TerrainOpt[] {
   }
   if (!out.length) out.push({ key: 'open', label: '개활지', cat: 'open', mods: { armor: 'x1', mech: 'x1', other: 'x1' } });
   return out;
+}
+
+/** 18.6a F: 해안 강습의 명목 헥스변 — 모든 공격 유닛 ×1/2 (방어측이 이것과 헥스 지형 중 고름) */
+function beachOption(): TerrainOpt {
+  return { key: 'beach', label: '해안 강습 명목 헥스변 (×1/2)', cat: 'open', mods: { armor: '[x1/2]', mech: '[x1/2]', other: '[x1/2]' } } as TerrainOpt;
 }
 
 function riverOption(map: MapData): TerrainOpt {
@@ -125,7 +131,7 @@ export interface AttackPlan {
 }
 
 /** 방어측 지형 선택: 최종 열이 가장 낮아지는 조합 (방어측 최선, 9.4b·c) */
-function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: Unit[], hex: HexId, defSupplied: boolean) {
+function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: Unit[], hex: HexId, defSupplied: boolean, beach = false) {
   const defAt = hexAtLevel(s, hex, defenders);
   const hexOpts = hexTerrainOptions(map, hex);
   const byHex = new Map<HexId, Unit[]>();
@@ -135,6 +141,7 @@ function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: U
   for (const [ah, list] of byHex) {
     const opts = [...hexOpts];
     if (map.side(ah, hex)?.river) opts.push(riverOption(map));
+    if (beach) opts.push(beachOption());
     let best = opts[0]!, bestV = Infinity;
     for (const o of opts) {
       const v = list.reduce((a, u) => a + attackStrength(u, o, defAt), 0);
@@ -182,11 +189,11 @@ function bestAR(list: Unit[]): Unit {
 }
 
 /** 공격 선언 → 보급 → 승산 → 기습 → 판정. 결과는 s.pending에 남는다 */
-export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex: HexId, opts: { overrun?: boolean; arAttacker?: string; arDefender?: string; defenderWithhold?: boolean; askDefender?: boolean } = {}): void {
+export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex: HexId, opts: { overrun?: boolean; arAttacker?: string; arDefender?: string; defenderWithhold?: boolean; askDefender?: boolean; beach?: string } = {}): void {
   if (s.pending) throw new RuleError('처리 중인 전투가 있음');
   const overrun = !!opts.overrun;
   const attackers = attackerIds.map((id) => unitById(s, id));
-  const defenders = validateAttack(s, ctx, attackers, hex, overrun);
+  const defenders = opts.beach ? combatUnitsAt(s, hex, otherSide(attackers[0]!.side)) : validateAttack(s, ctx, attackers, hex, overrun);
   if (opts.arAttacker && !attackerIds.includes(opts.arAttacker)) throw new RuleError('AR 유닛은 공격에 참여하는 유닛이어야 함 (9.6)');
   if (ctx.rules.factionOf) {
     const fs = new Set(attackers.map((u) => ctx.rules.factionOf!(u.nationality)));
@@ -237,6 +244,7 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
       enemyHexesAtStart: [...new Set(attackers.map((u) => u.hex!))], attackHexes: [...new Set(attackers.map((u) => u.hex!))],
       arAttacker: '', arDefender: '', result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 0 }, text: '' },
       stage: 'defSupply', attackerRetreated: false, suppliedAttackers: attackers.map((u) => u.id), exploitEligible: false, summary,
+      beach: opts.beach ? { lcId: opts.beach } : undefined,
       pre: { arAttacker: opts.arAttacker, arDefender: opts.arDefender, defCost: re <= 1 ? 1 : 2, defAvailT: [...avail.values()].reduce((a, b) => a + b, 0), defInternal: defenders.filter((u) => u.internal !== 'exhausted').map((u) => u.name) },
     };
     logp(s, `${overrun ? '오버런' : '공격'}: ${attackers.map((u) => u.name).join(', ')} → ${hex} — 방어측 보급 결정 대기 (9.5)`);
@@ -256,10 +264,10 @@ export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDef
   s.pending = null;
   // 9.6: AR은 공격측이 먼저 밝히고(선언 때), 방어측이 그다음에 고른다
   if (arDefender && !defenders.some((u) => u.id === arDefender)) throw new RuleError('AR 유닛은 전투에 참여하는 유닛이어야 함 (9.6)');
-  resolveAttack(s, ctx, attackers, defenders, p.defenderHex, p.overrun, { arAttacker: pre.arAttacker, arDefender: arDefender ?? pre.arDefender }, summary, !pay);
+  resolveAttack(s, ctx, attackers, defenders, p.defenderHex, p.overrun, { arAttacker: pre.arAttacker, arDefender: arDefender ?? pre.arDefender, beach: p.beach?.lcId }, summary, !pay);
 }
 
-function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Unit[], hex: HexId, overrun: boolean, opts: { arAttacker?: string; arDefender?: string }, summary: string[], withhold: boolean): void {
+function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Unit[], hex: HexId, overrun: boolean, opts: { arAttacker?: string; arDefender?: string; beach?: string }, summary: string[], withhold: boolean): void {
   const step = currentStep(s.pos);
   const ds = payDefenseSupply(s, ctx, defenders, withhold);
   if (ds.note) summary.push(ds.note);
@@ -267,7 +275,7 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
   const arA = opts.arAttacker ? unitById(s, opts.arAttacker) : bestAR(attackers);
   const arD = opts.arDefender ? unitById(s, opts.arDefender) : bestAR(defenders);
   // 4) 지형·승산
-  const b = bestDefense(s, ctx.map, attackers, defenders, hex, ds.supplied);
+  const b = bestDefense(s, ctx.map, attackers, defenders, hex, ds.supplied, !!opts.beach);
   summary.push(`방어 지형: ${b.defTerrain.label} (${b.cat})` + Object.entries(b.attackTerrain).map(([h, o]) => ` · ${h}→${o.label}`).join(''));
   summary.push(`전투력 ${+b.att.toFixed(2)} : ${+b.def.toFixed(2)} → ${b.oddsLabel}`);
   // 5) DRM
@@ -308,6 +316,7 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
     attackHexes: hexes, arAttacker: arA.id, arDefender: arD.id,
     result: res, stage: 'attacker', attackerRetreated: false,
     suppliedAttackers: attackers.map((u) => u.id), exploitEligible, summary,
+    beach: opts.beach ? { lcId: opts.beach } : undefined,
   };
   s.pending = p;
   // 결과 알림 (시작 굴림과 같은 방식: 헥스로 이동하며 한 단계씩)
@@ -429,7 +438,7 @@ export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   if (r.loss) { logp(s, `공격측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true); }
   const o = r.option;
   if (o > 0) {
-    const asLoss = Math.max(0, Math.min(o, ch.optionAsLoss ?? o));
+    const asLoss = p.beach ? o : Math.max(0, Math.min(o, ch.optionAsLoss ?? o)); // 18.6a C: 해안 강습은 옵션 전부 손실
     if (asLoss) { logp(s, `공격측 옵션 ${asLoss}스텝 손실`); applyStepLosses(s, ordered.filter((u) => !u.dead), asLoss, true); }
     const ret = o - asLoss;
     const left = ordered.filter((u) => !u.dead);
@@ -494,6 +503,7 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   const empty = combatUnitsAt(s, p.defenderHex, otherSide(p.attackerSide)).length === 0;
   const canAdvance = empty && !p.attackerRetreated && p.suppliedAttackers.some((id) => !unitById(s, id).dead);
   p.stage = canAdvance ? 'advance' : 'done';
+  if (p.beach) { finishBeach(s, ctx, p, empty); return; }
   if (p.overrun && canAdvance) advanceAfterCombat(s, ctx, p.suppliedAttackers.filter((id) => !unitById(s, id).dead)); // 9.12g D
   if (p.stage === 'done') finishCombat(s);
 }
@@ -515,6 +525,77 @@ export function advanceAfterCombat(s: GameState, ctx: Ctx, unitIds: string[]): v
   }
   p.stage = 'done';
   finishCombat(s);
+}
+
+/** 해안 강습 마무리 (18.6a E): 방어측을 몰아냈으면 남은 공격 유닛이 그 헥스로 상륙, 아니면 공격 유닛과 상륙정 모두 제거 */
+function finishBeach(s: GameState, ctx: Ctx, p: PendingCombat, cleared: boolean): void {
+  const lc = s.ships.find((x) => x.id === p.beach!.lcId);
+  const left = p.attackerIds.map((id) => unitById(s, id)).filter((u) => !u.dead);
+  if (cleared && left.length) {
+    for (const u of left) { u.hex = p.defenderHex; u.onShip = undefined; u.moved = true; }
+    logp(s, `해안 강습 성공: ${left.map((u) => u.name).join(', ')} → ${p.defenderHex} 상륙 (18.6)`);
+    specializedCombat(s, ctx, p.defenderHex, p.attackerSide, true);
+    if (lc) { lc.cargoUnits = []; }
+  } else {
+    for (const u of left) { u.dead = true; u.hex = null; u.onShip = undefined; logp(s, `  ✖ ${u.name}`); }
+    if (lc && !lc.dead) { lc.dead = true; lc.hex = null; lc.cargoUnits = []; for (const d of s.dumps) if (d.onUnitId === lc.id) d.tokens = 0; logp(s, `  ✖ ${lc.name}`); }
+    logp(s, `해안 강습 실패: 방어측을 몰아내지 못해 공격 유닛과 상륙정 제거 (18.6a E)`);
+    notify(s, `해안 강습 실패 — ${p.defenderHex}`, ['방어측을 몰아내지 못해 공격 유닛과 상륙정이 모두 제거됩니다 (18.6a E)'], 'warn');
+  }
+  p.stage = 'done';
+  finishCombat(s);
+}
+
+/**
+ * 해안 강습 (18.6): 적 전투 유닛이 있는 해안 헥스로, 상륙정에 실린 유닛이 전투 페이즈에 공격.
+ * A) 전투 모드, 한 상륙정(같은 헥스), 3 RE 이하  B) 전투 보급은 같은·인접 헥스 상륙정의 SP에서만
+ * C) 공격측 옵션은 모두 손실  E) 몰아내지 못하면 전멸  F) 명목 헥스변 ×1/2 (방어측 선택)
+ * 18.6b: 방어측이 ALT로 해결하기를 고르면 방어 유닛 제거 후 ALT 굴림, 상륙 후 이동 없음, 보급 지출 없음.
+ */
+export function beachAssault(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o: { defenderAlt?: boolean; arAttacker?: string; askDefender?: boolean } = {}): void {
+  if (s.pending) throw new RuleError('처리 중인 전투가 있음');
+  if (currentStep(s.pos).id !== 'cb.combat') throw new RuleError('해안 강습은 아군 전투 페이즈의 전투 단계에만 (18.6a)');
+  const lc = s.ships.find((x) => x.id === lcId);
+  if (!lc || lc.kind !== 'landingCraft' || lc.dead || !lc.hex) throw new RuleError('상륙정 없음');
+  if (lc.portDeployed) throw new RuleError('LST 항구는 강습 불가');
+  if (lc.hex !== hex && !ctx.map.neighbors(lc.hex).includes(hex)) throw new RuleError('상륙정이 목표 해안 헥스에 있거나 인접해야 함');
+  const h = ctx.map.hex(hex);
+  if (!h || !ctx.map.isLand(hex) || !h.coastal) throw new RuleError('해안 육지 헥스만');
+  const side = lc.side;
+  const defenders = combatUnitsAt(s, hex, otherSide(side));
+  if (!defenders.length) throw new RuleError('적 전투 유닛이 없으면 ALT 상륙 (18.5)');
+  if (s.attackedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 단계에 이미 공격받음 (9.1c)');
+  const cargo = (lc.cargoUnits ?? []).map((id) => unitById(s, id)).filter((u) => !u.dead);
+  if (!cargo.length) throw new RuleError('상륙정에 실린 유닛 없음');
+  const re = cargo.reduce((a, u) => a + Math.min(3, currentRE(u)), 0);
+  if (re > 3) throw new RuleError(`해안 강습은 3 RE 이하 (18.6a A) — 지금 ${re} RE`);
+  for (const u of cargo) {
+    if (!isCombatUnit(u) || !face(u).attackCapable) throw new RuleError(`${u.name}: 공격 가능 전투 유닛만`);
+    if (u.orientation !== 'combat' || (u.mode !== null && u.mode !== 'exploit')) throw new RuleError(`${u.name}: 전투 모드여야 함 (18.6a A)`);
+  }
+  const hexes = [hex];
+  if (o.defenderAlt) {
+    // 18.6b: 방어 유닛은 ALT 결과와 상관없이 제거, 상륙한 유닛은 그 헥스로 (상륙 후 이동 없음)
+    for (const d of defenders) { d.dead = true; d.hex = null; logp(s, `  ✖ ${d.name} (해안 강습을 ALT로 해결, 18.6b)`); }
+    s.attackedHexes.push(hex);
+    // ALT 굴림은 이동 단계 함수를 그대로 쓰되, 상륙 후 이동은 없앤다
+    amphibiousLanding(s, ctx, lc.id, hex, { anyStep: true });
+    for (const u of cargo) if (!u.dead) { u.mpSpent = Infinity; u.moved = true; u.attacked = true; }
+    notify(s, `해안 강습을 ALT로 해결 — ${hexes[0]}`, ['방어측 선택 (18.6b): 방어 유닛 제거, ALT 굴림으로 상륙정·화물 손실만 판정, 상륙 후 이동 없음'], 'roll');
+    return;
+  }
+  // 공격 유닛을 상륙정 헥스(바다)에 둔 채로 전투 (결과 뒤 상륙 또는 전멸)
+  for (const u of cargo) { u.hex = lc.hex; }
+  if (lc.cargoTokens) { s.dumps.push({ id: `D${s.nextId++}`, side, hex: null, tokens: lc.cargoTokens, onUnitId: lc.id }); lc.cargoTokens = 0; }
+  // 18.6a B: 전투 보급은 상륙정의 SP에서만 — 다른 저장소는 잠시 막는다
+  const hiddenDumps = s.dumps.filter((d) => d.side === side && d.tokens > 0 && !(d.onUnitId && s.ships.some((x) => x.id === d.onUnitId && x.kind === 'landingCraft' && x.hex && hexDistance(x.hex, lc.hex!) <= 1)));
+  const saved = hiddenDumps.map((d) => [d, d.tokens, d.unlimited] as const);
+  for (const d of hiddenDumps) { d.tokens = 0; d.unlimited = false; }
+  try {
+    declareAttack(s, ctx, cargo.map((u) => u.id), hex, { arAttacker: o.arAttacker, askDefender: o.askDefender, beach: lc.id });
+  } finally {
+    for (const [d, t, u] of saved) { d.tokens = t; d.unlimited = u; }
+  }
 }
 
 function finishCombat(s: GameState): void {

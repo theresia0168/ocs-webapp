@@ -236,8 +236,8 @@ export function loadLandingCraft(s: GameState, ctx: Ctx, lcId: string, unitIds: 
 }
 
 /** 상륙 (18.5): ALT 굴림 — 이동 페이즈, 해안 헥스, 적 전투 유닛 없는 곳 */
-export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId): { loads: number; lost: number } {
-  needStep(s, ['mv.move'], 'ALT 상륙은 이동 페이즈에만 (18.5d)');
+export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o: { anyStep?: boolean } = {}): { loads: number; lost: number } {
+  if (!o.anyStep) needStep(s, ['mv.move'], 'ALT 상륙은 이동 페이즈에만 (18.5d)'); // 18.6b 해안 강습을 ALT로 해결할 때는 전투 페이즈
   const lc = s.ships.find((x) => x.id === lcId);
   if (!lc || lc.kind !== 'landingCraft' || lc.dead) throw new RuleError('상륙정 없음');
   if (lc.hex !== hex && !(lc.hex && ctx.map.neighbors(lc.hex).includes(hex))) throw new RuleError('상륙정이 그 해안 헥스(또는 인접 바다)에 있어야 함');

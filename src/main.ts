@@ -684,6 +684,14 @@ function renderActions(): void {
     const sh = game.ships.find((x) => x.id === [...selShip][0])!;
     if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(`<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
     if (sh.portDeployed) parts.push('<div class="muted">LST 항구 (1 SP, 보급원, 18.4f)</div>');
+    // 해안 강습 (18.6): 전투 단계, 실린 유닛이 있고, 같은·인접 해안 헥스에 적 전투 유닛
+    if (st.id === 'cb.combat' && sh.kind === 'landingCraft' && !sh.portDeployed && sh.hex && sh.side === side && sh.cargoUnits?.length) {
+      const tg = [sh.hex, ...map.neighbors(sh.hex)].filter((h) => map.isLand(h) && map.hex(h)?.coastal && combatUnitsAt(game, h, otherSide(side)).length && !game.attackedHexes.includes(h));
+      const re = sh.cargoUnits.map(U).reduce((a, u) => a + Math.min(3, u.re ?? 1), 0);
+      parts.push(tg.length
+        ? `<div>해안 강습 (18.6): 실린 유닛 ${sh.cargoUnits.length} (${re} RE, 3 RE 이하·전투 모드) · 전투 보급은 상륙정 SP에서만 · 공격측 옵션은 모두 손실 · 몰아내지 못하면 유닛·상륙정 전멸</div><div class="btns">${tg.map((h) => btn(`해안 강습 → ${h}`, `beach:${sh.id}:${h}`)).join('')}</div>`
+        : '<div class="muted">해안 강습: 같은·인접 해안 헥스에 적 전투 유닛이 없음</div>');
+    }
     if (st.groundMove) parts.push('<div class="muted">함선 이동: 바다 헥스 클릭</div>');
   }
   if (st.id === 'cleanup') parts.push('<div class="muted">정리 페이즈 자동 처리됨</div>');
@@ -1028,12 +1036,13 @@ function renderPending(): void {
       + `<div class="btns">${btn(can ? `보급 ${fmtTokens(pre.defCost)} 내고 방어` : pre.defInternal.length ? '내부 비축으로 방어' : '보급 없음 — 그대로 진행', 'dsup:pay')}${btn('보급 안 냄 (방어력 ½)', 'dsup:hold')}</div>`;
     return;
   }
-  const parts = [`<h3>${p.overrun ? '오버런' : '전투'} → ${p.defenderHex}</h3>`, ...p.summary.map((l) => `<div>${esc(l)}</div>`), `<div class="res">결과: <b>${esc(r.text)}</b></div>`];
+  const parts = [`<h3>${p.beach ? '해안 강습' : p.overrun ? '오버런' : '전투'} → ${p.defenderHex}</h3>`, ...p.summary.map((l) => `<div>${esc(l)}</div>`), `<div class="res">결과: <b>${esc(r.text)}</b></div>`];
   if (p.stage === 'attacker') {
     const o = r.attacker.option;
     parts.push(`<div>공격측(${SIDE_KO[p.attackerSide]}): 손실 L${r.attacker.loss}${o ? `, 옵션 ${o}` : ''}${r.attacker.exploit ? `, e${r.attacker.exploit}${p.exploitEligible ? '' : ' (이번 전투는 해당 없음 9.13b)'}` : ''}</div>`);
     const b: string[] = [];
-    for (let k = o; k >= 0; k--) b.push(btn(o ? `옵션 ${k}스텝 손실 + ${o - k}헥스 후퇴` : '적용', `pa:${k}`));
+    if (p.beach) b.push(btn(o ? `옵션 ${o}스텝 모두 손실 (해안 강습 18.6a C)` : '적용', `pa:${o}`));
+    else for (let k = o; k >= 0; k--) b.push(btn(o ? `옵션 ${k}스텝 손실 + ${o - k}헥스 후퇴` : '적용', `pa:${k}`));
     const alive = p.attackerIds.filter((id) => !U(id).dead);
     if (r.attacker.loss + o > 0 && alive.length > 1) parts.push(lossOrderHtml(alive, p.arAttacker, r.attacker.loss + o));
     parts.push(`<div class="btns">${b.join('')}</div>`);
@@ -1431,6 +1440,13 @@ async function onAct(a: string): Promise<void> {
       for (const p of [...(g2.pendingDrops ?? [])]) g2 = resolvePendingDrop(ctx, g2, p.hex);
       return g2;
     }); break;
+    case 'beach': {
+      const hex = y as HexId, def = otherSide(side);
+      const v = await dialog({ title: `해안 강습 → ${hex}: ${SIDE_KO[def]} 플레이어 선택 (18.6b)`, text: 'ALT로 해결하면 방어 유닛은 결과와 상관없이 제거되고, 공격측은 ALT 굴림으로 상륙정·화물 손실만 봅니다 (상륙 후 이동 없음, 보급 지출 없음). 일반 해안 강습이면 전투로 판정합니다.', choices: [['일반 해안 강습 (전투)', 'fight'], ['ALT로 해결', 'alt']] });
+      if (!v) return;
+      if (tryDo(() => Actions.beach(ctx, game, x!, hex, { defenderAlt: v === 'alt', askDefender: true }))) { selShip.clear(); selHex = hex; }
+      render(); break;
+    }
     case 'dsup': tryDo(() => Actions.defSupply(ctx, game, x === 'pay', defAr ?? undefined)); defAr = null; break;
     case 'skip': tryDo(() => toggleSupplySkip(game, x!)); break;
     case 'lstport': tryDo(() => Actions.lstPort(ctx, game, x!)); break;

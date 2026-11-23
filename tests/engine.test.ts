@@ -425,6 +425,44 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     expect(payTokens(acc, 400)).toBe(true);
     expect(accessibleDumps(s, ctx, 'allied', '40.07', null).some((a) => a.dump.unlimited)).toBe(false);
   });
+  it('해안 강습 (18.6): 3 RE·전투 모드 검사, 몰아내면 상륙 / 못 하면 전멸, ALT로 해결(18.6b)', async () => {
+    const { beachAssault } = await import('../src/engine/combat');
+    const { ctx, s } = await load('sicily2-5b');
+    // 상황 만들기: 상륙 대기를 모두 지우고 연합 전투 페이즈로
+    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    for (const a of g.aircraft) a.setup = undefined;
+    if (g.airActivation) g.airActivation.done = true;
+    g = goto(ctx, g, 'cb.combat');
+    // 적 전투 유닛이 있는 해안 헥스와 그 옆 바다
+    const m = ctx.map;
+    const tgtHex = [...new Set(g.units.filter((u) => u.side === 'axis' && u.hex && m.hex(u.hex)?.coastal && m.isLand(u.hex)).map((u) => u.hex!))]
+      .find((h) => m.neighbors(h).some((n) => !m.isLand(n)))!;
+    const sea = m.neighbors(tgtHex).find((n) => !m.isLand(n))!;
+    const lc = g.ships.find((x) => x.side === 'allied' && x.kind === 'landingCraft' && !x.dead)!;
+    lc.hex = sea; lc.portDeployed = false;
+    const inf = g.units.filter((u) => u.side === 'allied' && !u.dead && u.kind === 'combat' && u.faces.combat?.attackCapable && u.re <= 1).slice(0, 2);
+    for (const u of inf) { u.hex = null; u.onShip = lc.id; u.orientation = 'combat'; u.mode = null; u.attacked = false; }
+    lc.cargoUnits = inf.map((u) => u.id); lc.cargoTokens = 8;
+    for (const u of g.units.filter((x) => x.hex === tgtHex)) u.loyalty = 'passed';
+    // 이동 모드면 불가
+    const bad = structuredClone(g); bad.units.find((u) => u.id === inf[0]!.id)!.orientation = 'move';
+    expect(() => beachAssault(bad, ctx, lc.id, tgtHex)).toThrow(/전투 모드/);
+    // 18.6b: 방어측이 ALT를 고르면 방어 유닛 제거
+    const alt = structuredClone(g);
+    beachAssault(alt, ctx, lc.id, tgtHex, { defenderAlt: true });
+    expect(alt.units.some((u) => u.hex === tgtHex && u.side === 'axis' && !u.dead && u.kind === 'combat')).toBe(false);
+    // 일반 강습: 결과까지 처리하면 상륙했거나 전멸
+    const ba = structuredClone(g);
+    beachAssault(ba, ctx, lc.id, tgtHex);
+    expect(ba.pending?.beach?.lcId).toBe(lc.id);
+    const { attackerChoice, defenderChoice } = await import('../src/engine/combat');
+    attackerChoice(ba, ctx, {}); if (ba.pending) defenderChoice(ba, ctx, {});
+    expect(ba.pending).toBeNull();
+    const left = inf.map((u) => ba.units.find((x) => x.id === u.id)!).filter((u) => !u.dead);
+    const cleared = !ba.units.some((u) => u.hex === tgtHex && u.side === 'axis' && !u.dead && u.kind === 'combat');
+    if (cleared) expect(left.every((u) => u.hex === tgtHex)).toBe(true);
+    else { expect(left.length).toBe(0); expect(ba.ships.find((x) => x.id === lc.id)!.dead).toBe(true); }
+  });
   it('ALT: 묶음 하나만 혼합이면 그 몫의 상륙정·SP만 잃고, 나머지 SP는 남은 상륙정에 (ALT 표, 18.5f C)', async () => {
     const { ctx, s } = await load('sicily2-5b');
     let found = false;

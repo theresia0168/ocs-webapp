@@ -130,6 +130,8 @@ export interface PendingCombat {
   suppliedAttackers: string[];
   exploitEligible: boolean;
   summary: string[];
+  /** 해안 강습 (18.6): 공격 유닛을 실은 상륙정 */
+  beach?: { lcId: string };
 }
 
 export type Pending = PendingCombat;
