@@ -187,6 +187,7 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
   const overrun = !!opts.overrun;
   const attackers = attackerIds.map((id) => unitById(s, id));
   const defenders = validateAttack(s, ctx, attackers, hex, overrun);
+  if (opts.arAttacker && !attackerIds.includes(opts.arAttacker)) throw new RuleError('AR 유닛은 공격에 참여하는 유닛이어야 함 (9.6)');
   if (ctx.rules.factionOf) {
     const fs = new Set(attackers.map((u) => ctx.rules.factionOf!(u.nationality)));
     if (fs.size > 1) throw new RuleError(`한 공격에는 같은 진영 유닛만 (Sicily II 1.8a): ${[...fs].join(', ')}`);
@@ -245,7 +246,7 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
 }
 
 /** 방어측 보급 결정 (9.5 B): 내면 정상, 안 내면 방어력 1/2 */
-export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean): void {
+export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDefender?: string): void {
   const p = s.pending;
   if (!p || p.stage !== 'defSupply' || !p.pre) throw new RuleError('방어측 보급 결정 단계가 아님');
   const attackers = p.attackerIds.map((id) => unitById(s, id));
@@ -253,7 +254,9 @@ export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean): void
   const summary = [...p.summary];
   const pre = p.pre;
   s.pending = null;
-  resolveAttack(s, ctx, attackers, defenders, p.defenderHex, p.overrun, { arAttacker: pre.arAttacker, arDefender: pre.arDefender }, summary, !pay);
+  // 9.6: AR은 공격측이 먼저 밝히고(선언 때), 방어측이 그다음에 고른다
+  if (arDefender && !defenders.some((u) => u.id === arDefender)) throw new RuleError('AR 유닛은 전투에 참여하는 유닛이어야 함 (9.6)');
+  resolveAttack(s, ctx, attackers, defenders, p.defenderHex, p.overrun, { arAttacker: pre.arAttacker, arDefender: arDefender ?? pre.arDefender }, summary, !pay);
 }
 
 function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Unit[], hex: HexId, overrun: boolean, opts: { arAttacker?: string; arDefender?: string }, summary: string[], withhold: boolean): void {
@@ -275,8 +278,10 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
   const sMod = sr.total + drm - (hog ? 1 : 0);
   const th = overrun ? SURPRISE.overrun : SURPRISE.regular;
   let col = b.col;
-  if (sMod >= th.attacker) { const sh = d6(s.rng); col = Math.min(COMBAT_COLUMNS[b.cat].length - 1, col + sh); summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 공격측 기습, ${sh}열 오른쪽`); }
-  else if (sMod <= th.defender) { const sh = d6(s.rng); col = Math.max(0, col - sh); summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 방어측 기습, ${sh}열 왼쪽`); }
+  let sTxt = '기습 없음', sSev = 0;
+  const sDice: number[] = [...sr.dice];
+  if (sMod >= th.attacker) { const sh = d6(s.rng); col = Math.min(COMBAT_COLUMNS[b.cat].length - 1, col + sh); sTxt = `공격측 기습 → ${sh}열 오른쪽 (주사위 ${sh})`; sSev = 1; summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 공격측 기습, ${sh}열 오른쪽`); }
+  else if (sMod <= th.defender) { const sh = d6(s.rng); col = Math.max(0, col - sh); sTxt = `방어측 기습 → ${sh}열 왼쪽 (주사위 ${sh})`; sSev = 2; summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 방어측 기습, ${sh}열 왼쪽`); }
   else summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 기습 없음`);
   // 7) 전투 판정 (9.9)
   const cr = roll2d6(s.rng);
@@ -305,6 +310,12 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
     suppliedAttackers: attackers.map((u) => u.id), exploitEligible, summary,
   };
   s.pending = p;
+  // 결과 알림 (시작 굴림과 같은 방식: 헥스로 이동하며 한 단계씩)
+  const side = (r: { loss: number; option: number; exploit?: number; dg?: boolean }) => [r.loss ? `손실 ${r.loss}` : '', r.option ? `옵션 ${r.option}` : '', r.exploit ? `돌파 e${r.exploit}` : '', r.dg ? 'DG' : ''].filter(Boolean).join(' · ') || '없음';
+  notify(s, `${overrun ? '오버런' : '전투'} — ${hex}`, summary, 'roll', [
+    { hex, place: `기습 굴림 (9.8) · ${b.oddsLabel}`, dice: sDice, mod: `AR ${arA.name} ${effectiveAR(arA)} − ${arD.name} ${effectiveAR(arD)} = ${fmt(drm) || '±0'}${hog ? ', 진지 −1' : ''}`, result: sTxt, detail: `전투력 ${+b.att.toFixed(2)} : ${+b.def.toFixed(2)}${ds.supplied ? '' : ' (방어측 보급 없음 ½)'} · ${b.defTerrain.label}`, severity: sSev },
+    { hex, place: `전투 굴림 (9.9) · ${colLabel} 열`, dice: [...cr.dice], mod: `DRM ${fmt(drm) || '±0'}${hog ? ` −${hog.level}(진지)` : ''} = ${mod}`, result: text, detail: `공격측: ${side(res.attacker)} / 방어측: ${side(res.defender)}`, severity: res.attacker.loss || res.attacker.option > res.defender.option ? 2 : res.defender.loss ? 0 : 1 },
+  ]);
   logp(s, `${overrun ? '오버런' : '공격'}: ${attackers.map((u) => u.name).join(', ')} → ${hex}`);
   for (const l of summary) logp(s, '  ' + l);
 }
@@ -397,14 +408,23 @@ export interface SideChoice {
   retreatTo?: HexId;
   /** 방어측: 공격측이 후퇴했어도 옵션을 그대로 이행 (9.10c) */
   applyIgnorableOption?: boolean;
+  /** 9.11a: AR 유닛 다음으로 손실을 입을 순서 (유닛 id). 9.11c(모두 한 스텝씩 먼저)는 그대로 지킨다 */
+  lossOrder?: string[];
+}
+
+/** AR 유닛이 먼저 (9.11c), 그다음은 소유자가 정한 순서 (9.11a) */
+function lossOrdered(list: Unit[], arId: string, order?: string[]): Unit[] {
+  const ar = list.find((u) => u.id === arId);
+  const rest = list.filter((u) => u !== ar);
+  if (order?.length) rest.sort((a, b) => (order.indexOf(a.id) + 1 || 999) - (order.indexOf(b.id) + 1 || 999));
+  return ar ? [ar, ...rest] : rest;
 }
 
 export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   const p = s.pending;
   if (!p || p.stage !== 'attacker') throw new RuleError('공격측 결과 단계가 아님');
   const atk = p.attackerIds.map((id) => unitById(s, id)).filter((u) => !u.dead);
-  const ar = atk.find((u) => u.id === p.arAttacker);
-  const ordered = ar ? [ar, ...atk.filter((u) => u !== ar)] : atk;
+  const ordered = lossOrdered(atk, p.arAttacker, ch.lossOrder);
   const r = p.result.attacker;
   if (r.loss) { logp(s, `공격측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true); }
   const o = r.option;
@@ -446,8 +466,7 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   const p = s.pending;
   if (!p || p.stage !== 'defender') throw new RuleError('방어측 결과 단계가 아님');
   const def = p.defenderIds.map((id) => unitById(s, id)).filter((u) => !u.dead && u.hex === p.defenderHex);
-  const ar = def.find((u) => u.id === p.arDefender);
-  const ordered = ar ? [ar, ...def.filter((u) => u !== ar)] : def;
+  const ordered = lossOrdered(def, p.arDefender, ch.lossOrder);
   const r = p.result.defender;
   const anyResult = r.loss || r.option || r.dg;
   if (anyResult) for (const u of def) if (u.mode === 'reserve') u.mode = null; // 5.7d
@@ -682,3 +701,92 @@ export function specializedCombat(s: GameState, ctx: Ctx, hex: HexId, side: Side
 
 /** 유닛 하나의 스텝 손실(외부용) */
 export { loseStep };
+
+// ---------------- 목표 헥스 먼저 고르는 전투 화면용 (9.1) ----------------
+
+/** 이 유닛이 이 헥스를 (전투 단계에) 공격할 수 없는 이유. 공격할 수 있으면 null */
+export function attackerIssue(s: GameState, ctx: Ctx, u: Unit, hex: HexId): string | null {
+  const step = currentStep(s.pos);
+  if (!onMap(u) || !isCombatUnit(u)) return '전투 유닛이 아님';
+  if (hexDistance(u.hex!, hex) !== 1) return '인접하지 않음';
+  if (u.kind === 'hq' || u.kind === 'artillery') return '사령부·포병은 공격 불가 (9.1e)';
+  if (!face(u).attackCapable) return '괄호 전투력 — 방어만 (9.1e)';
+  if (u.mode === 'strat') return '전략 이동 모드 (9.1e)';
+  if (u.mode === 'reserve') return '해제되지 않은 예비 (9.1e)';
+  if (u.attacked) return '이번 단계에 이미 공격함 (9.1c)';
+  if (step.id === 'ex.combat' && !(u.released || u.mode === 'exploit')) return '돌파 페이즈: 해제된 예비·돌파 모드만 (11.0a)';
+  if (!canEnterForCombat(ctx.map, u.hex!, hex, face(u).mobility, false)) return '이동으로 들어갈 수 없는 헥스 (9.1f)';
+  if (u.internal === 'exhausted' && !accessibleDumps(s, ctx, u.side, u.hex!, u).length) return '보급 없음·내부 비축 소진 (12.10c)';
+  return null;
+}
+
+export interface AttackTarget {
+  hex: HexId;
+  /** 공격할 수 있는 아군 */
+  eligible: Unit[];
+  /** 인접했지만 공격할 수 없는 아군과 이유 */
+  blocked: Array<{ unit: Unit; why: string }>;
+}
+
+/** 지금 공격할 수 있는 적 헥스 (9.1c: 이미 공격받은 헥스 제외) */
+export function attackTargets(s: GameState, ctx: Ctx, side: Side): Map<HexId, AttackTarget> {
+  const out = new Map<HexId, AttackTarget>();
+  const step = currentStep(s.pos);
+  if (step.id !== 'cb.combat' && step.id !== 'ex.combat') return out;
+  const enemyHexes = new Set(s.units.filter((u) => u.side !== side && onMap(u) && isCombatUnit(u)).map((u) => u.hex!));
+  const mine = s.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u));
+  for (const hex of enemyHexes) {
+    if (s.attackedHexes.includes(hex) || !ctx.map.hex(hex)) continue;
+    const t: AttackTarget = { hex, eligible: [], blocked: [] };
+    for (const u of mine) {
+      if (hexDistance(u.hex!, hex) !== 1) continue;
+      const why = attackerIssue(s, ctx, u, hex);
+      if (why) t.blocked.push({ unit: u, why }); else t.eligible.push(u);
+    }
+    if (t.eligible.length) out.set(hex, t);
+  }
+  return out;
+}
+
+/** 공격 보급 미리보기 (12.4: 공격 스텝당 1T) */
+export function attackSupplyNeed(s: GameState, ctx: Ctx, attackers: Unit[]): { tokens: number; internal: string[] } {
+  let tokens = 0;
+  const internal: string[] = [];
+  for (const u of attackers) {
+    const cost = Math.max(1, stepsLeft(u));
+    tokens += cost;
+    const have = accessibleDumps(s, ctx, u.side, u.hex!, u).reduce((a, x) => a + (x.dump.unlimited ? 999 : x.dump.tokens), 0);
+    if (have < cost) internal.push(u.name);
+  }
+  return { tokens, internal };
+}
+
+/** 승산 열·AR 차이·진지로 본 결과 확률 (9.8 기습 → 9.9 판정을 모두 펼쳐서) */
+export function combatForecast(cat: TerrainCat, col: number, drm: number, hedgehog: number, overrun = false): {
+  atkSurprise: number; defSurprise: number; defHit: number; atkHit: number; exploit: number;
+} {
+  const p2 = (n: number) => (6 - Math.abs(n - 7)) / 36; // 2d6 = n 의 확률
+  const th = overrun ? SURPRISE.overrun : SURPRISE.regular;
+  const maxCol = COMBAT_COLUMNS[cat].length - 1;
+  let atkS = 0, defS = 0;
+  const colP = new Map<number, number>();
+  const add = (c: number, p: number) => colP.set(c, (colP.get(c) ?? 0) + p);
+  for (let r = 2; r <= 12; r++) {
+    const m = r + drm - (hedgehog ? 1 : 0), p = p2(r);
+    if (m >= th.attacker) { atkS += p; for (let k = 1; k <= 6; k++) add(Math.min(maxCol, col + k), p / 6); }
+    else if (m <= th.defender) { defS += p; for (let k = 1; k <= 6; k++) add(Math.max(0, col - k), p / 6); }
+    else add(col, p);
+  }
+  let defHit = 0, atkHit = 0, exploit = 0;
+  for (const [c, pc] of colP) {
+    for (let r = 2; r <= 12; r++) {
+      const row = Math.max(1, Math.min(15, r + drm - hedgehog)) - 1;
+      const res = parseCombatResult(COMBAT_TABLE[row]![c]!);
+      const p = pc * p2(r);
+      if (res.defender.loss || res.defender.option) defHit += p;
+      if (res.attacker.loss) atkHit += p;
+      if (res.attacker.exploit) exploit += p;
+    }
+  }
+  return { atkSurprise: atkS, defSurprise: defS, defHit, atkHit, exploit };
+}

@@ -236,7 +236,7 @@ export function loadLandingCraft(s: GameState, ctx: Ctx, lcId: string, unitIds: 
 }
 
 /** 상륙 (18.5): ALT 굴림 — 이동 페이즈, 해안 헥스, 적 전투 유닛 없는 곳 */
-export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId): void {
+export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId): { loads: number; lost: number } {
   needStep(s, ['mv.move'], 'ALT 상륙은 이동 페이즈에만 (18.5d)');
   const lc = s.ships.find((x) => x.id === lcId);
   if (!lc || lc.kind !== 'landingCraft' || lc.dead) throw new RuleError('상륙정 없음');
@@ -260,12 +260,12 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
   for (const u of cargo) { if (re + currentRE(u) > 3 && cur.length) { groups.push(cur); cur = []; re = 0; } cur.push(u); re += currentRE(u); }
   if (cur.length) groups.push(cur);
   if (!groups.length) groups.push([]);
-  let lcLost = false;
+  let bad = 0;
   for (const g of groups) {
     const r = roll2d6(s.rng).total + drm;
     const res = r <= failMax ? 'fail' : r <= mixedMax ? 'mixed' : 'ok';
     logp(s, `ALT ${hex} (${key}): ${r - drm}${drm ? (drm > 0 ? '+' : '') + drm : ''}=${r} → ${res === 'fail' ? '실패' : res === 'mixed' ? '혼합' : '성공'}${mods.length ? ' [' + mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', ') + ']' : ''}`);
-    if (res !== 'ok') lcLost = true;
+    if (res !== 'ok') bad++; // 그 묶음을 실은 상륙정만 파괴 (ALT 표: 실패·혼합 = LC destroyed)
     let landed = g;
     if (res === 'fail') {
       const kill = Math.ceil(g.length / 2);
@@ -281,17 +281,23 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
       (u as Unit & { onShip?: string }).onShip = undefined;
     }
   }
+  // 18.5f B·C: 결과는 3 RE 묶음마다 따로. 파괴된 묶음의 상륙정과 거기 실린 SP만 잃는다.
+  // (어느 상륙정에 SP가 실렸는지는 기록이 없어 묶음 수에 비례해 잃는 것으로 가정)
+  const lcLost = bad === groups.length;
   if (lc.cargoTokens) {
-    if (lcLost) logp(s, `  실린 보급 ${lc.cargoTokens}T 상실 (18.5e: ALT로는 보급 하역 불가)`);
-    else {
-      logp(s, `  보급 ${lc.cargoTokens}T는 상륙정에 남음 — 인접 유닛이 직접 보급으로 씀 (18.5e)`);
-      s.dumps.push({ id: `D${s.nextId++}`, side: lc.side, hex: null, tokens: lc.cargoTokens, onUnitId: lc.id });
-      lc.cargoTokens = 0;
+    const lostT = lcLost ? lc.cargoTokens : Math.round((lc.cargoTokens * bad) / groups.length);
+    if (lostT) logp(s, `  실린 보급 ${lostT}T 상실 — 파괴된 상륙정 ${bad}/${groups.length}묶음 몫 (ALT 표, 18.5f C)`);
+    const keep = lc.cargoTokens - lostT;
+    if (keep > 0 && !lcLost) {
+      logp(s, `  보급 ${keep}T는 남은 상륙정에 — 인접 유닛이 직접 보급으로 씀 (18.5e)`);
+      s.dumps.push({ id: `D${s.nextId++}`, side: lc.side, hex: null, tokens: keep, onUnitId: lc.id });
     }
+    lc.cargoTokens = 0;
   }
   lc.cargoUnits = [];
-  if (lcLost) { lc.dead = true; lc.hex = null; if (lc.cargoTokens) lc.cargoTokens = 0; }
+  if (lcLost) { lc.dead = true; lc.hex = null; }
   else lc.hex = hex;
+  return { loads: groups.length, lost: bad };
 }
 
 // ---------------- 공사 (13.8d, 15.3, 15.4, 16.0, 19.0) ----------------

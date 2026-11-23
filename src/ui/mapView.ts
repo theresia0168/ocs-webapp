@@ -33,6 +33,14 @@ export interface MapViewState {
   fogSide?: 'allied' | 'axis' | null;
   /** 강조할 오프맵 기지·박스 ('off:Tunisia', 'box:Tunisia') */
   targetBoxes?: Set<string> | null;
+  /** 전투 단계: 공격할 수 있는 적 헥스 (빨간 테두리) */
+  attackTargets?: Set<HexId> | null;
+  /** 전투 단계: 이번 단계에 이미 공격받은 헥스 (9.1c, 회색) */
+  attackedHexes?: Set<HexId> | null;
+  /** 전투 단계: 이미 공격한 유닛을 흐리게 */
+  combatSpent?: boolean;
+  /** 처리 중인 전투: 목표 헥스와 공격 출발 헥스 */
+  combatHexes?: { target: HexId; from: HexId[] } | null;
 }
 
 /** 지도 아래 받침(트레이)에 그리는 임시 칸: 시작 배치 대기 항공기, 섬 도착 증원 */
@@ -427,6 +435,12 @@ export class MapView {
       if (this.map.hex(s.range.origin)) { this.path(s.range.origin); c.lineWidth = 8; c.strokeStyle = '#fff'; c.stroke(); }
     }
     if (s.targets) { this.fill(s.targets, 'rgba(60,220,120,0.35)'); }
+    if (s.attackedHexes) for (const h of s.attackedHexes) { if (!this.map.hex(h)) continue; this.path(h); c.fillStyle = 'rgba(40,40,40,0.35)'; c.fill(); c.strokeStyle = 'rgba(160,160,160,0.9)'; c.lineWidth = 3; c.stroke(); }
+    if (s.attackTargets) for (const h of s.attackTargets) { if (!this.map.hex(h)) continue; this.path(h); c.fillStyle = 'rgba(230,40,40,0.16)'; c.fill(); c.strokeStyle = 'rgba(235,45,45,0.95)'; c.lineWidth = 4; c.stroke(); }
+    if (s.combatHexes) {
+      for (const h of s.combatHexes.from) { if (!this.map.hex(h)) continue; this.path(h); c.strokeStyle = 'rgba(255,150,30,0.9)'; c.lineWidth = 4; c.setLineDash([10, 6]); c.stroke(); c.setLineDash([]); }
+      if (this.map.hex(s.combatHexes.target)) { this.path(s.combatHexes.target); c.fillStyle = 'rgba(230,40,40,0.22)'; c.fill(); c.strokeStyle = '#ff3b30'; c.lineWidth = 6; c.stroke(); }
+    }
     if (s.selectedHex && this.map.hex(s.selectedHex)) { this.path(s.selectedHex); c.strokeStyle = '#ffde3b'; c.lineWidth = 6; c.stroke(); }
     if (s.game) { this.hits = []; this.drawBoxes(s.game); this.drawFacilities(s.game); this.drawUnits(s.game); this.drawGroundBoxes(s.game); this.drawTray(s.game); this.drawSupplySources(); }
     this.drawFocus();
@@ -665,6 +679,12 @@ export class MapView {
       c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x + S - w / 2, y + 8);
     }
     if (u.moved) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x, y, S, S); }
+    if (this.state.combatSpent && u.attacked) {
+      c.fillStyle = 'rgba(30,30,30,0.5)'; c.fillRect(x, y, S, S);
+      c.font = 'bold 11px system-ui, sans-serif'; const w = c.measureText('공격함').width + 6;
+      c.fillStyle = 'rgba(90,90,90,0.95)'; c.fillRect(x, y + S - 15, w, 15);
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('공격함', x + w / 2, y + S - 7);
+    }
     const carried = this.state.game?.dumps.filter((d) => d.onUnitId === u.id).reduce((a, d) => a + d.tokens, 0) ?? 0;
     if (carried > 0 && showCarried) this.drawCarried(x, y + S, carried, S);
     if (register) this.hits.push({ id: u.id, hex: u.hex!, x, y, w: S, h: S });

@@ -8,13 +8,13 @@ import {
   reachFor, releaseReserve, RuleError, makeCtx, type GameState,
 } from './engine/state';
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
-import { previewAttack, retreatOptions } from './engine/combat';
+import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { barrageCost } from './engine/barrage';
 import { isOffMap, type MissionType } from './engine/air';
 import type { Ctx } from './engine/supply';
 import { accessibleDumps, totalTokens } from './engine/supply';
 import {
-  airFace, effectiveMA, face, fmtTokens, isCombatUnit, modeName, onMap, otherSide, stepsLeft,
+  airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit,
 } from './engine/units';
 import { demoFromCounters } from './scenarios/sicily2-demo';
@@ -63,7 +63,27 @@ let fogMode = 'curtain';
 try { fogMode = localStorage.getItem('ocs.fog') ?? 'curtain'; } catch { /* 저장소 없음 */ }
 let lastViewer: Side | null = null;
 /** 지금 화면을 보는 진영 (핫시트: 행동하는 진영, 없으면 페이즈측·첫 플레이어). 안개 끔이면 null */
-const viewerSide = (): Side | null => (fogMode === 'off' ? null : acting() ?? phasingSide(game.pos) ?? game.pos.firstPlayer);
+/** 전투 처리 중 결정을 내리는 진영 (방어측 보급·AR·손실은 방어측) */
+const pendingSide = (): Side | null => {
+  const p = game?.pending;
+  if (!p || p.stage === 'done') return null;
+  return p.stage === 'defSupply' || p.stage === 'defender' ? otherSide(p.attackerSide) : p.attackerSide;
+};
+const viewerSide = (): Side | null => (fogMode === 'off' ? null : pendingSide() ?? acting() ?? phasingSide(game.pos) ?? game.pos.firstPlayer);
+/** 전투: 고른 AR 유닛 (9.6), 손실 순서 (9.11a) */
+let atkAr: string | null = null;
+let defAr: string | null = null;
+let lossOrder: string[] = [];
+let lossFor = '';
+let tgCache: { key: string; v: Map<HexId, AttackTarget> } | null = null;
+/** 지금 공격할 수 있는 적 헥스 (전투 단계, 행동 진영) */
+function combatTargets(): Map<HexId, AttackTarget> {
+  const st = currentStep(game.pos), side = actingSide(game.pos);
+  if ((st.id !== 'cb.combat' && st.id !== 'ex.combat') || !side || game.pending) return new Map();
+  const key = `${history.length}|${game.log.length}|${game.pos.turn}.${game.pos.playerTurn}.${game.pos.stepIndex}`;
+  if (tgCache?.key !== key) tgCache = { key, v: attackTargets(game, ctx, side) };
+  return tgCache.v;
+}
 /** 확인 대기 중인 알림 (화면 위 가운데 창, 하나씩) */
 const noticeQ: Notice[] = [];
 
@@ -203,6 +223,16 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
     return;
   }
   const st = step();
+  // 전투 단계: 목표 헥스 먼저 (공격할 수 있는 유닛을 모두 골라 둠 — 미리 고른 유닛이 있으면 그것만)
+  const tg = combatTargets().get(hex);
+  if (tg) {
+    const ids = new Set(tg.eligible.map((u) => u.id));
+    const pre = [...sel].filter((id) => ids.has(id));
+    if (selHex !== hex || !pre.length) { sel.clear(); for (const id of (pre.length ? pre : [...ids])) sel.add(id); atkAr = null; }
+    selShip.clear(); selAir.clear();
+    selHex = hex; selBox = null;
+    render(); return;
+  }
   // 시작 배치: 고른 항공기를 이 헥스의 기지에
   const setupAir = [...selAir].filter((id) => game.aircraft.find((a) => a.id === id)?.setup);
   if (setupAir.length) {
@@ -250,7 +280,17 @@ function onCounterClick(id: string, m: ClickMods): void {
   if (!u?.hex) return;
   const side = acting();
   // 적 카운터나 대상 고르기 중이면 헥스 클릭으로 처리 (공격·오버런 대상 등)
+  // 전투 후 전진 (9.12g): 지도에서 전진할 유닛을 넣고 빼기
+  if (game.pending?.stage === 'advance' && game.pending.suppliedAttackers.includes(id)) {
+    if (sel.has(id)) sel.delete(id); else sel.add(id);
+    render(); return;
+  }
   if (pick || (side && u.side !== side)) { onHexClick(u.hex, m); return; }
+  const tgt = selHex ? combatTargets().get(selHex) : undefined;
+  if (tgt && tgt.eligible.some((x) => x.id === id) && !m.shift) {
+    if (sel.has(id)) sel.delete(id); else sel.add(id);
+    render(); return;
+  }
   const inBoxNow = u.hex.startsWith('box:');
   const stack = (inBoxNow ? game.units.filter((x) => x.hex === u.hex && !x.dead && x.arrivesTurn === undefined) : unitsAt(u.hex)).filter((x) => x.side === u.side);
   if (m.shift) {
@@ -473,7 +513,8 @@ function renderActions(): void {
   if ((game.pendingLandings?.length || game.pendingDrops?.length) && st.id === 'mv.move') {
     parts.push(`<div class="pick">▶ 시나리오 5: 상륙정은 이미 도착했습니다. 전투기 초계·함선 이동을 먼저 하고, 아래에서 상륙(ALT)과 공수 강하를 판정하세요 (규칙서 6.0)</div>`
       + `<div class="btns">${(game.pendingLandings ?? []).map((p) => btn(`ALT 상륙 ${p.hex} (${p.unitIds.length}유닛${p.tokens ? `, ${fmtTokens(p.tokens)}` : ''})`, `pland:${p.hex}`, '18.5 ALT: 3 RE마다 2d6')).join('')}`
-      + `${(game.pendingDrops ?? []).map((p) => btn(`공수 강하 ${p.hex} (${p.unitIds.length}유닛)`, `pdrop:${p.hex}`, '3.3e 산개 후 성공 굴림 (요격·대공 생략)')).join('')}</div>`);
+      + `${(game.pendingDrops ?? []).map((p) => btn(`공수 강하 ${p.hex} (${p.unitIds.length}유닛)`, `pdrop:${p.hex}`, '3.3e 산개 후 성공 굴림 (요격·대공 생략)')).join('')}${btn('남은 것 모두 판정', 'pall')}</div>`
+      + '<div class="muted">모두 판정해야 다음 단계로 넘어갈 수 있습니다</div>');
   }
   const island = game.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined && u.side === acting());
   if (island.length && step().id === 'reinforcement') parts.push(`<div class="pick">▶ 섬 도착 증원 ${island.length}개: 지도 아래 칸에서 고르고 초록 항구를 클릭 (2.1b)</div>`);
@@ -503,15 +544,16 @@ function renderActions(): void {
   if (st.id === 'supply') parts.push('<div class="muted">처리 순서: 탄약 재비축(12.10e) → 일반 보급 확인(12.6, 안 되면 SP로 일반 보급 12.6c) → 보급 부족 유닛 손실 판정(12.8). 결과는 알림 창과 카운터의 \'보급부족\' 표시. 헤더의 \'보급 범위\'로 범위를 볼 수 있음</div>');
   if (st.id === 'mv.move' && phasingSide(game.pos) === acting()) parts.push(`<div class="muted">보급 들여오기: 박스(${Object.entries(BOX_OWNER).filter(([p, sd]) => sd === acting() && p.startsWith('box:')).map(([p]) => p.slice(4)).join(', ')})를 클릭 → '해상 수송' (남은 수송량 ${fmtTokens(Math.max(0, ctx.rules.seaCap(game, acting()!) * 4 - game.seaCapUsed[acting()!] * 4))}), 또는 오프맵 기지의 수송기로 항공 수송</div>`);
   // 전투
-  if ((st.id === 'cb.combat' || st.id === 'ex.combat') && side) {
-    const atk = selUnits().filter((u) => u.side === side);
-    if (atk.length && selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
-      try {
-        const p = previewAttack(game, ctx, atk.map((u) => u.id), selHex);
-        const hideDef = !!viewerSide();
-        parts.push(hideDef ? `<div>공격 전투력 ${+p.att.toFixed(2)} · 방어측 전투력과 승산은 판정 때 공개 (전장의 안개 4.9b) · 지형 ${({ open: '개방', close: '경장해', vclose: '중장해', xclose: '대장해' } as Record<string, string>)[p.cat]}</div><div class="btns">${btn(`${selHex} 공격`, 'attack', '공격 보급을 낸 뒤 방어측이 보급을 낼지 정합니다 (9.5)')}</div>` : `<div>예상: ${+p.att.toFixed(2)} : ${+p.def.toFixed(2)} → <b>${p.oddsLabel}</b> (${({ open: '개방 지형', close: '경장해 지형', vclose: '중장해 지형', xclose: '대장해 지형' } as Record<string, string>)[p.cat]}, 방어측 최선 지형 ${esc(p.defTerrain.label)})${p.hedgehog ? `, 진지 ${p.hedgehog}` : ''} — 방어측이 보급을 내는 경우</div><div class="btns">${btn(`${selHex} 공격`, 'attack', '공격 보급을 낸 뒤 방어측이 보급을 낼지 정합니다 (9.5)')}</div>`);
-      } catch (e) { parts.push(`<div class="muted">${esc((e as Error).message)}</div>`); }
-    } else parts.push('<div class="muted">공격할 유닛을 체크(여러 헥스 가능)한 뒤 적 헥스를 클릭</div>');
+  if ((st.id === 'cb.combat' || st.id === 'ex.combat') && side && !game.pending) {
+    const tg = combatTargets();
+    const t = selHex ? tg.get(selHex) : undefined;
+    if (t) parts.push(attackPanel(t));
+    else if (selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
+      const adj = game.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u) && u.hex && hexDistance(u.hex, selHex!) === 1);
+      const why = game.attackedHexes.includes(selHex) ? '이번 단계에 이미 공격받은 헥스 (9.1c)' : adj.length ? '인접한 아군이 모두 공격할 수 없음' : '인접한 아군 전투 유닛이 없음';
+      parts.push(`<div><b>${selHex}</b>: 공격할 수 없음 — ${why}</div>` + (game.attackedHexes.includes(selHex) ? '' : adj.map((u) => `<div class="muted">· ${esc(u.name)} — ${esc(attackerIssue(game, ctx, u, selHex!) ?? '')}</div>`).join('')));
+    }
+    if (!t) parts.push(`<div class="pick">▶ 빨간 테두리 = 공격할 수 있는 적 헥스 ${tg.size}곳. 클릭하면 공격할 수 있는 유닛이 모두 골라지고, 빼고 싶은 유닛은 체크를 풀면 됩니다${game.attackedHexes.length ? ` · 회색 = 이번 단계에 공격받은 헥스 ${game.attackedHexes.length}곳 (9.1c)` : ''}</div>`);
   }
   // 포격
   if (st.id.endsWith('barrage') && side) {
@@ -544,6 +586,54 @@ function renderActions(): void {
   if (st.id === 'cleanup') parts.push('<div class="muted">정리 페이즈 자동 처리됨</div>');
   if (!parts.length) parts.push('<div class="muted">카운터 클릭 = 선택 · Ctrl+클릭 = 추가/빼기 · Shift+클릭 = 스택(박스) 전체 · 더블클릭 = 스택 펼치기 · 파란 헥스 클릭(또는 오른쪽 클릭) = 이동 · 오른쪽 클릭 = 모드 · Esc = 선택 해제</div>');
   $('actions').innerHTML = parts.join('');
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const CAT_KO: Record<string, string> = { open: '개방', close: '경장해', vclose: '중장해', xclose: '대장해' };
+
+/** 목표 헥스를 고른 뒤의 공격 패널: 출발 헥스별 유닛 체크, AR 유닛, 승산·보급 미리보기 */
+function attackPanel(t: AttackTarget): string {
+  const chosen = t.eligible.filter((u) => sel.has(u.id));
+  const ar = chosen.find((u) => u.id === atkAr) ?? [...chosen].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0];
+  const byHex = new Map<HexId, Unit[]>();
+  for (const u of t.eligible) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
+  const fogged = !!viewerSide();
+  const top = fogged ? visibleTop(combatUnitsAt(game, t.hex, otherSide(t.eligible[0]!.side))) : null;
+  const rows = [...byHex].map(([h, list]) => `<div class="muted">${h}에서</div>` + list.map((u) => {
+    const f = face(u);
+    return `<div class="uhead atkrow"><label><input type="checkbox" data-sel="${u.id}" ${sel.has(u.id) ? 'checked' : ''}> ${thumb(faceImage(u))} <span class="uname ${u.side}">${esc(u.name)}</span></label> <span class="muted">공격 ${f.strength} · AR ${effectiveAR(u)} · ${stepsLeft(u)}스텝${u.internal !== 'ok' ? ` · ${u.internal === 'low' ? '탄약 부족' : '탄약 고갈'}` : ''}</span>`
+      + (sel.has(u.id) ? ` <label class="arpick" title="AR 유닛 (9.6): 이 유닛의 AR로 기습·판정 DRM을 정하고, 첫 스텝 손실을 이 유닛이 입음 (9.11c)"><input type="radio" name="atkar" data-atkar="${u.id}" ${u === ar ? 'checked' : ''}> AR</label>` : '')
+      + '</div>';
+  }).join('')).join('');
+  const blocked = t.blocked.length ? `<details><summary class="muted">인접했지만 공격할 수 없는 유닛 ${t.blocked.length}</summary>${t.blocked.map((b) => `<div class="muted">· ${esc(b.unit.name)} — ${esc(b.why)}</div>`).join('')}</details>` : '';
+  let pv = '';
+  if (chosen.length) {
+    try {
+      const p = previewAttack(game, ctx, chosen.map((u) => u.id), t.hex);
+      const need = attackSupplyNeed(game, ctx, chosen);
+      const sup = `공격 보급 ${fmtTokens(need.tokens)} (스텝당 1T, 12.4)${need.internal.length ? ` · 보급이 모자라 내부 비축 사용: ${esc(need.internal.join(', '))}` : ''}`;
+      if (fogged) pv = `<div>공격 전투력 <b>${+p.att.toFixed(2)}</b> · 방어 지형 ${CAT_KO[p.cat]}${top ? ` · 보이는 방어 유닛 ${esc(top.name)}` : ''}</div><div class="muted">방어측 전투력·승산은 판정 때 공개 (전장의 안개 4.9b)</div><div>${sup}</div>`;
+      else {
+        const dAr = Math.max(...p.defenders.map((u) => effectiveAR(u)));
+        const drm = (ar ? effectiveAR(ar) : 0) - dAr;
+        const fc = combatForecast(p.cat, p.col, drm, p.hedgehog);
+        pv = `<div>예상 <b>${+p.att.toFixed(2)} : ${+p.def.toFixed(2)} → ${p.oddsLabel}</b> (${CAT_KO[p.cat]}, 방어 지형 ${esc(p.defTerrain.label)}${p.hedgehog ? `, 진지 ${p.hedgehog}` : ''}) · AR ${ar ? effectiveAR(ar) : '-'} − 방어 최고 ${dAr} = DRM ${drm >= 0 ? '+' : ''}${drm}</div>`
+          + `<div class="muted">방어측이 보급을 내는 경우 · 기습: 공격측 ${pct(fc.atkSurprise)} / 방어측 ${pct(fc.defSurprise)} · 방어측 손실·옵션 ${pct(fc.defHit)} · 공격측 손실 ${pct(fc.atkHit)} · 돌파 ${pct(fc.exploit)}</div><div>${sup}</div>`;
+      }
+    } catch (e) { pv = `<div class="bad">${esc((e as Error).message)}</div>`; }
+  }
+  return `<div><b>목표 ${t.hex}</b> — 공격할 유닛 (출발 헥스 ${byHex.size}곳)</div>${rows}${blocked}${pv}`
+    + `<div class="btns">${chosen.length ? btn(`${t.hex} 공격 (${chosen.length}유닛)`, 'attack', '공격 보급을 낸 뒤 방어측이 보급을 낼지 정합니다 (9.5)') : ''}${chosen.length < t.eligible.length ? btn('전부 선택', 'atkall') : ''}${btn('목표 취소', 'atkcancel')}</div>`;
+}
+
+/** 손실 순서 (9.11a·c): AR 유닛이 먼저, 나머지는 소유자가 ▲로 바꿈 */
+function lossOrderHtml(ids: string[], arId: string, n: number): string {
+  const key = `${game.pending?.id}|${ids.join(',')}`;
+  if (lossFor !== key) { lossFor = key; lossOrder = ids.filter((id) => id !== arId); }
+  if (n < 2 || !lossOrder.length) return ''; // 한 스텝이면 AR 유닛이 입으므로 순서가 의미 없음
+  const ar = U(arId);
+  const list = lossOrder.map((id, i) => `<span class="lossitem">${i + 2}. ${esc(U(id).name)}${i > 0 ? `<button data-act="lossup:${id}" title="앞으로">▲</button>` : ''}</span>`).join(' ');
+  return `<div class="muted">손실 순서 (9.11c: AR 유닛이 첫 스텝, 모두 한 스텝씩 잃은 뒤 두 번째): 1. ${ar ? esc(ar.name) : '-'} (AR) ${list}</div>`;
 }
 
 function hexInfo(hex: HexId): string {
@@ -779,6 +869,14 @@ function renderPending(): void {
     el.innerHTML = `<h3>${p.overrun ? '오버런' : '전투'} → ${p.defenderHex}: 방어측(${SIDE_KO[dside]}) 보급 결정 (9.5)</h3>`
       + p.summary.map((l) => `<div>${esc(l)}</div>`).join('')
       + `<div>방어 보급 ${fmtTokens(pre.defCost)} 필요 (방어 RE 1 이하면 1T) · 방어 유닛이 쓸 수 있는 SP ${pre.defAvailT >= 999 ? '무제한' : fmtTokens(pre.defAvailT)}${!can && pre.defInternal.length ? ` · 모자라면 내부 비축 사용 (${esc(pre.defInternal.join(', '))} → 탄약 부족/고갈)` : ''}</div>`
+      + (() => {
+        const defs = p.defenderIds.map(U).filter((u) => u && !u.dead);
+        if (defs.length < 2) return '';
+        const best = [...defs].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0]!;
+        const cur = defs.find((u) => u.id === defAr) ?? best;
+        const atkArU = p.pre?.arAttacker ? U(p.pre.arAttacker) : null;
+        return `<div>방어측 AR 유닛 (9.6 — 공격측은 ${atkArU ? `${esc(atkArU.name)} AR ${effectiveAR(atkArU)}` : '최고 AR'}): ${defs.map((u) => `<label class="arpick"><input type="radio" name="defar" data-defar="${u.id}" ${u === cur ? 'checked' : ''}> ${esc(u.name)} (AR ${effectiveAR(u)})</label>`).join(' ')}</div><div class="muted">AR 유닛이 첫 스텝 손실을 입습니다 (9.11c)</div>`;
+      })()
       + `<div class="muted">내지 않으면 방어력이 절반이 됩니다 (9.5 B). ${SIDE_KO[dside]} 플레이어가 고르세요.</div>`
       + `<div class="btns">${btn(can ? `보급 ${fmtTokens(pre.defCost)} 내고 방어` : pre.defInternal.length ? '내부 비축으로 방어' : '보급 없음 — 그대로 진행', 'dsup:pay')}${btn('보급 안 냄 (방어력 ½)', 'dsup:hold')}</div>`;
     return;
@@ -789,6 +887,8 @@ function renderPending(): void {
     parts.push(`<div>공격측(${SIDE_KO[p.attackerSide]}): 손실 L${r.attacker.loss}${o ? `, 옵션 ${o}` : ''}${r.attacker.exploit ? `, e${r.attacker.exploit}${p.exploitEligible ? '' : ' (이번 전투는 해당 없음 9.13b)'}` : ''}</div>`);
     const b: string[] = [];
     for (let k = o; k >= 0; k--) b.push(btn(o ? `옵션 ${k}스텝 손실 + ${o - k}헥스 후퇴` : '적용', `pa:${k}`));
+    const alive = p.attackerIds.filter((id) => !U(id).dead);
+    if (r.attacker.loss + o > 0 && alive.length > 1) parts.push(lossOrderHtml(alive, p.arAttacker, r.attacker.loss + o));
     parts.push(`<div class="btns">${b.join('')}</div>`);
   } else if (p.stage === 'defender') {
     const o = r.defender.option;
@@ -798,10 +898,13 @@ function renderPending(): void {
     for (let k = o; k >= 0; k--) b.push(btn(o ? `옵션 ${k}스텝 손실 + ${o - k}헥스 후퇴 (자동 경로)` : '적용', `pd:${k}`));
     if (o) for (let k = o - 1; k >= 0; k--) if (def.length) b.push(btn(`${o - k}헥스 후퇴 — 도착지 직접 선택`, `pdpick:${k}`));
     if (o && p.attackerRetreated) b.push(btn('옵션 그대로 이행', `pdfull`));
+    if (r.defender.loss + o > 0 && def.length > 1) parts.push(lossOrderHtml(def.map((u) => u.id), p.arDefender, r.defender.loss + o));
     parts.push(`<div class="btns">${b.join('')}</div>`);
   } else if (p.stage === 'advance') {
     const can = p.suppliedAttackers.map((id) => U(id)).filter((u) => u && !u.dead);
-    parts.push(`<div>방어 헥스가 비었습니다. 전진할 유닛 (9.12g)</div><div class="btns">${btn('전부 전진', 'adv:all')}${can.map((u) => btn(u.name, `adv:${u.id}`)).join('')}${btn('전진 안 함', 'adv:none')}</div>`);
+    parts.push(`<div>방어 헥스 ${p.defenderHex}가 비었습니다. 전진할 유닛을 고르세요 (9.12g — 지도에서 클릭해도 됨)</div>`
+      + can.map((u) => `<label class="uhead"><input type="checkbox" data-sel="${u.id}" ${sel.has(u.id) ? 'checked' : ''}> ${thumb(faceImage(u))} <span class="uname ${u.side}">${esc(u.name)}</span> <span class="muted">${u.hex}</span></label>`).join('')
+      + `<div class="btns">${btn(`고른 유닛 전진 (${can.filter((u) => sel.has(u.id)).length})`, 'adv:sel')}${btn('전부 전진', 'adv:all')}${btn('전진 안 함', 'adv:none')}</div>`);
   }
   el.innerHTML = parts.join('');
 }
@@ -928,6 +1031,10 @@ function render(): void {
     range: rangeOverlay(),
     spSources: spNeed()?.sources ?? null,
     fogSide: viewerSide(),
+    attackTargets: game.pending ? null : new Set(combatTargets().keys()),
+    attackedHexes: step().id === 'cb.combat' || step().id === 'ex.combat' ? new Set(game.attackedHexes) : null,
+    combatSpent: step().id === 'cb.combat' || step().id === 'ex.combat',
+    combatHexes: game.pending ? { target: game.pending.defenderHex, from: game.pending.attackHexes } : null,
   };
   const vs = viewerSide();
   if (fogMode === 'curtain' && vs && lastViewer && vs !== lastViewer && !game.over) {
@@ -998,9 +1105,16 @@ async function onAct(a: string): Promise<void> {
       const base = game.airbases.find((b) => b.side === side)?.hex ?? `off:${(ctx.rules.offMapBases?.[side] ?? [])[0]}`;
       tryDo(() => Actions.rebuildAir(game, x!, base)); break;
     }
-    case 'attack': case 'attackW':
-      tryDo(() => Actions.attack(ctx, game, selUnits().filter((u) => u.side === side).map((u) => u.id), selHex!, { askDefender: true }));
-      sel.clear(); render(); break;
+    case 'attack': case 'attackW': {
+      const t = selHex ? combatTargets().get(selHex) : undefined;
+      const ids = (t ? t.eligible.filter((u) => sel.has(u.id)) : selUnits().filter((u) => u.side === side)).map((u) => u.id);
+      const ar = atkAr && ids.includes(atkAr) ? atkAr : [...ids].sort((a, b) => effectiveAR(U(b)) - effectiveAR(U(a)))[0];
+      if (tryDo(() => Actions.attack(ctx, game, ids, selHex!, { askDefender: true, arAttacker: ar }))) { sel.clear(); atkAr = null; defAr = null; }
+      render(); break;
+    }
+    case 'atkall': { const t = selHex ? combatTargets().get(selHex) : undefined; if (t) for (const u of t.eligible) sel.add(u.id); render(); break; }
+    case 'atkcancel': sel.clear(); selHex = null; atkAr = null; render(); break;
+    case 'lossup': { const i = lossOrder.indexOf(x!); if (i > 0) { lossOrder.splice(i, 1); lossOrder.splice(i - 1, 0, x!); } render(); break; }
     case 'art': tryDo(() => Actions.artillery(ctx, game, selUnits().filter((u) => (face(u).barrage ?? 0) > 0).map((u) => u.id), selHex!, x as 'units')); break;
     case 'nav': tryDo(() => Actions.naval(ctx, game, [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;
     case 'air': {
@@ -1017,20 +1131,20 @@ async function onAct(a: string): Promise<void> {
       if (tryDo(() => Actions.mission(ctx, game, o))) selAir.clear();
       render(); break;
     }
-    case 'pa': tryDo(() => Actions.attackerChoice(ctx, game, { optionAsLoss: Number(x) })); break;
-    case 'pd': tryDo(() => Actions.defenderChoice(ctx, game, { optionAsLoss: Number(x) })); break;
-    case 'pdfull': tryDo(() => Actions.defenderChoice(ctx, game, { applyIgnorableOption: true, optionAsLoss: 0 })); break;
+    case 'pa': tryDo(() => Actions.attackerChoice(ctx, game, { optionAsLoss: Number(x), lossOrder })); break;
+    case 'pd': tryDo(() => Actions.defenderChoice(ctx, game, { optionAsLoss: Number(x), lossOrder })); break;
+    case 'pdfull': tryDo(() => Actions.defenderChoice(ctx, game, { applyIgnorableOption: true, optionAsLoss: 0, lossOrder })); break;
     case 'pdpick': {
       const p = game.pending!; const asLoss = Number(x); const n = p.result.defender.option - asLoss;
       const def = p.defenderIds.map(U).filter((u) => u && !u.dead && u.hex === p.defenderHex);
       const opts = retreatOptions(game, map, def, p.defenderHex, n, p.enemyHexesAtStart);
       if (!opts.length) { flash('후퇴할 곳 없음'); return; }
-      startPick(`후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => tryDo(() => Actions.defenderChoice(ctx, game, { optionAsLoss: asLoss, retreatTo: h })));
+      startPick(`후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => tryDo(() => Actions.defenderChoice(ctx, game, { optionAsLoss: asLoss, retreatTo: h, lossOrder })));
       break;
     }
     case 'adv': {
       const p = game.pending!;
-      const ids = x === 'all' ? p.suppliedAttackers.filter((id) => !U(id).dead) : x === 'none' ? [] : [x!];
+      const ids = x === 'all' ? p.suppliedAttackers.filter((id) => !U(id).dead) : x === 'none' ? [] : x === 'sel' ? p.suppliedAttackers.filter((id) => sel.has(id) && !U(id).dead) : [x!];
       tryDo(() => Actions.advance(ctx, game, ids)); break;
     }
     case 'boxplace': if (!selHex) { flash('배치할 헥스를 먼저 선택'); return; } tryDo(() => placeFromBox(ctx, game, [...sel].filter((id) => U(id)?.hex?.startsWith('box:')), [...selShip].filter((id) => game.ships.find((x) => x.id === id)?.hex?.startsWith('box:')), selHex!)); break;
@@ -1042,7 +1156,13 @@ async function onAct(a: string): Promise<void> {
     case 'ferry': if (tryDo(() => Actions.ferry(ctx, game, x!, Number(y)))) { selHex = U(x!).hex; } break;
     case 'pland': tryDo(() => resolvePendingLanding(ctx, game, a.slice(6))); break;
     case 'pdrop': tryDo(() => resolvePendingDrop(ctx, game, a.slice(6))); break;
-    case 'dsup': tryDo(() => Actions.defSupply(ctx, game, x === 'pay')); break;
+    case 'pall': tryDo(() => {
+      let g2 = game;
+      for (const p of [...(g2.pendingLandings ?? [])]) g2 = resolvePendingLanding(ctx, g2, p.hex);
+      for (const p of [...(g2.pendingDrops ?? [])]) g2 = resolvePendingDrop(ctx, g2, p.hex);
+      return g2;
+    }); break;
+    case 'dsup': tryDo(() => Actions.defSupply(ctx, game, x === 'pay', defAr ?? undefined)); defAr = null; break;
     case 'skip': tryDo(() => toggleSupplySkip(game, x!)); break;
     case 'lstport': tryDo(() => Actions.lstPort(ctx, game, x!)); break;
     case 'autosetup': tryDo(() => autoAssignSetup(ctx, game)); selAir.clear(); render(); break;
@@ -1235,6 +1355,8 @@ async function main(): Promise<void> {
     if (t.dataset.sel) toggle(sel, t.dataset.sel);
     if (t.dataset.selair) toggle(selAir, t.dataset.selair);
     if (t.dataset.selship) toggle(selShip, t.dataset.selship);
+    if (t.dataset.atkar) { atkAr = t.dataset.atkar; render(); }
+    if (t.dataset.defar) { defAr = t.dataset.defar; render(); }
   });
   window.addEventListener('keydown', (e) => {
     if (!$('curtain').hidden) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('curtain').hidden = true; } return; } // 차례 가림 중에는 다른 키 무시

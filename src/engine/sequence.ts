@@ -25,18 +25,18 @@ export const PRE_TURN: Step[] = [
 
 export const PLAYER_TURN: Step[] = [
   { id: 'refit', phase: 'Aircraft Refit', phaseKo: '항공 유닛 정비 페이즈', actor: 'phasing', rule: '2.3', implemented: false },
-  { id: 'reinforcement', phase: 'Reinforcement', phaseKo: '증원 페이즈', actor: 'phasing', rule: '2.3', implemented: false },
+  { id: 'reinforcement', phase: 'Reinforcement', phaseKo: '증원 페이즈', actor: 'phasing', rule: '2.3', implemented: true },
   { id: 'mv.breakout', phase: 'Movement', phaseKo: '이동 페이즈', segment: 'Breakout', segmentKo: '탈출 단계', actor: 'phasing', rule: '2.2', implemented: false },
   { id: 'mv.move', phase: 'Movement', phaseKo: '이동 페이즈', segment: 'Movement', segmentKo: '이동 단계', actor: 'phasing', rule: '2.2, 6.0', groundMove: 'movement', implemented: true },
-  { id: 'mv.barrage', phase: 'Movement', phaseKo: '이동 페이즈', segment: 'Air/Naval Barrage', segmentKo: '항공/함선 포격/폭격 단계', actor: 'phasing', rule: '2.2', implemented: false },
-  { id: 'supply', phase: 'Supply', phaseKo: '보급 페이즈', actor: 'phasing', rule: '2.3', implemented: false },
+  { id: 'mv.barrage', phase: 'Movement', phaseKo: '이동 페이즈', segment: 'Air/Naval Barrage', segmentKo: '항공/함선 포격/폭격 단계', actor: 'phasing', rule: '2.2', implemented: true },
+  { id: 'supply', phase: 'Supply', phaseKo: '보급 페이즈', actor: 'phasing', rule: '2.3', implemented: true },
   { id: 're.move', phase: 'Reaction', phaseKo: '반응 페이즈', segment: 'Movement', segmentKo: '이동 단계', actor: 'nonphasing', rule: '2.2, 7.0', groundMove: 'reaction', implemented: true },
-  { id: 're.barrage', phase: 'Reaction', phaseKo: '반응 페이즈', segment: 'Barrage', segmentKo: '포격/폭격 단계', actor: 'nonphasing', rule: '2.2, 7.0b', implemented: false },
-  { id: 'cb.barrage', phase: 'Combat', phaseKo: '전투 페이즈', segment: 'Artillery Barrage', segmentKo: '포병 포격 단계', actor: 'phasing', rule: '2.2', implemented: false },
-  { id: 'cb.combat', phase: 'Combat', phaseKo: '전투 페이즈', segment: 'Combat', segmentKo: '전투 단계', actor: 'phasing', rule: '2.2, 9.0', implemented: false },
+  { id: 're.barrage', phase: 'Reaction', phaseKo: '반응 페이즈', segment: 'Barrage', segmentKo: '포격/폭격 단계', actor: 'nonphasing', rule: '2.2, 7.0b', implemented: true },
+  { id: 'cb.barrage', phase: 'Combat', phaseKo: '전투 페이즈', segment: 'Artillery Barrage', segmentKo: '포병 포격 단계', actor: 'phasing', rule: '2.2', implemented: true },
+  { id: 'cb.combat', phase: 'Combat', phaseKo: '전투 페이즈', segment: 'Combat', segmentKo: '전투 단계', actor: 'phasing', rule: '2.2, 9.0', implemented: true },
   { id: 'ex.move', phase: 'Exploitation', phaseKo: '돌파 페이즈', segment: 'Movement', segmentKo: '이동 단계', actor: 'phasing', rule: '2.2, 11.0', groundMove: 'exploitation', implemented: true },
-  { id: 'ex.barrage', phase: 'Exploitation', phaseKo: '돌파 페이즈', segment: 'Barrage', segmentKo: '포격/폭격 단계', actor: 'phasing', rule: '2.2', implemented: false },
-  { id: 'ex.combat', phase: 'Exploitation', phaseKo: '돌파 페이즈', segment: 'Combat', segmentKo: '전투 단계', actor: 'phasing', rule: '2.2', implemented: false },
+  { id: 'ex.barrage', phase: 'Exploitation', phaseKo: '돌파 페이즈', segment: 'Barrage', segmentKo: '포격/폭격 단계', actor: 'phasing', rule: '2.2', implemented: true },
+  { id: 'ex.combat', phase: 'Exploitation', phaseKo: '돌파 페이즈', segment: 'Combat', segmentKo: '전투 단계', actor: 'phasing', rule: '2.2', implemented: true },
   { id: 'cleanup', phase: 'Clean Up', phaseKo: '정리 페이즈', actor: 'phasing', rule: '2.3', implemented: true },
 ];
 

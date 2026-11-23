@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { hexCenter, hexDistance, hexId, neighborCoords, pixelToHex, SICILY2_GRID } from '../src/engine/hexgrid';
 import { MapData, type HexRecord, type HexsideRecord, type TerrainFile, type TerrainKey } from '../src/engine/mapdata';
 import { reachable, stepCost } from '../src/engine/movement';
-import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
+import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, resolvePendingDrop, resolvePendingLanding, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide } from '../src/engine/sequence';
 import { makeUnit, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, type Ctx } from '../src/engine/supply';
@@ -360,6 +360,8 @@ describe('VASSAL 시나리오 (data/sicily2/scenarios)', () => {
       expect(s.pos.turn).toBe(e.startTurn);
       s = autoAssignSetup(ctx, s); // 시작 배치 (규칙서 6.0 '어디든 배치' 항공기)
       if (s.airActivation) s = confirmStartActive(autoStartActive(s)); // 시나리오 4~6 활성 항공 유닛
+      for (const p of [...(s.pendingLandings ?? [])]) s = resolvePendingLanding(ctx, s, p.hex); // 시나리오 5 상륙·공수 대기
+      for (const p of [...(s.pendingDrops ?? [])]) s = resolvePendingDrop(ctx, s, p.hex);
       for (const u of s.units) if (u.hex && !u.hex.startsWith('box:')) expect(map.hex(u.hex), `${e.id} ${u.name} ${u.hex}`).toBeTruthy();
       for (let i = 0; i < 30; i++) {
         try { s = advanceStep(ctx, s); }
@@ -413,6 +415,40 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     expect(payTokens(acc, 400)).toBe(true);
     expect(accessibleDumps(s, ctx, 'allied', '40.07', null).some((a) => a.dump.unlimited)).toBe(false);
   });
+  it('ALT: 묶음 하나만 혼합이면 그 몫의 상륙정·SP만 잃고, 나머지 SP는 남은 상륙정에 (ALT 표, 18.5f C)', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    let found = false;
+    for (let seed = 1; seed < 80 && !found; seed++) {
+      const g0 = structuredClone(s); g0.rng = { seed };
+      for (const pl of g0.pendingLandings!.filter((x) => x.tokens > 0)) {
+        const n = g0.log.length;
+        const g = resolvePendingLanding(ctx, g0, pl.hex);
+        const lines = g.log.slice(n);
+        const rolls = lines.filter((l) => l.startsWith('ALT')).length;
+        const bad = lines.filter((l) => l.startsWith('ALT') && !l.includes('성공')).length;
+        if (rolls >= 2 && bad >= 1 && bad < rolls) {
+          const old = new Set(g0.dumps.map((d) => d.id));
+          const kept = g.dumps.filter((d) => !old.has(d.id)).reduce((a, d) => a + d.tokens, 0);
+          const lost = Number(/실린 보급 (\d+)T 상실/.exec(lines.join(' '))?.[1] ?? 0);
+          expect(kept).toBeGreaterThan(0); // 예전에는 묶음 하나만 혼합이어도 전부 잃었음
+          expect(kept + lost).toBe(pl.tokens);
+          found = true; break;
+        }
+      }
+    }
+    expect(found).toBe(true);
+  });
+  it('시나리오 5: 상륙·공수 대기를 판정하기 전에는 이동 단계를 넘길 수 없음', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    const g = beginGame(ctx, s);
+    for (const a of g.aircraft) a.setup = undefined;
+    if (g.airActivation) g.airActivation.done = true;
+    expect(currentStep(g.pos).id).toBe('mv.move');
+    expect(g.pendingLandings!.length).toBeGreaterThan(0);
+    expect(() => advanceStep(ctx, g)).toThrow(/상륙 대기/);
+    g.pendingLandings = []; g.pendingDrops = [];
+    expect(() => advanceStep(ctx, g)).not.toThrow();
+  });
 });
 
 describe('시나리오 시작 굴림 (1.10a, 시나리오 4~6)', () => {
@@ -441,6 +477,7 @@ describe('시나리오 시작 굴림 (1.10a, 시나리오 4~6)', () => {
     if (allowed) expect(() => confirmStartActive(g)).toThrow(RuleError);
     const ok = confirmStartActive(autoStartActive(g));
     expect(airActivationLeft(ok).German!.active).toBe(allowed);
+    ok.pendingLandings = []; ok.pendingDrops = []; // 상륙 판정은 따로 시험
     expect(() => advanceStep(ctx, ok)).not.toThrow();
   });
 });
@@ -733,6 +770,46 @@ describe('방어측 보급 결정 단계 (9.5, 6차 4번)', () => {
     s = Actions.defSupply(ctx, s, false);
     expect(s.dumps.find((d) => d.id === 'dx')!.tokens).toBe(8);
     expect(s.pending!.summary.some((l) => l.includes('보류'))).toBe(true);
+  });
+});
+
+describe('목표 헥스 먼저 전투 화면 (9.1, 9.6)', () => {
+  const setup = () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '5.06']);
+    const a2 = makeUnit(def('a2', 'allied', 'leg', 4), '5.05'); a2.mode = 'strat';
+    let s = mkState([
+      makeUnit(def('a1', 'allied', 'leg', 4), '5.05'), a2,
+      makeUnit(def('d1', 'axis', 'leg', 4, { ar: 2 }), '5.06'), makeUnit(def('d2', 'axis', 'leg', 4, { ar: 4 }), '5.06'),
+    ], { dumps: [{ id: 'da', side: 'allied', hex: '5.05', tokens: 8 }, { id: 'dx', side: 'axis', hex: '5.06', tokens: 8 }] });
+    s = goto(ctx, s, 'cb.combat');
+    return { ctx, s };
+  };
+  it('공격할 수 있는 적 헥스와 유닛, 못 하는 유닛의 이유', async () => {
+    const { attackTargets } = await import('../src/engine/combat');
+    const { ctx, s } = setup();
+    const t = attackTargets(s, ctx, 'allied').get('5.06')!;
+    expect(t.eligible.map((u) => u.id)).toEqual(['a1']);
+    expect(t.blocked[0]!.why).toMatch(/전략/);
+    let g = Actions.attack(ctx, s, ['a1'], '5.06');
+    g = Actions.attackerChoice(ctx, g, {}); g = Actions.defenderChoice(ctx, g, {});
+    if (g.pending?.stage === 'advance') g = Actions.advance(ctx, g, []);
+    expect(attackTargets(g, ctx, 'allied').has('5.06')).toBe(false); // 9.1c 이미 공격받음
+  });
+  it('AR 유닛: 공격측은 참여 유닛만, 방어측은 보급 결정 때 고름', () => {
+    const { ctx, s } = setup();
+    expect(() => Actions.attack(ctx, s, ['a1'], '5.06', { arAttacker: 'a2' })).toThrow(/AR/);
+    let g = Actions.attack(ctx, s, ['a1'], '5.06', { askDefender: true, arAttacker: 'a1' });
+    g = Actions.defSupply(ctx, g, true, 'd1');
+    expect(g.pending!.arAttacker).toBe('a1');
+    expect(g.pending!.arDefender).toBe('d1'); // 최고 AR(d2)이 아니어도 방어측이 고른 유닛
+  });
+  it('결과 확률: 열이 오를수록 방어측 피해 확률이 오름', async () => {
+    const { combatForecast } = await import('../src/engine/combat');
+    const lo = combatForecast('open', 2, 0, 0), hi = combatForecast('open', 8, 0, 0);
+    expect(hi.defHit).toBeGreaterThan(lo.defHit);
+    expect(lo.atkSurprise + lo.defSurprise).toBeLessThanOrEqual(1);
+    expect(combatForecast('open', 5, 3, 0).atkSurprise).toBeGreaterThan(combatForecast('open', 5, -3, 0).atkSurprise);
   });
 });
 

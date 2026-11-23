@@ -181,6 +181,9 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   if (s.pending) throw new RuleError('처리 중인 전투를 먼저 끝내세요');
   if (s.airActivation && !s.airActivation.done) throw new RuleError('시작 배치: 활성 추축 항공 유닛을 먼저 고르고 확정하세요 (왼쪽 패널)');
   if (s.aircraft.some((a) => a.setup && !a.dead)) throw new RuleError('시작 배치: 배치 대기 중인 항공기의 기지를 먼저 고르세요 (지도 아래 배치 대기 칸)');
+  if (currentStep(s.pos).id === 'mv.move' && (s.pendingLandings?.length || s.pendingDrops?.length)) {
+    throw new RuleError(`시나리오 5: 상륙 대기 ${s.pendingLandings?.length ?? 0}곳·공수 강하 대기 ${s.pendingDrops?.length ?? 0}곳을 먼저 판정하세요 (왼쪽 패널 — 판정하지 않으면 그 유닛과 SP가 지도에 올라오지 못함)`);
+  }
   finishActive(s);
   const st = currentStep(s.pos);
   if (st.id !== 'reinforcement') {
@@ -433,16 +436,17 @@ export function resolvePendingLanding(ctx: Ctx, prev: GameState, hex: HexId): Ga
   for (const d of dukws) { const t = Math.min(left, Math.round((d.points ?? 1) * 4)); if (t > 0) { onDukw.set(d.id, t); left -= t; } }
   lc.hex = hex; lc.cargoUnits = [...pl.unitIds]; lc.cargoTokens = left;
   const logStart = s.log.length;
-  L.amphibiousLanding(s, ctx, lc.id, hex);
+  const alt = L.amphibiousLanding(s, ctx, lc.id, hex);
   for (const [id, t] of onDukw) {
     const d = unitById(s, id);
     if (d.dead) { logp(s, `  ${d.name}에 실린 보급 ${t}T 상실`); continue; }
     s.dumps.push({ id: `D${s.nextId++}`, side: pl.side, hex: null, tokens: t, onUnitId: d.id });
     logp(s, `  ${d.name}: 트럭으로 바뀌어 보급 ${t}T를 해안에 (18.4e)`);
   }
-  const lost = lc.dead;
-  // 같은 상륙의 다른 상륙정도 같은 결과 (상륙정 손실)
-  for (const id of pl.lcIds.slice(1)) { const o = s.ships.find((x) => x.id === id); if (o && lost) { o.dead = true; o.hex = null; } }
+  // 같은 상륙의 다른 상륙정: 파괴된 묶음 수만큼 (전부 파괴면 전부)
+  const others = pl.lcIds.slice(1).map((id) => s.ships.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x && !x.dead);
+  const killN = lc.dead ? others.length : Math.round((others.length * alt.lost) / Math.max(1, alt.loads));
+  for (const o of others.slice(0, killN)) { o.dead = true; o.hex = null; logp(s, `  ${o.name} 파괴 (ALT)`); }
   // 성공한 상륙의 SP는 해안 헥스의 상륙정에 남음 (18.5e)
   if (temp) { for (const d of s.dumps) if (d.onUnitId === lc.id) { d.onUnitId = undefined; d.hex = hex; } s.ships = s.ships.filter((x) => x !== lc); }
   shipReturns(s, ctx);
@@ -534,7 +538,7 @@ export function mapToBox(ctx: Ctx, prev: GameState, unitIds: string[], shipIds: 
 export const Actions = {
   // 전투
   attack: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, o: Parameters<typeof C.declareAttack>[4] = {}) => act(p, (s) => { finishActive(s); C.declareAttack(s, ctx, ids, hex, o); }),
-  defSupply: (ctx: Ctx, p: GameState, pay: boolean) => act(p, (s) => C.defenderSupplyChoice(s, ctx, pay)),
+  defSupply: (ctx: Ctx, p: GameState, pay: boolean, arDefender?: string) => act(p, (s) => C.defenderSupplyChoice(s, ctx, pay, arDefender)),
   overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false) => act(p, (s) => {
     const mc = moveContext(s); if (!mc) throw new RuleError('오버런은 이동 단계에만 (9.1a)');
     for (const id of ids) { const c = canMove(s, unitById(s, id)); if (!c.ok) throw new RuleError(c.reason); }

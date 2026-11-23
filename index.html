@@ -99,6 +99,11 @@
   @keyframes noticeIn { from { opacity:0; transform:translate(-50%,-8px); } to { opacity:1; transform:translate(-50%,0); } }
   #pending { display:none; position:absolute; left:12px; bottom:12px; max-width:min(560px, calc(100% - 24px)); max-height:60%; overflow:auto; background:rgba(24,26,31,.96); border:1px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:13px; }
   #pending h3 { margin:0 0 6px; font-size:14px; }
+  .atkrow { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
+  .atkrow label { display:inline-flex; align-items:center; gap:4px; cursor:pointer; }
+  .arpick { display:inline-flex; align-items:center; gap:3px; padding:1px 6px; border:1px solid #444a54; border-radius:10px; font-size:12px; cursor:pointer; }
+  .lossitem { display:inline-flex; align-items:center; gap:3px; margin-right:6px; }
+  .lossitem button { padding:0 5px; font-size:11px; line-height:16px; }
   #pending .res { margin:6px 0; color:var(--accent); }
   .pick { color:#5fe08c; font-weight:600; margin-bottom:4px; }
   .unit.air { border-style:dashed; }
@@ -122,7 +127,9 @@
   #zoombar { position:absolute; right:12px; bottom:12px; display:flex; flex-direction:column; gap:4px; z-index:4; }
   #zoombar button { width:36px; height:36px; padding:0; font-size:18px; line-height:1; background:rgba(36,39,46,.92); }
   #mtabs { display:none; }
-  @media (max-width: 760px) {
+  @media (max-width: 1100px) { #app { grid-template-columns:240px 1fr 260px; } }
+  /* 지도 폭이 너무 좁아지기 전에 휴대폰식 탭 화면으로 (예전 760px에서는 800px대 화면의 지도가 150px까지 줄었음) */
+  @media (max-width: 900px) {
     #app { grid-template-columns:1fr; grid-template-rows:auto 1fr; height:calc(100% - 52px - env(safe-area-inset-bottom, 0px)); }
     header { grid-column:1; padding:4px 8px; gap:6px; }
     header h1 { display:none; }
