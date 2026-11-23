@@ -1,7 +1,7 @@
 {
   "name": "ocs-webapp",
   "private": true,
-  "version": "0.30.0",
+  "version": "0.30.1",
   "type": "module",
   "description": "OCS v4.3 web game — multi-title (Sicily II first)",
   "scripts": {

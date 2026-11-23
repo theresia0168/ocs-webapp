@@ -45,6 +45,17 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** 진영 이름 — 타이틀마다 다르다 (Case Blue·GBII는 'allied' = 소련). ensureTitle이 바꾼다 */
 const SIDE_KO: Record<Side, string> = { allied: '연합', axis: '추축' };
+/**
+ * 엔진이 만든 글(기록·알림·단계 이름)을 지금 타이틀에 맞게: 진영 이름('연합' → 소련 등)과 턴 번호(날짜로 세는 게임은 날짜).
+ * 엔진 문구는 '연합'·'N턴'으로 고정돼 있어 화면에 낼 때 바꾼다
+ */
+function locText(text: string): string {
+  let t = text;
+  if (SIDE_KO.allied !== '연합') t = t.replace(/연합/g, SIDE_KO.allied);
+  if (ctx?.rules.turnName) t = t.replace(/(^|[^\d.])(\d{1,3})턴(?!\s*중)/g, (_m, pre: string, n: string) => `${pre}${turnKo(Number(n))}`);
+  return t;
+}
+
 /** 턴 이름: 날짜로 세는 게임은 날짜, 아니면 'N턴' */
 const turnKo = (t: number): string => ctx?.rules.turnName?.(t) ?? `${t}턴`;
 const MODE_KO: Record<string, string> = { combat: '전투 모드', move: '이동 모드', reserve: '예비 모드', strat: '전략 이동 모드', dg: '혼란 모드(DG)', exploit: '돌파 모드' };
@@ -610,7 +621,7 @@ function renderTop(): void {
     ($('undo') as HTMLButtonElement).disabled = history.length === 0;
     return;
   }
-  $('step').innerHTML = `${esc(describeStep(game))} ${ruleTip(st.rule.split(/,\s*/))}` +
+  $('step').innerHTML = `${esc(locText(describeStep(game)))} ${ruleTip(st.rule.split(/,\s*/))}` +
     (side ? ` <span class="side ${side}">행동: ${SIDE_KO[side]}</span>` : '') +
     ` <span class="rule">날씨 ${esc(game.weather)}</span>` +
     (st.implemented ? '' : ' <span class="todo">이 단계는 처리할 것이 없거나 아래 패널에서 진행</span>') +
@@ -643,6 +654,7 @@ function phaseBar(): string {
  * 줄 머리의 유닛 이름은 진영 색, '→ 결과'는 굵게. 입력은 일반 글(여기서 이스케이프)
  */
 function rich(text: string): string {
+  text = locText(text);
   // 엔진 기록 속 내부 이름 (box:Tunisia, off:Malta, setup:…) → 화면 이름
   let h = esc(text.replace(/\b(?:box|off|setup|pland|pdrop):[A-Za-z0-9][A-Za-z0-9 .:_-]*[A-Za-z0-9]/g, (m) => placeName(m).replace(/ \([^)]*\)$/, '')));
   // 규칙 번호는 본문에서 빼고 작은 ⓘ 툴팁으로 (마우스를 올리거나 누르면 '규칙 1.10a — 항구 피해')
@@ -696,7 +708,7 @@ function renderLog(): void {
   for (const l of lines) {
     if (l.startsWith('→')) {
       const sd = /연합 턴/.test(l) ? 'allied' : /추축 턴/.test(l) ? 'axis' : '';
-      const head = `<div class="lstep ${sd}">${esc(l.slice(1).trim())}</div>`;
+      const head = `<div class="lstep ${sd}">${esc(locText(l.slice(1).trim()))}</div>`;
       pendingHead = head; // 내용이 있는 단계의 구분선만 (마지막 = 지금 단계는 아래에서 남김)
       continue;
     }
@@ -770,7 +782,7 @@ function renderActions(): void {
   }
   const island = game.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined && u.side === acting());
   if (island.length && step().id === 'reinforcement') parts.push(`<div class="pick">▶ 섬 도착 증원 ${island.length}개: 지도 아래 칸에서 고르고 초록 항구를 클릭 (2.1b)</div>`);
-  if (st.id === 'firstPlayer') parts.push(`<div>제1플레이어 결정 굴림: 추축 ${game.firstPlayerRolls?.axis ?? '-'}, 연합 ${game.firstPlayerRolls?.allied ?? '-'}</div><div class="btns">${btn('추축 먼저', 'first:axis')}${btn('연합 먼저', 'first:allied')}</div>`);
+  if (st.id === 'firstPlayer') parts.push(`<div>제1플레이어 결정 굴림: 추축 ${game.firstPlayerRolls?.axis ?? '-'}, ${SIDE_KO.allied} ${game.firstPlayerRolls?.allied ?? '-'}</div><div class="btns">${btn('추축 먼저', 'first:axis')}${btn('연합 먼저', 'first:allied')}</div>`);
   if (st.id === 'refit' && side) {
     const bases = new Map<string, Aircraft[]>();
     for (const a of game.aircraft) if (a.side === side && !a.dead && !a.active && a.base && a.arrivesTurn === undefined) (bases.get(a.base) ?? bases.set(a.base, []).get(a.base)!).push(a);
@@ -1150,7 +1162,7 @@ function scenarioPanel(): string {
     `<div class="sctitle">${esc(game.scenarioTitle ?? game.scenarioId)}</div>`,
     `<div class="turnbar" title="${turnKo(first)} ~ ${turnKo(last)}"><span class="tb-lab">${turnKo(turn)} <span class="muted">/ ${ctx.rules.turnName ? `${last - first + 1}턴 중 ${turn - first + 1}` : last}</span></span><span class="tb-track"><i style="width:${pct}%"></i></span></div>`,
   ];
-  if (game.reserveMarkers) rows.push(`<div class="chips"><span class="muted">예비 마커 (5.7)</span><span class="schip axis">추축 ${game.reserveMarkers.axis ?? '-'}</span><span class="schip allied">연합 ${game.reserveMarkers.allied ?? '-'}</span></div>`);
+  if (game.reserveMarkers) rows.push(`<div class="chips"><span class="muted">예비 마커 (5.7)</span><span class="schip axis">추축 ${game.reserveMarkers.axis ?? '-'}</span><span class="schip allied">${SIDE_KO.allied} ${game.reserveMarkers.allied ?? '-'}</span></div>`);
   const v = ctx.rules.victory?.evaluate(game, ctx);
   if (v) {
     const sd = verdictSide(v.verdict);
@@ -1869,7 +1881,7 @@ function wireView(): void {
 }
 
 const scenarioName = () => game.scenario?.name ?? game.scenarioTitle ?? (game.scenarioId.includes('demo') ? '데모' : game.scenarioId);
-const whereText = () => (game.setupPhase ? '게임 전 배치' : describeStep(game)) + (game.over ? ' · 종료' : '');
+const whereText = () => (game.setupPhase ? '게임 전 배치' : locText(describeStep(game))) + (game.over ? ' · 종료' : '');
 
 function snapshot(slot: string, label: string): SaveFile {
   return {
