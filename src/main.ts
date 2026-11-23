@@ -24,7 +24,7 @@ import { TITLES, titleById, type PlayMode, type TitleDef } from './titles';
 import { AUTO_SLOT, SAVE_VERSION, newSlotId, writeSave, metaOf, type SaveFile, type SaveMeta } from './saves';
 import { Menu, type NewGameOpts } from './ui/menu';
 import { tradeableDead } from './engine/reinforce';
-import { setupSide, finishSetupSide, resolveAllPending, bindCtx } from './engine/state';
+import { setupSide, finishSetupSide, resolveAllPending, bindCtx, autoResolveTrivial, advanceSkippingIdle } from './engine/state';
 import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, resolvePendingLanding, resolvePendingDrop, toggleSupplyPrefer, toggleSupplySkip } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
@@ -223,7 +223,7 @@ function commit(next: GameState): void {
 }
 
 function tryDo(f: () => GameState): boolean {
-  try { commit(f()); return true; } catch (e) {
+  try { commit(autoResolveTrivial(ctx, f())); return true; } catch (e) {
     if (e instanceof RuleError) { flash(e.message); render(); return false; }
     throw e;
   }
@@ -1549,6 +1549,7 @@ async function askYes(title: string, text?: string, ok = '예'): Promise<boolean
 
 /** 차트 창 (전투·지형·포격 등). 고른 헥스의 지형을 지형표에서 강조 */
 function showCharts(tab?: ChartTab, crt?: CrtPreset): void {
+  if (!map) return; // 타이틀을 고르기 전 (지도·지형 데이터가 아직 없음)
   const h = selHex ? map.hex(selHex) : undefined;
   const hexTerrains = h ? [...h.terrains, ...(h.features.settlement ? [h.features.settlement] : [])] : [];
   openCharts({ terrain: map.terrain, ruleTip, tab, crt, hexTerrains });
@@ -1903,7 +1904,7 @@ async function main(): Promise<void> {
   $('saveBtn').onclick = () => { closeMenu(); menu.show('save'); };
   $('chartBtn').onclick = () => showCharts();
 
-  $('next').onclick = () => { pick = null; if (tryDo(() => advanceStep(ctx, game))) { sel.clear(); selAir.clear(); selShip.clear(); render(); } };
+  $('next').onclick = () => { pick = null; if (tryDo(() => advanceSkippingIdle(ctx, game))) { sel.clear(); selAir.clear(); selShip.clear(); render(); } };
   $('undo').onclick = () => { const p = history.pop(); if (p) { game = p; pick = null; render(); autosave(); } };
   $('fit').onclick = () => view.fit();
   $('zin').onclick = () => view.zoomCenter(1.4);

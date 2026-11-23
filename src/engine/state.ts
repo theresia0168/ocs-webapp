@@ -2,8 +2,9 @@
 // 모든 액션은 새 상태를 돌려준다(되돌리기·리플레이·네트워크 대전을 쉽게 하려고). 규칙 위반이면 RuleError.
 
 import type { HexId } from './hexgrid';
+import { hexDistance } from './hexgrid';
 import {
-  logp, notify, RuleError, unitById, enemyNonCombatAt,
+  logp, notify, RuleError, unitById, enemyNonCombatAt, dumpHex,
   type GameRules, type GameState,
   type NoticeStep,
 } from './game';
@@ -707,3 +708,59 @@ export const Actions = {
 
 export function makeCtx(map: Ctx['map'], rules: GameRules): Ctx { return { map, rules }; }
 export { otherSide };
+
+// ---------------- 고를 것이 없는 단계 넘기기 (핫시트 차례 가림이 쓸데없이 오가지 않게) ----------------
+
+const sideKo = (x: Side) => (x === 'axis' ? '추축' : '연합');
+
+/** 고를 것이 없는 전투 단계는 바로 처리한다. UI는 사용자의 행동 바로 뒤에 불러 같은 되돌리기 한 번에 묶는다.
+ * - 방어측 보급 (9.5): 낼 SP도 내부 비축도 없고, AR 유닛을 고를 것도 없으면 '보급 없음'뿐
+ * - 공격측·방어측 결과: 옵션이 없고, 손실이 없거나 손실을 입을 유닛이 하나뿐 */
+export function autoResolveTrivial(ctx: Ctx, s0: GameState): GameState {
+  let s = s0;
+  for (let i = 0; i < 4; i++) {
+    const p = s.pending;
+    if (!p || p.stage === 'done') return s;
+    const alive = (ids: string[]) => ids.map((id) => s.units.find((u) => u.id === id)).filter((u) => u && !u.dead);
+    if (p.stage === 'defSupply' && p.pre) {
+      if (p.pre.defAvailT >= p.pre.defCost || p.pre.defInternal.length || alive(p.defenderIds).length > 1) return s;
+      s = Actions.defSupply(ctx, s, false);
+      logp(s, '  방어측: 낼 보급이 없어 자동으로 보급 없음 (9.5)');
+    } else if (p.stage === 'attacker' || p.stage === 'defender') {
+      const r = p.stage === 'attacker' ? p.result.attacker : p.result.defender;
+      const n = alive(p.stage === 'attacker' ? p.attackerIds : p.defenderIds).length;
+      if (r.option > 0 || (r.loss > 0 && n > 1)) return s;
+      s = p.stage === 'attacker' ? Actions.attackerChoice(ctx, s, {}) : Actions.defenderChoice(ctx, s, {});
+    } else return s;
+  }
+  return s;
+}
+
+/** 반응 페이즈 (7.0)에 반응측이 할 수 있는 것이 하나도 없는가:
+ * 예비 모드 유닛(5.7), 활성 항공기, 지도 위 함선(18.1e), 포병·함포 포격 대상, 적 전투 유닛 2헥스 안의 저장소(12.11a 폭파) */
+export function reactionIdle(ctx: Ctx, s: GameState, side: Side): boolean {
+  if (s.units.some((u) => u.side === side && onMap(u) && !u.dead && u.mode === 'reserve')) return false;
+  if (s.aircraft.some((a) => a.side === side && !a.dead && a.active && !a.flown && a.base && a.arrivesTurn === undefined)) return false;
+  if (s.ships.some((x) => x.side === side && !x.dead && x.hex && !x.hex.includes(':') && x.arrivesTurn === undefined)) return false;
+  if (B.barrageTargetHexes(s, side).size) return false;
+  const enemy = s.units.filter((u) => u.side !== side && onMap(u) && !u.dead && isCombatUnit(u)).map((u) => u.hex!);
+  for (const d of s.dumps) {
+    const h = d.side === side && d.tokens > 0 && !d.onUnitId ? dumpHex(s, d) : null;
+    if (h && ctx.map.hex(h) && enemy.some((e) => hexDistance(e, h) <= 2)) return false;
+  }
+  return true;
+}
+
+/** 다음 단계로. 반응측이 할 것이 없는 반응 페이즈는 넘기고 기록에 한 줄 남긴다 */
+export function advanceSkippingIdle(ctx: Ctx, prev: GameState): GameState {
+  let s = advanceStep(ctx, prev);
+  let logged = false;
+  for (let i = 0; i < 3; i++) {
+    const st = currentStep(s.pos), side = actingSide(s.pos);
+    if ((st.id !== 're.move' && st.id !== 're.barrage') || !side || s.pending || !reactionIdle(ctx, s, side)) break;
+    if (!logged) logp(s, `반응 페이즈: ${sideKo(side)}에 반응할 것이 없어 넘김 (예비 모드 유닛·활성 항공기·함선·포격 대상·위협받는 저장소 없음, 7.0)`);
+    logged = true;
+    s = advanceStep(ctx, s);
+  }
+  return s;
+}

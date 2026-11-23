@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { hexCenter, hexDistance, hexId, neighborCoords, pixelToHex, SICILY2_GRID } from '../src/engine/hexgrid';
 import { MapData, type HexRecord, type HexsideRecord, type TerrainFile, type TerrainKey } from '../src/engine/mapdata';
 import { reachable, stepCost } from '../src/engine/movement';
-import { autoSetupAll, finishSetupSide } from '../src/engine/state';
+import { autoSetupAll, finishSetupSide, autoResolveTrivial, advanceSkippingIdle } from '../src/engine/state';
 import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, resolvePendingDrop, resolvePendingLanding, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide } from '../src/engine/sequence';
 import { makeUnit, type Unit, type UnitDef } from '../src/engine/units';
@@ -1011,5 +1011,43 @@ describe('항공 기지 (15.0)', () => {
     s = Actions.reduceAirbase(ctx, s, '5.05', ['a']);
     expect(s.airbases[0]!.level).toBe(2);
     expect(() => Actions.reduceAirbase(ctx, s, '5.05', ['b'])).toThrow(RuleError);
+  });
+});
+
+describe('고를 것이 없는 단계 넘기기 (차례 가림 줄이기)', () => {
+  it('방어측이 낼 보급·내부 비축이 없고 유닛 하나면 보급 결정을 자동으로 "없음"', () => {
+    const m = synth(), ctx = ctxOf(m, ['5.05']);
+    const d1 = makeUnit(def('d1', 'axis', 'leg', 4), '5.06'); d1.internal = 'exhausted';
+    let s = mkState([
+      makeUnit(def('a1', 'allied', 'leg', 4, { faces: { combat: { strength: 20, attackCapable: true, ma: 4, mobility: 'leg' }, move: { strength: 5, attackCapable: true, ma: 8, mobility: 'leg' } } }), '5.05'),
+      d1,
+    ], { dumps: [{ id: 'da', side: 'allied', hex: '5.05', tokens: 8 }] });
+    s = goto(ctx, s, 'cb.combat');
+    s = Actions.attack(ctx, s, ['a1'], '5.06', { askDefender: true });
+    expect(s.pending?.stage).toBe('defSupply');
+    s = autoResolveTrivial(ctx, s);
+    expect(s.pending?.stage).not.toBe('defSupply');
+    expect(s.log.some((l) => l.includes('자동으로 보급 없음'))).toBe(true);
+  });
+  it('방어측이 보급을 낼 수 있으면 멈춰서 기다림', () => {
+    const m = synth(), ctx = ctxOf(m, ['5.05', '5.06']);
+    let s = mkState([
+      makeUnit(def('a1', 'allied', 'leg', 4), '5.05'), makeUnit(def('d1', 'axis', 'leg', 4), '5.06'),
+    ], { dumps: [{ id: 'da', side: 'allied', hex: '5.05', tokens: 8 }, { id: 'dx', side: 'axis', hex: '5.06', tokens: 8 }] });
+    s = goto(ctx, s, 'cb.combat');
+    s = autoResolveTrivial(ctx, Actions.attack(ctx, s, ['a1'], '5.06', { askDefender: true }));
+    expect(s.pending?.stage).toBe('defSupply');
+  });
+  it('반응측이 할 것이 없으면 반응 페이즈를 넘기고, 예비 모드 유닛이 있으면 멈춤 (7.0)', () => {
+    const m = synth(), ctx = ctxOf(m);
+    const far = () => [makeUnit(def('a1', 'allied', 'leg', 4), '2.02'), makeUnit(def('x1', 'axis', 'leg', 4), '10.10')];
+    let s = goto(ctx, mkState(far()), 'supply');
+    s = advanceSkippingIdle(ctx, s);
+    expect(currentStep(s.pos).id).toBe('cb.barrage');
+    expect(s.log.filter((l) => l.includes('반응할 것이 없어 넘김')).length).toBe(1);
+    const units = far(); units[1]!.mode = 'reserve';
+    let r = goto(ctx, mkState(units), 'supply');
+    r = advanceSkippingIdle(ctx, r);
+    expect(currentStep(r.pos).id).toBe('re.move');
   });
 });
