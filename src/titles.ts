@@ -50,7 +50,7 @@ const cbgb2 = (id: string, name: string, blurb: string, game: CbScenario['game']
   sideNames: { allied: '소련', axis: '추축' },
 });
 
-export const TITLES: TitleDef[] = [
+const ALL_TITLES: TitleDef[] = [
   {
     id: 'sicily2',
     name: 'Sicily II',
@@ -66,6 +66,11 @@ export const TITLES: TitleDef[] = [
   cbgb2('caseblue', 'Case Blue', '1941년 9월 – 1943년 5월 · 남부 전선 (하리코프, 청색 작전, 스탈린그라드, 캅카스, 크림)', 'cb'),
   cbgb2('cbgb2', 'Case Blue + GBII (합본)', '두 게임의 지도를 이어 붙인 동부 전선 전체 캠페인', 'combined'),
 ];
+
+/** 이 빌드에 넣은 타이틀만 (빌드 환경변수 VITE_TITLES='sicily2,gb2'…). 없으면 전부 — 개발 서버는 전부.
+ * Artifact 빌드(tools/build_artifact.py)는 데이터를 넣은 타이틀만 적어서, 메뉴에 열 수 없는 타이틀이 보이지 않게 한다 */
+const ONLY = (import.meta.env?.VITE_TITLES as string | undefined)?.split(',').map((x) => x.trim()).filter(Boolean);
+export const TITLES: TitleDef[] = ONLY?.length ? ALL_TITLES.filter((t) => ONLY.includes(t.id)) : ALL_TITLES;
 
 export const titleById = (id: string): TitleDef | undefined => TITLES.find((t) => t.id === id);
 

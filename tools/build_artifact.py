@@ -18,7 +18,10 @@ import subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'artifact')
 
-subprocess.run('npx vite build --base ./ --emptyOutDir', cwd=ROOT, shell=True, check=True)
+# 넣을 타이틀 (데이터 폴더를 함께 복사하는 것만). 메뉴에도 이 타이틀만 보이게 VITE_TITLES로 넘김.
+# 다른 타이틀(Case Blue·GBII: 지도 타일 등 MMP 그림 약 126MB)은 아직 넣지 않음
+TITLES = os.environ.get('ARTIFACT_TITLES', 'sicily2')
+subprocess.run('npx vite build --base ./ --emptyOutDir', cwd=ROOT, shell=True, check=True, env={**os.environ, 'VITE_TITLES': TITLES})
 if os.path.isdir(OUT):
     shutil.rmtree(OUT)
 os.makedirs(OUT)
