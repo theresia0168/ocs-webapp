@@ -138,7 +138,7 @@ export class MapView {
   tray: (g: GameState) => TrayBox[] = () => [];
   private trayRects: Array<{ place: string; rect: Rect }> = [];
 
-  constructor(private canvas: HTMLCanvasElement, private map: MapData, private img: HTMLImageElement) {
+  constructor(private canvas: HTMLCanvasElement, private map: MapData, private img: HTMLImageElement | null) {
     this.ctx = canvas.getContext('2d')!;
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.setupTouch(canvas);
@@ -286,9 +286,11 @@ export class MapView {
 
   /** 화면 가운데 기준 확대·축소 (버튼용) */
   /** 다른 타이틀로 바꿀 때 지도·그림 교체 */
-  setMap(map: MapData, img: HTMLImageElement): void {
+  setMap(map: MapData, img: HTMLImageElement | null): void {
     this.map = map; this.img = img;
     this.imgCache.clear();
+    this.tileCache.clear();
+    this.fitted = false;
     this.boxes = null; this.groundBoxes = {};
     this.state = { ...this.state, game: null, selectedHex: null, selectedIds: new Set(), reach: null, zoc: null, targets: null, expandedHex: null };
   }
@@ -317,7 +319,7 @@ export class MapView {
   }
 
   zoomAt(sx: number, sy: number, f: number): void {
-    const ns = Math.min(2, Math.max(0.08, this.scale * f));
+    const ns = Math.min(2, Math.max(this.map.meta.tiles ? 0.02 : 0.08, this.scale * f));
     const k = ns / this.scale;
     this.ox = sx - (sx - this.ox) * k;
     this.oy = sy - (sy - this.oy) * k;
@@ -404,6 +406,7 @@ export class MapView {
   hexAt(clientX: number, clientY: number): HexId | null {
     const r = this.canvas.getBoundingClientRect();
     const x = (clientX - r.left - this.ox) / this.scale, y = (clientY - r.top - this.oy) / this.scale;
+    if (this.map.axial) return this.map.hexAtPixel(x, y);
     const p = pixelToHex(this.map.grid, x, y);
     const id = hexId(p.col, p.row);
     return this.map.hex(id) ? id : null;
@@ -418,6 +421,63 @@ export class MapView {
     im.onload = () => { this.imgCache.set(name, im); this.scheduleDraw(); };
     im.src = this.counterUrl(name);
     return null;
+  }
+
+  /** 화면에 보이는 지도 좌표 범위 (여유 pad) */
+  private viewRect(pad = 0): { x0: number; y0: number; x1: number; y1: number } {
+    const r = this.canvas.getBoundingClientRect();
+    return { x0: -this.ox / this.scale - pad, y0: -this.oy / this.scale - pad, x1: (r.width - this.ox) / this.scale + pad, y1: (r.height - this.oy) / this.scale + pad };
+  }
+
+  // ---------------- 타일 지도 (큰 지도: 보드별 타일 피라미드) ----------------
+  private tileCache = new Map<string, HTMLImageElement | null>();
+
+  private tile(key: string, url: string): HTMLImageElement | null {
+    const hit = this.tileCache.get(key);
+    if (hit !== undefined) {
+      if (hit) { this.tileCache.delete(key); this.tileCache.set(key, hit); } // 최근 사용 순서 유지
+      return hit;
+    }
+    this.tileCache.set(key, null);
+    const im = new Image();
+    im.onload = () => {
+      this.tileCache.set(key, im);
+      // 오래 안 쓴 타일부터 버린다 (가장 거친 단계는 남김)
+      if (this.tileCache.size > 220) {
+        const last = `z${(this.map.meta.tiles?.levels ?? 1) - 1}/`;
+        for (const k of this.tileCache.keys()) { if (this.tileCache.size <= 180) break; if (!k.includes(last) && this.tileCache.get(k)) this.tileCache.delete(k); }
+      }
+      this.scheduleDraw();
+    };
+    im.onerror = () => { /* 없는 타일(보드 밖)은 빈칸 */ };
+    im.src = url;
+    return null;
+  }
+
+  private drawTiles(): void {
+    const t = this.map.meta.tiles; if (!t) return;
+    const c = this.ctx, v = this.viewRect();
+    // 화면 1px이 지도 몇 px인가 → 그보다 거칠지 않은 단계
+    const want = Math.max(0, Math.min(t.levels - 1, Math.floor(Math.log2(1 / (this.scale * this.dpr)) + 0.35)));
+    c.imageSmoothingEnabled = true;
+    for (const b of t.boards) {
+      if (b.x > v.x1 || b.x + b.w < v.x0 || b.y > v.y1 || b.y + b.h < v.y0) continue;
+      // 거친 단계부터 겹쳐 그려 아직 안 온 타일 자리를 메운다
+      for (let z = t.levels - 1; z >= want; z--) {
+        const span = t.size << z; // 타일 하나가 덮는 지도 px
+        const lw = b.w >> z, lh = b.h >> z;
+        const tx0 = Math.max(0, Math.floor((v.x0 - b.x) / span)), tx1 = Math.min(Math.ceil(lw / t.size) - 1, Math.floor((v.x1 - b.x) / span));
+        const ty0 = Math.max(0, Math.floor((v.y0 - b.y) / span)), ty1 = Math.min(Math.ceil(lh / t.size) - 1, Math.floor((v.y1 - b.y) / span));
+        for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+          const key = `${b.key}/z${z}/${tx}_${ty}`;
+          const im = this.tile(key, `${t.base}${key}.jpg`);
+          if (!im) continue;
+          // 축소 단계의 마지막 타일은 반올림으로 1px쯤 어긋나므로 실제 크기 비율로 편다
+          const sx = b.w / lw, sy = b.h / lh;
+          c.drawImage(im, b.x + tx * t.size * sx, b.y + ty * t.size * sy, im.naturalWidth * sx + 0.5, im.naturalHeight * sy + 0.5);
+        }
+      }
+    }
   }
 
   private drawPending = false;
@@ -445,11 +505,13 @@ export class MapView {
     c.fillRect(0, 0, this.canvas.width, this.canvas.height);
     c.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, this.dpr * this.ox, this.dpr * this.oy);
     c.imageSmoothingQuality = 'high';
-    c.drawImage(this.img, 0, 0);
+    if (this.img) c.drawImage(this.img, 0, 0);
+    else this.drawTiles();
 
     if (s.showGrid) {
       c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1.5;
-      for (const id of this.map.hexes.keys()) { this.path(id); c.stroke(); }
+      const v = this.viewRect(80);
+      for (const [id, h] of this.map.hexes) { if (h.px.x < v.x0 || h.px.x > v.x1 || h.px.y < v.y0 || h.px.y > v.y1) continue; this.path(id); c.stroke(); }
     }
     if (s.zoc) this.fill(s.zoc, 'rgba(200,40,40,0.16)');
     if (s.game) this.fill(s.game.trainbusting.map((t) => t.hex), 'rgba(160,0,200,0.22)');

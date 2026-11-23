@@ -75,10 +75,11 @@ export class Menu {
   private scenarios(t: TitleDef): Array<{ id: string; name: string; sub: string }> | null {
     const ix = this.index.get(t.id);
     if (!ix) return null;
-    const list = ix === 'error' ? [] : ix.map((s) => {
+    const list = ix === 'error' ? [] : ix.filter((s) => !t.scenarioFilter || t.scenarioFilter(s.id)).map((s) => {
       const r = t.scenarios[s.id];
       const last = r?.lastTurn ?? s.startTurn;
-      const turns = last > s.startTurn ? `${s.startTurn}–${last}턴 (${last - s.startTurn + 1}턴)` : `${s.startTurn}턴 한 턴`;
+      const first = r?.startTurn ?? s.startTurn;
+      const turns = t.countTurnsOnly ? `${last - first + 1}턴` : last > s.startTurn ? `${s.startTurn}–${last}턴 (${last - s.startTurn + 1}턴)` : `${s.startTurn}턴 한 턴`;
       return { id: s.id, name: r?.name ?? s.title, sub: `${koDate(s.startDate)} 시작 · ${turns} · 유닛 ${s.units}` };
     });
     if (t.demo) list.push({ id: DEMO, name: '데모', sub: '실제 카운터, 가짜 배치 — 조작 연습용' });
@@ -184,7 +185,7 @@ export class Menu {
       : !scen.length ? '<div class="mnote">시나리오가 없습니다</div>'
       : scen.map((s) => `<button class="mopt ${s.id === this.scenarioId ? 'on' : ''}" data-m="scen" data-v="${s.id}" aria-pressed="${s.id === this.scenarioId}"><b>${esc(s.name)}</b><span>${esc(s.sub)}</span></button>`).join('');
     const detail = r ? `<div class="mdetail">
-        <div><span class="mk">선공</span>${SIDE_KO[r.firstPlayer]}${r.setupOrder ? ` · <span class="mk">배치 순서</span>${r.setupOrder.map((s) => SIDE_KO[s]).join(' → ')}` : ''}</div>
+        <div><span class="mk">선공</span>${(t.sideNames ?? SIDE_KO)[r.firstPlayer]}${r.setupOrder ? ` · <span class="mk">배치 순서</span>${r.setupOrder.map((s) => (t.sideNames ?? SIDE_KO)[s]).join(' → ')}` : ''}</div>
         ${r.victory?.length ? `<div class="mk2">승리 조건</div><ul>${r.victory.map((v) => `<li>${esc(v)}</li>`).join('')}</ul>` : ''}
         ${r.special?.length ? `<details><summary>특별 규칙 ${r.special.length}개</summary><ul>${r.special.map((v) => `<li>${esc(v)}</li>`).join('')}</ul></details>` : ''}
       </div>` : this.scenarioId === DEMO ? '<div class="mdetail">실제 카운터를 가짜 위치에 놓은 연습판입니다. 규칙 판정은 그대로 작동합니다.</div>' : '';

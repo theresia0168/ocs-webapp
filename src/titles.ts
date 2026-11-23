@@ -5,6 +5,10 @@ import type { CounterFile } from './scenarios/counters';
 import { SICILY2_RULES } from './rules/sicily2';
 import { SICILY2_SCENARIOS } from './scenarios/sicily2-scenarios';
 import { demoFromCounters } from './scenarios/sicily2-demo';
+import { CBGB2_RULES } from './rules/cbgb2';
+import { buildCbgb2Scenario, CBGB2_SCENARIOS, type CbScenario } from './scenarios/cbgb2';
+import type { MapData } from './engine/mapdata';
+import type { BuildOpts, ScenarioFile } from './scenarios/vassal';
 
 export interface TitleDef {
   id: string;
@@ -23,7 +27,28 @@ export interface TitleDef {
   demo?: (cf: CounterFile) => GameState;
   /** 선택 규칙(변형) 묶음 — 켜면 ids를 시나리오 생성에 넘김 */
   optionals?: { ids: string[]; text: string };
+  /** 시나리오 파일 → 게임 상태 (없으면 Sicily II용 vassal.buildScenario) */
+  buildScenario?: (sc: ScenarioFile, cf: CounterFile, map: MapData, o?: BuildOpts) => GameState;
+  /** 같은 데이터 폴더를 여러 타이틀이 나눠 쓸 때: 이 타이틀에 보일 시나리오 */
+  scenarioFilter?: (id: string) => boolean;
+  /** 턴 번호가 날짜 순번이라 '몇 턴부터'가 뜻이 없는 타이틀: 메뉴에 턴 수만 보임 */
+  countTurnsOnly?: boolean;
+  /** 진영 이름 (없으면 연합·추축) */
+  sideNames?: { allied: string; axis: string };
 }
+
+/** Case Blue + GBII: 지도·카운터·시나리오 데이터는 하나(data/cbgb2)이고, 메뉴에서는 게임별로 나눠 보인다 */
+const cbgb2 = (id: string, name: string, blurb: string, game: CbScenario['game']): TitleDef => ({
+  id, name, blurb,
+  data: 'data/cbgb2/',
+  counters: 'assets/counters/cbgb2/',
+  rules: CBGB2_RULES,
+  scenarios: Object.fromEntries(Object.entries(CBGB2_SCENARIOS).filter(([, s]) => s.game === game)),
+  buildScenario: buildCbgb2Scenario,
+  scenarioFilter: (sid) => CBGB2_SCENARIOS[sid]?.game === game,
+  countTurnsOnly: true,
+  sideNames: { allied: '소련', axis: '추축' },
+});
 
 export const TITLES: TitleDef[] = [
   {
@@ -37,6 +62,9 @@ export const TITLES: TitleDef[] = [
     demo: demoFromCounters,
     optionals: { ids: ['4.1', '4.3', '4.4', '4.3/4.4'], text: '4.1 29 PG 방출 굴림 · 4.3 공수 가정 · 4.4 46사단·Alpi G 포함' },
   },
+  cbgb2('gb2', "Guderian's Blitzkrieg II", '1941년 10월 – 1943년 5월 · 모스크바 전선 (태풍 작전, 소련 동계 반격, 화성 작전)', 'gb2'),
+  cbgb2('caseblue', 'Case Blue', '1941년 9월 – 1943년 5월 · 남부 전선 (하리코프, 청색 작전, 스탈린그라드, 캅카스, 크림)', 'cb'),
+  cbgb2('cbgb2', 'Case Blue + GBII (합본)', '두 게임의 지도를 이어 붙인 동부 전선 전체 캠페인', 'combined'),
 ];
 
 export const titleById = (id: string): TitleDef | undefined => TITLES.find((t) => t.id === id);

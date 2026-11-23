@@ -43,7 +43,10 @@ const counterUrl = (name: string) => counterBundle.get(name) ?? title.counters +
 const thumb = (name: string | null | undefined, cls = 'thumb') => (name ? `<img class="${cls}" src="${esc(counterUrl(name))}" alt="">` : '');
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const SIDE_KO = { allied: '연합', axis: '추축' } as const;
+/** 진영 이름 — 타이틀마다 다르다 (Case Blue·GBII는 'allied' = 소련). ensureTitle이 바꾼다 */
+const SIDE_KO: Record<Side, string> = { allied: '연합', axis: '추축' };
+/** 턴 이름: 날짜로 세는 게임은 날짜, 아니면 'N턴' */
+const turnKo = (t: number): string => ctx?.rules.turnName?.(t) ?? `${t}턴`;
 const MODE_KO: Record<string, string> = { combat: '전투 모드', move: '이동 모드', reserve: '예비 모드', strat: '전략 이동 모드', dg: '혼란 모드(DG)', exploit: '돌파 모드' };
 const MOB_KO: Record<string, string> = { leg: '도보', truck: '차량화', track: '궤도' };
 const CLASS_KO: Record<string, string> = { armor: '기갑', mech: '기계화', other: '기타 유형' };
@@ -182,7 +185,7 @@ function introCard(n: Notice): string {
   if (!sc) return n.lines.map((l) => `<div class="nl">${rich(l)}</div>`).join('');
   const order = (sc.setupOrder ?? ['axis', 'allied']).map((x) => `<span class="schip ${x}">${SIDE_KO[x]}</span>`).join('<span class="muted">→</span>');
   const special = sc.special.slice(0, 4);
-  return `<div class="ichips"><span class="ichip">${sc.startTurn}턴 ~ ${game.lastTurn}턴</span><span class="ichip">첫 플레이어 <span class="schip ${sc.firstPlayer}">${SIDE_KO[sc.firstPlayer]}</span></span>${game.setupPhase ? `<span class="ichip">배치 ${order}</span>` : ''}</div>`
+  return `<div class="ichips"><span class="ichip">${turnKo(sc.startTurn)} ~ ${turnKo(game.lastTurn)}</span><span class="ichip">첫 플레이어 <span class="schip ${sc.firstPlayer}">${SIDE_KO[sc.firstPlayer]}</span></span>${game.setupPhase ? `<span class="ichip">배치 ${order}</span>` : ''}</div>`
     + `<div class="isec">승리 조건</div><ul class="ilist">${sc.victory.map((v) => `<li>${rich(v)}</li>`).join('')}</ul>`
     + (special.length ? `<div class="isec">특별 규칙</div><ul class="ilist">${special.map((v) => `<li>${rich(v)}</li>`).join('')}${sc.special.length > 4 ? `<li class="muted">… 왼쪽 '시나리오' 칸에 ${sc.special.length - 4}개 더</li>` : ''}</ul>` : '')
     + (game.setupPhase ? `<div class="inext">▶ 먼저 <b>게임 전 배치</b>: ${order} 순서로 지도 아래(또는 왼쪽 패널)의 배치 대기 항공기를 기지에 놓습니다</div>` : '');
@@ -458,7 +461,7 @@ function boxTip(b: BoxHit): string {
       const list = [u && `유닛 ${u}`, a && `항공 ${a}`, sh && `함선 ${sh}`, sp && `보급 ${fmtTokens(sp)}`].filter(Boolean);
       if (list.length) parts.push(`${SIDE_KO[side]}: ${list.join(', ')}`);
     }
-    return `${b.turn}턴${b.turn === game.pos.turn ? ' (현재)' : ''} · ${parts.length ? parts.join(' / ') : '도착 예정 없음'}`;
+    return `${turnKo(b.turn)}${b.turn === game.pos.turn ? ' (현재)' : ''} · ${parts.length ? parts.join(' / ') : '도착 예정 없음'}`;
   }
   if (b.kind === 'gs') {
     const cur = (['allied', 'axis'] as Side[]).map((sd) => `${SIDE_KO[sd]} ${game.gsAvail?.[sd] ?? '제한 없음'}`).join(' · ');
@@ -614,7 +617,7 @@ function phaseBar(): string {
     else phases.push({ name: s.phaseKo, from: i, to: i, segs: [s.segmentKo ?? s.phaseKo] });
   });
   const ph = phasingSide(p);
-  const who = p.playerTurn === 0 ? '턴 준비' : `${p.turn}턴 ${p.playerTurn === 1 ? '첫' : '둘째'} 플레이어 (${ph ? SIDE_KO[ph] : ''})`;
+  const who = p.playerTurn === 0 ? '턴 준비' : `${turnKo(p.turn)} ${p.playerTurn === 1 ? '첫' : '둘째'} 플레이어 (${ph ? SIDE_KO[ph] : ''})`;
   const chips = phases.map((f) => {
     const cls = p.stepIndex > f.to ? 'done' : p.stepIndex >= f.from ? 'cur' : 'todo';
     const short = f.name.replace(/ ?(페이즈|순서)$/, '').replace('항공 유닛 정비', '정비');
@@ -949,7 +952,7 @@ function hexInfo(hex: HexId): string {
   const sides: string[] = [];
   for (const n of h.neighbors) {
     const s = map.side(hex, n); if (!s) continue;
-    const k = [s.road && '도로', s.track && '소로', s.railroad && '철도', s.river && '소하천', s.seaBlocked && '바다막힘'].filter(Boolean).join('·');
+    const k = [s.road && '도로', s.track && '소로', s.railroad && '철도', s.river && (s.river === 'major' ? '대하천' : s.river === 'volga' ? '볼가급 하천' : '소하천'), s.lakeSide && '호수 헥스변', s.seaBlocked && '바다막힘'].filter(Boolean).join('·');
     if (k) sides.push(`${n}: ${k}`);
   }
   if (sides.length) rows.push(`<div class="sides">헥스변 — ${sides.join(' / ')}</div>`);
@@ -1133,7 +1136,7 @@ function scenarioPanel(): string {
   const pct = last > first ? Math.round(((turn - first) / (last - first)) * 100) : 100;
   const rows: string[] = [
     `<div class="sctitle">${esc(game.scenarioTitle ?? game.scenarioId)}</div>`,
-    `<div class="turnbar" title="${first}턴 ~ ${last}턴"><span class="tb-lab">${turn}턴 <span class="muted">/ ${last}</span></span><span class="tb-track"><i style="width:${pct}%"></i></span></div>`,
+    `<div class="turnbar" title="${turnKo(first)} ~ ${turnKo(last)}"><span class="tb-lab">${turnKo(turn)} <span class="muted">/ ${ctx.rules.turnName ? `${last - first + 1}턴 중 ${turn - first + 1}` : last}</span></span><span class="tb-track"><i style="width:${pct}%"></i></span></div>`,
   ];
   if (game.reserveMarkers) rows.push(`<div class="chips"><span class="muted">예비 마커 (5.7)</span><span class="schip axis">추축 ${game.reserveMarkers.axis ?? '-'}</span><span class="schip allied">연합 ${game.reserveMarkers.allied ?? '-'}</span></div>`);
   const v = ctx.rules.victory?.evaluate(game, ctx);
@@ -1173,13 +1176,14 @@ function renderSupply(): void {
   const ff = game.dumps.filter((d) => d.side === side && d.hex === 'box:Floating Forces').reduce((a, d) => a + d.tokens, 0);
   const seaLeft = ctx.rules.seaCap(game, side) * 4 - game.seaCapUsed[side] * 4;
   const oos = game.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u) && u.outOfSupply);
+  const sic = ctx.rules.id === 'sicily2'; // 규칙 번호·오프맵 박스 줄은 Sicily II 것
   const rows = [
-    `<div class="kv"><b>진영</b><span>${SIDE_KO[side]} (${side === 'axis' ? '2.1a' : '3.1a'})</span>`,
+    `<div class="kv"><b>진영</b><span>${SIDE_KO[side]}${sic ? ` (${side === 'axis' ? '2.1a' : '3.1a'})` : ''}</span>`,
     `<b>보급원</b><span>${src.length ? src.slice(0, 8).map((h) => `<a href="#" data-goto="${h}">${h}</a>`).join(' ') + (src.length > 8 ? ` 외 ${src.length - 8}` : '') : '<span class="bad">없음</span>'}</span>`,
     `<b>지도 위 SP</b><span>${fmtTokens(mapT)}</span>`,
-    `<b>박스 보급</b><span>${boxes.join(', ')} 무제한${ff ? ` · Floating Forces ${fmtTokens(ff)}` : ''}</span>`,
+    ...(sic ? [`<b>박스 보급</b><span>${boxes.join(', ')} 무제한${ff ? ` · Floating Forces ${fmtTokens(ff)}` : ''}</span>`] : []),
     `<b>해상 수송</b><span>남음 ${fmtTokens(Math.max(0, seaLeft))} / ${ctx.rules.seaCap(game, side)} SP</span>`,
-    `<b>철도 수송</b><span>${ctx.rules.railCap(game, side)} SP${ctx.rules.railCap(game, side) ? '' : ' (1.2a)'}</span>`,
+    `<b>철도 수송</b><span>${ctx.rules.railCap(game, side)} SP${ctx.rules.railCap(game, side) ? '' : sic ? ' (1.2a)' : ' — 구역별 수송량 표 미입력, 수동'}</span>`,
     `<b>보급 부족</b><span class="${oos.length ? 'bad' : 'ok'}">${oos.length}유닛</span></div>`,
   ];
   const u = selUnits()[0];
@@ -1770,7 +1774,7 @@ let autoTimer = 0;
 async function ensureTitle(t: TitleDef): Promise<void> {
   if (loadedTitle === t.id) return;
   const m = await loadMapData(t.data);
-  const [img, cf] = await Promise.all([loadImage(m.meta.image.path), loadCounters(t.data)]);
+  const [img, cf] = await Promise.all([m.meta.tiles ? Promise.resolve(null) : loadImage(m.meta.image.path), loadCounters(t.data)]);
   const bundle: Record<string, string> = {};
   try {
     const r = await fetch(t.counters + 'bundle.json');
@@ -1781,6 +1785,7 @@ async function ensureTitle(t: TitleDef): Promise<void> {
   try { boxes = await (await fetch(t.data + 'map_boxes.json', { cache: 'no-store' })).json(); } catch { /* 보조표 없이 진행 */ }
   try { ground = (await (await fetch(t.data + 'offmap_boxes.json', { cache: 'no-store' })).json()).boxes; } catch { /* 박스 없이 진행 */ }
   title = t; map = m; ctx = makeCtx(m, t.rules); counters = cf;
+  SIDE_KO.allied = t.sideNames?.allied ?? '연합'; SIDE_KO.axis = t.sideNames?.axis ?? '추축';
   counterBundle.clear();
   for (const [k, v] of Object.entries(bundle)) counterBundle.set(k, v);
   if (view) view.setMap(m, img);
@@ -1878,7 +1883,7 @@ async function main(): Promise<void> {
       const t = titleById(o.titleId);
       if (!t) throw new Error('알 수 없는 타이틀');
       await ensureTitle(t);
-      const init = o.scenarioId === 'demo' && t.demo ? t.demo(counters) : buildScenario(await loadScenario(t.data, o.scenarioId), counters, map, { optionals: o.optionals });
+      const init = o.scenarioId === 'demo' && t.demo ? t.demo(counters) : (t.buildScenario ?? buildScenario)(await loadScenario(t.data, o.scenarioId), counters, map, { optionals: o.optionals });
       enterGame(beginGame(ctx, init), { mode: o.mode, optionals: o.optionals });
     },
     load: async (f: SaveFile) => {

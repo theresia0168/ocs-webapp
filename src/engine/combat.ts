@@ -45,7 +45,7 @@ function hexTerrainOptions(map: MapData, hex: HexId): TerrainOpt[] {
   const h = map.hex(hex)!;
   const out: TerrainOpt[] = [];
   for (const t of h.terrains) {
-    if (t === 'sea') continue;
+    if (t === 'sea' || t === 'lake') continue;
     const row = map.terrain.hexTerrain[t as TerrainKey];
     if (row) out.push({ key: t, label: row.nameKo, cat: lineToCat(row.combatLine), mods: row.mod });
   }
@@ -62,9 +62,11 @@ function beachOption(): TerrainOpt {
   return { key: 'beach', label: '해안 강습 명목 헥스변 (×1/2)', cat: 'open', mods: { armor: '[x1/2]', mech: '[x1/2]', other: '[x1/2]' } } as TerrainOpt;
 }
 
-function riverOption(map: MapData): TerrainOpt {
-  const row = map.terrain.lineFeatures['minorRiver']!;
-  return { key: 'river', label: row.nameKo, cat: 'open', mods: row.mod };
+function riverOption(map: MapData, kind: 'minor' | 'major' | 'volga' = 'minor'): TerrainOpt {
+  const row = map.terrain.lineFeatures[kind === 'minor' ? 'minorRiver' : kind === 'major' ? 'majorRiver' : 'volgaRiver'] ?? map.terrain.lineFeatures['minorRiver']!;
+  // 'P'(금지) 헥스변 너머 공격은 도로·부교에서만, 효과는 [x1/4] (Case Blue 전투 TEC 각주)
+  const mods = Object.fromEntries(Object.entries(row.mod).map(([k, v]) => [k, v === 'P' ? '[x1/4]' : v]));
+  return { key: 'river', label: row.nameKo, cat: 'open', mods };
 }
 
 const AT_RANK: Record<AtLevel, number> = { none: 0, light: 1, heavy: 2 };
@@ -140,7 +142,8 @@ function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: U
   let att = 0;
   for (const [ah, list] of byHex) {
     const opts = [...hexOpts];
-    if (map.side(ah, hex)?.river) opts.push(riverOption(map));
+    const rk = map.riverKind(ah, hex);
+    if (rk) opts.push(riverOption(map, rk));
     if (beach) opts.push(beachOption());
     let best = opts[0]!, bestV = Infinity;
     for (const o of opts) {

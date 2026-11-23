@@ -1,0 +1,578 @@
+[
+ {
+  "id": "cbgb2-42-full-on-moscow-variant-20230911",
+  "title": "42 Full on Moscow Variant-20230911",
+  "startTurn": 82,
+  "startDate": "1942년 6월 5일",
+  "units": 921,
+  "aircraft": 230,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-6-1",
+  "title": "CB 6.1",
+  "startTurn": 101,
+  "startDate": "1942년 8월 8일",
+  "units": 30,
+  "aircraft": 18,
+  "ships": 0,
+  "boards": [
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-6-2",
+  "title": "CB 6.2",
+  "startTurn": 75,
+  "startDate": "1942년 5월 12일",
+  "units": 273,
+  "aircraft": 26,
+  "ships": 0,
+  "boards": [
+   "CB NW"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-7-1-7-2-crimea",
+  "title": "CB 7.1 + 7.2 + Crimea",
+  "startTurn": 8,
+  "startDate": "1941년 9월 26일",
+  "units": 914,
+  "aircraft": 413,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-7-1-7-2",
+  "title": "CB 7.1 + 7.2",
+  "startTurn": 10,
+  "startDate": "1941년 10월 1일",
+  "units": 896,
+  "aircraft": 412,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-7-10-7-11-7-12",
+  "title": "CB 7.10 + 7.11 + 7.12",
+  "startTurn": 131,
+  "startDate": "1942년 11월 19일",
+  "units": 1829,
+  "aircraft": 293,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-7-13-7-14-7-15",
+  "title": "CB 7.13 + 7.14 + 7.15",
+  "startTurn": 152,
+  "startDate": "1943년 1월 29일",
+  "units": 1672,
+  "aircraft": 266,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-7-3-7-4",
+  "title": "CB 7.3 + 7.4",
+  "startTurn": 82,
+  "startDate": "1942년 6월 5일",
+  "units": 1464,
+  "aircraft": 351,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-7-5-7-6",
+  "title": "CB 7.5 + 7.6",
+  "startTurn": 89,
+  "startDate": "1942년 6월 29일",
+  "units": 1498,
+  "aircraft": 350,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-7-7-7-8",
+  "title": "CB 7.7 + 7.8",
+  "startTurn": 92,
+  "startDate": "1942년 7월 8일",
+  "units": 1523,
+  "aircraft": 345,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-7-9",
+  "title": "CB 7.9",
+  "startTurn": 97,
+  "startDate": "1942년 7월 26일",
+  "units": 214,
+  "aircraft": 44,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-training-chir-river-battles",
+  "title": "CB Training-Chir River Battles",
+  "startTurn": 137,
+  "startDate": "1942년 12월 8일",
+  "units": 70,
+  "aircraft": 0,
+  "ships": 0,
+  "boards": [
+   "CB NE"
+  ]
+ },
+ {
+  "id": "cbgb2-cb-training-stalingrad-relief-operation",
+  "title": "CB Training-Stalingrad Relief Operation",
+  "startTurn": 138,
+  "startDate": "1942년 12월 12일",
+  "units": 186,
+  "aircraft": 0,
+  "ships": 0,
+  "boards": [
+   "CB NE"
+  ]
+ },
+ {
+  "id": "cbgb2-crimea1",
+  "title": "Crimea1",
+  "startTurn": 8,
+  "startDate": "1941년 9월 26일",
+  "units": 43,
+  "aircraft": 40,
+  "ships": 0,
+  "boards": [
+   "CB NW",
+   "CB SW"
+  ]
+ },
+ {
+  "id": "cbgb2-crimea2",
+  "title": "Crimea2",
+  "startTurn": 35,
+  "startDate": "1941년 12월 26일",
+  "units": 83,
+  "aircraft": 40,
+  "ships": 0,
+  "boards": [
+   "CB NW",
+   "CB SW"
+  ]
+ },
+ {
+  "id": "cbgb2-crimea3",
+  "title": "Crimea3",
+  "startTurn": 74,
+  "startDate": "1942년 5월 8일",
+  "units": 60,
+  "aircraft": 21,
+  "ships": 0,
+  "boards": [
+   "CB NW",
+   "CB SW"
+  ]
+ },
+ {
+  "id": "cbgb2-crimea4",
+  "title": "Crimea4",
+  "startTurn": 82,
+  "startDate": "1942년 6월 5일",
+  "units": 74,
+  "aircraft": 26,
+  "ships": 0,
+  "boards": [
+   "CB NW",
+   "CB SW"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-5-1",
+  "title": "GBII 5.1",
+  "startTurn": 10,
+  "startDate": "1941년 10월 1일",
+  "units": 147,
+  "aircraft": 23,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-5-2",
+  "title": "GBII 5.2",
+  "startTurn": 10,
+  "startDate": "1941년 10월 1일",
+  "units": 147,
+  "aircraft": 42,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-5-3",
+  "title": "GBII 5.3",
+  "startTurn": 10,
+  "startDate": "1941년 10월 1일",
+  "units": 305,
+  "aircraft": 73,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-6-1",
+  "title": "GBII 6.1",
+  "startTurn": 10,
+  "startDate": "1941년 10월 1일",
+  "units": 557,
+  "aircraft": 101,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-6-2",
+  "title": "GBII 6.2",
+  "startTurn": 23,
+  "startDate": "1941년 11월 15일",
+  "units": 604,
+  "aircraft": 101,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-6-3",
+  "title": "GBII 6.3",
+  "startTurn": 29,
+  "startDate": "1941년 12월 5일",
+  "units": 625,
+  "aircraft": 104,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-6-4",
+  "title": "GBII 6.4",
+  "startTurn": 39,
+  "startDate": "1942년 1월 8일",
+  "units": 680,
+  "aircraft": 124,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-6-5",
+  "title": "GBII 6.5",
+  "startTurn": 82,
+  "startDate": "1942년 6월 5일",
+  "units": 709,
+  "aircraft": 123,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-6-6",
+  "title": "GBII 6.6",
+  "startTurn": 88,
+  "startDate": "1942년 6월 26일",
+  "units": 888,
+  "aircraft": 136,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-6-7",
+  "title": "GBII 6.7",
+  "startTurn": 88,
+  "startDate": "1942년 6월 26일",
+  "units": 890,
+  "aircraft": 136,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-6-8",
+  "title": "GBII 6.8",
+  "startTurn": 133,
+  "startDate": "1942년 11월 26일",
+  "units": 746,
+  "aircraft": 89,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-7-1",
+  "title": "GBII 7.1",
+  "startTurn": 10,
+  "startDate": "1941년 10월 1일",
+  "units": 557,
+  "aircraft": 174,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-7-2",
+  "title": "GBII 7.2",
+  "startTurn": 23,
+  "startDate": "1941년 11월 15일",
+  "units": 604,
+  "aircraft": 174,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-7-3",
+  "title": "GBII 7.3",
+  "startTurn": 29,
+  "startDate": "1941년 12월 5일",
+  "units": 625,
+  "aircraft": 173,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-7-4",
+  "title": "GBII 7.4",
+  "startTurn": 39,
+  "startDate": "1942년 1월 8일",
+  "units": 680,
+  "aircraft": 166,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-7-5",
+  "title": "GBII 7.5",
+  "startTurn": 82,
+  "startDate": "1942년 6월 5일",
+  "units": 709,
+  "aircraft": 154,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-7-6",
+  "title": "GBII 7.6",
+  "startTurn": 88,
+  "startDate": "1942년 6월 26일",
+  "units": 888,
+  "aircraft": 158,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-7-7",
+  "title": "GBII 7.7",
+  "startTurn": 88,
+  "startDate": "1942년 6월 26일",
+  "units": 890,
+  "aircraft": 158,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ },
+ {
+  "id": "cbgb2-gbii-7-8",
+  "title": "GBII 7.8",
+  "startTurn": 131,
+  "startDate": "1942년 11월 19일",
+  "units": 974,
+  "aircraft": 143,
+  "ships": 0,
+  "boards": [
+   "GB West",
+   "GB East edge",
+   "CB NW",
+   "CB NE",
+   "CB SW",
+   "CB SE"
+  ]
+ }
+]

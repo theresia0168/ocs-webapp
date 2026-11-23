@@ -1,0 +1,80 @@
+# Case Blue + Guderian's Blitzkrieg II
+
+VASSAL 모듈 `original-objects/Case Blue + GBII/CaseBlue GBII v6.22.0`와 규칙서 `MMP/OCS/GB II/`로 만든 타이틀.
+데이터는 하나(`data/cbgb2/`)이고 메뉴에서는 세 타이틀로 나눠 보인다 (`src/titles.ts`).
+
+| 타이틀 | 시나리오 |
+|---|---|
+| Guderian's Blitzkrieg II | GBII 5.1–5.3, 6.1–6.8, 7.1–7.8 (19개) |
+| Case Blue | CB 6.1, 6.2, 7.9, 연습 2개, Crimea 1–4 (9개) |
+| Case Blue + GBII (합본) | 7.1+7.2, 7.1+7.2+Crimea, 7.3+7.4, 7.5+7.6, 7.7+7.8, 7.10–7.12, 7.13–7.15, '42 Full on Moscow 변형 (8개) |
+
+> ⚠ 지도·카운터 그림, 카운터 수치, 시나리오 배치, 지형 효과표는 MMP 저작물이다. 비공개 저장소에만 둔다.
+
+## 지도
+
+- 보드 6장(2열×3행)을 이어 붙인 17,092×23,519px. 한 장으로는 브라우저가 못 그려서 보드별 1024px 타일 4단계(`assets/maps/cbgb2/<보드>/z0–z3/`)로 자르고 보이는 타일만 읽는다 (`MapView.drawTiles`).
+- 헥스 26,945개. 인쇄 지도 구역마다 번호(1.01–62.35)를 따로 쓰므로 id는 VASSAL 위치 이름 그대로 `구역 열.행` — `GB A12.34`, `EatG C37.11`, `CB F3.07`.
+  구역 경계에서는 인쇄 지도가 한 줄씩 겹쳐 같은 헥스에 이름이 둘이다 → 하나만 남기고 다른 이름은 `aliases`.
+- 거리·이웃은 열.행 산술이 아니라 `hexes.json`의 축좌표 `q,r`과 `neighbors`로 구한다 (`hexgrid.setAxialCoords`, `MapData.hexAtPixel`).
+- 지형·헥스변은 지도 그림의 색을 재서 **자동 판정**했다. 틀린 곳이 있다 — `review`가 붙은 헥스 2,300여 개부터 헥스 편집기로 볼 것.
+
+```
+python tools/cbgb2/build_grid.py   "<모듈>" <작업 폴더>          # 구역 격자 → grid.json (VASSAL 번호 계산 그대로, 시나리오 말 좌표와 5px 이내 일치 확인)
+python tools/cbgb2/scan_map.py     "<모듈>" grid.json raw.json   # 픽셀 색 분류 → 헥스·헥스변 측정값
+python tools/cbgb2/classify_map.py grid.json raw.json data/cbgb2 [--force]   # 임계값 적용 → hexes.json, hexsides.json (--force 없으면 기존 파일을 덮어쓰지 않음)
+python tools/cbgb2/classify_map.py grid.json raw.json --overlay "<모듈>" "<보드>" x0 y0 x1 y1 out.png   # 판정 결과를 지도에 겹쳐 그려 대조
+python tools/cbgb2/build_tiles.py  "<모듈>"                       # 타일 + map_meta.json
+```
+
+자동 판정의 알려진 한계
+- **볼가급 하천**을 폭으로 구분하지 못해 거의 모두 대하천(`major`)으로 들어갔다. 규칙 1.1b의 볼가 구간을 손으로 `volga`로 바꿔야 한다.
+- 도로(보조 도로)와 소로는 선 폭으로만 갈랐다. 산악·험지는 능선 색이 도로색과 같아 도로·소로를 보수적으로 넣고 `review`를 붙였다.
+- 마을은 아이콘의 나무·지붕 색으로 찾았다(635곳). 빠진 곳이 많을 것이다. 지명(`names`)은 없다.
+- 항구(용량), 페리, 케르치 해협, VP 숫자, 철도 구역 경계(초록 아령), 단선·복선 구분은 아직 읽지 않았다.
+- 작은 호수가 헥스변에 걸치면 하천으로 잡힐 수 있다(`lake edge or river?`).
+
+## 카운터
+
+지상 유닛 2,740종, 항공기 84종, 편제 마커 105종. 그림 6,060장은 `assets/counters/cbgb2/`.
+
+수치는 그림에만 있어 **글자 모양 판독**으로 읽었다: 70×70 디지털 렌더라 글꼴이 일정하다.
+숫자 줄에서 흰색·검정·빨강 글자를 잘라 같은 모양끼리 묶고(873묶음), 많이 나오는 200묶음에 사람이 글자를 붙여 템플릿(`glyph_templates.json`)으로 삼았다.
+
+```
+python tools/counters/extract_pieces.py "<모듈>" piece_index.json
+python tools/cbgb2/ocr_counters.py "<모듈>" tools/cbgb2/piece_index.json ocr_units.json
+python tools/cbgb2/build_counters.py "<모듈>" tools/cbgb2/piece_index.json ocr_units.json [--no-copy]
+```
+
+- 검증: 앞뒷면 일관성(뒷면 전투력 = 절반, MA 증가, AR 같음)으로 의심 가는 231종을 골라 확대 시트를 보고 직접 적었다 → `counter_overrides.txt`. 항공기는 전부 직접 적었다 → `aircraft.txt`.
+  규칙서 5.1 배치표의 수치(`10-0-1 Inf Div (260)` 등)와도 맞는다.
+- 소련 전차 부대는 이동 모드면의 AR이 1 낮게 인쇄돼 있다. 엔진은 유닛당 AR이 하나라 전투 모드 값을 쓰고 `arMove`에 적어만 두었다 (**미반영**).
+- 가정: 포병의 작은 숫자 둘은 위 = AR, 아래 = 사거리. 대전차 등급은 기호 상자 색(노랑 = heavy, 빨강 = light)과 이름(PJ·AT·Tiger)으로. 재건 불가 표시(AR의 원)는 읽지 않았다.
+- 철도 포·해안포는 MA 0, Crimea 함선 3종은 수치 미입력(마커로만).
+
+## 시나리오
+
+`.vsav` 36개 → `data/cbgb2/scenarios/*.json` (`python tools/cbgb2/build_scenarios.py "<모듈>"`).
+
+- 턴: 지도의 반주(Half-Week) 다이얼 위 Turn·Month 마커 각도로 날짜를 읽는다. **턴 1 = 1941년 9월 1일**, 한 달 9턴(1·5·8·12·15·19·22·26·29일, 2월은 29일 없음), 187턴 = 1943년 5월 29일. 화면에는 날짜로 보인다.
+- 도착표(OOA) 위의 말은 날짜 머리글('1—', '5—' …) 줄을 그림에서 찾아 도착 턴을 매긴다. 머리글 수가 그 달 턴 수와 안 맞는 쪽(변형 FoM 표 등)은 달의 첫 턴으로 두고 `approx` 표시.
+  시나리오용 쪽지(Blank Page)는 날짜 라벨('15 Aug' 등) 아래의 말을 그 날짜로.
+- 증원은 지도 가장자리의 '추축 증원'·'소련 증원' 박스에 도착한다. 규칙 1.8의 진입 헥스에 **수동 배치**(박스의 유닛을 고르고 헥스 클릭).
+- 올리지 않은 것: 오프맵 풀(분견대 풀, 경보 부대, 비상 증원), 철도 종점(Railhead) 마커, 경계선·헥스 채움 마커, Sausage·Tree Bark Soup·대량 공격 마커(개수는 `pools`에 있음).
+- GBII 시나리오 정보(첫·마지막 턴, 선공, 배치 순서, 승리 조건)는 `GBII-Reprint-Scenarios.pdf`에서. **Case Blue·Crimea·합본 시나리오는 시나리오 책이 자료에 없어** 마지막 턴·선공·승리 조건이 가정값이다 (`src/scenarios/cbgb2.ts`에 표시).
+
+## 규칙 구현 상태 (`src/rules/cbgb2.ts`)
+
+구현
+- 지형 효과표(보통 날씨): 숲 2종·늪·구릉·험지·산악·호수, 도시 3종, 소하천·대하천·볼가급 하천, 호수 헥스변
+- 1.6a·b 지도 가장자리 보급원(추축 서쪽 철도, 소련 동쪽 철도·도로·소로 + 살스크·엘리스타·프롤로보), 1.7 항구 보급원(해역 제한 없음)
+- 2.1·3.4a 힙 샷은 독일만
+
+아직 없음 (수동으로 처리)
+- 1.3 날씨, 진창·결빙 지형 칸 (`terrain_types.json`의 `weather`에 값만 있음)
+- 1.5 보급표·주공(Schwerpunkt), 1.12 구역별 철도 수송량·궤간·철도 종점, 1.13 보충표, 1.14 비상 풀
+- 1.9 경제, 1.10 Tree Bark Soup, 1.11 Sausages
+- 2.x 추축 특별 규칙(41–42년 겨울, 요새, 전략 선택 등), 3.x 소련 특별 규칙(대량 공격, 해상 강습, South Edge Box, 근위 전환 등), 4.x GBII 규칙(스탈린, 파르티잔, 방어선), 5.0 승리 점수
+- 지도 일부만 쓰는 시나리오의 플레이 구역 제한
+- 엔진 기록(log)의 진영 이름은 아직 '연합'으로 나온다 (화면 패널은 '소련')

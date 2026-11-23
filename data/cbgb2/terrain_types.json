@@ -1,0 +1,47 @@
+{
+  "source": "Case Blue / GBII Terrain Effects on Movement·Combat (VASSAL 모듈 CB Movement TEC.jpg, CB Combat TEC.jpg) — 보통(Normal) 날씨 칸",
+  "notes": {
+    "P": "이동 불가 (Prohibited)",
+    "All": "전체 MA 소모",
+    "ot": "헥스 안 다른 지형에 따름",
+    "bracket": "[x#] = 공격 시 배수, 방어는 x1",
+    "asterisk": "* = 도로로만 (Road Only)",
+    "weather": "진창(Lt Mud·Mud)·결빙(Frozen) 칸은 weather에 따로 둠 — 엔진은 아직 보통 날씨 칸만 씀",
+    "germanTrack": "진창 칸의 '8—3' 같은 값은 독일 궤도 — 소련 궤도"
+  },
+  "hexTerrain": {
+    "open":       {"name": "Open",        "nameKo": "개활지",   "combatLine": "Open",            "move": {"track": 1,   "truck": 1,   "leg": 1},     "mod": {"armor": "[x2]",   "mech": "[x2]",    "other": "x1"}},
+    "drylake":    {"name": "Dry Lake",    "nameKo": "마른 호수", "combatLine": "Open",            "move": {"track": 1,   "truck": 1,   "leg": 1},     "mod": {"armor": "[x2]",   "mech": "[x2]",    "other": "x1"}},
+    "lightwoods": {"name": "Light Woods", "nameKo": "성긴 숲",  "combatLine": "Close",           "move": {"track": 2,   "truck": 3,   "leg": 1},     "mod": {"armor": "x1",     "mech": "x1",      "other": "x1"}},
+    "heavywoods": {"name": "Heavy Woods", "nameKo": "울창한 숲", "combatLine": "Close",           "move": {"track": 3,   "truck": 4,   "leg": 2},     "mod": {"armor": "x1/2",   "mech": "x1",      "other": "x1"}},
+    "hills":      {"name": "Hills",       "nameKo": "구릉",     "combatLine": "Close",           "move": {"track": 1,   "truck": 2,   "leg": 1},     "mod": {"armor": "x1",     "mech": "x1",      "other": "x1"}},
+    "rough":      {"name": "Rough",       "nameKo": "험지",     "combatLine": "Very Close",      "move": {"track": 3,   "truck": 5,   "leg": 2},     "mod": {"armor": "[x1/2]", "mech": "[x1/2]",  "other": "x1"}},
+    "mountain":   {"name": "Mountain",    "nameKo": "산악",     "combatLine": "Extremely Close", "move": {"track": "P", "truck": "P", "leg": "All"}, "mod": {"armor": "x1/3*",  "mech": "[x1/2]*", "other": "x1"}},
+    "swamp":      {"name": "Swamp",       "nameKo": "늪",       "combatLine": "Very Close",      "move": {"track": "P", "truck": "P", "leg": 3},     "mod": {"armor": "x1/2*",  "mech": "x1/2*",   "other": "x1"}},
+    "lake":       {"name": "Lake",        "nameKo": "호수",     "combatLine": "ot",              "move": {"track": "P", "truck": "P", "leg": "P"},   "mod": {"armor": "P",      "mech": "P",       "other": "P"}},
+    "sea":        {"name": "Sea",         "nameKo": "바다",     "combatLine": "ot",              "move": {"track": "P", "truck": "P", "leg": "P"},   "mod": {"armor": "P",      "mech": "P",       "other": "P"}}
+  },
+  "hexFeatures": {
+    "village":   {"name": "Village",    "nameKo": "마을",   "combatLine": "Close",           "move": {"track": "ot", "truck": "ot", "leg": "ot"}, "mod": {"armor": "x1",   "mech": "x1",     "other": "x1"}},
+    "minorCity": {"name": "Minor City", "nameKo": "소도시", "combatLine": "Very Close",      "move": {"track": "ot", "truck": "ot", "leg": "ot"}, "mod": {"armor": "x1/2", "mech": "[x1/2]", "other": "x1"}},
+    "majorCity": {"name": "Major City", "nameKo": "대도시", "combatLine": "Extremely Close", "move": {"track": "ot", "truck": "ot", "leg": "ot"}, "mod": {"armor": "x1/3", "mech": "[x1/2]", "other": "x1"}}
+  },
+  "lineFeatures": {
+    "road":       {"name": "Secondary Road",    "nameKo": "보조 도로",   "combatLine": "ot", "move": {"track": 0.5, "truck": 0.5, "leg": 0.5},     "mod": {"armor": "ot", "mech": "ot", "other": "ot"}},
+    "track":      {"name": "Track",             "nameKo": "소로",       "combatLine": "ot", "move": {"track": 1,   "truck": 1,   "leg": 1},       "mod": {"armor": "ot", "mech": "ot", "other": "ot"}},
+    "railroad":   {"name": "Railroad",          "nameKo": "철도",       "combatLine": "ot", "move": {"track": 1,   "truck": 1,   "leg": 1},       "mod": {"armor": "ot", "mech": "ot", "other": "ot"}},
+    "minorRiver": {"name": "Minor River",       "nameKo": "소하천",     "combatLine": "ot", "move": {"track": "+3", "truck": "+5", "leg": "+1"},  "mod": {"armor": "[x1/2]", "mech": "[x1/2]", "other": "[x1/2]"}},
+    "majorRiver": {"name": "Major River",       "nameKo": "대하천",     "combatLine": "ot", "move": {"track": "P", "truck": "P", "leg": "All"},   "mod": {"armor": "[x1/4]*", "mech": "[x1/3]", "other": "[x1/2]"}},
+    "volgaRiver": {"name": "Volga-Class River", "nameKo": "볼가급 하천", "combatLine": "ot", "move": {"track": "P", "truck": "P", "leg": "P"},     "mod": {"armor": "P", "mech": "P", "other": "P"}}
+  },
+  "weather": {
+    "ltMud": {"open": {"track": 3, "truck": 8, "leg": 2}, "road": {"track": 1, "truck": 2, "leg": 1}, "track": {"track": 1, "truck": 4, "leg": 1}, "railroad": {"track": 1, "truck": 4, "leg": 1},
+              "lightwoods": {"track": 6, "truck": "All", "leg": 2}, "heavywoods": {"track": "All", "truck": "All", "leg": 2}, "hills": {"track": 2, "truck": 6, "leg": 1},
+              "rough": {"track": 4, "truck": 6, "leg": 2}, "swamp": {"track": "P", "truck": "P", "leg": 4}},
+    "mud":   {"open": {"track": "8—3", "truck": "All", "leg": 3}, "road": {"track": "3—1", "truck": 4, "leg": 2}, "track": {"track": "6—2", "truck": 8, "leg": 2}, "railroad": {"track": "6—2", "truck": 8, "leg": 2},
+              "lightwoods": {"track": "All—6", "truck": "All", "leg": 4}, "heavywoods": {"track": "P—All", "truck": "P", "leg": 4}, "hills": {"track": "6—2", "truck": "All", "leg": 2},
+              "rough": {"track": "All—6", "truck": "All", "leg": 3}, "swamp": {"track": "P", "truck": "P", "leg": 6}, "minorRiver": {"track": "+3", "truck": "P", "leg": "+1"}},
+    "frozen": {"lake": {"track": "P", "truck": 1, "leg": 1}, "kerchStrait": {"track": "P", "truck": 1, "leg": 1}, "swamp": {"track": 5, "truck": 6, "leg": 3},
+               "volgaRiver": {"track": "P", "truck": "P", "leg": "All"}, "majorRiver": {"track": "+4", "truck": "+6", "leg": "+2"}, "minorRiver": {"track": "+2", "truck": "+3", "leg": "ne"}}
+  }
+}

@@ -16,6 +16,8 @@ export class RuleError extends Error {}
 export interface GameRules {
   id: string;
   name: string;
+  /** 턴 번호를 화면에 보일 이름 (날짜로 턴을 세는 게임). 없으면 'N턴' */
+  turnName?(turn: number): string;
   /** 지상 보급원 헥스 (12.6a 1번: 증원 진입 철도 헥스 + 게임 규칙의 보급원) */
   supplySources(s: GameState, map: MapData, side: Side): HexId[];
   /** 게임 특별 규칙상 언제나 일반 보급을 받는 유닛 (예: Sicily II 1.2d 이탈리아 끝(The Toe)) */

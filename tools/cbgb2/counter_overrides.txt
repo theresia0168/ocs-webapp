@@ -1,0 +1,234 @@
+# 자동 판독(ocr_counters.py)이 못 읽었거나 앞뒷면이 맞지 않아 사람이 확대 그림을 보고 적은 값.
+# n | 종류 | 앞면 | 뒷면 | 이름    unit: 전투력/AR/MA+이동(L=Leg,K=Truck,T=Track,R=철도 전용)  art: 포격력/AR/사거리/MA  hq: 보급범위-MA
+# form = 편제 마커, skip = 유닛 아님
+101|skip|||Axis Replacement Eq
+162|art|18/3/3/3L|9/3/3/16K|Ge 4.Pz 103 Arty Rgt
+219|art|20/3/3/3L|10/3/3/16K|Ge 9.Pz 102 Arty Rgt
+224|unit|4/5/8T|2/5/16T|Ge 10.Pz 10 Krd Bn
+277|unit|8/4/6T|4/4/16T|Ge 16.Pz 64 PG Rgt
+337|unit|8/3/6T|4/3/16T|Ge 22.Pz 129 PG Rgt
+384|form|||Ge 14.Mtr Div
+415|form|||Ge 25.Mtr Div
+442|unit|8/4/3L|4/4/14K|Ge 60.Mtr 120 Mot Inf Rgt
+469|unit|(10)/5/0L||Ge KG Scherer
+495|unit|17/3/3L|9/3/4L|Ge 39 ID
+513|unit|17/4/3L|9/4/5L|Ge 82 ID
+620|unit|15/4/3L|8/4/5L|Ge 707 ID (4-step)
+657|hq|8-0|5-10|Ge 49 Mtn Corps
+711|unit|1/5/2T|0/0/14T|Ge 300 Funklenk Bn
+712|unit|1/5/2T|0/0/14T|Ge Abndrth Funklenk Co
+802|art|16/0/4/0R|0/0/4/0R|Ge 459 RR Arty Bn
+803|art|16/0/4/0R|0/0/4/0R|Ge 688 RR Arty Bn
+805|art|0/0/5/0R|0/0/5/0R|Ge Dora RR Arty
+806|art|10/0/4/0R|0/0/4/0R|Ge Odin RR Mortar Arty
+807|art|10/0/4/0R|0/0/4/0R|Ge Thor RR Mortar Arty
+869|unit|8/5/3L|4/5/18K|Ge LAH.SS Mot Inf Rgt
+870|unit|4/4/3L|2/4/18K|Ge LAH.SS Weapons Bn
+873|unit|3/5/3L|2/5/18K|Ge LAH.SS Pioneer Bn
+874|art|18/4/3/3L|9/4/3/18K|Ge LAH.SS Arty Rgt
+875|form|||Ge 1.SS Pz Div (Adolf Hitler)
+876|unit|9/5/8T|5/5/16T|Ge 1.SS Pz 1-AH Pz Bn
+881|unit|8/4/3L|4/4/18K|Ge 1.SS Pz 1 Mot Inf Rgt
+884|art|26/4/3/3L|13/4/3/18K|Ge 1.SS Pz AH Arty Rgt
+886|form|||Ge 2.SS Mtr Div (Reich)
+890|unit|8/3/3L|4/3/18K|Ge 2.SS Mtr Der Fuhrer Rgt
+891|unit|8/3/3L|4/3/18K|Ge 2.SS Mtr Deutschland Rgt
+892|unit|8/4/3L|4/4/18K|Ge 2.SS Mtr Langemarck Rgt
+893|unit|8/2/3L|4/2/14K|Ge 2.SS Mtr 11 Mot Inf Rgt
+894|art|20/2/3/3L|10/2/3/18K|Ge 2.SS Mtr R Arty Rgt
+896|form|||Ge 2.SS Pz Div (Das Reich)
+899|unit|2/5/5T|1/5/10T|Ge 2.SS Pz Tiger Co
+904|unit|8/4/3L|4/4/18K|Ge 2.SS Pz Deutschland Rgt
+905|unit|8/4/3L|4/4/18K|Ge 2.SS Pz Langemarck Rgt
+906|unit|6/4/7T|3/4/14T|Ge 2.SS Pz DR PJ Bn
+907|art|26/4/3/3L|13/4/3/18K|Ge 2.SS Pz DR Arty Rgt
+909|form|||Ge 3.SS Mtr Div (Totenkopf)
+912|unit|8/3/3L|4/3/18K|Ge 3.SS Mtr 1 Mot Inf Rgt
+913|unit|8/2/3L|4/2/16K|Ge 3.SS Mtr 2 Mot Inf Rgt
+914|unit|8/4/3L|4/4/18K|Ge 3.SS Mtr 3 Mot Inf Rgt
+915|art|20/2/3/3L|10/2/3/18K|Ge 3.SS Mtr T Arty Rgt
+917|form|||Ge 3.SS Pz Div (Totenkopf)
+924|unit|8/4/3L|4/4/18K|Ge 3.SS Pz 3 Mot Inf Rgt
+925|unit|8/4/3L|4/4/18K|Ge 3.SS Pz Thule Rgt
+926|unit|6/4/7T|3/4/14T|Ge 3.SS Pz TK PJ Bn
+927|art|26/4/3/3L|14/4/3/18K|Ge 3.SS Pz TK Arty Rgt
+932|unit|8/4/3L|4/4/18K|Ge 5.SS Mtr Germania Rgt
+933|unit|8/4/3L|4/4/18K|Ge 5.SS Mtr Nordland Rgt
+934|unit|8/4/3L|4/4/18K|Ge 5.SS Mtr Westland Rgt
+936|art|20/4/3/3L|10/4/3/18K|Ge 5.SS Mtr 5 Arty Rgt
+945|unit|7/4/3L|4/4/18K|Ge Schulte SS Inf Bde
+946|unit|5/3/3L|3/3/16K|Ge 1 SS Bde 8 Inf Rgt
+947|unit|5/3/3L|3/3/16K|Ge 1 SS Bde 10 Inf Rgt
+948|unit|5/3/3L|3/3/16K|Ge 2 SS Bde 4 Inf Rgt
+949|unit|3/4/3L|2/4/18K|Ge Finn SS Mot Inf Bn
+953|unit|3/3/3L|1/3/18K|Ge 6 SS Police Rgt
+954|unit|3/3/3L|1/3/18K|Ge 8 SS Police Rgt
+955|unit|3/3/3L|1/3/18K|Ge 10 SS Police Rgt
+956|unit|3/3/3L|1/3/18K|Ge 11 SS Police Rgt
+957|unit|3/3/3L|1/3/18K|Ge 13 SS Police Rgt
+958|unit|3/3/3L|1/3/18K|Ge 14 SS Police Rgt
+959|unit|1/3/3L|0/3/18K|Ge I/15 SS Police Bn
+1094|unit|5/4/3L|3/4/14K|Ital 3.Cav 3 Brs Mot Inf Rgt
+1110|hq|8-0|5-10|Ital 2 Corps
+1111|hq|10-0|7-16|Ital 35 Corps
+1154|unit|5/4/4L|3/4/16K|Rum 7.Cav 5 Ros Cav Rgt
+1157|art|8/1/2/2L|4/1/2/10L|Rum 7.Cav 5 Arty Rgt
+1179|hq|6-0|4-10|Rum 1 Corps
+1180|hq|6-0|4-10|Rum 2 Corps
+1181|hq|6-0|4-10|Rum 4 Corps
+1182|hq|6-0|4-10|Rum 5 Corps
+1183|hq|6-0|4-10|Rum 6 Corps
+1184|hq|6-0|4-10|Rum 7 Corps
+1185|hq|6-0|4-12|Rum Cav Corps
+1186|hq|6-0|4-10|Rum Mtn Corps
+1226|unit|4/1/2L|1/1/3L|Hun 102 Sec Div
+1227|unit|4/0/2L|1/0/3L|Hun 105 Sec Div
+1232|hq|6-0|4-10|Hun 7 Corps
+1253|unit|5/3/3L|3/3/12L|Slv Rychla.Mtr 20 Mot Inf Rgt
+1254|unit|5/3/3L|3/3/12L|Slv Rychla.Mtr 21 Mot Inf Rgt
+1265|unit|4/3/2L|2/3/4L|Fr Volunteer Legion
+1266|unit|2/3/3L|1/3/5L|Blg Walloon Bn
+1267|unit|5/4/3L|3/4/5L|Croat 369 Inf Rgt
+1271|hq|8-0|4-0R|Ge 11 Army
+1282|unit|1/5/2T|0/0/14T|Ge 300 Funklenk Bn (v2)
+1284|unit|(2)/4/3L|(1)/4/18K|Ge 560 PJ Bn
+1285|unit|(7)/4/3L|(4)/4/18K|Ge 22 Flak Bn
+1286|unit|(7)/4/3L|(4)/4/18K|Ge 610 Flak Bn
+1298|art|10/0/4/0R|0/0/4/0R|Ge Odin RR Mortar Arty (v2)
+1299|art|10/0/4/0R|0/0/4/0R|Ge Thor RR Mortar Arty (v2)
+1308|art|9/1/4/0L||Ge KM 149 Coastal Arty Bn
+1309|art|5/1/3/0L||Ge KM 308 Coastal Arty Bn
+1310|art|7/1/3/0L||Ge KM 479 Coastal Arty Bn
+1311|art|7/1/3/0L||Ge KM 531 Coastal Arty Bn
+1312|art|7/1/3/0L||Ge KM 532 Coastal Arty Bn
+1313|art|5/1/3/0L||Ge KM 772 Coastal Arty Bn
+1314|art|5/1/3/0L||Ge KM 787 Coastal Arty Bn
+1317|skip|||Sv Replacement Eq
+1327|form|||Sv 1.Tk Corps
+1329|unit|7/3/6T|3/2/14T|Sv 1.Tk 49 Tk Bde
+1344|unit|6/2/5T|3/1/12T|Sv 3.Tk 50 Tk Bde
+1349|form|||Sv 4.Tk Corps
+1355|unit|6/2/5T|3/1/12T|Sv 5.Tk 24 Tk Bde
+1357|unit|6/2/5T|3/1/12T|Sv 5.Tk 70 Tk Bde
+1364|form|||Sv 7.Tk Corps
+1369|form|||Sv 8.Tk Corps
+1374|form|||Sv 9.Tk Corps
+1377|unit|6/2/5T|3/1/12T|Sv 9.Tk 108 Tk Bde
+1391|form|||Sv 12.Tk Corps
+1397|form|||Sv 13.Tk Corps
+1398|unit|6/2/5T|3/1/12T|Sv 13.Tk 85 Tk Bde
+1399|unit|6/2/5T|3/1/12T|Sv 13.Tk 88 Tk Bde
+1402|form|||Sv 14.Tk Corps
+1407|form|||Sv 15.Tk Corps
+1408|unit|7/3/6T|3/2/14T|Sv 15.Tk 96 Tk Bde
+1412|form|||Sv 15.Tk Corps (II)
+1413|unit|8/4/8T|4/3/16T|Sv 15.Tk(II) 88 Tk Bde
+1414|unit|7/3/6T|3/2/14T|Sv 15.Tk(II) 113 Tk Bde
+1415|unit|7/3/6T|3/2/14T|Sv 15.Tk(II) 195 Tk Bde
+1416|unit|7/3/3L|3/3/16K|Sv 15.Tk(II) 52 Mot Inf Bde
+1417|form|||Sv 16.Tk Corps
+1423|unit|7/3/6T|3/2/14T|Sv 17.Tk 66 Tk Bde
+1424|unit|7/3/6T|3/2/14T|Sv 17.Tk 67 Tk Bde
+1425|unit|7/3/6T|3/2/14T|Sv 17.Tk 174 Tk Bde
+1426|unit|7/3/3L|3/3/16K|Sv 17.Tk 31 Mot Inf Bde
+1439|form|||Sv 21.Tk Corps
+1445|unit|6/2/5T|3/1/12T|Sv 22.Tk 3 Tk Bde
+1446|unit|6/2/5T|3/1/12T|Sv 22.Tk 13 Tk Bde
+1447|unit|6/2/5T|3/1/12T|Sv 22.Tk 36 Tk Bde
+1448|unit|6/2/5T|3/1/12T|Sv 22.Tk 133 Tk Bde
+1450|unit|7/3/6T|3/2/14T|Sv 22.Tk 176 Tk Bde
+1451|unit|7/3/6T|3/2/14T|Sv 22.Tk 182 Tk Bde
+1452|unit|7/2/3L|3/2/16K|Sv 22.Tk 22 Mot Inf Bde
+1464|form|||Sv 24.Tk Corps
+1466|unit|8/4/8T|4/3/16T|Sv 24.Tk 54 Tk Bde
+1469|form|||Sv 25.Tk Corps
+1475|unit|8/4/8T|4/3/16T|Sv 26.Tk 19 Tk Bde
+1476|unit|8/5/8T|4/4/16T|Sv 26.Tk 157 Tk Bde
+1477|unit|8/5/8T|4/4/16T|Sv 26.Tk 216 Tk Bde
+1479|form|||Sv 28.Tk Corps
+1570|form|||Sv 15.Cav Corps
+1587|unit|8/4/5L|4/4/12L|Sv Dovator 50 Cav Div
+1588|unit|8/4/5L|4/4/12L|Sv Dovator 53 Cav Div
+1605|unit|13/3/3L|6/3/5L|Sv 26 RD
+1640|unit|10/3/3L|5/3/5L|Sv 77 Mtn RD
+1646|unit|10/3/3L|5/3/5L|Sv 83 Mtn RD
+1930|unit|10/0/1L|5/0/2L|Sv 421 RD
+2008|hq|10-0|7-10|Sv 21 Army
+2010|hq|10-0|7-10|Sv 24 Army
+2012|hq|10-0|7-10|Sv 28 Army
+2019|hq|10-0|7-10|Sv 37 Army
+2140|unit|4/1/5T|1/0/10T|Sv 126 Lt Tk Bde
+2141|unit|4/1/5T|1/0/10T|Sv 127 Lt Tk Bde
+2142|unit|4/1/5T|1/0/10T|Sv 128 Lt Tk Bde
+2309|unit|4/3/2L|2/3/5L|Sv 78 Inf Bde
+2393|unit|4/3/3L|2/3/5L|Sv 7 Naval Bde
+2511|unit|3/3/2L|2/3/5L|Sv USSR Cadet Rgt
+2635|art|6/0/2/0R|0/0/2/0R|Sv RR Arty Rgt
+2637|unit|8/3/3L|4/3/5L|Sv 1 NKVD Div (RR Sec)
+2638|unit|8/3/3L|4/3/5L|Sv 5 NKVD Div
+2639|unit|8/3/3L|4/3/5L|Sv 6 NKVD Div
+2640|unit|8/3/3L|4/3/16K|Sv 7 NKVD Div
+2641|unit|8/3/3L|4/3/16K|Sv 8 NKVD Div
+2642|unit|8/3/3L|4/3/16K|Sv 9 NKVD Div
+2643|unit|8/3/3L|4/3/5L|Sv 10 NKVD Div
+2646|unit|8/3/3L|4/3/5L|Sv Crimea NKVD Div
+2647|unit|8/2/3L|4/2/4L|Sv Grozny NKVD Div
+2648|unit|8/3/3L|4/3/5L|Sv Makhachkala NKVD Div
+2649|unit|8/3/3L|4/3/5L|Sv Ordzhonikidze NKVD Div
+2650|unit|8/3/3L|4/3/5L|Sv Sukhum NKVD Div
+2658|unit|(2)/4/3L|(1)/3/8K|Sv 2 NKVD Bdr Rgt
+2659|unit|(2)/4/3L|(1)/3/8K|Sv 9 NKVD Bdr Rgt
+2660|unit|(2)/4/3L|(1)/3/8K|Sv 10 NKVD Bdr Rgt
+2663|unit|(2)/4/3L|(1)/3/8K|Sv 16 NKVD Bdr Rgt
+2664|unit|(2)/4/3L|(1)/3/8K|Sv 17 NKVD Bdr Rgt
+2665|unit|(2)/4/3L|(1)/3/8K|Sv 18 NKVD Bdr Rgt
+2666|unit|(2)/4/3L|(1)/3/8K|Sv 23 NKVD Bdr Rgt
+2667|unit|(2)/4/3L|(1)/3/8K|Sv 24 NKVD Bdr Rgt
+2668|unit|(2)/4/3L|(1)/3/8K|Sv 25 NKVD Bdr Rgt
+2669|unit|(2)/4/3L|(1)/3/8K|Sv 31 NKVD Bdr Rgt
+2670|unit|(2)/4/3L|(1)/3/8K|Sv 32 NKVD Bdr Rgt
+2673|unit|(2)/4/3L|(1)/3/8K|Sv 79 NKVD Bdr Rgt
+2676|unit|(2)/4/3L|(1)/3/8K|Sv 87 NKVD Bdr Rgt
+2677|unit|(2)/4/3L|(1)/3/8K|Sv 88 NKVD Bdr Rgt
+2678|unit|(2)/4/3L|(1)/3/8K|Sv 90 NKVD Bdr Rgt
+2679|unit|(2)/4/3L|(1)/3/8K|Sv 91 NKVD Bdr Rgt
+2680|unit|(2)/4/3L|(1)/3/8K|Sv 92 NKVD Bdr Rgt
+2681|unit|(2)/4/3L|(1)/3/8K|Sv 95 NKVD Bdr Rgt
+2682|unit|(2)/4/3L|(1)/3/8K|Sv 98 NKVD Bdr Rgt
+2689|unit|(2)/0/3L|(1)/0/8K|Sv 53 NKVD RR Sec Rgt
+2690|unit|(2)/0/3L|(1)/0/8K|Sv 56 NKVD RR Sec Rgt
+2691|unit|(2)/0/3L|(1)/0/8K|Sv 64 NKVD RR Sec Rgt
+2692|unit|(2)/0/3L|(1)/0/8K|Sv 76 NKVD RR Sec Rgt
+2693|unit|(2)/0/3L|(1)/0/8K|Sv 78 NKVD RR Sec Rgt
+2695|unit|(2)/0/3L|(1)/0/8K|Sv 91 NKVD RR Sec Rgt
+2698|unit|(2)/0/3L|(1)/0/8K|Sv 116 NKVD RR Sec Rgt
+2736|form|||Sv 1.Gd Tk Corps
+2737|unit|8/5/8T|4/4/16T|Sv 1.GdTk 15 Gd Tk Bde
+2738|unit|8/4/8T|4/3/16T|Sv 1.GdTk 16 Gd Tk Bde
+2739|unit|8/5/8T|4/4/16T|Sv 1.GdTk 17 Gd Tk Bde
+2741|form|||Sv 2.Gd Tk Corps
+2746|form|||Sv 3.Gd Tk Corps
+2751|form|||Sv 4.Gd Tk Corps
+2756|form|||Sv 5.Gd Tk Corps
+2776|form|||Sv 3.Gd Mech Corps
+2783|form|||Sv 4.Gd Mech Corps
+2789|form|||Sv 5.Gd Mech Corps
+2796|form|||Sv 1.Gd Cav Corps
+2804|form|||Sv 3.Gd Cav Corps
+2808|form|||Sv 4.Gd Cav Corps
+2837|unit|12/3/5L|6/3/12L|Sv 7 Gd RD(mot)
+2841|unit|13/3/3L|6/3/5L|Sv 11 Gd RD
+2847|unit|13/3/3L|6/3/5L|Sv 17 Gd RD
+2850|unit|13/3/3L|6/3/5L|Sv 20 Gd RD
+2867|unit|13/3/3L|6/3/5L|Sv 36 Gd RD
+2928|unit|13/3/3L|6/3/5L|Sv 5 Gd Abn Div
+3023|art|12/1/3/1L|6/1/3/8K|Sv 25 Arty Rgt
+3025|art|12/1/3/1L|6/1/3/8K|Sv 52 Arty Rgt
+3030|art|24/2/2/2L|0/2/2/14K|Sv 18 Gd Katy Rgt
+3031|art|24/2/2/2L|0/2/2/14K|Sv 19 Gd Katy Rgt
+3032|art|8/2/2/2L|0/2/2/14K|Sv 1/7 Gd Katy Bn
+1352|unit|7/3/6T|3/2/14T|Sv 4.Tk 102 Tk Bde
+1358|unit|7/3/3L|3/3/16K|Sv 5.Tk 5 Mot Inf Bde
+1366|unit|7/3/6T|3/2/14T|Sv 7.Tk 62 Tk Bde
+1441|unit|5/1/5T|2/0/10T|Sv 21.Tk 198 Tk Bde
+2748|unit|7/3/6T|3/2/14T|Sv 3.GdTk 18 Gd Tk Bde

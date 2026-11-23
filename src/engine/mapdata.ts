@@ -2,8 +2,14 @@
 // 데이터 파일은 사용자가 검수한 원본이므로 여기서는 읽기만 한다.
 
 import type { HexId, GridSpec } from './hexgrid';
+import { setAxialCoords } from './hexgrid';
 
-export type TerrainKey = 'sea' | 'open' | 'lowhills' | 'hills' | 'rough' | 'mountain' | 'lava';
+export type TerrainKey = 'sea' | 'open' | 'lowhills' | 'hills' | 'rough' | 'mountain' | 'lava'
+  // Case Blue + GBII
+  | 'lake' | 'drylake' | 'lightwoods' | 'heavywoods' | 'swamp';
+/** 물만 있는 헥스의 지형 */
+const WATER: ReadonlySet<string> = new Set(['sea', 'lake']);
+export type RiverKind = 'minor' | 'major' | 'volga';
 export type Mobility = 'leg' | 'truck' | 'track';
 
 /** TEC 이동 칸 값: 숫자(MP), 'P'(금지), 'All'(MA 전부), 'ot'(다른 지형을 따름), '+3' 같은 가산값 */
@@ -12,7 +18,7 @@ export type MoveEntry = number | string;
 export interface PortInfo { name?: string; capacity: string; damageTrack?: string[] }
 
 export interface HexFeatures {
-  settlement?: 'city' | 'village';
+  settlement?: 'city' | 'village' | 'majorCity' | 'minorCity';
   names?: string[];
   port?: PortInfo;
   ports?: PortInfo[];
@@ -29,6 +35,10 @@ export interface HexRecord {
   id: HexId;
   col: number;
   row: number;
+  /** 축좌표 (있으면 거리·이웃을 여기서 구함) */
+  q?: number;
+  r?: number;
+  zone?: string;
   px: { x: number; y: number };
   terrains: TerrainKey[];
   coastal?: boolean;
@@ -44,7 +54,10 @@ export interface HexsideRecord {
   road?: boolean;
   track?: boolean;
   railroad?: boolean;
-  river?: boolean;
+  /** true = 소하천 (Sicily II). Case Blue + GBII는 하천 종류 */
+  river?: boolean | RiverKind;
+  /** 호수 헥스변 (Case Blue: 통행·공격 불가) */
+  lakeSide?: boolean;
   seaBlocked?: boolean;
   review?: string[];
 }
@@ -74,6 +87,8 @@ export interface TerrainFile {
 
 export interface MapMeta {
   image: { path: string; width: number; height: number };
+  /** 큰 지도: 보드별 타일 피라미드 (없으면 image.path 한 장) */
+  tiles?: { base: string; size: number; levels: number; boards: Array<{ name: string; key: string; x: number; y: number; w: number; h: number }> };
   grid: { dx: number; dy: number; x0: number; y0: number; hexRadius: number };
   numbering: { maxRow: number };
   offMapDisplays?: Record<string, { x0: number; y0: number; x1: number; y1: number }>;
@@ -96,6 +111,39 @@ export class MapData {
       this.sides.set(`${s.hexes[1]}~${s.hexes[0]}`, s);
     }
     this.ferryRoutes = sidesFile.ferryRoutes ?? [];
+    // 축좌표가 있는 지도면 거리 계산에 등록 (한 번에 한 타이틀만 열려 있다)
+    if (hexList.length && hexList[0]!.q !== undefined) {
+      const ax = new Map<HexId, { q: number; r: number }>();
+      for (const h of hexList) ax.set(h.id, { q: h.q!, r: h.r! });
+      setAxialCoords(ax);
+      for (const h of hexList) {
+        const k = `${Math.floor(h.px.x / MapData.CELL)},${Math.floor(h.px.y / MapData.CELL)}`;
+        (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(h);
+      }
+    } else setAxialCoords(null);
+  }
+
+  private static readonly CELL = 150;
+  private readonly buckets = new Map<string, HexRecord[]>();
+  get axial(): boolean { return this.buckets.size > 0; }
+
+  /** 지도 좌표 → 가장 가까운 헥스 (축좌표 지도 전용) */
+  hexAtPixel(x: number, y: number): HexId | null {
+    const cx = Math.floor(x / MapData.CELL), cy = Math.floor(y / MapData.CELL);
+    let best: HexRecord | null = null, bd = Infinity;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const h of this.buckets.get(`${cx + i},${cy + j}`) ?? []) {
+        const d = (h.px.x - x) ** 2 + (h.px.y - y) ** 2;
+        if (d < bd) { bd = d; best = h; }
+      }
+    }
+    return best && bd < 75 * 75 ? best.id : null;
+  }
+
+  /** 헥스변의 하천 종류 (없으면 null) */
+  riverKind(a: HexId, b: HexId): RiverKind | null {
+    const r = this.side(a, b)?.river;
+    return r ? (r === true ? 'minor' : r) : null;
   }
 
   get grid(): GridSpec {
@@ -114,7 +162,7 @@ export class MapData {
 
   isLand(id: HexId): boolean {
     const h = this.hexes.get(id);
-    return !!h && !(h.terrains.length === 1 && h.terrains[0] === 'sea');
+    return !!h && !(h.terrains.length === 1 && WATER.has(h.terrains[0]!));
   }
 
   neighbors(id: HexId): HexId[] {

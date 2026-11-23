@@ -2,8 +2,9 @@
 
 MMP의 Operational Combat Series(OCS) v4.3 규칙으로 **Sicily II**를 브라우저에서 플레이하는 프로젝트입니다.
 
-- **현재 버전: v0.22.1** — [패치노트](docs/patch-notes/v0.22.1.md) · [전체 변경 기록](CHANGELOG.md)
+- **현재 버전: v0.23.0** — [패치노트](docs/patch-notes/v0.23.0.md) · [전체 변경 기록](CHANGELOG.md)
 - 남은 작업: [docs/backlog.md](docs/backlog.md)
+- 다른 타이틀: Guderian's Blitzkrieg II · Case Blue · 합본 — 첫 단계(지도·카운터·배치 + 공통 규칙). [docs/cbgb2.md](docs/cbgb2.md)
 
 > ⚠ 규칙서·차트·지도·카운터 그림과 시나리오 배치는 MMP 저작물입니다. 이 저장소는 비공개로 유지하고, 공개할 때는 `assets/`의 그림과 MMP 수치를 분리해야 합니다.
 

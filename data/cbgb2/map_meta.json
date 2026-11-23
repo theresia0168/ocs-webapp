@@ -1,0 +1,92 @@
+{
+ "schemaVersion": 2,
+ "game": "Case Blue + Guderian's Blitzkrieg II (OCS)",
+ "mapId": "main",
+ "image": {
+  "path": "",
+  "width": 17092,
+  "height": 23525
+ },
+ "tiles": {
+  "base": "assets/maps/cbgb2/",
+  "size": 1024,
+  "levels": 4,
+  "boards": [
+   {
+    "name": "GB West",
+    "key": "gbw",
+    "x": 0,
+    "y": 0,
+    "w": 8533,
+    "h": 10752
+   },
+   {
+    "name": "GB East edge",
+    "key": "gbe",
+    "x": 8533,
+    "y": 0,
+    "w": 8559,
+    "h": 10755
+   },
+   {
+    "name": "CB NW",
+    "key": "cbnw",
+    "x": 0,
+    "y": 10755,
+    "w": 8544,
+    "h": 6367
+   },
+   {
+    "name": "CB NE",
+    "key": "cbne",
+    "x": 8544,
+    "y": 10755,
+    "w": 8542,
+    "h": 6370
+   },
+   {
+    "name": "CB SW",
+    "key": "cbsw",
+    "x": 0,
+    "y": 17125,
+    "w": 8544,
+    "h": 6400
+   },
+   {
+    "name": "CB SE",
+    "key": "cbse",
+    "x": 8544,
+    "y": 17125,
+    "w": 8541,
+    "h": 6367
+   }
+  ],
+  "pattern": "<base><board.key>/z<level>/<tx>_<ty>.jpg"
+ },
+ "grid": {
+  "source": "VASSAL buildFile.xml Zone/HexGrid (구역마다 원점이 다름 — 좌표는 hexes.json px, 거리·이웃은 q,r/neighbors)",
+  "orientation": "flat-top (columns)",
+  "dx": 91.9,
+  "dy": 105.5,
+  "x0": 0,
+  "y0": 0,
+  "hexRadius": 61.27
+ },
+ "numbering": {
+  "format": "<구역> <열>.<행> (예: GB A12.34)",
+  "maxRow": 35,
+  "axial": true
+ },
+ "terrainKeys": [
+  "open",
+  "drylake",
+  "lightwoods",
+  "heavywoods",
+  "hills",
+  "rough",
+  "mountain",
+  "swamp",
+  "lake",
+  "sea"
+ ]
+}

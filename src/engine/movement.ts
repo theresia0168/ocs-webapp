@@ -48,9 +48,15 @@ export function hexEntryCost(map: MapData, id: HexId, m: Mobility): number | typ
   return worst;
 }
 
-function riverAdd(map: MapData, m: Mobility): number {
-  const v = map.terrain.lineFeatures['minorRiver']?.move[m];
-  return typeof v === 'number' ? v : Number(String(v ?? '0').replace('+', '')) || 0;
+const RIVER_ROW = { minor: 'minorRiver', major: 'majorRiver', volga: 'volgaRiver' } as const;
+
+/** 하천 헥스변을 건너는 추가 비용. null = 건널 수 없음, ALL = 그 페이즈 MP를 안 쓴 유닛만 (TEC 'All') */
+function riverAdd(map: MapData, kind: 'minor' | 'major' | 'volga', m: Mobility): number | typeof ALL | null {
+  const v = map.terrain.lineFeatures[RIVER_ROW[kind]]?.move[m];
+  if (v === undefined) return 0;
+  if (v === 'P') return null;
+  if (v === 'All') return ALL;
+  return typeof v === 'number' ? v : Number(String(v).replace('+', '')) || 0;
 }
 
 function roadCost(map: MapData, key: 'road' | 'track' | 'railroad', m: Mobility): number {
@@ -80,12 +86,14 @@ export function stepCost(map: MapData, from: HexId, to: HexId, m: Mobility, o: S
   }
 
   let off: StepCost | null = null;
-  if (!side?.seaBlocked) {
+  if (!side?.seaBlocked && !side?.lakeSide) {
     const enter = hexEntryCost(map, to, m);
     const back = hexEntryCost(map, from, m);
     if (enter !== null && back !== null) {
-      const add = side?.river && !o.bridged ? riverAdd(map, m) : 0;
-      off = { kind: 'off', cost: enter === ALL ? ALL : enter + add };
+      const rk = map.riverKind(from, to);
+      // 교량(13.8b)은 소하천만 무시한다
+      const add = rk && !(o.bridged && rk === 'minor') ? riverAdd(map, rk, m) : 0;
+      if (add !== null) off = { kind: 'off', cost: enter === ALL || add === ALL ? ALL : enter + add };
     }
   }
 

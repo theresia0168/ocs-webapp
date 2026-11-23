@@ -66,7 +66,18 @@ function toAxial(col: number, row: number): { q: number; r: number } {
   return { q: col, r: down - (col - 1) / 2 };
 }
 
+/** 열.행 산술로 거리·이웃을 구할 수 없는 지도(Case Blue + GBII: 구역마다 번호 원점이 다름)는 헥스별 축좌표를 등록해 쓴다 */
+let AXIAL: Map<HexId, { q: number; r: number }> | null = null;
+export function setAxialCoords(m: Map<HexId, { q: number; r: number }> | null): void { AXIAL = m; }
+export const usesAxialCoords = (): boolean => AXIAL !== null;
+
 export function hexDistance(a: HexId, b: HexId): number {
+  if (AXIAL) {
+    const A = AXIAL.get(a), B = AXIAL.get(b);
+    if (!A || !B) return Infinity;
+    const dq = A.q - B.q, dr = A.r - B.r;
+    return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
+  }
   const pa = parseHexId(a), pb = parseHexId(b);
   const A = toAxial(pa.col, pa.row), B = toAxial(pb.col, pb.row);
   const dq = A.q - B.q, dr = A.r - B.r;

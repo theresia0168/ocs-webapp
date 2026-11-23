@@ -1,0 +1,128 @@
+// Case Blue + GBII: 데이터가 엔진에 올라가는지, 시나리오가 끝까지 진행되는지 점검
+import { readFileSync } from 'node:fs';
+import { afterAll, describe, expect, it } from 'vitest';
+import { hexDistance, setAxialCoords } from '../src/engine/hexgrid';
+import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata';
+import { reachable, stepCost } from '../src/engine/movement';
+import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
+import { inTraceSupply, type Ctx } from '../src/engine/supply';
+import { onMap } from '../src/engine/units';
+import { CBGB2_RULES } from '../src/rules/cbgb2';
+import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
+import { TITLES } from '../src/titles';
+
+const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
+const D = 'data/cbgb2/';
+const hexes = read<HexRecord[]>(D + 'hexes.json');
+const map = new MapData(hexes, read<any>(D + 'hexsides.json'), read<TerrainFile>(D + 'terrain_types.json'), read<any>(D + 'map_meta.json'));
+const counters = read<any>(D + 'counters.json');
+const index = read<Array<{ id: string; startTurn: number; startDate: string }>>(D + 'scenarios/index.json');
+const ctx: Ctx = { map, rules: CBGB2_RULES };
+afterAll(() => setAxialCoords(null)); // 다른 테스트 파일(Sicily II 열.행 산술)에 영향이 없게
+
+describe('Case Blue + GBII 지도', () => {
+  it('헥스 id·이웃·축좌표 거리', () => {
+    expect(hexes.length).toBeGreaterThan(26900);
+    const a = map.hex('GB C23.35')!, b = map.hex('GB C23.34')!;
+    expect(a && b).toBeTruthy();
+    expect(a.neighbors).toContain('GB C23.34');
+    expect(hexDistance('GB C23.35', 'GB C23.34')).toBe(1);
+    expect(hexDistance('GB C23.35', 'GB C23.25')).toBe(10);
+    // 구역 경계를 넘어도 거리가 이어진다 (GB B의 맨 아래 행 ↔ GB C의 맨 위 행)
+    const seam = hexes.find((h) => h.zone === 'GB B' && h.neighbors.some((n) => n.startsWith('GB C')))!;
+    expect(hexDistance(seam.id, seam.neighbors.find((n) => n.startsWith('GB C'))!)).toBe(1);
+    // 이웃은 서로 대칭
+    let asym = 0;
+    for (const h of hexes) for (const n of h.neighbors) if (!map.hex(n)!.neighbors.includes(h.id)) asym++;
+    expect(asym).toBe(0);
+  });
+
+  it('픽셀 → 헥스', () => {
+    const h = map.hex('EatG C37.11')!;
+    expect(map.hexAtPixel(h.px.x + 20, h.px.y - 15)).toBe('EatG C37.11');
+  });
+
+  it('지형 효과표: 하천 종류와 숲', () => {
+    const sides = read<any>(D + 'hexsides.json').hexsides as Array<{ hexes: [string, string]; river?: string; road?: boolean; railroad?: boolean }>;
+    const major = sides.find((s) => s.river === 'major' && !s.road && !s.railroad)!;
+    const minor = sides.find((s) => s.river === 'minor' && !s.road && !s.railroad)!;
+    expect(stepCost(map, major.hexes[0], major.hexes[1], 'truck')).toBeNull(); // 대하천: 차량 통과 불가
+    const mc = stepCost(map, minor.hexes[0], minor.hexes[1], 'truck');
+    if (mc && mc.kind === 'off' && mc.cost !== 'ALL') expect(mc.cost).toBeGreaterThanOrEqual(6); // 소하천 +5
+    const lw = hexes.find((h) => h.terrains.length === 1 && h.terrains[0] === 'lightwoods')!;
+    expect(map.terrain.hexTerrain[lw.terrains[0]!]!.move.truck).toBe(3);
+  });
+
+  it('타이틀 세 개가 시나리오를 나눠 가진다', () => {
+    const mine = TITLES.filter((t) => t.data === D);
+    expect(mine.map((t) => t.id)).toEqual(['gb2', 'caseblue', 'cbgb2']);
+    const all = index.map((e) => e.id);
+    for (const id of all) expect(mine.filter((t) => t.scenarioFilter!(id)).length, id).toBe(1);
+    expect(Object.keys(CBGB2_SCENARIOS).sort()).toEqual([...all].sort());
+  });
+
+  it('턴 번호', () => {
+    expect(cbTurn(1941, 9, 1)).toBe(1);
+    expect(cbTurn(1941, 10, 1)).toBe(10);
+    expect(cbTurn(1943, 5, 29)).toBe(187);
+    for (const e of index) expect(CBGB2_SCENARIOS[e.id]!.startTurn, e.id).toBe(e.startTurn);
+  });
+});
+
+function build(id: string): GameState {
+  return buildCbgb2Scenario(read<any>(`${D}scenarios/${id}.json`), counters, map, { seed: 11 });
+}
+
+describe('Case Blue + GBII 시나리오', () => {
+  for (const e of index) {
+    it(`${e.id}: 배치`, () => {
+      const s = build(e.id);
+      const on = s.units.filter(onMap);
+      expect(on.length).toBeGreaterThan(20);
+      for (const u of on) {
+        expect(map.hex(u.hex!), `${u.name} ${u.hex}`).toBeTruthy();
+        expect(u.faces.move.ma).toBeGreaterThanOrEqual(0);
+        expect(Number.isFinite(u.faces.move.strength)).toBe(true);
+      }
+      // 양 진영이 모두 지도에 있다
+      expect(new Set(on.map((u) => u.side)).size).toBe(2);
+      for (const b of s.airbases) expect(map.hex(b.hex)).toBeTruthy();
+    });
+  }
+
+  it('GBII 5.1: 규칙서 배치와 대조 (C27.26 3군 사령부, C23.34 10-0-1 보병사단)', () => {
+    const s = build('cbgb2-gbii-5-1');
+    const at = (h: string) => s.units.filter((u) => u.hex === h).map((u) => u.name);
+    expect(at('GB C27.26')).toContain('Sv 3 Army');
+    const d260 = s.units.find((u) => u.name === 'Sv 260 RD')!;
+    expect(d260.hex).toBe('GB C23.34');
+    expect([d260.faces.combat!.strength, d260.ar, d260.faces.combat!.ma]).toEqual([10, 0, 1]);
+    expect(s.pos.turn).toBe(cbTurn(1941, 10, 1));
+    expect(s.dumps.filter((d) => d.hex === 'GB C27.26').reduce((a, d) => a + d.tokens, 0)).toBe(16); // 4 SP
+    expect(s.airbases.some((b) => b.hex === 'GB C28.32' && b.level === 1 && b.side === 'allied')).toBe(true);
+  });
+
+  it('GBII 5.1: 이동 범위와 보급선', () => {
+    const s0 = build('cbgb2-gbii-5-1');
+    const s = beginGame(ctx, s0);
+    const u = s.units.find((x) => x.side === 'axis' && onMap(x) && x.faces.combat && x.faces.combat.mobility === 'track')!;
+    const r = reachable(s, map, [u], 'movement');
+    expect(r.size).toBeGreaterThan(3);
+    const sv = s.units.find((x) => x.name === 'Sv 3 Army')!;
+    expect(typeof inTraceSupply(s, ctx, sv)).toBe('boolean');
+  });
+
+  for (const id of ['cbgb2-gbii-5-1', 'cbgb2-cb-training-chir-river-battles']) {
+    it(`${id}: 마지막 턴까지 단계 진행`, () => {
+      let s = beginGame(ctx, build(id));
+      s = autoSetupAll(ctx, s);
+      let steps = 0;
+      while (!s.over && s.pos.turn <= s.lastTurn && steps < 600) {
+        try { s = advanceStep(ctx, s); } catch (err) { throw new Error(`${id} ${JSON.stringify(s.pos)}: ${(err as Error).message}`); }
+        if (s.setupPhase) s = autoSetupAll(ctx, s);
+        steps++;
+      }
+      expect(s.over || s.pos.turn > s.lastTurn).toBe(true);
+    }, 300000);
+  }
+});
