@@ -51,6 +51,15 @@ interface TrackMarker { id: string; rect: Rect; bg: string; lines: string[]; cel
 const SIDES = ['allied', 'axis'] as const;
 const SIDE_SHORT = { allied: '연합', axis: '추축' } as const;
 const TRAY_W = 1400, TRAY_S = 64;
+/** SP 카운터 (VASSAL 모듈의 보급 마커 단계 그림): 큰 것부터 */
+const SP_PIECES: Array<[string, number]> = [['15', 60], ['10', 40], ['5', 20], ['4', 16], ['3', 12], ['2', 8], ['1', 4], ['3T', 3], ['2T', 2], ['1T', 1]];
+/** 토큰 수 → SP 카운터 그림들 (가장 적은 장수) */
+export function spPieces(tokens: number): string[] {
+  const out: string[] = [];
+  let t = Math.round(tokens);
+  for (const [k, v] of SP_PIECES) while (t >= v) { out.push(k); t -= v; }
+  return out;
+}
 const inRect = (r: Rect, x: number, y: number) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
 
 export interface ClickMods { ctrl: boolean; shift: boolean; right: boolean }
@@ -485,7 +494,10 @@ export class MapView {
     // 보급 저장소
     const dumps = new Map<string, number>();
     for (const d of g.dumps) { const hx = dumpHex(g, d); if (!hx || d.onUnitId) continue; const k = `${hx}|${d.side}`; dumps.set(k, (dumps.get(k) ?? 0) + d.tokens); }
-    for (const [k, t] of dumps) { const [hx, side] = k.split('|'); const h = this.map.hex(hx!); if (h) this.badge(h.px.x - 40, h.px.y - 50, fmtTokens(t), side === 'allied' ? '#4d6b2a' : '#2a4d6b', '#fff', 13); }
+    for (const [k, t] of dumps) {
+      const [hx, side] = k.split('|'); const h = this.map.hex(hx!); if (!h) continue;
+      this.drawSpStack(h.px.x - 74, h.px.y - 66, t, side as 'allied' | 'axis', 40);
+    }
     // 지도 위 기지의 항공기: 카운터 이미지를 작게 겹쳐서
     const air = new Map<string, typeof g.aircraft>();
     for (const a of g.aircraft) if (!a.dead && a.base && !a.base.startsWith('off:') && a.arrivesTurn === undefined) (air.get(a.base) ?? air.set(a.base, []).get(a.base)!).push(a);
@@ -511,12 +523,14 @@ export class MapView {
         if (im) this.ctx.drawImage(im, x, y, 56, 56);
         else this.badge(h.px.x, h.px.y + 10, sh.kind === 'landingCraft' ? 'LC' : '⚓', '#16324a', '#fff', 18);
         if (this.state.selectedShips?.has(sh.id)) { this.ctx.strokeStyle = '#ffde3b'; this.ctx.lineWidth = 4; this.ctx.strokeRect(x, y, 56, 56); }
+        const onShip = g.dumps.filter((d) => d.onUnitId === sh.id).reduce((a, d) => a + d.tokens, 0) + (sh.cargoTokens ?? 0);
+        if (onShip > 0) this.drawCarried(x, y + 56, onShip, 56);
         this.hits.push({ id: `ship:${sh.id}`, hex: hx, x, y, w: 56, h: 56 });
       });
     }
   }
 
-  private drawCounter(u: Unit, x: number, y: number, S: number, register = true): void {
+  private drawCounter(u: Unit, x: number, y: number, S: number, register = true, showCarried = true): void {
     const c = this.ctx;
     const sel = this.state.selectedIds.has(u.id);
     c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(x + 3, y + 3, S, S);
@@ -546,6 +560,8 @@ export class MapView {
       c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x + S - w / 2, y + 8);
     }
     if (u.moved) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x, y, S, S); }
+    const carried = this.state.game?.dumps.filter((d) => d.onUnitId === u.id).reduce((a, d) => a + d.tokens, 0) ?? 0;
+    if (carried > 0 && showCarried) this.drawCarried(x, y + S, carried, S);
     if (register) this.hits.push({ id: u.id, hex: u.hex!, x, y, w: S, h: S });
   }
 
@@ -627,8 +643,8 @@ export class MapView {
       const ships = g.ships.filter((x) => x.hex === place && !x.dead && x.arrivesTurn === undefined);
       const sp = g.dumps.filter((d) => d.hex === place && !d.onUnitId);
       if (this.state.targetBoxes?.has(place)) { c.strokeStyle = 'rgba(60,220,120,0.95)'; c.lineWidth = 8; c.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); }
-      const label = sp.some((d) => d.unlimited) ? '보급 무제한 (1.4)' : sp.length ? `보급 ${fmtTokens(sp.reduce((a, d) => a + d.tokens, 0))}` : '';
-      if (label) this.badge(r[2] - 110, r[1] + 22, label, '#2e5a2a', '#fff', 15);
+      if (sp.some((d) => d.unlimited)) this.badge(r[2] - 110, r[1] + 22, '보급 무제한 (1.4)', '#2e5a2a', '#fff', 15);
+      else if (sp.length) { const tot = sp.reduce((a, d) => a + d.tokens, 0); this.drawSpStack(r[2] - 66, r[1] + 6, tot, sp[0]!.side, 44, 8); }
       const n = units.length + ships.length;
       const S = n > 40 ? 44 : n > 24 ? 52 : 60;
       this.gridCounters(r, 44, [
@@ -667,6 +683,34 @@ export class MapView {
     }
   }
 
+  /** 보급 저장소: SP 카운터를 비스듬히 쌓고(최대 4장), 아래에 합계 */
+  private drawSpStack(x: number, y: number, tokens: number, side: 'allied' | 'axis', S: number, step = 6): void {
+    const c = this.ctx;
+    const pieces = spPieces(tokens);
+    const shown = pieces.slice(0, 4).reverse(); // 큰 것을 맨 위에
+    shown.forEach((k, i) => {
+      const px = x + i * step, py = y - i * step;
+      const im = this.counterImage(`SP_${k}.png`);
+      c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(px + 2, py + 2, S, S);
+      if (im) c.drawImage(im, px, py, S, S); else { c.fillStyle = '#ddd'; c.fillRect(px, py, S, S); }
+      c.strokeStyle = SIDE_INK[side]; c.lineWidth = 2.5; c.strokeRect(px, py, S, S);
+    });
+    const n = shown.length;
+    this.badge(x + S / 2 + (n - 1) * step / 2, y + S + 8 - (n - 1) * step, fmtTokens(tokens) + (pieces.length > 4 ? ` (${pieces.length}장)` : ''), SIDE_INK[side], '#fff', 12);
+  }
+
+  /** 트럭·상륙정에 실은 SP: 카운터 아래 작은 SP 그림 + 양 */
+  private drawCarried(x: number, y: number, tokens: number, S: number): void {
+    const c = this.ctx, s = Math.round(S * 0.42);
+    const im = this.counterImage(`SP_${spPieces(tokens)[0] ?? '1T'}.png`);
+    c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - 1, y - s + 1, s + 2, s + 2);
+    if (im) c.drawImage(im, x, y - s + 2, s, s);
+    c.font = `bold ${Math.round(s * 0.42)}px system-ui, sans-serif`;
+    const txt = fmtTokens(tokens), w = c.measureText(txt).width + 6;
+    c.fillStyle = 'rgba(20,60,20,0.92)'; c.fillRect(x + s, y - s * 0.55, w, s * 0.55);
+    c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(txt, x + s + 3, y - s * 0.27);
+  }
+
   private stackOrder(list: Unit[]): Unit[] {
     // 비전투(트럭 등)는 아래, 전투 유닛은 위에 쌓는다
     return [...list].sort((a, b) => Number(a.kind !== 'transport' && a.kind !== 'extender') - Number(b.kind !== 'transport' && b.kind !== 'extender'));
@@ -685,7 +729,13 @@ export class MapView {
         continue;
       }
       const list = this.stackOrder(list0);
-      list.forEach((u, i) => this.drawCounter(u, h.px.x - S / 2 + i * 7, h.px.y - S / 2 - 8 - i * 7, S));
+      list.forEach((u, i) => this.drawCounter(u, h.px.x - S / 2 + i * 7, h.px.y - S / 2 - 8 - i * 7, S, true, list.length === 1));
+      // 접힌 스택: 트럭 등에 실린 SP를 합쳐 스택 아래에 한 번 (펼치면 유닛별로)
+      if (list.length > 1) {
+        const ids = new Set(list.map((u) => u.id));
+        const carried = g.dumps.filter((d) => d.onUnitId && ids.has(d.onUnitId)).reduce((a, d) => a + d.tokens, 0);
+        if (carried > 0) this.drawCarried(h.px.x - S / 2, h.px.y + S / 2 - 8, carried, S);
+      }
       if (list.length > 1) this.badge(h.px.x + S / 2 + (list.length - 1) * 7 - 4, h.px.y - S / 2 - 8 - (list.length - 1) * 7, `${list.length}`, '#111', '#ffde3b', 12);
     }
     if (this.state.expandedHex) this.drawExpanded(g, this.state.expandedHex);
