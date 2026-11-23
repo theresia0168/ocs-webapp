@@ -36,6 +36,9 @@ export class Menu {
   private err = '';
   /** 메뉴 안에 띄우는 확인 창. 브라우저 confirm()은 Artifact 화면에서 늘 '취소'라 쓰지 않는다 */
   private asking: { text: string; ok: string; resolve: (yes: boolean) => void } | null = null;
+  /** 저장을 글자로 옮기는 창: 'copy' = 이 저장을 복사, 'paste' = 붙여넣어 불러오기 (파일 내려받기가 막힌 화면용) */
+  private textBox: { mode: 'copy'; text: string; name: string } | { mode: 'paste' } | null = null;
+  private copied = false;
 
   constructor(private root: HTMLElement, private hooks: MenuHooks) {
     try {
@@ -55,6 +58,7 @@ export class Menu {
     });
     root.addEventListener('keydown', (e) => {
       if (this.asking) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.answer(e.key === 'Enter'); } return; }
+      if (this.textBox && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.textBox = null; this.render(); return; }
       if (e.key === 'Escape' && this.screen !== 'home') { e.stopPropagation(); this.go('home'); }
       else if (e.key === 'Escape' && this.hooks.current()) { e.stopPropagation(); this.hide(); }
       if (e.key === 'Enter' && (e.target as HTMLElement).id === 'mLabel') { e.preventDefault(); void this.onClick('dosave', ''); }
@@ -127,6 +131,30 @@ export class Menu {
         return;
       }
       case 'import': this.root.querySelector<HTMLInputElement>('#mFile')?.click(); return;
+      case 'copy': {
+        const f = v ? readSave(v) : this.hooks.snapshot();
+        if (!f) { this.err = '저장 칸을 읽지 못했습니다'; this.render(); return; }
+        this.textBox = { mode: 'copy', text: JSON.stringify(f), name: saveFileName(f) }; this.copied = false; this.render();
+        return;
+      }
+      case 'paste': this.textBox = { mode: 'paste' }; this.render(); this.root.querySelector<HTMLTextAreaElement>('#mText')?.focus(); return;
+      case 'tbclose': this.textBox = null; this.render(); return;
+      case 'tbcopy': {
+        const ta = this.root.querySelector<HTMLTextAreaElement>('#mText');
+        if (!ta) return;
+        try { await navigator.clipboard.writeText(ta.value); this.copied = true; this.render(); }
+        catch { ta.focus(); ta.select(); this.err = '자동 복사가 막혀 있습니다 — 선택된 글자를 Ctrl+C (휴대폰: 길게 눌러 복사)로 복사하세요'; this.render(); this.root.querySelector<HTMLTextAreaElement>('#mText')?.select(); }
+        return;
+      }
+      case 'tbload': {
+        const txt = (this.root.querySelector<HTMLTextAreaElement>('#mText')?.value ?? '').trim();
+        if (!txt) { this.err = '붙여넣은 글자가 없습니다'; this.render(); return; }
+        let f: SaveFile;
+        try { f = parseSave(txt); } catch (e) { this.err = `불러오지 못했습니다: ${String((e as Error)?.message ?? e)}`; this.render(); return; }
+        this.textBox = null;
+        await this.run('불러오는 중…', () => this.hooks.load(f));
+        return;
+      }
       case 'dosave': case 'overwrite': {
         const label = (this.root.querySelector<HTMLInputElement>('#mLabel')?.value ?? '').trim();
         try {
@@ -181,7 +209,7 @@ export class Menu {
 
   render(): void {
     const body = this.screen === 'new' ? this.newHtml() : this.screen === 'load' ? this.loadHtml() : this.screen === 'save' ? this.saveHtml() : this.homeHtml();
-    this.root.innerHTML = `<div class="mcard mcard-${this.screen}">${body}${this.err ? `<div class="merr">${esc(this.err)}</div>` : ''}${this.busy ? `<div class="mbusy">${esc(this.busy)}</div>` : ''}${this.asking ? `<div class="mask" role="alertdialog" aria-modal="true"><div class="maskbox"><div class="masktext">${esc(this.asking.text)}</div><div class="mfoot"><button data-m="askno">취소</button><button class="primary mprimary" data-m="askyes">${esc(this.asking.ok)}</button></div></div></div>` : ''}</div>`;
+    this.root.innerHTML = `<div class="mcard mcard-${this.screen}">${body}${this.err ? `<div class="merr">${esc(this.err)}</div>` : ''}${this.busy ? `<div class="mbusy">${esc(this.busy)}</div>` : ''}${this.textBox ? this.textBoxHtml() : ''}${this.asking ? `<div class="mask" role="alertdialog" aria-modal="true"><div class="maskbox"><div class="masktext">${esc(this.asking.text)}</div><div class="mfoot"><button data-m="askno">취소</button><button class="primary mprimary" data-m="askyes">${esc(this.asking.ok)}</button></div></div></div>` : ''}</div>`;
   }
 
   private head(title: string, back = true): string {
@@ -225,6 +253,19 @@ export class Menu {
       <div class="mfoot"><button data-m="home">취소</button><button class="primary mprimary" data-m="start" ${ready ? '' : 'disabled'}>게임 시작 ▶</button></div>`;
   }
 
+  /** 저장 글자 복사·붙여넣기 창 */
+  private textBoxHtml(): string {
+    const t = this.textBox!;
+    if (t.mode === 'copy') {
+      return `<div class="mask" role="dialog" aria-modal="true"><div class="maskbox mtextbox"><div class="masktext"><b>저장을 글자로 복사</b> — 다른 기기의 '붙여넣어 불러오기'에 붙이면 이어서 할 수 있습니다. (${(t.text.length / 1024).toFixed(0)} KB)</div>`
+        + `<textarea id="mText" readonly spellcheck="false">${esc(t.text)}</textarea>`
+        + `<div class="mfoot"><button data-m="tbclose">닫기</button><button class="primary mprimary" data-m="tbcopy">${this.copied ? '복사했습니다 ✓' : '클립보드에 복사'}</button></div></div></div>`;
+    }
+    return `<div class="mask" role="dialog" aria-modal="true"><div class="maskbox mtextbox"><div class="masktext"><b>붙여넣어 불러오기</b> — '복사'로 옮긴 저장 글자를 아래에 붙여 넣으세요.</div>`
+      + `<textarea id="mText" spellcheck="false" placeholder="여기에 붙여넣기 (Ctrl+V)"></textarea>`
+      + `<div class="mfoot"><button data-m="tbclose">취소</button><button class="primary mprimary" data-m="tbload">불러오기</button></div></div></div>`;
+  }
+
   private row(s: SaveMeta, forSave = false): string {
     const name = s.slot === AUTO_SLOT ? '자동 저장' : s.label || s.scenarioName;
     const mode = PLAY_MODES.find((p) => p.id === s.mode)?.name ?? s.mode;
@@ -232,7 +273,7 @@ export class Menu {
       <div class="msinfo"><b>${esc(name)}</b><span>${esc(s.titleName)} · ${esc(s.scenarioName)} · ${esc(s.where)}</span><span class="mmuted">${esc(mode)}${s.optionals.length ? ' · 선택 규칙' : ''} · ${when(s.savedAt)}</span></div>
       <div class="msbtn">${forSave
         ? (s.slot === AUTO_SLOT ? '' : `<button data-m="overwrite" data-v="${s.slot}">덮어쓰기</button>`)
-        : `<button class="primary" data-m="open" data-v="${s.slot}">불러오기</button><button data-m="export" data-v="${s.slot}" title="JSON 파일로 내려받기">파일로</button>${s.slot === AUTO_SLOT ? '' : `<button data-m="del" data-v="${s.slot}" title="지우기" aria-label="지우기">✕</button>`}`}</div>
+        : `<button class="primary" data-m="open" data-v="${s.slot}">불러오기</button><button data-m="export" data-v="${s.slot}" title="JSON 파일로 내려받기">파일로</button><button data-m="copy" data-v="${s.slot}" title="글자로 복사 — 파일 내려받기가 안 되는 화면(비공개 웹 페이지 등)에서">복사</button>${s.slot === AUTO_SLOT ? '' : `<button data-m="del" data-v="${s.slot}" title="지우기" aria-label="지우기">✕</button>`}`}</div>
     </div>`;
   }
 
@@ -240,8 +281,8 @@ export class Menu {
     const saves = listSaves();
     return `${this.head('불러오기')}
       <div class="mlist">${saves.length ? saves.map((s) => this.row(s)).join('') : '<div class="mnote">이 브라우저에 저장된 게임이 없습니다.</div>'}</div>
-      <div class="mfoot"><button data-m="import">파일에서 불러오기…</button><input type="file" id="mFile" accept=".json,application/json" hidden></div>
-      <div class="mnote">저장은 이 브라우저에만 남습니다. 다른 기기로 옮기려면 "파일로"를 쓰세요.</div>`;
+      <div class="mfoot"><button data-m="paste">붙여넣어 불러오기…</button><button data-m="import">파일에서 불러오기…</button><input type="file" id="mFile" accept=".json,application/json" hidden></div>
+      <div class="mnote">저장은 이 브라우저에만 남습니다. 다른 기기로 옮기려면 "파일로" 또는 "복사"를 쓰세요. 파일 내려받기가 막힌 화면(비공개 웹 페이지 등)에서는 "복사" → 다른 기기에서 "붙여넣어 불러오기".</div>`;
   }
 
   private saveHtml(): string {
@@ -252,6 +293,6 @@ export class Menu {
       <div class="mnote">${esc(cur.titleName)} · ${esc(cur.scenarioName)} · ${esc(cur.where)}</div>
       <div class="mnew"><input id="mLabel" type="text" maxlength="60" placeholder="저장 이름 (비우면 시나리오 이름)"><button class="primary mprimary" data-m="dosave">새 칸에 저장</button></div>
       ${saves.length ? `<h3>기존 칸에 덮어쓰기</h3><div class="mlist">${saves.map((s) => this.row(s, true)).join('')}</div>` : ''}
-      <div class="mfoot"><button data-m="export">파일로 내보내기</button><button data-m="resume">닫기</button></div>`;
+      <div class="mfoot"><button data-m="copy">글자로 복사</button><button data-m="export">파일로 내보내기</button><button data-m="resume">닫기</button></div>`;
   }
 }
