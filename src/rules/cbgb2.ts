@@ -446,11 +446,10 @@ export const CBGB2_RULES: GameRules = {
   // 1.13 보충표는 표에 Eq 칸·연도 수정·세트 배정이 있어 증원 페이즈 훅(rollCbRepls)에서 직접 굴린다 → 엔진의 일반 보충 굴림은 끔
   replGroups: { axis: [], allied: [] },
   rollRepl: () => ({ air: 0, paxOrEq: 0, pax: 0 }),
-  // 1.2d 공용 재건표. 'Eq 1 + Pax 1'인 유닛(HQ, 소련 기계화 여단, PG 연대)은 엔진이 한 종류만 받아 Eq만 낸다 (Pax 1은 수동).
-  // 'rebuilds two'(보충 1로 둘 재건)도 하나씩 1을 낸다
+  // 1.2d 공용 재건표. 'rebuilds two'(보충 1로 둘 재건)는 아직 하나씩 1을 낸다
   rebuildCost(u) {
     const r = cbRebuild(u);
-    return { eq: r.eq, pax: r.eq ? 0 : r.pax };
+    return { eq: r.eq, pax: r.pax };
   },
   replsExpireEndOfPhase: false,
   airStripsAllowed: true, // 가정값 (시리즈 규칙 15.3)

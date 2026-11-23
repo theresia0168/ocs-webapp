@@ -237,6 +237,27 @@ describe('공용 재건표 (1.2d)', () => {
     expect(s.units.filter((u) => /Bdr Rgt/.test(u.name)).every((u) => u.noRebuild)).toBe(true);
     expect(s.units.find((u) => u.name === 'Sv 260 RD')!.noRebuild).toBeFalsy();
   });
+  it('Eq 1 + Pax 1 유닛(사령부)은 둘 다 내고, 모자라면 아무것도 안 쓴다', async () => {
+    const { rebuildUnit } = await import('../src/engine/reinforce');
+    let s = beginGame(ctx, build('cbgb2-gbii-5-1'));
+    s = autoSetupAll(ctx, s);
+    let n = 0;
+    const { currentStep, phasingSide } = await import('../src/engine/sequence');
+    while (currentStep(s.pos).id !== 'reinforcement' && n < 40) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); n++; }
+    const side = phasingSide(s.pos)!;
+    const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && onMap(u));
+    const hq = hqs[0]!, dead = { ...hqs[1]!, id: 'deadHq', name: hqs[1]!.name + ' (dead)', dead: true, hex: null };
+    hq.orientation = 'combat'; hq.mode = null;
+    s.units.push(dead as any);
+    s.repls[side] = { pax: 0, eq: 1, air: 0, choice: 0 };
+    expect(() => rebuildUnit(s, ctx, 'deadHq', hq.hex!)).toThrow(/보충 부족/);
+    expect(s.repls[side]).toMatchObject({ pax: 0, eq: 1 });
+    s.repls[side] = { pax: 1, eq: 1, air: 0, choice: 0 };
+    rebuildUnit(s, ctx, 'deadHq', hq.hex!);
+    expect(s.repls[side]).toMatchObject({ pax: 0, eq: 0 });
+    expect(s.units.find((u) => u.id === 'deadHq')!.dead).toBe(false);
+  }, 60000);
+
   it('모든 카운터에 값이 나온다', () => {
     const tally: Record<string, number> = {};
     for (const c of counters.units as any[]) {

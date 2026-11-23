@@ -133,6 +133,16 @@ function spend(pool: GameState['repls'][Side], kind: 'pax' | 'eq', n: number): b
   return true;
 }
 
+/** 재건 비용 지불: Eq와 Pax를 함께 요구하는 유닛(Case Blue 재건표의 'Eq 1 + Pax 1')도 한 번에. 모자라면 아무것도 쓰지 않는다 */
+function payRebuild(pool: GameState['repls'][Side], need: { eq: number; pax: number }): string {
+  const eqShort = Math.max(0, need.eq - pool.eq), paxShort = Math.max(0, need.pax - pool.pax);
+  const text = [need.eq && `eq ${need.eq}`, need.pax && `pax ${need.pax}`].filter(Boolean).join(' + ');
+  if (eqShort + paxShort > pool.choice) throw new RuleError(`보충 부족: ${text} 필요`);
+  if (need.eq) spend(pool, 'eq', need.eq);
+  if (need.pax) spend(pool, 'pax', need.pax);
+  return text;
+}
+
 /** 재건: 죽은 유닛을 hex에 다시 놓거나, 그 헥스의 감소 유닛 스텝 복구 (13.5a) */
 export function rebuildUnit(s: GameState, ctx: Ctx, unitId: string, hex: HexId, steps = 1): void {
   if (currentStep(s.pos).id !== 'reinforcement') throw new RuleError('증원 페이즈에만 (13.5a)');
@@ -148,15 +158,13 @@ export function rebuildUnit(s: GameState, ctx: Ctx, unitId: string, hex: HexId, 
   const pool = s.repls[side];
   if (u.dead) {
     const n = u.steps > 1 ? Math.min(steps, u.steps) : 1;
-    const need = cost.eq ? { kind: 'eq' as const, n: cost.eq * (u.steps > 1 ? n : 1) } : { kind: 'pax' as const, n: cost.pax * n };
-    if (!spend(pool, need.kind, need.n)) throw new RuleError(`보충 부족: ${need.kind} ${need.n} 필요`);
+    const paid = payRebuild(pool, { eq: cost.eq * n, pax: cost.pax * n });
     u.dead = false; u.hex = hex; u.stepsLost = u.steps - n; u.mode = null; u.internal = 'ok'; u.outOfSupply = false;
-    logp(s, `재건: ${u.name} → ${hex} (${n}스텝, ${need.kind} ${need.n})`);
+    logp(s, `재건: ${u.name} → ${hex} (${n}스텝, ${paid})`);
   } else {
     if (u.hex !== hex || u.stepsLost <= 0) throw new RuleError('그 헥스의 감소한 유닛이어야 함 (13.5a 2)');
     const n = Math.min(steps, u.stepsLost);
-    const need = cost.eq ? { kind: 'eq' as const, n: cost.eq * n } : { kind: 'pax' as const, n: cost.pax * n };
-    if (!spend(pool, need.kind, need.n)) throw new RuleError(`보충 부족: ${need.kind} ${need.n} 필요`);
+    payRebuild(pool, { eq: cost.eq * n, pax: cost.pax * n });
     u.stepsLost -= n;
     logp(s, `재건: ${u.name} +${n}스텝`);
   }
