@@ -667,3 +667,20 @@ describe('시나리오 5 시작 상태 (규칙서 6.0)', () => {
     expect(s.airborneDropped?.['82.Abn'] ?? 0).toBeGreaterThan(0);
   });
 });
+
+describe('보급 범위 화면용 (6차 2번)', () => {
+  it('저장소 직접 보급 범위는 저장소 헥스와 인접을 포함, 사령부 범위는 보급 범위 + 인접', async () => {
+    const { dumpDrawArea, hqRange } = await import('../src/engine/supply');
+    const m = synth({}, [], 20);
+    const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 3, throwMobility: 'truck' } } }, '5.08');
+    const s = mkState([hq], { dumps: [{ id: 'd', side: 'allied', hex: '5.02', tokens: 8 }] });
+    const ctx = ctxOf(m);
+    const a = dumpDrawArea(s, ctx, 'allied', '5.02');
+    expect(a.has('5.02')).toBe(true);
+    expect(a.has('5.07')).toBe(true);
+    expect(a.has('5.16')).toBe(false);
+    const r = hqRange(s, ctx, hq);
+    expect(r.area.has('5.14')).toBe(true);
+    expect(r.fed).toContain('5.02');
+  });
+});

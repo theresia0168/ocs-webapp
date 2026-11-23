@@ -25,7 +25,7 @@ import { buildScenario, loadScenario, loadScenarioIndex, type ScenarioIndexEntry
 import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, resolvePendingLanding, resolvePendingDrop } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
-import { supplyCoverage, inTraceSupply, type SupplyCoverage } from './engine/supply';
+import { supplyCoverage, inTraceSupply, dumpDrawArea, hqRange, type SupplyCoverage } from './engine/supply';
 import { BOX_OWNER } from './rules/sicily2';
 import { ferryRoutesFor, ferryStatus } from './engine/logistics';
 import type { CounterFile } from './scenarios/counters';
@@ -717,6 +717,8 @@ function renderSupply(): void {
     const tot = (l: typeof acc) => (l.some((a) => a.dump.unlimited) ? '무제한' : fmtTokens([...new Map(l.map((a) => [a.dump.id, a.dump])).values()].reduce((s2, d) => s2 + d.tokens, 0)));
     rows.push(`<div style="margin-top:4px"><b>${esc(u.name)}</b>: 일반 보급 <span class="${ok ? 'ok' : 'bad'}">${ok ? '받음' : '못 받음'}</span> (12.6) · 쓸 수 있는 SP: 직접 ${tot(direct)}, 사령부 경유 ${tot(viaHq)}</div>`);
   }
+  const ri = rangeInfo();
+  if (ri) rows.push(`<div style="margin-top:4px">${esc(ri.text)}</div>`);
   $('supply').innerHTML = rows.join('');
 }
 
@@ -778,6 +780,37 @@ function boxTargets(): Set<HexId> | null {
   return null;
 }
 
+/** 사령부 하나를 고르면 그 보급 범위(노랑), 저장소 헥스만 고르면 그 직접 보급 범위(초록) — 12.3 */
+let rangeCache: { key: string; info: ReturnType<typeof computeRange>; v: MapView['state']['range'] } | null = null;
+function rangeInfo() { rangeOverlay(); return rangeCache!.info; }
+function computeRange(): { kind: 'hq' | 'dump'; cells: Set<HexId>; origin: HexId; text: string } | null {
+  const us = selUnits();
+  if (us.length === 1 && us[0]!.kind === 'hq' && onMap(us[0]!)) {
+    const hq = us[0]!, r = hqRange(game, ctx, hq);
+    return { kind: 'hq', cells: r.area, origin: hq.hex!, text: `${hq.name} 보급 범위 ${r.area.size}헥스 (노랑) · 사령부 자신: ${r.fed ? `${r.fed}에서 보급받음` : '보급원·저장소에 닿지 않음 — 이 범위로 SP를 나를 수 없음'}` };
+  }
+  if (!us.length && selHex) {
+    const side: Side = acting() ?? phasingSide(game.pos) ?? 'allied';
+    const here = game.dumps.filter((d) => d.side === side && !d.onUnitId && d.tokens > 0 && dumpHex(game, d) === selHex);
+    const other = here.length ? null : game.dumps.filter((d) => !d.onUnitId && d.tokens > 0 && dumpHex(game, d) === selHex)[0];
+    const sd = here.length ? side : other?.side;
+    if (sd) {
+      const cells = dumpDrawArea(game, ctx, sd, selHex);
+      const t = game.dumps.filter((d) => d.side === sd && !d.onUnitId && dumpHex(game, d) === selHex).reduce((a, d) => a + d.tokens, 0);
+      return { kind: 'dump', cells, origin: selHex, text: `${selHex} 저장소(${SIDE_KO[sd]} ${fmtTokens(t)})의 직접 보급 범위 ${cells.size}헥스 (초록) — 이 안의 유닛·사령부가 여기서 SP를 씀 (5 MP 차량 + 인접, 12.3)` };
+    }
+  }
+  return null;
+}
+function rangeOverlay(): MapView['state']['range'] {
+  const key = `${history.length}|${game.log.length}|${[...sel].join(',')}|${selHex}`;
+  if (rangeCache?.key === key) return rangeCache.v;
+  const r = computeRange();
+  const v = r ? { cells: r.cells, origin: r.origin, color: r.kind === 'hq' ? 'rgba(240,200,40,0.22)' : 'rgba(60,190,90,0.24)' } : null;
+  rangeCache = { key, info: r, v };
+  return v;
+}
+
 function supplyOverlay(): MapView['state']['supply'] {
   if (!showSupply) return null;
   const side: Side = acting() ?? phasingSide(game.pos) ?? 'allied';
@@ -807,6 +840,7 @@ function render(): void {
     selectedShips: new Set(selShip),
     targetBoxes: setupTargets().places,
     supply: supplyOverlay(),
+    range: rangeOverlay(),
   };
   view.draw();
 }

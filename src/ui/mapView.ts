@@ -24,6 +24,8 @@ export interface MapViewState {
   selectedShips?: Set<string>;
   /** 보급 범위 겹쳐 보기 */
   supply?: { sources: Set<HexId>; draw: Set<HexId>; hq: Set<HexId>; side: 'allied' | 'axis' } | null;
+  /** 고른 저장소·사령부의 범위 (헥스 집합, 기준 헥스, 색) */
+  range?: { cells: Set<HexId>; origin: HexId; color: string } | null;
   /** 강조할 오프맵 기지·박스 ('off:Tunisia', 'box:Tunisia') */
   targetBoxes?: Set<string> | null;
 }
@@ -400,6 +402,21 @@ export class MapView {
     if (s.supply) {
       this.fill(s.supply.hq, 'rgba(120,200,90,0.16)');
       this.fill(s.supply.draw, 'rgba(60,170,60,0.24)');
+    }
+    if (s.range) {
+      this.fill(s.range.cells, s.range.color);
+      // 범위 바깥 테두리
+      c.strokeStyle = s.range.color.replace(/[\d.]+\)$/, '0.95)'); c.lineWidth = 4;
+      for (const id of s.range.cells) {
+        const h = this.map.hex(id)!; const pts = hexCorners(this.map.grid, h.px.x, h.px.y);
+        const nb = this.map.neighbors(id);
+        for (let k = 0; k < 6; k++) {
+          const a = pts[k]!, b = pts[(k + 1) % 6]!, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          const other = nb.find((n) => { const q = this.map.hex(n)!.px; return Math.hypot(q.x - (2 * mx - h.px.x), q.y - (2 * my - h.px.y)) < 30; });
+          if (!other || !s.range.cells.has(other)) { c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
+        }
+      }
+      if (this.map.hex(s.range.origin)) { this.path(s.range.origin); c.lineWidth = 8; c.strokeStyle = '#fff'; c.stroke(); }
     }
     if (s.targets) { this.fill(s.targets, 'rgba(60,220,120,0.35)'); }
     if (s.selectedHex && this.map.hex(s.selectedHex)) { this.path(s.selectedHex); c.strokeStyle = '#ffde3b'; c.lineWidth = 6; c.stroke(); }

@@ -47,6 +47,27 @@ function throwArea(s: GameState, map: MapData, hq: Unit, z: ZocCtx): Set<HexId> 
   return out;
 }
 
+/** 화면용: 이 저장소 헥스에서 직접 보급 범위 (5 MP 차량 + 인접, 12.3) */
+export function dumpDrawArea(s: GameState, ctx: Ctx, side: Side, hex: HexId): Set<HexId> {
+  return drawArea(s, ctx.map, side, hex, 'truck', zctx(s, ctx.map, side));
+}
+
+/** 화면용: 사령부 보급 범위와, 사령부가 보급을 받을 수 있는 곳(보급원·저장소에서 닿는지) */
+export function hqRange(s: GameState, ctx: Ctx, hq: Unit): { area: Set<HexId>; fed: string | null } {
+  const z = zctx(s, ctx.map, hq.side);
+  const area = throwArea(s, ctx.map, hq, z);
+  const cov = supplyCoverage(s, ctx, hq.side);
+  if (cov.sources.has(hq.hex!) || cov.draw.has(hq.hex!)) return { area, fed: '보급원' };
+  const m = hqDrawMobility(hq);
+  for (const d of s.dumps) {
+    if (d.side !== hq.side || (d.tokens <= 0 && !d.unlimited)) continue;
+    const dh = dumpHex(s, d);
+    if (!dh || dh.startsWith('box:') || dh.startsWith('off:') || d.onUnitId) continue;
+    if (drawArea(s, ctx.map, hq.side, dh, m, z).has(hq.hex!)) return { area, fed: `${dh} 저장소` };
+  }
+  return { area, fed: null };
+}
+
 /** HQ의 수령 이동 유형: 보급 범위가 Leg·Track이면 그것, 아니면 Truck (12.3a) */
 function hqDrawMobility(hq: Unit): Mobility {
   const tm = face(hq).throwMobility ?? face(hq).mobility;
