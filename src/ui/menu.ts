@@ -34,19 +34,27 @@ export class Menu {
   private index = new Map<string, ScenarioIndexEntry[] | 'error'>();
   private busy = '';
   private err = '';
+  /** 메뉴 안에 띄우는 확인 창. 브라우저 confirm()은 Artifact 화면에서 늘 '취소'라 쓰지 않는다 */
+  private asking: { text: string; ok: string; resolve: (yes: boolean) => void } | null = null;
 
   constructor(private root: HTMLElement, private hooks: MenuHooks) {
     try {
       const last = JSON.parse(localStorage.getItem('ocs.lastNew') ?? 'null') as Partial<NewGameOpts> | null;
       if (last?.titleId && titleById(last.titleId)) { this.titleId = last.titleId; this.scenarioId = last.scenarioId ?? ''; this.optionals = !!last.optionals?.length; }
     } catch { /* 저장소 없음 */ }
-    root.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-m]'); if (b && !b.hasAttribute('disabled')) void this.onClick(b.dataset.m!, b.dataset.v ?? ''); });
+    root.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-m]');
+      if (!b || b.hasAttribute('disabled')) return;
+      if (this.asking) { if (b.dataset.m === 'askyes' || b.dataset.m === 'askno') this.answer(b.dataset.m === 'askyes'); return; }
+      void this.onClick(b.dataset.m!, b.dataset.v ?? '');
+    });
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLInputElement;
       if (t.id === 'mOpt') this.optionals = t.checked;
       if (t.id === 'mFile' && t.files?.[0]) void this.importFile(t.files[0]);
     });
     root.addEventListener('keydown', (e) => {
+      if (this.asking) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.answer(e.key === 'Enter'); } return; }
       if (e.key === 'Escape' && this.screen !== 'home') { e.stopPropagation(); this.go('home'); }
       else if (e.key === 'Escape' && this.hooks.current()) { e.stopPropagation(); this.hide(); }
       if (e.key === 'Enter' && (e.target as HTMLElement).id === 'mLabel') { e.preventDefault(); void this.onClick('dosave', ''); }
@@ -95,7 +103,7 @@ export class Menu {
       case 'scen': this.scenarioId = v; this.render(); return;
       case 'mode': this.mode = v as PlayMode; this.render(); return;
       case 'start': {
-        if (this.hooks.current() && !confirm('새 게임을 시작하면 지금 게임의 자동 저장이 새 게임으로 바뀝니다. 계속할까요?\n(남기려면 취소하고 먼저 "저장"하세요)')) return;
+        if (this.hooks.current() && !(await this.ask('새 게임을 시작하면 지금 게임의 자동 저장이 새 게임으로 바뀝니다. 계속할까요?\n(남기려면 취소하고 먼저 "저장"하세요)', '새 게임 시작'))) return;
         const t = titleById(this.titleId)!;
         const o: NewGameOpts = { titleId: t.id, scenarioId: this.scenarioId, optionals: this.optionals && t.optionals ? t.optionals.ids : [], mode: this.mode };
         try { localStorage.setItem('ocs.lastNew', JSON.stringify(o)); } catch { /* 저장소 없음 */ }
@@ -110,7 +118,7 @@ export class Menu {
       }
       case 'del': {
         const m0 = listSaves().find((s) => s.slot === v);
-        if (m0 && confirm(`"${m0.label || m0.scenarioName}" 저장을 지울까요? 되돌릴 수 없습니다.`)) { deleteSave(v); this.render(); }
+        if (m0 && (await this.ask(`"${m0.label || m0.scenarioName}" 저장을 지울까요? 되돌릴 수 없습니다.`, '지우기'))) { deleteSave(v); this.render(); }
         return;
       }
       case 'export': {
@@ -133,6 +141,22 @@ export class Menu {
 
   /** 저장이 끝났을 때 (main이 알림 띄움) */
   onSaved?: (m: SaveMeta) => void;
+
+  /** 메뉴 안 확인 창 (예/취소). Enter = 예, Esc = 취소 */
+  private ask(text: string, ok = '예'): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.asking = { text, ok, resolve };
+      this.render();
+      this.root.querySelector<HTMLElement>('[data-m="askno"]')?.focus();
+    });
+  }
+
+  private answer(yes: boolean): void {
+    const a = this.asking; if (!a) return;
+    this.asking = null;
+    this.render();
+    a.resolve(yes);
+  }
 
   private async run(msg: string, f: () => Promise<void>): Promise<void> {
     this.busy = msg; this.err = ''; this.render();
@@ -157,7 +181,7 @@ export class Menu {
 
   render(): void {
     const body = this.screen === 'new' ? this.newHtml() : this.screen === 'load' ? this.loadHtml() : this.screen === 'save' ? this.saveHtml() : this.homeHtml();
-    this.root.innerHTML = `<div class="mcard mcard-${this.screen}">${body}${this.err ? `<div class="merr">${esc(this.err)}</div>` : ''}${this.busy ? `<div class="mbusy">${esc(this.busy)}</div>` : ''}</div>`;
+    this.root.innerHTML = `<div class="mcard mcard-${this.screen}">${body}${this.err ? `<div class="merr">${esc(this.err)}</div>` : ''}${this.busy ? `<div class="mbusy">${esc(this.busy)}</div>` : ''}${this.asking ? `<div class="mask" role="alertdialog" aria-modal="true"><div class="maskbox"><div class="masktext">${esc(this.asking.text)}</div><div class="mfoot"><button data-m="askno">취소</button><button class="primary mprimary" data-m="askyes">${esc(this.asking.ok)}</button></div></div></div>` : ''}</div>`;
   }
 
   private head(title: string, back = true): string {
