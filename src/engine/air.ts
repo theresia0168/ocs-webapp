@@ -345,15 +345,33 @@ function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: 
     if (step.id !== 'mv.move') throw new RuleError('유닛 공수는 이동 페이즈에만 (14.10b)');
     if (!dr?.noPlanning?.includes(side) && !s.dropPlans.some((p) => p.unitId === u.id && p.hex === target && p.turn === s.pos.turn)) throw new RuleError(`${u.name}: 공수 강하 계획 없음 (14.10b)`);
   }
-  const needAt = (hex: HexId) => {
-    const hh = ctx.map.hex(hex)!;
-    const friendly = combatUnitsAt(s, hex, side).length > 0;
-    const clear = !!airbaseAt(s, hex) || hh.terrains.every((t) => t === 'open') || hh.features.settlement === 'village';
-    return AIR_DROP_SUCCESS[friendly ? 'friendly' : 'enemy'][clear ? 'clear' : 'closed'];
-  };
-  const need = needAt(target);
+  const need = dropNeed(s, ctx, side, target);
   const enemyCombat = combatUnitsAt(s, target, otherSide(side)).length > 0;
+  dropUnitsAt(s, ctx, side, target, units, () => !!o.glider);
+  if (o.cargoTokens) {
+    const acc = dumpsAt(s, origin, side).map((d) => ({ dump: d, via: null }));
+    if (!payTokens(acc, o.cargoTokens)) throw new RuleError('출발 기지에 보급 부족');
+    let ok = 0;
+    for (let i = 0; i < o.cargoTokens; i++) { const r = roll2d6(s.rng).total; if (!enemyCombat && r >= need) ok++; }
+    if (ok) s.dumps.push({ id: `D${s.nextId++}`, side, hex: target, tokens: ok, movedBy: 'air' });
+    logp(s, `  보급 공수 ${o.cargoTokens}T 중 ${ok}T 성공`);
+  }
+}
+
+function dropNeed(s: GameState, ctx: Ctx, side: Side, hex: HexId): number {
+  const hh = ctx.map.hex(hex)!;
+  const friendly = combatUnitsAt(s, hex, side).length > 0;
+  const clear = !!airbaseAt(s, hex) || hh.terrains.every((t) => t === 'open') || hh.features.settlement === 'village';
+  return AIR_DROP_SUCCESS[friendly ? 'friendly' : 'enemy'][clear ? 'clear' : 'closed'];
+}
+
+/** 유닛 공수 강하 판정 (산개 3.3e, 성공 굴림). 항공기 비행·요격·대공은 부르는 쪽에서 */
+export function dropUnitsAt(s: GameState, ctx: Ctx, side: Side, target: HexId, units: Unit[], glider: (u: Unit) => boolean): void {
+  const dr = ctx.rules.airDrop;
+  const needAt = (hex: HexId) => dropNeed(s, ctx, side, hex);
+  const need = needAt(target);
   const sideDrm = dr?.drm?.[side] ?? 0;
+  const dr2 = dr;
   const steps: NoticeStep[] = [];
   for (const u of units) {
     s.dropPlans = s.dropPlans.filter((p) => p.unitId !== u.id);
@@ -373,24 +391,16 @@ function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: 
     }
     const lucky = scatterDice.length > 0 && land === target ? 1 : 0;
     const roll = roll2d6(s.rng);
-    const r = roll.total + (o.glider ? AIR_DROP_SUCCESS.gliderDRM : 0) + sideDrm + lucky;
+    const r = roll.total + (glider(u) ? AIR_DROP_SUCCESS.gliderDRM : 0) + sideDrm + lucky;
     const needHere = land === target ? need : needAt(land!);
     const enemyHere = combatUnitsAt(s, land!, otherSide(side)).length > 0;
-    const mods = [o.glider && `글라이더 +${AIR_DROP_SUCCESS.gliderDRM}`, sideDrm && `진영 ${sideDrm}`, lucky && '제자리 +1 (3.3e)'].filter(Boolean).join(', ');
+    const mods = [glider(u) && `글라이더 +${AIR_DROP_SUCCESS.gliderDRM}`, sideDrm && `진영 ${sideDrm}`, lucky && '제자리 +1 (3.3e)'].filter(Boolean).join(', ');
     if (enemyHere || r < needHere) { u.dead = true; u.hex = null; logp(s, `  ${u.name} 공수 실패 (${r} < ${needHere})`); }
     else { u.hex = land!; u.moved = true; logp(s, `  ${u.name} 공수 성공 → ${land} (${r})`); }
     steps.push({ hex: land!, place: `${u.name}${scatterDice.length ? ` 산개 ${scatterDice.join('·')} → ${land}` : ` → ${land}`}`, dice: roll.dice, mod: `성공 ${needHere} 이상${mods ? ' · ' + mods : ''}`, result: u.dead ? '실패 → 제거' : '착지 성공', severity: u.dead ? 3 : 0 });
     countDrop(s, u);
   }
   if (steps.length) notify(s, `공수 강하 → ${target}`, steps.map((x) => `${x.place}: ${x.result}`), 'roll', steps);
-  if (o.cargoTokens) {
-    const acc = dumpsAt(s, origin, side).map((d) => ({ dump: d, via: null }));
-    if (!payTokens(acc, o.cargoTokens)) throw new RuleError('출발 기지에 보급 부족');
-    let ok = 0;
-    for (let i = 0; i < o.cargoTokens; i++) { const r = roll2d6(s.rng).total; if (!enemyCombat && r >= need) ok++; }
-    if (ok) s.dumps.push({ id: `D${s.nextId++}`, side, hex: target, tokens: ok, movedBy: 'air' });
-    logp(s, `  보급 공수 ${o.cargoTokens}T 중 ${ok}T 성공`);
-  }
 }
 
 /** 산개 방향: 주사위 1–6 → 북쪽부터 시계 방향 이웃 헥스 */

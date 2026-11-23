@@ -24,7 +24,7 @@ type Loc = { hex?: string; box?: string; zone?: string; dead?: boolean; arrives?
 export interface ScenarioFile {
   id: string; title: string; source: string; startTurn: number; lastTurn: number; turnNames: string[];
   units: Array<{ counter: number; id: string; loc: Loc; stepsLost?: number; orientation?: 'move'; mode?: 'reserve'; points?: number; loadedT?: number }>;
-  aircraft: Array<{ counter: number; id: string; base: string | null; reduced: boolean; inactive: boolean; loc?: Loc; setup?: string }>;
+  aircraft: Array<{ counter: number; id: string; base: string | null; reduced: boolean; inactive: boolean; loc?: Loc; setup?: string; pile?: string }>;
   setupGroups?: Record<string, SetupGroup>;
   ships: Array<{ counter: number; id: string; loc: Loc; damaged?: boolean; capacity?: number; deployed?: boolean }>;
   dumps: Array<{ side: Side; loc: Loc; tokens: number }>;
@@ -172,7 +172,7 @@ export function buildScenario(sc: ScenarioFile, cf: CounterFile, map: MapData, o
   }
   // 시나리오 5: 공수 임무가 '이미 놓인' 상태로 지도에 있는 공수 BG는 강하한 것으로 센다 (3.3d) — 임무 판정은 생략됨
   const uil = SICILY2_RULES.airDrop?.useItOrLoseIt;
-  if (uil && rules?.startTurn === 1) for (const u of s.units) if (u.formation && uil.formations.includes(u.formation) && u.re >= 1 && onMap(u)) (s.airborneDropped ??= {})[u.formation] = (s.airborneDropped[u.formation] ?? 0) + 1;
+  void uil; // 대기 중인 공수 강하는 판정할 때 센다 (resolvePendingDrop)
   // 시나리오 4: 연합 유닛 2헥스 안의 이탈리아 해안 방어 유닛은 충성도 검사 통과
   if (rules?.cdPassedNear) {
     const allied = s.units.filter((u) => u.side === 'allied' && onMap(u));
@@ -184,6 +184,33 @@ export function buildScenario(sc: ScenarioFile, cf: CounterFile, map: MapData, o
     if (a.setup !== 'carrier') continue;
     const cv = s.ships.find((x) => x.kind === 'carrier' && !x.dead && x.name.startsWith(/CV-F/.test(a.name) ? 'Formidable' : 'Indomitable'));
     if (cv?.hex && !cv.hex.startsWith('box:')) { a.base = cv.hex; a.setup = undefined; }
+  }
+  if (rules?.startStep === 'mv.move' && sc.id === 'sicily2-5b') {
+    // 상륙정(LC·LST)이나 DUKW가 있는 해안 헥스의 연합 짐 = ALT 굴림만 남은 상륙 (규칙서 6.0 시나리오 5)
+    s.pendingLandings = [];
+    const landHexes = new Set<string>();
+    for (const sh of s.ships) if (sh.side === 'allied' && sh.kind === 'landingCraft' && sh.hex && map.isLand(sh.hex)) landHexes.add(sh.hex);
+    for (const u of s.units) if (u.side === 'allied' && /DUKW/.test(u.name) && u.hex && map.isLand(u.hex) && map.hex(u.hex)?.coastal) landHexes.add(u.hex);
+    for (const h of landHexes) {
+      const cargo = s.units.filter((u) => u.side === 'allied' && u.hex === h && !u.dead);
+      if (!cargo.length) continue;
+      const lcs = s.ships.filter((x) => x.side === 'allied' && x.kind === 'landingCraft' && x.hex === h).sort((a, b) => (b.capacity ?? 0) - (a.capacity ?? 0));
+      const here = s.dumps.filter((d) => d.side === 'allied' && d.hex === h && !d.onUnitId);
+      const tokens = here.reduce((a, d) => a + d.tokens, 0);
+      s.dumps = s.dumps.filter((d) => !here.includes(d));
+      for (const u of cargo) { u.hex = null; u.onShip = lcs[0]?.id ?? 'DUKW'; }
+      s.pendingLandings.push({ hex: h, side: 'allied', unitIds: cargo.map((u) => u.id), tokens, lcIds: lcs.map((x) => x.id) });
+    }
+    // 공수 임무 헥스(수송기 더미가 있던 곳)의 공수 유닛 = 판정만 남은 강하
+    s.pendingDrops = [];
+    const dropPiles = new Map<string, string[]>();
+    for (const r of sc.aircraft) if (r.pile && r.setup) (dropPiles.get(r.pile) ?? dropPiles.set(r.pile, []).get(r.pile)!).push(r.id);
+    for (const [h, airIds] of dropPiles) {
+      const paras = s.units.filter((u) => u.side === 'allied' && u.hex === h && (u.para || /Gldr/.test(u.name)) && !u.dead);
+      if (!paras.length) continue;
+      for (const u of paras) u.hex = null;
+      s.pendingDrops.push({ hex: h, side: 'allied', unitIds: paras.map((u) => u.id), aircraftIds: airIds });
+    }
   }
   s.trainbusting = sc.trainbusting.map((t) => ({ hex: t.hex, bySide: t.bySide }));
   s.scenarioTitle = `${rules?.name ?? sc.title} (${sc.turnNames[sc.startTurn - 1] ?? ''} 시작)`;

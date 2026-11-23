@@ -194,6 +194,10 @@ export interface GameState {
   reserveMarkers?: Partial<Record<Side, number>>;
   /** Sicily II 4.1: 29 PG 사단 방출 대기 (선택 규칙) */
   pg29?: { released: boolean };
+  /** 시나리오 5: 이미 상륙정이 도착해 ALT 굴림만 남은 상륙 (규칙서 6.0) */
+  pendingLandings?: Array<{ hex: HexId; side: Side; unitIds: string[]; tokens: number; lcIds: string[] }>;
+  /** 시나리오 5: 이미 놓인 공수 임무 (판정만 남음) */
+  pendingDrops?: Array<{ hex: HexId; side: Side; unitIds: string[]; aircraftIds: string[] }>;
   /** 아직 확인하지 않은 알림 (UI가 꺼내 간다) */
   notices?: Notice[];
   /** 시나리오 시작 굴림을 했는지 (1.10a 항구 피해 등) */
@@ -225,6 +229,8 @@ export interface ScenarioRules {
   portDamage?: 'roll' | 'byControl';
   /** 배치 뒤 주사위로 활성 독일·이탈리아 항공 유닛 수를 정함 (시나리오 4~6) */
   axisAirActivation?: boolean;
+  /** 이 단계에서 시작 (시나리오 5: 연합 이동 페이즈 도중) */
+  startStep?: string;
   /** 시나리오 시작 예비 마커 수 (Reserve Markers Available) */
   reserveMarkers?: Partial<Record<Side, number>>;
   /** 이 거리 안에 적(연합) 유닛이 있는 해안 방어 유닛은 충성도 검사 통과로 시작 (시나리오 4) */

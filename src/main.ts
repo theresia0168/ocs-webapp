@@ -22,7 +22,7 @@ import { loadCounters } from './scenarios/counters';
 import { SICILY2_RULES } from './rules/sicily2';
 import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView';
 import { buildScenario, loadScenario, loadScenarioIndex, type ScenarioIndexEntry } from './scenarios/vassal';
-import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX } from './engine/state';
+import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, resolvePendingLanding, resolvePendingDrop } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
 import { supplyCoverage, inTraceSupply, type SupplyCoverage } from './engine/supply';
@@ -450,6 +450,11 @@ function renderActions(): void {
       + Object.entries(left).map(([n, v]) => `<div>· ${natKo(n)}: 굴림 ${game.airActivation!.rolls[n]} → 활성 <b class="${v.active === v.allowed ? 'ok' : 'bad'}">${v.active} / ${v.allowed}</b></div>`).join('')
       + `<div class="btns">${btn('선택한 항공기 활성으로', 'act:on')}${btn('비활성으로', 'act:off')}${btn('자동 선택', 'act:auto')}${btn('확정', 'act:ok')}</div>`);
   }
+  if ((game.pendingLandings?.length || game.pendingDrops?.length) && st.id === 'mv.move') {
+    parts.push(`<div class="pick">▶ 시나리오 5: 상륙정은 이미 도착했습니다. 전투기 초계·함선 이동을 먼저 하고, 아래에서 상륙(ALT)과 공수 강하를 판정하세요 (규칙서 6.0)</div>`
+      + `<div class="btns">${(game.pendingLandings ?? []).map((p) => btn(`ALT 상륙 ${p.hex} (${p.unitIds.length}유닛${p.tokens ? `, ${fmtTokens(p.tokens)}` : ''})`, `pland:${p.hex}`, '18.5 ALT: 3 RE마다 2d6')).join('')}`
+      + `${(game.pendingDrops ?? []).map((p) => btn(`공수 강하 ${p.hex} (${p.unitIds.length}유닛)`, `pdrop:${p.hex}`, '3.3e 산개 후 성공 굴림 (요격·대공 생략)')).join('')}</div>`);
+  }
   const island = game.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined && u.side === acting());
   if (island.length && step().id === 'reinforcement') parts.push(`<div class="pick">▶ 섬 도착 증원 ${island.length}개: 지도 아래 칸에서 고르고 초록 항구를 클릭 (2.1b)</div>`);
   if (st.id === 'firstPlayer') parts.push(`<div>제1플레이어 결정 굴림: 추축 ${game.firstPlayerRolls?.axis ?? '-'}, 연합 ${game.firstPlayerRolls?.allied ?? '-'}</div><div class="btns">${btn('추축 먼저', 'first:axis')}${btn('연합 먼저', 'first:allied')}</div>`);
@@ -870,6 +875,8 @@ function onAct(a: string): void {
       else tryDo(() => confirmStartActive(game));
       break;
     case 'ferry': if (tryDo(() => Actions.ferry(ctx, game, x!, Number(y)))) { selHex = U(x!).hex; } break;
+    case 'pland': tryDo(() => resolvePendingLanding(ctx, game, a.slice(6))); break;
+    case 'pdrop': tryDo(() => resolvePendingDrop(ctx, game, a.slice(6))); break;
     case 'autosetup': tryDo(() => autoAssignSetup(ctx, game)); selAir.clear(); render(); break;
     case 'shipbox': {
       const side2 = acting()!;
@@ -954,6 +961,8 @@ async function main(): Promise<void> {
     const groups = new Map<string, Aircraft[]>();
     for (const a of g.aircraft) if (a.setup && !a.dead) (groups.get(a.setup) ?? groups.set(a.setup, []).get(a.setup)!).push(a);
     for (const [k, list] of groups) { const sg = g.setupGroups?.[k]; out.push({ place: `setup:${k}`, title: `시작 배치 — ${SIDE_KO[sg?.side ?? list[0]!.side]}: ${sg?.label ?? k}`, side: sg?.side ?? list[0]!.side, units: [], aircraft: list }); }
+    for (const p of g.pendingLandings ?? []) out.push({ place: `pland:${p.hex}`, title: `상륙 대기 ${p.hex}${p.tokens ? ` · ${fmtTokens(p.tokens)}` : ''}`, side: p.side, units: p.unitIds.map((id) => g.units.find((u) => u.id === id)!).filter(Boolean), aircraft: [] });
+    for (const p of g.pendingDrops ?? []) out.push({ place: `pdrop:${p.hex}`, title: `공수 강하 대기 ${p.hex}`, side: p.side, units: p.unitIds.map((id) => g.units.find((u) => u.id === id)!).filter(Boolean), aircraft: [] });
     const isl = g.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined);
     if (isl.length) out.push({ place: ISLAND_ARRIVAL_BOX, title: '섬 도착 증원 — 적 ZOC 밖 아군 항구에 배치 (2.1b)', side: 'axis', units: isl, aircraft: [] });
     return out;

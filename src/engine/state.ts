@@ -152,6 +152,17 @@ export function beginGame(ctx: Ctx, prev: GameState): GameState {
   actCtx = ctx;
   const s = clone(prev);
   onEnterStep(s, ctx, null);
+  // 규칙서 6.0 시나리오 5: 연합 이동 페이즈 도중에서 시작 — 앞 단계는 처리하되 항공 정비·증원은 이미 끝난 것으로
+  if (s.scenario?.startStep) {
+    for (let i = 0; i < 40 && !(currentStep(s.pos).id === s.scenario.startStep && phasingSide(s.pos) === s.scenario.firstPlayer); i++) {
+      const before = currentStep(s.pos);
+      s.pos = nextPos(s.pos);
+      const st = currentStep(s.pos);
+      if (st.id === 'refit' || st.id === 'reinforcement') continue;
+      onEnterStep(s, ctx, st.phase === before.phase ? st.phase : null);
+    }
+    logp(s, `시나리오 시작 단계: ${describeStep(s)} (규칙서 6.0)`);
+  }
   if (s.scenario) {
     notify(s, s.scenarioTitle ?? s.scenario.name, [
       `${s.pos.turn}턴부터 ${s.lastTurn}턴까지 · 첫 플레이어 ${s.scenario.firstPlayer === 'axis' ? '추축' : '연합'}`,
@@ -375,6 +386,51 @@ export function placeFromBox(ctx: Ctx, prev: GameState, unitIds: string[], shipI
 }
 
 export const ISLAND_ARRIVAL_BOX = 'box:섬 도착 (항구 배치)';
+
+/** 시나리오 5: 대기 중인 상륙을 ALT로 판정 (18.5) */
+export function resolvePendingLanding(ctx: Ctx, prev: GameState, hex: HexId): GameState {
+  const s = clone(prev);
+  const i = (s.pendingLandings ?? []).findIndex((x) => x.hex === hex);
+  if (i < 0) throw new RuleError('대기 중인 상륙이 없음');
+  if (currentStep(s.pos).id !== 'mv.move') throw new RuleError('ALT 상륙은 이동 페이즈에만 (18.5d)');
+  const pl = s.pendingLandings![i]!;
+  s.pendingLandings!.splice(i, 1);
+  // 짐을 실은 상륙정 하나로 판정 (상륙정이 없으면 DUKW만의 상륙 — 임시 상륙정)
+  let lc = s.ships.find((x) => x.id === pl.lcIds[0]);
+  let temp = false;
+  if (!lc) {
+    temp = true;
+    lc = { id: `tmpLC${s.nextId++}`, side: pl.side, name: 'DUKW 상륙', kind: 'landingCraft', barrage: 0, barrageDamaged: 0, range: 0, flak: 0, protection: 1, slow: true, damaged: false, dg: false, hex, mpSpent: 0, firedGroundTurn: null, firedPhase: false, capacity: 0, dead: false } as GameState['ships'][number];
+    s.ships.push(lc);
+  }
+  lc.hex = hex; lc.cargoUnits = [...pl.unitIds]; lc.cargoTokens = pl.tokens;
+  const logStart = s.log.length;
+  L.amphibiousLanding(s, ctx, lc.id, hex);
+  const lost = lc.dead;
+  // 같은 상륙의 다른 상륙정도 같은 결과 (상륙정 손실)
+  for (const id of pl.lcIds.slice(1)) { const o = s.ships.find((x) => x.id === id); if (o && lost) { o.dead = true; o.hex = null; } }
+  // 성공한 상륙의 SP는 해안 헥스의 상륙정에 남음 (18.5e)
+  if (!lost && pl.tokens) { lc.cargoTokens = 0; s.dumps.push({ id: `D${s.nextId++}`, side: pl.side, hex: temp ? hex : null, tokens: pl.tokens, onUnitId: temp ? undefined : lc.id }); }
+  if (temp) s.ships = s.ships.filter((x) => x !== lc);
+  shipReturns(s, ctx);
+  const lines = s.log.slice(logStart).filter((l) => l.startsWith('ALT') || l.includes('✖') || l.includes('보급'));
+  notify(s, `ALT 상륙 판정 — ${hex}`, lines, 'roll');
+  return s;
+}
+
+/** 시나리오 5: 이미 놓인 공수 임무를 판정 (요격·대공은 생략) */
+export function resolvePendingDrop(ctx: Ctx, prev: GameState, hex: HexId): GameState {
+  const s = clone(prev);
+  const i = (s.pendingDrops ?? []).findIndex((x) => x.hex === hex);
+  if (i < 0) throw new RuleError('대기 중인 공수 강하가 없음');
+  if (currentStep(s.pos).id !== 'mv.move') throw new RuleError('유닛 공수는 이동 페이즈에만 (14.10b)');
+  const pd = s.pendingDrops![i]!;
+  s.pendingDrops!.splice(i, 1);
+  const units = pd.unitIds.map((id) => unitById(s, id));
+  A.dropUnitsAt(s, ctx, pd.side, hex, units, (u) => /Gldr/.test(u.name));
+  for (const id of pd.aircraftIds) { const a = s.aircraft.find((x) => x.id === id); if (a) a.flown = true; }
+  return s;
+}
 
 /**
  * 규칙에 따른 박스 → 지도 이동 (Sicily II):

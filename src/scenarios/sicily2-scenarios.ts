@@ -46,7 +46,7 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
     special: ['배치 뒤 주사위로 활성 독일 항공 유닛 수, 다시 이탈리아 수를 정함 (나머지 비활성)', '연합 유닛 2헥스 안의 이탈리아 해안 방어 유닛은 충성도 검사 통과', '항구 피해(1.10a): 추축 항구 +1, 연합 항구 −1'],
   },
   'sicily2-5b': {
-    name: '시나리오 5: Operation Husky', reserveMarkers: { axis: 0, allied: 0 }, startTurn: 1, lastTurn: 16, firstPlayer: 'allied', gs: { axis: 2, allied: 4 }, portDamage: 'roll', axisAirActivation: true,
+    name: '시나리오 5: Operation Husky', startStep: 'mv.move', reserveMarkers: { axis: 0, allied: 0 }, startTurn: 1, lastTurn: 16, firstPlayer: 'allied', gs: { axis: 2, allied: 4 }, portDamage: 'roll', axisAirActivation: true,
     victory: VP_RULES,
     special: ['배치 뒤 주사위로 활성 독일 항공 유닛 수, 다시 이탈리아 수를 정함', '항구 피해(1.10a)', '연합 이동 페이즈 도중에서 시작: 상륙정 이동 완료, ALT 굴림과 상륙 후 이동부터', '공수 임무가 이미 놓여 있음 (추축 전투기 초계 후 실행)'],
   },

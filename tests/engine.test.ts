@@ -645,3 +645,25 @@ describe('예비 마커 (5.7)·29 PG 방출 (4.1)', () => {
     expect(s.units.filter((u) => u.formation === '29.PG').every((u) => u.arrivesTurn !== 99)).toBe(true);
   });
 });
+
+describe('시나리오 5 시작 상태 (규칙서 6.0)', () => {
+  it('연합 이동 단계에서 시작, 해안 짐은 ALT 대기, 공수는 강하 대기', async () => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { resolvePendingLanding, resolvePendingDrop } = await import('../src/engine/state');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    let s = beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 9 }));
+    expect(currentStep(s.pos).id).toBe('mv.move');
+    expect(phasingSide(s.pos)).toBe('allied');
+    expect(s.pendingLandings!.length).toBeGreaterThanOrEqual(8);
+    expect(s.pendingDrops!.map((d) => d.hex).sort()).toEqual(['42.07', '55.10']);
+    const pl = s.pendingLandings!.find((p) => p.hex === '41.07')!;
+    expect(pl.unitIds.length).toBeGreaterThan(3);
+    for (const id of pl.unitIds) expect(s.units.find((u) => u.id === id)!.hex).toBeNull();
+    s = resolvePendingLanding(ctx, s, '41.07');
+    for (const id of pl.unitIds) { const u = s.units.find((x) => x.id === id)!; expect(u.dead || u.hex === '41.07').toBe(true); }
+    expect(s.pendingLandings!.some((p) => p.hex === '41.07')).toBe(false);
+    s = resolvePendingDrop(ctx, s, '42.07');
+    expect(s.airborneDropped?.['82.Abn'] ?? 0).toBeGreaterThan(0);
+  });
+});
