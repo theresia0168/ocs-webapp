@@ -754,3 +754,16 @@ describe('보급 페이즈 SP 배분 선택 (6차 5번)', () => {
     expect(s.dumps.find((d) => d.id === 'd')!.tokens).toBe(6);
   });
 });
+
+describe('전장의 안개·스택 순서 (4.9a, 4.8b)', () => {
+  it('보이는 유닛 = 전투 모드 ZOC 유닛, 스택 맨 위로', async () => {
+    const { visibleTop, stackOrder } = await import('../src/engine/fog');
+    const truck = makeUnit({ id: 't', side: 'axis', name: 'T', kind: 'transport', faces: { move: { strength: 0, attackCapable: false, ma: 18, mobility: 'truck' } }, points: 1 } as UnitDef, '5.05');
+    const art = makeUnit(def('art', 'axis', 'leg', 4, { faces: { combat: { strength: 2, attackCapable: false, ma: 2, mobility: 'leg' }, move: { strength: 1, attackCapable: false, ma: 4, mobility: 'leg' } } }), '5.05');
+    const inf = makeUnit(def('inf', 'axis', 'leg', 4), '5.05');
+    expect(visibleTop([truck, art, inf])!.id).toBe('inf');
+    const order = stackOrder([inf, truck, art]);
+    expect(order[0]!.id).toBe('t');
+    expect(order[order.length - 1]!.id).toBe('inf');
+  });
+});

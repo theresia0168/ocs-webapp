@@ -6,6 +6,7 @@ import type { MapData } from '../engine/mapdata';
 import type { ReachNode } from '../engine/movement';
 import type { GameState } from '../engine/game';
 import { dumpHex } from '../engine/game';
+import { stackOrder as fogStackOrder, visibleTopAir } from '../engine/fog';
 import { otherSide as otherSideOf, face, fmtTokens, modeName, onMap, stepsLeft, type Unit } from '../engine/units';
 
 export interface MapViewState {
@@ -28,6 +29,8 @@ export interface MapViewState {
   range?: { cells: Set<HexId>; origin: HexId; color: string } | null;
   /** SP를 쓰려는 유닛이 쓸 수 있는 저장소 (직접 = 초록, 사령부 경유 = 노랑) */
   spSources?: Array<{ hex: HexId; direct: boolean; hqHexes: HexId[]; preferred: boolean }> | null;
+  /** 전장의 안개 (4.9): 이 진영의 눈으로 그린다. null = 모두 보임 */
+  fogSide?: 'allied' | 'axis' | null;
   /** 강조할 오프맵 기지·박스 ('off:Tunisia', 'box:Tunisia') */
   targetBoxes?: Set<string> | null;
 }
@@ -572,7 +575,11 @@ export class MapView {
     for (const [hex, p] of Object.entries(g.ports)) { const h = this.map.hex(hex); if (h && p.hits) this.badge(h.px.x, h.px.y - 58, `항구피해${p.hits}`, '#8a2433', '#fff', 12); }
     // 보급 저장소
     const dumps = new Map<string, number>();
-    for (const d of g.dumps) { const hx = dumpHex(g, d); if (!hx || d.onUnitId) continue; const k = `${hx}|${d.side}`; dumps.set(k, (dumps.get(k) ?? 0) + d.tokens); }
+    for (const d of g.dumps) {
+      const hx = dumpHex(g, d); if (!hx || d.onUnitId) continue;
+      if (this.hidden(d.side) && g.units.some((u) => u.side === d.side && u.hex === hx && !u.dead)) continue; // 4.9a 스택 아래 SP는 안 보임
+      const k = `${hx}|${d.side}`; dumps.set(k, (dumps.get(k) ?? 0) + d.tokens);
+    }
     for (const [k, t] of dumps) {
       const [hx, side] = k.split('|'); const h = this.map.hex(hx!); if (!h) continue;
       this.drawSpStack(h.px.x - 74, h.px.y - 66, t, side as 'allied' | 'axis', 40);
@@ -594,8 +601,11 @@ export class MapView {
     // 지도 위 기지의 항공기: 카운터 이미지를 작게 겹쳐서
     const air = new Map<string, typeof g.aircraft>();
     for (const a of g.aircraft) if (!a.dead && a.base && !a.base.startsWith('off:') && a.arrivesTurn === undefined) (air.get(a.base) ?? air.set(a.base, []).get(a.base)!).push(a);
-    for (const [hx, list] of air) {
+    for (const [hx, list0] of air) {
       const h = this.map.hex(hx); if (!h) continue;
+      const enemy = this.hidden(list0[0]!.side);
+      const list = enemy ? [visibleTopAir(list0)!] : list0;
+      if (enemy && list0.length > 1) this.badge(h.px.x + 56, h.px.y - 62, `${list0.length}`, '#111', '#ffde3b', 11);
       list.forEach((a, i) => {
         const im = this.counterImage(a.images?.[a.stepsLost && a.images[1] ? 1 : 0]);
         const x = h.px.x + 8 + i * 6, y = h.px.y - 62 - i * 6;
@@ -623,7 +633,7 @@ export class MapView {
     }
   }
 
-  private drawCounter(u: Unit, x: number, y: number, S: number, register = true, showCarried = true): void {
+  private drawCounter(u: Unit, x: number, y: number, S: number, register = true, showCarried = true, fogged = false): void {
     const c = this.ctx;
     const sel = this.state.selectedIds.has(u.id);
     c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(x + 3, y + 3, S, S);
@@ -642,10 +652,11 @@ export class MapView {
     c.strokeStyle = sel ? '#ffde3b' : '#111'; c.lineWidth = sel ? 5 : 1.5; c.strokeRect(x, y, S, S);
     const marks: string[] = [];
     const ml = MODE_LABEL[modeName(u)]; if (ml && u.kind !== 'transport' && u.kind !== 'extender') marks.push(ml);
-    if (u.coastal && !u.loyalty) marks.push('충성?');
+    if (u.coastal && !u.loyalty && !fogged) marks.push('충성?');
     if (u.outOfSupply) marks.push('보급부족');
-    if (u.internal !== 'ok') marks.push(u.internal === 'low' ? '탄약부족' : '탄약고갈');
-    if (u.steps > 1) marks.push(`${stepsLeft(u)}/${u.steps}`);
+    // 4.9a: 적의 내부 비축·스텝 손실은 알 수 없다
+    if (u.internal !== 'ok' && !fogged) marks.push(u.internal === 'low' ? '탄약부족' : '탄약고갈');
+    if (u.steps > 1 && !fogged) marks.push(`${stepsLeft(u)}/${u.steps}`);
     if (marks.length) {
       c.font = 'bold 11px system-ui, sans-serif';
       const txt = marks.join(' '), w = c.measureText(txt).width + 6;
@@ -710,6 +721,7 @@ export class MapView {
   }
 
   private drawAirCounter(a: GameState['aircraft'][number], x: number, y: number, S: number): void {
+    if (this.hidden(a.side)) { this.drawBlank(x, y, S, a.side); return; }
     const c = this.ctx, sel = this.state.selectedAir?.has(a.id);
     const im = this.counterImage(a.images?.[a.stepsLost && a.images[1] ? 1 : 0]);
     c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(x + 2, y + 2, S, S);
@@ -741,7 +753,7 @@ export class MapView {
       const n = units.length + ships.length;
       const S = n > 40 ? 44 : n > 24 ? 52 : 60;
       this.gridCounters(r, 44, [
-        ...units.map((u) => ({ hitId: u.id, place, draw: (x: number, y: number, s: number) => this.drawCounter(u, x, y, s, false) })),
+        ...units.map((u) => ({ hitId: u.id, place, draw: (x: number, y: number, s: number) => (this.hidden(u.side) ? this.drawBlank(x, y, s, u.side) : this.drawCounter(u, x, y, s, false)) })),
         ...ships.map((sh) => ({ hitId: `ship:${sh.id}`, place, draw: (x: number, y: number, s: number) => this.drawShipCounter(sh, x, y, s) })),
       ], S);
     }
@@ -805,8 +817,32 @@ export class MapView {
   }
 
   private stackOrder(list: Unit[]): Unit[] {
-    // 비전투(트럭 등)는 아래, 전투 유닛은 위에 쌓는다
-    return [...list].sort((a, b) => Number(a.kind !== 'transport' && a.kind !== 'extender') - Number(b.kind !== 'transport' && b.kind !== 'extender'));
+    // 4.8b: 비전투(트럭 등) 아래, ZOC 유닛(4.9a에서 보이는 유닛)이 맨 위
+    return fogStackOrder(list);
+  }
+
+  /** 안개 때문에 이 진영의 것을 가려야 하는가 */
+  private hidden(side: 'allied' | 'axis'): boolean {
+    return !!this.state.fogSide && side !== this.state.fogSide;
+  }
+
+  /** 뒷면만 보이는 카운터 (안개 속 박스·기지) */
+  private drawBlank(x: number, y: number, S: number, side: 'allied' | 'axis'): void {
+    const c = this.ctx;
+    c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(x + 2, y + 2, S, S);
+    c.fillStyle = SIDE_COLOR[side]; c.fillRect(x, y, S, S);
+    c.strokeStyle = SIDE_INK[side]; c.lineWidth = 2; c.strokeRect(x, y, S, S);
+    c.fillStyle = SIDE_INK[side]; c.font = `bold ${Math.round(S * 0.45)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', x + S / 2, y + S / 2);
+  }
+
+  /** 겹친 카운터의 가장자리 (스택 두께만 보이게) */
+  private drawEdges(x: number, y: number, S: number, n: number, side: 'allied' | 'axis'): void {
+    const c = this.ctx, k = Math.min(n - 1, 3);
+    for (let i = k; i >= 1; i--) {
+      c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x - i * 3 + 2, y + i * 3 + 2, S, S);
+      c.fillStyle = SIDE_COLOR[side]; c.fillRect(x - i * 3, y + i * 3, S, S);
+      c.strokeStyle = SIDE_INK[side]; c.lineWidth = 1.5; c.strokeRect(x - i * 3, y + i * 3, S, S);
+    }
   }
 
   private drawUnits(g: GameState): void {
@@ -822,14 +858,18 @@ export class MapView {
         continue;
       }
       const list = this.stackOrder(list0);
-      list.forEach((u, i) => this.drawCounter(u, h.px.x - S / 2 + i * 7, h.px.y - S / 2 - 8 - i * 7, S, true, list.length === 1));
-      // 접힌 스택: 트럭 등에 실린 SP를 합쳐 스택 아래에 한 번 (펼치면 유닛별로)
-      if (list.length > 1) {
+      const top = list[list.length - 1]!;
+      const fogged = this.hidden(top.side);
+      const x0 = h.px.x - S / 2, y0 = h.px.y - S / 2 - 8;
+      // 스택은 맨 위 카운터만, 아래는 가장자리로 두께만 (더블클릭 = 펼치기)
+      if (list.length > 1) this.drawEdges(x0, y0, S, list.length, top.side);
+      this.drawCounter(top, x0, y0, S, true, list.length === 1 && !fogged, fogged);
+      if (list.length > 1 && !fogged) {
         const ids = new Set(list.map((u) => u.id));
         const carried = g.dumps.filter((d) => d.onUnitId && ids.has(d.onUnitId)).reduce((a, d) => a + d.tokens, 0);
-        if (carried > 0) this.drawCarried(h.px.x - S / 2, h.px.y + S / 2 - 8, carried, S);
+        if (carried > 0) this.drawCarried(x0 - 9, y0 + S + 9, carried, S);
       }
-      if (list.length > 1) this.badge(h.px.x + S / 2 + (list.length - 1) * 7 - 4, h.px.y - S / 2 - 8 - (list.length - 1) * 7, `${list.length}`, '#111', '#ffde3b', 12);
+      if (list.length > 1) this.badge(x0 + S - 2, y0 + 2, `${list.length}`, '#111', '#ffde3b', 12);
     }
     if (this.state.expandedHex) this.drawExpanded(g, this.state.expandedHex);
   }
