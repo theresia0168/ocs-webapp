@@ -14,5 +14,7 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.ts'],
+    // 오래 걸리는 전체 진행·무작위 플레이 점검은 npm run test:smoke 로 따로
+    exclude: ['tests/smoke/**', 'node_modules/**'],
   },
 } as any);

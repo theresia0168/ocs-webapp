@@ -2,7 +2,7 @@
 
 MMP의 Operational Combat Series(OCS) v4.3 규칙으로 **Sicily II**를 브라우저에서 플레이하는 프로젝트입니다.
 
-- **현재 버전: v0.17.0** — [패치노트](docs/patch-notes/v0.17.0.md) · [전체 변경 기록](CHANGELOG.md)
+- **현재 버전: v0.17.1** — [패치노트](docs/patch-notes/v0.17.1.md) · [전체 변경 기록](CHANGELOG.md)
 - 남은 작업: [docs/backlog.md](docs/backlog.md)
 
 > ⚠ 규칙서·차트·지도·카운터 그림과 시나리오 배치는 MMP 저작물입니다. 이 저장소는 비공개로 유지하고, 공개할 때는 `assets/`의 그림과 MMP 수치를 분리해야 합니다.
@@ -13,6 +13,7 @@ MMP의 Operational Combat Series(OCS) v4.3 규칙으로 **Sicily II**를 브라�
 npm install
 npm run dev      # http://localhost:5173 (헥스 편집기: /tools/hex-editor/)
 npm test         # 엔진 테스트 (vitest)
+npm run test:smoke  # 오래 걸리는 점검: 모든 시나리오 끝까지 진행 + 무작위 자동 플레이 (약 1분)
 npm run typecheck
 ```
 
