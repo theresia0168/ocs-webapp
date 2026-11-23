@@ -788,6 +788,7 @@ function supplyOverlay(): MapView['state']['supply'] {
 }
 
 function render(): void {
+  const ms = document.getElementById('mtabSel'); if (ms) ms.textContent = sel.size + selAir.size + selShip.size ? String(sel.size + selAir.size + selShip.size) : '';
   renderTop();
   renderActions();
   renderSide();
@@ -1062,6 +1063,18 @@ async function main(): Promise<void> {
   $('next').onclick = () => { pick = null; if (tryDo(() => advanceStep(ctx, game))) { sel.clear(); selAir.clear(); selShip.clear(); render(); } };
   $('undo').onclick = () => { const p = history.pop(); if (p) { game = p; pick = null; render(); } };
   $('fit').onclick = () => view.fit();
+  $('zin').onclick = () => view.zoomCenter(1.4);
+  $('zout').onclick = () => view.zoomCenter(1 / 1.4);
+  $('zfit').onclick = () => view.fit();
+  // 휴대폰: 아래 탭으로 패널을 지도 위에 띄움 (같은 탭 다시 누르면 닫힘)
+  const setTab = (tab: string) => {
+    const app = $('app');
+    const next = app.dataset.tab === tab ? '' : tab;
+    if (next) app.dataset.tab = next; else delete app.dataset.tab;
+    document.querySelectorAll<HTMLElement>('#mtabs [data-mtab]').forEach((b) => b.classList.toggle('on', b.dataset.mtab === (next || '')));
+  };
+  document.querySelectorAll<HTMLElement>('#mtabs [data-mtab]').forEach((b) => { b.onclick = () => setTab(b.dataset.mtab!); });
+  setTab('');
   ($('grid') as HTMLInputElement).onchange = (e) => { view.state.showGrid = (e.target as HTMLInputElement).checked; view.draw(); };
   ($('zocToggle') as HTMLInputElement).onchange = (e) => { showZoc = (e.target as HTMLInputElement).checked; render(); };
   ($('supplyToggle') as HTMLInputElement).onchange = (e) => { showSupply = (e.target as HTMLInputElement).checked; render(); };
@@ -1100,6 +1113,9 @@ async function main(): Promise<void> {
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); }
     if (e.key === 'Escape') closeMenu();
     if (e.key === 'Escape') { sel.clear(); selAir.clear(); selShip.clear(); pick = null; view.state.expandedHex = null; render(); }
+    if (e.key === '+' || e.key === '=') view.zoomCenter(1.4);
+    if (e.key === '-') view.zoomCenter(1 / 1.4);
+    if (e.key === '0') view.fit();
     if (e.key === 's' || e.key === 'S') { const cb = $('supplyToggle') as HTMLInputElement; cb.checked = !cb.checked; cb.onchange?.(new Event('change')); }
   });
   renderTools();

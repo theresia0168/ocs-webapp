@@ -2,7 +2,7 @@
 
 MMP의 Operational Combat Series(OCS) v4.3 규칙으로 **Sicily II**를 브라우저에서 플레이하는 프로젝트입니다.
 
-- **현재 버전: v0.3.0** — [패치노트](docs/patch-notes/v0.3.0.md) · [전체 변경 기록](CHANGELOG.md)
+- **현재 버전: v0.4.0** — [패치노트](docs/patch-notes/v0.4.0.md) · [전체 변경 기록](CHANGELOG.md)
 - 남은 작업: [docs/backlog.md](docs/backlog.md)
 
 > ⚠ 규칙서·차트·지도·카운터 그림과 시나리오 배치는 MMP 저작물입니다. 이 저장소는 비공개로 유지하고, 공개할 때는 `assets/`의 그림과 MMP 수치를 분리해야 합니다.
@@ -40,6 +40,8 @@ claude.ai에 로그인한 기기라면 어디서나: https://claude.ai/artifact/
 | 오프맵 박스·비행장 | 지도에 인쇄된 박스 안의 카운터를 바로 클릭 |
 | 보급 범위 보기 | 헤더 '보급 범위' 또는 S 키 |
 | 알림 | Enter = 다음 / 확인, Esc = 요약으로 · 모두 확인 |
+| 확대·축소 | 마우스 휠, 두 손가락, 지도 오른쪽 아래 + − ⤢ 버튼, 키 + − 0 |
+| 모드 메뉴 (터치) | 카운터 길게 누르기 |
 | 되돌리기 | Ctrl+Z |
 | 선택 해제 | Esc |
 

@@ -119,7 +119,9 @@ export class MapView {
   constructor(private canvas: HTMLCanvasElement, private map: MapData, private img: HTMLImageElement) {
     this.ctx = canvas.getContext('2d')!;
     new ResizeObserver(() => this.resize()).observe(canvas);
+    this.setupTouch(canvas);
     canvas.addEventListener('pointerdown', (e) => {
+      if (this.pinch || this.touches.size > 1) return;
       canvas.setPointerCapture(e.pointerId);
       const [wx, wy] = this.world(e.clientX, e.clientY);
       const mk = e.button === 0 ? this.markerAt(wx, wy) : null;
@@ -174,6 +176,60 @@ export class MapView {
       const r = canvas.getBoundingClientRect();
       this.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
     }, { passive: false });
+  }
+
+  // ---------------- 터치 ----------------
+  private touches = new Map<number, { x: number; y: number }>();
+  private pinch: { d: number; mx: number; my: number } | null = null;
+  private longPress: { timer: number; x: number; y: number } | null = null;
+
+  private setupTouch(canvas: HTMLCanvasElement): void {
+    const mid = () => { const p = [...this.touches.values()]; return { x: (p[0]!.x + p[1]!.x) / 2, y: (p[0]!.y + p[1]!.y) / 2, d: Math.hypot(p[0]!.x - p[1]!.x, p[0]!.y - p[1]!.y) }; };
+    const cancelLong = () => { if (this.longPress) { clearTimeout(this.longPress.timer); this.longPress = null; } };
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.touches.size === 2) {
+        cancelLong(); this.drag = null;
+        const m = mid(); this.pinch = { d: m.d, mx: m.x, my: m.y };
+      } else if (this.touches.size === 1) {
+        // 길게 누르기 = 오른쪽 클릭 (모드 메뉴)
+        const x = e.clientX, y = e.clientY;
+        this.longPress = { x, y, timer: window.setTimeout(() => {
+          this.longPress = null;
+          const hit = this.counterAt(x, y);
+          if (!hit || hit.id.startsWith('air:') || hit.id.startsWith('ship:')) return;
+          this.drag = null;
+          navigator.vibrate?.(15);
+          this.onCounterMenu(hit.id, x, y);
+        }, 550) };
+      }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'touch' || !this.touches.has(e.pointerId)) return;
+      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.longPress && Math.hypot(e.clientX - this.longPress.x, e.clientY - this.longPress.y) > 8) cancelLong();
+      if (this.pinch && this.touches.size >= 2) {
+        const m = mid(), r = canvas.getBoundingClientRect();
+        this.ox += m.x - this.pinch.mx; this.oy += m.y - this.pinch.my;
+        if (this.pinch.d > 0) this.zoomAt(m.x - r.left, m.y - r.top, m.d / this.pinch.d);
+        this.pinch = { d: m.d, mx: m.x, my: m.y };
+      }
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      this.touches.delete(e.pointerId);
+      cancelLong();
+      if (this.touches.size < 2 && this.pinch) { this.pinch = null; this.drag = null; }
+    };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+  }
+
+  /** 화면 가운데 기준 확대·축소 (버튼용) */
+  zoomCenter(f: number): void {
+    const r = this.canvas.getBoundingClientRect();
+    this.zoomAt(r.width / 2, r.height / 2, f);
   }
 
   private resize(): void {

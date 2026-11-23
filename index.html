@@ -112,9 +112,28 @@
   .uhead { display:flex; gap:6px; align-items:center; cursor:pointer; color:var(--ink); font-size:13px; }
   .legend { font-size:12px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; margin:0 3px 0 8px; vertical-align:-1px; }
+  #zoombar { position:absolute; right:12px; bottom:12px; display:flex; flex-direction:column; gap:4px; z-index:4; }
+  #zoombar button { width:36px; height:36px; padding:0; font-size:18px; line-height:1; background:rgba(36,39,46,.92); }
+  #mtabs { display:none; }
   @media (max-width: 760px) {
-    #app { grid-template-columns:1fr; grid-template-rows:auto 60vh auto auto; height:auto; overflow:visible; }
-    header { grid-column:1; } aside { border:none; border-top:1px solid var(--line); } main { order:-1; }
+    #app { grid-template-columns:1fr; grid-template-rows:auto 1fr; height:calc(100% - 52px - env(safe-area-inset-bottom, 0px)); }
+    header { grid-column:1; padding:4px 8px; gap:6px; }
+    header h1 { display:none; }
+    header #step { order:10; flex-basis:100%; font-size:12px; }
+    header label { font-size:12px; }
+    #fit { display:none; }
+    aside { display:none; position:fixed; left:0; right:0; bottom:calc(52px + env(safe-area-inset-bottom, 0px)); max-height:58%; overflow:auto; z-index:8; border:none; border-top:2px solid var(--accent); box-shadow:0 -8px 24px rgba(0,0,0,.5); }
+    #app[data-tab="actions"] #left, #app[data-tab="log"] #left, #app[data-tab="place"] #right, #app[data-tab="supply"] #right { display:flex; }
+    #app[data-tab="actions"] aside section:not([data-tab="actions"]), #app[data-tab="log"] aside section:not([data-tab="log"]),
+    #app[data-tab="place"] aside section:not([data-tab="place"]), #app[data-tab="supply"] aside section:not([data-tab="supply"]) { display:none; }
+    #logbox { min-height:40vh; } #log { overflow:auto; justify-content:flex-start; }
+    #mtabs { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:9; background:var(--panel); border-top:1px solid var(--line); padding:4px max(8px, env(safe-area-inset-left, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-right, 0px)); gap:4px; }
+    #mtabs button { flex:1; height:44px; font-size:13px; position:relative; }
+    #mtabs button.on { background:#2f5d8a; border-color:#3d74aa; }
+    #mtabs b { position:absolute; top:3px; right:6px; font-size:10px; background:var(--accent); color:#111; border-radius:8px; padding:0 5px; }
+    #mtabs b:empty { display:none; }
+    #pending { bottom:8px; left:8px; right:8px; max-width:none; }
+    #zoombar { bottom:8px; right:8px; }
   }
 </style>
 </head>
@@ -133,17 +152,20 @@
     <label title="지금 행동하는 진영의 일반 보급 범위 (12.6): 진한 초록 = 보급원에서 직접, 연한 초록 = 사령부 보급, S = 보급원"><input type="checkbox" id="supplyToggle"> 보급 범위</label>
   </header>
   <aside id="left">
-    <section><h2>지금 할 일</h2><div id="actions"></div><div id="tools" style="margin-top:6px"></div></section>
-    <section><h2>시나리오</h2><div id="scen"></div></section>
-    <section id="logbox"><h2>기록</h2><div id="log"></div></section>
+    <section data-tab="actions"><h2>지금 할 일</h2><div id="actions"></div><div id="tools" style="margin-top:6px"></div></section>
+    <section data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
+    <section id="logbox" data-tab="log"><h2>기록</h2><div id="log"></div></section>
   </aside>
-  <main><canvas id="map"></canvas><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="flash"></div><div id="pending"></div></main>
+  <main><canvas id="map"></canvas><div id="zoombar"><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="flash"></div><div id="pending"></div></main>
   <aside id="right">
-    <section><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
-    <section id="selsec"><h2>유닛 (클릭 = 선택, Ctrl = 추가)</h2><div id="units"></div></section>
-    <section><h2>보급</h2><div id="supply"></div></section>
+    <section data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
+    <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl = 추가)</h2><div id="units"></div></section>
+    <section data-tab="supply"><h2>보급</h2><div id="supply"></div></section>
   </aside>
 </div>
+<nav id="mtabs" aria-label="패널">
+  <button data-mtab="">지도</button><button data-mtab="actions">할 일</button><button data-mtab="place">유닛<b id="mtabSel"></b></button><button data-mtab="supply">보급</button><button data-mtab="log">기록</button>
+</nav>
 <div id="tip"></div>
 <div id="ctxmenu"></div>
 <div id="dialog" hidden></div>
