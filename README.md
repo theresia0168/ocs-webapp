@@ -11,7 +11,7 @@ MMP의 Operational Combat Series(OCS) v4.3 규칙으로 **Sicily II**를 브라�
 
 ```
 npm install
-npm run dev      # http://localhost:5180 (헥스 편집기: /tools/hex-editor/)
+npm run dev      # http://localhost:5173 (헥스 편집기: /tools/hex-editor/)
 npm test         # 엔진 테스트 (vitest)
 npm run test:smoke  # 오래 걸리는 점검: 모든 시나리오 끝까지 진행 + 무작위 자동 플레이 (약 1분)
 npm run typecheck
