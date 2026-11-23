@@ -92,6 +92,7 @@ function resetPhase(s: GameState): void {
   for (const b of s.airbases) b.unloadedT = 0;
   for (const d of s.dumps) { d.unloadedThisPhase = false; d.movedBy = undefined; }
   s.barragedHexes = [];
+  s.barrageClearedHexes = [];
 }
 
 function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {

@@ -848,10 +848,11 @@ function renderActions(): void {
     if (sh.portDeployed) parts.push('<div class="muted">LST 항구 (1 SP, 보급원, 18.4f)</div>');
     // 해안 강습 (18.6): 전투 단계, 실린 유닛이 있고, 같은·인접 해안 헥스에 적 전투 유닛
     if (st.id === 'cb.combat' && sh.kind === 'landingCraft' && !sh.portDeployed && sh.hex && sh.side === side && sh.cargoUnits?.length) {
-      const tg = [sh.hex, ...map.neighbors(sh.hex)].filter((h) => map.isLand(h) && map.hex(h)?.coastal && combatUnitsAt(game, h, otherSide(side)).length && !game.attackedHexes.includes(h));
+      const cleared = (h: HexId) => !!game.barrageClearedHexes?.includes(h) && !combatUnitsAt(game, h, otherSide(side)).length; // 18.6a H
+      const tg = [sh.hex, ...map.neighbors(sh.hex)].filter((h) => map.isLand(h) && map.hex(h)?.coastal && (combatUnitsAt(game, h, otherSide(side)).length || cleared(h)) && !game.attackedHexes.includes(h));
       const re = sh.cargoUnits.map(U).reduce((a, u) => a + Math.min(3, u.re ?? 1), 0);
       parts.push(tg.length
-        ? `<div>해안 강습 (18.6): 실린 유닛 ${sh.cargoUnits.length} (${re} RE, 3 RE 이하·전투 모드) · 전투 보급은 상륙정 SP에서만 · 공격측 옵션은 모두 손실 · 몰아내지 못하면 유닛·상륙정 전멸</div><div class="btns">${tg.map((h) => btn(`해안 강습 → ${h}`, `beach:${sh.id}:${h}`)).join('')}</div>`
+        ? `<div>해안 강습 (18.6): 실린 유닛 ${sh.cargoUnits.length} (${re} RE, 3 RE 이하·전투 모드) · 전투 보급은 상륙정 SP에서만 · 공격측 옵션은 모두 손실 · 몰아내지 못하면 유닛·상륙정 전멸</div><div class="btns">${tg.map((h) => cleared(h) ? btn(`해안 강습 → ${h} (포격으로 방어 유닛 없음: ALT)`, `beachalt:${sh.id}:${h}`, '18.6a H: 상륙 후 이동 없음') : btn(`해안 강습 → ${h}`, `beach:${sh.id}:${h}`)).join('')}</div>`
         : '<div class="muted">해안 강습: 같은·인접 해안 헥스에 적 전투 유닛이 없음</div>');
     }
     if (st.groundMove) parts.push('<div class="muted">함선 이동: 바다 헥스 클릭</div>');
@@ -1664,6 +1665,7 @@ async function onAct(a: string): Promise<void> {
     case 'pland': tryDo(() => resolvePendingLanding(ctx, game, a.slice(6))); break;
     case 'pdrop': tryDo(() => resolvePendingDrop(ctx, game, a.slice(6))); break;
     case 'pall': tryDo(() => resolveAllPending(ctx, game)); break;
+    case 'beachalt': { if (tryDo(() => Actions.beach(ctx, game, x!, y as HexId))) { selShip.clear(); selHex = y as HexId; } render(); break; }
     case 'beach': {
       const hex = y as HexId, def = otherSide(side);
       const v = await dialog({ title: `해안 강습 → ${hex}: ${SIDE_KO[def]} 플레이어 선택 (18.6b)`, text: 'ALT로 해결하면 방어 유닛은 결과와 상관없이 제거되고, 공격측은 ALT 굴림으로 상륙정·화물 손실만 봅니다 (상륙 후 이동 없음, 보급 지출 없음). 일반 해안 강습이면 전투로 판정합니다.', choices: [['일반 해안 강습 (전투)', 'fight'], ['ALT로 해결', 'alt']] });

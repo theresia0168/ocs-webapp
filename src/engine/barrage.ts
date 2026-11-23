@@ -89,6 +89,8 @@ export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targe
     if (die >= 4) { applyStepLosses(s, targets, 1, false); effect = `1/2 (주사위 ${die}: 1스텝 + DG)`; } else effect = `1/2 (주사위 ${die}: DG만)`;
     dgAll();
   } else if (/^\d$/.test(res)) { applyStepLosses(s, targets, Number(res), false); dgAll(); }
+  // 18.6a H: 이 포격으로 방어 유닛이 모두 없어졌으면 기록 (그 헥스로의 해안 강습은 ALT로 해결)
+  if (!combatUnitsAt(s, hex, targetSide).length) (s.barrageClearedHexes ??= []).push(hex);
   const line = `포격 ${hex}: 포격력 ${+strength.toFixed(2)}, 열 ${colLabel(col)}${notes.length ? ' (' + notes.join(', ') + ')' : ''}, 굴림 ${r.total} → ${effect === '-' ? '효과 없음' : effect}`;
   logp(s, line);
   return line;

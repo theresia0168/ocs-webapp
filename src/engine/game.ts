@@ -161,6 +161,8 @@ export interface GameState {
   seaCapUsed: Record<Side, number>;
   /** 이번 페이즈 일반 포격을 받은 헥스 (10.0e A) */
   barragedHexes: HexId[];
+  /** 이번 페이즈에 포격으로 적 전투 유닛이 모두 없어진 헥스 (18.6a H: 해안 강습을 ALT로) */
+  barrageClearedHexes?: HexId[];
   /** 이번 전투 단계에 공격받은 헥스 (9.1c) */
   attackedHexes: HexId[];
   /** 보충 풀 (13.5) */

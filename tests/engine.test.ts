@@ -472,6 +472,32 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     if (cleared) expect(left.every((u) => u.hex === tgtHex)).toBe(true);
     else { expect(left.length).toBe(0); expect(ba.ships.find((x) => x.id === lc.id)!.dead).toBe(true); }
   });
+  it('해안 강습 18.6a H: 포격으로 방어 유닛이 모두 없어진 헥스는 ALT로 (상륙 후 이동 없음), 그냥 빈 헥스는 강습 불가', async () => {
+    const { beachAssault } = await import('../src/engine/combat');
+    const { ctx, s } = await load('sicily2-5b');
+    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    for (const a of g.aircraft) a.setup = undefined;
+    if (g.airActivation) g.airActivation.done = true;
+    g.setupPhase = undefined;
+    g = goto(ctx, g, 'cb.combat');
+    const m = ctx.map;
+    const tgtHex = [...new Set(g.units.filter((u) => u.side === 'axis' && u.hex && m.hex(u.hex)?.coastal && m.isLand(u.hex)).map((u) => u.hex!))]
+      .find((h) => m.neighbors(h).some((n) => !m.isLand(n)))!;
+    const sea = m.neighbors(tgtHex).find((n) => !m.isLand(n))!;
+    const lc = g.ships.find((x) => x.side === 'allied' && x.kind === 'landingCraft' && !x.dead)!;
+    lc.hex = sea; lc.portDeployed = false;
+    const inf = g.units.filter((u) => u.side === 'allied' && !u.dead && u.kind === 'combat' && u.faces.combat?.attackCapable && u.re <= 1).slice(0, 2);
+    for (const u of inf) { u.hex = null; u.onShip = lc.id; u.orientation = 'combat'; u.mode = null; u.attacked = false; }
+    lc.cargoUnits = inf.map((u) => u.id);
+    // 방어 유닛이 포격으로 모두 없어진 것처럼
+    for (const u of g.units.filter((x) => x.hex === tgtHex && x.side === 'axis')) { u.dead = true; u.hex = null; }
+    expect(() => beachAssault(structuredClone(g), ctx, lc.id, tgtHex)).toThrow(/ALT 상륙/);
+    g.barrageClearedHexes = [tgtHex];
+    beachAssault(g, ctx, lc.id, tgtHex);
+    expect(g.attackedHexes).toContain(tgtHex);
+    expect(g.log.some((l) => l.includes('18.6a H'))).toBe(true);
+    for (const u of inf.map((x) => g.units.find((y) => y.id === x.id)!).filter((x) => !x.dead)) { expect(u.hex).toBe(tgtHex); expect(u.moved).toBe(true); }
+  });
   it('ALT: 묶음 하나만 혼합이면 그 몫의 상륙정·SP만 잃고, 나머지 SP는 남은 상륙정에 (ALT 표, 18.5f C)', async () => {
     const { ctx, s } = await load('sicily2-5b');
     let found = false;

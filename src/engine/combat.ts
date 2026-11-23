@@ -566,10 +566,21 @@ export function beachAssault(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o
   if (!h || !ctx.map.isLand(hex) || !h.coastal) throw new RuleError('해안 육지 헥스만');
   const side = lc.side;
   const defenders = combatUnitsAt(s, hex, otherSide(side));
-  if (!defenders.length) throw new RuleError('적 전투 유닛이 없으면 ALT 상륙 (18.5)');
+  const cleared = !defenders.length && !!s.barrageClearedHexes?.includes(hex);
+  if (!defenders.length && !cleared) throw new RuleError('적 전투 유닛이 없으면 이동 페이즈의 ALT 상륙 (18.5)');
+  // 18.6a G: 해안 강습은 이미 상륙한 유닛과 함께 할 수 없다 — 강습은 상륙정에 실린 유닛만 쓰고, 한 헥스는 한 단계에 한 번만 공격받으므로(9.1c) 따로 막을 것이 없다
   if (s.attackedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 단계에 이미 공격받음 (9.1c)');
   const cargo = (lc.cargoUnits ?? []).map((id) => unitById(s, id)).filter((u) => !u.dead);
   if (!cargo.length) throw new RuleError('상륙정에 실린 유닛 없음');
+  if (cleared) {
+    // 18.6a H: 포격으로 방어 유닛이 모두 없어졌으면 ALT로 해결 (상륙 후 이동 없음)
+    s.attackedHexes.push(hex);
+    logp(s, `해안 강습 ${hex}: 포격으로 방어 유닛이 모두 없어져 ALT로 해결 (18.6a H)`);
+    amphibiousLanding(s, ctx, lc.id, hex, { anyStep: true });
+    for (const u of cargo) if (!u.dead) { u.mpSpent = Infinity; u.moved = true; u.attacked = true; }
+    notify(s, `해안 강습을 ALT로 해결 — ${hex}`, ['포격으로 방어 유닛이 모두 없어짐 (18.6a H): ALT 굴림으로 상륙정·화물 손실만 판정, 상륙 후 이동 없음'], 'roll');
+    return;
+  }
   const re = cargo.reduce((a, u) => a + Math.min(3, currentRE(u)), 0);
   if (re > 3) throw new RuleError(`해안 강습은 3 RE 이하 (18.6a A) — 지금 ${re} RE`);
   for (const u of cargo) {
