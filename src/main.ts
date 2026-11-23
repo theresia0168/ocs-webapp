@@ -403,6 +403,34 @@ function boxTip(b: BoxHit): string {
 interface MenuItem { label: string; act?: string; current?: boolean; disabled?: string }
 
 /** 이 유닛이 지금 바꿀 수 있는 모드 (5.3, 5.4, 5.7c, 5.8a, 13.2d) */
+/** 모드 버튼 (휴대폰에서 길게 누르기 대신): 고른 유닛 전부에 한 번에. 키 = 'combat:', 'move:strat', 'release' 등 */
+const MODE_SHORT: Record<string, string> = { 'combat:': '전투', 'move:': '이동', 'combat:reserve': '예비 (전투면)', 'move:reserve': '예비 (이동면)', 'move:strat': '전략 이동', release: '예비 해제' };
+function modeKey(act: string): string { return act.startsWith('release:') ? 'release' : act.split(':').slice(2).join(':'); }
+function modeButtons(us: Unit[]): string {
+  if (!us.length) return '';
+  const agg = new Map<string, { label: string; can: number; cur: number; why?: string }>();
+  let note: string | undefined;
+  for (const u of us) {
+    const m = modeMenu(u);
+    if (!m.items.length && m.note) note = m.note;
+    for (const it of m.items) {
+      if (!it.act) continue;
+      const k = modeKey(it.act);
+      const a = agg.get(k) ?? { label: MODE_SHORT[k] ?? it.label, can: 0, cur: 0 };
+      if (it.current) a.cur++; else if (it.disabled) a.why = it.disabled; else a.can++;
+      agg.set(k, a);
+    }
+  }
+  if (!agg.size) return us.length === 1 && note ? `<div class="muted modenote">모드: ${esc(note)}</div>` : '';
+  const n = us.length;
+  const btns = [...agg].map(([k, a]) => {
+    if (a.cur === n || (a.cur && !a.can)) return `<button class="cur" disabled>✓ ${esc(a.label)}${a.cur < n ? ` (${a.cur})` : ''}</button>`;
+    if (!a.can) return `<button disabled title="${esc(a.why ?? '')}">${esc(a.label)}</button>`;
+    return btn(`${a.label}${n > 1 ? ` (${a.can})` : ''}`, `modeall:${k}`, a.why ? `일부 불가: ${a.why}` : n > 1 ? `고른 ${n}유닛 중 ${a.can}유닛에 적용` : '');
+  }).join('');
+  return `<div class="modebar"><span class="muted">모드${n > 1 ? ` (${n}유닛)` : ''}:</span>${btns}</div>`;
+}
+
 function modeMenu(u: Unit): { items: MenuItem[]; note?: string } {
   const st = step();
   const items: MenuItem[] = [];
@@ -786,6 +814,8 @@ function selectionActions(): string {
   const us = selUnits().filter((u) => u.side === side);
   const boxUnits = us.filter((u) => u.hex?.startsWith('box:'));
   const mv = st.id === 'mv.move' && side === phasingSide(game.pos);
+  const modes = modeButtons(us.filter((u) => onMap(u)));
+  if (modes) b.push(modes);
   if (mv && (boxUnits.length || (selBox && ctx.rules.unlimitedSupplyBox?.(game, selBox, side!)))) b.push(btn(boxUnits.length ? `해상 수송: ${boxUnits.length}유닛 → 항구` : '보급 해상 수송 → 항구', 'shipbox', '2.2a/3.2a 해상 수송량, 1.2c 사용 가능 항구'));
   if (mv && us.length && us.every((u) => u.hex && !u.hex.startsWith('box:') && map.hex(u.hex)?.features.port) && us.every((u) => u.hex === us[0]!.hex)) b.push(btn('해상 수송: 항구 → 박스', 'shiptobox', '아군 오프맵 박스로 (1.4a)'));
   // 연료 (12.5c): 고른 유닛 수와 상관없이 — 포메이션 1 SP, 사령부 1 SP. 단일 유닛 1T는 움직일 때 자동
@@ -1308,6 +1338,23 @@ async function onAct(a: string): Promise<void> {
     case 'expand': { const h = a.slice(7); view.state.expandedHex = view.state.expandedHex === h ? null : h; render(); break; }
     case 'mode': tryDo(() => changeMode(ctx, game, x!, y as 'combat' | 'move', (z || null) as never)); break;
     case 'release': tryDo(() => releaseReserve(game, x!)); break;
+    case 'modeall': {
+      // 고른 유닛 각각: 그 모드를 고를 수 있는 유닛만 바꾸고, 안 되는 유닛은 건너뜀
+      const key = a.slice(8);
+      let g2 = game; let done = 0; const errs: string[] = [];
+      for (const u of selUnits().filter((v) => v.side === side && onMap(v))) {
+        const it = modeMenu(u).items.find((i) => i.act && modeKey(i.act) === key && !i.disabled && !i.current);
+        if (!it) continue;
+        try {
+          const [, id, o, md] = it.act!.split(':');
+          g2 = key === 'release' ? releaseReserve(g2, id!) : changeMode(ctx, g2, id!, o as 'combat' | 'move', (md || null) as never);
+          done++;
+        } catch (e) { if (e instanceof RuleError) errs.push(`${u.name}: ${e.message}`); else throw e; }
+      }
+      if (done) commit(g2);
+      if (errs.length) flash(errs.join(' / '));
+      render(); break;
+    }
     case 'endmove': tryDo(() => endMove(game)); break;
     case 'breakout': tryDo(() => Actions.breakout(ctx, game, x!)); break;
     case 'fuelhq': tryDo(() => Actions.fuelHq(ctx, game, x!)); break;
