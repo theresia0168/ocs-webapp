@@ -220,7 +220,7 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
     }
     if (combatUnitsAt(game, hex, otherSide(units[0]!.side)).length && hexDistance(units[0]!.hex!, hex) === 1) {
       const ids = [...sel];
-      void askYes(`${hex}에 오버런할까요?`, '오버런은 3 MP를 씁니다 (8.0)', '오버런').then((ok) => { if (ok) { tryDo(() => Actions.overrun(ctx, game, ids, hex)); selHex = hex; render(); } });
+      void askYes(`${hex}에 오버런할까요?`, '오버런은 3 MP를 씁니다 (8.0)', '오버런').then((ok) => { if (ok) { tryDo(() => Actions.overrun(ctx, game, ids, hex, true)); selHex = hex; render(); } });
       return;
     }
     if (m.right) { flash('선택한 유닛이 갈 수 없는 헥스'); return; }
@@ -492,7 +492,7 @@ function renderActions(): void {
     if (atk.length && selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
       try {
         const p = previewAttack(game, ctx, atk.map((u) => u.id), selHex);
-        parts.push(`<div>예상: ${+p.att.toFixed(2)} : ${+p.def.toFixed(2)} → <b>${p.oddsLabel}</b> (${({ open: '개방 지형', close: '경장해 지형', vclose: '중장해 지형', xclose: '대장해 지형' } as Record<string, string>)[p.cat]}, 방어측 최선 지형 ${esc(p.defTerrain.label)})${p.hedgehog ? `, 진지 ${p.hedgehog}` : ''}</div><div class="btns">${btn(`${selHex} 공격`, 'attack')}${btn('방어측 보급 보류로 공격', 'attackW', '방어측이 보급을 안 쓰는 경우 (9.5B)')}</div>`);
+        parts.push(`<div>예상: ${+p.att.toFixed(2)} : ${+p.def.toFixed(2)} → <b>${p.oddsLabel}</b> (${({ open: '개방 지형', close: '경장해 지형', vclose: '중장해 지형', xclose: '대장해 지형' } as Record<string, string>)[p.cat]}, 방어측 최선 지형 ${esc(p.defTerrain.label)})${p.hedgehog ? `, 진지 ${p.hedgehog}` : ''} — 방어측이 보급을 내는 경우</div><div class="btns">${btn(`${selHex} 공격`, 'attack', '공격 보급을 낸 뒤 방어측이 보급을 낼지 정합니다 (9.5)')}</div>`);
       } catch (e) { parts.push(`<div class="muted">${esc((e as Error).message)}</div>`); }
     } else parts.push('<div class="muted">공격할 유닛을 체크(여러 헥스 가능)한 뒤 적 헥스를 클릭</div>');
   }
@@ -742,6 +742,16 @@ function renderPending(): void {
   if (!p) { el.style.display = 'none'; return; }
   el.style.display = 'block';
   const r = p.result;
+  if (p.stage === 'defSupply' && p.pre) {
+    const dside = otherSide(p.attackerSide), pre = p.pre;
+    const can = pre.defAvailT >= pre.defCost;
+    el.innerHTML = `<h3>${p.overrun ? '오버런' : '전투'} → ${p.defenderHex}: 방어측(${SIDE_KO[dside]}) 보급 결정 (9.5)</h3>`
+      + p.summary.map((l) => `<div>${esc(l)}</div>`).join('')
+      + `<div>방어 보급 ${fmtTokens(pre.defCost)} 필요 (방어 RE 1 이하면 1T) · 방어 유닛이 쓸 수 있는 SP ${pre.defAvailT >= 999 ? '무제한' : fmtTokens(pre.defAvailT)}${!can && pre.defInternal.length ? ` · 모자라면 내부 비축 사용 (${esc(pre.defInternal.join(', '))} → 탄약 부족/고갈)` : ''}</div>`
+      + `<div class="muted">내지 않으면 방어력이 절반이 됩니다 (9.5 B). ${SIDE_KO[dside]} 플레이어가 고르세요.</div>`
+      + `<div class="btns">${btn(can ? `보급 ${fmtTokens(pre.defCost)} 내고 방어` : pre.defInternal.length ? '내부 비축으로 방어' : '보급 없음 — 그대로 진행', 'dsup:pay')}${btn('보급 안 냄 (방어력 ½)', 'dsup:hold')}</div>`;
+    return;
+  }
   const parts = [`<h3>${p.overrun ? '오버런' : '전투'} → ${p.defenderHex}</h3>`, ...p.summary.map((l) => `<div>${esc(l)}</div>`), `<div class="res">결과: <b>${esc(r.text)}</b></div>`];
   if (p.stage === 'attacker') {
     const o = r.attacker.option;
@@ -951,7 +961,7 @@ async function onAct(a: string): Promise<void> {
       tryDo(() => Actions.rebuildAir(game, x!, base)); break;
     }
     case 'attack': case 'attackW':
-      tryDo(() => Actions.attack(ctx, game, selUnits().filter((u) => u.side === side).map((u) => u.id), selHex!, { defenderWithhold: k === 'attackW' }));
+      tryDo(() => Actions.attack(ctx, game, selUnits().filter((u) => u.side === side).map((u) => u.id), selHex!, { askDefender: true }));
       sel.clear(); render(); break;
     case 'art': tryDo(() => Actions.artillery(ctx, game, selUnits().filter((u) => (face(u).barrage ?? 0) > 0).map((u) => u.id), selHex!, x as 'units')); break;
     case 'nav': tryDo(() => Actions.naval(ctx, game, [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;
@@ -994,6 +1004,7 @@ async function onAct(a: string): Promise<void> {
     case 'ferry': if (tryDo(() => Actions.ferry(ctx, game, x!, Number(y)))) { selHex = U(x!).hex; } break;
     case 'pland': tryDo(() => resolvePendingLanding(ctx, game, a.slice(6))); break;
     case 'pdrop': tryDo(() => resolvePendingDrop(ctx, game, a.slice(6))); break;
+    case 'dsup': tryDo(() => Actions.defSupply(ctx, game, x === 'pay')); break;
     case 'autosetup': tryDo(() => autoAssignSetup(ctx, game)); selAir.clear(); render(); break;
     case 'shipbox': {
       const side2 = acting()!;

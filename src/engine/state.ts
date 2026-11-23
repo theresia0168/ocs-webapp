@@ -510,11 +510,12 @@ export function mapToBox(ctx: Ctx, prev: GameState, unitIds: string[], shipIds: 
 export const Actions = {
   // 전투
   attack: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, o: Parameters<typeof C.declareAttack>[4] = {}) => act(p, (s) => { finishActive(s); C.declareAttack(s, ctx, ids, hex, o); }),
-  overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId) => act(p, (s) => {
+  defSupply: (ctx: Ctx, p: GameState, pay: boolean) => act(p, (s) => C.defenderSupplyChoice(s, ctx, pay)),
+  overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false) => act(p, (s) => {
     const mc = moveContext(s); if (!mc) throw new RuleError('오버런은 이동 단계에만 (9.1a)');
     for (const id of ids) { const c = canMove(s, unitById(s, id)); if (!c.ok) throw new RuleError(c.reason); }
     if (s.activeIds.length && !ids.every((id) => s.activeIds.includes(id))) finishActive(s);
-    C.overrun(s, ctx, ids, hex, mc.phase);
+    C.overrun(s, ctx, ids, hex, mc.phase, askDefender);
   }),
   attackerChoice: (ctx: Ctx, p: GameState, ch: C.SideChoice) => act(p, (s) => C.attackerChoice(s, ctx, ch)),
   defenderChoice: (ctx: Ctx, p: GameState, ch: C.SideChoice) => act(p, (s) => C.defenderChoice(s, ctx, ch)),

@@ -703,3 +703,34 @@ describe('보급 지출 저장소 고르기 (6차 3번)', () => {
     expect(s.dumps.find((d) => d.id === 'big')!.tokens).toBe(7);
   });
 });
+
+describe('방어측 보급 결정 단계 (9.5, 6차 4번)', () => {
+  const setup = () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '5.06']);
+    let s = mkState([
+      makeUnit(def('a1', 'allied', 'leg', 4, { faces: { combat: { strength: 20, attackCapable: true, ma: 4, mobility: 'leg' }, move: { strength: 5, attackCapable: true, ma: 8, mobility: 'leg' } } }), '5.05'),
+      makeUnit(def('d1', 'axis', 'leg', 4), '5.06'),
+    ], { dumps: [{ id: 'da', side: 'allied', hex: '5.05', tokens: 8 }, { id: 'dx', side: 'axis', hex: '5.06', tokens: 8 }] });
+    s = goto(ctx, s, 'cb.combat');
+    return { ctx, s };
+  };
+  it('공격측이 내고 나면 방어측이 고를 때까지 멈춤, 내면 1T 지출', () => {
+    let { ctx, s } = setup();
+    s = Actions.attack(ctx, s, ['a1'], '5.06', { askDefender: true });
+    expect(s.pending?.stage).toBe('defSupply');
+    expect(s.dumps.find((d) => d.id === 'da')!.tokens).toBe(7);
+    expect(s.dumps.find((d) => d.id === 'dx')!.tokens).toBe(8);
+    expect(s.pending!.pre!.defCost).toBe(1);
+    s = Actions.defSupply(ctx, s, true);
+    expect(s.pending?.stage).toBe('attacker');
+    expect(s.dumps.find((d) => d.id === 'dx')!.tokens).toBe(7);
+  });
+  it('안 내면 보급 그대로, 방어력 1/2 기록', () => {
+    let { ctx, s } = setup();
+    s = Actions.attack(ctx, s, ['a1'], '5.06', { askDefender: true });
+    s = Actions.defSupply(ctx, s, false);
+    expect(s.dumps.find((d) => d.id === 'dx')!.tokens).toBe(8);
+    expect(s.pending!.summary.some((l) => l.includes('보류'))).toBe(true);
+  });
+});

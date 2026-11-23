@@ -120,7 +120,9 @@ export interface PendingCombat {
   arDefender: string;
   result: { attacker: { loss: number; option: number; exploit?: number }; defender: { loss: number; option: number; dg?: boolean }; text: string };
   /** 진행 단계 */
-  stage: 'attacker' | 'defender' | 'advance' | 'done';
+  stage: 'defSupply' | 'attacker' | 'defender' | 'advance' | 'done';
+  /** defSupply 단계: 방어측 결정 뒤 이어서 쓸 값 */
+  pre?: { arAttacker?: string; arDefender?: string; defCost: number; defAvailT: number; defInternal: string[] };
   attackerRetreated: boolean;
   /** 전투 보급을 낸 공격 유닛 (전진 가능, 9.12g A) */
   suppliedAttackers: string[];

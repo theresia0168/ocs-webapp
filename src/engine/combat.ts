@@ -10,7 +10,7 @@ import {
 import { canEnterForCombat, enemyZoc, stepCost } from './movement';
 import { d6, roll2d6 } from './rng';
 import { currentStep } from './sequence';
-import { applyStepLosses, ensureFuel, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx } from './supply';
+import { accessibleDumps, applyStepLosses, ensureFuel, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx } from './supply';
 import {
   COMBAT_COLUMNS, COMBAT_TABLE, CAPTURE, parseCombatResult, SURPRISE, AIRBASE_CAPTURE_LOSS_MAX, type TerrainCat,
 } from '../rules/ocs43-charts';
@@ -182,7 +182,7 @@ function bestAR(list: Unit[]): Unit {
 }
 
 /** 공격 선언 → 보급 → 승산 → 기습 → 판정. 결과는 s.pending에 남는다 */
-export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex: HexId, opts: { overrun?: boolean; arAttacker?: string; arDefender?: string; defenderWithhold?: boolean } = {}): void {
+export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex: HexId, opts: { overrun?: boolean; arAttacker?: string; arDefender?: string; defenderWithhold?: boolean; askDefender?: boolean } = {}): void {
   if (s.pending) throw new RuleError('처리 중인 전투가 있음');
   const overrun = !!opts.overrun;
   const attackers = attackerIds.map((id) => unitById(s, id));
@@ -223,9 +223,42 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
     defenders.splice(0, defenders.length, ...dLeft);
   }
   const summary: string[] = [];
-  // 2) 보급 (9.2)
+  // 2) 보급 (9.2): 공격측이 먼저 내고, 방어측은 그다음에 낼지 정한다 (9.5 B)
   summary.push(...payAttackSupply(s, ctx, attackers));
-  const ds = payDefenseSupply(s, ctx, defenders, !!opts.defenderWithhold);
+  if (opts.askDefender) {
+    const side = defenders[0]!.side;
+    const re = defenders.reduce((a, u) => a + currentRE(u), 0);
+    const avail = new Map<string, number>();
+    for (const u of defenders) for (const a of accessibleDumps(s, ctx, side, u.hex!, u)) avail.set(a.dump.id, a.dump.unlimited ? 999 : a.dump.tokens);
+    s.pending = {
+      kind: 'combat', id: s.nextId++, overrun, attackerSide: attackers[0]!.side, defenderHex: hex,
+      attackerIds: attackers.map((u) => u.id), defenderIds: defenders.map((u) => u.id),
+      enemyHexesAtStart: [...new Set(attackers.map((u) => u.hex!))], attackHexes: [...new Set(attackers.map((u) => u.hex!))],
+      arAttacker: '', arDefender: '', result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 0 }, text: '' },
+      stage: 'defSupply', attackerRetreated: false, suppliedAttackers: attackers.map((u) => u.id), exploitEligible: false, summary,
+      pre: { arAttacker: opts.arAttacker, arDefender: opts.arDefender, defCost: re <= 1 ? 1 : 2, defAvailT: [...avail.values()].reduce((a, b) => a + b, 0), defInternal: defenders.filter((u) => u.internal !== 'exhausted').map((u) => u.name) },
+    };
+    logp(s, `${overrun ? '오버런' : '공격'}: ${attackers.map((u) => u.name).join(', ')} → ${hex} — 방어측 보급 결정 대기 (9.5)`);
+    return;
+  }
+  resolveAttack(s, ctx, attackers, defenders, hex, overrun, opts, summary, !!opts.defenderWithhold);
+}
+
+/** 방어측 보급 결정 (9.5 B): 내면 정상, 안 내면 방어력 1/2 */
+export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean): void {
+  const p = s.pending;
+  if (!p || p.stage !== 'defSupply' || !p.pre) throw new RuleError('방어측 보급 결정 단계가 아님');
+  const attackers = p.attackerIds.map((id) => unitById(s, id));
+  const defenders = p.defenderIds.map((id) => unitById(s, id));
+  const summary = [...p.summary];
+  const pre = p.pre;
+  s.pending = null;
+  resolveAttack(s, ctx, attackers, defenders, p.defenderHex, p.overrun, { arAttacker: pre.arAttacker, arDefender: pre.arDefender }, summary, !pay);
+}
+
+function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Unit[], hex: HexId, overrun: boolean, opts: { arAttacker?: string; arDefender?: string }, summary: string[], withhold: boolean): void {
+  const step = currentStep(s.pos);
+  const ds = payDefenseSupply(s, ctx, defenders, withhold);
   if (ds.note) summary.push(ds.note);
   // 3) AR 유닛
   const arA = opts.arAttacker ? unitById(s, opts.arAttacker) : bestAR(attackers);
@@ -472,7 +505,7 @@ function finishCombat(s: GameState): void {
 
 // ---------------- 오버런 (8.0) ----------------
 
-export function overrun(s: GameState, ctx: Ctx, unitIds: string[], target: HexId, phase: 'movement' | 'reaction' | 'exploitation'): void {
+export function overrun(s: GameState, ctx: Ctx, unitIds: string[], target: HexId, phase: 'movement' | 'reaction' | 'exploitation', askDefender = false): void {
   const units = unitIds.map((id) => unitById(s, id));
   if (!units.length) throw new RuleError('유닛을 고르세요');
   const hex = units[0]!.hex!;
@@ -489,7 +522,7 @@ export function overrun(s: GameState, ctx: Ctx, unitIds: string[], target: HexId
   for (const u of units) { const n = ensureFuel(s, ctx, u); if (n) logp(s, n); } // 12.5b
   for (const u of units) u.mpSpent += 3; // 8.1a
   s.activeIds = units.map((u) => u.id);
-  declareAttack(s, ctx, unitIds, target, { overrun: true });
+  declareAttack(s, ctx, unitIds, target, { overrun: true, askDefender });
 }
 
 /**
