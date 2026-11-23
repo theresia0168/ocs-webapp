@@ -240,6 +240,16 @@ describe('포격·항공·상륙', () => {
     expect(g.log.some((l) => l.startsWith('포격 5.08'))).toBe(true);
     expect(() => Actions.artillery(ctx, g, ['art'], '5.08')).toThrow(RuleError);
   });
+  it('포격 목표 헥스 먼저: 사거리 안 적 헥스와 쏠 수 있는 포병, 쏜 뒤에는 빠짐', async () => {
+    const { barrageTargetHexes, artilleryIssue } = await import('../src/engine/barrage');
+    const { ctx, s } = mk();
+    let g = goto(ctx, s, 'cb.barrage');
+    const t = barrageTargetHexes(g, 'allied').get('5.08')!;
+    expect(t.arts.map((u) => u.id)).toEqual(['art']);
+    expect(artilleryIssue(g, g.units[0]!, '5.12')).toMatch(/사거리/);
+    g = Actions.artillery(ctx, g, ['art'], '5.08');
+    expect(barrageTargetHexes(g, 'allied').has('5.08')).toBe(false); // 10.0e A
+  });
   it('지상 지원 폭격 횟수 (Sicily II 1.9a): 트랙 값만큼, 0이면 불가', () => {
     const { ctx, s } = mk();
     let g = goto(ctx, s, 'mv.barrage');

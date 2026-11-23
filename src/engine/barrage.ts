@@ -221,3 +221,47 @@ export function antiShip(s: GameState, target: GameState['ships'][number], stren
 export function barrageTargets(s: GameState, hex: HexId, side: Side): Unit[] {
   return s.units.filter((u) => u.hex === hex && onMap(u) && isCombatUnit(u) && u.side !== side);
 }
+
+// ---------------- 목표 헥스 먼저 고르는 포격 화면용 ----------------
+
+/** 이 포병이 이 헥스를 지금 쏠 수 없는 이유 (쏠 수 있으면 null) — artilleryBarrage와 같은 검사 */
+export function artilleryIssue(s: GameState, u: Unit, hex: HexId): string | null {
+  const step = currentStep(s.pos);
+  if (!['cb.barrage', 're.barrage', 'ex.barrage'].includes(step.id)) return '포병은 전투·반응·돌파 페이즈의 포격 단계에만 (10.0e)';
+  if (u.side !== actingSide(s.pos) || !onMap(u)) return '이 단계에 쏠 수 없음';
+  if ((face(u).barrage ?? 0) <= 0) return '포격력 없음';
+  if (u.fired) return '이번 페이즈에 이미 포격 (10.0e B)';
+  if (u.mode === 'reserve' || u.mode === 'strat') return '예비·전략 이동 모드 (13.4a)';
+  if (step.id === 're.barrage' && !u.released) return '반응 페이즈에는 해제된 예비만 (7.0a)';
+  if (step.id === 'ex.barrage' && !(u.released || u.mode === 'exploit')) return '돌파 페이즈에는 해제된 예비·돌파 모드만';
+  if (hexDistance(u.hex!, hex) > (u.range ?? 0)) return `사거리 ${u.range ?? 0} 밖`;
+  return null;
+}
+
+/** 이 함선이 이 헥스의 지상 목표를 지금 쏠 수 없는 이유 */
+export function shipIssue(s: GameState, sh: GameState['ships'][number], hex: HexId): string | null {
+  const step = currentStep(s.pos);
+  if (!['mv.barrage', 're.barrage', 'ex.barrage'].includes(step.id)) return '함포는 이동·반응·돌파 페이즈의 포격 단계에만 (10.0e)';
+  if (sh.side !== actingSide(s.pos) || sh.dead || !sh.hex || sh.hex.includes(':')) return '사용 불가';
+  if ((sh.damaged ? sh.barrageDamaged : sh.barrage) <= 0) return '포격력 없음';
+  if (sh.firedPhase) return '이번 페이즈 이미 사격';
+  if (hexDistance(sh.hex, hex) > sh.range) return '사거리 밖';
+  if (sh.firedGroundTurn === s.pos.turn) return '지상 목표는 게임 턴당 1번 (18.3a B)';
+  return null;
+}
+
+export interface BarrageTarget { hex: HexId; arts: Unit[]; ships: GameState['ships'][number][] }
+
+/** 지금 포병·함포로 포격할 수 있는 적 헥스 (10.0e A: 이번 페이즈에 포격받은 헥스 제외) */
+export function barrageTargetHexes(s: GameState, side: Side): Map<HexId, BarrageTarget> {
+  const out = new Map<HexId, BarrageTarget>();
+  const arts = s.units.filter((u) => u.side === side && onMap(u) && (face(u).barrage ?? 0) > 0);
+  const ships = s.ships.filter((x) => x.side === side && !x.dead && x.hex && !x.hex.includes(':') && x.barrage > 0);
+  const enemy = new Set(s.units.filter((u) => u.side !== side && onMap(u) && isCombatUnit(u)).map((u) => u.hex!));
+  for (const hex of enemy) {
+    if (s.barragedHexes.includes(hex)) continue;
+    const t: BarrageTarget = { hex, arts: arts.filter((u) => !artilleryIssue(s, u, hex)), ships: ships.filter((x) => !shipIssue(s, x, hex)) };
+    if (t.arts.length || t.ships.length) out.set(hex, t);
+  }
+  return out;
+}

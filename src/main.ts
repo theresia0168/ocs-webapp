@@ -9,7 +9,7 @@ import {
 } from './engine/state';
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
-import { barrageCost } from './engine/barrage';
+import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { isOffMap, type MissionType } from './engine/air';
 import type { Ctx } from './engine/supply';
 import { accessibleDumps, totalTokens } from './engine/supply';
@@ -78,6 +78,15 @@ let defAr: string | null = null;
 let lossOrder: string[] = [];
 let lossFor = '';
 let tgCache: { key: string; v: Map<HexId, AttackTarget> } | null = null;
+let btCache: { key: string; v: Map<HexId, BarrageTarget> } | null = null;
+/** 지금 포병·함포로 쏠 수 있는 적 헥스 (포격 단계, 행동 진영) */
+function barrageTargets(): Map<HexId, BarrageTarget> {
+  const st = currentStep(game.pos), side = actingSide(game.pos);
+  if (!st.id.endsWith('barrage') || !side || game.pending) return new Map();
+  const key = `${history.length}|${game.log.length}|${game.pos.turn}.${game.pos.playerTurn}.${game.pos.stepIndex}`;
+  if (btCache?.key !== key) btCache = { key, v: barrageTargetHexes(game, side) };
+  return btCache.v;
+}
 /** 지금 공격할 수 있는 적 헥스 (전투 단계, 행동 진영) */
 function combatTargets(): Map<HexId, AttackTarget> {
   const st = currentStep(game.pos), side = actingSide(game.pos);
@@ -225,6 +234,27 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
     return;
   }
   const st = step();
+  // 포격 단계: 목표 헥스 먼저 (사거리 안 포병·함선을 모두 골라 둠 — 항공 임무를 고르는 중이면 그대로)
+  const bt = !selAir.size ? barrageTargets().get(hex) : undefined;
+  if (bt) {
+    const aIds = new Set(bt.arts.map((u) => u.id)), sIds = new Set(bt.ships.map((x) => x.id));
+    const preA = [...sel].filter((id) => aIds.has(id)), preS = [...selShip].filter((id) => sIds.has(id));
+    if (selHex !== hex || !(preA.length + preS.length)) {
+      sel.clear(); selShip.clear();
+      const keep = preA.length + preS.length > 0;
+      // 1.8a: 한 포격에는 같은 진영만 — 기본은 포격력이 가장 큰 진영
+      const fo = (n?: string) => ctx.rules.factionOf?.(n) ?? '';
+      const pw = new Map<string, number>();
+      for (const u of bt.arts) pw.set(`a${fo(u.nationality)}`, (pw.get(`a${fo(u.nationality)}`) ?? 0) + (face(u).barrage ?? 0));
+      for (const x of bt.ships) pw.set(`s${fo(x.nationality)}`, (pw.get(`s${fo(x.nationality)}`) ?? 0) + x.barrage);
+      const bestA = [...pw].filter(([k]) => k[0] === 'a').sort((a, b) => b[1] - a[1])[0]?.[0].slice(1);
+      const bestS = [...pw].filter(([k]) => k[0] === 's').sort((a, b) => b[1] - a[1])[0]?.[0].slice(1);
+      for (const id of keep ? preA : bt.arts.filter((u) => fo(u.nationality) === bestA).map((u) => u.id)) sel.add(id);
+      for (const id of keep ? preS : bt.ships.filter((x) => fo(x.nationality) === bestS).map((x) => x.id)) selShip.add(id);
+    }
+    selHex = hex; selBox = null;
+    render(); return;
+  }
   // 전투 단계: 목표 헥스 먼저 (공격할 수 있는 유닛을 모두 골라 둠 — 미리 고른 유닛이 있으면 그것만)
   const tg = combatTargets().get(hex);
   if (tg) {
@@ -292,6 +322,11 @@ function onCounterClick(id: string, m: ClickMods): void {
     render(); return;
   }
   if (pick || (side && u.side !== side)) { onHexClick(u.hex, m); return; }
+  const btg = selHex ? barrageTargets().get(selHex) : undefined;
+  if (btg && btg.arts.some((x) => x.id === id) && !m.shift) {
+    if (sel.has(id)) sel.delete(id); else sel.add(id);
+    render(); return;
+  }
   const tgt = selHex ? combatTargets().get(selHex) : undefined;
   if (tgt && tgt.eligible.some((x) => x.id === id) && !m.shift) {
     if (sel.has(id)) sel.delete(id); else sel.add(id);
@@ -327,6 +362,11 @@ function onAirClick(id: string, m: ClickMods): void {
 function onShipClick(id: string, m: ClickMods): void {
   if (multiMode && !m.shift) m = { ...m, ctrl: true };
   const sh = game.ships.find((x) => x.id === id); if (!sh?.hex) return;
+  const btg = selHex ? barrageTargets().get(selHex) : undefined;
+  if (btg && btg.ships.some((x) => x.id === id) && !m.shift) {
+    if (selShip.has(id)) selShip.delete(id); else selShip.add(id);
+    render(); return;
+  }
   // 적 함선 = 그 헥스 대상 (대함 공격 등)
   if (acting() && sh.side !== acting() && !sh.hex.startsWith('box:')) { onHexClick(sh.hex, m); return; }
   if (m.ctrl) { if (selShip.has(id)) selShip.delete(id); else selShip.add(id); }
@@ -600,17 +640,17 @@ function renderActions(): void {
   }
   // 포격
   if (st.id.endsWith('barrage') && side) {
-    const arts = selUnits().filter((u) => u.side === side && (face(u).barrage ?? 0) > 0);
-    const ships = [...selShip].map((id) => game.ships.find((x) => x.id === id)!).filter((x) => x && x.side === side);
-    if (selHex && arts.length) {
-      const str = arts.reduce((a, u) => a + (face(u).barrage ?? 0) / (u.mode === 'dg' ? 2 : 1), 0);
-      parts.push(`<div>포병 ${arts.length} · 포격력 ${str} · 비용 ${fmtTokens(barrageCost(str))}</div><div class="btns">${btn('유닛 포격', 'art:units')}${btn('항구', 'art:port')}${btn('항공 기지', 'art:airbase')}</div>`);
+    const bts = barrageTargets();
+    const bt = selHex && !selAir.size ? bts.get(selHex) : undefined;
+    if (bt) parts.push(barragePanel(bt, side));
+    else if (!selAir.size) {
+      if (selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
+        const why = game.barragedHexes.includes(selHex) ? '이번 페이즈에 이미 포격받은 헥스 (10.0e A)' : '사거리 안에 쏠 수 있는 포병·함선 없음';
+        const near = game.units.filter((u) => u.side === side && onMap(u) && (face(u).barrage ?? 0) > 0 && hexDistance(u.hex!, selHex!) <= (u.range ?? 0) + 2);
+        parts.push(`<div><b>${selHex}</b>: 포격할 수 없음 — ${why}</div>` + near.map((u) => `<div class="muted">· ${esc(u.name)} — ${esc(artilleryIssue(game, u, selHex!) ?? '')}</div>`).join(''));
+      }
+      parts.push(`<div class="pick">▶ 빨간 테두리 = 포병·함포로 쏠 수 있는 적 헥스 ${bts.size}곳. 클릭하면 사거리 안 포병·함선이 모두 골라집니다${game.barragedHexes.length ? ` · 회색 = 이번 페이즈에 포격받은 헥스 (10.0e A)` : ''}. 항공 임무는 항공기를 먼저 고르세요</div>`);
     }
-    if (selHex && ships.length) {
-      const enemyShips = game.ships.filter((x) => x.hex === selHex && x.side !== side && !x.dead);
-      parts.push(`<div>함선 ${ships.length}</div><div class="btns">${btn('함포: 유닛', 'nav:units')}${btn('함포: 항구', 'nav:port')}${btn('함포: 기지', 'nav:airbase')}${enemyShips.map((x) => btn(`대함: ${x.name}`, `nav:ship:${x.id}`)).join('')}</div>`);
-    }
-    if (!arts.length && !ships.length && !selAir.size) parts.push('<div class="muted">포병·함선·항공기를 고른 뒤 목표 헥스를 클릭</div>');
   }
   // 항공 임무
   if (selAir.size && side) {
@@ -667,6 +707,32 @@ function attackPanel(t: AttackTarget): string {
   }
   return `<div><b>목표 ${t.hex}</b> — 공격할 유닛 (출발 헥스 ${byHex.size}곳)</div>${rows}${blocked}${pv}`
     + `<div class="btns">${chosen.length ? btn(`${t.hex} 공격 (${chosen.length}유닛)`, 'attack', '공격 보급을 낸 뒤 방어측이 보급을 낼지 정합니다 (9.5)') : ''}${chosen.length < t.eligible.length ? btn('전부 선택', 'atkall') : ''}${btn('목표 취소', 'atkcancel')}</div>`;
+}
+
+/** 포격 목표를 고른 뒤의 패널: 사거리 안 포병·함선 체크, 포격력·비용·관측자 */
+function barragePanel(t: BarrageTarget, side: Side): string {
+  const arts = t.arts.filter((u) => sel.has(u.id)), ships = t.ships.filter((x) => selShip.has(x.id));
+  const fo = (n?: string) => ctx.rules.factionOf?.(n) ?? '';
+  const mixA = new Set(arts.map((u) => fo(u.nationality))).size > 1, mixS = new Set(ships.map((x) => fo(x.nationality))).size > 1;
+  const FKO: Record<string, string> = { American: '미군', Commonwealth: '영연방', German: '독일', Italian: '이탈리아' };
+  const fl = (n?: string) => ` [${FKO[fo(n)] ?? fo(n)}]`;
+  const row = (checked: boolean, data: string, img: string | null | undefined, name: string, info: string) =>
+    `<div class="uhead atkrow"><label><input type="checkbox" ${data} ${checked ? 'checked' : ''}> ${thumb(img)} <span class="uname ${side}">${esc(name)}</span></label> <span class="muted">${esc(info)}</span></div>`;
+  const aRows = t.arts.map((u) => row(sel.has(u.id), `data-sel="${u.id}"`, faceImage(u), u.name + (ctx.rules.factionOf ? fl(u.nationality) : ''), `포격 ${face(u).barrage}${u.mode === 'dg' ? ' (DG ½)' : ''} · 사거리 ${u.range} · 거리 ${hexDistance(u.hex!, t.hex)}`)).join('');
+  const sRows = t.ships.map((x) => row(selShip.has(x.id), `data-selship="${x.id}"`, x.images?.[x.damaged ? 1 : 0], x.name + (ctx.rules.factionOf ? fl(x.nationality) : ''), `포격 ${x.damaged ? x.barrageDamaged : x.barrage} · 사거리 ${x.range}`)).join('');
+  const aStr = arts.reduce((a, u) => a + (face(u).barrage ?? 0) / (u.mode === 'dg' ? 2 : 1), 0);
+  const sStr = ships.reduce((a, x) => a + (x.damaged ? x.barrageDamaged : x.barrage), 0);
+  const spot = hasSpotter(game, map, t.hex, side);
+  const fog = !!viewerSide();
+  const top = fog ? visibleTop(combatUnitsAt(game, t.hex, otherSide(side))) : null;
+  const enemyShips = game.ships.filter((x) => x.hex === t.hex && x.side !== side && !x.dead);
+  return `<div><b>포격 목표 ${t.hex}</b>${top ? ` · 보이는 유닛 ${esc(top.name)}` : ''} · 관측자 ${spot ? '있음' : '<span class="bad">없음</span> (인접 아군 전투 유닛 없음, 10.0b)'}</div>`
+    + (aRows ? `<div class="muted">포병 (같은 진영만 한 번에, 1.8a)</div>${aRows}` : '')
+    + (arts.length ? `<div>포병 포격력 <b>${aStr}</b> · 보급 ${fmtTokens(barrageCost(aStr))} (저장소 하나 또는 사령부 하나에서, 10.1b)</div><div class="btns">${btn(`${t.hex} 포병 포격 (${arts.length})`, 'art:units')}${btn('항구 포격', 'art:port')}${btn('항공 기지 포격', 'art:airbase')}</div>` : '')
+    + (mixA || mixS ? '<div class="bad">진영이 섞여 있음 — 한 포격에는 같은 진영만 (Sicily II 1.8a). 한쪽 체크를 푸세요</div>' : '')
+    + (sRows ? `<div class="muted">함선 (지상 목표는 게임 턴당 1번, 18.3a B)</div>${sRows}` : '')
+    + (ships.length ? `<div>함포 포격력 <b>${sStr}</b> (보급 필요 없음)</div><div class="btns">${btn(`${t.hex} 함포 포격 (${ships.length})`, 'nav:units')}${btn('함포: 항구', 'nav:port')}${btn('함포: 기지', 'nav:airbase')}${enemyShips.map((x) => btn(`대함: ${x.name}`, `nav:ship:${x.id}`)).join('')}</div>` : '')
+    + `<div class="btns">${btn('목표 취소', 'atkcancel')}</div>`;
 }
 
 /** 손실 순서 (9.11a·c): AR 유닛이 먼저, 나머지는 소유자가 ▲로 바꿈 */
@@ -1092,8 +1158,8 @@ function render(): void {
     range: rangeOverlay(),
     spSources: spNeed()?.sources ?? null,
     fogSide: viewerSide(),
-    attackTargets: game.pending ? null : new Set(combatTargets().keys()),
-    attackedHexes: step().id === 'cb.combat' || step().id === 'ex.combat' ? new Set(game.attackedHexes) : null,
+    attackTargets: game.pending ? null : step().id.endsWith('barrage') ? (selAir.size ? null : new Set(barrageTargets().keys())) : new Set(combatTargets().keys()),
+    attackedHexes: step().id === 'cb.combat' || step().id === 'ex.combat' ? new Set(game.attackedHexes) : step().id.endsWith('barrage') ? new Set(game.barragedHexes) : null,
     combatSpent: step().id === 'cb.combat' || step().id === 'ex.combat',
     combatHexes: game.pending ? { target: game.pending.defenderHex, from: game.pending.attackHexes } : null,
   };
@@ -1293,7 +1359,12 @@ async function onAct(a: string): Promise<void> {
     case 'atkall': { const t = selHex ? combatTargets().get(selHex) : undefined; if (t) for (const u of t.eligible) sel.add(u.id); render(); break; }
     case 'atkcancel': sel.clear(); selHex = null; atkAr = null; render(); break;
     case 'lossup': { const i = lossOrder.indexOf(x!); if (i > 0) { lossOrder.splice(i, 1); lossOrder.splice(i - 1, 0, x!); } render(); break; }
-    case 'art': tryDo(() => Actions.artillery(ctx, game, selUnits().filter((u) => (face(u).barrage ?? 0) > 0).map((u) => u.id), selHex!, x as 'units')); break;
+    case 'art': {
+      const bt = selHex ? barrageTargets().get(selHex) : undefined;
+      const ids = (bt ? bt.arts.filter((u) => sel.has(u.id)) : selUnits().filter((u) => (face(u).barrage ?? 0) > 0)).map((u) => u.id);
+      if (tryDo(() => Actions.artillery(ctx, game, ids, selHex!, x as 'units'))) { for (const id of ids) sel.delete(id); }
+      render(); break;
+    }
     case 'nav': tryDo(() => Actions.naval(ctx, game, [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;
     case 'air': {
       if (!selHex) { flash('목표 헥스를 먼저 선택'); return; }
