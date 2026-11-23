@@ -7,7 +7,7 @@ import { reachable, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
-import { CBGB2_RULES, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -104,6 +104,74 @@ describe('Case Blue 날씨표 (1.3)', () => {
     expect(CBGB2_RULES.flightAllowed!(lim, 'reaction')).toBe(false);
     expect(CBGB2_RULES.flightAllowed!(lim, 'exploitation')).toBe(false);
     expect(CBGB2_RULES.flightAllowed!(ok, 'exploitation')).toBe(true);
+  });
+});
+
+describe('Case Blue 보급표 (1.5)·철도 수송량 (1.12a)', () => {
+  it('표의 예시: 1942년 7월, EatG + CB, 주공 EatG → 보급 상태 7, 주사위 9 → 12 SP', () => {
+    expect(cbMainEffort('axis', 1942, 7)).toBe('EatG');
+    expect(cbSupplyStatus('axis', ['EatG', 'CB'], 1942, 7, 1)).toBe(7);
+    expect(cbSupplyRoll('axis', 9, 7)).toBe(12);
+  });
+
+  it('보급 상태와 표 값', () => {
+    // GBII만, 1941년 10월: 독일 6 + 주공 2 = 8 / 소련 5 + 2 = 7
+    expect(cbSupplyStatus('axis', ['GBII'], 1941, 10, 1)).toBe(8);
+    expect(cbSupplyStatus('allied', ['GBII'], 1941, 10, 1)).toBe(7);
+    // 1942년 7월 GBII만: 주공이 EatG라 보너스 없음
+    expect(cbSupplyStatus('axis', ['GBII'], 1942, 7, 1)).toBe(5);
+    expect(cbSupplyStatus('allied', ['GBII'], 1942, 6, 1)).toBe(7); // 소련 1942년 6월 주공은 GBII
+    // 전체: 1943년 1월 독일 4+4+2+2 = 12, 소련 5+5+2+2 = 14 (표는 12 이상 칸)
+    expect(cbSupplyStatus('axis', ['GBII', 'EatG', 'CB'], 1943, 1, 1)).toBe(12);
+    expect(cbSupplyStatus('allied', ['GBII', 'EatG', 'CB'], 1943, 1, 1)).toBe(14);
+    // 스탈린그라드 수송 −1: EatG가 없는 게임의 1942년 11월 19일 – 1943년 1월 29일
+    expect(cbSupplyStatus('allied', ['GBII'], 1942, 11, 15)).toBe(5);
+    expect(cbSupplyStatus('allied', ['GBII'], 1942, 11, 19)).toBe(4);
+    expect(cbSupplyStatus('allied', ['GBII'], 1943, 2, 1)).toBe(5);
+    // 표 모서리
+    expect(cbSupplyRoll('axis', 2, 0)).toBe(1);
+    expect(cbSupplyRoll('axis', 12, 20)).toBe(28);
+    expect(cbSupplyRoll('allied', 7, 7)).toBe(14);
+    expect(cbSupplyRoll('allied', 12, 12)).toBe(30);
+    expect(cbSupplyRoll('allied', 4, 1)).toBe(2);
+  });
+
+  it('철도 수송량', () => {
+    expect(cbRailCap('axis', ['GBII'], 1941, 10)).toBe(9);   // 4 + 주공 5
+    expect(cbRailCap('axis', ['GBII'], 1941, 12)).toBe(3);   // 0 + 3
+    expect(cbRailCap('axis', ['GBII'], 1942, 7)).toBe(5);    // 주공은 EatG
+    expect(cbRailCap('axis', ['GBII', 'EatG', 'CB'], 1942, 7)).toBe(15); // 5+4+2+4
+    expect(cbRailCap('allied', ['GBII'], 1941, 10)).toBe(15); // 9 + 6
+    expect(cbRailCap('allied', ['GBII', 'EatG', 'CB'], 1942, 8)).toBe(26); // 10+6+2+8
+  });
+
+  it('증원 페이즈에 보급표를 굴려 가장자리 진입 헥스에 SP가 놓인다 (GBII 7.1)', () => {
+    let s = beginGame(ctx, build('cbgb2-gbii-7-1'));
+    s = autoSetupAll(ctx, s);
+    const before = { axis: 0, allied: 0 };
+    for (const d of s.dumps) if (d.hex && map.hex(d.hex)) before[d.side] += d.tokens;
+    expect(CBGB2_RULES.railCap(s, 'axis')).toBe(9);
+    let steps = 0;
+    const turn = s.pos.turn;
+    while (s.pos.turn === turn && steps < 200 && s.log.filter((l) => l.includes('보급표 (1.5)')).length < 2) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); steps++; }
+    const rolls = s.log.filter((l) => l.includes('보급표 (1.5)'));
+    expect(rolls.length).toBe(2);
+    for (const l of rolls) {
+      const m = /상태 (\d+), 2d6 (\d+) → (\d+) SP → (.+)$/.exec(l)!;
+      expect(m, l).toBeTruthy();
+      expect(Number(m[1])).toBe(l.includes('추축') ? 8 : 7);
+      expect(Number(m[3])).toBe(cbSupplyRoll(l.includes('추축') ? 'axis' : 'allied', Number(m[2]), Number(m[1])));
+      expect(map.hex(m[4]!)!.zone!.startsWith('GB')).toBe(true);
+    }
+  }, 120000);
+
+  it('시나리오가 턴당 SP를 정했으면 굴리지 않는다 (GBII 5.1), 5.2는 절반', () => {
+    const s51 = build('cbgb2-gbii-5-1');
+    expect(CBGB2_RULES.beforeArrivals!(s51, 'axis')).toBeNull();
+    const s52 = beginGame(ctx, build('cbgb2-gbii-5-2'));
+    expect(CBGB2_RULES.railCap(s52, 'axis')).toBe(4); // 9의 절반 내림
+    const n = CBGB2_RULES.beforeArrivals!(s52, 'axis')!;
+    expect(n.lines[0]).toMatch(/×0\.5/);
   });
 });
 

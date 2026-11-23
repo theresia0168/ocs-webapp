@@ -6,6 +6,7 @@
 //   1.6a·b 지도 가장자리 보급원 (추축: 서쪽 가장자리 철도 헥스 / 소련: 동쪽 가장자리 철도·도로·소로 헥스 + 살스크·엘리스타·프롤로보)
 //   1.7    항구는 1 SP 이상이면 점유 측 보급원 (해역 제한은 미구현)
 //   1.3    날씨표 (주사위 1개 = 지면 상태, 1개 = 비행). 제한 비행이면 항공 작전은 이동 페이즈에만
+//   1.5    보급표: 증원 페이즈에 2d6 → 받는 SP (지도 세트별 보급 상태 + 역사상 주공 +2). 1.12a 철도 수송량(세트 합계)
 //   2.1·3.4a 힙 샷: 독일만
 //   지형 효과표(보통 날씨), 하천 종류(소·대·볼가급), 호수 헥스변
 // 아직 수동·미구현 (docs/cbgb2.md 참고)
@@ -17,7 +18,10 @@ import type { GameRules, GameState } from '../engine/game';
 import type { HexId } from '../engine/hexgrid';
 import type { MapData, Mobility, MoveEntry } from '../engine/mapdata';
 import type { Side } from '../engine/units';
-import { d6 } from '../engine/rng';
+import { d6, roll2d6 } from '../engine/rng';
+import { logp } from '../engine/game';
+
+let rulesMap: MapData | null = null;
 
 /** 지도 가장자리 보급원 헥스 (지도 데이터에서 한 번 계산) */
 const edgeCache = new WeakMap<MapData, Record<Side, HexId[]>>();
@@ -79,6 +83,7 @@ function edgeSources(map: MapData): Record<Side, HexId[]> {
 
 function supplySources(s: GameState, map: MapData, side: Side): HexId[] {
   installCbWeatherTerrain(map);
+  rulesMap = map;
   // 저장한 게임을 불러온 경우에도 플레이 구역이 맞도록
   setCbPlayArea(map, (s.scenario as { area?: CbArea } | undefined)?.area, s.scenarioId);
   const sc = s.scenario?.supplySources?.[side];
@@ -158,6 +163,7 @@ function sideValue(v: MoveEntry | undefined, side: Side | undefined): MoveEntry 
  *  - 약한 결빙은 이동 칸이 보통과 같다 (볼가급 하천의 유빙은 통과 불가로 같음)
  */
 export function installCbWeatherTerrain(map: MapData): void {
+  rulesMap = map; // 보급표가 진입 헥스를 찾을 때 쓴다 (시나리오를 만들 때·보급원 계산 때 불림)
   if (map.moveLookup) return;
   const W = (map.terrain as unknown as { weather?: WeatherRows }).weather;
   if (!W) return;
@@ -185,8 +191,114 @@ function rollWeather(s: GameState): string {
   return `${cbWeatherText(w)} (지면 주사위 ${g}${freeFlight ? ', 첫 턴은 비행 굴림 없음' : `, 비행 주사위 ${f}`})`;
 }
 
+// ---------------- 1.5 보급표, 1.12a 철도·해상 수송량 (VASSAL 모듈 CB Axis/Soviet Supply Tables.jpg) ----------------
+export type CbMapSet = 'GBII' | 'EatG' | 'CB';
+/** 보급 관련 시나리오 값 (src/scenarios/cbgb2.ts의 CbScenario) */
+interface CbSupplyScenario { mapSets?: CbMapSet[]; supplyFactor?: { mult: number; round: 'up' | 'down' }; spPerTurn?: Partial<Record<Side, number>> }
+
+/** 2d6 → 표의 행 (2–3, 4–5, 6–8, 9–10, 11–12) */
+const diceRow = (r: number): number => (r <= 3 ? 0 : r <= 5 ? 1 : r <= 8 ? 2 : r <= 10 ? 3 : 4);
+/** 독일 보급표: 보급 상태 1 이하 … 13 이상 */
+const GE_SUPPLY = [
+  [1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13],
+  [2, 2, 3, 4, 5, 6, 8, 9, 10, 11, 13, 15, 18],
+  [2, 3, 4, 5, 6, 8, 10, 11, 12, 13, 15, 18, 21],
+  [2, 3, 5, 6, 7, 9, 12, 13, 14, 15, 17, 20, 24],
+  [3, 4, 5, 6, 8, 10, 13, 14, 16, 18, 20, 24, 28],
+];
+/** 소련 보급표: 보급 상태 1 이하 … 12 이상 */
+const SV_SUPPLY = [
+  [1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14],
+  [2, 3, 5, 6, 8, 10, 11, 13, 14, 16, 18, 19],
+  [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24],
+  [2, 5, 7, 9, 12, 14, 16, 18, 21, 23, 25, 28],
+  [3, 5, 8, 10, 13, 15, 18, 20, 23, 25, 28, 30],
+];
+const ym = (y: number, m: number) => y * 12 + m;
+/** 독일 보급 상태의 시기: 0 = 41년 10–11월(9월 포함), 1 = 41년 12월–42년 1월, 2 = 42년 2–3월, 3 = 42년 4–12월, 4 = 43년 1월 이후 */
+const gePeriod = (y: number, m: number): number => (ym(y, m) <= ym(1941, 11) ? 0 : ym(y, m) <= ym(1942, 1) ? 1 : ym(y, m) <= ym(1942, 3) ? 2 : ym(y, m) <= ym(1942, 12) ? 3 : 4);
+const GE_STATUS: Record<CbMapSet, number[]> = { GBII: [6, 4, 5, 5, 4], EatG: [2, 1, 2, 3, 4], CB: [0, 1, 1, 2, 2] };
+const SV_STATUS: Record<CbMapSet, number[]> = { GBII: [5, 5], EatG: [3, 5], CB: [1, 2] }; // 1941 / 1942–43
+/** 철도 수송량: 독일은 41년 10–11월 / 12–1월 / 42년 2–3월 / 4월 이후, 소련은 1941 / 1942 이후 */
+const GE_RAIL: Record<CbMapSet | 'main', number[]> = { GBII: [4, 0, 4, 5], EatG: [2, 0, 2, 4], CB: [0, 0, 1, 2], main: [5, 3, 3, 4] };
+const SV_RAIL: Record<CbMapSet | 'main', number[]> = { GBII: [9, 10], EatG: [4, 6], CB: [2, 2], main: [6, 8] };
+
+/** 도착표의 '역사상 주공(Schwerpunkt / Main Effort)' — 1.5a: 전체 캠페인이 아니면 이 배정을 따른다 */
+export function cbMainEffort(side: Side, y: number, m: number): CbMapSet {
+  const t = ym(y, m);
+  if (side === 'axis') return t <= ym(1942, 5) ? 'GBII' : 'EatG';
+  if (t <= ym(1942, 3)) return 'GBII';
+  if (t === ym(1942, 6)) return 'GBII';
+  return 'EatG';
+}
+
+/** 보급 상태 (지도 세트 합계 + 수정). 유전·모스크바·아스트라한 수정은 아직 넣지 않았다 */
+export function cbSupplyStatus(side: Side, sets: CbMapSet[], y: number, m: number, d: number): number {
+  let st = 0;
+  for (const k of sets) st += side === 'axis' ? GE_STATUS[k][gePeriod(y, m)]! : SV_STATUS[k][y <= 1941 ? 0 : 1]!;
+  if (sets.includes(cbMainEffort(side, y, m))) st += 2;
+  // 소련 '스탈린그라드 수송' −1: 1942년 11월 19일 – 1943년 1월 29일, 그 지역(EatG)이 게임에 없을 때
+  if (side === 'allied' && !sets.includes('EatG')) {
+    const day = ym(y, m) * 100 + d;
+    if (day >= ym(1942, 11) * 100 + 19 && day <= ym(1943, 1) * 100 + 29) st -= 1;
+  }
+  return st;
+}
+
+/** 보급표 값: 2d6 합과 보급 상태 → SP */
+export function cbSupplyRoll(side: Side, dice: number, status: number): number {
+  const t = side === 'axis' ? GE_SUPPLY : SV_SUPPLY;
+  return t[diceRow(dice)]![Math.max(1, Math.min(t[0]!.length, status)) - 1]!;
+}
+
+export function cbRailCap(side: Side, sets: CbMapSet[], y: number, m: number): number {
+  const t = side === 'axis' ? GE_RAIL : SV_RAIL;
+  const i = side === 'axis' ? Math.min(3, gePeriod(y, m)) : y <= 1941 ? 0 : 1;
+  let cap = 0;
+  for (const k of sets) cap += t[k][i]!;
+  if (sets.includes(cbMainEffort(side, y, m))) cap += t.main[i]!;
+  return cap;
+}
+
+/** 새 SP가 놓일 곳: 1.8의 '지도 가장자리 철도·도로 헥스' 가운데 아군 사령부에 가장 가깝고 적이 없는 곳 (도시 진입 헥스 선택은 수동) */
+function supplyEntryHex(s: GameState, map: MapData, side: Side): HexId | null {
+  const src = edgeSources(map)[side].filter((h) => !s.units.some((u) => u.side !== side && u.hex === h && !u.dead));
+  if (!src.length) return null;
+  const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && u.hex && !u.dead && map.hex(u.hex));
+  if (!hqs.length) return src[0]!;
+  let best = src[0]!, bd = Infinity;
+  for (const h of src) {
+    const a = map.hex(h)!;
+    for (const q of hqs) { const b = map.hex(q.hex!)!; const d = Math.abs(a.q! - b.q!) + Math.abs(a.r! - b.r!) + Math.abs(a.q! + a.r! - b.q! - b.r!); if (d < bd) { bd = d; best = h; } }
+  }
+  return best;
+}
+
+/** 증원 페이즈: 보급표 굴림 (1.5). 시나리오가 턴당 SP를 정했거나 지도 세트가 없으면 굴리지 않는다 */
+function beforeArrivals(s: GameState, side: Side): { title: string; lines: string[] } | null {
+  const sc = s.scenario as CbSupplyScenario | undefined;
+  const d = cbDate(s.pos.turn);
+  if (!sc?.mapSets?.length || sc.spPerTurn?.[side] !== undefined || !d || !rulesMap) return null;
+  const status = cbSupplyStatus(side, sc.mapSets, d[0], d[1], d[2]);
+  const r = roll2d6(s.rng).total;
+  let sp = cbSupplyRoll(side, r, status);
+  const f = sc.supplyFactor;
+  if (f) sp = f.round === 'up' ? Math.ceil(sp * f.mult) : Math.floor(sp * f.mult);
+  const who = side === 'axis' ? '추축' : '소련';
+  const hex = supplyEntryHex(s, rulesMap, side);
+  const lines = [`보급 상태 ${status} (지도 세트 ${sc.mapSets.join('·')}, 주공 ${cbMainEffort(side, d[0], d[1])}${sc.mapSets.includes(cbMainEffort(side, d[0], d[1])) ? ' +2' : ''}) · 2d6 = ${r} → ${sp} SP${f ? ` (시나리오: ×${f.mult})` : ''}`];
+  if (hex && sp > 0) {
+    s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens: sp * 4 });
+    lines.push(`${hex}에 놓음 — 지도 가장자리 진입 헥스(1.8). 도시 진입 헥스로 받으려면 직접 옮기세요`);
+  } else if (sp > 0) lines.push('놓을 진입 헥스가 없음 — 직접 배치하세요');
+  lines.push('유전·모스크바·아스트라한 수정은 아직 자동으로 넣지 않음');
+  logp(s, `${who} 보급표 (1.5): 상태 ${status}, 2d6 ${r} → ${sp} SP${hex ? ` → ${hex}` : ''}`);
+  return { title: `${who} 보급표 굴림 (1.5)`, lines };
+}
+
 export const CBGB2_RULES: GameRules = {
   id: 'cbgb2',
+  beforeArrivals,
   // 1.3: 지면 주사위 1개 + 비행 주사위 1개 (엔진이 넘기는 2d6 값은 쓰지 않는다). 지형 효과는 installCbWeatherTerrain
   rollWeather: (s) => rollWeather(s),
   // 날씨표 Flight Effects: 제한 비행 = 항공 작전은 자기 정규 이동 페이즈에만 (정비는 평소대로)
@@ -194,9 +306,23 @@ export const CBGB2_RULES: GameRules = {
   name: 'Case Blue + GBII',
   turnName: (t) => { const d = cbDate(t); return d ? `${d[0]}년 ${d[1]}월 ${d[2]}일` : `${t}턴`; },
   supplySources,
-  // 1.12a 수송량은 지도 구역(GBII / EatG / CB)마다 따로이고 도착표·주공(1.5a)에 따라 달라진다 — 표 미입력. 시나리오 값이 없으면 0 (수동)
-  railCap: (s, side) => (s.scenario as { railCap?: Partial<Record<Side, number>> } | undefined)?.railCap?.[side] ?? 0,
-  seaCap: (s, side) => (s.scenario as { seaCap?: Partial<Record<Side, number>> } | undefined)?.seaCap?.[side] ?? 0,
+  // 1.12a 철도 수송량: 지도 세트별 값 + 주공 보너스. 엔진은 수송량이 하나라 쓰는 세트의 합계로 둔다 (세트별 한도·목적지 세트 규칙은 수동)
+  railCap: (s, side) => {
+    const sc = s.scenario as (CbSupplyScenario & { railCap?: Partial<Record<Side, number>> }) | undefined;
+    if (sc?.railCap?.[side] !== undefined) return sc.railCap[side]!;
+    const d = cbDate(s.pos.turn);
+    if (!sc?.mapSets?.length || !d) return 0;
+    const cap = cbRailCap(side, sc.mapSets, d[0], d[1]);
+    const f = sc.supplyFactor;
+    return f ? (f.round === 'up' ? Math.ceil(cap * f.mult) : Math.floor(cap * f.mult)) : cap;
+  },
+  // 해상 수송: 소련 흑해 4(1941)/2(1942 이후) — Case Blue 지도를 쓸 때. 독일 흑해 1은 세바스토폴 점령 조건이라 0으로 둠 (수동). 카스피해 3은 따로 (미구현)
+  seaCap: (s, side) => {
+    const sc = s.scenario as CbSupplyScenario | undefined;
+    const d = cbDate(s.pos.turn);
+    if (side !== 'allied' || !sc?.mapSets?.includes('CB') || !d) return 0;
+    return d[0] <= 1941 ? 4 : 2;
+  },
   hipShootNationalities: ['German'], // 2.1 독일만. 3.4a 소련 공군은 불가
   // 지도 일부만 쓰는 시나리오: 구역 밖으로는 못 나간다 (1.4b: 지도 밖으로 밀려난 유닛은 제거 — 여기서는 진입 자체를 막음)
   forbiddenHex: (_side, hex) => !!playArea && !playArea.hexes.has(hex),

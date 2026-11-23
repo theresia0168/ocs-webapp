@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { cbPlayArea, installCbWeatherTerrain, setCbPlayArea, type CbArea } from '../rules/cbgb2';
+import { cbPlayArea, installCbWeatherTerrain, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -37,6 +37,10 @@ export interface CbScenario extends ScenarioRules {
   railCap?: Partial<Record<Side, number>>;
   /** 매 턴 받는 SP (작은 시나리오) */
   spPerTurn?: Partial<Record<Side, number>>;
+  /** 보급표·수송량에 세는 지도 세트 (1.5: 전체 또는 줄인 세트만, 일부만 쓰면 세지 않음). 없으면 보급표를 굴리지 않음 */
+  mapSets?: CbMapSet[];
+  /** 보급표 SP·철도 수송량에 곱하는 값 (GBII 5.2·5.3: 절반) */
+  supplyFactor?: { mult: number; round: 'up' | 'down' };
   /** 쓰는 지도 범위. 없으면 지도 전체 */
   area?: CbArea;
   /** 어느 게임의 시나리오인가 (타이틀 메뉴 구분) */
@@ -52,10 +56,10 @@ const GB_ALL = ['GB A', 'GB B', 'GB C', 'GB D', 'GB E', 'GB F'];
 const gbMaps = (s: string) => s.split('').map((c) => `GB ${c}`);
 
 function gb(name: string, start: [number, number, number], last: [number, number, number], first: Side, order: Side[], victory: string[], special: string[] = [], extra: Partial<CbScenario> = {}): CbScenario {
-  return { game: 'gb2', area: { zones: GB_ALL }, name, startTurn: cbTurn(...start), lastTurn: cbTurn(...last), firstPlayer: first, setupOrder: order as Array<'allied' | 'axis'>, victory, special, ...extra };
+  return { game: 'gb2', area: { zones: GB_ALL }, mapSets: ['GBII'], name, startTurn: cbTurn(...start), lastTurn: cbTurn(...last), firstPlayer: first, setupOrder: order as Array<'allied' | 'axis'>, victory, special, ...extra };
 }
 function cb(game: CbScenario['game'], name: string, start: [number, number, number], last: [number, number, number], first: Side, special: string[] = [], boards?: string[]): CbScenario {
-  return { game, ...(boards ? { area: { boards } } : {}), name, startTurn: cbTurn(...start), lastTurn: cbTurn(...last), firstPlayer: first, setupOrder: ['allied', 'axis'], victory: ['승리 조건: 시나리오 책 확인 필요 (자료 없음)'], special: [ASSUMED, ...special] };
+  return { game, ...(boards ? { area: { boards } } : {}), ...(game === 'combined' ? { mapSets: ['GBII', 'EatG', 'CB'] as CbMapSet[] } : {}), name, startTurn: cbTurn(...start), lastTurn: cbTurn(...last), firstPlayer: first, setupOrder: ['allied', 'axis'], victory: ['승리 조건: 시나리오 책 확인 필요 (자료 없음)'], special: [ASSUMED, ...special] };
 }
 
 const TYPHOON = ['1941년 10월 1일은 비행 굴림 없이 항상 비행 가능', '소련 예비 마커 없음'];
@@ -66,10 +70,10 @@ export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
     { noReinforcements: true, spPerTurn: { axis: 3, allied: 3 }, reserveMarkers: { allied: 0 }, area: { zones: gbMaps('C') } }),
   'cbgb2-gbii-5-2': gb("GBII 5.2 Guderian's Blitzkrieg", [1941, 10, 1], [1941, 11, 15], 'axis', ['allied', 'axis'],
     ['독일 VP 합계가 10보다 크면 독일 승리'], ['지도: C·F', '도착표의 유닛(편제)마다 주사위: 4–6이면 등장 (보충도 같음), 철도 수송량·도착 SP는 절반(내림)', ...TYPHOON, 'Tree-Bark Soup 5, 대량 공격 0'],
-    { reserveMarkers: { allied: 0 }, area: { zones: gbMaps('CF') } }),
+    { reserveMarkers: { allied: 0 }, area: { zones: gbMaps('CF') }, supplyFactor: { mult: 0.5, round: 'down' } }),
   'cbgb2-gbii-5-3': gb('GBII 5.3 The Northern Pincers', [1941, 10, 1], [1941, 11, 15], 'axis', ['allied', 'axis'],
     ['독일 VP 합계가 23보다 크면 독일 승리'], ['지도: B·E', '도착표의 유닛(편제)마다 주사위: 4–6이면 등장, 철도 수송량·도착 SP는 절반(올림)', ...TYPHOON, 'Tree-Bark Soup 5, 대량 공격 0'],
-    { reserveMarkers: { allied: 0 }, area: { zones: gbMaps('BE') } }),
+    { reserveMarkers: { allied: 0 }, area: { zones: gbMaps('BE') }, supplyFactor: { mult: 0.5, round: 'up' } }),
   'cbgb2-gbii-6-1': gb('GBII 6.1 Initial German Offensive', [1941, 10, 1], [1941, 12, 5], 'axis', ['allied', 'axis'], ['독일 VP 합계가 74보다 크면 독일 승리', ...GB_VP], ['7.1 배치 사용', ...TYPHOON]),
   'cbgb2-gbii-6-2': gb('GBII 6.2 Stumbling Forward', [1941, 11, 15], [1941, 12, 5], 'axis', ['allied', 'axis'], ['독일 VP 합계가 70보다 크면 독일 승리 (역사상 74)', ...GB_VP], ['7.2 배치 사용', '2.3a·b·c 적용된 상태'], { reserveMarkers: { allied: 12 } }),
   'cbgb2-gbii-6-3': gb('GBII 6.3 The Red Army Returns the Favor!', [1941, 12, 5], [1942, 1, 1], 'allied', ['allied', 'axis'], ['독일 VP 합계가 48보다 크면 독일 승리', ...GB_VP], ['7.3 배치 사용', '2.3a–d 적용된 상태'], { reserveMarkers: { allied: 12 } }),
@@ -88,7 +92,7 @@ export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
   'cbgb2-gbii-7-8': gb('GBII 7.8 Campaign Start VIII — Operation Mars', [1942, 11, 19], [1943, 3, 22], 'allied', ['axis', 'allied'], GB_VP, ['대량 공격 진행 중: 소련 플레이어 턴부터 시작(독일 턴은 이미 끝남), 2턴 선공은 소련', '11월 19일 독일 증원(337 보병사단)은 남쪽 가장자리와 독일 궤간 철도로 이어진 하차 가능 헥스에 배치', '대량 공격 2, Tree-Bark Soup 7'], { reserveMarkers: { allied: 12 } }),
   // ---- Case Blue (시나리오 책 없음)
   'cbgb2-cb-6-1': cb('cb', 'Case Blue 6.1 (CB 남동 지도 — 캅카스)', [1942, 8, 8], [1942, 10, 22], 'axis', ['추축 증원은 따로 적지 않으면 K1.22 북쪽의 서쪽 지도 가장자리', '도착 쪽지의 Option 1·2는 수동 선택', '플레이 구역: VASSAL 저장 파일의 보드(CB SE) — 가정'], ['CB SE']),
-  'cbgb2-cb-6-2': cb('cb', 'Case Blue 6.2 (하리코프, 1942년 5월)', [1942, 5, 12], [1942, 5, 29], 'allied', ['소련: 시작 전선 동쪽 가장자리 철도 헥스에 매 턴 4 SP / 추축: 서쪽 가장자리 철도 헥스에 매 턴 3 SP', '소련 특별 증원은 A52.00', '플레이 구역: VASSAL 저장 파일의 보드(CB NW) — 가정'], ['CB NW']),
+  'cbgb2-cb-6-2': { ...cb('cb', 'Case Blue 6.2 (하리코프, 1942년 5월)', [1942, 5, 12], [1942, 5, 29], 'allied', ['소련: 시작 전선 동쪽 가장자리 철도 헥스에 매 턴 4 SP / 추축: 서쪽 가장자리 철도 헥스에 매 턴 3 SP', '소련 특별 증원은 A52.00', '플레이 구역: VASSAL 저장 파일의 보드(CB NW) — 가정'], ['CB NW']), spPerTurn: { allied: 4, axis: 3 } },
   'cbgb2-cb-training-chir-river-battles': cb('cb', 'Case Blue 연습: Chir River Battles', [1942, 12, 8], [1942, 12, 15], 'allied', ['턴 마커가 없어 시작 날짜도 가정 (1942년 12월 8일)', '플레이 구역: 보드 CB NE — 가정'], ['CB NE']),
   'cbgb2-cb-training-stalingrad-relief-operation': cb('cb', 'Case Blue 연습: Stalingrad Relief Operation', [1942, 12, 12], [1942, 12, 26], 'axis', ['턴 마커가 없어 시작 날짜도 가정 (1942년 12월 12일)', '플레이 구역: 보드 CB NE — 가정'], ['CB NE']),
   'cbgb2-cb-7-9': cb('cb', 'Case Blue 7.9 (1942년 7월 26일 시작)', [1942, 7, 26], [1942, 11, 15], 'axis'),
