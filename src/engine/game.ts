@@ -194,6 +194,8 @@ export interface GameState {
   /** 시나리오 이름·승리 헥스·주의 사항 (VASSAL 시나리오에서 읽음) */
   scenarioTitle?: string;
   victoryHexes?: HexId[];
+  /** 게임 규칙이 지도에 그려 달라고 올린 마커 (예: Case Blue의 Tree Bark Soup·Sausage). turn·playerTurn이 있으면 그 플레이어 턴 동안만 보인다 */
+  mapMarkers?: Array<{ hex: HexId; image: string; side: Side; label: string; turn?: number; playerTurn?: number }>;
   scenarioNotes?: string[];
   /** 시나리오 규칙 (Sicily II 규칙서 6.0) */
   scenario?: ScenarioRules;

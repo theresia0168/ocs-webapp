@@ -9,6 +9,9 @@
 
 ## [Unreleased]
 
+### 추가
+- Case Blue + GBII: 놓은 Tree Bark Soup·Sausage 마커를 지도에 표시 (그 플레이어 턴 동안, 헥스 위쪽). 엔진: 게임 규칙이 지도 마커를 올리는 `GameState.mapMarkers`
+
 ## [0.40.0] - 2026-11-24
 
 ### 추가

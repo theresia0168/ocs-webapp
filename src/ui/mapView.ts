@@ -727,6 +727,11 @@ export class MapView {
       if (b.strip) this.badge(h.px.x + 34, h.px.y + 38, '비행장', SIDE_INK[b.side], '#fff', 12);
       else this.drawFacilityCounter(`Airbase_${b.side}_${Math.min(3, Math.max(1, b.level))}.png`, h.px.x + 16, h.px.y + 8, 40, b.side, `✈${b.level}`);
     }
+    // 게임 규칙의 마커 (헥스 위쪽 가운데)
+    for (const m of g.mapMarkers ?? []) {
+      if ((m.turn !== undefined && m.turn !== g.pos.turn) || (m.playerTurn !== undefined && m.playerTurn !== g.pos.playerTurn)) continue;
+      const h = this.map.hex(m.hex); if (h) this.drawFacilityCounter(m.image, h.px.x - 30, h.px.y - 74, 60, m.side, m.label);
+    }
     for (const [hex, p] of Object.entries(g.ports)) { const h = this.map.hex(hex); if (h && p.hits) this.badge(h.px.x, h.px.y - 58, `항구피해${p.hits}`, '#8a2433', '#fff', 12); }
     // 보급 저장소
     const dumps = new Map<string, number>();

@@ -306,6 +306,7 @@ describe('Tree Bark Soup (1.10)·Sausages (1.11)', () => {
     const open = hexes.find((h) => h.zone === 'GB C' && h.terrains.length === 1 && h.terrains[0] === 'open')!;
     expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'soup', open.id)).toThrow(/울창한 숲/);
     s = CBGB2_RULES.doHexAction!(s, ctx, 'soup', spot!);
+    expect(s.mapMarkers).toEqual([{ hex: spot, side: 'allied', turn: s.pos.turn, playerTurn: s.pos.playerTurn, label: 'Soup', image: 'Tree_Bark_Soup_Sv.png' }]);
     expect(CBGB2_RULES.alwaysSupplied!(s, map, unit)).toBe(true);
     expect(cbMarkers(s).soup).toEqual({ axis: 1, allied: 4 });
     // 보급 페이즈를 나가면 효과가 끝난다
