@@ -7,6 +7,12 @@ import type { ScenarioRules } from '../engine/game';
 
 export interface Sicily2Scenario extends ScenarioRules {
   lastTurn: number;
+  /** 이 이름의 항공 유닛만 활성으로 시작, 나머지(양측)는 비활성 */
+  activeAirOnly?: string;
+  /** 시나리오 고유 증원: 이 카운터 이름의 유닛 하나를 그 턴 증원 페이즈에 '섬 도착'(적 ZOC 밖 사용 가능 항구, 1.2c)으로 */
+  extraArrivals?: Array<{ name: string; turn: number }>;
+  /** 도착표의 턴 끝 이벤트 대신 이 시나리오 고유 이벤트만 (끝난 턴 → 영구 제거할 항공 유닛 이름 정규식 문자열 — 저장 파일에 들어가므로 문자열) */
+  ownTurnEnd?: Record<number, string[]>;
 }
 
 const VP_RULES = [
@@ -40,6 +46,9 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
     supplySources: { axis: ['52.18', '52.20', '53.20'] }, portsAreSources: { axis: false },
     noRepl: true, gs: { axis: 2, allied: 2 }, gsEveryTurn: true,
     victory: ['연합은 7월 14일 끝에 아우구스타, 시나리오 끝에 카타니아를 점령하고 있으면 승리, 아니면 추축 승리'],
+    activeAirOnly: String.raw`Ju\.?88`,
+    extraArrivals: [{ name: 'CW 1.Abn Gldr', turn: 3 }],
+    ownTurnEnd: { 2: [String.raw`Ju\.?52\s*\+\s*Gldr`, String.raw`(Halifax|Halfx)\s*\+\s*Gldr`] },
     special: ['지도: 49.xx 열 동쪽, xx.20 행 남쪽. 모든 오프맵 박스 사용', '추축 보급원: 카타니아(1.2c), 52.20, 53.20', 'Ju.88만 활성, 나머지 항공 유닛은 비활성으로 시작', '보충 굴림 없음. 새 SP는 중부 이탈리아·튀니지에서 공수',
       '7월 14일 끝: Ju.52+Gldr·Halfx+Gldr 제거, Gldr BG 1개가 적 ZOC 밖 사용 가능 항구에 도착'],
   },

@@ -2344,7 +2344,7 @@ function wireView(): void {
     for (const [k, list] of groups) { const sg = g.setupGroups?.[k]; if (sdNow && (sg?.side ?? list[0]!.side) !== sdNow) continue; out.push({ place: `setup:${k}`, title: `시작 배치 — ${SIDE_KO[sg?.side ?? list[0]!.side]}: ${sg?.label ?? k}`, side: sg?.side ?? list[0]!.side, units: [], aircraft: list }); }
     for (const tr of ctx.rules.titleTrays?.(g, viewerSide() ?? null) ?? []) out.push({ place: tr.place, title: tr.title, side: tr.side, units: tr.unitIds.map((id) => g.units.find((u) => u.id === id)!).filter(Boolean), aircraft: [] });
     const isl = g.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined);
-    if (isl.length) out.push({ place: ISLAND_ARRIVAL_BOX, title: '섬 도착 증원 — 적 ZOC 밖 아군 항구에 배치 (2.1b)', side: 'axis', units: isl, aircraft: [] });
+    if (isl.length) out.push({ place: ISLAND_ARRIVAL_BOX, title: '섬 도착 증원 — 적 ZOC 밖 아군 항구에 배치 (2.1b)', side: isl[0]!.side, units: isl, aircraft: [] });
     return out;
   };
   view.refitLimit = (base) => ctx.rules.offMapRefitLimit?.[base];

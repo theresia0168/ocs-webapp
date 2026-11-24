@@ -162,9 +162,15 @@ function turnEndEvents(s: GameState, ended: number): string[] {
       }
     }
   };
+  // 시나리오 고유 턴 끝 이벤트가 있으면 도착표 대신 그것만 (예: 시나리오 3 — 7월 14일 끝 글라이더 수송기 2기 제거)
+  const own = (s.scenario as { ownTurnEnd?: Record<number, string[]> } | undefined)?.ownTurnEnd;
+  if (own) {
+    for (const pat of own[ended] ?? []) for (const a of [...s.aircraft]) if (new RegExp(pat).test(a.name)) { s.aircraft = s.aircraft.filter((x) => x !== a); out.push(`${a.name} 영구 제거 (시나리오 특별 규칙)`); }
+    return out;
+  }
   if (ended === 2) {
     // 7월 14일 턴 끝
-    withdraw('axis', [[/Ju\.?52\+Gldr/, 9], [/Me\.?323/, 9]]);
+    withdraw('axis', [[/Ju\.?52\s*\+\s*Gldr/, 9], [/Me\.?323/, 9]]);
     withdraw('allied', [[/Halfx\+Gldr|Halifax \+ Gldr/, 1], [/B-17/, 2], [/B-24/, 1], [/C-47\+Gldr/, 2]]);
     // 상륙정 12포인트, DUKW 4포인트까지 줄임 (LST는 그대로). 박스에 있는 것부터
     const lc = s.ships.filter((x) => x.kind === 'landingCraft' && !/LST/.test(x.name) && !x.dead).sort((a, b) => Number(!a.hex?.startsWith('box:')) - Number(!b.hex?.startsWith('box:')));

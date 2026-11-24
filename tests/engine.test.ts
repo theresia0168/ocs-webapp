@@ -760,6 +760,33 @@ describe('Sicily II 3.3 연합 공수', () => {
   });
 });
 
+describe('Sicily II 시나리오 3 특별 규칙 (규칙서 6.0)', () => {
+  it('Ju.88만 활성, 7월 14일 끝엔 글라이더 수송기 2기만 제거(도착표 대신), 17일 증원에 Gldr BG 1개가 섬 도착으로', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const { placeArrivals } = await import('../src/engine/reinforce');
+    const { ISLAND_ARRIVAL_BOX } = await import('../src/engine/state');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-3b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+    expect(s.aircraft.filter((a) => a.active).map((a) => a.name).every((n) => /Ju\.88/.test(n))).toBe(true);
+    expect(s.aircraft.filter((a) => a.active).length).toBe(3);
+    const gldr = s.units.filter((u) => u.name === 'CW 1.Abn Gldr');
+    expect(gldr.length).toBe(2);
+    const extra = gldr.find((u) => u.arrivesTurn === 3)!;
+    expect(extra.hex).toBe(ISLAND_ARRIVAL_BOX);
+    const g = JSON.parse(JSON.stringify(s)) as GameState; // 저장·불러오기를 거쳐도 (정규식은 문자열로 저장)
+    const reserve = g.reserveMarkers?.allied;
+    const lines = SICILY2_RULES.turnEndEvents!(g, 2);
+    expect(lines.length).toBe(2);
+    expect(g.aircraft.some((a) => /Gldr/.test(a.name))).toBe(false);
+    expect(g.reserveMarkers?.allied).toBe(reserve); // 도착표의 새 예비 마커 8개는 없음
+    g.pos.turn = 3;
+    placeArrivals(g, ctx, 'allied', []);
+    expect(g.units.find((u) => u.id === extra.id)!.arrivesTurn).toBeUndefined();
+    expect(g.units.find((u) => u.id === extra.id)!.hex).toBe(ISLAND_ARRIVAL_BOX);
+  });
+});
+
 describe('Sicily II 도착표 이벤트·LST 복귀', () => {
   it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
@@ -771,6 +798,7 @@ describe('Sicily II 도착표 이벤트·LST 복귀', () => {
     const lines = SICILY2_RULES.turnEndEvents!(s, 2);
     expect(s.aircraft.filter((a) => /B-17/.test(a.name)).length).toBe(Math.max(0, b17 - 2));
     expect(s.aircraft.some((a) => /Me\.?323/.test(a.name))).toBe(false);
+    expect(s.aircraft.some((a) => /Ju\.?52\s*\+\s*Gldr/.test(a.name))).toBe(false); // 카운터 이름은 'Ge Ju.52 + Gldr' (띄어쓰기)
     const lc = s.ships.filter((x) => x.kind === 'landingCraft' && !/LST/.test(x.name) && !x.dead).reduce((a, x) => a + (x.capacity ?? 1), 0);
     expect(lc).toBeLessThanOrEqual(12);
     expect(s.units.filter((u) => /DUKW/.test(u.name) && !u.dead).reduce((a, u) => a + (u.points ?? 1), 0)).toBeLessThanOrEqual(4);

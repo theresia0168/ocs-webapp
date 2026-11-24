@@ -61,6 +61,16 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
     units.push(u);
     if (r.loadedT) dumps.push({ id: `D_${u.id}`, side: u.side, hex: null, tokens: Math.min(r.loadedT, Math.round((u.points ?? 1) * 4)), onUnitId: u.id });
   }
+  // 시나리오 고유 증원 (예: 시나리오 3 — 7월 14일 끝에 Gldr BG 1개가 적 ZOC 밖 사용 가능 항구에, 1.2c): 다음 턴 증원 페이즈의 '섬 도착'
+  for (const x of rules?.extraArrivals ?? []) {
+    const c = cf.units.find((k) => k.name === x.name);
+    if (!c) { notes.push(`시나리오 증원 ${x.name}: 카운터를 찾지 못함`); continue; }
+    const u = unitFromCounter(c, ISLAND_ARRIVAL_BOX);
+    u.id = `${sc.id}-extra-${units.length}`;
+    u.arrivesTurn = x.turn;
+    u.phaseStartHex = u.hex;
+    units.push(u);
+  }
   if (skippedOptional) notes.push(`선택 규칙 유닛 ${skippedOptional}개 제외 (켜려면 선택 규칙 지정)`);
 
   const aircraft: Aircraft[] = [];
@@ -72,6 +82,7 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
     a.id = r.id;
     a.stepsLost = r.reduced ? 1 : 0;
     a.active = !r.inactive;
+    if (rules?.activeAirOnly) a.active = new RegExp(rules.activeAirOnly).test(c.name); // 예: 시나리오 3 — Ju.88만 활성
     if (r.loc?.dead) { a.dead = true; a.base = null; }
     if (r.loc?.arrives) { a.arrivesTurn = r.loc.arrives; a.base = c.side === 'allied' ? 'off:Tunisia' : 'off:South'; }
     if (r.setup) { a.base = null; a.setup = r.setup; }
