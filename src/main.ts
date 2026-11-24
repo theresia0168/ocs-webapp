@@ -1163,7 +1163,7 @@ function renderActions(): void {
     parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: 지도 아래 칸의 항공기를 고르고 초록 기지(헥스) 또는 초록 테두리 오프맵 기지를 클릭. Shift+클릭 = 그 묶음 전체</div>`
       + (pend.length ? [...groups].map(([k, n]) => `<div>· ${esc(game.setupGroups?.[k]?.label ?? k)}: ${n}기 ${btn('묶음 전체 고르기', `setupsel:${k}`)}</div><div class="setupstrip">${pend.filter((a) => a.setup === k).map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`).join('')}</div>`).join('')
         + (selAir.size ? `<div class="muted">${selAir.size}기 고름 → 지도의 초록 기지(또는 초록 테두리 오프맵 기지)를 누르세요</div>` : '') : `<div class="ok">${SIDE_KO[ssd]} 항공기를 모두 놓았습니다</div>`)
-      + `<div class="btns">${pend.length ? btn('남은 항공기 자동 배치', 'autosetup', '각 묶음의 첫 허용 기지(오프맵 우선)') : ''}${btn(`${SIDE_KO[ssd]} 배치 완료 → ${next ? `${SIDE_KO[next]} 차례` : game.scenario?.axisAirActivation ? '활성 항공 굴림' : '게임 시작'}`, 'setupdone')}</div>`);
+      + `<div class="btns">${pend.length ? btn('남은 항공기 자동 배치', 'autosetup', '오프맵 기지가 허용되면 오프맵, 아니면 기지 순서대로 활성 한도(4 + 기지 레벨, 14.2a)까지 채워 나눠 놓음') : ''}${btn(`${SIDE_KO[ssd]} 배치 완료 → ${next ? `${SIDE_KO[next]} 차례` : game.scenario?.axisAirActivation ? '활성 항공 굴림' : '게임 시작'}`, 'setupdone')}</div>`);
   }
   if (game.airActivation && !game.airActivation.done) {
     const left = airActivationLeft(game);

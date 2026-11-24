@@ -85,12 +85,20 @@ export function placeArrivals(s: GameState, ctx: Ctx, side: Side, schedule: Supp
   }
   for (const a of s.aircraft) {
     if (a.side !== side || a.arrivesTurn === undefined || a.arrivesTurn > turn) continue;
-    a.arrivesTurn = undefined; a.active = true; // 13.6: 활성으로 도착
-    // 13.6a: 항공 증원도 쌓기 한도(14.2a)를 지킨다 — 도착 기지에 활성 자리가 없으면 비활성으로 도착 (비활성은 한도 없음)
-    const full = !!a.base && activeAirAt(s, a.base) > activeAirLimit(s, a.base);
-    if (full) a.active = false;
+    a.arrivesTurn = undefined; a.active = true; // 13.6: 아군 항공 기지 아무 곳에 활성으로 도착
+    // 13.6a: 항공 증원도 쌓기 한도(14.2a)를 지킨다. 적힌 기지에 활성 자리가 없으면 활성 자리가 남은 가장 가까운 아군 기지로,
+    // 그런 기지가 하나도 없을 때만 적힌 기지에 비활성으로 (원문에 없는 경우 — 비활성은 한도 없음)
+    let note = '';
+    const want = a.base;
+    if (want && activeAirAt(s, want) > activeAirLimit(s, want)) {
+      const alt = s.airbases
+        .filter((b) => b.side === side && b.hex !== want && activeAirAt(s, b.hex) < activeAirLimit(s, b.hex))
+        .sort((x, y) => hexDistance(x.hex, want) - hexDistance(y.hex, want) || x.hex.localeCompare(y.hex))[0];
+      if (alt) { a.base = alt.hex; note = ` (${want}는 활성 한도 ${activeAirLimit(s, want)}기가 차서 가장 가까운 자리 있는 기지로, 13.6a)`; }
+      else { a.active = false; note = ` (활성 자리가 남은 아군 기지가 없어 비활성, 13.6a)`; }
+    }
     const extra = ctx.rules.onAircraftArrival?.(s, a);
-    logp(s, `항공 증원: ${a.name} → ${a.base}${full ? ` (활성 한도 ${activeAirLimit(s, a.base!)}기라 비활성, 13.6a)` : ''}${extra ? ` — ${extra}` : ''}`);
+    logp(s, `항공 증원: ${a.name} → ${a.base}${note}${extra ? ` — ${extra}` : ''}`);
   }
   for (const sh of s.ships) {
     if (sh.side !== side || sh.arrivesTurn === undefined || sh.arrivesTurn > turn) continue;

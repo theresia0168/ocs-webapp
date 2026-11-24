@@ -1307,3 +1307,20 @@ describe('기지 활성 항공기 한도 (14.2a: 4 + 레벨)', () => {
     expect(s.aircraft.find((a) => a.id === 't1')!.active).toBe(false);
   });
 });
+
+describe('항공 증원 도착 (13.6·13.6a)', () => {
+  const plane = (id: string, base: string, active = true) => ({ id, side: 'allied' as const, name: id, airType: 'F' as const, range: 30, full: { airCombat: 4, airCombatParen: false, barrage: 2 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: 0 as const, active, base, flown: false, dead: false });
+  it('적힌 기지가 활성 한도로 차 있으면 자리가 남은 가장 가까운 아군 기지에 활성으로', async () => {
+    const { placeArrivals } = await import('../src/engine/reinforce');
+    const ctx = ctxOf(synth());
+    const full = ['a1', 'a2', 'a3', 'a4', 'a5'].map((id) => plane(id, '5.01'));
+    const s = mkState([], {
+      aircraft: [...full, { ...plane('new', '5.01'), arrivesTurn: 1 }],
+      airbases: [{ hex: '5.01', side: 'allied', level: 1 }, { hex: '5.03', side: 'allied', level: 1 }],
+    } as Partial<GameState>);
+    placeArrivals(s, ctx, 'allied', []);
+    const a = s.aircraft.find((x) => x.id === 'new')!;
+    expect(a.base).toBe('5.03');
+    expect(a.active).toBe(true);
+  });
+});
