@@ -1,9 +1,14 @@
 // Case Blue + GBII 4.6 GBII 독립 플레이 승리 점수: 독일만 점수를 센다 — 가진 도시의 지도 점수 합.
 // 시나리오마다 '독일 VP 합계가 N보다 크면 독일 승리' (src/scenarios/cbgb2.ts의 승리 조건 글에서 N을 읽는다).
+// 헥스 점유로 가리는 시나리오(6.1)는 시나리오의 hexVictory를 읽어 판정한다.
 // 아직 안 넣은 것: 선택 규칙 비용, 스탈린 포획·피난 점수 (4.5), 5.0 전략 승리 (EatG·CB 지도를 쓰는 캠페인).
 
 import type { GameRules, GameState } from '../../engine/game';
-import { axisVpCities, updateControl } from './control';
+import type { HexId } from '../../engine/hexgrid';
+import type { MapData } from '../../engine/mapdata';
+import { inTraceSupply } from '../../engine/supply';
+import type { Side } from '../../engine/units';
+import { axisVpCities, holder, updateControl } from './control';
 import { cbScenario } from './state';
 
 /** 시나리오 승리 조건 글에서 기준 점수 */
@@ -18,8 +23,34 @@ function threshold(s: GameState): number | null {
 /** 이 판이 4.6으로 승패를 가리는가: GBII 지도만 쓰는 시나리오 */
 const usesGbVp = (s: GameState): boolean => { const sets = cbScenario(s)?.mapSets; return !!sets && sets.length === 1 && sets[0] === 'GBII'; };
 
+/** 그 헥스에 있는 이 진영의 공격 가능 유닛 */
+const attackersAt = (s: GameState, side: Side, hex: HexId) => s.units.filter((u) => u.side === side && u.hex === hex && !u.dead && (u.kind === 'combat' || u.kind === 'artillery') && (u.faces.combat ?? u.faces.move).attackCapable);
+
+/** 헥스 점유 승리 (시나리오의 hexVictory) */
+function hexVictory(s: GameState, ctx: { map: MapData; rules: GameRules }): { lines: string[]; verdict: string } {
+  const hv = cbScenario(s)!.hexVictory!;
+  const short = (h: HexId) => h.replace(/^CB /, '');
+  const axisOk: HexId[] = [], axisMiss: HexId[] = [], sovietOn: HexId[] = [];
+  for (const h of hv.axisAll) {
+    if (attackersAt(s, 'axis', h).some((u) => inTraceSupply(s, ctx, u))) axisOk.push(h); else axisMiss.push(h);
+    if (attackersAt(s, 'allied', h).length) sovietOn.push(h);
+  }
+  const cityHeld = hv.city.hexes.every((h) => holder(s, h) === 'allied');
+  const german = axisMiss.length === 0;
+  const soviet = !german && sovietOn.length > 0 && cityHeld;
+  return {
+    lines: [
+      `독일: 보급선 있는 공격 가능 유닛이 차지한 목표 ${axisOk.length}/${hv.axisAll.length}${axisMiss.length ? ` — 못 차지한 곳 ${axisMiss.map(short).join(', ')}` : ''}`,
+      `소련: 공격 가능 유닛이 있는 목표 ${sovietOn.length ? sovietOn.map(short).join(', ') : '없음'} · ${hv.city.name} ${cityHeld ? '소련이 가짐' : '소련이 못 가짐'}`,
+      '게임 끝의 상태로 판정 (지금 상태 기준으로 보인 것). 선택 규칙을 쓰면 추가 헥스도 직접 확인',
+    ],
+    verdict: german ? '독일 승리' : soviet ? '소련 승리' : '무승부',
+  };
+}
+
 export const cbVictory: NonNullable<GameRules['victory']> = {
-  evaluate(s) {
+  evaluate(s, ctx) {
+    if (cbScenario(s)?.hexVictory) return hexVictory(s, ctx);
     if (!usesGbVp(s)) return { lines: ['이 시나리오는 4.6 GBII 승리 점수를 쓰지 않음 (5.0 전략 승리 — 미구현)'], verdict: '판정 없음' };
     const held = axisVpCities(s);
     const vp = held.reduce((n, c) => n + c.vp, 0);

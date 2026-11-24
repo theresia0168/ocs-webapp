@@ -26,6 +26,11 @@ export interface CbScenarioInfo {
   replDirect?: boolean;
   /** 보충표의 트럭 소모 결과를 무시하는 진영 (예: 6.1 추축) */
   noTruckAttrition?: Side[];
+  /**
+   * 헥스 점유로 가리는 승리 (예: 6.1). 독일: 게임 끝에 보급선 있는 공격 가능 유닛이 axisAll을 모두 차지.
+   * 소련: axisAll 가운데 하나라도 소련 공격 가능 유닛이 차지(보급 무관)하고 city의 모든 헥스를 가짐. 그 밖은 무승부
+   */
+  hexVictory?: { axisAll: HexId[]; city: { name: string; hexes: HexId[] } };
   /** 이 시나리오에는 주공(Schwerpunkt)이 없다 — 보급 상태 +2·철도 보너스 없음 (예: 7.9) */
   noMainEffort?: boolean;
   area?: CbArea;

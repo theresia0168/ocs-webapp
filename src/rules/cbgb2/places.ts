@@ -32,12 +32,19 @@ export const GB_VP_CITIES: readonly VpCity[] = [
   C('Spas Demyansk', 2, 'village', 'B30.14'), C('Mtsensk', 2, 'village', 'C48.29'), C('Yelets', 2, 'minorCity', 'F2.18'),
 ];
 
+/**
+ * 그 밖에 규칙·시나리오가 이름으로 부르는 도시 (지도 그림을 보고 헥스를 정함). 자동 분류가 놓친 곳이라 함께 덧씌운다.
+ * 그로즈니: 시나리오 6.1·7.9의 승리 조건 ('either hex of Grozny' — 두 헥스)
+ */
+export const GROZNY: readonly HexId[] = ['CB K32.08', 'CB K32.09'];
+const OTHER_CITIES: ReadonlyArray<{ hexes: readonly HexId[]; kind: VpCity['kind'] }> = [{ hexes: GROZNY, kind: 'minorCity' }];
+
 /** 자동 분류가 놓친 정착지를 메모리의 지도에 덧씌운다 (지도마다 한 번) */
 const patched = new WeakSet<MapData>();
 export function applyCbPlaces(map: MapData): void {
   if (patched.has(map)) return;
   patched.add(map);
-  for (const c of GB_VP_CITIES) {
+  for (const c of [...GB_VP_CITIES, ...OTHER_CITIES]) {
     for (const id of c.hexes) {
       const h = map.hex(id);
       if (h) h.features.settlement = c.kind;

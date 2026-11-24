@@ -8,7 +8,7 @@ import { hexDistance } from '../../engine/hexgrid';
 import type { Side } from '../../engine/units';
 import { cbOutsideArea } from './area';
 import { GB_VP_CITIES, MOSCOW } from './places';
-import { cbMarkers, cbPeek } from './state';
+import { cbMarkers, cbPeek, cbScenario } from './state';
 
 /** 추적하는 헥스: 승리 점수 도시 (모스크바 포함) */
 const TRACKED: readonly HexId[] = [...new Set(GB_VP_CITIES.flatMap((c) => c.hexes))];
@@ -39,7 +39,8 @@ export function updateControl(s: GameState): void {
   const cb = cbMarkers(s);
   const first = !cb.control;
   const c = (cb.control ??= {});
-  for (const h of TRACKED) {
+  // 시나리오 승리 조건이 '가졌는가'를 묻는 도시도 함께 추적
+  for (const h of [...TRACKED, ...(cbScenario(s)?.hexVictory?.city.hexes ?? [])]) {
     if (cbOutsideArea(h)) continue;
     const o = occupier(s, h);
     if (o) c[h] = o;

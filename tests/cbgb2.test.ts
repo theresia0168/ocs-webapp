@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, GROZNY, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -427,6 +427,33 @@ describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
     expect(cbSupplyStatus('axis', ['EatG'], 1942, 7, 26, true)).toBe(cbSupplyStatus('axis', ['EatG'], 1942, 7, 26) - 2);
     expect(cbRailCap('axis', ['EatG'], 1942, 7, true)).toBeLessThan(cbRailCap('axis', ['EatG'], 1942, 7));
   });
+  it('6.1 승리 판정: 독일은 여섯 목표를 보급선 있는 유닛으로, 소련은 목표 하나 + 그로즈니', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-6-1')));
+    for (const h of GROZNY) expect(map.hex(h)!.features.settlement, h).toBe('minorCity');
+    const goals = sc('cbgb2-cb-6-1').hexVictory!.axisAll;
+    expect(goals).toEqual(expect.arrayContaining([...GROZNY]));
+    updateControl(s);
+    let v = CBGB2_RULES.victory!.evaluate(s, ctx);
+    expect(v.verdict).toBe('소련 승리'); // 시작: 소련 수비대가 목표(그로즈니)에 있고 그로즈니를 가짐
+    expect(v.lines[0]).toMatch(/0\/6/);
+    // 목표에서 소련 공격 가능 유닛이 모두 떠나면 (독일도 없으니) 무승부
+    const away = hexes.find((h) => h.zone === 'CB K' && !goals.includes(h.id) && h.terrains.includes('open') && hexDistance(h.id, goals[0]!) > 8)!.id;
+    const sv = s.units.filter((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat' && u.faces.combat?.attackCapable);
+    for (const x of s.units) if (x.side === 'allied' && goals.includes(x.hex ?? '')) x.hex = away;
+    expect(CBGB2_RULES.victory!.evaluate(s, ctx).verdict).toBe('무승부');
+    // 소련 공격 가능 유닛을 목표 하나에 → 그로즈니를 가진 채면 소련 승리
+    sv[0]!.hex = goals[0]!;
+    updateControl(s);
+    v = CBGB2_RULES.victory!.evaluate(s, ctx);
+    expect(v.verdict).toBe('소련 승리');
+    // 독일이 그로즈니 한 헥스를 차지하면 소련은 그로즈니를 못 가진 것 → 무승부
+    const ge = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat' && u.faces.combat?.attackCapable);
+    ge[0]!.hex = GROZNY[0]!;
+    updateControl(s);
+    v = CBGB2_RULES.victory!.evaluate(s, ctx);
+    expect(v.verdict).toBe('무승부');
+    expect(v.lines[1]).toMatch(/그로즈니 소련이 못 가짐/);
+  }, 60000);
   it('책으로 확인한 시나리오에는 가정 표시가 없고, 확인 못 한 것(Crimea·연습·변형)에는 남아 있다', () => {
     for (const id of ['cbgb2-cb-6-1', 'cbgb2-cb-6-2', 'cbgb2-cb-7-9', 'cbgb2-cb-7-1-7-2', 'cbgb2-cb-7-3-7-4', 'cbgb2-cb-7-5-7-6', 'cbgb2-cb-7-7-7-8', 'cbgb2-cb-7-10-7-11-7-12', 'cbgb2-cb-7-13-7-14-7-15']) {
       expect(sc(id).special!.some((x) => /가정값/.test(x)), id).toBe(false);
