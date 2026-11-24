@@ -136,13 +136,26 @@ const SEV_COLOR = ['rgba(95,224,140,1)', 'rgba(255,222,59,1)', 'rgba(255,150,60,
 const PIPS: Record<number, number[]> = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 const dieHTML = (n: number, cls = '') => `<span class="die ${cls}" data-v="${n}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `<i class="${PIPS[n]?.includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
 
-/** 알림 팝업 아래 남은 지도 영역의 가운데 (지도 높이 비율). 강조한 헥스가 팝업에 가리지 않게 */
-function focusYFrac(noticeEl: HTMLElement): number {
-  const m = $('map').getBoundingClientRect(), n = noticeEl.getBoundingClientRect();
-  if (!m.height) return 0.64;
-  const top = Math.max(0, n.bottom - m.top) + 8, free = m.height - top;
-  if (free < 90) return 0.9; // 팝업이 지도를 거의 덮는 작은 화면: 맨 아래쪽에
-  return Math.min(0.9, (top + free / 2) / m.height);
+/** 강조한 헥스를 놓을 지도 위 자리 (비율). 알림 팝업·전투 처리 창 등 지도 위 창에 가리지 않는 곳 중
+ * 알림 아래 영역의 가운데에 가장 가까운 점 */
+function focusPoint(): { x: number; y: number } {
+  const m = $('map').getBoundingClientRect();
+  if (!m.width || !m.height) return { x: 0.5, y: 0.64 };
+  const pad = 46; // 강조 고리 반지름 정도
+  const obstacles = ['notice', 'pending', 'zoombar'].map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e && getComputedStyle(e).display !== 'none')
+    .map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height)
+    .map((r) => ({ l: r.left - m.left - pad, t: r.top - m.top - pad, r: r.right - m.left + pad, b: r.bottom - m.top + pad }));
+  const n = document.getElementById('notice')!.getBoundingClientRect();
+  const top = Math.max(0, n.bottom - m.top), prefX = m.width / 2, prefY = Math.min(m.height * 0.9, top + (m.height - top) / 2);
+  let best: [number, number] | null = null, bestD = Infinity;
+  for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) {
+    const x = (m.width * i) / 12, y = (m.height * j) / 12;
+    if (obstacles.some((o) => x > o.l && x < o.r && y > o.t && y < o.b)) continue;
+    const d = Math.hypot(x - prefX, (y - prefY) * 1.2);
+    if (d < bestD) { bestD = d; best = [x, y]; }
+  }
+  const [x, y] = best ?? [prefX, prefY];
+  return { x: x / m.width, y: y / m.height };
 }
 
 function renderNotice(): void {
@@ -170,7 +183,7 @@ function renderNotice(): void {
       + `<div class="dots">${steps.map((s2, i) => `<i class="${i < noticeStep ? `done sev${Math.min(3, s2.severity ?? 0)}` : i === noticeStep ? 'cur' : ''}"></i>`).join('')}</div>`
       + `<div class="nf"><button data-notice="skip" title="Esc">결과 한꺼번에 보기</button><button class="primary" data-notice="next">${noticeStep + 1 < steps.length ? '다음 ▶' : '요약 보기'} (Enter)</button></div>${cnt}`;
     if (fresh && noticeStep === 0 && steps.some((x) => x.hex)) savedCam = view.getCamera();
-    if (st.hex) { if (fresh) view.flyTo(st.hex, 0.5, focusYFrac(el)); view.setFocus({ hex: st.hex, color: SEV_COLOR[sev]! }); } else view.setFocus(null);
+    if (st.hex) { if (fresh) { const f = focusPoint(); view.flyTo(st.hex, 0.5, f.y, 650, f.x); } view.setFocus({ hex: st.hex, color: SEV_COLOR[sev]! }); } else view.setFocus(null);
     if (fresh) {
       rolledKey = key;
       const dice = [...el.querySelectorAll<HTMLElement>('.die.rolling')];

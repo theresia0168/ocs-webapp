@@ -349,11 +349,11 @@ export class MapView {
 
   private flyAnim = 0;
   /** 헥스로 부드럽게 이동·확대 (yFrac = 화면 세로 어디에 둘지: 위쪽 알림 창을 피해 아래로) */
-  flyTo(id: HexId, scale = 0.5, yFrac = 0.64, ms = 650): void {
+  flyTo(id: HexId, scale = 0.5, yFrac = 0.64, ms = 650, xFrac = 0.5): void {
     const h = this.map.hex(id); if (!h) return;
     const r = this.canvas.getBoundingClientRect();
     const s1 = Math.max(this.scale * 0.6, Math.min(2, scale));
-    this.flyCamera({ scale: s1, ox: r.width / 2 - h.px.x * s1, oy: r.height * yFrac - h.px.y * s1 }, ms);
+    this.flyCamera({ scale: s1, ox: r.width * xFrac - h.px.x * s1, oy: r.height * yFrac - h.px.y * s1 }, ms);
   }
 
   getCamera(): { scale: number; ox: number; oy: number } { return { scale: this.scale, ox: this.ox, oy: this.oy }; }
