@@ -119,8 +119,10 @@
   #notice .nl { color:#d7dae0; line-height:1.5; }
   /* 내용이 길면 창 안에서 스크롤, 버튼 줄은 늘 아래에 보이게 */
   #notice .nf { display:flex; gap:6px; justify-content:flex-end; margin-top:8px; position:sticky; bottom:-10px; padding:8px 0 10px; background:linear-gradient(transparent, rgba(24,26,31,.97) 30%); }
-  #notice .sp { font-size:16px; font-weight:700; color:#fff; margin:2px 0 8px; }
-  #notice .sdice { display:flex; align-items:center; gap:10px; margin:4px 0 8px; min-height:52px; }
+  #notice .sp { font-size:15px; font-weight:700; color:#fff; margin:0 0 4px; }
+  #notice .srow { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:2px 0 4px; }
+  #notice .srow .sreveal { flex:1; min-width:120px; }
+  #notice .sdice { display:flex; align-items:center; gap:8px; min-height:48px; }
   #notice .sum { font-size:22px; font-weight:700; color:var(--accent); transition:opacity .25s; }
   .die { display:inline-grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); width:48px; height:48px; padding:6px; gap:2px; background:#f4f1e8; border-radius:9px;
     box-shadow:inset 0 -3px 0 rgba(0,0,0,.18), 0 3px 8px rgba(0,0,0,.5); }
@@ -133,10 +135,10 @@
   #notice .sreveal, #notice .sum { transition:opacity .3s, transform .3s; }
   #notice .hide { opacity:0; transform:translateY(6px); }
   #notice .smod { color:var(--muted); font-size:12px; }
-  #notice .sres { display:inline-block; font-size:20px; font-weight:800; padding:3px 12px; border-radius:6px; margin:4px 0; }
+  #notice .sres { display:inline-block; font-size:19px; font-weight:800; padding:2px 12px; border-radius:6px; margin:0; }
   .sev0 { background:#1f5a34; color:#bff5d0; } .sev1 { background:#5a4c12; color:#ffe98a; } .sev2 { background:#6a3a12; color:#ffc58f; } .sev3 { background:#6e1d1d; color:#ffb3ad; }
   #notice .sdet { color:#d7dae0; }
-  #notice .dots { display:flex; gap:5px; margin-top:8px; flex-wrap:wrap; }
+  #notice .dots { display:flex; gap:5px; margin-top:6px; flex-wrap:wrap; }
   #notice .dots i { width:9px; height:9px; border-radius:50%; background:#3a3f48; }
   #notice .dots i.cur { background:#fff; box-shadow:0 0 0 2px rgba(255,255,255,.25); }
   #notice .dots i.done.sev0 { background:#3fbf6a; } #notice .dots i.done.sev1 { background:#e3c43a; } #notice .dots i.done.sev2 { background:#e88a3a; } #notice .dots i.done.sev3 { background:#e0544a; }

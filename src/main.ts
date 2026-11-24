@@ -136,6 +136,15 @@ const SEV_COLOR = ['rgba(95,224,140,1)', 'rgba(255,222,59,1)', 'rgba(255,150,60,
 const PIPS: Record<number, number[]> = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 const dieHTML = (n: number, cls = '') => `<span class="die ${cls}" data-v="${n}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `<i class="${PIPS[n]?.includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
 
+/** 알림 팝업 아래 남은 지도 영역의 가운데 (지도 높이 비율). 강조한 헥스가 팝업에 가리지 않게 */
+function focusYFrac(noticeEl: HTMLElement): number {
+  const m = $('map').getBoundingClientRect(), n = noticeEl.getBoundingClientRect();
+  if (!m.height) return 0.64;
+  const top = Math.max(0, n.bottom - m.top) + 8, free = m.height - top;
+  if (free < 90) return 0.9; // 팝업이 지도를 거의 덮는 작은 화면: 맨 아래쪽에
+  return Math.min(0.9, (top + free / 2) / m.height);
+}
+
 function renderNotice(): void {
   const el = $('notice');
   if (game.notices?.length) takeNotices(game, null);
@@ -154,12 +163,14 @@ function renderNotice(): void {
     const fresh = rolledKey !== key;
     el.innerHTML = `<div class="nt">${icon} ${esc(n.title)}<span class="cnt">${noticeStep + 1} / ${steps.length}</span></div>`
       + `<div class="sp">${esc(st.place)}</div>`
-      + `<div class="sdice">${st.dice.map((d) => dieHTML(d, fresh ? 'rolling' : '')).join('')}${st.dice.length > 1 ? `<span class="sum ${fresh ? 'hide' : ''}">= ${st.dice.reduce((a, b) => a + b, 0)}</span>` : ''}</div>`
-      + `<div class="sreveal ${fresh ? 'hide' : ''}">${st.mod ? `<div class="smod">${esc(st.mod)}</div>` : ''}<div class="sres sev${sev}">${esc(st.result)}</div>${st.detail ? `<div class="sdet">${esc(st.detail)}</div>` : ''}</div>`
+      // 주사위와 결과를 한 줄에 (팝업을 낮게 해서 지도 강조가 가리지 않게)
+      + `<div class="srow"><div class="sdice">${st.dice.map((d) => dieHTML(d, fresh ? 'rolling' : '')).join('')}${st.dice.length > 1 ? `<span class="sum ${fresh ? 'hide' : ''}">= ${st.dice.reduce((a, b) => a + b, 0)}</span>` : ''}</div>`
+      + `<div class="sreveal ${fresh ? 'hide' : ''}"><div class="sres sev${sev}">${esc(st.result)}</div>${st.mod ? `<div class="smod">${esc(st.mod)}</div>` : ''}</div></div>`
+      + (st.detail ? `<div class="sreveal sdet ${fresh ? 'hide' : ''}">${esc(st.detail)}</div>` : '')
       + `<div class="dots">${steps.map((s2, i) => `<i class="${i < noticeStep ? `done sev${Math.min(3, s2.severity ?? 0)}` : i === noticeStep ? 'cur' : ''}"></i>`).join('')}</div>`
       + `<div class="nf"><button data-notice="skip" title="Esc">결과 한꺼번에 보기</button><button class="primary" data-notice="next">${noticeStep + 1 < steps.length ? '다음 ▶' : '요약 보기'} (Enter)</button></div>${cnt}`;
     if (fresh && noticeStep === 0 && steps.some((x) => x.hex)) savedCam = view.getCamera();
-    if (st.hex) { if (fresh) view.flyTo(st.hex); view.setFocus({ hex: st.hex, color: SEV_COLOR[sev]! }); } else view.setFocus(null);
+    if (st.hex) { if (fresh) view.flyTo(st.hex, 0.5, focusYFrac(el)); view.setFocus({ hex: st.hex, color: SEV_COLOR[sev]! }); } else view.setFocus(null);
     if (fresh) {
       rolledKey = key;
       const dice = [...el.querySelectorAll<HTMLElement>('.die.rolling')];
