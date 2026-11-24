@@ -8,6 +8,9 @@ export default defineConfig({
   root: '.',
   publicDir: false,
   plugins: [ocsStatic()],
+  // 빌드한 JS를 ASCII만으로 (한글은 \uXXXX 이스케이프). index.html이 모듈이 아닌 <script defer>로 읽어서,
+  // 페이지에 charset 선언이 없거나 다르면 한글이 깨져 정규식 오류로 앱 전체가 멈췄음
+  esbuild: { charset: 'ascii' },
   server: {
     port: 5173,
     watch: {

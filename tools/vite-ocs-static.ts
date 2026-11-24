@@ -31,7 +31,9 @@ function copyTree(root: string, out: string, rel: string, dirs: string[] | null,
   if (rel.endsWith('.json')) {
     // 검증 겸 한 번 읽어 다시 씀 — JSON.parse('…')가 큰 객체 리터럴보다 빨리 읽힌다
     const json = JSON.stringify(JSON.parse(fs.readFileSync(src, 'utf8')));
-    const js = `__ocsData(${JSON.stringify(rel)},JSON.parse(${JSON.stringify(json)}));\n`;
+    // ASCII만으로 (한글 → \uXXXX): <script>로 읽으므로 페이지의 문자 인코딩과 상관없이 같게 읽히도록
+    const js = `__ocsData(${JSON.stringify(rel)},JSON.parse(${JSON.stringify(json)}));\n`
+      .replace(/[\u0080-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
     fs.writeFileSync(dst + '.js', js);
     stat.bytes += js.length;
   } else {
