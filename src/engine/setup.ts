@@ -2,7 +2,7 @@
 
 import type { HexId } from './hexgrid';
 import type { MapData } from './mapdata';
-import { logp, notify, RuleError, type GameRules, type GameState, type NoticeStep, type SetupGroup } from './game';
+import { activeAirAt, activeAirLimit, logp, notify, RuleError, type GameRules, type GameState, type NoticeStep, type SetupGroup } from './game';
 import { d6 } from './rng';
 import type { Aircraft } from './units';
 
@@ -49,14 +49,9 @@ export function assignSetupBase(ctx: Ctx, prev: GameState, ids: string[], base: 
     if (!ok.includes(base)) throw new RuleError(`${a.name}: '${g.label}' — 여기에는 놓을 수 없음`);
     a.base = base; a.setup = undefined;
   }
-  // 14.2a: 기지의 활성 한도를 넘는 만큼은 비활성으로 (비활성은 몇 기든 쌓을 수 있음)
-  const lim = setupActiveLimit(s, base);
-  const act = s.aircraft.filter((a) => !a.dead && a.base === base && a.active);
-  if (act.length > lim) {
-    const over = act.filter((a) => ids.includes(a.id)).slice(-(act.length - lim));
-    for (const a of over) a.active = false;
-    if (over.length) logp(s, `  ${base}: 활성 한도 ${lim}기(4 + 기지 레벨, 14.2a)를 넘어 ${over.length}기 비활성 — ${over.map((a) => a.name).join(', ')}`);
-  }
+  // 14.2a·13.6a: 기지의 활성 한도를 넘게는 놓을 수 없음 (비활성은 몇 기든)
+  const lim = activeAirLimit(s, base), act = activeAirAt(s, base);
+  if (act > lim) throw new RuleError(`${base}: 활성 항공기 한도 ${lim}기(4 + 기지 레벨, 14.2a) — 활성 ${act}기가 됨. 다른 기지에 나눠 놓으세요`);
   // 기록은 한 번에 한 줄 (항공기마다 한 줄이면 기록이 수십 줄로 길어짐)
   const names = ids.map((id) => s.aircraft.find((x) => x.id === id)!.name);
   const side = s.aircraft.find((x) => x.id === ids[0])!.side;
@@ -69,7 +64,7 @@ export function assignSetupBase(ctx: Ctx, prev: GameState, ids: string[], base: 
 export function autoAssignSetup(ctx: Ctx, prev: GameState, side?: 'allied' | 'axis'): GameState {
   let s = prev;
   // 묶음마다 허용 기지에 나눠 놓는다: 오프맵 기지(한도 없음)가 있으면 거기, 아니면 기지 순서대로 활성 한도(14.2a)까지 채우고,
-  // 모두 차면 항공기가 가장 적은 기지로 (넘친 활성기는 assignSetupBase에서 비활성). 기록은 기지별 한 줄
+  // 모두 차면 비활성기만 가장 덜 찬 기지로 (활성기는 놓을 곳이 없으면 오류). 기록은 기지별 한 줄
   const byGroup = new Map<string, string[]>();
   for (const a of setupPending(prev)) {
     const g = prev.setupGroups?.[a.setup!];
@@ -86,22 +81,16 @@ export function autoAssignSetup(ctx: Ctx, prev: GameState, side?: 'allied' | 'ax
     const count = new Map(bases.map((b) => [b, s.aircraft.filter((a) => !a.dead && a.base === b).length]));
     const plan = new Map<string, string[]>();
     for (const id of ids) {
-      const pick = bases.find((b) => count.get(b)! < setupActiveLimit(s, b))
-        ?? [...bases].sort((x, y) => count.get(x)! - count.get(y)!)[0]!;
+      const a = s.aircraft.find((x) => x.id === id)!;
+      const pick = bases.find((b) => count.get(b)! < activeAirLimit(s, b))
+        ?? (a.active ? undefined : [...bases].sort((x, y) => count.get(x)! - count.get(y)!)[0]);
+      if (!pick) throw new RuleError(`'${g.label}': 활성 항공기를 더 놓을 기지가 없음 (기지마다 4 + 레벨, 14.2a)`);
       count.set(pick, count.get(pick)! + 1);
       (plan.get(pick) ?? plan.set(pick, []).get(pick)!).push(id);
     }
     for (const [b, list] of plan) s = assignSetupBase(ctx, s, list, b);
   }
   return s;
-}
-
-/** 시작 배치 때의 기지 활성 한도 (14.2a: 4 + 레벨, 공중 활주로 4 — 15.2D). 오프맵·항공모함은 한도 없음 */
-function setupActiveLimit(s: GameState, base: string): number {
-  if (base.startsWith('off:')) return Infinity;
-  const ab = s.airbases.find((b) => b.hex === base);
-  if (!ab) return Infinity;
-  return ab.strip ? 4 : 4 + ab.level;
 }
 
 /** Sicily II 2.1b: '섬' 도착 유닛은 적 ZOC 밖의 사용 가능한 항구(1.2c)에 놓는다 */

@@ -2,7 +2,7 @@
 
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
-import { airbaseAt, combatUnitsAt, dumpsAt, logp, RuleError, unitById, unitsAt, type GameState, notify, type NoticeStep } from './game';
+import { activeAirAt, activeAirLimit, airbaseAt, combatUnitsAt, dumpsAt, logp, RuleError, unitById, unitsAt, type GameState, notify, type NoticeStep } from './game';
 import { enemyZoc, negatedHexes } from './movement';
 import { d6, roll2d6 } from './rng';
 import { actingSide, currentStep } from './sequence';
@@ -46,9 +46,8 @@ function friendlyBases(s: GameState, ctx: Ctx, side: Side): string[] {
 
 function activeLimit(s: GameState, base: string): number {
   if (isOffMap(base)) return Infinity;
-  const ab = airbaseAt(s, base);
-  if (!ab) return 0;
-  return ab.strip ? 4 : 4 + ab.level; // 14.2a, 15.2D
+  if (!airbaseAt(s, base)) return 0;
+  return activeAirLimit(s, base); // 14.2a, 15.2D
 }
 
 /** 경계 영공 (14.4c): 활성 전투기가 있는 기지에서 10헥스 */
@@ -262,6 +261,10 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
     case 'transfer': {
       const ab = airbaseAt(s, target);
       if (!isOffMap(target) && (!ab || ab.side !== side)) throw new RuleError('아군 기지로만 이전 (14.11)');
+      // 정상 거리의 전투기는 활성으로 도착 (14.11) — 도착 기지의 활성 한도(14.2a)를 넘으면 이전 불가
+      const stay = mission.filter((a) => isFighter(a) && airDistance(ctx, a.base!, target) <= a.range);
+      const lim = activeAirLimit(s, target), here = activeAirAt(s, target, new Set(mission.map((a) => a.id)));
+      if (here + stay.length > lim) throw new RuleError(`${target}: 활성 항공기 한도 ${lim}기(4 + 기지 레벨, 14.2a) — 이미 활성 ${here}기라 활성 전투기 ${stay.length}기를 옮길 수 없음`);
       for (const a of mission) {
         const normal = airDistance(ctx, a.base!, target) <= a.range;
         a.base = target; a.active = isFighter(a) && normal;

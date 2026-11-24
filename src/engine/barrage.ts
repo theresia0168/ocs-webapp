@@ -3,7 +3,7 @@
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData, TerrainKey } from './mapdata';
-import { airbaseAt, combatUnitsAt, hedgehogAt, logp, RuleError, unitById, type GameState } from './game';
+import { airbaseAt, combatUnitsAt, hedgehogAt, logp, trimActiveAir, RuleError, unitById, type GameState } from './game';
 import { d6, roll2d6 } from './rng';
 import { currentStep, actingSide } from './sequence';
 import { applyStepLosses, payBarrageSupply, type Ctx } from './supply';
@@ -130,6 +130,7 @@ export function resolveFacilityBarrage(s: GameState, ctx: Ctx, hex: HexId, stren
   }
   const line = `시설 포격 ${hex} (${target}): 포격력 ${+strength.toFixed(2)}, 주사위 ${roll} → ${effect}`;
   logp(s, line);
+  if (target === 'airbase' && res.hits) trimActiveAir(s, hex); // 레벨이 내려가 활성 한도를 넘은 만큼 비활성
   return line;
 }
 

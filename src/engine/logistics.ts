@@ -5,7 +5,7 @@ import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData } from './mapdata';
 import {
-  airbaseAt, combatUnitsAt, dumpsAt, hedgehogAt, logp, notify, RuleError, stackRE, unitById, unitsAt, type GameState,
+  airbaseAt, combatUnitsAt, dumpsAt, hedgehogAt, logp, notify, RuleError, stackRE, trimActiveAir, unitById, unitsAt, type GameState,
 } from './game';
 import { enemyZoc } from './movement';
 import { d6, roll2d6 } from './rng';
@@ -539,6 +539,7 @@ export function reduceAirbase(s: GameState, ctx: Ctx, hex: HexId, ids: string[])
   ab.level -= 1; ab.reducedPhase = phaseKey;
   commitBuilders(b);
   logp(s, `${hex} 항공 기지 → 레벨 ${ab.level}`);
+  trimActiveAir(s, hex);
 }
 
 export function repairPort(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): void {

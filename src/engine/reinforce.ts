@@ -2,7 +2,7 @@
 
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
-import { combatUnitsAt, logp, notify, RuleError, unitById, type GameState, type NoticeStep } from './game';
+import { activeAirAt, activeAirLimit, combatUnitsAt, logp, notify, RuleError, unitById, type GameState, type NoticeStep } from './game';
 import { enemyZoc } from './movement';
 import { islandArrivalPorts } from './setup';
 import { d6, roll2d6 } from './rng';
@@ -86,8 +86,11 @@ export function placeArrivals(s: GameState, ctx: Ctx, side: Side, schedule: Supp
   for (const a of s.aircraft) {
     if (a.side !== side || a.arrivesTurn === undefined || a.arrivesTurn > turn) continue;
     a.arrivesTurn = undefined; a.active = true; // 13.6: 활성으로 도착
+    // 13.6a: 항공 증원도 쌓기 한도(14.2a)를 지킨다 — 도착 기지에 활성 자리가 없으면 비활성으로 도착 (비활성은 한도 없음)
+    const full = !!a.base && activeAirAt(s, a.base) > activeAirLimit(s, a.base);
+    if (full) a.active = false;
     const extra = ctx.rules.onAircraftArrival?.(s, a);
-    logp(s, `항공 증원: ${a.name} → ${a.base}${extra ? ` — ${extra}` : ''}`);
+    logp(s, `항공 증원: ${a.name} → ${a.base}${full ? ` (활성 한도 ${activeAirLimit(s, a.base!)}기라 비활성, 13.6a)` : ''}${extra ? ` — ${extra}` : ''}`);
   }
   for (const sh of s.ships) {
     if (sh.side !== side || sh.arrivesTurn === undefined || sh.arrivesTurn > turn) continue;
@@ -179,7 +182,10 @@ export function rebuildAircraft(s: GameState, aircraftId: string, base: string):
   if (s.repls[side].air < 1) throw new RuleError('Air 보충 없음');
   if (!a.dead && a.stepsLost === 0) throw new RuleError('손상 없음');
   s.repls[side].air -= 1;
-  if (a.dead) { a.dead = false; a.base = base; a.active = true; a.stepsLost = 0; } // 13.5f: 활성으로
+  if (a.dead) {
+    if (activeAirAt(s, base) + 1 > activeAirLimit(s, base)) throw new RuleError(`${base}: 활성 항공기 한도 ${activeAirLimit(s, base)}기(14.2a) — 다른 기지를 고르세요`);
+    a.dead = false; a.base = base; a.active = true; a.stepsLost = 0; // 13.5f: 활성으로
+  }
   else a.stepsLost = 0;
   logp(s, `항공 재건: ${a.name}`);
 }

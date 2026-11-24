@@ -1278,3 +1278,32 @@ describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
     expect(g3.log.some((l) => l.includes('15.0b C'))).toBe(true);
   });
 });
+
+describe('기지 활성 항공기 한도 (14.2a: 4 + 레벨)', () => {
+  const plane = (id: string, base: string | null, active = true, airType: 'F' | 'T' = 'F') => ({ id, side: 'allied' as const, name: id, airType, range: 30, full: { airCombat: 4, airCombatParen: false, barrage: 2 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: 0 as const, active, base, flown: false, dead: false });
+  it('시작 배치: 한도를 넘게 놓으면 거부, 자동 배치는 기지마다 한도까지 나눠 놓음', () => {
+    const ctx = ctxOf(synth());
+    const ids = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'];
+    const g0 = mkState([], {
+      aircraft: ids.map((id) => ({ ...plane(id, null), setup: 'g' })),
+      airbases: [{ hex: '5.01', side: 'allied', level: 1 }, { hex: '5.03', side: 'allied', level: 1 }],
+    } as Partial<GameState>);
+    g0.setupGroups = { g: { side: 'allied', where: 'sicilyOrToe', label: '어디든' } };
+    expect(() => assignSetupBase(ctx, g0, ids, '5.01')).toThrow(RuleError);
+    expect(assignSetupBase(ctx, g0, ids.slice(0, 5), '5.01').aircraft.filter((a) => a.base === '5.01').length).toBe(5);
+    const g = autoAssignSetup(ctx, g0);
+    const n = (b: string) => g.aircraft.filter((a) => a.base === b && a.active).length;
+    expect(n('5.01') + n('5.03')).toBe(7);
+    expect(Math.max(n('5.01'), n('5.03'))).toBeLessThanOrEqual(5);
+  });
+  it('기지 레벨이 내려가면 넘친 만큼 비활성 (전투기는 마지막까지)', async () => {
+    const { trimActiveAir } = await import('../src/engine/game');
+    const s = mkState([], {
+      aircraft: [plane('f1', '5.01'), plane('f2', '5.01'), plane('t1', '5.01', true, 'T'), plane('f3', '5.01'), plane('f4', '5.01'), plane('f5', '5.01')],
+      airbases: [{ hex: '5.01', side: 'allied', level: 1 }],
+    } as Partial<GameState>);
+    trimActiveAir(s, '5.01');
+    expect(s.aircraft.filter((a) => a.active).length).toBe(5);
+    expect(s.aircraft.find((a) => a.id === 't1')!.active).toBe(false);
+  });
+});

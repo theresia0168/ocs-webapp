@@ -6,7 +6,7 @@ import type { MapData } from './mapdata';
 import type { RngState } from './rng';
 import type { TurnPos } from './sequence';
 import {
-  currentRE, isCombatUnit, onMap, otherSide,
+  currentRE, isCombatUnit, isFighter, onMap, otherSide,
   type AirBase, type Aircraft, type Dump, type Hedgehog, type PortState, type Ship, type Side, type Trainbusting, type Unit,
 } from './units';
 
@@ -307,6 +307,29 @@ export function hedgehogAt(s: GameState, hex: HexId): Hedgehog | undefined {
 
 export function airbaseAt(s: GameState, hex: HexId): AirBase | undefined {
   return s.airbases.find((b) => b.hex === hex);
+}
+
+/** 기지의 활성 항공기 한도 (14.2a·15.0b D: 4 + 레벨, 공중 활주로 4 — 15.2D). 오프맵·항공모함 등 지도 기지가 아닌 곳은 한도 없음. 비활성은 한도 없음 */
+export function activeAirLimit(s: GameState, base: string): number {
+  if (base.startsWith('off:')) return Infinity;
+  const ab = airbaseAt(s, base);
+  if (!ab) return Infinity;
+  return ab.strip ? 4 : 4 + ab.level;
+}
+
+export function activeAirAt(s: GameState, base: string, except?: ReadonlySet<string>): number {
+  return s.aircraft.filter((a) => !a.dead && a.base === base && a.active && a.arrivesTurn === undefined && !except?.has(a.id)).length;
+}
+
+/** 기지 레벨이 내려가 활성 한도를 넘으면 넘친 만큼 비활성 — 원문(15.0c·15.4)에 처리가 없어 수송기 하역 한도(14.9b)처럼 본 해석. 전투기를 마지막까지 남김 */
+export function trimActiveAir(s: GameState, base: string): void {
+  const lim = activeAirLimit(s, base);
+  const act = s.aircraft.filter((a) => !a.dead && a.base === base && a.active && a.arrivesTurn === undefined);
+  if (act.length <= lim) return;
+  const order = [...act].sort((a, b) => Number(isFighter(a)) - Number(isFighter(b)));
+  const off = order.slice(0, act.length - lim);
+  for (const a of off) a.active = false;
+  logp(s, `  ${base}: 활성 한도 ${lim}기(14.2a)로 줄어 ${off.map((a) => a.name).join(', ')} 비활성`);
 }
 
 export function dumpsAt(s: GameState, hex: HexId, side: Side): Dump[] {
