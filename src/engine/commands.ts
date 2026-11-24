@@ -10,7 +10,7 @@ import { otherSide, type Side } from './units';
 import { actingSide } from './sequence';
 import {
   Actions, advanceSkippingIdle, autoResolveTrivial, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
-  placeFromBox, releaseReserve, resolveAllPending, resolvePendingDrop, resolvePendingLanding, RuleError, setupSide, toggleSupplyPrefer, toggleSupplySkip,
+  placeFromBox, releaseReserve, RuleError, setupSide, toggleSupplyPrefer, toggleSupplySkip,
 } from './state';
 import { assignSetupBase, autoAssignSetup, autoStartActive, confirmStartActive, setStartActive } from './setup';
 
@@ -40,7 +40,10 @@ const REG = {
   moveUnits, endMove: noCtx(endMove), overrun: Actions.overrun,
   changeMode, releaseReserve: noCtx(releaseReserve), modeBatch,
   placeFromBox, boxToMap, mapToBox,
-  resolvePendingLanding, resolvePendingDrop, resolveAllPending,
+  // 옛 기보 호환: Sicily II 시나리오 5 판정은 이제 titleCmd('landPending'·'dropPending'·'allPending')
+  resolvePendingLanding: (c: Ctx, s: GameState, hex: HexId) => Actions.titleCmd(c, s, 'landPending', hex),
+  resolvePendingDrop: (c: Ctx, s: GameState, hex: HexId) => Actions.titleCmd(c, s, 'dropPending', hex),
+  resolveAllPending: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'allPending'),
   eliminateUnit: noCtx(eliminateUnit), breakdown: noCtx(Actions.breakdown),
   // 전투
   attack: Actions.attack, beach: Actions.beach, defSupply: Actions.defSupply,

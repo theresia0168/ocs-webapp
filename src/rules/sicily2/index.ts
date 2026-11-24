@@ -16,8 +16,9 @@ import * as V from './victory';
 import { onCombatDeclared } from './loyalty';
 import { sicily, sicilyPeek } from './state';
 import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from './airborne';
+import { scenario5Block, scenario5Commands, scenario5Todos, scenario5Trays } from './scenario5';
 
-const TITLE_COMMANDS = { ...airborneCommands };
+const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands };
 import { PORT_DAMAGE_PCT } from '../ocs43-charts';
 import type { Side, Unit } from '../../engine/units';
 
@@ -173,7 +174,7 @@ function turnEndEvents(s: GameState, ended: number): string[] {
     for (const u of dukw) { if (dPts <= 4) break; const cut = Math.min(u.points ?? 1, dPts - 4); u.points = (u.points ?? 1) - cut; dPts -= cut; if (!u.points) { u.dead = true; u.hex = null; u.noRebuild = true; } out.push(`DUKW ${cut}포인트 줄임`); }
     out.push('양측 노새 2포인트는 다음 턴 증원 때 사령부와 함께 놓임');
     if (s.reserveMarkers) { for (const sd of ['axis', 'allied'] as const) s.reserveMarkers[sd] = (s.reserveMarkers[sd] ?? 0) + 8; out.push('양측 새 예비 마커 8개 (도착표 7월 14일)'); }
-    out.push('연합: 이제 전투 유닛 공수 불가 (3.3c), 남는 BG 1:1 교환(3.3d)은 수동');
+    out.push('연합: 이제 전투 유닛 공수 불가 (3.3c). 쓰지 않으면 잃는다·남는 BG 1:1 교환(3.3d)은 다음 턴 시작에 확인');
   }
   if (ended === 7) {
     // 7월 31일 턴 끝
@@ -233,7 +234,9 @@ export const SICILY2_RULES: GameRules = {
     if (!f) throw new RuleError(`모르는 행동: ${id}`);
     f(s, ctx, args);
   },
-  titleTodos: (s, ctx) => [...airborneTodos(s, ctx)],
+  titleTodos: (s, ctx) => [...airborneTodos(s, ctx), ...scenario5Todos(s, ctx)],
+  titleTrays: scenario5Trays, // 시나리오 5 상륙·공수 대기
+  blockAdvance: scenario5Block,
   // 1.2a 추축 철도 수송량 0, 연합 0 → 8월부터 2 (도착표 31 July 턴 끝). 8월 첫 턴 = 3 Aug = 8턴
   railCap: (s, side) => (side === 'axis' ? 0 : s.pos.turn >= 8 ? 2 : 0),
   seaCap: (_s, side) => (side === 'allied' ? 8 : 4), // 3.2a 연합 8 SP, 2.2a 추축 4 SP

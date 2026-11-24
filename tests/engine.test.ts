@@ -5,7 +5,7 @@ import { MapData, type HexRecord, type HexsideRecord, type TerrainFile, type Ter
 import { reachable, stepCost } from '../src/engine/movement';
 import { autoSetupAll, finishSetupSide, autoResolveTrivial, advanceSkippingIdle } from '../src/engine/state';
 import { syncDukws } from '../src/engine/logistics';
-import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, resolvePendingDrop, resolvePendingLanding, RuleError, type GameState } from '../src/engine/state';
+import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide } from '../src/engine/sequence';
 import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, type Ctx } from '../src/engine/supply';
@@ -16,6 +16,8 @@ import { SICILY2_RULES } from '../src/rules/sicily2';
 import { demoScenario, DEMO_HEXES } from '../src/scenarios/sicily2-demo';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, setStartActive } from '../src/engine/setup';
 import { payTokens } from '../src/engine/supply';
+import { applyCommand, cmd } from '../src/engine/commands';
+import { clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from './sicily2-helpers';
 
 const read = <T>(p: string): T => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf-8')) as T;
 const terrain = read<TerrainFile>('data/sicily2/terrain_types.json');
@@ -372,8 +374,8 @@ describe('VASSAL 시나리오 (data/sicily2/scenarios)', () => {
       let s = beginGame(ctx, buildScenario(sc, cf, map, { seed: 11 }));
       expect(s.pos.turn).toBe(e.startTurn);
       s = autoSetupAll(ctx, s); // 게임 전 배치 (규칙서 6.0, 시나리오 배치 순서) + 활성 항공 유닛
-      for (const p of [...(s.pendingLandings ?? [])]) s = resolvePendingLanding(ctx, s, p.hex); // 시나리오 5 상륙·공수 대기
-      for (const p of [...(s.pendingDrops ?? [])]) s = resolvePendingDrop(ctx, s, p.hex);
+      for (const p of [...pendL(s)]) s = resolvePendingLanding(ctx, s, p.hex); // 시나리오 5 상륙·공수 대기
+      for (const p of [...pendD(s)]) s = resolvePendingDrop(ctx, s, p.hex);
       for (const u of s.units) if (u.hex && !u.hex.startsWith('box:')) expect(map.hex(u.hex), `${e.id} ${u.name} ${u.hex}`).toBeTruthy();
       for (let i = 0; i < 30; i++) {
         try { s = advanceStep(ctx, s); }
@@ -438,7 +440,7 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     const { beachAssault } = await import('../src/engine/combat');
     const { ctx, s } = await load('sicily2-5b');
     // 상황 만들기: 상륙 대기를 모두 지우고 연합 전투 페이즈로
-    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    let g = structuredClone(s); clearPending(g);
     for (const a of g.aircraft) a.setup = undefined;
     if (g.airActivation) g.airActivation.done = true;
     g.setupPhase = undefined;
@@ -476,7 +478,7 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
   it('해안 강습 18.6a H: 포격으로 방어 유닛이 모두 없어진 헥스는 ALT로 (상륙 후 이동 없음), 그냥 빈 헥스는 강습 불가', async () => {
     const { beachAssault } = await import('../src/engine/combat');
     const { ctx, s } = await load('sicily2-5b');
-    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    let g = structuredClone(s); clearPending(g);
     for (const a of g.aircraft) a.setup = undefined;
     if (g.airActivation) g.airActivation.done = true;
     g.setupPhase = undefined;
@@ -504,7 +506,7 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     let found = false;
     for (let seed = 1; seed < 80 && !found; seed++) {
       const g0 = structuredClone(s); g0.rng = { seed };
-      for (const pl of g0.pendingLandings!.filter((x) => x.tokens > 0)) {
+      for (const pl of pendL(g0).filter((x) => x.tokens > 0)) {
         const n = g0.log.length;
         const g = resolvePendingLanding(ctx, g0, pl.hex);
         const lines = g.log.slice(n);
@@ -549,7 +551,7 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
   it('시나리오 5 예약 공수: 적 전투기가 있으면 요격·대공을 거친다 (14.4, 14.5)', async () => {
     const { ctx, s } = await load('sicily2-5b');
     const g = structuredClone(s);
-    const pd = g.pendingDrops![0]!;
+    const pd = pendD(g)[0]!;
     const ftr = g.aircraft.find((a) => a.side === 'axis' && !a.dead && /Bf\.109|MC\.20|Fw/.test(a.name))!;
     ftr.base = pd.hex; ftr.active = true; ftr.arrivesTurn = undefined; ftr.setup = undefined;
     const hx = ctx.map.hex(pd.hex)!; const old = hx.features.flak; (hx.features as { flak?: number }).flak = 30;
@@ -566,9 +568,9 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     if (g.airActivation) g.airActivation.done = true;
     g.setupPhase = undefined;
     expect(currentStep(g.pos).id).toBe('mv.move');
-    expect(g.pendingLandings!.length).toBeGreaterThan(0);
+    expect(pendL(g).length).toBeGreaterThan(0);
     expect(() => advanceStep(ctx, g)).toThrow(/상륙 대기/);
-    g.pendingLandings = []; g.pendingDrops = [];
+    clearPending(g);
     expect(() => advanceStep(ctx, g)).not.toThrow();
   });
 });
@@ -602,7 +604,7 @@ describe('시나리오 시작 굴림 (1.10a, 시나리오 4~6)', () => {
     const ok = confirmStartActive(autoStartActive(g));
     expect(airActivationLeft(ok).German!.active).toBe(allowed);
     expect(ok.setupPhase).toBeUndefined();
-    ok.pendingLandings = []; ok.pendingDrops = []; // 상륙 판정은 따로 시험
+    clearPending(ok); // 상륙 판정은 따로 시험
     expect(() => advanceStep(ctx, ok)).not.toThrow();
   });
 });
@@ -833,22 +835,40 @@ describe('예비 마커 (5.7)·29 PG 방출 (4.1)', () => {
 describe('시나리오 5 시작 상태 (규칙서 6.0)', () => {
   it('연합 이동 단계에서 시작, 해안 짐은 ALT 대기, 공수는 강하 대기', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
-    const { resolvePendingLanding, resolvePendingDrop } = await import('../src/engine/state');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     let s = beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 9 }));
     expect(currentStep(s.pos).id).toBe('mv.move');
     expect(phasingSide(s.pos)).toBe('allied');
-    expect(s.pendingLandings!.length).toBeGreaterThanOrEqual(8);
-    expect(s.pendingDrops!.map((d) => d.hex).sort()).toEqual(['42.07', '55.10']);
-    const pl = s.pendingLandings!.find((p) => p.hex === '41.07')!;
+    expect(pendL(s).length).toBeGreaterThanOrEqual(8);
+    expect(pendD(s).map((d) => d.hex).sort()).toEqual(['42.07', '55.10']);
+    const pl = pendL(s).find((p) => p.hex === '41.07')!;
     expect(pl.unitIds.length).toBeGreaterThan(3);
     for (const id of pl.unitIds) expect(s.units.find((u) => u.id === id)!.hex).toBeNull();
     s = resolvePendingLanding(ctx, s, '41.07');
     for (const id of pl.unitIds) { const u = s.units.find((x) => x.id === id)!; expect(u.dead || u.hex === '41.07').toBe(true); }
-    expect(s.pendingLandings!.some((p) => p.hex === '41.07')).toBe(false);
+    expect(pendL(s).some((p) => p.hex === '41.07')).toBe(false);
     s = resolvePendingDrop(ctx, s, '42.07');
     expect((s as any).sicily?.airborneDropped?.['82.Abn'] ?? 0).toBeGreaterThan(0);
+  });
+  it('시나리오 5: 판정 전엔 다음 단계 금지, 할 일·대기 칸이 보이고, 옛 저장(맨 위 칸)도 판정됨', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    let s = autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 9 })));
+    expect(() => advanceStep(ctx, s)).toThrow(/시나리오 5/);
+    const todo = SICILY2_RULES.titleTodos!(s, ctx).find((x) => x.buttons[0]?.cmd === 'allPending')!;
+    expect(todo.more!.buttons.length).toBe(pendL(s).length + pendD(s).length);
+    const trays = SICILY2_RULES.titleTrays!(s, 'axis');
+    expect(trays.some((x) => x.place === 'pland:41.07' && !/SP|T$/.test(x.title))).toBe(true); // 적의 SP 양은 숨김
+    // 옛 저장 꼴: 맨 위 칸
+    const old = structuredClone(s) as any;
+    old.pendingLandings = old.sicily.pendingLandings; old.pendingDrops = old.sicily.pendingDrops; delete old.sicily.pendingLandings; delete old.sicily.pendingDrops;
+    expect(pendL(old).length).toBe(pendL(s).length);
+    s = applyCommand(ctx, old, cmd('resolveAllPending'));
+    expect(pendL(s).length + pendD(s).length).toBe(0);
+    expect((s as any).pendingLandings).toBeUndefined();
+    expect(() => advanceStep(ctx, s)).not.toThrow();
   });
 });
 
@@ -1016,7 +1036,6 @@ describe('상륙 후 이동·LST 항구·DUKW (18.5h, 18.4f, 18.4e)', () => {
     return { ctx, s: beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed })) };
   };
   it('혼란으로 상륙한 유닛도 1/4 MA는 남고, 정상 상륙은 1/2', async () => {
-    const { resolvePendingLanding } = await import('../src/engine/state');
     const { effectiveMA } = await import('../src/engine/units');
     let sawDg = false, sawOk = false;
     for (let seed = 1; seed <= 25 && !(sawDg && sawOk); seed++) {
@@ -1031,7 +1050,6 @@ describe('상륙 후 이동·LST 항구·DUKW (18.5h, 18.4f, 18.4e)', () => {
     expect(sawDg && sawOk).toBe(true);
   });
   it('DUKW는 SP를 싣고 해안으로, LST는 항구로 전환하면 다음 페이즈부터 보급원', async () => {
-    const { resolvePendingLanding } = await import('../src/engine/state');
     const { convertLstToPort, lstPortAt } = await import('../src/engine/logistics');
     let dukwOk = false, lstOk = false;
     for (let seed = 1; seed <= 40 && !(dukwOk && lstOk); seed++) {
@@ -1216,7 +1234,7 @@ describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
     const mt = airDistance(ctx, 'off:Malta', 'off:Tunisia');
     expect(Number.isFinite(mt)).toBe(true);
     expect(mt).toBeGreaterThan(20);
-    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    let g = structuredClone(s); clearPending(g);
     for (const a of g.aircraft) a.setup = undefined;
     if (g.airActivation) g.airActivation.done = true;
     g.setupPhase = undefined;
@@ -1234,7 +1252,7 @@ describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
   });
   it('항공 수송으로 지도 → 지상 유닛 박스가 딸린 자기 오프맵 기지 (Sicily II 1.4a), 박스 없는 기지는 불가', async () => {
     const { ctx, s } = await load('sicily2-5b');
-    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    let g = structuredClone(s); clearPending(g);
     for (const a of g.aircraft) a.setup = undefined;
     if (g.airActivation) g.airActivation.done = true;
     g.setupPhase = undefined;
@@ -1250,7 +1268,7 @@ describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
   });
   it('요격 때 목표 헥스의 임무 쪽 활성기도 공중전에 참여 (14.4d)', async () => {
     const { ctx, s } = await load('sicily2-5b');
-    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    let g = structuredClone(s); clearPending(g);
     for (const a of g.aircraft) a.setup = undefined;
     if (g.airActivation) g.airActivation.done = true;
     g.setupPhase = undefined;
@@ -1280,7 +1298,7 @@ describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
   });
   it('항공 수송 제한: 전투 유닛만(14.9c), 이미 MA 1/2 넘게 움직인 유닛 불가·전후 합쳐 1/2(14.9d), 이번 페이즈에 옮겨 온 SP 불가(14.9d), 하역 한도 넘는 몫의 수송기는 목적지에 비활성(15.0b C)', async () => {
     const { ctx, s } = await load('sicily2-5b');
-    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    let g = structuredClone(s); clearPending(g);
     for (const a of g.aircraft) a.setup = undefined;
     if (g.airActivation) g.airActivation.done = true;
     g.setupPhase = undefined;

@@ -152,7 +152,7 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
   }
   if (rules?.startStep === 'mv.move' && sc.id === 'sicily2-5b') {
     // 상륙정(LC·LST)이나 DUKW가 있는 해안 헥스의 연합 짐 = ALT 굴림만 남은 상륙 (규칙서 6.0 시나리오 5)
-    s.pendingLandings = [];
+    const pendLand: NonNullable<ReturnType<typeof sicily>['pendingLandings']> = (sicily(s).pendingLandings = []);
     const landHexes = new Set<string>();
     for (const sh of s.ships) if (sh.side === 'allied' && sh.kind === 'landingCraft' && sh.hex && map.isLand(sh.hex)) landHexes.add(sh.hex);
     for (const u of s.units) if (u.side === 'allied' && /DUKW/.test(u.name) && u.hex && map.isLand(u.hex) && map.hex(u.hex)?.coastal) landHexes.add(u.hex);
@@ -164,17 +164,17 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
       const tokens = here.reduce((a, d) => a + d.tokens, 0);
       s.dumps = s.dumps.filter((d) => !here.includes(d));
       for (const u of cargo) { u.hex = null; u.onShip = lcs[0]?.id ?? 'DUKW'; }
-      s.pendingLandings.push({ hex: h, side: 'allied', unitIds: cargo.map((u) => u.id), tokens, lcIds: lcs.map((x) => x.id) });
+      pendLand.push({ hex: h, side: 'allied', unitIds: cargo.map((u) => u.id), tokens, lcIds: lcs.map((x) => x.id) });
     }
     // 공수 임무 헥스(수송기 더미가 있던 곳)의 공수 유닛 = 판정만 남은 강하
-    s.pendingDrops = [];
+    const pendDrop: NonNullable<ReturnType<typeof sicily>['pendingDrops']> = (sicily(s).pendingDrops = []);
     const dropPiles = new Map<string, string[]>();
     for (const r of sc.aircraft) if (r.pile && r.setup) (dropPiles.get(r.pile) ?? dropPiles.set(r.pile, []).get(r.pile)!).push(r.id);
     for (const [h, airIds] of dropPiles) {
       const paras = s.units.filter((u) => u.side === 'allied' && u.hex === h && (u.para || /Gldr/.test(u.name)) && !u.dead);
       if (!paras.length) continue;
       for (const u of paras) u.hex = null;
-      s.pendingDrops.push({ hex: h, side: 'allied', unitIds: paras.map((u) => u.id), aircraftIds: airIds });
+      pendDrop.push({ hex: h, side: 'allied', unitIds: paras.map((u) => u.id), aircraftIds: airIds });
     }
   }
   s.trainbusting = sc.trainbusting.map((t) => ({ hex: t.hex, bySide: t.bySide }));

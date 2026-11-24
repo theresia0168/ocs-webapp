@@ -3,13 +3,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MapData, type HexRecord, type TerrainFile } from '../../src/engine/mapdata';
-import { Actions, advanceStep, beginGame, moveUnits, reachFor, resolvePendingDrop, resolvePendingLanding, RuleError, type GameState } from '../../src/engine/state';
+import { Actions, advanceStep, beginGame, moveUnits, reachFor, RuleError, type GameState } from '../../src/engine/state';
 import { currentStep, actingSide } from '../../src/engine/sequence';
 import type { Ctx } from '../../src/engine/supply';
 import { SICILY2_RULES } from '../../src/rules/sicily2';
 import { autoSetupAll } from '../../src/engine/state';
 import { attackTargets } from '../../src/engine/combat';
 import { onMap } from '../../src/engine/units';
+import { clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from '../sicily2-helpers';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
 
@@ -42,8 +43,8 @@ describe('무작위 자동 플레이', () => {
       let moves = 0, attacks = 0;
       for (let k = 0; k < 3000 && !s.over && s.pos.turn < start + turns; k++) {
         if (s.setupPhase) s = autoSetupAll(ctx, s);
-        for (const p of [...(s.pendingLandings ?? [])]) s = resolvePendingLanding(ctx, s, p.hex);
-        for (const p of [...(s.pendingDrops ?? [])]) s = resolvePendingDrop(ctx, s, p.hex);
+        for (const p of [...pendL(s)]) s = resolvePendingLanding(ctx, s, p.hex);
+        for (const p of [...pendD(s)]) s = resolvePendingDrop(ctx, s, p.hex);
         const st = currentStep(s.pos), side = actingSide(s.pos);
         if (side && st.groundMove) {
           const mine = s.units.filter((u) => u.side === side && onMap(u) && !u.moved && u.mpSpent === 0);

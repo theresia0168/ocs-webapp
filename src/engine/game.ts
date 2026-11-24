@@ -17,7 +17,8 @@ export type TitleArg = string | number
   | { pick: 'choice'; title: string; choices: Array<[label: string, value: string]> }
   | { pick: 'hex'; title: string; hexes: string[]; empty?: string };
 /** 할 일 패널의 타이틀 항목 */
-export interface TitleTodo { text: string; note?: string; buttons: Array<{ label: string; title?: string; cmd: string; args: TitleArg[] }> }
+export interface TitleTodoButton { label: string; title?: string; cmd: string; args: TitleArg[] }
+export interface TitleTodo { text: string; note?: string; buttons: TitleTodoButton[]; /** 접어 둔 버튼 묶음 */ more?: { label: string; buttons: TitleTodoButton[] } }
 
 /** 게임별 규칙 (Sicily II 등). 공용 규칙 엔진이 여기서 수치를 가져온다. */
 export interface GameRules {
@@ -90,6 +91,10 @@ export interface GameRules {
   onAirDrop?(s: GameState, u: Unit): void;
   /** 타이틀 전용 명령 (명령 'titleCmd'). s는 이미 복사본이라 그대로 고친다. 규칙 위반이면 RuleError. args는 JSON 값만 */
   titleCommand?(s: GameState, ctx: { map: MapData; rules: GameRules }, id: string, args: unknown[]): void;
+  /** 지도 아래 대기 칸에 보일 타이틀 전용 묶음 (예: Sicily II 시나리오 5 상륙·공수 대기). viewer = 보는 진영(없으면 모두) */
+  titleTrays?(s: GameState, viewer: Side | null): Array<{ place: string; title: string; side: Side; unitIds: string[] }>;
+  /** 다음 단계로 못 넘어가는 타이틀 전용 이유 (예: 시나리오 5 판정 전). 없으면 null */
+  blockAdvance?(s: GameState): string | null;
   /** 할 일 패널에 보일 타이틀 전용 항목 (버튼을 누르면 고르기 단계를 거쳐 titleCmd를 낸다) */
   titleTodos?(s: GameState, ctx: { map: MapData; rules: GameRules }): TitleTodo[];
   /** 전투 선언 직후, 보급·기습 전에 끼어드는 게임 규칙 (예: Sicily II 2.6b 충성도 검사). 유닛을 없앨 수 있다.
@@ -249,10 +254,6 @@ export interface GameState {
   vpMarks?: Record<string, boolean>;
   /** 남은(가진) 예비 마커 수 (5.7). 없으면 제한 없음 */
   reserveMarkers?: Partial<Record<Side, number>>;
-  /** 시나리오 5: 이미 상륙정이 도착해 ALT 굴림만 남은 상륙 (규칙서 6.0) */
-  pendingLandings?: Array<{ hex: HexId; side: Side; unitIds: string[]; tokens: number; lcIds: string[] }>;
-  /** 시나리오 5: 이미 놓인 공수 임무 (판정만 남음) */
-  pendingDrops?: Array<{ hex: HexId; side: Side; unitIds: string[]; aircraftIds: string[] }>;
   /** 플레이어가 고른 '먼저 낼' 보급 저장소 헥스 (보급 지출은 소유자가 고름) */
   supplyPrefer?: HexId[];
   /** 보급 페이즈 계획: SP를 쓸 수 있는 후보와 플레이어가 뺀 유닛 (단계를 나갈 때 처리) */

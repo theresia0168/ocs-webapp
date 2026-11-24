@@ -25,8 +25,8 @@ import { loadScenario } from './scenarios/vassal';
 import { TITLES, titleById, type PlayMode, type TitleDef } from './titles';
 import { AUTO_SLOT, SAVE_VERSION, newSlotId, writeSave, metaOf, type SaveFile, type SaveMeta } from './saves';
 import { Menu, type NewGameOpts } from './ui/menu';
-import { setupSide, finishSetupSide, resolveAllPending, bindCtx, autoResolveTrivial, advanceSkippingIdle } from './engine/state';
-import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, resolvePendingLanding, resolvePendingDrop, toggleSupplyPrefer, toggleSupplySkip } from './engine/state';
+import { setupSide, finishSetupSide, bindCtx, autoResolveTrivial, advanceSkippingIdle } from './engine/state';
+import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, toggleSupplyPrefer, toggleSupplySkip } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
 import { supplyCoverage, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
@@ -1173,15 +1173,9 @@ function renderActions(): void {
   }
   // 타이틀 전용 할 일 (GameRules.titleTodos — 예: Sicily II 3.3d 공수 BG 교환)
   (ctx.rules.titleTodos?.(game, ctx) ?? []).forEach((td, i) => parts.push(`<div class="pick">${esc(td.text)}</div>`
-    + `<div class="btns">${td.buttons.map((b, j) => btn(b.label, `ttodo:${i}:${j}`, b.title ?? '')).join('')}</div>${td.note ? `<div class="muted">${esc(td.note)}</div>` : ''}`));
-  if ((game.pendingLandings?.length || game.pendingDrops?.length) && st.id === 'mv.move' && !game.setupPhase) {
-    const nl = game.pendingLandings?.length ?? 0, nd = game.pendingDrops?.length ?? 0;
-    parts.push(`<div class="pick">▶ 시나리오 5: 상륙정과 공수 수송기는 이미 도착했습니다. 전투기 초계·함선 이동을 먼저 한 뒤, 상륙(ALT)과 공수 강하를 판정하세요 (규칙서 6.0)</div>`
-      + `<div class="btns">${btn(`상륙 ${nl}곳 · 공수 강하 ${nd}곳 차례로 판정 ▶`, 'pall', '시작 항구 피해처럼 한 곳씩 화면을 옮기며 보여 줍니다')}</div>`
-      + `<details class="pendlist"><summary class="muted">한 곳씩 따로 판정</summary><div class="btns">${(game.pendingLandings ?? []).map((p) => btn(`ALT 상륙 ${p.hex} (${p.unitIds.length}유닛${p.tokens ? `, ${fmtTokens(p.tokens)}` : ''})`, `pland:${p.hex}`, '18.5 ALT: 3 RE마다 2d6')).join('')}`
-      + `${(game.pendingDrops ?? []).map((p) => btn(`공수 강하 ${p.hex} (${p.unitIds.length}유닛)`, `pdrop:${p.hex}`, '요격(14.5)·대공(14.4) 뒤 3.3e 산개·성공 굴림 — 적 전투기는 초계로 먼저 치우세요')).join('')}</div></details>`
-      + '<div class="muted">모두 판정해야 다음 단계로 넘어갈 수 있습니다</div>');
-  }
+    + `<div class="btns">${td.buttons.map((b, j) => btn(b.label, `ttodo:${i}:${j}`, b.title ?? '')).join('')}</div>`
+    + (td.more ? `<details class="pendlist"><summary class="muted">${esc(td.more.label)}</summary><div class="btns">${td.more.buttons.map((b, j) => btn(b.label, `ttodo:${i}:m${j}`, b.title ?? '')).join('')}</div></details>` : '')
+    + (td.note ? `<div class="muted">${esc(td.note)}</div>` : '')));
   const island = game.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined && u.side === acting());
   if (island.length && step().id === 'reinforcement') parts.push(`<div class="pick">▶ 섬 도착 증원 ${island.length}개: 지도 아래 칸에서 고르고 초록 항구를 클릭 (2.1b)</div>`);
   if (st.id === 'firstPlayer') parts.push(`<div>제1플레이어 결정 굴림: 추축 ${game.firstPlayerRolls?.axis ?? '-'}, ${SIDE_KO.allied} ${game.firstPlayerRolls?.allied ?? '-'}</div><div class="btns">${btn('추축 먼저', 'first:axis')}${btn('연합 먼저', 'first:allied')}</div>`);
@@ -1455,12 +1449,12 @@ const placeName = (p: string): string => {
   if (p.startsWith('off:')) return `${p.slice(4)} 오프맵 항공 기지`;
   if (p.startsWith('box:')) return p.slice(4);
   if (p.startsWith('setup:')) { const g = game.setupGroups?.[p.slice(6)]; return g ? `배치 대기 — ${SIDE_KO[g.side]}: ${g.label}` : '배치 대기 항공기'; }
-  if (p.startsWith('pland:')) return `상륙 대기 ${p.slice(6)}`;
-  if (p.startsWith('pdrop:')) return `공수 강하 대기 ${p.slice(6)}`;
+  const tray = ctx.rules.titleTrays?.(game, viewerSide() ?? null).find((x) => x.place === p);
+  if (tray) return tray.title;
   return p;
 };
 /** 오른쪽 위 제목: 오프맵 박스·기지·대기 칸 */
-const placeKind = (p: string) => (p.startsWith('off:') ? '오프맵 항공 기지' : p.startsWith('setup:') || p.startsWith('pland:') || p.startsWith('pdrop:') ? '대기 칸' : '오프맵 박스');
+const placeKind = (p: string) => (p.startsWith('off:') ? '오프맵 항공 기지' : p.startsWith('setup:') || ctx.rules.titleTrays?.(game, null).some((x) => x.place === p) ? '대기 칸' : '오프맵 박스');
 
 /** 오른쪽 위: 헥스 또는 박스 정보 */
 function renderPlace(): void {
@@ -2142,9 +2136,6 @@ async function onAct(a: string): Promise<void> {
       else run(cmd('confirmStartActive'));
       break;
     case 'ferry': if (run(cmd('ferry', x!, Number(y)))) { selHex = U(x!).hex; } break;
-    case 'pland': run(cmd('resolvePendingLanding', a.slice(6))); break;
-    case 'pdrop': run(cmd('resolvePendingDrop', a.slice(6))); break;
-    case 'pall': run(cmd('resolveAllPending')); break;
     case 'beachalt': { if (run(cmd('beach', x!, y as HexId))) { selShip.clear(); selHex = y as HexId; } render(); break; }
     case 'beach': {
       const hex = y as HexId, def = otherSide(side);
@@ -2155,7 +2146,8 @@ async function onAct(a: string): Promise<void> {
     }
     case 'ttodo': {
       // 타이틀 할 일 버튼: 고르기 단계를 차례로 묻고 titleCmd 명령으로 (상태는 명령으로만 바꾼다)
-      const b = ctx.rules.titleTodos?.(game, ctx)[Number(x)]?.buttons[Number(y)];
+      const td = ctx.rules.titleTodos?.(game, ctx)[Number(x)];
+      const b = y?.startsWith('m') ? td?.more?.buttons[Number(y.slice(1))] : td?.buttons[Number(y)];
       if (!b) return;
       const done: Array<string | number> = [];
       const step = async (k: number): Promise<void> => {
@@ -2349,8 +2341,7 @@ function wireView(): void {
     for (const a of g.aircraft) if (a.setup && !a.dead) (groups.get(a.setup) ?? groups.set(a.setup, []).get(a.setup)!).push(a);
     const sdNow = g.setupPhase && g.setupPhase.idx < g.setupPhase.order.length ? g.setupPhase.order[g.setupPhase.idx] : null;
     for (const [k, list] of groups) { const sg = g.setupGroups?.[k]; if (sdNow && (sg?.side ?? list[0]!.side) !== sdNow) continue; out.push({ place: `setup:${k}`, title: `시작 배치 — ${SIDE_KO[sg?.side ?? list[0]!.side]}: ${sg?.label ?? k}`, side: sg?.side ?? list[0]!.side, units: [], aircraft: list }); }
-    for (const p of g.pendingLandings ?? []) out.push({ place: `pland:${p.hex}`, title: `상륙 대기 ${p.hex}${p.tokens && (!viewerSide() || viewerSide() === p.side) ? ` · ${fmtTokens(p.tokens)}` : ''}`, side: p.side, units: p.unitIds.map((id) => g.units.find((u) => u.id === id)!).filter(Boolean), aircraft: [] });
-    for (const p of g.pendingDrops ?? []) out.push({ place: `pdrop:${p.hex}`, title: `공수 강하 대기 ${p.hex}`, side: p.side, units: p.unitIds.map((id) => g.units.find((u) => u.id === id)!).filter(Boolean), aircraft: [] });
+    for (const tr of ctx.rules.titleTrays?.(g, viewerSide() ?? null) ?? []) out.push({ place: tr.place, title: tr.title, side: tr.side, units: tr.unitIds.map((id) => g.units.find((u) => u.id === id)!).filter(Boolean), aircraft: [] });
     const isl = g.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined);
     if (isl.length) out.push({ place: ISLAND_ARRIVAL_BOX, title: '섬 도착 증원 — 적 ZOC 밖 아군 항구에 배치 (2.1b)', side: 'axis', units: isl, aircraft: [] });
     return out;

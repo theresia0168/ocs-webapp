@@ -10,6 +10,7 @@ import { attackTargets } from '../src/engine/combat';
 import { onMap } from '../src/engine/units';
 import { actorOf, applyCommand, cmd, isCommand, mayIssue, rollCheck, type Command } from '../src/engine/commands';
 import { buildSicily2Scenario as buildScenario } from '../src/scenarios/sicily2-build';
+import { clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from './sicily2-helpers';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
 const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), read<TerrainFile>('data/sicily2/terrain_types.json'), read<any>('data/sicily2/map_meta.json'));
@@ -30,8 +31,8 @@ function play(s0: GameState, seed: number, turns: number): { log: Command[]; end
   const t0 = s.pos.turn;
   for (let k = 0; k < 2000 && !s.over && s.pos.turn < t0 + turns; k++) {
     if (s.setupPhase) { tryCmd(cmd('autoAssignSetup', undefined)); tryCmd(cmd('finishSetupSide')); continue; }
-    for (const p of [...(s.pendingLandings ?? [])]) tryCmd(cmd('resolvePendingLanding', p.hex));
-    for (const p of [...(s.pendingDrops ?? [])]) tryCmd(cmd('resolvePendingDrop', p.hex));
+    for (const p of [...pendL(s)]) tryCmd(cmd('resolvePendingLanding', p.hex));
+    for (const p of [...pendD(s)]) tryCmd(cmd('resolvePendingDrop', p.hex));
     const st = currentStep(s.pos), side = actingSide(s.pos);
     if (side && st.groundMove) {
       const mine = s.units.filter((u) => u.side === side && onMap(u) && !u.moved && u.mpSpent === 0);

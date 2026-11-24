@@ -3,6 +3,13 @@
 // 옛 저장 파일은 이 값들을 GameState 맨 위(s.loyalty 등)에 두었다 — 읽을 때 옮겨 담는다.
 
 import type { GameState } from '../../engine/game';
+import type { HexId } from '../../engine/hexgrid';
+import type { Side } from '../../engine/units';
+
+/** 시나리오 5: 이미 상륙정이 도착해 ALT 굴림만 남은 상륙 (규칙서 6.0) */
+export interface PendingLanding { hex: HexId; side: Side; unitIds: string[]; tokens: number; lcIds: string[] }
+/** 시나리오 5: 이미 놓인 공수 임무 (판정만 남음) */
+export interface PendingDrop { hex: HexId; side: Side; unitIds: string[]; aircraftIds: string[] }
 
 export interface SicilyState {
   /** 2.6b 충성도 검사 결과: 편제(f:이름, 없으면 u:유닛 id) → 통과/항복 */
@@ -13,9 +20,12 @@ export interface SicilyState {
   airborneTrade?: { turn: number; extras: string[]; formations: string[] };
   /** 4.1 (선택 규칙): 29 PG 사단 방출 대기 */
   pg29?: { released: boolean };
+  /** 시나리오 5 상륙·공수 대기 (scenario5.ts) */
+  pendingLandings?: PendingLanding[];
+  pendingDrops?: PendingDrop[];
 }
 
-const LEGACY = ['loyalty', 'airborneDropped', 'airborneTrade', 'pg29'] as const;
+const LEGACY = ['loyalty', 'airborneDropped', 'airborneTrade', 'pg29', 'pendingLandings', 'pendingDrops'] as const;
 type Legacy = { [K in (typeof LEGACY)[number]]?: SicilyState[K] };
 type WithSicily = GameState & { sicily?: SicilyState } & Legacy;
 
