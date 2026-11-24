@@ -289,9 +289,14 @@ export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircra
       .sort((x, y) => airFace(y).airCombat - airFace(x).airCombat)[0];
     if (icpt) {
       logp(s, `  요격: ${icpt.name}`);
-      // 공격측 = 요격기. 진 요격기는 비활성, 이긴 요격기는 활성 유지 (14.5)
-      airCombat(s, [icpt], [...mission], (a, wasAtt) => {
-        if (wasAtt) { a.active = false; logp(s, `  ${a.name} 비활성`); } else abortX(a);
+      // 14.4d: 목표 헥스에 있던 임무 쪽 활성기(예: 수송을 받는 아군 기지의 활성기)도 임무기와 함께 공중전에 참여
+      const extras = s.aircraft.filter((a) => !a.dead && a.side === side && a.active && a.base === target && !mission.includes(a));
+      if (extras.length) logp(s, `  목표 헥스의 활성기도 공중전 참여: ${extras.map((a) => a.name).join(', ')} (14.4d)`);
+      // 공격측 = 요격기. 진 요격기는 비활성, 이긴 요격기는 활성 유지 (14.5). 진 임무기는 임무 이탈, 진 참여기는 비활성
+      airCombat(s, [icpt], [...mission, ...extras], (a, wasAtt) => {
+        if (wasAtt) { a.active = false; logp(s, `  ${a.name} 비활성`); }
+        else if (extras.includes(a)) { a.active = false; logp(s, `  ${a.name} 비활성 (14.4d)`); }
+        else abortX(a);
       });
     }
   }

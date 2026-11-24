@@ -1221,6 +1221,26 @@ describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
     const g2 = Actions.mission(ctx, g, { type: 'transport', aircraftIds: tpts.map((t) => t.id), target: 'off:Tunisia', cargoUnitIds: [inf.id] });
     expect(g2.units.find((u) => u.id === inf.id)!.hex).toBe('box:Tunisia');
   });
+  it('요격 때 목표 헥스의 임무 쪽 활성기도 공중전에 참여 (14.4d)', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    for (const a of g.aircraft) a.setup = undefined;
+    if (g.airActivation) g.airActivation.done = true;
+    g.setupPhase = undefined;
+    g = goto(ctx, g, 'mv.move');
+    // 추축 전투기 하나만 활성으로 49.16 기지에 (경계 영공 10헥스)
+    for (const a of g.aircraft) if (a.side === 'axis') a.active = false;
+    const axF = g.aircraft.find((a) => a.side === 'axis' && !a.dead && a.airType === 'F')!;
+    axF.base = '49.16'; axF.active = true; axF.arrivesTurn = undefined;
+    g.airbases.push({ hex: '47.15', side: 'allied', level: 1 }, { hex: '35.06', side: 'allied', level: 1 });
+    const alF = g.aircraft.filter((a) => a.side === 'allied' && !a.dead && a.airType === 'F').slice(0, 2);
+    const [mover, extra] = alF as [typeof alF[0], typeof alF[0]];
+    mover.base = '35.06'; mover.active = true; mover.flown = false; mover.arrivesTurn = undefined; mover.range = 40;
+    extra.base = '47.15'; extra.active = true; extra.arrivesTurn = undefined;
+    const g2 = Actions.mission(ctx, g, { type: 'transfer', aircraftIds: [mover.id], target: '47.15' });
+    expect(g2.log.some((l) => l.includes('요격:'))).toBe(true);
+    expect(g2.log.some((l) => l.includes('공중전 참여') && l.includes(extra.name))).toBe(true);
+  });
   it('항공 수송 제한: 전투 유닛만(14.9c), 이미 MA 1/2 넘게 움직인 유닛 불가·전후 합쳐 1/2(14.9d), 이번 페이즈에 옮겨 온 SP 불가(14.9d), 하역 한도 넘는 몫의 수송기는 목적지에 비활성(15.0b C)', async () => {
     const { ctx, s } = await load('sicily2-5b');
     let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
