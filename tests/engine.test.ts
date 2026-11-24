@@ -1583,3 +1583,20 @@ describe('트럭 재건은 적의 행동으로 잃은 것만 (13.5e)', () => {
     expect(() => Actions.rebuild(ctx, g, 'tr', '5.05')).toThrow(/13\.5e/);
   });
 });
+
+describe('편제 교환 (13.9 2·3)', () => {
+  it('다른 편제의 죽은 같은 유닛이 자리·손실을 이어받고, 원래 유닛은 죽은 유닛 더미로', () => {
+    const ctx = ctxOf(synth());
+    const a = makeUnit(def('a', 'allied', 'leg', 4, { steps: 2, re: 2, formation: '1 Div' }), '5.05'); a.stepsLost = 1;
+    const b = makeUnit(def('b', 'allied', 'leg', 4, { steps: 2, re: 2, formation: '3 Div' }), null); b.dead = true;
+    const c = makeUnit(def('c', 'allied', 'leg', 4, { steps: 2, re: 2, formation: '1 Div' }), null); c.dead = true; // 같은 편제
+    const ind = makeUnit(def('i', 'allied', 'leg', 4, { steps: 2, re: 2 }), null); ind.dead = true; // 독립
+    const g = goto(ctx, mkState([a, b, c, ind]), 'reinforcement');
+    expect(() => Actions.swapFormation(g, 'a', 'c')).toThrow(RuleError);
+    expect(() => Actions.swapFormation(g, 'a', 'i')).toThrow(/13\.9 3/);
+    const g2 = Actions.swapFormation(g, 'a', 'b');
+    const nb = g2.units.find((u) => u.id === 'b')!, na = g2.units.find((u) => u.id === 'a')!;
+    expect(nb.dead).toBe(false); expect(nb.hex).toBe('5.05'); expect(nb.stepsLost).toBe(1);
+    expect(na.dead).toBe(true); expect(na.hex).toBe(null);
+  });
+});

@@ -240,6 +240,37 @@ export function consolidateUnits(s: GameState, keepId: string, otherId: string):
   logp(s, `통합 (13.9): ${other.name}의 ${add}스텝 → ${keep.name} (손실 ${before} → ${keep.stepsLost}${lost ? `, 넘친 ${lost}스텝은 잃음` : ''}), ${other.name}은 죽은 유닛 더미로`);
 }
 
+/** 13.9 (2)·(3)에 걸리는 이유 (없으면 null): 지도·박스의 유닛을 다른 편제의 같은 카운터(죽은 유닛 더미)와 맞바꿈 */
+export function formationSwapIssue(s: GameState, live: Unit, dead: Unit): string | null {
+  if (currentStep(s.pos).id !== 'reinforcement') return '증원 페이즈에만 (13.9)';
+  if (live.side !== phasingSide(s.pos) || dead.side !== live.side) return '자기 증원 페이즈의 자기 유닛만 (13.9)';
+  if (live.dead || !live.hex || live.arrivesTurn !== undefined) return '지도나 박스에 있는 유닛만';
+  if (!dead.dead || dead.arrivesTurn !== undefined) return '맞바꿀 유닛은 죽은 유닛 더미에 있어야 함 (13.9 2)';
+  if (!dead.formation) return '편제 유닛을 독립 유닛으로 바꿀 수는 없음 (13.9 3)';
+  if (dead.formation === live.formation) return '다른 편제의 유닛과만 (13.9 2)';
+  if (!sameCounter(live, dead) || !!live.organic !== !!dead.organic) return '앞뒤 수치가 같은 카운터끼리만 (13.9)';
+  if (live.internal !== 'ok') return `${live.name}: 탄약 부족·고갈이면 불가 (13.9)`;
+  if (live.mode === 'dg') return `${live.name}: DG면 불가 (13.9)`;
+  if (live.onShip) return `${live.name}: 함선에 실려 있음`;
+  return null;
+}
+
+/**
+ * 13.9 (2) 다른 편제의 같은 유닛과 맞바꾸기 / (3) 독립 유닛을 편제에 넣기:
+ * 죽은 유닛 더미의 dead가 live의 자리·모드·손실·마커를 그대로 이어받고, live는 죽은 유닛 더미로. 편제 트럭에 실린 보급도 그대로 넘어감
+ */
+export function swapFormationUnit(s: GameState, liveId: string, deadId: string): void {
+  const live = unitById(s, liveId), dead = unitById(s, deadId);
+  const why = formationSwapIssue(s, live, dead);
+  if (why) throw new RuleError(why);
+  const keep: Array<keyof Unit> = ['hex', 'orientation', 'mode', 'exploitAr', 'stepsLost', 'internal', 'outOfSupply', 'mpSpent', 'moved', 'phaseStartHex', 'released', 'fuel', 'attacked', 'fired', 'constructed', 'stackId', 'loyalty'];
+  for (const k of keep) (dead as unknown as Record<string, unknown>)[k] = live[k];
+  dead.dead = false; dead.selfLost = undefined;
+  for (const d of s.dumps) if (d.onUnitId === live.id) d.onUnitId = dead.id;
+  live.dead = true; live.hex = null; live.stepsLost = 0; live.mode = null; live.stackId = undefined;
+  logp(s, `편제 교환 (13.9 ${live.formation ? '2' : '3'}): ${live.name} ↔ ${dead.name} (${dead.formation}) — ${dead.name}이 그 자리에, ${live.name}은 죽은 유닛 더미로`);
+}
+
 // ---------------- 분견대 (20.0) ----------------
 
 export function createBreakdown(s: GameState, unitId: string, template: Omit<UnitDef, 'id' | 'side'>): Unit {

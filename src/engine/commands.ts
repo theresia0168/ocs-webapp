@@ -54,7 +54,7 @@ const REG = {
   // 포격·항공
   artillery: Actions.artillery, naval: Actions.naval,
   refit: Actions.refit, mission: Actions.mission, chooseIntercept: Actions.chooseIntercept, rebuildAir: noCtx(Actions.rebuildAir),
-  consolidate: noCtx(Actions.consolidate), consolidateAir: noCtx(Actions.consolidateAir),
+  consolidate: noCtx(Actions.consolidate), consolidateAir: noCtx(Actions.consolidateAir), swapFormation: noCtx(Actions.swapFormation),
   planDrop: noCtx(Actions.planDrop), changeDropPlan: noCtx(Actions.changeDropPlan),
   // 보급·수송
   fuelHq: Actions.fuelHq, fuelFormation: Actions.fuelFormation, breakout: Actions.breakout,

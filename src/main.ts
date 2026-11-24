@@ -12,7 +12,7 @@ import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { consolidateAirIssue, isOffMap, type MissionType } from './engine/air';
-import { consolidateIssue } from './engine/reinforce';
+import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
 import { accessibleDumps, totalTokens } from './engine/supply';
 import {
@@ -475,7 +475,7 @@ const randSalt = (): number => { try { return crypto.getRandomValues(new Uint32A
 
 const CMD_KO: Partial<Record<Command['t'], string>> = {
   attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정',
-  rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
+  rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
 };
 function gateLabel(c: Command): string {
@@ -1211,6 +1211,11 @@ function renderActions(): void {
         pairs.push(btn(`통합: ${o.name} → ${k.name}`, `consol:${k.id}:${o.id}`, `13.9: ${o.name}(남은 ${o.steps - o.stepsLost}스텝)을 없애고 ${k.name}(손실 ${k.stepsLost})에 더함. 없앤 유닛은 죽은 유닛 더미로`));
       }
       if (pairs.length) parts.push(`<div class="muted">부대 통합 (13.9): 같은 헥스의 같은 카운터 다단계 유닛 (탄약 부족·고갈·DG 아님)</div><div class="btns">${pairs.join('')}</div>`);
+      // 13.9 (2)·(3): 이 헥스 유닛을 다른 편제의 죽은 같은 유닛과 맞바꾸기
+      const deadF = game.units.filter((u) => u.side === ph && u.dead && u.formation);
+      const swaps: string[] = [];
+      for (const l of list) for (const d of deadF) if (!formationSwapIssue(game, l, d)) swaps.push(btn(`편제 교환: ${l.name} → ${d.name}`, `fswap:${l.id}:${d.id}`, `13.9 (${l.formation ? '2' : '3'}): 죽은 유닛 더미의 ${d.name}(${d.formation})이 이 자리·모드·손실을 이어받고, ${l.name}은 죽은 유닛 더미로`));
+      if (swaps.length) parts.push(`<div class="muted">편제 교환 (13.9 2·3): 다른 편제의 죽은 같은 카운터와 맞바꿔 망가진 편제를 채움</div><div class="btns">${swaps.join('')}</div>`);
     }
     const deadAir = game.aircraft.filter((a) => a.side === ph && (a.dead || a.stepsLost > 0));
     if (deadAir.length && p.air) parts.push(`<div class="btns">${deadAir.map((a) => btn(`항공 재건: ${a.name}`, `rebuildAir:${a.id}`)).join('')}</div>`);
@@ -2076,6 +2081,7 @@ async function onAct(a: string): Promise<void> {
     }
     case 'rebuild': if (selHex) run(cmd('rebuild', x!, selHex!)); else flash('재건할 헥스를 먼저 선택'); break;
     case 'consol': run(cmd('consolidate', x!, y!)); break;
+    case 'fswap': run(cmd('swapFormation', x!, y!)); break;
     case 'dplan': run(cmd('changeDropPlan', x!, y === 'cancel' ? 'cancel' : 'delay')); break;
     case 'dplanNew': {
       const u = U(x!); if (!u) return;

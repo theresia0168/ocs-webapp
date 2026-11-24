@@ -637,6 +637,8 @@ export const Actions = {
   rebuildAir: (p: GameState, id: string, base: string) => act(p, (s) => R.rebuildAircraft(s, id, base)),
   /** 13.9 부대 통합: 다단계 유닛 (증원 페이즈) */
   consolidate: (p: GameState, keepId: string, otherId: string) => act(p, (s) => R.consolidateUnits(s, keepId, otherId)),
+  /** 13.9 (2)·(3) 다른 편제의 죽은 같은 유닛과 맞바꾸기 (증원 페이즈) */
+  swapFormation: (p: GameState, liveId: string, deadId: string) => act(p, (s) => R.swapFormationUnit(s, liveId, deadId)),
   /** 13.9 (4) 감소한 항공기 둘 → 완편 하나 (어느 페이즈든) */
   consolidateAir: (p: GameState, keepId: string, otherId: string) => act(p, (s) => A.consolidateAircraft(s, keepId, otherId)),
   breakdown: (p: GameState, id: string) => act(p, (s) => {
