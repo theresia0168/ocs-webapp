@@ -89,6 +89,7 @@ let lastViewer: Side | null = null;
 /** 전투 처리 중 결정을 내리는 진영 (방어측 보급·AR·손실은 방어측) */
 const pendingSide = (): Side | null => {
   if (game?.pendingIntercept) return otherSide(game.pendingIntercept.side); // 14.5 요격 결정은 방어측
+  if (game?.titleWait) return game.titleWait.side; // 타이틀 규칙의 결정 대기
   const p = game?.pending;
   if (!p || p.stage === 'done') return null;
   return p.stage === 'defSupply' || p.stage === 'defender' ? otherSide(p.attackerSide) : p.attackerSide;
@@ -1173,9 +1174,9 @@ function renderActions(): void {
   }
   // 타이틀 전용 할 일 (GameRules.titleTodos — 예: Sicily II 3.3d 공수 BG 교환)
   (ctx.rules.titleTodos?.(game, ctx) ?? []).forEach((td, i) => parts.push(`<div class="pick">${esc(td.text)}</div>`
-    + `<div class="btns">${td.buttons.map((b, j) => btn(b.label, `ttodo:${i}:${j}`, b.title ?? '')).join('')}</div>`
+    + (td.side && net && mySide() !== td.side ? `<div class="muted">${SIDE_KO[td.side]} 플레이어의 결정을 기다리는 중</div>` : `<div class="btns">${td.buttons.map((b, j) => btn(b.label, `ttodo:${i}:${j}`, b.title ?? '')).join('')}</div>`
     + (td.more ? `<details class="pendlist"><summary class="muted">${esc(td.more.label)}</summary><div class="btns">${td.more.buttons.map((b, j) => btn(b.label, `ttodo:${i}:m${j}`, b.title ?? '')).join('')}</div></details>` : '')
-    + (td.note ? `<div class="muted">${esc(td.note)}</div>` : '')));
+    + (td.note ? `<div class="muted">${esc(td.note)}</div>` : ''))));
   const island = game.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined && u.side === acting());
   if (island.length && step().id === 'reinforcement') parts.push(`<div class="pick">▶ 섬 도착 증원 ${island.length}개: 지도 아래 칸에서 고르고 초록 항구를 클릭 (2.1b)</div>`);
   if (st.id === 'firstPlayer') parts.push(`<div>제1플레이어 결정 굴림: 추축 ${game.firstPlayerRolls?.axis ?? '-'}, ${SIDE_KO.allied} ${game.firstPlayerRolls?.allied ?? '-'}</div><div class="btns">${btn('추축 먼저', 'first:axis')}${btn('연합 먼저', 'first:allied')}</div>`);

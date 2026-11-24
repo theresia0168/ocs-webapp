@@ -19,6 +19,7 @@ import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from '
 import { scenario5Block, scenario5Commands, scenario5Todos, scenario5Trays } from './scenario5';
 
 const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands };
+const WAIT_ANSWERS = ['dropIntercept'];
 import { PORT_DAMAGE_PCT } from '../ocs43-charts';
 import type { Side, Unit } from '../../engine/units';
 
@@ -232,6 +233,8 @@ export const SICILY2_RULES: GameRules = {
   titleCommand(s, ctx, id, args) {
     const f = TITLE_COMMANDS[id];
     if (!f) throw new RuleError(`모르는 행동: ${id}`);
+    // 결정 대기(s.titleWait) 중엔 그 결정 명령만 (지금은 시나리오 5 요격 선택뿐)
+    if (s.titleWait && !WAIT_ANSWERS.includes(id)) throw new RuleError(s.titleWait.text);
     f(s, ctx, args);
   },
   titleTodos: (s, ctx) => [...airborneTodos(s, ctx), ...scenario5Todos(s, ctx)],

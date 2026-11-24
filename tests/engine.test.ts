@@ -17,7 +17,7 @@ import { demoScenario, DEMO_HEXES } from '../src/scenarios/sicily2-demo';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, setStartActive } from '../src/engine/setup';
 import { payTokens } from '../src/engine/supply';
 import { applyCommand, cmd } from '../src/engine/commands';
-import { clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from './sicily2-helpers';
+import { answerIntercept, clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from './sicily2-helpers';
 
 const read = <T>(p: string): T => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf-8')) as T;
 const terrain = read<TerrainFile>('data/sicily2/terrain_types.json');
@@ -556,9 +556,25 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     ftr.base = pd.hex; ftr.active = true; ftr.arrivesTurn = undefined; ftr.setup = undefined;
     const hx = ctx.map.hex(pd.hex)!; const old = hx.features.flak; (hx.features as { flak?: number }).flak = 30;
     try {
-      const r = resolvePendingDrop(ctx, g, pd.hex);
-      const log = r.log.slice(g.log.length).join(' ');
-      expect(log).toMatch(/요격|대공 사격/);
+      const { actorOf } = await import('../src/engine/commands');
+      // 방어측(추축)이 고를 때까지 멈춤 (14.5): 강하는 대기에 남고, 다른 행동은 거부, 명령 주인은 추축
+      const w = applyCommand(ctx, g, cmd('titleCmd', 'dropPending', pd.hex));
+      expect(w.titleWait?.side).toBe('axis');
+      expect(pendD(w).some((x) => x.hex === pd.hex)).toBe(true);
+      expect(actorOf(w, cmd('titleCmd', 'dropIntercept', ftr.id))).toBe('axis');
+      expect(() => applyCommand(ctx, w, cmd('titleCmd', 'dropPending', pd.hex))).toThrow(RuleError); // 이미 기다리는 중 — 다시 판정 못 함
+      expect(SICILY2_RULES.titleTodos!(w, ctx)[0]!.buttons.some((b) => b.args[0] === ftr.id)).toBe(true);
+      expect(() => applyCommand(ctx, w, cmd('titleCmd', 'dropIntercept', 'nope'))).toThrow(RuleError);
+      // 요격: 고른 전투기로 공중전
+      const r = applyCommand(ctx, w, cmd('titleCmd', 'dropIntercept', ftr.id));
+      expect(r.titleWait).toBeFalsy();
+      expect(pendD(r).some((x) => x.hex === pd.hex)).toBe(false);
+      expect(r.log.slice(w.log.length).join(' ')).toMatch(/요격: /);
+      // 요격 안 함: 공중전 없이 대공만
+      const n = applyCommand(ctx, w, cmd('titleCmd', 'dropIntercept', ''));
+      const nl = n.log.slice(w.log.length).join(' ');
+      expect(nl).toMatch(/요격하지 않음/);
+      expect(nl).not.toMatch(/요격: /);
     } finally { (hx.features as { flak?: number }).flak = old; }
   });
   it('시나리오 5: 상륙·공수 대기를 판정하기 전에는 이동 단계를 넘길 수 없음', async () => {
@@ -866,6 +882,7 @@ describe('시나리오 5 시작 상태 (규칙서 6.0)', () => {
     old.pendingLandings = old.sicily.pendingLandings; old.pendingDrops = old.sicily.pendingDrops; delete old.sicily.pendingLandings; delete old.sicily.pendingDrops;
     expect(pendL(old).length).toBe(pendL(s).length);
     s = applyCommand(ctx, old, cmd('resolveAllPending'));
+    for (let k = 0; k < 3 && s.titleWait; k++) { s = answerIntercept(ctx, s); if (pendL(s).length + pendD(s).length) s = applyCommand(ctx, s, cmd('resolveAllPending')); }
     expect(pendL(s).length + pendD(s).length).toBe(0);
     expect((s as any).pendingLandings).toBeUndefined();
     expect(() => advanceStep(ctx, s)).not.toThrow();

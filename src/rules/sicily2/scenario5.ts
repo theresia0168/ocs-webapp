@@ -63,23 +63,37 @@ export function resolveLanding(s: GameState, ctx: Ctx, hex: HexId): void {
   notify(s, `ALT 상륙 판정 — ${hex}`, lines, 'roll', steps);
 }
 
-/** 이미 놓인 공수 임무를 판정 (요격 14.5·대공 14.4 → 산개·성공 굴림). s는 복사본
- *  ⚠ 요격은 아직 자동(가장 센 전투기) — 방어측 선택(14.5)은 따로 */
-export function resolveDrop(s: GameState, ctx: Ctx, hex: HexId): void {
+/**
+ * 이미 놓인 공수 임무를 판정 (요격 14.5·대공 14.4 → 산개·성공 굴림). s는 복사본.
+ * 요격할 수 있는 방어측 전투기가 있으면 방어측이 고를 때까지 멈춘다 (interceptor 없이 부르면): 강하는 대기 목록에 남고 s.titleWait.
+ * interceptor: 고른 전투기 id, null = 요격 안 함, 'auto' = 가장 센 전투기 (자동 진행용)
+ */
+export function resolveDrop(s: GameState, ctx: Ctx, hex: HexId, interceptor?: string | null | 'auto'): boolean {
   const list = sicily(s).pendingDrops ?? [];
   const i = list.findIndex((x) => x.hex === hex);
   if (i < 0) throw new RuleError('대기 중인 공수 강하가 없음');
   if (currentStep(s.pos).id !== 'mv.move') throw new RuleError('유닛 공수는 이동 페이즈에만 (14.10b)');
   const pd = list[i]!;
+  const planes = pd.aircraftIds.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a && !a.dead);
+  const en = pd.side === 'axis' ? 'allied' : 'axis';
+  if (interceptor === undefined && planes.length) {
+    const cand = A.interceptCandidates(s, ctx, pd.side, hex, 'drop');
+    if (cand.length) {
+      sicily(s).dropIntercept = { hex, candidates: cand.map((a) => a.id) };
+      s.titleWait = { side: en, text: `공수 강하 ${hex}: 방어측(${en === 'axis' ? '추축' : '연합'})의 요격 결정을 먼저 기다리세요 (14.5)` };
+      logp(s, `공수 강하 ${hex}: 방어측(${en === 'axis' ? '추축' : '연합'}) 결정 대기 — 경계 영공 안, 전투기 ${cand.length}기로 가로챌 수 있음 (14.5)`);
+      return false;
+    }
+  }
   list.splice(i, 1);
   let units = pd.unitIds.map((id) => unitById(s, id));
   // 요격(14.5)·대공(14.4): 이탈한 수송기의 화물은 기지로 돌아가고, 대공으로 줄어든 수송량만큼 화물을 잃는다 (14.4g, 화물 쪽으로 반올림)
-  const planes = pd.aircraftIds.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a && !a.dead);
+  const icpt = interceptor === 'auto' || interceptor === undefined ? 'auto' : interceptor ? s.aircraft.find((a) => a.id === interceptor) ?? null : null;
   const cap = (l: typeof planes) => l.reduce((x, a) => x + (a.dead ? 0 : airFace(a).capacityT ?? 0), 0);
   const cap0 = cap(planes);
   const aborted: typeof planes = [];
   const logStart = s.log.length;
-  const alive = planes.length ? A.defendMission(s, ctx, pd.side, planes, hex, 'drop', 'auto', (a) => { aborted.push(a); }) : [];
+  const alive = planes.length ? A.defendMission(s, ctx, pd.side, planes, hex, 'drop', icpt, (a) => { aborted.push(a); }) : [];
   if (cap0 > 0 && planes.length) {
     const n = units.length;
     const back = Math.floor((n * cap(aborted)) / cap0);
@@ -94,6 +108,22 @@ export function resolveDrop(s: GameState, ctx: Ctx, hex: HexId): void {
   }
   A.dropUnitsAt(s, ctx, pd.side, hex, units, (u) => /Gldr/.test(u.name));
   for (const id of pd.aircraftIds) { const a = s.aircraft.find((x) => x.id === id); if (a) a.flown = true; }
+  return true;
+}
+
+/** 방어측 요격 결정 (14.5): 고른 전투기(없으면 요격 안 함)로 기다리던 강하를 판정 */
+export function chooseDropIntercept(s: GameState, ctx: Ctx, fighterId: string | null): void {
+  const w = sicily(s).dropIntercept;
+  if (!w) throw new RuleError('요격 결정을 기다리는 공수 강하가 없음');
+  if (fighterId) {
+    if (!w.candidates.includes(fighterId)) throw new RuleError('경계 영공이 목표에 닿는 활성 전투기만 요격할 수 있음 (14.5)');
+    const a = s.aircraft.find((x) => x.id === fighterId);
+    if (!a || a.dead || !a.active) throw new RuleError('활성 전투기가 아님');
+  }
+  sicily(s).dropIntercept = undefined;
+  s.titleWait = null;
+  if (!fighterId) logp(s, `  방어측: 요격하지 않음 (14.5)`);
+  resolveDrop(s, ctx, w.hex, fighterId);
 }
 
 /** 남은 상륙·공수 대기를 모두 차례로 판정하고, 알림을 하나로 묶는다 (시작 항구 피해처럼 한 곳씩 보여 줌) */
@@ -102,7 +132,7 @@ export function resolveAll(s: GameState, ctx: Ctx): void {
   const ls = pendingL(s).map((p) => p.hex), ds = pendingD(s).map((p) => p.hex);
   if (!ls.length && !ds.length) throw new RuleError('판정할 상륙·공수 대기가 없음');
   for (const h of ls) resolveLanding(s, ctx, h);
-  for (const h of ds) resolveDrop(s, ctx, h);
+  for (const h of ds) if (!resolveDrop(s, ctx, h)) break; // 방어측 요격 결정이 필요하면 거기서 멈춤
   const added = (s.notices ?? []).slice(n0);
   if (added.length > 1) {
     s.notices = [...(s.notices ?? []).slice(0, n0), {
@@ -115,7 +145,8 @@ export function resolveAll(s: GameState, ctx: Ctx): void {
 
 export const scenario5Commands: Record<string, (s: GameState, ctx: Ctx, args: unknown[]) => void> = {
   landPending: (s, ctx, [hex]) => resolveLanding(s, ctx, String(hex)),
-  dropPending: (s, ctx, [hex]) => resolveDrop(s, ctx, String(hex)),
+  dropPending: (s, ctx, [hex]) => { resolveDrop(s, ctx, String(hex)); },
+  dropIntercept: (s, ctx, [fighterId]) => chooseDropIntercept(s, ctx, fighterId ? String(fighterId) : null),
   allPending: (s, ctx) => resolveAll(s, ctx),
 };
 
@@ -127,6 +158,18 @@ export const scenario5Block: NonNullable<GameRules['blockAdvance']> = (s) => {
 };
 
 export const scenario5Todos: NonNullable<GameRules['titleTodos']> = (s) => {
+  const w = sicilyPeek(s).dropIntercept;
+  if (w && s.titleWait) {
+    const fighters = w.candidates.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a && !a.dead && a.active);
+    return [{
+      side: s.titleWait.side,
+      text: `▶ ${s.titleWait.side === 'axis' ? '추축' : '연합'} 결정: 공수 강하 ${w.hex}를 요격할 전투기를 고르세요 (14.5). 요격 뒤 대공(14.4)·산개·성공 굴림`,
+      buttons: [
+        ...fighters.map((a) => ({ label: `${a.name} (공중전 ${airFace(a).airCombat})로 요격`, cmd: 'dropIntercept', args: [a.id] })),
+        { label: '요격 안 함', cmd: 'dropIntercept', args: [''] },
+      ],
+    }];
+  }
   const ls = pendingL(s), ds = pendingD(s);
   if ((!ls.length && !ds.length) || currentStep(s.pos).id !== 'mv.move' || s.setupPhase) return [];
   const todo: TitleTodo = {

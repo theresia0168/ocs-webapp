@@ -18,7 +18,7 @@ export type TitleArg = string | number
   | { pick: 'hex'; title: string; hexes: string[]; empty?: string };
 /** 할 일 패널의 타이틀 항목 */
 export interface TitleTodoButton { label: string; title?: string; cmd: string; args: TitleArg[] }
-export interface TitleTodo { text: string; note?: string; buttons: TitleTodoButton[]; /** 접어 둔 버튼 묶음 */ more?: { label: string; buttons: TitleTodoButton[] } }
+export interface TitleTodo { text: string; note?: string; /** 이 진영만 버튼을 누를 수 있음 (온라인에서 상대에겐 '결정 대기'만) */ side?: Side; buttons: TitleTodoButton[]; /** 접어 둔 버튼 묶음 */ more?: { label: string; buttons: TitleTodoButton[] } }
 
 /** 게임별 규칙 (Sicily II 등). 공용 규칙 엔진이 여기서 수치를 가져온다. */
 export interface GameRules {
@@ -223,6 +223,8 @@ export interface GameState {
   pending: Pending | null;
   /** 항공 임무의 방어측 요격 결정 대기 (14.5) */
   pendingIntercept?: PendingIntercept | null;
+  /** 타이틀 규칙이 한 진영의 결정을 기다리는 중 (예: Sicily II 시나리오 5 공수 강하의 방어측 요격 선택). 그동안 그 진영의 titleCmd만 받는다 */
+  titleWait?: { side: Side; text: string } | null;
   /** 지금 움직이는 유닛·스택 (6.1g: 다른 유닛을 움직이면 이 유닛들의 이동은 끝난다) */
   activeIds: string[];
   /** 예정된 보급 도착 (시나리오) */

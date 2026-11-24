@@ -23,6 +23,8 @@ export interface SicilyState {
   /** 시나리오 5 상륙·공수 대기 (scenario5.ts) */
   pendingLandings?: PendingLanding[];
   pendingDrops?: PendingDrop[];
+  /** 시나리오 5 공수 강하: 방어측 요격 결정 대기 (14.5) — 그 강하 헥스와 고를 수 있는 전투기 */
+  dropIntercept?: { hex: HexId; candidates: string[] };
 }
 
 const LEGACY = ['loyalty', 'airborneDropped', 'airborneTrade', 'pg29', 'pendingLandings', 'pendingDrops'] as const;
