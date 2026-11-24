@@ -252,7 +252,7 @@ export function pathTo(reach: Map<HexId, ReachNode>, target: HexId): HexId[] {
  * 유닛(또는 스택)이 이 페이즈에 갈 수 있는 헥스.
  * 스택이면 가장 느린 유닛 기준으로 각자 계산한 교집합 (6.1e, 6.1f).
  */
-export function reachable(s: GameState, map: MapData, movers: Unit[], phase: MovePhase, forbidden?: (side: Side, hex: HexId) => boolean): Map<HexId, ReachNode> {
+export function reachable(s: GameState, map: MapData, movers: Unit[], phase: MovePhase, forbidden?: (side: Side, hex: HexId, s?: GameState) => boolean): Map<HexId, ReachNode> {
   if (!movers.length) return new Map();
   const lead = movers[0]!;
   if (!lead.hex || movers.some((u) => u.moved || u.hex !== lead.hex)) return new Map();
@@ -270,7 +270,7 @@ export function reachable(s: GameState, map: MapData, movers: Unit[], phase: Mov
       zoc, negated,
       enterEnemyNonCombat: canAttack(u),
       trainbusting: true, unitRules: true,
-      forbidden: forbidden ? (h) => forbidden(u.side, h) : undefined,
+      forbidden: forbidden ? (h) => forbidden(u.side, h, s) : undefined,
     });
     if (!acc) { acc = r; continue; }
     const merged = new Map<HexId, ReachNode>();

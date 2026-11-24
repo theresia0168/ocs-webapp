@@ -820,6 +820,37 @@ describe('Sicily II 시나리오 2·6 특별 규칙 (규칙서 6.0)', () => {
   });
 });
 
+describe('Sicily II 시나리오 지도 구역 (6.0 Map Area)', () => {
+  it('시나리오 1·2·3: 시작 배치는 모두 구역 안, 구역 밖으로는 이동 불가, 시나리오 4는 제한 없음', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const { outsideArea } = await import('../src/rules/sicily2/area');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    for (const id of ['sicily2-1a', 'sicily2-2a', 'sicily2-3b']) {
+      const s = buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+      const out = s.units.filter((u) => u.hex && !u.hex.startsWith('box:') && !u.dead && outsideArea(s, u.hex));
+      expect(out.map((u) => `${u.name}@${u.hex}`), id).toEqual([]);
+      const area = SICILY2_RULES.playArea!(s, map)!;
+      expect(area.size).toBeGreaterThan(50);
+      expect(area.size).toBeLessThan(map.hexes.size);
+      // 구역 가장자리의 지상 유닛: 이동 범위에 구역 밖 헥스가 없음
+      const { reachable } = await import('../src/engine/movement');
+      const u = s.units.find((x) => x.hex && !x.hex.startsWith('box:') && !x.dead && x.kind === 'combat')!;
+      const reach = reachable(s, map, [u], 'movement', ctx.rules.forbiddenHex);
+      expect([...reach.keys()].filter((h) => outsideArea(s, h))).toEqual([]);
+    }
+    {
+      const { traceSources } = await import('../src/engine/supply');
+      const s1 = buildScenario(read<any>('data/sicily2/scenarios/sicily2-1a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+      const src = [...traceSources(s1, ctx, 'allied')];
+      expect(src).toContain('31.12');
+      expect(src.filter((h) => outsideArea(s1, h))).toEqual([]); // 철도로 이어진 하차 헥스도 구역 안만 (12.6a)
+    }
+    const s4 = buildScenario(read<any>('data/sicily2/scenarios/sicily2-4a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+    expect(SICILY2_RULES.playArea!(s4, map)).toBeNull();
+  });
+});
+
 describe('Sicily II 도착표 이벤트·LST 복귀', () => {
   it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');

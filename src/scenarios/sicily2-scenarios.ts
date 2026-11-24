@@ -4,9 +4,12 @@
 // 턴 번호: 1 = 7월 10일, 2 = 14일, 3 = 17일, 4 = 21일, 5 = 24일 … 16 = 8월 31일.
 
 import type { ScenarioRules } from '../engine/game';
+import type { Sicily2Area } from '../rules/sicily2/area';
 
 export interface Sicily2Scenario extends ScenarioRules {
   lastTurn: number;
+  /** 지도 구역 (6.0 Map Area). 없으면 지도 전체 */
+  area?: Sicily2Area;
   /** 이 이름의 항공 유닛만 활성으로 시작, 나머지(양측)는 비활성 */
   activeAirOnly?: string;
   /** 시나리오 고유 증원: 이 카운터 이름의 유닛 하나를 그 턴 증원 페이즈에 '섬 도착'(적 ZOC 밖 사용 가능 항구, 1.2c)으로 */
@@ -25,7 +28,7 @@ const VP_RULES = [
 
 export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
   'sicily2-1a': {
-    setupOrder: ['axis', 'allied'],
+    setupOrder: ['axis', 'allied'], area: { maxCol: 31 },
     name: '시나리오 1: Western Sicily', reserveMarkers: { axis: 1, allied: 3 }, startTurn: 3, lastTurn: 5, firstPlayer: 'allied',
     supplySources: { axis: ['31.25'], allied: ['31.12'] }, portsAreSources: { axis: false, allied: false },
     noRepl: true, noReinforcements: true,
@@ -33,7 +36,7 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
     special: ['지도: 31.xx 열과 그 서쪽만', '이탈리아군은 아무도 충성도 검사를 하지 않은 상태', '보충 굴림·증원·새 SP 없음', '보급원: 추축 31.25, 연합 31.12 (항구는 보급원 아님)'],
   },
   'sicily2-2a': {
-    setupOrder: ['allied', 'axis'],
+    setupOrder: ['allied', 'axis'], area: { minCol: 38, maxCol: 45 },
     name: '시나리오 2: Gela Counterattack', reserveMarkers: { axis: 3, allied: 0 }, startTurn: 1, lastTurn: 1, firstPlayer: 'axis',
     supplySources: { axis: ['38.17'] }, portsAreSources: { axis: false },
     noRepl: true, noReinforcements: true, gs: { axis: 2 }, halfTurn: true,
@@ -41,7 +44,7 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
     special: ['7월 10일 추축 플레이어 턴만 진행 (1/2턴, 1인용)', '지도: 38.xx ~ 45.xx 열', '증원 없음', '추축 보급원 38.17', '함선은 포격을 아껴 둔 상태'],
   },
   'sicily2-3b': {
-    setupOrder: ['allied', 'axis'],
+    setupOrder: ['allied', 'axis'], area: { minCol: 49, maxRow: 20 },
     name: '시나리오 3: Primosole Bridge', reserveMarkers: { axis: 4, allied: 4 }, startTurn: 2, lastTurn: 3, firstPlayer: 'allied',
     supplySources: { axis: ['52.18', '52.20', '53.20'] }, portsAreSources: { axis: false },
     noRepl: true, gs: { axis: 2, allied: 2 }, gsEveryTurn: true,

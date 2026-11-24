@@ -14,6 +14,7 @@ import { d6 } from '../../engine/rng';
 import { currentStep } from '../../engine/sequence';
 import * as V from './victory';
 import { onCombatDeclared } from './loyalty';
+import { outsideArea, sicilyPlayArea } from './area';
 import { sicily, sicilyPeek } from './state';
 import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from './airborne';
 import { scenario5Block, scenario5Commands, scenario5Todos, scenario5Trays } from './scenario5';
@@ -294,7 +295,9 @@ export const SICILY2_RULES: GameRules = {
     capturable: (u) => !u.organic && u.faces.move.mobility === 'truck' && u.faces.move.ma > 10, // 마차(MA 10 이하)·노새 제외
     roundUnit: (g) => (g.some((u) => (u.points ?? 1) === 0.5) ? 0.5 : 1),
   },
-  forbiddenHex: (side, hex) => side === 'allied' && /^(5[89]|6\d)\./.test(hex), // 1.2d 연합 지상 유닛은 이탈리아 끝(58열 이상)에 못 들어감
+  // 1.2d 연합 지상 유닛은 이탈리아 끝(58열 이상)에 못 들어감 + 시나리오 1·2·3의 지도 구역 밖 (6.0 Map Area)
+  forbiddenHex: (side, hex, s) => (side === 'allied' && /^(5[89]|6\d)\./.test(hex)) || outsideArea(s, hex),
+  playArea: (s, map) => sicilyPlayArea(s, map),
   ferry: { side: 'axis', capT: 4 }, // 2.2b 노선마다 1 SP
   facilityOnlyAircraft: /B-17|B-24|Wellington/, // 1.9c
   // 1.8: 추축 = 독일(루프트바페 포함)·이탈리아, 연합 = 영연방(영국·캐나다·RN)·미국(미군·미 함선·프랑스)

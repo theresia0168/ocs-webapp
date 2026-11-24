@@ -325,7 +325,8 @@ export function traceSources(s: GameState, ctx: Ctx, side: Side): Set<HexId> {
   for (let iter = 0; iter < 10; iter++) {
     const rail = railNetwork(s, ctx, side, [...src], true);
     let grew = false;
-    for (const h of rail.detrainable) if (!src.has(h)) { src.add(h); grew = true; }
+    // 그 진영 지상 유닛이 들어갈 수 없는 헥스(시나리오 구역 밖 등, GameRules.forbiddenHex)는 하차 보급원이 아님
+    for (const h of rail.detrainable) if (!src.has(h) && !ctx.rules.forbiddenHex?.(side, h, s)) { src.add(h); grew = true; }
     for (const ex of extenders) {
       if (linked.has(ex.id)) continue;
       const f = ex.faces.move;
