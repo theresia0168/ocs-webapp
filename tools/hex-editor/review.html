@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>지도 분류기 검수</title>
+<style>
+  :root { --bg:#1d2126; --panel:#262b31; --line:#3a414a; --fg:#e6e8eb; --dim:#9aa3ad; --acc:#4da3ff; --ok:#3fb950; --warn:#e3b341; --bad:#f85149; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, "Malgun Gothic", sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:15px; margin:0 8px 0 0; }
+  button, select { background:#323941; color:var(--fg); border:1px solid var(--line); border-radius:5px; padding:4px 9px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.on { background:#1f4f86; border-color:var(--acc); }
+  button.primary { background:#1f6f3a; border-color:var(--ok); }
+  kbd { font:11px monospace; background:#11151a; border:1px solid var(--line); border-radius:3px; padding:0 4px; color:var(--dim); }
+  main { display:grid; grid-template-columns:minmax(320px, 760px) minmax(320px, 1fr); gap:12px; padding:12px; }
+  #cvWrap { position:relative; }
+  canvas { width:100%; height:auto; background:#000; border-radius:6px; display:block; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; margin-bottom:10px; }
+  .panel h2 { font-size:13px; margin:0 0 6px; color:var(--dim); font-weight:600; }
+  .tg { display:inline-flex; align-items:center; gap:6px; margin:2px; position:relative; overflow:hidden; }
+  .tg .bar { position:absolute; left:0; bottom:0; height:3px; background:var(--warn); }
+  .tg.diff { outline:2px dashed var(--warn); outline-offset:1px; }
+  table { border-collapse:collapse; width:100%; }
+  td { padding:3px 4px; border-top:1px solid var(--line); vertical-align:middle; }
+  tr.sel td { background:#2f3a47; }
+  .flag { display:inline-block; background:#5a2a1a; color:#ffcfb8; border-radius:4px; padding:0 6px; margin:2px 4px 2px 0; font-size:12px; }
+  .flag.soft { background:#3d3a1a; color:#f2e3a0; }
+  .dim { color:var(--dim); }
+  .stat { font-size:12px; color:var(--dim); }
+  #msg { color:var(--warn); }
+  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .help { font-size:12px; color:var(--dim); }
+  @media (max-width: 800px){ main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔎 지도 분류기 검수</h1>
+  <select id="title"></select>
+  <button id="mPri" class="on">확신 낮은·문제 순</button>
+  <button id="mFlag">일관성 문제만</button>
+  <button id="mRand">표본 점검 50</button>
+  <label class="stat"><input type="checkbox" id="landOnly" checked> 육지 헥스만</label>
+  <span id="pos" class="stat"></span>
+  <span style="flex:1"></span>
+  <button id="retrain">🔁 다시 학습</button>
+  <span id="job" class="stat"></span>
+  <a href="index.html" class="stat" style="color:var(--acc)">← 헥스 편집기</a>
+</header>
+<main>
+  <div>
+    <div id="cvWrap"><canvas id="cv" width="760" height="760"></canvas></div>
+    <div class="help" style="margin-top:6px">
+      지형 <kbd>1</kbd>–<kbd>0</kbd> · 정착지 <kbd>M</kbd> · 헥스변 고르기 <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd>/<kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> (북서·북·북동/남서·남·남동)
+      · 헥스변 특징 <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd><kbd>B</kbd> · <kbd>Enter</kbd> 맞음/고친 대로 저장 후 다음 · <kbd>→</kbd> 건너뛰기 · <kbd>←</kbd> 이전 · <kbd>O</kbd> 겹쳐 그리기 끄기
+    </div>
+  </div>
+  <div>
+    <div class="panel"><h2 id="hexTitle">헥스</h2><div id="flags"></div><div id="cur" class="stat"></div></div>
+    <div class="panel"><h2>지형 (막대 = 모델 확률, 점선 = 현재 데이터와 다름)</h2><div id="terr" class="row"></div>
+      <h2 style="margin-top:8px">정착지 <kbd>M</kbd></h2><div id="settle" class="row"></div></div>
+    <div class="panel"><h2>헥스변</h2><table id="sides"></table></div>
+    <div class="panel"><h2>진행</h2><div id="stats" class="stat"></div><div id="msg"></div></div>
+  </div>
+</main>
+<script>
+const API = location.port === '8001' ? '' : 'http://localhost:8001';
+const DIRKEY = { q:'NW', w:'N', e:'NE', a:'SW', s:'S', d:'SE' };
+const DIRKO = { N:'북', NE:'북동', SE:'남동', S:'남', SW:'남서', NW:'북서' };
+const FEATKEYS = ['z','x','c','v','b'];
+const SIDECOL = { river:'#2b7bff', lakeSide:'#00c8e0', seaBlocked:'#00c8e0', railroad:'#d0002a', road:'#ffb000', track:'#b0e000' };
+let KO = {}, titles = [], T = null, mode = 'priority', queue = [], qi = 0, it = null, ed = null, orig = null, selSide = 0;
+let img = new Image(), overlay = true, spotRun = null;
+const $ = id => document.getElementById(id);
+const ko = k => KO[k] || k;
+const msg = t => { $('msg').textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => $('msg').textContent = '', 6000); };
+
+async function api(path, body){
+  const r = await fetch(API + path, body ? { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) } : {});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+const terrKeys = () => Object.keys(T.heads.hex).filter(k => k.startsWith('T:')).map(k => k.slice(2));
+const settleVals = () => T.heads.hex.settlement;
+const sideHeads = () => Object.entries(T.heads.side);   // [[head, values]]
+
+// ---------- 값 변환: 예측/수정 레코드 → 편집 상태 ----------
+function toEdit(item){
+  const f = item.hex.final || { terrains:[], settlement:null };
+  const e = { terrains:new Set(f.terrains), settlement:f.settlement || 'none', sides:{} };
+  for (const s of item.sides){
+    const v = {}; const fs = s.final || {};
+    for (const [h, vals] of sideHeads()){ const x = fs[h]; v[h] = x === undefined || x === false ? 0 : x === true ? 1 : Math.max(0, vals.indexOf(String(x))); }
+    e.sides[s.id] = v;
+  }
+  return e;
+}
+const snap = e => JSON.stringify({ t:[...e.terrains].sort(), s:e.settlement, d:e.sides });
+const sideOut = (v) => { const o = {}; for (const [h, vals] of sideHeads()){ if (v[h]) o[h] = vals.length === 2 ? true : vals[v[h]]; } return o; };
+
+// ---------- 불러오기 ----------
+async function loadTitles(){
+  const j = await api('/api/titles'); KO = j.ko; titles = j.titles;
+  const sel = $('title'); const cur = sel.value;
+  sel.innerHTML = titles.map(t => `<option value="${t.key}">${t.key}${t.hasPred ? '' : ' (예측 없음)'}</option>`).join('');
+  sel.value = cur || (titles.find(t => t.key === 'cbgb2' && t.hasPred) || titles.find(t => t.hasPred) || titles[0]).key;
+  T = titles.find(t => t.key === sel.value);
+  showStats();
+}
+async function loadQueue(){
+  if (!T.hasPred){ msg('이 타이틀은 아직 예측이 없습니다. 다시 학습을 누르거나 train.py → predict.py를 실행하세요.'); return; }
+  const land = $('landOnly').checked ? '&land=1' : '';
+  if (mode === 'random'){
+    { const d = new Date(), z = n => String(n).padStart(2, '0'); spotRun = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; }
+    queue = await api(`/api/queue?title=${T.key}&mode=random&n=50&seed=${encodeURIComponent(spotRun)}${land}`);
+  } else queue = await api(`/api/queue?title=${T.key}&mode=${mode}&n=500${land}`);
+  qi = 0; if (queue.length) await show(); else { $('hexTitle').textContent = '검수할 헥스가 없습니다'; }
+}
+async function show(){
+  const q = queue[qi]; it = await api(`/api/item?title=${T.key}&id=${encodeURIComponent(q.id)}`);
+  ed = toEdit(it); orig = snap(ed); selSide = 0;
+  img = new Image(); img.onload = draw; img.src = `${API}/api/crop?title=${T.key}&id=${encodeURIComponent(q.id)}&k=2.6`;
+  render();
+}
+
+// ---------- 그리기 ----------
+function draw(){
+  const cv = $('cv'), c = cv.getContext('2d');
+  if (!img.naturalWidth) return;
+  cv.width = cv.height = Math.min(760, Math.max(img.naturalWidth * 2, 400));
+  const s = cv.width / img.naturalWidth; c.imageSmoothingEnabled = true;
+  c.drawImage(img, 0, 0, cv.width, cv.height);
+  if (!overlay) return;
+  const cx = cv.width / 2, cy = cv.height / 2, R = it.R * s;
+  c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.9)'; c.setLineDash([6, 4]);
+  c.beginPath(); for (let i = 0; i < 6; i++){ const a = Math.PI / 3 * i; c.lineTo(cx + R * Math.cos(a), cy + R * Math.sin(a)); } c.closePath(); c.stroke(); c.setLineDash([]);
+  it.sides.forEach((sd, i) => {
+    const mx = cx + sd.dx * s / 2, my = cy + sd.dy * s / 2, L = Math.hypot(sd.dx, sd.dy);
+    const ux = sd.dx / L, uy = sd.dy / L, tx = -uy, ty = ux, h = R / 2;
+    const v = ed.sides[sd.id]; const on = sideHeads().filter(([k]) => v[k]).map(([k]) => k);
+    if (i === selSide){ c.strokeStyle = '#fff'; c.lineWidth = 9; c.beginPath(); c.moveTo(mx - tx * h, my - ty * h); c.lineTo(mx + tx * h, my + ty * h); c.stroke(); }
+    on.forEach((k, j) => {
+      const off = (j - (on.length - 1) / 2) * 6;
+      c.strokeStyle = SIDECOL[k] || '#f0f'; c.lineWidth = 4; c.beginPath();
+      if (k === 'river' || k === 'lakeSide' || k === 'seaBlocked'){ c.moveTo(mx - tx * h + ux * off, my - ty * h + uy * off); c.lineTo(mx + tx * h + ux * off, my + ty * h + uy * off); }
+      else { c.moveTo(mx - ux * R * .35 + tx * off, my - uy * R * .35 + ty * off); c.lineTo(mx + ux * R * .35 + tx * off, my + uy * R * .35 + ty * off); }
+      c.stroke();
+    });
+    c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(mx + ux * R * .25 - 14, my + uy * R * .25 - 9, 28, 17);
+    c.fillStyle = '#fff'; c.font = '12px sans-serif'; c.textAlign = 'center'; c.fillText(sd.dir, mx + ux * R * .25, my + uy * R * .25 + 4);
+  });
+}
+
+// ---------- 패널 ----------
+function render(){
+  const h = it.hex, q = queue[qi];
+  $('hexTitle').textContent = `${it.id} — 확신도 ${h.conf} · 우선순위 ${h.score}${h.corr ? ' · ✔ 사람이 고친 값' : ''}`;
+  const allFlags = [...h.flags.map(f => [f, '헥스']), ...it.sides.flatMap(s => s.flags.map(f => [f, DIRKO[s.dir]]))];
+  $('flags').innerHTML = allFlags.map(([f, w]) => `<span class="flag ${f === '현재 데이터와 다름' ? 'soft' : ''}">${w}: ${f}</span>`).join('') || '<span class="dim">플래그 없음</span>';
+  const cur = h.cur || h.corr;
+  $('cur').textContent = cur ? `${h.cur ? '현재 데이터' : '저장된 수정'}: ${cur.terrains.map(ko).join(', ')}${cur.settlement ? ' · ' + ko(cur.settlement) : ''}` : '';
+  const tk = terrKeys();
+  $('terr').innerHTML = tk.map((t, i) => {
+    const p = h.p['T:' + t][0], on = ed.terrains.has(t), diff = h.cur && (h.cur.terrains.includes(t) !== (h.pred.terrains.includes(t)));
+    return `<button class="tg ${on ? 'on' : ''} ${diff ? 'diff' : ''}" data-t="${t}"><kbd>${(i + 1) % 10}</kbd>${ko(t)} <span class="dim">${Math.round(p * 100)}</span><span class="bar" style="width:${p * 100}%"></span></button>`;
+  }).join('');
+  const sv = settleVals(), sp = h.p.settlement;
+  $('settle').innerHTML = sv.map((v, i) => `<button class="tg ${ed.settlement === v ? 'on' : ''}" data-s="${v}">${v === 'none' ? '없음' : ko(v)} <span class="dim">${Math.round(sp[i] * 100)}</span><span class="bar" style="width:${sp[i] * 100}%"></span></button>`).join('');
+  const heads = sideHeads();
+  $('sides').innerHTML = it.sides.map((sd, i) => {
+    const v = ed.sides[sd.id];
+    return `<tr class="${i === selSide ? 'sel' : ''}" data-i="${i}"><td><b>${DIRKO[sd.dir]}</b> <span class="dim">${sd.conf ?? ''}</span></td><td>` +
+      heads.map(([k, vals], j) => {
+        const pp = sd.p ? sd.p[k] : [0]; const pyes = pp.length === 1 ? pp[0] : 1 - pp[0];
+        const lab = vals.length === 2 ? ko(k) : (v[k] ? ko(vals[v[k]]) : ko(k));
+        const curv = sd.cur ? !!sd.cur[k] : null, predv = sd.pred ? !!sd.pred[k] : null;
+        return `<button class="tg ${v[k] ? 'on' : ''} ${curv !== null && curv !== predv ? 'diff' : ''}" data-side="${i}" data-k="${k}"><kbd>${FEATKEYS[j].toUpperCase()}</kbd>${lab} <span class="dim">${Math.round(pyes * 100)}</span><span class="bar" style="width:${pyes * 100}%"></span></button>`;
+      }).join('') + (sd.flags && sd.flags.length ? '<br>' + sd.flags.map(f => `<span class="flag ${f === '현재 데이터와 다름' ? 'soft' : ''}">${f}</span>`).join('') : '') + '</td></tr>';
+  }).join('');
+  $('pos').textContent = `${mode === 'random' ? '표본 점검' : '검수'} ${qi + 1} / ${queue.length}` + (snap(ed) !== orig ? ' · 고침' : '');
+  draw();
+}
+function showStats(){
+  if (!T) return;
+  const sp = (T.spot || []).slice(-3).map(s => `${s.run}: ${s.n}개 · 전부 맞음 ${pct(s.all)} · 지형 ${pct(s.hex)} · 헥스변 ${pct(s.sides)}`).join('<br>');
+  $('stats').innerHTML = T.hasPred ? `예측 ${T.generatedAt} · 헥스 ${T.nHex} · 일관성 문제 ${T.flagged} · 현재 데이터와 다름 ${T.diff} · 확신도 0.8 미만 ${T.lowConf}<br>
+    사람이 고친 헥스 ${T.corrHex} · 헥스변 ${T.corrSide}<br>${sp ? '표본 점검 (정확도, 95% 구간)<br>' + sp : '표본 점검 기록 없음'}` : '예측 없음';
+  const j = T.job || {};
+  $('job').textContent = j.running ? `학습 중 (${j.started}~)…` : j.finished ? `학습 끝 ${j.finished}${j.rc ? ' (실패: ' + j.log + ')' : ''}` : '';
+  $('retrain').disabled = !!j.running;
+}
+const pct = w => w ? `${Math.round(w[0] * 100)}% (${Math.round(w[1] * 100)}–${Math.round(w[2] * 100)})` : '-';
+
+// ---------- 편집 ----------
+function toggleTerrain(t){
+  if (ed.terrains.has(t)) ed.terrains.delete(t);
+  else if (t === 'sea' || t === 'lake') ed.terrains = new Set([t]);
+  else { ed.terrains.delete('sea'); ed.terrains.delete('lake'); ed.terrains.add(t); }
+  render();
+}
+function cycleSettle(){ const v = settleVals(); ed.settlement = v[(v.indexOf(ed.settlement) + 1) % v.length]; render(); }
+function toggleSide(i, k){
+  const sd = it.sides[i]; if (!sd) return; const vals = T.heads.side[k];
+  const v = ed.sides[sd.id]; v[k] = (v[k] + 1) % vals.length; selSide = i; render();
+}
+async function accept(){
+  if (!it) return;
+  const changed = snap(ed) !== orig;
+  const o = JSON.parse(orig);
+  const body = { title:T.key,
+    hex:{ id:it.id, terrains:terrKeys().filter(t => ed.terrains.has(t)), settlement:ed.settlement === 'none' ? null : ed.settlement },
+    sides:it.sides.map(sd => ({ id:sd.id, ...sideOut(ed.sides[sd.id]) })) };
+  if (mode === 'random') body.spot = { run:spotRun, id:it.id, ok:!changed,
+    okHex:JSON.stringify([[...ed.terrains].sort(), ed.settlement]) === JSON.stringify([o.t, o.s]), okSides:JSON.stringify(ed.sides) === JSON.stringify(o.d) };
+  try { await api('/api/correct', body); } catch(e){ msg('저장 실패: ' + e.message); return; }
+  msg(changed ? `${it.id} 고친 값 저장` : `${it.id} 맞음으로 저장`);
+  await refreshStatus();
+  if (qi < queue.length - 1){ qi++; await show(); } else { msg(mode === 'random' ? '표본 점검 끝 — 진행 칸에 정확도 추정치가 있습니다' : '목록 끝'); }
+}
+async function refreshStatus(){ T = await api(`/api/status?title=${T.key}`); showStats(); }
+
+// ---------- 입력 ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) { const tr = e.target.closest('tr[data-i]'); if (tr){ selSide = +tr.dataset.i; render(); } return; }
+  if (b.dataset.t) toggleTerrain(b.dataset.t);
+  else if (b.dataset.s){ ed.settlement = b.dataset.s; render(); }
+  else if (b.dataset.k) toggleSide(+b.dataset.side, b.dataset.k);
+});
+window.addEventListener('keydown', e => {
+  if (!it || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT') return;
+  const k = e.key.toLowerCase();
+  if (/^[0-9]$/.test(k)){ const t = terrKeys()[(+k + 9) % 10]; if (t) toggleTerrain(t); }
+  else if (k === 'm') cycleSettle();
+  else if (DIRKEY[k]){ const i = it.sides.findIndex(s => s.dir === DIRKEY[k]); if (i >= 0){ selSide = i; render(); } }
+  else if (FEATKEYS.includes(k)){ const h = sideHeads()[FEATKEYS.indexOf(k)]; if (h) toggleSide(selSide, h[0]); }
+  else if (k === 'enter') accept();
+  else if (k === 'arrowright' && qi < queue.length - 1){ qi++; show(); }
+  else if (k === 'arrowleft' && qi > 0){ qi--; show(); }
+  else if (k === 'o'){ overlay = !overlay; draw(); }
+  else return;
+  e.preventDefault();
+});
+for (const [id, m] of [['mPri', 'priority'], ['mFlag', 'flagged'], ['mRand', 'random']])
+  $(id).onclick = () => { mode = m; ['mPri', 'mFlag', 'mRand'].forEach(x => $(x).classList.toggle('on', x === id)); loadQueue(); };
+$('landOnly').onchange = loadQueue;
+$('title').onchange = async () => { T = titles.find(t => t.key === $('title').value); await refreshStatus(); loadQueue(); };
+$('retrain').onclick = async () => {
+  if (!confirm(`${T.key}: 사람이 고친 값을 반영해 다시 학습하고 예측을 새로 만듭니다 (Case Blue는 수십 분 걸릴 수 있음). 진행할까요?`)) return;
+  const r = await api('/api/retrain', { title:T.key }); msg(r.ok ? '학습 시작' : r.msg); refreshStatus();
+};
+setInterval(async () => { if (T && T.job && T.job.running){ const was = true; await refreshStatus(); if (!T.job.running && was){ msg('학습 끝 — 새 예측으로 목록을 다시 불러옵니다'); loadQueue(); } } }, 10000);
+loadTitles().then(loadQueue).catch(e => { $('hexTitle').textContent = '검수 서버(8001)에 연결하지 못했습니다: python tools/map-classifier/server.py 를 실행하세요'; });
+</script>
+</body>
+</html>

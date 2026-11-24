@@ -30,3 +30,6 @@ assets/private/
 # Artifact 배포 폴더 (MMP 저작물 포함, 빌드 산출물)
 artifact/
 artifact-files.json
+
+# 지도 분류기 캐시·모델·예측 (지도 조각 포함)
+tools/map-classifier/work/

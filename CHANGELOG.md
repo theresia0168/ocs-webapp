@@ -10,6 +10,7 @@
 ## [Unreleased]
 
 ### 추가
+- 지도 분류기 (`tools/map-classifier/`, 문서 `docs/map-classifier.md`): 지도 이미지에서 헥스 지형·정착지와 헥스변 특징(도로·소로·철도·하천 등)을 알아보는 작은 CNN. Sicily II 검수 데이터로 잰 교차검증 F1 지형 0.87–0.99·도로/소로/하천 0.98·철도 0.94. Case Blue + GBII는 자동 판정을 학습해 다른 곳·확신 낮은 곳·일관성 문제(하천 끊김, 철도 끝 등)를 먼저 보여 주고, 헥스 편집기의 새 '🔎 분류기 검수' 화면(`review.html`, 서버 8001)에서 키보드로 고치면 `data/<title>/classifier_corrections.json`에 따로 저장, '다시 학습'으로 반영, '표본 점검 50'으로 정확도 추정. data의 hexes/hexsides는 `--export --write`로만 바뀜
 - Case Blue + GBII Sausage 2T 반입 굴림 (1.11a): 이번 보급 페이즈에 Sausage를 놓은 도시를 고르면 '2T 반입 굴림' 버튼 — 1–3 마커 제거, 4–6 마커를 되돌려 받음 (2T가 들어왔는지는 직접 확인)
 - Case Blue + GBII Tree Bark Soup (1.10): 마커에서 유닛까지 적 ZOC 없는 경로가 있어야 보급 (전에는 5헥스 거리만 봄). 아군 유닛은 적 ZOC를 지우지 못하고, 유닛이 있는 끝 헥스는 적 ZOC여도 됨
 - Case Blue + GBII: 놓은 Tree Bark Soup·Sausage 마커를 지도에 표시 (그 플레이어 턴 동안, 헥스 위쪽). 엔진: 게임 규칙이 지도 마커를 올리는 `GameState.mapMarkers`
