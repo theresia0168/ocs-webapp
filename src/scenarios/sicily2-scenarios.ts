@@ -36,7 +36,7 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
     setupOrder: ['allied', 'axis'],
     name: '시나리오 2: Gela Counterattack', reserveMarkers: { axis: 3, allied: 0 }, startTurn: 1, lastTurn: 1, firstPlayer: 'axis',
     supplySources: { axis: ['38.17'] }, portsAreSources: { axis: false },
-    noRepl: true, noReinforcements: true, gs: { axis: 2 },
+    noRepl: true, noReinforcements: true, gs: { axis: 2 }, halfTurn: true,
     victory: ['추축이 41.07, 또는 40.07과 43.05를 모두 점령하면 승리, 아니면 연합 승리'],
     special: ['7월 10일 추축 플레이어 턴만 진행 (1/2턴, 1인용)', '지도: 38.xx ~ 45.xx 열', '증원 없음', '추축 보급원 38.17', '함선은 포격을 아껴 둔 상태'],
   },
@@ -66,7 +66,7 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
   },
   'sicily2-6b': {
     setupOrder: ['axis', 'allied'],
-    name: '시나리오 6: Triumph & Folly', reserveMarkers: { axis: 0, allied: 0 }, startTurn: 1, lastTurn: 16, firstPlayer: 'allied', gs: { axis: 2, allied: 4 }, portDamage: 'roll', axisAirActivation: true,
+    name: '시나리오 6: Triumph & Folly', reserveMarkers: { axis: 0, allied: 0 }, startTurn: 1, lastTurn: 16, firstPlayer: 'allied', gs: { axis: 2, allied: 4 }, portDamage: 'roll', axisAirActivation: true, noReplTurns: { allied: [1] },
     victory: VP_RULES,
     special: ['추축 배치는 시나리오 5와 같음', '배치 뒤 주사위로 활성 독일·이탈리아 항공 유닛 수를 정함', '7월 10일에 항모·순양함·구축함은 NRP 두 곳만 사용, 상륙정은 모든 NRP', '항구 피해(1.10a)와 상륙정 분할(1.10b)', '7월 10일 연합 보충 굴림 생략'],
   },

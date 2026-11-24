@@ -787,6 +787,39 @@ describe('Sicily II 시나리오 3 특별 규칙 (규칙서 6.0)', () => {
   });
 });
 
+describe('Sicily II 시나리오 2·6 특별 규칙 (규칙서 6.0)', () => {
+  const start = async (id: string) => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    return { ctx, s: autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 2 }))) };
+  };
+  const run = (ctx: Ctx, s: GameState, until: (g: GameState) => boolean) => {
+    for (let i = 0; i < 200 && !until(s); i++) {
+      for (const p of [...pendL(s)]) s = resolvePendingLanding(ctx, s, p.hex);
+      for (const p of [...pendD(s)]) s = resolvePendingDrop(ctx, s, p.hex);
+      clearPending(s);
+      s = advanceStep(ctx, s);
+    }
+    return s;
+  };
+  it('시나리오 2: 추축 플레이어 턴(1/2턴)이 끝나면 게임 끝 — 연합 플레이어 턴은 없음', async () => {
+    const { ctx, s } = await start('sicily2-2a');
+    expect(s.pos.firstPlayer).toBe('axis');
+    const g = run(ctx, s, (x) => !!x.over);
+    expect(g.over).toBe(true);
+    expect(g.pos.turn).toBe(1);
+    expect(g.pos.playerTurn).toBe(2);
+    expect(g.log.some((l) => /연합 턴/.test(l) && /이동 페이즈/.test(l))).toBe(false);
+  });
+  it('시나리오 6: 7월 10일 연합 보충 굴림 생략, 추축은 굴림', async () => {
+    const { ctx, s } = await start('sicily2-6b');
+    const g = run(ctx, s, (x) => x.pos.turn === 1 && x.pos.playerTurn === 2 && currentStep(x.pos).id === 'mv.move');
+    expect(g.log.some((l) => /보충 굴림 없음 \(시나리오 특별 규칙: 1턴 연합\)/.test(l))).toBe(true);
+    expect(g.log.some((l) => /보충 굴림 없음/.test(l) && /추축/.test(l))).toBe(false);
+  });
+});
+
 describe('Sicily II 도착표 이벤트·LST 복귀', () => {
   it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');

@@ -126,7 +126,7 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
     case 'reinforcement':
       { const n = ctx.rules.beforeArrivals?.(s, ph!); if (n) notify(s, n.title, n.lines, 'roll', n.steps); }
       R.placeArrivals(s, ctx, ph!, s.supplyArrivals);
-      if (s.scenario?.noRepl) logp(s, '보충 굴림 없음 (시나리오 특별 규칙)');
+      if (s.scenario?.noRepl || s.scenario?.noReplTurns?.[ph!]?.includes(s.pos.turn)) logp(s, `보충 굴림 없음 (시나리오 특별 규칙${s.scenario?.noRepl ? '' : `: ${s.pos.turn}턴 ${ph === 'axis' ? '추축' : '연합'}`})`);
       else R.rollRepls(s, ctx, ph!);
       break;
     case 'mv.breakout': break;
@@ -150,7 +150,9 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
       break;
     }
   }
-  if (s.pos.playerTurn === 0 && s.pos.stepIndex === 0 && s.pos.turn > s.lastTurn) {
+  // 1/2턴 시나리오: 마지막 턴의 첫 플레이어 턴이 끝나면 (둘째 플레이어 턴이 시작될 때) 끝
+  const halfOver = !!s.scenario?.halfTurn && s.pos.turn === s.lastTurn && s.pos.playerTurn === 2 && s.pos.stepIndex === 0;
+  if (!s.over && (halfOver || (s.pos.playerTurn === 0 && s.pos.stepIndex === 0 && s.pos.turn > s.lastTurn))) {
     s.over = true; logp(s, '마지막 턴이 끝났습니다 — 승리 판정: ' + (s.scenario?.victory.join(' / ') ?? '게임 규칙 확인'));
     const v = ctx.rules.victory?.evaluate(s, ctx);
     notify(s, `게임 종료 — ${v?.verdict ?? '승리 조건으로 판정'}`, v ? v.lines : (s.scenario?.victory ?? []), 'warn');

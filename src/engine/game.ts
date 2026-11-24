@@ -285,6 +285,10 @@ export interface ScenarioRules {
   supplySources?: Partial<Record<Side, HexId[]>>;
   portsAreSources?: Partial<Record<Side, boolean>>;
   noRepl?: boolean;
+  /** 이 진영은 이 턴들에 보충 굴림을 하지 않음 (예: Sicily II 시나리오 6 — 7월 10일 연합) */
+  noReplTurns?: Partial<Record<Side, number[]>>;
+  /** 마지막 턴은 첫 플레이어의 플레이어 턴만 (예: Sicily II 시나리오 2 — 1/2턴) */
+  halfTurn?: boolean;
   noReinforcements?: boolean;
   /** 1.9a GS 횟수: 숫자 = 시나리오 지정 (첫 턴만, gsEveryTurn이면 매 턴), 'roll' 또는 없음 = 주사위 */
   gs?: Partial<Record<Side, number | 'roll'>>;
