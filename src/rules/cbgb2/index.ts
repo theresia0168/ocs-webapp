@@ -29,7 +29,7 @@
 
 import type { GameRules } from '../../engine/game';
 import { notify, RuleError } from '../../engine/game';
-import { cbBaseSupplySources, cbOutsideArea, cbPortCapacityT } from './area';
+import { cbBaseSupplySources, cbOutsideArea, cbPlayAreaOf, cbPortCapacityT } from './area';
 import { cbDate } from './calendar';
 import type { CbFeature } from './feature';
 import { markersFeature } from './markers';
@@ -81,6 +81,7 @@ export const CBGB2_RULES: GameRules = {
   skipStep: (s) => firstOf((f) => f.skipStep?.(s)),
   fixedFirstPlayer: (s) => firstOf((f) => f.fixedFirstPlayer?.(s)),
   alwaysSupplied: (s, map, u) => CB_FEATURES.some((f) => f.alwaysSupplied?.(s, map, u)),
+  playArea: (s, map) => cbPlayAreaOf(s, map),
   supplySources: (s, map, side) => [...new Set([...cbBaseSupplySources(s, map, side), ...CB_FEATURES.flatMap((f) => f.extraSupplySources?.(s, map, side) ?? [])])],
 
   // ---- 표·값 ----

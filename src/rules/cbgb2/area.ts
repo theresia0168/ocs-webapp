@@ -69,6 +69,13 @@ function edgeSources(map: MapData): Record<Side, HexId[]> {
   return o;
 }
 export const cbEdgeSources = edgeSources;
+/** 이 게임의 플레이 구역 (GameRules.playArea 훅 — 지도 화면이 구역 밖을 어둡게 그림). 불러온 판도 시나리오에 맞춰 구역을 다시 정한다 */
+export function cbPlayAreaOf(s: GameState, map: MapData): ReadonlySet<HexId> | null {
+  bindCbMap(map);
+  setCbPlayArea(map, cbScenario(s)?.area, s.scenarioId);
+  return cbPlayArea();
+}
+
 /** 구역 밖 헥스인가 (지도 일부만 쓰는 시나리오) */
 export const cbOutsideArea = (hex: HexId): boolean => !!playArea && !playArea.hexes.has(hex);
 

@@ -137,6 +137,11 @@ export class MapView {
   /** 트레이 칸 (main이 상태에서 만들어 줌) */
   tray: (g: GameState) => TrayBox[] = () => [];
   private trayRects: Array<{ place: string; rect: Rect }> = [];
+  /** 시나리오가 지도 일부만 쓸 때의 플레이 구역 (null = 지도 전체). 밖은 어둡게, 화면용 박스·트레이는 구역 옆으로 */
+  private area: { key: string; inside: ReadonlySet<HexId>; bbox: Rect; dim: Path2D; edge: Path2D } | null = null;
+  /** 데이터에 적힌 박스 자리 (구역 옆으로 옮기기 전) */
+  private groundBase: Record<string, Rect> | null = null;
+  private movedBoxes = new Set<string>();
 
   constructor(private canvas: HTMLCanvasElement, private map: MapData, private img: HTMLImageElement | null) {
     this.ctx = canvas.getContext('2d')!;
@@ -291,8 +296,83 @@ export class MapView {
     this.imgCache.clear();
     this.tileCache.clear();
     this.fitted = false;
-    this.boxes = null; this.groundBoxes = {};
+    this.boxes = null; this.groundBoxes = {}; this.groundBase = null; this.area = null; this.movedBoxes.clear();
     this.state = { ...this.state, game: null, selectedHex: null, selectedIds: new Set(), reach: null, zoc: null, targets: null, expandedHex: null };
+  }
+
+  /**
+   * 플레이 구역 지정. inside = 구역 안 헥스 (null·지도 전체면 해제).
+   * 화면용 지상 박스(데이터에 적힌 자리)가 구역 테두리 밖에 있으면 구역 왼쪽·오른쪽 바로 옆으로 옮긴다.
+   */
+  setPlayArea(key: string, inside: ReadonlySet<HexId> | null): void {
+    if (inside && inside.size >= this.map.hexes.size) inside = null;
+    if ((this.area?.key ?? null) === (inside ? key : null)) return;
+    this.groundBase ??= { ...this.groundBoxes };
+    this.movedBoxes.clear();
+    if (!inside || !inside.size) { this.area = null; this.groundBoxes = { ...this.groundBase }; this.draw(); return; }
+    const W = this.map.meta.image.width, H = this.map.meta.image.height, M = 1e5;
+    const dim = new Path2D(); dim.rect(-M, -M, W + 2 * M, H + 2 * M);
+    const edge = new Path2D();
+    const R = this.map.grid.dy * 0.6; // 이웃 중심 판정 허용 거리 (헥스 높이 기준)
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const id of inside) {
+      const h = this.map.hex(id); if (!h) continue;
+      const pts = hexCorners(this.map.grid, h.px.x, h.px.y);
+      pts.forEach((p, i) => (i ? dim.lineTo(p.x, p.y) : dim.moveTo(p.x, p.y))); dim.closePath();
+      for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+      // 경계선: 맞은편 이웃이 구역 밖(또는 없음)인 변
+      const nb = this.map.neighbors(id).filter((n) => inside!.has(n)).map((n) => this.map.hex(n)!.px);
+      for (let k = 0; k < 6; k++) {
+        const a = pts[k]!, b = pts[(k + 1) % 6]!, mx = a.x + b.x - h.px.x, my = a.y + b.y - h.px.y;
+        if (!nb.some((q) => Math.hypot(q.x - mx, q.y - my) < R)) { edge.moveTo(a.x, a.y); edge.lineTo(b.x, b.y); }
+      }
+    }
+    this.area = { key, inside, bbox: [x0, y0, x1, y1], dim, edge };
+    // 화면용 박스: 구역 테두리 안에 있지 않은 것은 구역 옆 세로 줄로 (가운데보다 왼쪽에 있던 것 = 왼쪽 줄)
+    const gap = 80, cx = (x0 + x1) / 2;
+    let ly = y0, ry = y0;
+    const out: Record<string, Rect> = {};
+    for (const [name, r] of Object.entries(this.groundBase)) {
+      if (r[0] >= x0 && r[2] <= x1 && r[1] >= y0 && r[3] <= y1) { out[name] = r; continue; }
+      const w = r[2] - r[0], hh = r[3] - r[1];
+      if ((r[0] + r[2]) / 2 < cx) { out[name] = [x0 - gap * 2 - w, ly, x0 - gap * 2, ly + hh]; ly += hh + gap; }
+      else { out[name] = [x1 + gap * 2, ry, x1 + gap * 2 + w, ry + hh]; ry += hh + gap; }
+      this.movedBoxes.add(name);
+    }
+    this.groundBoxes = out;
+    this.draw();
+  }
+
+  get hasArea(): boolean { return !!this.area; }
+
+  /** 구역 밖 헥스인가 (플레이 구역이 있을 때만) */
+  outsideArea(id: HexId): boolean { return !!this.area && !this.area.inside.has(id); }
+
+  /** 지도 그림 중 사람이 누르는 인쇄 칸 (턴 트랙·표·오프맵 비행장 등) — 구역 밖이어도 어둡게 덮지 않는다 */
+  private interactiveRects(): Rect[] {
+    const b = this.boxes; if (!b) return [];
+    const out: Rect[] = [...(b.turnTrack?.cells ?? [])];
+    for (const t of Object.values(b.portDamageTables ?? {})) out.push(...t.cells);
+    for (const r of Object.values(b.offMapAirfields ?? {})) if (typeof r !== 'string') out.push(r);
+    out.push(...(b.airBarrageTrack?.cells ?? []), ...(b.shippingTrack?.spCells ?? []), ...(b.shippingTrack?.tokenCells ?? []));
+    return out;
+  }
+
+  private drawAreaShade(): void {
+    const a = this.area; if (!a) return;
+    const c = this.ctx, holes = this.interactiveRects();
+    c.save();
+    if (holes.length) {
+      const M = 1e5, clip = new Path2D(); clip.rect(-M, -M, 3 * M, 3 * M);
+      for (const r of holes) clip.rect(r[0] - 6, r[1] - 6, r[2] - r[0] + 12, r[3] - r[1] + 12);
+      c.clip(clip, 'evenodd');
+    }
+    c.fillStyle = 'rgba(12,14,18,0.74)';
+    c.fill(a.dim, 'evenodd');
+    c.restore();
+    c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(0,0,0,0.55)'; c.lineWidth = 14; c.stroke(a.edge);
+    c.strokeStyle = 'rgba(255,214,90,0.95)'; c.lineWidth = 6; c.stroke(a.edge);
   }
 
   zoomCenter(f: number): void {
@@ -308,10 +388,23 @@ export class MapView {
     this.draw();
   }
 
+  /** 플레이 구역 + 옆에 붙인 박스 + 트레이를 모두 담는 사각형 (구역이 없으면 null) */
+  private areaExtent(): Rect | null {
+    const a = this.area; if (!a) return null;
+    let [x0, y0, x1, y1] = a.bbox;
+    for (const n of this.movedBoxes) { const r = this.groundBoxes[n]; if (r) { x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]); } }
+    const g = this.state.game, tr = g ? this.tray(g) : [];
+    if (tr.length) { y1 = Math.max(y1, this.trayTop() + Math.max(...tr.map((b) => this.trayHeight(b)))); x1 = Math.max(x1, this.trayLeft() + tr.length * (TRAY_W + 30)); }
+    return [x0, y0, x1, y1];
+  }
+
+  private trayTop(): number { return this.area ? this.area.bbox[3] + 160 : this.map.meta.image.height + 40; }
+  private trayLeft(): number { return this.area ? this.area.bbox[0] : 0; }
+
   /** 지도 좌표의 사각형이 화면에 꽉 차게 (큰 지도에서 유닛이 있는 곳만 보이기) */
   fitRect(x0: number, y0: number, x1: number, y1: number): void {
     const r = this.canvas.getBoundingClientRect();
-    if (!(r.width > 0 && r.height > 0) || x1 <= x0 || y1 <= y0) { this.fit(); return; }
+    if (!(r.width > 0 && r.height > 0) || x1 <= x0 || y1 <= y0) { if (!this.area) this.fit(); return; }
     this.fitted = true;
     this.scale = Math.min(2, r.width / (x1 - x0), r.height / (y1 - y0));
     this.ox = r.width / 2 - ((x0 + x1) / 2) * this.scale;
@@ -320,6 +413,8 @@ export class MapView {
   }
 
   fit(): void {
+    const ar = this.areaExtent();
+    if (ar) { this.fitRect(ar[0] - 150, ar[1] - 150, ar[2] + 150, ar[3] + 150); return; }
     const r = this.canvas.getBoundingClientRect();
     const { width } = this.map.meta.image;
     const height = this.worldHeight();
@@ -417,10 +512,8 @@ export class MapView {
   hexAt(clientX: number, clientY: number): HexId | null {
     const r = this.canvas.getBoundingClientRect();
     const x = (clientX - r.left - this.ox) / this.scale, y = (clientY - r.top - this.oy) / this.scale;
-    if (this.map.axial) return this.map.hexAtPixel(x, y);
-    const p = pixelToHex(this.map.grid, x, y);
-    const id = hexId(p.col, p.row);
-    return this.map.hex(id) ? id : null;
+    const id = this.map.axial ? this.map.hexAtPixel(x, y) : (() => { const p = pixelToHex(this.map.grid, x, y); const k = hexId(p.col, p.row); return this.map.hex(k) ? k : null; })();
+    return id && !this.outsideArea(id) ? id : null; // 구역 밖은 누를 수 없음
   }
 
   /** 카운터 이미지 (불러오는 중이면 null, 다 불러오면 다시 그림) */
@@ -524,6 +617,7 @@ export class MapView {
       const v = this.viewRect(80);
       for (const [id, h] of this.map.hexes) { if (h.px.x < v.x0 || h.px.x > v.x1 || h.px.y < v.y0 || h.px.y > v.y1) continue; this.path(id); c.stroke(); }
     }
+    this.drawAreaShade();
     if (s.zoc) this.fill(s.zoc, 'rgba(200,40,40,0.16)');
     if (s.game) this.fill(s.game.trainbusting.map((t) => t.hex), 'rgba(160,0,200,0.22)');
     if (s.reach) {
@@ -917,6 +1011,13 @@ export class MapView {
     const c = this.ctx;
     for (const [name, r] of Object.entries(this.groundBoxes)) {
       const place = `box:${name}`;
+      if (this.movedBoxes.has(name)) {
+        // 구역 옆으로 옮긴 화면용 박스: 어두운 바탕 위에 칸과 이름을 직접 그린다
+        c.fillStyle = 'rgba(30,33,38,0.96)'; c.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+        c.strokeStyle = 'rgba(255,214,90,0.8)'; c.lineWidth = 6; c.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+        c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = 'bold 72px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top';
+        c.fillText(name, r[0] + 24, r[1] + 20);
+      }
       const units = this.stackOrder(g.units.filter((u) => u.hex === place && !u.dead && u.arrivesTurn === undefined));
       const ships = g.ships.filter((x) => x.hex === place && !x.dead && x.arrivesTurn === undefined);
       const sp = g.dumps.filter((d) => d.hex === place && !d.onUnitId);
@@ -926,7 +1027,7 @@ export class MapView {
       else if (sp.length) { const tot = sp.reduce((a, d) => a + d.tokens, 0); this.drawSpStack(r[2] - 66, r[1] + 6, tot, sp[0]!.side, 44, 8); }
       const n = units.length + ships.length;
       const S = n > 40 ? 44 : n > 24 ? 52 : 60;
-      this.gridCounters(r, 44, [
+      this.gridCounters(r, this.movedBoxes.has(name) ? 110 : 44, [
         ...units.map((u) => ({ hitId: u.id, place, draw: (x: number, y: number, s: number) => (this.hidden(u.side) ? this.drawBlank(x, y, s, u.side) : this.drawCounter(u, x, y, s, false)) })),
         ...ships.map((sh) => ({ hitId: `ship:${sh.id}`, place, draw: (x: number, y: number, s: number) => this.drawShipCounter(sh, x, y, s) })),
       ], S);
@@ -937,9 +1038,9 @@ export class MapView {
   private drawTray(g: GameState): void {
     this.trayRects = [];
     const boxes = this.tray(g); if (!boxes.length) return;
-    const c = this.ctx, y0 = this.map.meta.image.height + 40;
+    const c = this.ctx, y0 = this.trayTop(), left = this.trayLeft();
     boxes.forEach((b, i) => {
-      const x0 = i * (TRAY_W + 30), h = this.trayHeight(b), r: Rect = [x0, y0, x0 + TRAY_W, y0 + h];
+      const x0 = left + i * (TRAY_W + 30), h = this.trayHeight(b), r: Rect = [x0, y0, x0 + TRAY_W, y0 + h];
       this.trayRects.push({ place: b.place, rect: r });
       c.fillStyle = 'rgba(30,33,38,0.95)'; c.fillRect(r[0], r[1], TRAY_W, h);
       c.strokeStyle = this.state.targetBoxes?.has(b.place) ? 'rgba(60,220,120,0.95)' : SIDE_COLOR[b.side]; c.lineWidth = 6; c.strokeRect(r[0], r[1], TRAY_W, h);

@@ -1799,7 +1799,30 @@ function supplyOverlay(): MapView['state']['supply'] {
   return { sources: c.sources, draw: c.draw, hq, side };
 }
 
+/**
+ * 시나리오의 플레이 구역 → 지도 화면 (밖은 어둡게, 화면용 박스는 구역 옆으로).
+ * 규칙 모듈의 playArea 훅, 없으면 양쪽 진영 모두 들어갈 수 없는 헥스(forbiddenHex)를 구역 밖으로 본다.
+ * 규칙 모듈이 구역을 늦게 정하는 경우(불러온 판)를 위해 '지도 전체'로 나온 결과는 몇 번 더 다시 계산한다
+ */
+let areaKey = '', areaTries = 0;
+function syncPlayArea(): void {
+  if (!game || !view) return;
+  const key = `${title.id}|${game.scenarioId ?? ''}`;
+  if (key === areaKey && (view.hasArea || areaTries > 20)) return;
+  if (key !== areaKey) { areaKey = key; areaTries = 0; }
+  areaTries++;
+  let inside: ReadonlySet<HexId> | null = ctx.rules.playArea?.(game, map) ?? null;
+  const fb = ctx.rules.forbiddenHex;
+  if (!inside && !ctx.rules.playArea && fb) {
+    const s = new Set<HexId>();
+    for (const id of map.hexes.keys()) if (!(fb('axis', id) && fb('allied', id))) s.add(id);
+    inside = s.size < map.hexes.size ? s : null;
+  }
+  view.setPlayArea(key, inside);
+}
+
 function render(): void {
+  syncPlayArea();
   const ms = document.getElementById('mtabSel'); if (ms) ms.textContent = sel.size + selAir.size + selShip.size ? String(sel.size + selAir.size + selShip.size) : '';
   renderTop();
   renderActions();
@@ -2366,7 +2389,8 @@ function enterGame(g: GameState, s: typeof session, keep?: { record?: GameRecord
   render(); renderTools();
   // 큰 타일 지도(Case Blue·GBII)는 전체를 맞추면 유닛이 점으로 보인다 → 지도 위 유닛이 있는 범위로
   const on = map.meta.tiles ? game.units.filter((u) => onMap(u) && map.hex(u.hex!)) : [];
-  if (on.length) {
+  if (view.hasArea) view.fit(); // 지도 일부만 쓰는 시나리오: 구역과 옆에 붙인 박스에 맞춤
+  else if (on.length) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const u of on) { const p = map.hex(u.hex!)!.px; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
     view.fitRect(x0 - 300, y0 - 300, x1 + 300, y1 + 300);
