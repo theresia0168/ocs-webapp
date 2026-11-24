@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -377,6 +377,19 @@ describe('싼 소련 보병 (1.13a)', () => {
     s.repls.allied.pax = 1;
     expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'cheap', hq.hex!)).toThrow(/턴에 한 번/);
   }, 60000);
+});
+
+describe('이름 있는 곳 (places)', () => {
+  it('모스크바: 크렘린과 둘레 여섯 헥스가 대도시 — 스탈린이 크렘린에서 시작', () => {
+    const s = build('cbgb2-gbii-7-1'); // 지도를 타이틀에 묶으면서 덧씌운다
+    expect(MOSCOW.length).toBe(7);
+    expect(MOSCOW).toContain(KREMLIN);
+    for (const h of MOSCOW) {
+      expect(map.hex(h)?.features.settlement, h).toBe('majorCity');
+      expect(h === KREMLIN || hexDistance(h, KREMLIN) === 1, h).toBe(true);
+    }
+    expect(s.units.find((u) => /^(Sv )?Stalin$/.test(u.name))?.hex ?? KREMLIN).toBe(KREMLIN);
+  });
 });
 
 describe('1941–42년 겨울 (2.3)', () => {

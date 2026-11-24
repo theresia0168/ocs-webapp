@@ -6,13 +6,14 @@ import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import type { Side } from '../../engine/units';
 import { cbScenario, type CbArea } from './state';
+import { applyCbPlaces } from './places';
 import { installCbWeatherTerrain } from './weather';
 
 /** 지금 쓰는 지도 (보급표가 진입 헥스를 찾을 때). 시나리오를 만들 때·보급원 계산 때 맞춘다 */
 let boundMap: MapData | null = null;
 export const cbMap = (): MapData | null => boundMap;
 /** 지도를 이 타이틀 규칙에 묶는다: 날씨 이동 칸을 꽂고 지도를 기억 */
-export function bindCbMap(map: MapData): void { boundMap = map; installCbWeatherTerrain(map); }
+export function bindCbMap(map: MapData): void { boundMap = map; installCbWeatherTerrain(map); applyCbPlaces(map); }
 
 /** 지도 가장자리 보급원 헥스 (지도 데이터에서 한 번 계산) */
 const edgeCache = new WeakMap<MapData, Record<Side, HexId[]>>();

@@ -48,6 +48,7 @@ export { cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus } from './supplyT
 export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
+export { KREMLIN, MOSCOW, isMoscow } from './places';
 export { winter41Initial, type Winter41 } from './winter41';
 export { bindCbMap } from './area';
 export type { CbFeature } from './feature';

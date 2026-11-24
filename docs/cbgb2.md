@@ -96,6 +96,7 @@ Case Blue · GBII 전용 규칙은 모두 `src/rules/cbgb2/`에, 시나리오 �
 | `area` | 플레이 구역, 1.6a·b 가장자리 보급원, 1.7 항구 |
 | `weather` | 1.3 날씨표, 날씨의 이동 칸 |
 | `rebuild` | 1.2d 재건표 (순수 표) |
+| `places` | 규칙이 이름으로 부르는 곳의 헥스 (모스크바). 자동 분류가 놓친 정착지를 메모리의 지도에 덧씌움 |
 | `supplyTable` | 1.5 보급표, 1.12a 철도·해상 수송량 |
 | `repls` | 1.13 보충표, 1.13a 싼 소련 보병 |
 | `markers` | 1.10 Tree Bark Soup, 1.11 Sausages |
