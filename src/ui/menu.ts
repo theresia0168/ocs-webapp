@@ -4,7 +4,18 @@ import { loadScenarioIndex, type ScenarioIndexEntry } from '../scenarios/vassal'
 import { PLAY_MODES, TITLES, titleById, type PlayMode, type TitleDef } from '../titles';
 import { deleteSave, listSaves, parseSave, readSave, saveFileName, AUTO_SLOT, type SaveFile, type SaveMeta } from '../saves';
 
-export interface NewGameOpts { titleId: string; scenarioId: string; optionals: string[]; mode: PlayMode }
+export interface NewGameOpts { titleId: string; scenarioId: string; optionals: string[]; mode: PlayMode; hostSide?: 'allied' | 'axis' }
+
+type SeatKind = 'allied' | 'axis' | 'watch';
+/** 온라인 방 (main이 HostRoom·GuestRoom을 감쌈) */
+export interface OnlineHooks {
+  status(): { role: 'host' | 'guest'; mySeat: SeatKind | null; seats: Array<{ seat: SeatKind; host?: boolean; connected: boolean }>; invite: string; connected: boolean } | null;
+  invite(): Promise<string>;
+  accept(code: string): Promise<void>;
+  join(code: string): Promise<string>;
+  leave(): void;
+  sideNames(): { allied: string; axis: string };
+}
 
 export interface MenuHooks {
   start(o: NewGameOpts): Promise<void>;
@@ -15,9 +26,10 @@ export interface MenuHooks {
   save(slot: string | null, label: string): SaveMeta;
   /** 지금 게임을 SaveFile로 (파일 내보내기용) */
   snapshot(): SaveFile;
+  online: OnlineHooks;
 }
 
-type Screen = 'home' | 'new' | 'load' | 'save';
+type Screen = 'home' | 'new' | 'load' | 'save' | 'room' | 'join';
 const DEMO = 'demo';
 const SIDE_KO = { allied: '연합', axis: '추축' } as const;
 const MONTH: Record<string, number> = { June: 6, July: 7, August: 8, September: 9, October: 10, November: 11, December: 12, January: 1, February: 2, March: 3, April: 4, May: 5 };
@@ -39,6 +51,11 @@ export class Menu {
   /** 저장을 글자로 옮기는 창: 'copy' = 이 저장을 복사, 'paste' = 붙여넣어 불러오기 (파일 내려받기가 막힌 화면용) */
   private textBox: { mode: 'copy'; text: string; name: string } | { mode: 'paste' } | null = null;
   private copied = false;
+  /** 온라인: 방장 진영, 참가자의 응답 코드, 입력 중인 코드 칸 (다시 그려도 남게) */
+  private hostSide: 'allied' | 'axis' = 'allied';
+  private answerCode = '';
+  private fields: Record<string, string> = {};
+  private copiedId = '';
 
   constructor(private root: HTMLElement, private hooks: MenuHooks) {
     try {
@@ -50,6 +67,10 @@ export class Menu {
       if (!b || b.hasAttribute('disabled')) return;
       if (this.asking) { if (b.dataset.m === 'askyes' || b.dataset.m === 'askno') this.answer(b.dataset.m === 'askyes'); return; }
       void this.onClick(b.dataset.m!, b.dataset.v ?? '');
+    });
+    root.addEventListener('input', (e) => {
+      const t = e.target as HTMLTextAreaElement;
+      if (t.dataset.keep) this.fields[t.id] = t.value;
     });
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLInputElement;
@@ -71,6 +92,7 @@ export class Menu {
   hide(): void { this.root.hidden = true; }
 
   private go(s: Screen): void {
+    if (s !== this.screen) this.copiedId = '';
     this.screen = s; this.err = '';
     if (s === 'new') void this.ensureIndex(this.titleId);
     this.render();
@@ -101,7 +123,39 @@ export class Menu {
   private async onClick(m: string, v: string): Promise<void> {
     if (this.busy) return;
     switch (m) {
-      case 'home': case 'new': case 'load': case 'save': this.go(m); return;
+      case 'home': case 'new': case 'load': case 'save': case 'room': case 'join': this.go(m); return;
+      case 'side': this.hostSide = v as 'allied' | 'axis'; this.render(); return;
+      case 'mkinvite': {
+        this.busy = '초대 코드를 만드는 중… (연결 주소를 찾느라 몇 초 걸립니다)'; this.err = ''; this.render();
+        try { await this.hooks.online.invite(); this.copiedId = ''; } catch (e) { this.err = String((e as Error)?.message ?? e); }
+        this.busy = ''; this.render(); return;
+      }
+      case 'accept': {
+        const code = (this.fields.mAnswer ?? '').trim();
+        if (!code) { this.err = '친구가 보낸 응답 코드를 붙여 넣으세요'; this.render(); return; }
+        this.busy = '연결하는 중…'; this.err = ''; this.render();
+        try { await this.hooks.online.accept(code); this.fields.mAnswer = ''; } catch (e) { this.err = String((e as Error)?.message ?? e); }
+        this.busy = ''; this.render(); return;
+      }
+      case 'mkanswer': {
+        const code = (this.fields.mInviteIn ?? '').trim();
+        if (!code) { this.err = '방장이 보낸 초대 코드를 붙여 넣으세요'; this.render(); return; }
+        if (this.hooks.current() && !this.hooks.online.status() && !(await this.ask('참가하면 지금 화면의 게임은 닫힙니다 (자동 저장은 남아 있음). 계속할까요?', '참가'))) return;
+        this.busy = '응답 코드를 만드는 중… (몇 초)'; this.err = ''; this.render();
+        try { this.answerCode = await this.hooks.online.join(code); this.copiedId = ''; } catch (e) { this.err = String((e as Error)?.message ?? e); }
+        this.busy = ''; this.render(); return;
+      }
+      case 'copycode': {
+        const ta = this.root.querySelector<HTMLTextAreaElement>(`#${v}`); if (!ta) return;
+        try { await navigator.clipboard.writeText(ta.value); this.copiedId = v; this.render(); }
+        catch { ta.focus(); ta.select(); this.err = '자동 복사가 막혀 있습니다 — 선택된 글자를 Ctrl+C로 복사하세요'; this.render(); this.root.querySelector<HTMLTextAreaElement>(`#${v}`)?.select(); }
+        return;
+      }
+      case 'leave': {
+        const st = this.hooks.online.status();
+        if (st && !(await this.ask(st.role === 'host' ? '온라인 방을 닫을까요? 상대와의 연결이 끊깁니다. 판은 자동 저장에 남아 있어 나중에 불러와 다시 초대할 수 있습니다.' : '방에서 나갈까요?', '나가기'))) return;
+        this.hooks.online.leave(); this.answerCode = ''; this.go('home'); return;
+      }
       case 'resume': this.hide(); return;
       case 'title': this.titleId = v; this.scenarioId = ''; void this.ensureIndex(v); this.render(); return;
       case 'scen': this.scenarioId = v; this.render(); return;
@@ -111,13 +165,16 @@ export class Menu {
         const t = titleById(this.titleId)!;
         const o: NewGameOpts = { titleId: t.id, scenarioId: this.scenarioId, optionals: this.optionals && t.optionals ? t.optionals.ids : [], mode: this.mode };
         try { localStorage.setItem('ocs.lastNew', JSON.stringify(o)); } catch { /* 저장소 없음 */ }
+        if (o.mode === 'online') o.hostSide = this.hostSide;
         await this.run('게임을 준비하는 중…', () => this.hooks.start(o));
+        if (o.mode === 'online' && !this.err) this.show('room');
         return;
       }
       case 'open': {
         const f = readSave(v);
         if (!f) { this.err = '저장 칸을 읽지 못했습니다'; this.render(); return; }
         await this.run('불러오는 중…', () => this.hooks.load(f));
+        if (!this.err && this.hooks.online.status()?.role === 'host') this.show('room');
         return;
       }
       case 'del': {
@@ -167,6 +224,9 @@ export class Menu {
     }
   }
 
+  /** 밖(main)에서 오류를 보여 줄 때 (온라인 연결 끊김 등) */
+  setError(msg: string): void { this.err = msg; if (this.open) this.render(); }
+
   /** 저장이 끝났을 때 (main이 알림 띄움) */
   onSaved?: (m: SaveMeta) => void;
 
@@ -208,7 +268,8 @@ export class Menu {
   }
 
   render(): void {
-    const body = this.screen === 'new' ? this.newHtml() : this.screen === 'load' ? this.loadHtml() : this.screen === 'save' ? this.saveHtml() : this.homeHtml();
+    const body = this.screen === 'new' ? this.newHtml() : this.screen === 'load' ? this.loadHtml() : this.screen === 'save' ? this.saveHtml()
+      : this.screen === 'room' ? this.roomHtml() : this.screen === 'join' ? this.joinHtml() : this.homeHtml();
     this.root.innerHTML = `<div class="mcard mcard-${this.screen}">${body}${this.err ? `<div class="merr">${esc(this.err)}</div>` : ''}${this.busy ? `<div class="mbusy">${esc(this.busy)}</div>` : ''}${this.textBox ? this.textBoxHtml() : ''}${this.asking ? `<div class="mask" role="alertdialog" aria-modal="true"><div class="maskbox"><div class="masktext">${esc(this.asking.text)}</div><div class="mfoot"><button data-m="askno">취소</button><button class="primary mprimary" data-m="askyes">${esc(this.asking.ok)}</button></div></div></div>` : ''}</div>`;
   }
 
@@ -223,7 +284,53 @@ export class Menu {
       ${cur ? `<button class="mitem mresume" data-m="resume"><b>게임으로 돌아가기</b><span>${esc(cur.titleName)} · ${esc(cur.scenarioName)} · ${esc(cur.where)}</span></button>` : ''}
       <button class="mitem ${cur ? '' : 'mprimary'}" data-m="new"><b>새 게임</b><span>타이틀 · 시나리오 · 플레이 방식 고르기</span></button>
       <button class="mitem" data-m="load"><b>불러오기</b><span>${saves.length ? `저장 ${saves.length}개` : '저장된 게임 또는 파일'}</span></button>
-      ${cur ? '<button class="mitem" data-m="save"><b>저장</b><span>지금 게임을 저장 칸이나 파일로</span></button>' : ''}`;
+      ${cur ? '<button class="mitem" data-m="save"><b>저장</b><span>지금 게임을 저장 칸이나 파일로</span></button>' : ''}
+      ${this.hooks.online.status()?.role === 'host' ? '<button class="mitem" data-m="room"><b>온라인 방</b><span>초대 코드 · 연결 상태</span></button>'
+        : `<button class="mitem" data-m="join"><b>온라인 참가</b><span>${this.hooks.online.status() ? '참가 중 — 연결 상태' : '친구가 연 방에 초대 코드로 들어가기'}</span></button>`}`;
+  }
+
+  private seatChips(): string {
+    const st = this.hooks.online.status(); if (!st) return '';
+    const sn = this.hooks.online.sideNames();
+    const name = (k: SeatKind) => (k === 'watch' ? '관전' : sn[k]);
+    return `<div class="mseats">${st.seats.map((x) => `<span class="mseat ${x.connected ? 'on' : ''}">${esc(name(x.seat))}${x.host ? ' (방장)' : ''}${x.seat === st.mySeat && (st.role === 'host' ? x.host : !x.host) ? ' · 나' : ''} — ${x.connected ? '연결됨' : '비어 있음'}</span>`).join('')}</div>`;
+  }
+
+  private codeBox(id: string, value: string, readonly: boolean, placeholder = ''): string {
+    return `<textarea id="${id}" class="mcode" spellcheck="false" ${readonly ? 'readonly' : 'data-keep="1"'} placeholder="${esc(placeholder)}">${esc(value)}</textarea>`
+      + (readonly ? `<div class="mrow"><button class="primary" data-m="copycode" data-v="${id}">${this.copiedId === id ? '복사했습니다 ✓' : '복사'}</button><span class="mmuted">카톡·메신저로 보내세요 (${value.length}자)</span></div>` : '');
+  }
+
+  private roomHtml(): string {
+    const st = this.hooks.online.status();
+    if (!st || st.role !== 'host') return `${this.head('온라인 방')}<div class="mnote">열린 온라인 방이 없습니다. 새 게임 → 플레이 방식 '온라인'으로 시작하거나, 온라인 판 저장을 불러오면 방이 열립니다.</div>`;
+    const oppOn = st.seats.some((x) => !x.host && x.seat !== 'watch' && x.connected);
+    return `${this.head('온라인 방')}
+      <div class="mnote">이 브라우저가 <b>방장</b>입니다 — 판(주사위 포함)은 여기서 처리되고 자동 저장됩니다. 친구에게 초대 코드를 보내고, 친구가 돌려준 응답 코드를 붙여 넣으면 연결됩니다. 상대가 같은 버전의 게임 파일을 써야 합니다.</div>
+      ${this.seatChips()}
+      <section class="mstep"><h3><em>1</em>초대 코드 ${oppOn ? '(관전자 초대)' : ''}</h3>
+        ${st.invite ? this.codeBox('mInvite', st.invite, true) : ''}
+        <div class="mrow"><button class="${st.invite ? '' : 'primary mprimary'}" data-m="mkinvite">${st.invite ? '새 초대 코드 만들기' : '초대 코드 만들기'}</button></div></section>
+      <section class="mstep"><h3><em>2</em>친구의 응답 코드</h3>
+        ${this.codeBox('mAnswer', this.fields.mAnswer ?? '', false, '친구가 보낸 응답 코드를 여기에 붙여 넣기 (OCS1A-…)')}
+        <div class="mrow"><button class="${st.invite ? 'primary mprimary' : ''}" data-m="accept" ${st.invite ? '' : 'disabled'}>연결</button></div></section>
+      <div class="mnote">연결이 끊기면 다시 '초대 코드 만들기'부터. 나중에 이어서 하려면 불러오기 → 이 판의 자동 저장(또는 저장 칸)을 열면 방이 다시 열립니다.</div>
+      <div class="mfoot"><button data-m="leave">방 닫기</button><button class="primary" data-m="resume">게임으로 돌아가기</button></div>`;
+  }
+
+  private joinHtml(): string {
+    const st = this.hooks.online.status();
+    const guest = st?.role === 'guest' ? st : null;
+    const head = this.head('온라인 참가');
+    if (guest?.connected && guest.mySeat) return `${head}<div class="mnote">방에 참가해 있습니다.</div>${this.seatChips()}<div class="mfoot"><button data-m="leave">방에서 나가기</button><button class="primary" data-m="resume">게임으로 돌아가기</button></div>`;
+    return `${head}
+      <div class="mnote">친구가 연 방에 들어갑니다. 판과 주사위는 방장 브라우저에서 처리되고, 저장도 방장 쪽에 남습니다. 방장과 같은 버전의 게임 파일이어야 합니다.</div>
+      <section class="mstep"><h3><em>1</em>방장의 초대 코드</h3>
+        ${this.codeBox('mInviteIn', this.fields.mInviteIn ?? '', false, '방장이 보낸 초대 코드를 여기에 붙여 넣기 (OCS1I-…)')}
+        <div class="mrow"><button class="${this.answerCode ? '' : 'primary mprimary'}" data-m="mkanswer">응답 코드 만들기</button></div></section>
+      ${this.answerCode ? `<section class="mstep"><h3><em>2</em>응답 코드를 방장에게</h3>${this.codeBox('mAns', this.answerCode, true)}
+        <div class="mnote">${guest?.connected ? '연결됨 — 방장이 판을 보내는 중…' : '방장이 이 코드를 붙여 넣고 "연결"을 누르면 게임이 자동으로 열립니다. 이 화면을 닫지 마세요.'}</div></section>` : ''}
+      <div class="mfoot">${guest ? '<button data-m="leave">취소</button>' : '<button data-m="home">취소</button>'}</div>`;
   }
 
   private newHtml(): string {
@@ -243,12 +350,14 @@ export class Menu {
       </div>` : this.scenarioId === DEMO ? '<div class="mdetail">실제 카운터를 가짜 위치에 놓은 연습판입니다. 규칙 판정은 그대로 작동합니다.</div>' : '';
     const opt = t.optionals && this.scenarioId !== DEMO ? `<label class="mcheck"><input type="checkbox" id="mOpt" ${this.optionals ? 'checked' : ''}> 선택 규칙 사용 <span>${esc(t.optionals.text)}</span></label>` : '';
     const modes = PLAY_MODES.map((p) => `<button class="mopt ${p.id === this.mode ? 'on' : ''}" data-m="mode" data-v="${p.id}" aria-pressed="${p.id === this.mode}" ${p.ready ? '' : 'disabled'}><b>${esc(p.name)}${p.ready ? '' : ' <i>준비 중</i>'}</b><span>${esc(p.text)}</span></button>`).join('');
+    const sn = t.sideNames ?? SIDE_KO;
+    const sides = this.mode === 'online' ? `<div class="mk2">내 진영 (방장)</div><div class="mlist mrowlist">${(['allied', 'axis'] as const).map((k) => `<button class="mopt ${this.hostSide === k ? 'on' : ''}" data-m="side" data-v="${k}" aria-pressed="${this.hostSide === k}"><b>${esc(sn[k])}</b></button>`).join('')}</div><div class="mnote">시작하면 초대 코드를 만들어 친구에게 보냅니다. 친구는 상대 진영을 맡습니다.</div>` : '';
     const ready = !!this.scenarioId && PLAY_MODES.find((p) => p.id === this.mode)?.ready;
     return `${this.head('새 게임')}
       <div class="mgrid">
         <section><h3><em>1</em>타이틀</h3><div class="mlist">${titles}</div></section>
         <section><h3><em>2</em>시나리오</h3><div class="mlist mscroll">${scenList}</div>${detail}${opt}</section>
-        <section><h3><em>3</em>플레이 방식</h3><div class="mlist">${modes}</div></section>
+        <section><h3><em>3</em>플레이 방식</h3><div class="mlist">${modes}</div>${sides}</section>
       </div>
       <div class="mfoot"><button data-m="home">취소</button><button class="primary mprimary" data-m="start" ${ready ? '' : 'disabled'}>게임 시작 ▶</button></div>`;
   }

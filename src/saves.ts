@@ -19,6 +19,8 @@ export interface SaveMeta {
   where: string;
   savedAt: number;
   label?: string;
+  /** 온라인(P2P) 판: 방장의 진영 — 불러오면 이 진영으로 방을 다시 연다 */
+  hostSide?: 'allied' | 'axis';
 }
 
 export interface SaveFile extends SaveMeta {

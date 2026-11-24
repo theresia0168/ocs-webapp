@@ -36,6 +36,8 @@ import { openCharts, chartsOpen, type ChartTab, type CrtPreset } from './ui/char
 import { visibleTop, visibleTopAir } from './engine/fog';
 import { ferryRoutesFor, ferryStatus, lcLoad, splittableLC } from './engine/logistics';
 import type { CounterFile } from './scenarios/counters';
+import { actorOf, applyCommand, cmd, mayIssue, type Actor, type Command, type ModeItem } from './engine/commands';
+import { GuestRoom, HostRoom, type SeatInfo } from './net/room';
 
 let title: TitleDef = TITLES[0]!;
 /** 카운터 그림 묶음 (Artifact 배포판: 파일 수 한도 때문에 그림을 한 JSON에 data: URL로 묶음) */
@@ -90,7 +92,29 @@ const pendingSide = (): Side | null => {
   if (!p || p.stage === 'done') return null;
   return p.stage === 'defSupply' || p.stage === 'defender' ? otherSide(p.attackerSide) : p.attackerSide;
 };
-const viewerSide = (): Side | null => (fogMode === 'off' ? null : pendingSide() ?? acting() ?? phasingSide(game.pos) ?? game.pos.firstPlayer);
+const viewerSide = (): Side | null => {
+  if (net) return mySide() ?? null; // 온라인: 늘 내 진영 시점 (관전은 전체)
+  return fogMode === 'off' ? null : pendingSide() ?? acting() ?? phasingSide(game.pos) ?? game.pos.firstPlayer;
+};
+
+// ---------------- 온라인 (P2P) ----------------
+
+/** 온라인 방. 없으면 핫시트 */
+let net: { role: 'host'; room: HostRoom } | { role: 'guest'; room: GuestRoom } | null = null;
+/** 상태 번호 (온라인: 참가자 명령이 어느 상태를 보고 만든 것인지 확인) */
+let ver = 0;
+/** 되돌리기 기록마다: 누가 한 행동인지, 그 전 주사위 시드 (주사위를 굴린 행동은 온라인에서 되돌릴 수 없음) */
+const histBy: Array<{ by: Actor; seed: number }> = [];
+/** 참가자: 방장에게 명령을 보내고 답을 기다리는 중 */
+let netWaiting = false;
+/** 내 진영: 핫시트 = undefined, 관전 = null */
+const mySide = (): Side | null | undefined => {
+  if (!net) return undefined;
+  if (net.role === 'host') return net.room.side;
+  const st = net.room.seat;
+  return st && st !== 'watch' ? st : null;
+};
+
 /** 전투: 고른 AR 유닛 (9.6), 손실 순서 (9.11a) */
 let atkAr: string | null = null;
 let defAr: string | null = null;
@@ -253,22 +277,74 @@ function pruneSelection(): void {
   for (const id of [...selShip]) { const x = game.ships.find((q) => q.id === id); if (!x || x.dead || !x.hex) selShip.delete(id); }
 }
 
-function commit(next: GameState): void {
+function commit(next: GameState, by: Actor = 'either'): void {
   $('flash').classList.remove('show');
-  history.push(game);
-  if (history.length > 300) history.shift();
+  history.push(game); histBy.push({ by, seed: game.rng.seed });
+  if (history.length > 300) { history.shift(); histBy.shift(); }
+  const notices = [...(next.notices ?? [])];
   takeNotices(next, game.log.length);
-  game = next;
+  game = next; ver++;
   pruneSelection();
   render();
   autosave();
+  if (net?.role === 'host') net.room.broadcast(ver, game, notices);
 }
 
-function tryDo(f: () => GameState): boolean {
-  try { commit(autoResolveTrivial(ctx, f())); return true; } catch (e) {
+/** 행동 하나 = 명령 하나. 온라인이면 차례를 확인하고, 참가자는 방장에게 보냄 */
+function run(c: Command): boolean {
+  const me = mySide();
+  if (me === null) { flash('관전 중에는 조작할 수 없습니다'); return false; }
+  if (me !== undefined && !mayIssue(game, c, me)) { const a = actorOf(game, c); flash(`지금은 ${a === 'either' ? '상대' : SIDE_KO[a]} 차례입니다`); return false; }
+  if (net?.role === 'guest') {
+    if (!net.room.connected) { flash('방장과 연결이 끊겨 있습니다'); return false; }
+    net.room.send({ k: 'cmd', base: ver, cmd: c }); netWaiting = true; renderNet();
+    return true;
+  }
+  try { commit(applyCommand(ctx, game, c), actorOf(game, c)); return true; } catch (e) {
     if (e instanceof RuleError) { flash(e.message); render(); return false; }
     throw e;
   }
+}
+
+/** 되돌리기: 핫시트는 그대로. 온라인은 자기 행동이고 그 뒤 주사위를 굴리지 않았을 때만 */
+function undoBlock(side: Side | undefined): string | null {
+  if (!history.length) return '되돌릴 행동이 없습니다';
+  if (side === undefined) return null;
+  const h = histBy[histBy.length - 1]!;
+  if (h.by !== side && h.by !== 'either') return '상대가 한 행동은 되돌릴 수 없습니다';
+  if (h.seed !== game.rng.seed) return '주사위를 굴린 행동은 되돌릴 수 없습니다';
+  return null;
+}
+function undoNow(): void {
+  const p = history.pop(); histBy.pop();
+  if (!p) return;
+  game = p; ver++; pick = null; pruneSelection(); render(); autosave();
+  if (net?.role === 'host') net.room.broadcast(ver, game, [], true);
+}
+function onUndo(): void {
+  if (net?.role === 'guest') { if (mySide() === null) return; net.room.send({ k: 'undo', base: ver }); netWaiting = true; renderNet(); return; }
+  const why = undoBlock(mySide() ?? undefined);
+  if (why) { flash(why); return; }
+  undoNow();
+}
+
+/** 머리말의 온라인 상태 */
+function renderNet(): void {
+  const el = document.getElementById('netStatus'); if (!el) return;
+  const fogSel = document.getElementById('fogMode') as HTMLSelectElement | null;
+  if (fogSel) { fogSel.disabled = !!net; fogSel.title = net ? '온라인: 늘 내 진영 시점 (안개 켬)' : ''; }
+  if (!net || !game) { el.hidden = true; return; }
+  el.hidden = false;
+  const me = mySide();
+  const a = game.pending && game.pending.stage !== 'done' ? pendingSide() : acting();
+  const turn = me === null ? '관전' : !a ? '' : a === me ? '내 차례' : '상대 차례';
+  const seats: SeatInfo[] = net.role === 'host' ? net.room.seats() : net.room.seatList;
+  const opp = seats.find((x) => !x.host && x.seat !== 'watch');
+  const link = net.role === 'guest' ? (net.room.connected ? '연결됨' : '연결 끊김') : opp?.connected ? '상대 연결됨' : '상대 없음';
+  const watch = seats.filter((x) => x.seat === 'watch').length;
+  el.className = `netst ${turn === '내 차례' ? 'mine' : ''} ${link.includes('끊김') || link.includes('없음') ? 'off' : ''}`;
+  el.innerHTML = `<b>온라인</b> ${me === null ? '관전' : `나: ${SIDE_KO[me!]}`}${turn && me !== null ? ` · ${turn}` : ''} · ${link}${watch ? ` · 관전 ${watch}` : ''}${netWaiting ? ' · <i>처리 중…</i>' : ''}`;
+  el.title = net.role === 'host' ? '방장 (이 브라우저에 판이 저장됨). 메뉴 → 온라인 방에서 초대·연결' : '참가자 (판은 방장 브라우저에 저장됨)';
 }
 
 /** 안내용 짧은 표시 (규칙 툴팁을 휴대폰에서 누를 때) */
@@ -337,14 +413,14 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
   // 시작 배치: 고른 항공기를 이 헥스의 기지에
   const setupAir = [...selAir].filter((id) => game.aircraft.find((a) => a.id === id)?.setup);
   if (setupAir.length) {
-    if (tryDo(() => assignSetupBase(ctx, game, setupAir, hex))) selAir.clear();
+    if (run(cmd('assignSetupBase', setupAir, hex))) selAir.clear();
     render(); return;
   }
   // 오프맵 박스에 있는 유닛·함선 → 지도 (규칙에 맞는 경우만: 섬 도착 2.1b, 이탈리아 끝 1.2d, NRP 1.5b)
   const boxU = selUnits().filter((u) => u.hex?.startsWith('box:'));
   const boxS = [...selShip].filter((id) => game.ships.find((x) => x.id === id)?.hex?.startsWith('box:'));
   if (boxU.length || boxS.length) {
-    if (tryDo(() => boxToMap(ctx, game, boxU.map((u) => u.id), boxS, hex))) { sel.clear(); selShip.clear(); selBox = null; selHex = hex; }
+    if (run(cmd('boxToMap', boxU.map((u) => u.id), boxS, hex))) { sel.clear(); selShip.clear(); selBox = null; selHex = hex; }
     render(); return;
   }
   const units = selUnits();
@@ -354,14 +430,14 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
     if (reach.has(hex)) {
       const from = units[0]!.hex, ids = [...sel];
       void confirmFuel(ids).then((ok) => {
-        if (ok && tryDo(() => moveUnits(ctx, game, ids, hex))) { selHex = hex; if (view.state.expandedHex === from) view.state.expandedHex = null; }
+        if (ok && run(cmd('moveUnits', ids, hex))) { selHex = hex; if (view.state.expandedHex === from) view.state.expandedHex = null; }
         render();
       });
       return;
     }
     if (combatUnitsAt(game, hex, otherSide(units[0]!.side)).length && hexDistance(units[0]!.hex!, hex) === 1) {
       const ids = [...sel];
-      void askYes(`${hex}에 오버런할까요?`, '오버런은 3 MP를 씁니다 (8.0)', '오버런').then(async (ok) => { if (ok && await confirmFuel(ids)) { tryDo(() => Actions.overrun(ctx, game, ids, hex, true)); selHex = hex; render(); } });
+      void askYes(`${hex}에 오버런할까요?`, '오버런은 3 MP를 씁니다 (8.0)', '오버런').then(async (ok) => { if (ok && await confirmFuel(ids)) { run(cmd('overrun', ids, hex, true)); selHex = hex; render(); } });
       return;
     }
     if (m.right) { flash('선택한 유닛이 갈 수 없는 헥스'); return; }
@@ -369,7 +445,7 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
   // 함선 이동
   const ship = selShip.size === 1 ? game.ships.find((x) => x.id === [...selShip][0]) : undefined;
   if (st.groundMove && ship && ship.hex !== hex && ship.side === acting() && (!map.isLand(hex) || (ship.kind === 'landingCraft' && map.hex(hex)?.coastal))) {
-    if (tryDo(() => Actions.moveShip(ctx, game, ship.id, hex))) { selHex = hex; render(); return; }
+    if (run(cmd('moveShip', ship.id, hex))) { selHex = hex; render(); return; }
   }
   const keepSelection = st.id.includes('combat') || st.id.includes('barrage') || st.id === 'reinforcement';
   selHex = hex; selBox = null;
@@ -458,14 +534,14 @@ function onPlaceClick(place: string, m: ClickMods): void {
   if (pick) { pick = null; flash('취소'); render(); return; }
   const setupAir = [...selAir].filter((id) => game.aircraft.find((a) => a.id === id)?.setup);
   if (setupAir.length && place.startsWith('off:')) {
-    if (tryDo(() => assignSetupBase(ctx, game, setupAir, place))) selAir.clear();
+    if (run(cmd('assignSetupBase', setupAir, place))) selAir.clear();
     render(); return;
   }
   // 지도 → 박스 (이탈리아 끝 1.2d, Floating Forces 1.5b)
   const onMapSel = selUnits().filter((u) => onMap(u));
   const shipsSel = [...selShip].filter((id) => !game.ships.find((x) => x.id === id)?.hex?.startsWith('box:'));
   if ((onMapSel.length || shipsSel.length) && (place === 'box:The Toe' || place === 'box:Floating Forces')) {
-    if (tryDo(() => mapToBox(ctx, game, onMapSel.map((u) => u.id), shipsSel, place))) { sel.clear(); selShip.clear(); selBox = place; selHex = null; }
+    if (run(cmd('mapToBox', onMapSel.map((u) => u.id), shipsSel, place))) { sel.clear(); selShip.clear(); selBox = place; selHex = null; }
     render(); return;
   }
   selBox = place; selHex = null;
@@ -1455,6 +1531,7 @@ function render(): void {
   renderSide();
   renderPending();
   renderNotice();
+  renderNet();
   const st = step();
   view.state = {
     ...view.state,
@@ -1477,7 +1554,7 @@ function render(): void {
     combatHexes: game.pending ? { target: game.pending.defenderHex, from: game.pending.attackHexes } : null,
   };
   const vs = viewerSide();
-  if (fogMode === 'curtain' && vs && lastViewer && vs !== lastViewer && !game.over) {
+  if (!net && fogMode === 'curtain' && vs && lastViewer && vs !== lastViewer && !game.over) {
     $('curtainTitle').textContent = `${SIDE_KO[vs]} 플레이어 차례입니다`;
     $('curtain').hidden = false;
   }
@@ -1603,7 +1680,7 @@ async function spDrop(from: string, toId: string | null, toHex: HexId | null, cx
   if (!how) return;
   const t = await askTokens(`${hex} → ${toHex} ${how === 'rail' ? '철도' : '해상'} 수송할 보급`, groundTokens(hex, side), 4);
   if (!t) return;
-  tryDo(() => (how === 'rail' ? Actions.rail : Actions.sea)(ctx, game, [], t, hex, toHex));
+  run(cmd(how === 'rail' ? 'rail' : 'sea', [], t, hex, toHex));
 }
 
 /**
@@ -1626,7 +1703,7 @@ SP를 낼 곳: ${where.join(', ')} — 다른 저장소에서 내려면 취소�
     choices,
   });
   if (!v) return false;
-  if (v.startsWith('form:')) return tryDo(() => Actions.fuelFormation(ctx, game, v.slice(5)));
+  if (v.startsWith('form:')) return run(cmd('fuelFormation', v.slice(5)));
   return true; // 유닛마다 1T는 이동할 때 낸다
 }
 
@@ -1646,7 +1723,7 @@ async function onAct(a: string): Promise<void> {
   const [k, x, y, z] = a.split(':');
   const side = acting() as Side;
   switch (k) {
-    case 'first': tryDo(() => Actions.chooseFirst(game, x as Side)); break;
+    case 'first': run(cmd('chooseFirst', x as Side)); break;
     case 'refit': {
       const base = a.slice(6);
       let ids = game.aircraft.filter((p) => p.base === base && !p.active && !p.dead && p.side === side).map((p) => p.id);
@@ -1654,18 +1731,18 @@ async function onAct(a: string): Promise<void> {
       const lim = isOffMap(base) ? ctx.rules.offMapRefitLimit?.[base.slice(4)] : undefined;
       if (lim !== undefined) ids = ids.slice(0, Math.max(0, lim - (game.offMapRefitUsed?.[base.slice(4)] ?? 0)));
       if (!ids.length) { flash('정비할 항공 유닛이 없거나 정비 한도를 다 씀'); break; }
-      tryDo(() => Actions.refit(ctx, game, base, ids)); break;
+      run(cmd('refit', base, ids)); break;
     }
-    case 'rebuild': if (selHex) tryDo(() => Actions.rebuild(ctx, game, x!, selHex!)); else flash('재건할 헥스를 먼저 선택'); break;
+    case 'rebuild': if (selHex) run(cmd('rebuild', x!, selHex!)); else flash('재건할 헥스를 먼저 선택'); break;
     case 'rebuildAir': {
       const base = game.airbases.find((b) => b.side === side)?.hex ?? `off:${(ctx.rules.offMapBases?.[side] ?? [])[0]}`;
-      tryDo(() => Actions.rebuildAir(game, x!, base)); break;
+      run(cmd('rebuildAir', x!, base)); break;
     }
     case 'attack': case 'attackW': {
       const t = selHex ? combatTargets().get(selHex) : undefined;
       const ids = (t ? t.eligible.filter((u) => sel.has(u.id)) : selUnits().filter((u) => u.side === side)).map((u) => u.id);
       const ar = atkAr && ids.includes(atkAr) ? atkAr : [...ids].sort((a, b) => effectiveAR(U(b)) - effectiveAR(U(a)))[0];
-      if (tryDo(() => Actions.attack(ctx, game, ids, selHex!, { askDefender: true, arAttacker: ar }))) { sel.clear(); atkAr = null; defAr = null; }
+      if (run(cmd('attack', ids, selHex!, { askDefender: true, arAttacker: ar }))) { sel.clear(); atkAr = null; defAr = null; }
       render(); break;
     }
     case 'selall': {
@@ -1683,10 +1760,10 @@ async function onAct(a: string): Promise<void> {
     case 'art': {
       const bt = selHex ? barrageTargets().get(selHex) : undefined;
       const ids = (bt ? bt.arts.filter((u) => sel.has(u.id)) : selUnits().filter((u) => (face(u).barrage ?? 0) > 0)).map((u) => u.id);
-      if (tryDo(() => Actions.artillery(ctx, game, ids, selHex!, x as 'units'))) { for (const id of ids) sel.delete(id); }
+      if (run(cmd('artillery', ids, selHex!, x as 'units'))) { for (const id of ids) sel.delete(id); }
       render(); break;
     }
-    case 'nav': tryDo(() => Actions.naval(ctx, game, [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;
+    case 'nav': run(cmd('naval', [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;
     case 'air': {
       // 목표: 지도 헥스, 또는 (기지 이동이면) 고른 오프맵 항공 기지 박스
       const tgt = selHex ?? (selBox?.startsWith('off:') ? selBox : null);
@@ -1700,41 +1777,41 @@ async function onAct(a: string): Promise<void> {
         const t = tgt.startsWith('off:') ? 0 : await askTokens('수송할 보급 (유닛은 체크된 지상 유닛)', base ? groundTokens(base, side) : null, 0); if (t === null) return;
         o.cargoTokens = t; o.cargoUnitIds = selUnits().filter((u) => u.hex === base || (base && u.hex === ctx.rules.airBaseBox?.[base])).map((u) => u.id);
       }
-      if (tryDo(() => Actions.mission(ctx, game, o))) selAir.clear();
+      if (run(cmd('mission', o))) selAir.clear();
       render(); break;
     }
-    case 'pa': tryDo(() => Actions.attackerChoice(ctx, game, { optionAsLoss: Number(x), lossOrder })); break;
-    case 'pd': tryDo(() => Actions.defenderChoice(ctx, game, { optionAsLoss: Number(x), lossOrder })); break;
-    case 'pdfull': tryDo(() => Actions.defenderChoice(ctx, game, { applyIgnorableOption: true, optionAsLoss: 0, lossOrder })); break;
+    case 'pa': run(cmd('attackerChoice', { optionAsLoss: Number(x), lossOrder })); break;
+    case 'pd': run(cmd('defenderChoice', { optionAsLoss: Number(x), lossOrder })); break;
+    case 'pdfull': run(cmd('defenderChoice', { applyIgnorableOption: true, optionAsLoss: 0, lossOrder })); break;
     case 'pdpick': {
       const p = game.pending!; const asLoss = Number(x); const n = p.result.defender.option - asLoss;
       const def = p.defenderIds.map(U).filter((u) => u && !u.dead && u.hex === p.defenderHex);
       const opts = retreatOptions(game, map, def, p.defenderHex, n, p.enemyHexesAtStart);
       if (!opts.length) { flash('후퇴할 곳 없음'); return; }
-      startPick(`후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => tryDo(() => Actions.defenderChoice(ctx, game, { optionAsLoss: asLoss, retreatTo: h, lossOrder })));
+      startPick(`후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('defenderChoice', { optionAsLoss: asLoss, retreatTo: h, lossOrder })));
       break;
     }
     case 'adv': {
       const p = game.pending!;
       const ids = x === 'all' ? p.suppliedAttackers.filter((id) => !U(id).dead) : x === 'none' ? [] : x === 'sel' ? p.suppliedAttackers.filter((id) => sel.has(id) && !U(id).dead) : [x!];
-      tryDo(() => Actions.advance(ctx, game, ids)); break;
+      run(cmd('advance', ids)); break;
     }
-    case 'boxplace': if (!selHex) { flash('배치할 헥스를 먼저 선택'); return; } tryDo(() => placeFromBox(ctx, game, [...sel].filter((id) => U(id)?.hex?.startsWith('box:')), [...selShip].filter((id) => game.ships.find((x) => x.id === id)?.hex?.startsWith('box:')), selHex!)); break;
+    case 'boxplace': if (!selHex) { flash('배치할 헥스를 먼저 선택'); return; } run(cmd('placeFromBox', [...sel].filter((id) => U(id)?.hex?.startsWith('box:')), [...selShip].filter((id) => game.ships.find((x) => x.id === id)?.hex?.startsWith('box:')), selHex!)); break;
     case 'act':
-      if (x === 'on' || x === 'off') { if (!selAir.size) { flash('항공기를 먼저 고르세요'); return; } tryDo(() => setStartActive(game, [...selAir], x === 'on')); }
-      else if (x === 'auto') tryDo(() => autoStartActive(game));
-      else tryDo(() => confirmStartActive(game));
+      if (x === 'on' || x === 'off') { if (!selAir.size) { flash('항공기를 먼저 고르세요'); return; } run(cmd('setStartActive', [...selAir], x === 'on')); }
+      else if (x === 'auto') run(cmd('autoStartActive'));
+      else run(cmd('confirmStartActive'));
       break;
-    case 'ferry': if (tryDo(() => Actions.ferry(ctx, game, x!, Number(y)))) { selHex = U(x!).hex; } break;
-    case 'pland': tryDo(() => resolvePendingLanding(ctx, game, a.slice(6))); break;
-    case 'pdrop': tryDo(() => resolvePendingDrop(ctx, game, a.slice(6))); break;
-    case 'pall': tryDo(() => resolveAllPending(ctx, game)); break;
-    case 'beachalt': { if (tryDo(() => Actions.beach(ctx, game, x!, y as HexId))) { selShip.clear(); selHex = y as HexId; } render(); break; }
+    case 'ferry': if (run(cmd('ferry', x!, Number(y)))) { selHex = U(x!).hex; } break;
+    case 'pland': run(cmd('resolvePendingLanding', a.slice(6))); break;
+    case 'pdrop': run(cmd('resolvePendingDrop', a.slice(6))); break;
+    case 'pall': run(cmd('resolveAllPending')); break;
+    case 'beachalt': { if (run(cmd('beach', x!, y as HexId))) { selShip.clear(); selHex = y as HexId; } render(); break; }
     case 'beach': {
       const hex = y as HexId, def = otherSide(side);
       const v = await dialog({ title: `해안 강습 → ${hex}: ${SIDE_KO[def]} 플레이어 선택 (18.6b)`, text: 'ALT로 해결하면 방어 유닛은 결과와 상관없이 제거되고, 공격측은 ALT 굴림으로 상륙정·화물 손실만 봅니다 (상륙 후 이동 없음, 보급 지출 없음). 일반 해안 강습이면 전투로 판정합니다.', choices: [['일반 해안 강습 (전투)', 'fight'], ['ALT로 해결', 'alt']] });
       if (!v) return;
-      if (tryDo(() => Actions.beach(ctx, game, x!, hex, { defenderAlt: v === 'alt', askDefender: true }))) { selShip.clear(); selHex = hex; }
+      if (run(cmd('beach', x!, hex, { defenderAlt: v === 'alt', askDefender: true }))) { selShip.clear(); selHex = hex; }
       render(); break;
     }
     case 'abtrade': {
@@ -1744,16 +1821,16 @@ async function onAct(a: string): Promise<void> {
       if (!pickDead) return;
       const ports = islandArrivalPorts(game, ctx, 'allied', enemyZoc(game, map, 'allied'));
       if (!ports.length) { flash('적 ZOC 밖의 사용 가능한 연합 항구가 없음 (1.2c)'); return; }
-      startPick(`${U(pickDead).name} 재건 항구 (1.2c, 적 ZOC 밖)`, ports, (h) => tryDo(() => Actions.tradeAirborne(ctx, game, x!, pickDead, h)));
+      startPick(`${U(pickDead).name} 재건 항구 (1.2c, 적 ZOC 밖)`, ports, (h) => run(cmd('tradeAirborne', x!, pickDead, h)));
       break;
     }
-    case 'abskip': tryDo(() => Actions.skipAirborneTrade(game)); break;
-    case 'dsup': tryDo(() => Actions.defSupply(ctx, game, x === 'pay', defAr ?? undefined)); defAr = null; break;
-    case 'skip': tryDo(() => toggleSupplySkip(game, x!)); break;
-    case 'lstport': tryDo(() => Actions.lstPort(ctx, game, x!)); break;
-    case 'autosetup': tryDo(() => autoAssignSetup(ctx, game, setupSide(game) ?? undefined)); selAir.clear(); render(); break;
+    case 'abskip': run(cmd('skipAirborneTrade')); break;
+    case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined)); defAr = null; break;
+    case 'skip': run(cmd('toggleSupplySkip', x!)); break;
+    case 'lstport': run(cmd('lstPort', x!)); break;
+    case 'autosetup': run(cmd('autoAssignSetup', setupSide(game) ?? undefined)); selAir.clear(); render(); break;
     case 'setupsel': { selAir.clear(); sel.clear(); for (const p2 of game.aircraft) if (p2.setup === a.slice(9) && !p2.dead) selAir.add(p2.id); render(); break; }
-    case 'setupdone': if (tryDo(() => finishSetupSide(game))) { selAir.clear(); sel.clear(); } render(); break;
+    case 'setupdone': if (run(cmd('finishSetupSide'))) { selAir.clear(); sel.clear(); } render(); break;
     case 'shipbox': {
       const side2 = acting()!;
       const ids = selUnits().filter((u) => u.hex?.startsWith('box:') && u.side === side2);
@@ -1762,7 +1839,7 @@ async function onAct(a: string): Promise<void> {
       const t = await askTokens(`${placeName(from)}에서 같이 보낼 보급 (박스 보급은 무제한)`, Math.max(0, ctx.rules.seaCap(game, side2) * 4 - game.seaCapUsed[side2] * 4), ids.length ? 0 : 4, '해상 수송량 안에서'); if (t === null) return;
       const ports = [...map.hexes.keys()].filter((h) => map.hex(h)!.features.port && game.ports[h]?.owner === side2 && (!ctx.rules.portUsable || ctx.rules.portUsable(h, side2)));
       if (!ports.length) { flash('쓸 수 있는 아군 항구가 없음 (1.2c)'); return; }
-      startPick(`도착 항구 (1.2c 사용 가능 아군 항구)`, ports, (h) => { if (tryDo(() => Actions.sea(ctx, game, ids.map((u) => u.id), t, from, h))) { sel.clear(); selBox = null; selHex = h; } });
+      startPick(`도착 항구 (1.2c 사용 가능 아군 항구)`, ports, (h) => { if (run(cmd('sea', ids.map((u) => u.id), t, from, h))) { sel.clear(); selBox = null; selHex = h; } });
       break;
     }
     case 'shiptobox': {
@@ -1770,7 +1847,7 @@ async function onAct(a: string): Promise<void> {
       const us = selUnits().filter((u) => u.side === side2);
       const boxes = Object.entries(BOX_OWNER).filter(([p, sd]) => sd === side2 && p.startsWith('box:')).map(([p]) => p);
       const box = await dialog({ title: '보낼 오프맵 박스', choices: boxes.map((b) => [placeName(b), b] as [string, string]) }); if (!box) return;
-      tryDo(() => Actions.sea(ctx, game, us.map((u) => u.id), 0, us[0]!.hex!, box)); sel.clear(); render(); break;
+      run(cmd('sea', us.map((u) => u.id), 0, us[0]!.hex!, box)); sel.clear(); render(); break;
     }
     case 'chart': {
       // chart:crt:공격:방어:지형:DRM:진지
@@ -1779,91 +1856,90 @@ async function onAct(a: string): Promise<void> {
       break;
     }
     case 'expand': { const h = a.slice(7); view.state.expandedHex = view.state.expandedHex === h ? null : h; render(); break; }
-    case 'mode': tryDo(() => changeMode(ctx, game, x!, y as 'combat' | 'move', (z || null) as never)); break;
-    case 'release': tryDo(() => releaseReserve(game, x!)); break;
+    case 'mode': run(cmd('changeMode', x!, y as 'combat' | 'move', (z || null) as never)); break;
+    case 'release': run(cmd('releaseReserve', x!)); break;
     case 'modeall': {
       // 고른 유닛 각각: 그 모드를 고를 수 있는 유닛만 바꾸고, 안 되는 유닛은 건너뜀
+      // 미리 한 유닛씩 해 보고(화면에서만) 되는 유닛만 한 명령으로 보냄 — 안 되는 유닛은 이유를 보여 줌
       const key = a.slice(8);
-      let g2 = game; let done = 0; const errs: string[] = [];
+      let g2 = game; const items: ModeItem[] = []; const errs: string[] = [];
       for (const u of selUnits().filter((v) => v.side === side && onMap(v))) {
         const it = modeMenu(u).items.find((i) => i.act && modeKey(i.act) === key && !i.disabled && !i.current);
         if (!it) continue;
-        try {
-          const [, id, o, md] = it.act!.split(':');
-          g2 = key === 'release' ? releaseReserve(g2, id!) : changeMode(ctx, g2, id!, o as 'combat' | 'move', (md || null) as never);
-          done++;
-        } catch (e) { if (e instanceof RuleError) errs.push(`${u.name}: ${e.message}`); else throw e; }
+        const [, id, o, md] = it.act!.split(':');
+        const m: ModeItem = key === 'release' ? { id: id!, release: true } : { id: id!, orientation: o as 'combat' | 'move', mode: md || null };
+        try { g2 = applyCommand(ctx, g2, cmd('modeBatch', [m])); items.push(m); } catch (e) { if (e instanceof RuleError) errs.push(`${u.name}: ${e.message}`); else throw e; }
       }
-      if (done) commit(g2);
+      if (items.length) run(cmd('modeBatch', items));
       if (errs.length) flash(errs.join(' / '));
       render(); break;
     }
-    case 'endmove': tryDo(() => endMove(game)); break;
-    case 'breakout': tryDo(() => Actions.breakout(ctx, game, x!)); break;
-    case 'fuelhq': tryDo(() => Actions.fuelHq(ctx, game, x!)); break;
-    case 'fuelform': tryDo(() => Actions.fuelFormation(ctx, game, a.slice(9))); break;
+    case 'endmove': run(cmd('endMove')); break;
+    case 'breakout': run(cmd('breakout', x!)); break;
+    case 'fuelhq': run(cmd('fuelHq', x!)); break;
+    case 'fuelform': run(cmd('fuelFormation', a.slice(9))); break;
     case 'load': {
       const u = U(x!); const max = Math.min(truckRoom(u), groundTokens(u.hex!, u.side));
       if (max <= 0) { flash(truckRoom(u) <= 0 ? '트럭이 가득 참' : '같은 헥스에 실을 보급 없음 (13.2f)'); break; }
-      const t = await askTokens(`${u.name}에 실을 보급`, max, max); if (t) tryDo(() => Actions.loadTruck(game, x!, t)); break;
+      const t = await askTokens(`${u.name}에 실을 보급`, max, max); if (t) run(cmd('loadTruck', x!, t)); break;
     }
     case 'unload': {
       const max = carriedTokens(x!);
-      const t = await askTokens(`${U(x!).name}에서 내릴 보급`, max, max); if (t) tryDo(() => Actions.unloadTruck(ctx, game, x!, t)); break;
+      const t = await askTokens(`${U(x!).name}에서 내릴 보급`, max, max); if (t) run(cmd('unloadTruck', x!, t)); break;
     }
-    case 'spprefer': tryDo(() => toggleSupplyPrefer(game, a.slice(9))); break;
+    case 'spprefer': run(cmd('toggleSupplyPrefer', a.slice(9))); break;
     case 'sprail': case 'spsea': {
       const hex = a.slice(k.length + 1) as HexId;
       const t = await askTokens(`${hex}에서 ${k === 'sprail' ? '철도' : '해상'} 수송할 보급`, groundTokens(hex, side), 4); if (!t) return;
       const cands = k === 'sprail'
         ? [...map.hexes.keys()].filter((h) => h !== hex && map.hex(h)!.neighbors.some((n) => map.side(h, n)?.railroad) && (map.hex(h)!.features.settlement || map.hex(h)!.features.port))
         : [...map.hexes.keys()].filter((h) => h !== hex && map.hex(h)!.features.port && game.ports[h]?.owner === side);
-      startPick(k === 'sprail' ? '철도 도착 헥스' : '도착 항구', cands, (h) => tryDo(() => (k === 'sprail' ? Actions.rail : Actions.sea)(ctx, game, [], t, hex, h)));
+      startPick(k === 'sprail' ? '철도 도착 헥스' : '도착 항구', cands, (h) => run(cmd(k === 'sprail' ? 'rail' : 'sea', [], t, hex, h)));
       break;
     }
-    case 'extender': tryDo(() => Actions.makeExtender(ctx, game, x!)); break;
-    case 'collapse': tryDo(() => Actions.collapseExtender(game, x!)); break;
+    case 'extender': run(cmd('makeExtender', x!)); break;
+    case 'collapse': run(cmd('collapseExtender', x!)); break;
     case 'rail': case 'sea': {
       const u = U(x!); const ids = selUnits().filter((v) => v.hex === u.hex).map((v) => v.id);
       const t = await askTokens('같이 보낼 보급', groundTokens(u.hex!, u.side), 0); if (t === null) return;
       const cands = k === 'rail'
         ? [...map.hexes.keys()].filter((h) => map.hex(h)!.neighbors.some((n) => map.side(h, n)?.railroad) && (map.hex(h)!.features.settlement || map.hex(h)!.features.port))
         : [...map.hexes.keys()].filter((h) => map.hex(h)!.features.port && game.ports[h]?.owner === u.side);
-      startPick(k === 'rail' ? '철도 도착 헥스' : '도착 항구', cands, (h) => tryDo(() => (k === 'rail' ? Actions.rail : Actions.sea)(ctx, game, ids.length ? ids : [u.id], t, u.hex!, h)));
+      startPick(k === 'rail' ? '철도 도착 헥스' : '도착 항구', cands, (h) => run(cmd(k === 'rail' ? 'rail' : 'sea', ids.length ? ids : [u.id], t, u.hex!, h)));
       break;
     }
-    case 'breakdown': tryDo(() => Actions.breakdown(game, x!)); break;
-    case 'kill': if (await askYes('이 유닛을 제거할까요?', '스택 초과(4.8a)를 풀 때 씁니다', '제거')) tryDo(() => eliminateUnit(game, x!)); break;
-    case 'lcload': { const lc0 = game.ships.find((s2) => s2.id === [...selShip][0]); const t = await askTokens('같이 실을 보급', lc0?.hex ? groundTokens(lc0.hex, lc0.side) : null, 0); if (t === null) return; tryDo(() => Actions.loadLC(ctx, game, [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
-    case 'land': if (selHex) tryDo(() => Actions.land(ctx, game, [...selShip][0]!, selHex!)); break;
+    case 'breakdown': run(cmd('breakdown', x!)); break;
+    case 'kill': if (await askYes('이 유닛을 제거할까요?', '스택 초과(4.8a)를 풀 때 씁니다', '제거')) run(cmd('eliminateUnit', x!)); break;
+    case 'lcload': { const lc0 = game.ships.find((s2) => s2.id === [...selShip][0]); const t = await askTokens('같이 실을 보급', lc0?.hex ? groundTokens(lc0.hex, lc0.side) : null, 0); if (t === null) return; run(cmd('loadLC', [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
+    case 'land': if (selHex) run(cmd('land', [...selShip][0]!, selHex!)); break;
     case 'lcsplit': {
       const lc = game.ships.find((q) => q.id === x); if (!lc) break;
       const cap = lc.capacity ?? 0;
       const v = await dialog({ title: `상륙정 나누기 (${cap}포인트)`, text: '떼어 낼 빈 상륙정의 포인트 (18.4d). 남은 쪽에 지금 짐이 다 들어가야 합니다.', choices: Array.from({ length: Math.max(0, cap - 1) }, (_, i) => [`${i + 1}포인트 떼기`, String(i + 1)] as [string, string]) });
       if (!v) break;
-      tryDo(() => Actions.splitLC(game, x!, Number(v))); break;
+      run(cmd('splitLC', x!, Number(v))); break;
     }
     case 'lcmerge': {
       const lc = game.ships.find((q) => q.id === x); if (!lc) break;
       const ids = [lc.id, ...game.ships.filter((q) => q !== lc && q.hex === lc.hex && q.side === lc.side && splittableLC(q)).map((q) => q.id)];
-      if (tryDo(() => Actions.mergeLC(game, ids))) { selShip.clear(); selShip.add(lc.id); render(); }
+      if (run(cmd('mergeLC', ids))) { selShip.clear(); selShip.add(lc.id); render(); }
       break;
     }
-    case 'dukwsea': if (tryDo(() => Actions.dukwToSea(ctx, game, x!))) { sel.delete(x!); const sh = game.ships.find((q) => q.dukwUnitId === x); if (sh) { selShip.clear(); selShip.add(sh.id); } render(); } break;
+    case 'dukwsea': if (run(cmd('dukwToSea', x!))) { sel.delete(x!); const sh = game.ships.find((q) => q.dukwUnitId === x); if (sh) { selShip.clear(); selShip.add(sh.id); } render(); } break;
     case 'dukwland': {
       const id = [...selShip][0];
       if (!id || !selHex) { flash('상륙할 해안 육지 헥스를 먼저 고르세요'); break; }
       const uid = game.ships.find((q) => q.id === id)?.dukwUnitId;
-      if (tryDo(() => Actions.dukwToLand(ctx, game, id, selHex!))) { selShip.clear(); if (uid && !U(uid)?.dead) { sel.clear(); sel.add(uid); } render(); }
+      if (run(cmd('dukwToLand', id, selHex!))) { selShip.clear(); if (uid && !U(uid)?.dead) { sel.clear(); sel.add(uid); } render(); }
       break;
     }
     case 'build': {
       if (!selHex) return;
       const ids = selUnits().map((u) => u.id);
-      const f = { hog: Actions.buildHedgehog, hogdown: Actions.reduceHedgehog, ab: Actions.buildAirbase, abdown: Actions.reduceAirbase, portfix: Actions.repairPort, portdmg: Actions.damagePort }[x as 'hog'];
-      tryDo(() => f(ctx, game, selHex!, ids)); break;
+      const f = ({ hog: 'buildHedgehog', hogdown: 'reduceHedgehog', ab: 'buildAirbase', abdown: 'reduceAirbase', portfix: 'repairPort', portdmg: 'damagePort' } as const)[x as 'hog'];
+      if (f) run(cmd(f, selHex!, ids)); break;
     }
-    case 'blow': if (selHex) tryDo(() => Actions.blowDump(game, selHex!)); break;
+    case 'blow': if (selHex) run(cmd('blowDump', selHex!)); break;
   }
 }
 
@@ -1915,7 +1991,7 @@ function wireView(): void {
   view.onAirClick = onAirClick;
   view.onShipClick = onShipClick;
   view.onPlaceClick = onPlaceClick;
-  view.onSpClick = (hex) => tryDo(() => toggleSupplyPrefer(game, hex));
+  view.onSpClick = (hex) => run(cmd('toggleSupplyPrefer', hex));
   view.onSpMenu = (id, x, y) => showSpMenu(id, x, y);
   view.onSpDrop = (from, toId, toHex, x, y) => { void spDrop(from, toId, toHex, x, y); };
   view.tray = (g): TrayBox[] => {
@@ -1931,10 +2007,10 @@ function wireView(): void {
     return out;
   };
   view.refitLimit = (base) => ctx.rules.offMapRefitLimit?.[base];
-  view.onPortHits = (hex, hits) => { if ((game.ports[hex]?.hits ?? 0) !== hits) tryDo(() => Actions.setPortHits(ctx, game, hex, hits)); };
+  view.onPortHits = (hex, hits) => { if ((game.ports[hex]?.hits ?? 0) !== hits) run(cmd('setPortHits', hex, hits)); };
   view.shippingCapT = (side) => ctx.rules.seaCap(game, side) * 4;
-  view.onGroundSupport = (side, n) => { if (game.gsAvail?.[side] !== n) tryDo(() => Actions.setGroundSupport(game, side, n)); };
-  view.onShipping = (side, t) => tryDo(() => Actions.setShipping(ctx, game, side, t));
+  view.onGroundSupport = (side, n) => { if (game.gsAvail?.[side] !== n) run(cmd('setGroundSupport', side, n)); };
+  view.onShipping = (side, t) => run(cmd('setShipping', side, t));
   view.onTrackClick = (b) => {
     const side = trackSide();
     if (b.kind === 'gs') view.onGroundSupport(side, b.n);
@@ -1965,18 +2041,20 @@ function snapshot(slot: string, label: string): SaveFile {
     app: 'ocs-webapp', v: SAVE_VERSION, slot, label, titleId: title.id, titleName: title.name,
     scenarioId: game.scenarioId, scenarioName: scenarioName(), mode: session.mode, optionals: session.optionals,
     where: whereText(), savedAt: Date.now(), game,
+    ...(net?.role === 'host' ? { hostSide: net.room.side } : {}),
   };
 }
 
 /** 행동할 때마다 자동 저장 칸을 덮어씀 (잠깐 모아서) */
 function autosave(): void {
   clearTimeout(autoTimer);
+  if (net?.role === 'guest') return; // 참가자: 판은 방장 브라우저에 저장됨
   autoTimer = window.setTimeout(() => { if (game) try { writeSave(snapshot(AUTO_SLOT, '')); } catch { /* 저장소 가득·없음 */ } }, 400);
 }
 
 function enterGame(g: GameState, s: typeof session): void {
   game = g; session = s;
-  history.length = 0; noticeQ.length = 0; noticeStep = 0; sel.clear(); selAir.clear(); selShip.clear(); pick = null; selHex = null; selBox = null;
+  history.length = 0; histBy.length = 0; ver = 0; netWaiting = false; noticeQ.length = 0; noticeStep = 0; sel.clear(); selAir.clear(); selShip.clear(); pick = null; selHex = null; selBox = null;
   lastViewer = null;
   view.state.expandedHex = null;
   $('titleName').textContent = title.name;
@@ -1992,6 +2070,78 @@ function enterGame(g: GameState, s: typeof session): void {
   autosave();
 }
 
+// ---------------- 온라인 방 열기·참가 ----------------
+
+function leaveOnline(): void {
+  const n = net; net = null; netWaiting = false;
+  n?.room.close();
+}
+
+/** 방장: 지금 판으로 방을 연다 (이 브라우저가 권한자) */
+function startHost(side: Side): void {
+  leaveOnline();
+  const room = new HostRoom(side, {
+    info: () => ({ titleId: title.id, scenarioId: game.scenarioId, optionals: session.optionals, hostSide: side }),
+    current: () => ({ ver, game }),
+    onCmd: (seat, base, c) => {
+      if (base !== ver) return '그 사이에 판이 바뀌었습니다 — 화면을 확인하고 다시 해 주세요';
+      if (!mayIssue(game, c, seat)) return '지금은 그 진영의 차례가 아닙니다';
+      try { commit(applyCommand(ctx, game, c), actorOf(game, c)); return null; } catch (e) {
+        if (e instanceof RuleError) return e.message;
+        console.error(e); return `처리 중 오류: ${String((e as Error)?.message ?? e)}`;
+      }
+    },
+    onUndo: (seat, base) => {
+      if (base !== ver) return '그 사이에 판이 바뀌었습니다';
+      const why = undoBlock(seat); if (why) return why;
+      undoNow(); return null;
+    },
+    onChange: (note) => { if (note) flashInfo(note); renderNet(); if (menu.open) menu.render(); },
+  });
+  net = { role: 'host', room };
+  renderNet();
+}
+
+/** 참가자: 초대 코드 → 응답 코드. 방장이 응답 코드를 붙이면 연결되고 판을 받는다 */
+async function joinOnline(code: string): Promise<string> {
+  leaveOnline();
+  let ready = false;
+  let early: Parameters<GuestRoomHooks['onState']>[0] | null = null;
+  const onState: GuestRoomHooks['onState'] = (m) => {
+    if (!ready) { early = m; return; }
+    const prevLen = game.log.length;
+    history.push(game); histBy.push({ by: 'either', seed: 0 });
+    if (history.length > 300) { history.shift(); histBy.shift(); }
+    m.game.notices = m.notices;
+    takeNotices(m.game, m.undo ? null : prevLen);
+    game = m.game; ver = m.ver; netWaiting = false;
+    if (m.undo) pick = null;
+    pruneSelection(); render();
+  };
+  const { room, answer } = await GuestRoom.join(code, {
+    onWelcome: (m) => {
+      void (async () => {
+        const t = titleById(m.info.titleId);
+        if (!t) throw new Error(`이 게임 파일에 없는 타이틀입니다: ${m.info.titleId}`);
+        await ensureTitle(t);
+        bindCtx(ctx);
+        enterGame(m.game, { mode: 'online', optionals: m.info.optionals });
+        ver = m.ver; ready = true;
+        if (early) { const e = early; early = null; onState(e); }
+        menu.hide();
+        flashInfo(m.seat === 'watch' ? '관전자로 들어왔습니다' : `${SIDE_KO[m.seat]} 진영으로 참가했습니다`);
+      })().catch((e) => { menu.show('join'); menu.setError(String((e as Error)?.message ?? e)); });
+    },
+    onState,
+    onError: (msg) => { netWaiting = false; flash(msg); renderNet(); },
+    onSeats: () => renderNet(),
+    onClose: (reason) => { netWaiting = false; flash(reason); renderNet(); if (menu.open) { menu.setError(reason); } },
+  });
+  net = { role: 'guest', room };
+  return answer;
+}
+type GuestRoomHooks = Parameters<typeof GuestRoom.join>[1];
+
 async function main(): Promise<void> {
   document.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#ctxmenu')) closeMenu(); }, true);
   document.addEventListener('wheel', closeMenu, { passive: true });
@@ -2001,18 +2151,37 @@ async function main(): Promise<void> {
       if (!t) throw new Error('알 수 없는 타이틀');
       await ensureTitle(t);
       const init = o.scenarioId === 'demo' && t.demo ? t.demo(counters) : (t.buildScenario ?? buildScenario)(await loadScenario(t.data, o.scenarioId), counters, map, { optionals: o.optionals });
+      leaveOnline();
       enterGame(beginGame(ctx, init), { mode: o.mode, optionals: o.optionals });
+      if (o.mode === 'online') startHost(o.hostSide ?? 'allied');
     },
     load: async (f: SaveFile) => {
       const t = titleById(f.titleId);
       if (!t) throw new Error(`이 앱에 없는 타이틀의 저장입니다: ${f.titleName ?? f.titleId}`);
       await ensureTitle(t);
       bindCtx(ctx);
+      leaveOnline();
       enterGame(f.game, { mode: f.mode ?? 'hotseat', optionals: f.optionals ?? [] });
+      if (f.mode === 'online') startHost(f.hostSide ?? 'allied');
     },
     current: () => (game ? { titleName: title.name, scenarioName: scenarioName(), where: whereText() } : null),
-    save: (slot: string | null, label: string): SaveMeta => { const f = snapshot(slot ?? newSlotId(), label); writeSave(f); return metaOf(f); },
-    snapshot: () => snapshot('file', ''),
+    save: (slot: string | null, label: string): SaveMeta => {
+      if (net?.role === 'guest') throw new Error('참가자는 저장하지 않습니다 — 판은 방장 브라우저에 자동 저장됩니다');
+      const f = snapshot(slot ?? newSlotId(), label); writeSave(f); return metaOf(f);
+    },
+    snapshot: () => { if (net?.role === 'guest') throw new Error('참가자는 판을 내보낼 수 없습니다 (방장에게 있음)'); return snapshot('file', ''); },
+    online: {
+      status: () => {
+        if (!net) return null;
+        if (net.role === 'host') return { role: 'host', mySeat: net.room.side, seats: net.room.seats(), invite: net.room.inviteCode, connected: true };
+        return { role: 'guest', mySeat: net.room.seat, seats: net.room.seatList, invite: '', connected: net.room.connected };
+      },
+      invite: () => { if (net?.role !== 'host') throw new Error('방장만 초대할 수 있습니다'); return net.room.invite(); },
+      accept: (code) => { if (net?.role !== 'host') throw new Error('방장만 연결할 수 있습니다'); return net.room.accept(code); },
+      join: (code) => joinOnline(code),
+      leave: () => { leaveOnline(); render(); },
+      sideNames: () => title.sideNames ?? { allied: '연합', axis: '추축' },
+    },
   });
   menu.onSaved = (m) => flashInfo(`저장했습니다: ${m.label || m.scenarioName}`);
   menu.show('home');
@@ -2020,8 +2189,8 @@ async function main(): Promise<void> {
   $('saveBtn').onclick = () => { closeMenu(); menu.show('save'); };
   $('chartBtn').onclick = () => showCharts();
 
-  $('next').onclick = () => { pick = null; if (tryDo(() => advanceSkippingIdle(ctx, game))) { sel.clear(); selAir.clear(); selShip.clear(); render(); } };
-  $('undo').onclick = () => { const p = history.pop(); if (p) { game = p; pick = null; pruneSelection(); render(); autosave(); } };
+  $('next').onclick = () => { pick = null; if (run(cmd('next'))) { sel.clear(); selAir.clear(); selShip.clear(); render(); } };
+  $('undo').onclick = onUndo;
   $('fit').onclick = () => view.fit();
   $('zin').onclick = () => view.zoomCenter(1.4);
   const dock = $('logdock'), fold = $('logfold');
@@ -2065,7 +2234,7 @@ async function main(): Promise<void> {
     const tip = t.closest<HTMLElement>('.rtip');
     if (tip) { flashInfo(tip.dataset.tip ?? ''); return; }
     const ha = t.closest<HTMLElement>('[data-hexact]');
-    if (ha && ctx.rules.doHexAction) { tryDo(() => ctx.rules.doHexAction!(game, ctx, ha.dataset.hexact!, ha.dataset.hex!)); return; }
+    if (ha && ctx.rules.doHexAction) { run(cmd('hexAction', ha.dataset.hexact!, ha.dataset.hex!)); return; }
     const go = t.closest<HTMLElement>('[data-goto]');
     if (go) { e.preventDefault(); selHex = go.dataset.goto!; selBox = null; view.centerOn(selHex); render(); }
   });

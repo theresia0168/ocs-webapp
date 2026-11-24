@@ -1,5 +1,8 @@
 import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
 import { ocsStatic } from './tools/vite-ocs-static';
+
+const version = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 // 프로젝트 루트를 그대로 서빙한다. data/·assets/는 루트 기준 상대경로로 읽는다 (src/loadData.ts).
 // npm run build → dist/: 그 폴더만으로 플레이 (index.html 더블클릭도 됨, tools/vite-ocs-static.ts).
@@ -24,6 +27,8 @@ export default defineConfig({
   // 빌드한 JS를 ASCII만으로 (한글은 \uXXXX 이스케이프). index.html이 모듈이 아닌 <script defer>로 읽어서,
   // 페이지에 charset 선언이 없거나 다르면 한글이 깨져 정규식 오류로 앱 전체가 멈췄음
   esbuild: { charset: 'ascii' },
+  // 온라인 대전 때 양쪽 버전 비교 (src/net/room.ts)
+  define: { __APP_VERSION__: JSON.stringify(version) },
   server: {
     port: 5173,
     watch: {

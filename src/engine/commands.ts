@@ -1,0 +1,104 @@
+// 명령: 플레이어가 하는 모든 행동을 JSON 데이터 { t, a }로 (docs/multiplayer.md 0단계).
+// - 화면은 함수를 직접 부르지 않고 명령을 만들어 applyCommand로 실행한다 → 같은 명령을 네트워크로 보내거나 기록해 다시 재생할 수 있다.
+// - 엔진은 결정론적이다 (주사위 = GameState.rng). 같은 상태 + 같은 명령 → 같은 결과.
+// - 새 화면 행동을 만들면 여기 REG에 한 줄 더한다.
+
+import type { HexId } from './hexgrid';
+import type { GameState } from './game';
+import type { Ctx } from './supply';
+import { otherSide, type Side } from './units';
+import { actingSide } from './sequence';
+import {
+  Actions, advanceSkippingIdle, autoResolveTrivial, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
+  placeFromBox, releaseReserve, resolveAllPending, resolvePendingDrop, resolvePendingLanding, RuleError, setupSide, toggleSupplyPrefer, toggleSupplySkip,
+} from './state';
+import { assignSetupBase, autoAssignSetup, autoStartActive, confirmStartActive, setStartActive } from './setup';
+
+/** ctx를 받지 않는 엔진 함수를 (ctx, s, ...) 모양으로 */
+const noCtx = <A extends unknown[]>(f: (s: GameState, ...a: A) => GameState) => (_c: Ctx, s: GameState, ...a: A): GameState => f(s, ...a);
+
+/** 여러 유닛의 모드를 한 번에 (화면의 '고른 유닛 모두'). 안 되는 유닛은 건너뜀 */
+export interface ModeItem { id: string; release?: boolean; orientation?: 'combat' | 'move'; mode?: string | null }
+function modeBatch(ctx: Ctx, s0: GameState, items: ModeItem[]): GameState {
+  let s = s0;
+  for (const it of items) {
+    try { s = it.release ? releaseReserve(s, it.id) : changeMode(ctx, s, it.id, it.orientation ?? 'combat', (it.mode ?? null) as never); }
+    catch (e) { if (!(e instanceof RuleError)) throw e; }
+  }
+  if (s === s0) throw new RuleError('모드를 바꿀 수 있는 유닛이 없음');
+  return s;
+}
+
+const REG = {
+  // 단계
+  next: advanceSkippingIdle,
+  // 게임 전 배치
+  assignSetupBase, autoAssignSetup,
+  finishSetupSide: noCtx(finishSetupSide),
+  setStartActive: noCtx(setStartActive), autoStartActive: noCtx(autoStartActive), confirmStartActive: noCtx(confirmStartActive),
+  // 이동·모드
+  moveUnits, endMove: noCtx(endMove), overrun: Actions.overrun,
+  changeMode, releaseReserve: noCtx(releaseReserve), modeBatch,
+  placeFromBox, boxToMap, mapToBox,
+  resolvePendingLanding, resolvePendingDrop, resolveAllPending,
+  eliminateUnit: noCtx(eliminateUnit), breakdown: noCtx(Actions.breakdown),
+  // 전투
+  attack: Actions.attack, beach: Actions.beach, defSupply: Actions.defSupply,
+  attackerChoice: Actions.attackerChoice, defenderChoice: Actions.defenderChoice, advance: Actions.advance,
+  tradeAirborne: Actions.tradeAirborne, skipAirborneTrade: noCtx(Actions.skipAirborneTrade),
+  // 포격·항공
+  artillery: Actions.artillery, naval: Actions.naval,
+  refit: Actions.refit, mission: Actions.mission, rebuildAir: noCtx(Actions.rebuildAir),
+  // 보급·수송
+  fuelHq: Actions.fuelHq, fuelFormation: Actions.fuelFormation, breakout: Actions.breakout,
+  toggleSupplySkip: noCtx(toggleSupplySkip), toggleSupplyPrefer: noCtx(toggleSupplyPrefer),
+  rail: Actions.rail, sea: Actions.sea, lstPort: Actions.lstPort, ferry: Actions.ferry,
+  loadTruck: noCtx(Actions.loadTruck), unloadTruck: Actions.unloadTruck,
+  makeExtender: Actions.makeExtender, collapseExtender: noCtx(Actions.collapseExtender), blowDump: noCtx(Actions.blowDump),
+  moveShip: Actions.moveShip, loadLC: Actions.loadLC, land: Actions.land,
+  mergeLC: noCtx(Actions.mergeLC), splitLC: noCtx(Actions.splitLC), dukwToSea: Actions.dukwToSea, dukwToLand: Actions.dukwToLand,
+  // 공사
+  buildHedgehog: Actions.buildHedgehog, reduceHedgehog: Actions.reduceHedgehog, buildAirbase: Actions.buildAirbase,
+  reduceAirbase: Actions.reduceAirbase, repairPort: Actions.repairPort, damagePort: Actions.damagePort,
+  // 지도 트랙 직접 조정
+  setPortHits: Actions.setPortHits, setShipping: Actions.setShipping, setGroundSupport: noCtx(Actions.setGroundSupport),
+  // 증원·선공
+  chooseFirst: noCtx(Actions.chooseFirst), rebuild: Actions.rebuild,
+  // 타이틀 고유 행동 (GameRules.doHexAction: Case Blue 'soup'·'sausage'·'massive'·'cheap' 등)
+  hexAction: (c: Ctx, s: GameState, id: string, hex: HexId): GameState => {
+    if (!c.rules.doHexAction) throw new RuleError('이 타이틀에는 그 행동이 없음');
+    return c.rules.doHexAction(s, c, id, hex);
+  },
+};
+
+type Args<F> = F extends (c: Ctx, s: GameState, ...a: infer A) => GameState ? A : never;
+export type CommandName = keyof typeof REG;
+export type Command = { [K in CommandName]: { t: K; a: Args<(typeof REG)[K]> } }[CommandName];
+
+/** 명령 만들기: cmd('moveUnits', ids, hex) */
+export const cmd = <K extends CommandName>(t: K, ...a: Args<(typeof REG)[K]>): Command => ({ t, a } as unknown as Command);
+
+export const isCommand = (x: unknown): x is Command =>
+  !!x && typeof x === 'object' && typeof (x as Command).t === 'string' && Object.hasOwn(REG, (x as Command).t) && Array.isArray((x as Command).a);
+
+/** 명령 실행 → 새 상태 (규칙 위반이면 RuleError). 고를 것이 없는 전투 단계는 바로 처리 (되돌리기 한 번에 묶임) */
+export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
+  if (!isCommand(c)) throw new RuleError('알 수 없는 명령');
+  const f = REG[c.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
+  return autoResolveTrivial(ctx, f(ctx, s, ...(c.a as unknown[])));
+}
+
+/** 그 명령을 낼 수 있는 진영. 'either' = 누구나 (턴 준비 단계, 지도 트랙 직접 조정 등) */
+export type Actor = Side | 'either';
+export function actorOf(s: GameState, c: Command): Actor {
+  const p = s.pending;
+  if (p && p.stage !== 'done') return p.stage === 'defSupply' || p.stage === 'defender' ? otherSide(p.attackerSide) : p.attackerSide;
+  if (s.setupPhase) return setupSide(s) ?? 'either';
+  switch (c.t) {
+    case 'setPortHits': case 'setShipping': case 'setGroundSupport': case 'toggleSupplyPrefer': return 'either';
+    case 'toggleSupplySkip': return s.units.find((u) => u.id === c.a[0])?.side ?? 'either';
+  }
+  return actingSide(s.pos) ?? 'either';
+}
+
+export const mayIssue = (s: GameState, c: Command, side: Side): boolean => { const a = actorOf(s, c); return a === 'either' || a === side; };

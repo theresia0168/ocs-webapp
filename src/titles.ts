@@ -75,8 +75,9 @@ export const TITLES: TitleDef[] = ONLY?.length ? ALL_TITLES.filter((t) => ONLY.i
 export const titleById = (id: string): TitleDef | undefined => TITLES.find((t) => t.id === id);
 
 /** 플레이 방식. 'ai'는 아직 없음 */
-export type PlayMode = 'hotseat' | 'ai';
+export type PlayMode = 'hotseat' | 'online' | 'ai';
 export const PLAY_MODES: Array<{ id: PlayMode; name: string; text: string; ready: boolean }> = [
   { id: 'hotseat', name: '핫시트', text: '한 화면에서 두 사람이 번갈아 진행 (전장의 안개 + 차례 가림)', ready: true },
+  { id: 'online', name: '온라인 (P2P)', text: '다른 PC의 친구와 — 내가 방장, 초대 코드를 주고받아 연결 (서버 없음)', ready: true },
   { id: 'ai', name: 'vs AI', text: '컴퓨터 상대 — 추후 구현 예정', ready: false },
 ];

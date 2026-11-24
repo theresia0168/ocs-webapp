@@ -277,6 +277,18 @@
   .mfoot { display:flex; justify-content:flex-end; gap:8px; margin-top:6px; }
   .mfoot button { padding:8px 16px; font-size:14px; }
   .mnote { color:var(--muted); font-size:12px; }
+  /* 온라인 (P2P) */
+  .mstep { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+  .mcode { width:100%; min-height:72px; max-height:30vh; resize:vertical; background:#16181c; color:var(--ink); border:1px solid #4a505b; border-radius:6px; padding:8px; font:11px/1.35 ui-monospace, Consolas, monospace; word-break:break-all; }
+  .mrow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .mrowlist { flex-direction:row; flex-wrap:wrap; }
+  .mrowlist .mopt { flex:1 1 120px; }
+  .mseats { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .mseat { border:1px solid #4a505b; border-radius:999px; padding:3px 10px; font-size:12px; color:var(--muted); }
+  .mseat.on { border-color:#5b9a6b; color:var(--ink); }
+  #netStatus { font-size:12px; padding:3px 8px; border-radius:6px; border:1px solid #4a505b; color:var(--muted); white-space:nowrap; }
+  #netStatus.mine { border-color:#5b9a6b; color:var(--ink); }
+  #netStatus.off { border-color:#a05050; }
   .merr { color:#ff8a80; background:#3a1f1f; border:1px solid #6b3030; border-radius:6px; padding:8px 10px; font-size:13px; }
   .mask { position:absolute; inset:-8px; display:grid; place-items:center; background:rgba(22,24,28,.82); border-radius:10px; z-index:2; padding:12px; }
   .maskbox { width:min(420px, 100%); background:#24272e; border:1px solid #4a505b; border-radius:10px; padding:14px 16px; box-shadow:0 10px 30px rgba(0,0,0,.6); }
@@ -340,6 +352,7 @@
     <h1>OCS · <span id="titleName"></span></h1>
     <button id="saveBtn" title="지금 게임 저장">저장</button>
     <button id="chartBtn" title="차트: 전투 결과표·지형 효과표·포격표 등 (C)">차트</button>
+    <span id="netStatus" hidden></span>
     <div id="step">불러오는 중…</div>
     <button id="undo" title="Ctrl+Z">되돌리기</button>
     <button id="next" class="primary" title="N">다음 단계 ▶</button>
