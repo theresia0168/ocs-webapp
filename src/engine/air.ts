@@ -18,9 +18,23 @@ import {
 
 export function isOffMap(base: string | null): boolean { return !!base && base.startsWith('off:'); }
 
-/** 기지 → 목표 거리 (헥스). 오프맵 기지는 게임 규칙의 AEP 거리 */
+/** 기지 → 목표 거리 (헥스). 오프맵 기지는 게임 규칙의 AEP 거리 (Sicily II 1.5a: 박스 ↔ AEP 적힌 헥스 수, 양방향)
+ * 목표가 오프맵 박스면 거꾸로 셈, 박스 → 박스는 지도의 AEP를 거쳐 (박스 → AEP … AEP → 박스) */
 export function airDistance(ctx: Ctx, base: string, target: HexId): number {
-  if (isOffMap(base)) return ctx.rules.offMapBaseRange?.(ctx.map, base.slice(4), target) ?? Infinity;
+  const f = ctx.rules.offMapBaseRange;
+  if (isOffMap(base) && isOffMap(target)) {
+    if (base === target) return 0;
+    if (!f) return Infinity;
+    const to = target.slice(4);
+    let best = Infinity;
+    for (const [id, h] of ctx.map.hexes) {
+      const v = (h.features.aep as Record<string, number> | undefined)?.[to];
+      if (v !== undefined) best = Math.min(best, f(ctx.map, base.slice(4), id) + v);
+    }
+    return best;
+  }
+  if (isOffMap(target)) return f?.(ctx.map, target.slice(4), base) ?? Infinity;
+  if (isOffMap(base)) return f?.(ctx.map, base.slice(4), target) ?? Infinity;
   return hexDistance(base, target);
 }
 
@@ -166,6 +180,11 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   const planes = o.aircraftIds.map((id) => air(s, id));
   if (!planes.length || planes.length > 4) throw new RuleError('임무 기체는 1–4기 (14.2a)');
   const target = o.target;
+  // 오프맵 박스로는 기지 이동만, 자기 진영 박스로만 (Sicily II 1.4c·1.5a, 14.11)
+  if (isOffMap(target)) {
+    if (o.type !== 'transfer') throw new RuleError('오프맵 박스로는 기지 이동(14.11)만 할 수 있음');
+    if (!(ctx.rules.offMapBases?.[side] ?? []).includes(target.slice(4))) throw new RuleError('자기 진영의 오프맵 기지로만 (Sicily II 1.4c)');
+  }
   const fo = ctx.rules.facilityOnlyAircraft;
   if (fo && !['facility', 'transfer'].includes(o.type)) for (const a of planes) if (fo.test(a.name)) throw new RuleError(`${a.name}: 전략 폭격기는 시설 포격/폭격만 (Sicily II 1.9c)`);
   if (ctx.rules.factionOf && !['transport', 'drop'].includes(o.type)) {
@@ -201,11 +220,13 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   const abort = (a: Aircraft) => { returnToBase(s, ctx, a, target, false); mission = mission.filter((x) => x !== a); };
 
   // C) 공중전: 목표 헥스에 적 활성기가 있으면 (적 기지)
-  const enemyHere = s.aircraft.filter((a) => !a.dead && a.side === en && a.active && a.base === target);
+  // 자기 오프맵 박스로 가는 기지 이동은 지도 헥스가 아니라 요격·대공·공중전 없음 (판단: 박스는 추상 기지, 경계 영공 밖)
+  const toOwnBox = isOffMap(target);
+  const enemyHere = toOwnBox ? [] : s.aircraft.filter((a) => !a.dead && a.side === en && a.active && a.base === target);
   if (enemyHere.length) {
     mission = airCombat(s, mission, enemyHere, (a, wasAtt) => { if (wasAtt) abort(a); else { a.active = false; } });
   }
-  mission = defendMission(s, ctx, side, mission, target, o.type, o.autoIntercept !== false, abort);
+  if (!toOwnBox) mission = defendMission(s, ctx, side, mission, target, o.type, o.autoIntercept !== false, abort);
   if (!mission.length) { logp(s, '  임무 기체 모두 이탈·격파 — 임무 취소'); return; }
 
 

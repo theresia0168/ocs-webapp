@@ -1171,3 +1171,38 @@ describe('상륙정 나누기·합치기 (18.4d)', () => {
     expect(() => Actions.splitLC(s, 'L', 1)).toThrow(RuleError);
   });
 });
+
+describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
+  const load = async (id: string) => {
+    const { buildScenario } = await import('../src/scenarios/vassal');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    const s = beginGame(ctx, buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 3 }));
+    return { ctx, s };
+  };
+  it('지도 → 박스 거리는 AEP 헥스 수, 박스 → 박스는 AEP를 거쳐서, 자기 박스로만, 기지 이동만', async () => {
+    const { airDistance } = await import('../src/engine/air');
+    const { ctx, s } = await load('sicily2-5b');
+    expect(airDistance(ctx, '35.06', 'off:Malta')).toBe(20); // 35.06 AEP "Malta: 20"
+    expect(airDistance(ctx, '36.06', 'off:Malta')).toBe(21);
+    expect(airDistance(ctx, 'off:Malta', '35.06')).toBe(20);
+    const mt = airDistance(ctx, 'off:Malta', 'off:Tunisia');
+    expect(Number.isFinite(mt)).toBe(true);
+    expect(mt).toBeGreaterThan(20);
+    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    for (const a of g.aircraft) a.setup = undefined;
+    if (g.airActivation) g.airActivation.done = true;
+    g.setupPhase = undefined;
+    g = goto(ctx, g, 'mv.move');
+    expect(phasingSide(g.pos)).toBe('allied');
+    const ftr = g.aircraft.find((a) => a.side === 'allied' && !a.dead && a.airType === 'F')!;
+    g.airbases.push({ hex: '35.06', side: 'allied', level: 1 });
+    ftr.base = '35.06'; ftr.active = true; ftr.flown = false; ftr.range = 30; ftr.arrivesTurn = undefined;
+    expect(() => Actions.mission(ctx, g, { type: 'transfer', aircraftIds: [ftr.id], target: 'off:Sardinia' })).toThrow(/자기 진영/);
+    expect(() => Actions.mission(ctx, g, { type: 'sweep', aircraftIds: [ftr.id], target: 'off:Malta' })).toThrow(/기지 이동/);
+    const g2 = Actions.mission(ctx, g, { type: 'transfer', aircraftIds: [ftr.id], target: 'off:Malta' });
+    const a2 = g2.aircraft.find((a) => a.id === ftr.id)!;
+    expect(a2.base).toBe('off:Malta');
+    expect(a2.active).toBe(true); // 전투기, 보통 항속(30) 안 20헥스 → 활성 유지
+  });
+});

@@ -468,6 +468,9 @@ function onPlaceClick(place: string, m: ClickMods): void {
     render(); return;
   }
   selBox = place; selHex = null;
+  // 항공기를 고른 채 오프맵 항공 기지 박스를 누르면 기지 이동 목표로 (고른 항공기는 그대로)
+  const flying = [...selAir].some((id) => { const a = game.aircraft.find((q) => q.id === id); return a && !a.dead && a.base !== place; });
+  if (place.startsWith('off:') && flying && !m.ctrl) { sel.clear(); selShip.clear(); render(); return; }
   if (!m.ctrl) { sel.clear(); selShip.clear(); selAir.clear(); }
   render();
 }
@@ -881,7 +884,7 @@ function renderActions(): void {
     const opts: Array<[MissionType, string]> = st.id.endsWith('barrage')
       ? [['barrage', '포격/폭격'], ['facility', '시설 포격/폭격'], ['trainbusting', '항공 저지'], ['antiship', '대함 포격/폭격']]
       : [['sweep', '전투기 초계'], ['hipshoot', '힙 샷'], ['transport', '항공 수송'], ['drop', '공수 강하'], ['transfer', '기지 이동']];
-    parts.push(`<div>항공 임무 (${selAir.size}기) → 목표 ${selHex ?? '헥스 선택'}</div><div class="btns">${opts.map(([k, l]) => btn(l, `air:${k}`)).join('')}</div>`);
+    parts.push(`<div>항공 임무 (${selAir.size}기) → 목표 ${selHex ?? (selBox?.startsWith('off:') ? esc(placeName(selBox)) + ' (기지 이동만)' : '헥스 또는 오프맵 기지 박스 선택')}</div><div class="btns">${opts.map(([k, l]) => btn(l, `air:${k}`)).join('')}</div>`);
   }
   // 함선 선택
   if (selShip.size === 1) {
@@ -1682,9 +1685,11 @@ async function onAct(a: string): Promise<void> {
     }
     case 'nav': tryDo(() => Actions.naval(ctx, game, [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;
     case 'air': {
-      if (!selHex) { flash('목표 헥스를 먼저 선택'); return; }
+      // 목표: 지도 헥스, 또는 (기지 이동이면) 고른 오프맵 항공 기지 박스
+      const tgt = selHex ?? (selBox?.startsWith('off:') ? selBox : null);
+      if (!tgt) { flash('목표 헥스(기지 이동이면 오프맵 기지 박스도)를 먼저 선택'); return; }
       const type = x as MissionType;
-      const o: Parameters<typeof Actions.mission>[2] = { type, aircraftIds: [...selAir], target: selHex };
+      const o: Parameters<typeof Actions.mission>[2] = { type, aircraftIds: [...selAir], target: tgt };
       if (type === 'facility') { const f = await dialog({ title: '시설 포격/폭격 목표', choices: [['항구', 'port'], ['항공 기지', 'airbase']] }); if (!f) return; o.facility = f as 'port' | 'airbase'; }
       if (type === 'antiship') { const t = game.ships.find((s2) => s2.hex === selHex && s2.side !== side && !s2.dead); if (!t) { flash('목표 함선 없음'); return; } o.shipId = t.id; }
       if (type === 'transport' || type === 'drop') {
