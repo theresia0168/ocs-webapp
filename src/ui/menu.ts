@@ -44,7 +44,7 @@ export class Menu {
   private titleId = TITLES[0]!.id;
   private scenarioId = '';
   private mode: PlayMode = 'hotseat';
-  private optionals = false;
+  private optionals = new Set<string>();
   private index = new Map<string, ScenarioIndexEntry[] | 'error'>();
   private busy = '';
   private err = '';
@@ -62,7 +62,7 @@ export class Menu {
   constructor(private root: HTMLElement, private hooks: MenuHooks) {
     try {
       const last = JSON.parse(localStorage.getItem('ocs.lastNew') ?? 'null') as Partial<NewGameOpts> | null;
-      if (last?.titleId && titleById(last.titleId)) { this.titleId = last.titleId; this.scenarioId = last.scenarioId ?? ''; this.optionals = !!last.optionals?.length; }
+      if (last?.titleId && titleById(last.titleId)) { this.titleId = last.titleId; this.scenarioId = last.scenarioId ?? ''; this.optionals = new Set(last.optionals ?? []); }
     } catch { /* 저장소 없음 */ }
     root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-m]');
@@ -76,7 +76,7 @@ export class Menu {
     });
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLInputElement;
-      if (t.id === 'mOpt') this.optionals = t.checked;
+      if (t.dataset.opt) { if (t.checked) this.optionals.add(t.dataset.opt); else this.optionals.delete(t.dataset.opt); }
       if (t.id === 'mFile' && t.files?.[0]) void this.importFile(t.files[0]);
     });
     root.addEventListener('keydown', (e) => {
@@ -165,7 +165,7 @@ export class Menu {
       case 'start': {
         if (this.hooks.current() && !(await this.ask('새 게임을 시작하면 지금 게임의 자동 저장이 새 게임으로 바뀝니다. 계속할까요?\n(남기려면 취소하고 먼저 "저장"하세요)', '새 게임 시작'))) return;
         const t = titleById(this.titleId)!;
-        const o: NewGameOpts = { titleId: t.id, scenarioId: this.scenarioId, optionals: this.optionals && t.optionals ? t.optionals.ids : [], mode: this.mode };
+        const o: NewGameOpts = { titleId: t.id, scenarioId: this.scenarioId, optionals: (t.optionals ?? []).filter((x) => this.optionals.has(x.id) && (!x.scenarios || x.scenarios.includes(this.scenarioId))).map((x) => x.id), mode: this.mode };
         try { localStorage.setItem('ocs.lastNew', JSON.stringify(o)); } catch { /* 저장소 없음 */ }
         if (o.mode === 'online') o.hostSide = this.hostSide;
         await this.run('게임을 준비하는 중…', () => this.hooks.start(o));
@@ -361,7 +361,8 @@ export class Menu {
         ${r.victory?.length ? `<div class="mk2">승리 조건</div><ul>${r.victory.map((v) => `<li>${esc(v)}</li>`).join('')}</ul>` : ''}
         ${r.special?.length ? `<details><summary>특별 규칙 ${r.special.length}개</summary><ul>${r.special.map((v) => `<li>${esc(v)}</li>`).join('')}</ul></details>` : ''}
       </div>` : this.scenarioId === DEMO ? '<div class="mdetail">실제 카운터를 가짜 위치에 놓은 연습판입니다. 규칙 판정은 그대로 작동합니다.</div>' : '';
-    const opt = t.optionals && this.scenarioId !== DEMO ? `<label class="mcheck"><input type="checkbox" id="mOpt" ${this.optionals ? 'checked' : ''}> 선택 규칙 사용 <span>${esc(t.optionals.text)}</span></label>` : '';
+    const opts = this.scenarioId === DEMO ? [] : (t.optionals ?? []).filter((x) => !x.scenarios || x.scenarios.includes(this.scenarioId));
+    const opt = opts.length ? `<div class="mk2">선택 규칙</div>${opts.map((x) => `<label class="mcheck"><input type="checkbox" data-opt="${esc(x.id)}" ${this.optionals.has(x.id) ? 'checked' : ''}> ${esc(x.text)}</label>`).join('')}` : '';
     const modes = PLAY_MODES.map((p) => `<button class="mopt ${p.id === this.mode ? 'on' : ''}" data-m="mode" data-v="${p.id}" aria-pressed="${p.id === this.mode}" ${p.ready ? '' : 'disabled'}><b>${esc(p.name)}${p.ready ? '' : ' <i>준비 중</i>'}</b><span>${esc(p.text)}</span></button>`).join('');
     const sn = t.sideNames ?? SIDE_KO;
     const sides = this.mode === 'online' ? `<div class="mk2">내 진영 (방장)</div><div class="mlist mrowlist">${(['allied', 'axis'] as const).map((k) => `<button class="mopt ${this.hostSide === k ? 'on' : ''}" data-m="side" data-v="${k}" aria-pressed="${this.hostSide === k}"><b>${esc(sn[k])}</b></button>`).join('')}</div><div class="mnote">시작하면 초대 코드를 만들어 친구에게 보냅니다. 친구는 상대 진영을 맡습니다.</div>` : '';

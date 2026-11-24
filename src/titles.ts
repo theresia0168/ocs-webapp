@@ -27,7 +27,7 @@ export interface TitleDef {
   /** 연습용 데모 배치 (없으면 메뉴에 안 나옴) */
   demo?: (cf: CounterFile) => GameState;
   /** 선택 규칙(변형) 묶음 — 켜면 ids를 시나리오 생성에 넘김 */
-  optionals?: { ids: string[]; text: string };
+  optionals?: Array<{ id: string; text: string; /** 이 시나리오에서만 (없으면 모두) */ scenarios?: string[] }>;
   /** 시나리오 파일 → 게임 상태 */
   buildScenario: (sc: ScenarioFile, cf: CounterFile, map: MapData, o?: BuildOpts) => GameState;
   /** 같은 데이터 폴더를 여러 타이틀이 나눠 쓸 때: 이 타이틀에 보일 시나리오 */
@@ -62,7 +62,12 @@ const ALL_TITLES: TitleDef[] = [
     scenarios: SICILY2_SCENARIOS,
     demo: demoFromCounters,
     buildScenario: buildSicily2Scenario,
-    optionals: { ids: ['4.1', '4.2', '4.3'], text: '4.1 29 PG 방출 굴림 · 4.2 46사단·Alpi G 사단 추가 · 4.3 공수 가정(4 공수 BG ×2, C-47+Gldr 완편, 3.3d 6개)' },
+    optionals: [
+      { id: '4.1', text: '4.1 29 PG 사단 방출 굴림 (7월 14일부터, 28일 자동)', scenarios: ['sicily2-5b', 'sicily2-6b'] },
+      { id: '4.2', text: '4.2 영연방 46 보병 사단·이탈리아 Alpi G 산악 사단 추가', scenarios: ['sicily2-5b', 'sicily2-6b'] },
+      { id: '4.3', text: '4.3 공수 가정: 4 공수 여단 BG ×2, C-47+Gldr 완편, 3.3d 6개 강하', scenarios: ['sicily2-5b', 'sicily2-6b'] },
+      { id: '3.4c', text: '3.4c 북부 상륙: 18.28 NRP를 처음부터 사용, 구축함 4척·B-17 2·B-24 1·B-25 2 빼고 시작', scenarios: ['sicily2-5b', 'sicily2-6b'] },
+    ],
   },
   cbgb2('gb2', "Guderian's Blitzkrieg II", '1941년 10월 – 1943년 5월 · 모스크바 전선 (태풍 작전, 소련 동계 반격, 화성 작전)', 'gb2'),
   cbgb2('caseblue', 'Case Blue', '1941년 9월 – 1943년 5월 · 남부 전선 (하리코프, 청색 작전, 스탈린그라드, 캅카스, 크림)', 'cb'),

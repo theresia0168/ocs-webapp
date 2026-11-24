@@ -21,6 +21,8 @@ export interface SicilyState {
   /** 4.1 (선택 규칙): 29 PG 사단 방출 대기 */
   pg29?: { released: boolean };
   /** 시나리오 5 상륙·공수 대기 (scenario5.ts) */
+  /** 3.4c 북부 상륙 (선택 규칙): 18.28 NRP를 처음부터 쓸 수 있음 */
+  northernInvasion?: boolean;
   pendingLandings?: PendingLanding[];
   pendingDrops?: PendingDrop[];
   /** 시나리오 5 공수 강하: 방어측 요격 결정 대기 (14.5) — 그 강하 헥스와 고를 수 있는 전투기 */

@@ -7,6 +7,7 @@ import { enemyZoc } from '../../engine/movement';
 import { actingSide, currentStep } from '../../engine/sequence';
 import type { Ctx } from '../../engine/supply';
 import type { Side } from '../../engine/units';
+import { sicilyPeek } from './state';
 
 /** '섬 도착' 증원(2.1b)이 항구 배치를 기다리는 칸 */
 export const ISLAND_ARRIVAL_BOX = 'box:섬 도착 (항구 배치)';
@@ -74,7 +75,7 @@ function exit(s: GameState, ctx: Ctx, unitIds: string[], shipIds: string[], hex:
     if (!st.groundMove) throw new RuleError('함선은 자기 이동 단계에 (18.1e)');
     if (!h.features.nrp) throw new RuleError('Floating Forces 박스에서는 NRP 헥스로만 (1.5b)');
     const nrp = h.features.nrp as boolean | { restrictedUse?: boolean };
-    if (typeof nrp === 'object' && nrp.restrictedUse && !(s.ports['6.19']?.owner === 'allied' && s.ports['5.15']?.owner === 'allied')) throw new RuleError('18.28 NRP는 연합이 트라파니·마르살라를 장악한 뒤에만 (1.5b)');
+    if (typeof nrp === 'object' && nrp.restrictedUse && !sicilyPeek(s).northernInvasion && !(s.ports['6.19']?.owner === 'allied' && s.ports['5.15']?.owner === 'allied')) throw new RuleError('18.28 NRP는 연합이 트라파니·마르살라를 장악한 뒤에만 (1.5b, 3.4c 북부 상륙이면 처음부터)');
     sh.hex = hex;
     logp(s, `${sh.name}: Floating Forces → NRP ${hex} (0 MP, 1.5b)`);
   }

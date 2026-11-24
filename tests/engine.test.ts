@@ -1000,6 +1000,25 @@ describe('예비 마커 (5.7)·29 PG 방출 (4.1)', () => {
     expect(v43.aircraft.filter((a) => /C-47\s*\+\s*Gldr/.test(a.name)).every((a) => a.stepsLost === 0)).toBe(true);
     expect(none.aircraft.filter((a) => /C-47\s*\+\s*Gldr/.test(a.name)).every((a) => a.stepsLost === 1)).toBe(true);
   });
+  it('3.4c 북부 상륙: 구축함 4척·B-17 2·B-24 1·B-25 2를 빼고, 18.28 NRP를 처음부터 쓸 수 있음', async () => {
+    const { sicilyBoxes } = await import('../src/rules/sicily2/boxes');
+    const base = (await load('sicily2-6b', [])).s, ni = (await load('sicily2-6b', ['3.4c'])).s;
+    const n = (s: GameState, re: RegExp) => s.ships.filter((x) => re.test(x.name)).length + s.aircraft.filter((a) => re.test(a.name)).length;
+    expect(n(base, /Destroyers/) - n(ni, /Destroyers/)).toBe(4);
+    expect(n(base, /B-17/) - n(ni, /B-17/)).toBe(2);
+    expect(n(base, /B-24/) - n(ni, /B-24/)).toBe(1);
+    expect(n(base, /B-25/) - n(ni, /B-25/)).toBe(2);
+    expect((ni as any).sicily.northernInvasion).toBe(true);
+    // 18.28 NRP: 보통은 트라파니·마르살라를 장악한 뒤에만, 3.4c면 처음부터
+    const { ctx } = await load('sicily2-6b', []);
+    for (const s of [base, ni]) {
+      const lc = s.ships.find((x) => x.hex === 'box:Floating Forces' && !x.dead)!;
+      s.pos = { ...s.pos, playerTurn: 1, stepIndex: 0, firstPlayer: 'allied' };
+      while (currentStep(s.pos).id !== 'mv.move') s.pos = { ...s.pos, stepIndex: s.pos.stepIndex + 1 };
+      const go = () => sicilyBoxes.exit(structuredClone(s), ctx, [], [lc.id], '18.28');
+      if (s === ni) expect(go).not.toThrow(); else expect(go).toThrow(/18\.28/);
+    }
+  });
   it('4.1: 29 PG 본대는 방출 굴림 전까지 오지 않고, 28일(6턴)엔 자동 방출', async () => {
     const { s } = await load('sicily2-5b', ['4.1']);
     const pg = s.units.filter((u) => u.formation === '29.PG' && u.arrivesTurn !== undefined);
