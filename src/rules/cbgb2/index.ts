@@ -1,0 +1,107 @@
+// Case Blue (OCS #10) + Guderian's Blitzkrieg II (OCS #4-08) 게임 규칙.
+// 출처: MMP/OCS/GB II/Case-Blue-Rules-v2.04-12-2015.pdf (두 게임 공용 규칙서 v2.04), GBII-Reprint-Rules-only.pdf.
+// ⚠ MMP 저작물 요약 — 공개 저장소에서는 분리할 것.
+//
+// 구현한 것
+//   1.6a·b 지도 가장자리 보급원 (추축: 서쪽 가장자리 철도 헥스 / 소련: 동쪽 가장자리 철도·도로·소로 헥스 + 살스크·엘리스타·프롤로보)
+//   1.7    항구는 1 SP 이상이면 점유 측 보급원 (해역 제한은 미구현)
+//   1.3    날씨표 (주사위 1개 = 지면 상태, 1개 = 비행). 제한 비행이면 항공 작전은 이동 페이즈에만
+//   1.10   Tree Bark Soup, 1.11 Sausages: 보급 페이즈에 헥스 정보 칸의 버튼으로 마커를 놓는다
+//   1.13   보충표: 증원 페이즈에 2d6(1941년 −1, 1943년 +1) → 전투기·그 밖 항공·Pax·Eq (지도 세트 일부만 쓰면 포인트마다 주사위로 세트 배정)
+//   1.13a  싼 소련 보병: 그 턴 보충표에서 Pax를 받았으면 Pax 1로 12-2-2·11-1-1·10-0-1 소총 사단 하나를 무작위로 완편 재건 (증원 페이즈, 헥스 버튼)
+//   3.1    대규모 공세: 소련 이동 단계에 선언(횟수 = 시나리오 파일의 마커 수) → 그 턴 추축 반응 페이즈 없음, 다음 턴 소련 선공. 2.6e 경보 대대 굴림 알림
+//   1.5    보급표: 증원 페이즈에 2d6 → 받는 SP (지도 세트별 보급 상태 + 역사상 주공 +2). 1.12a 철도 수송량(세트 합계)
+//   2.1·3.4a 힙 샷: 독일만
+//   지형 효과표(보통 날씨), 하천 종류(소·대·볼가급), 호수 헥스변
+// 아직 수동·미구현 (docs/cbgb2.md 참고)
+//   1.3 날씨의 지형 효과(진창·결빙 칸)와 2.3 겨울 규칙, 1.5 보급표, 1.9 경제, 1.10 Tree Bark Soup, 1.11 Sausages, 1.12 철도 궤간·구역별 수송량,
+//   1.13 보충표, 1.14 비상 풀, 2.x·3.x·4.x 특별 규칙(대규모 공세, 파르티잔, 스탈린 등), 5.0 승리 점수
+// 값이 규칙서에 없어 가정한 것은 '가정'이라고 적었다.
+//
+// 구조: 이 폴더가 Case Blue · GBII 전용 규칙의 전부다. 엔진(src/engine)은 이 폴더를 모르고, 여기서 만든 GameRules 훅만 부른다.
+//   calendar  턴 ↔ 날짜            state     타이틀 전용 상태(s.cb)·시나리오 전용 값
+//   area      플레이 구역·보급원    weather   1.3 날씨표·날씨 지형
+//   supplyTable 1.5 보급표·1.12a    repls     1.13 보충표·1.13a
+//   rebuild   1.2d 재건표           markers   1.10 Soup·1.11 Sausage
+//   massive   3.1 대규모 공세·2.6e  feature   기능 하나의 꼴
+// 새 규칙은 기능(CbFeature) 하나로 만들어 아래 FEATURES에 넣는다 — 다른 기능이나 엔진을 고치지 않는다.
+
+import type { GameRules } from '../../engine/game';
+import { RuleError } from '../../engine/game';
+import { cbBaseSupplySources, cbOutsideArea, cbPortCapacityT } from './area';
+import { cbDate } from './calendar';
+import type { CbFeature } from './feature';
+import { markersFeature } from './markers';
+import { massiveChoosesFlight, massiveFeature } from './massive';
+import { cbRebuild } from './rebuild';
+import { replsFeature } from './repls';
+import { cbRailCapOf, cbSeaCapOf, supplyTableFeature } from './supplyTable';
+import { rollCbWeather } from './weather';
+
+export { cbDate } from './calendar';
+export { cbMarkers, type CbArea, type CbMapSet, type CbMarkers, type CbScenarioInfo } from './state';
+export { cbPlayArea, setCbPlayArea } from './area';
+export { CB_GROUND, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain, type CbWeather } from './weather';
+export { cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus } from './supplyTable';
+export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, type CbRepl } from './repls';
+export { cbRebuild, type CbRebuild } from './rebuild';
+export { massiveProblem } from './massive';
+export { bindCbMap } from './area';
+export type { CbFeature } from './feature';
+
+/** 기능 목록. 순서 = 증원 페이즈 굴림 순서 (보급표 → 보충표 → 경보 대대) */
+export const CB_FEATURES: CbFeature[] = [supplyTableFeature, replsFeature, massiveFeature, markersFeature];
+
+function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
+  for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
+  return null;
+}
+
+export const CBGB2_RULES: GameRules = {
+  id: 'cbgb2',
+  name: 'Case Blue + GBII',
+  turnName: (t) => { const d = cbDate(t); return d ? `${d[0]}년 ${d[1]}월 ${d[2]}일` : `${t}턴`; },
+
+  // ---- 기능들이 채우는 훅 ----
+  hexActions: (s, map, hex) => CB_FEATURES.flatMap((f) => f.hexActions?.(s, map, hex) ?? []),
+  doHexAction(prev, ctx, id, hex) {
+    const run = firstOf((f) => f.actions?.[id]);
+    if (!run) throw new RuleError(`모르는 행동: ${id}`);
+    const s = structuredClone(prev);
+    run(s, ctx, hex);
+    return s;
+  },
+  beforeArrivals(s, side) {
+    const lines = CB_FEATURES.flatMap((f) => f.beforeArrivals?.(s, side) ?? []);
+    return lines.length ? { title: `${side === 'axis' ? '추축' : '소련'} 보급표·보충표 (1.5, 1.13)`, lines } : null;
+  },
+  skipStep: (s) => firstOf((f) => f.skipStep?.(s)),
+  fixedFirstPlayer: (s) => firstOf((f) => f.fixedFirstPlayer?.(s)),
+  alwaysSupplied: (s, map, u) => CB_FEATURES.some((f) => f.alwaysSupplied?.(s, map, u)),
+  supplySources: (s, map, side) => [...new Set([...cbBaseSupplySources(s, map, side), ...CB_FEATURES.flatMap((f) => f.extraSupplySources?.(s, map, side) ?? [])])],
+
+  // ---- 표·값 ----
+  // 1.3: 지면 주사위 1개 + 비행 주사위 1개 (엔진이 넘기는 2d6 값은 쓰지 않는다). 지형 효과는 weather.ts의 installCbWeatherTerrain
+  rollWeather: (s) => rollCbWeather(s, massiveChoosesFlight(s)),
+  // 날씨표 Flight Effects: 제한 비행 = 항공 작전은 자기 정규 이동 페이즈에만 (정비는 평소대로)
+  flightAllowed: (weather, phase) => !/비행 제한/.test(weather) || phase === 'movement',
+  railCap: cbRailCapOf,
+  seaCap: cbSeaCapOf,
+  hipShootNationalities: ['German'], // 2.1 독일만. 3.4a 소련 공군은 불가
+  // 지도 일부만 쓰는 시나리오: 구역 밖으로는 못 나간다 (1.4b: 지도 밖으로 밀려난 유닛은 제거 — 여기서는 진입 자체를 막음)
+  forbiddenHex: (_side, hex) => cbOutsideArea(hex),
+  // 상륙표: 이 게임은 소련 해상 강습(3.2)만 있고 표가 다르다 — 미구현. 엔진 기본 형식만 채움 (가정)
+  alt: { open: [2, 4] },
+  altModifiers: () => [],
+  // 1.13 보충표는 표에 Eq 칸·연도 수정·세트 배정이 있어 증원 페이즈 훅(repls.ts)에서 직접 굴린다 → 엔진의 일반 보충 굴림은 끔
+  replGroups: { axis: [], allied: [] },
+  rollRepl: () => ({ air: 0, paxOrEq: 0, pax: 0 }),
+  // 1.2d 공용 재건표. 'rebuilds two'(보충 1로 둘 재건)는 아직 하나씩 1을 낸다
+  rebuildCost(u) {
+    const r = cbRebuild(u);
+    return { eq: r.eq, pax: r.pax };
+  },
+  replsExpireEndOfPhase: false,
+  airStripsAllowed: true, // 가정값 (시리즈 규칙 15.3)
+  portCapacityT: cbPortCapacityT,
+};

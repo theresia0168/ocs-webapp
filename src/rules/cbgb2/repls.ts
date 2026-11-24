@@ -1,0 +1,127 @@
+// Case Blue + GBII 1.13 보충표 (VASSAL 모듈 CB Axis/Soviet Repl Table.jpg)와 1.13a 싼 소련 보병.
+
+import type { GameState } from '../../engine/game';
+import type { HexId } from '../../engine/hexgrid';
+import type { MapData } from '../../engine/mapdata';
+import type { Side } from '../../engine/units';
+import { logp, notify, RuleError } from '../../engine/game';
+import { hexDistance } from '../../engine/hexgrid';
+import { enemyZoc } from '../../engine/movement';
+import { d6, roll2d6 } from '../../engine/rng';
+import { currentStep, phasingSide } from '../../engine/sequence';
+import { onMap } from '../../engine/units';
+import { cbDate } from './calendar';
+import { cbMarkers, cbPeek, cbScenario, pickIndex, type CbMapSet } from './state';
+import { cbMainEffort } from './supplyTable';
+import type { CbFeature } from './feature';
+
+export interface CbRepl { fighter: number; otherAir: number; pax: number; eq: number; truck: number; arty: number; emergency: number }
+const R = (fighter = 0, otherAir = 0, pax = 0, eq = 0, truck = 0, arty = 0, emergency = 0): CbRepl => ({ fighter, otherAir, pax, eq, truck, arty, emergency });
+/** 수정된 2d6 → 결과. 독일 1–3은 트럭 손실(음수) */
+const GE_REPL: Record<number, CbRepl> = {
+  1: R(0, 0, 0, 0, -2), 2: R(0, 0, 0, 0, -1), 3: R(0, 0, 0, 0, -1), 4: R(), 5: R(0, 0, 1), 6: R(0, 0, 1), 7: R(1, 0, 2), 8: R(1, 0, 2, 1),
+  9: R(1, 1, 2, 1), 10: R(2, 1, 2, 1), 11: R(2, 1, 2, 2, 1, 0, 1), 12: R(2, 2, 3, 2, 1, 0, 2),
+};
+const SV_REPL: Record<number, CbRepl> = {
+  4: R(), 5: R(0, 0, 1), 6: R(0, 0, 2), 7: R(1, 0, 2, 1), 8: R(1, 0, 3, 1), 9: R(1, 1, 4, 1, 0, 1), 10: R(2, 1, 5, 2, 1, 1, 1),
+  11: R(2, 2, 6, 2, 1, 1, 2), 12: R(3, 2, 6, 3, 2, 2, 2),
+};
+/** 보충표 한 번: 2d6 합과 연도 → 결과 (수정: 1941년 −1, 1942년 0, 1943년 +1) */
+export function cbReplRoll(side: Side, dice: number, year: number): CbRepl {
+  const r = dice + (year <= 1941 ? -1 : year >= 1943 ? 1 : 0);
+  return side === 'axis' ? GE_REPL[Math.max(1, Math.min(12, r))]! : SV_REPL[Math.max(4, Math.min(12, r))]!;
+}
+/** 지도 세트 일부만 쓸 때 보충 포인트 하나가 가는 곳: 주사위 1–3 GBII, 4–5 EatG, 6 주공 세트 (CB만 쓰면 6은 CB) */
+export function cbReplGoesTo(die: number, sets: CbMapSet[], main: CbMapSet): CbMapSet {
+  if (die <= 3) return 'GBII';
+  if (die <= 5) return 'EatG';
+  return sets.length === 1 && sets[0] === 'CB' ? 'CB' : main;
+}
+
+// ---------------- 1.13a 싼 소련 보병 ----------------
+/** 싼 재건 대상: 전투면이 12-2-2, 11-1-1, 10-0-1인 소련 보병(소총) 사단 */
+export function cbCheapDivision(u: { name: string; nationality?: string; ar?: number; faces: { combat?: { strength: number; ma: number } } }): boolean {
+  const c = u.faces.combat;
+  if (u.nationality !== 'Soviet' || !/\bRD\b/.test(u.name) || !c) return false;
+  const k = `${c.strength}-${u.ar ?? 0}-${c.ma}`;
+  return k === '12-2-2' || k === '11-1-1' || k === '10-0-1';
+}
+const cheapPool = (s: GameState) => s.units.filter((u) => u.side === 'allied' && u.dead && !u.noRebuild && cbCheapDivision(u as never));
+/** 싼 재건을 이 헥스에 못 하는 이유 (null = 가능) */
+export function cheapProblem(s: GameState, map: MapData, hex: HexId): string | null {
+  const ch = cbPeek(s)?.cheap;
+  if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'reinforcement') return '소련 증원 페이즈에만 (1.13a)';
+  if (ch?.usedTurn === s.pos.turn) return '싼 재건은 턴에 한 번 (1.13a)';
+  if (ch?.paxTurn !== s.pos.turn) return '이번 턴 보충표에서 Pax를 받지 못했음 — 그 턴에 처음 받은 Pax만 쓸 수 있음 (1.13a)';
+  if (s.repls.allied.pax < 1) return 'Pax 보충이 없음';
+  if (!cheapPool(s).length) return '데드 파일에 12-2-2·11-1-1·10-0-1 소총 사단이 없음 (1.13a)';
+  if (!map.hex(hex)) return '지도 헥스가 아님';
+  if (enemyZoc(s, map, 'allied').has(hex)) return '적 ZOC 안에서는 재건 불가 (4.5a K)';
+  if (!s.units.some((h) => h.side === 'allied' && h.kind === 'hq' && onMap(h) && hexDistance(h.hex!, hex) <= 2 && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg'))) return '2헥스 안에 전투 모드 HQ 필요 (13.5a)';
+  return null;
+}
+
+/** 증원 페이즈: 보충표 굴림 (1.13). 지도 세트가 없는 시나리오는 굴리지 않는다 */
+function rollCbRepls(s: GameState, side: Side): string[] {
+  const sc = cbScenario(s);
+  const d = cbDate(s.pos.turn);
+  if (!sc?.mapSets?.length || sc.noRepl || !d) return [];
+  const who = side === 'axis' ? '추축' : '소련';
+  const r = roll2d6(s.rng).total;
+  const res = { ...cbReplRoll(side, r, d[0]) };
+  const mod = d[0] <= 1941 ? ' −1' : d[0] >= 1943 ? ' +1' : '';
+  const lines: string[] = [];
+  // 세 세트를 다 쓰지 않으면 포인트마다 주사위: 쓰지 않는 세트로 간 것은 잃는다
+  const all = sc.mapSets.length === 3;
+  let lost = 0;
+  if (!all) {
+    const main = cbMainEffort(side, d[0], d[1]);
+    for (const k of ['fighter', 'otherAir', 'pax', 'eq'] as const) {
+      let keep = 0;
+      for (let i = 0; i < res[k]; i++) { if (sc.mapSets.includes(cbReplGoesTo(d6(s.rng), sc.mapSets, main))) keep++; else lost++; }
+      res[k] = keep;
+    }
+  }
+  const pool = s.repls[side];
+  pool.pax += res.pax; pool.eq += res.eq; pool.air += res.fighter + res.otherAir;
+  if (side === 'allied' && res.pax > 0) {
+    const cb = cbMarkers(s);
+    cb.cheap = { paxTurn: s.pos.turn, usedTurn: cb.cheap?.usedTurn ?? -1 };
+    if (cheapPool(s).length) lines.push(`싼 보병 재건 가능 (1.13a): 전투 모드 HQ 2헥스 안의 헥스를 골라 '싼 보병 사단 재건' — Pax 1로 소총 사단 하나를 무작위 완편 재건`);
+  }
+  const got = [res.fighter && `전투기 ${res.fighter}`, res.otherAir && `그 밖 항공 ${res.otherAir}`, res.pax && `Pax ${res.pax}`, res.eq && `Eq ${res.eq}`].filter(Boolean).join(', ') || '없음';
+  lines.push(`보충표: 2d6 = ${r}${mod} → ${got}${lost ? ` (다른 지도 세트로 간 ${lost}포인트 제외)` : ''}`);
+  const onlyCb = sc.mapSets.length === 1 && sc.mapSets[0] === 'CB';
+  if (res.truck > 0) lines.push(`트럭 ${res.truck}포인트 증원 — 직접 추가하세요`);
+  if (res.truck < 0 && !onlyCb) lines.push(`트럭 소모: 정규 트럭 ${-res.truck}포인트를 골라 제거하세요 (편제 트럭 제외)`);
+  if (res.arty) lines.push(`포병·카츄샤 여단 재건 ${res.arty}개 가능 — 데드 파일에 있을 때만 (수동)`);
+  if (res.emergency) lines.push(`비상 증원 풀에서 카운터 ${res.emergency}개 방출 가능 (1.14, 수동)`);
+  if (res.fighter + res.otherAir) lines.push(side === 'axis' ? '항공 보충은 받는 즉시 써야 함: 전투기 = Bf109·Fw190, 그 밖 = Ju88·He111·Ju87' : '항공 보충은 받는 즉시 써야 함. 재건 불가: SB-2, I-15, I-16, G-2, TB-3, Su-2');
+  logp(s, `${who} 보충표 (1.13): 2d6 ${r}${mod} → ${got}`);
+  return lines;
+}
+
+export const replsFeature: CbFeature = {
+  name: '1.13 보충표',
+  beforeArrivals: rollCbRepls,
+  hexActions(s, map, hex) {
+    if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'reinforcement') return [];
+    // 1.13a: 재건할 수 있는 곳(전투 모드 HQ 2헥스 안)에서만 보인다
+    const bad = cheapProblem(s, map, hex);
+    if (bad && /HQ 필요|증원 페이즈|지도 헥스|Pax를 받지|소총 사단이 없음/.test(bad)) return [];
+    return [{ id: 'cheap', label: `싼 보병 사단 재건 (Pax 1, 후보 ${cheapPool(s).length}개)`, title: '데드 파일의 12-2-2·11-1-1·10-0-1 소총 사단 가운데 하나를 무작위로 골라 완편으로 이 헥스에. 턴에 한 번 (1.13a)', disabled: bad ?? undefined }];
+  },
+  actions: {
+    cheap(s, ctx, hex) {
+    const bad = cheapProblem(s, ctx.map, hex);
+    if (bad) throw new RuleError(bad);
+    const pool = cheapPool(s);
+    const u = pool[pickIndex(s, pool.length)]!;
+    s.repls.allied.pax -= 1;
+    u.dead = false; u.hex = hex; u.stepsLost = 0; u.mode = null; u.internal = 'ok'; u.outOfSupply = false;
+    cbMarkers(s).cheap!.usedTurn = s.pos.turn;
+    logp(s, `소련: 싼 보병 재건 (1.13a) — 후보 ${pool.length}개 가운데 ${u.name} → ${hex} (완편, Pax 1)`);
+    notify(s, '싼 소련 보병 재건 (1.13a)', [`후보 ${pool.length}개 가운데 무작위: ${u.name}`, `${hex}에 완편으로 재건 (Pax 1)`], 'roll');
+    },
+  },
+};

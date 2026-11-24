@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { cbDate, cbMarkers, cbPlayArea, cbRebuild, installCbWeatherTerrain, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
+import { cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -150,7 +150,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   let pooled = 0, approx = 0;
   const start = rules?.startTurn ?? sc.startTurn;
   setCbPlayArea(map, rules?.area, sc.id);
-  installCbWeatherTerrain(map);
+  bindCbMap(map); // 날씨 이동 칸을 꽂고, 보급표가 진입 헥스를 찾을 지도를 기억
   const area = rules?.area ? (h: string) => cbPlayArea()!.has(h) : () => true;
   let outside = 0;
 

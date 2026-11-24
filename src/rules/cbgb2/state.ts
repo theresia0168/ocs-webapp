@@ -1,0 +1,47 @@
+// Case Blue + GBII 전용 상태. 엔진의 GameState에는 타이틀 전용 칸 하나(s.cb)만 얹고, 엔진은 그 안을 모른다.
+// 시나리오 쪽 전용 값(지도 세트·보급 배수 등)도 여기서 읽는 꼴을 정한다.
+
+import type { GameState } from '../../engine/game';
+import type { HexId } from '../../engine/hexgrid';
+import type { Side } from '../../engine/units';
+import { d6 } from '../../engine/rng';
+
+export type CbMapSet = 'GBII' | 'EatG' | 'CB';
+
+/** 시나리오가 쓰는 지도 범위 (규칙서 'Map Area'). zones = 인쇄 지도 구역('GB C' 등), boards = VASSAL 보드 */
+export interface CbArea { zones?: string[]; boards?: string[] }
+
+/** 시나리오의 Case Blue 전용 값 (src/scenarios/cbgb2.ts의 CbScenario가 채운다) */
+export interface CbScenarioInfo {
+  mapSets?: CbMapSet[];
+  supplyFactor?: { mult: number; round: 'up' | 'down' };
+  spPerTurn?: Partial<Record<Side, number>>;
+  railCap?: Partial<Record<Side, number>>;
+  noRepl?: boolean;
+  area?: CbArea;
+}
+export const cbScenario = (s: GameState): CbScenarioInfo | undefined => s.scenario as CbScenarioInfo | undefined;
+
+/** 타이틀 전용 상태 (GameState에 얹는다: s.cb) */
+export interface CbMarkers {
+  soup: Record<Side, number>; sausages: number; placed: Array<{ kind: 'soup' | 'sausage'; side: Side; hex: HexId; turn: number; pt: number; /** 1.11a 굴림을 했음 */ rolled?: boolean }>;
+  /** 1.13a 싼 소련 보병: 보충표에서 Pax를 받은 턴, 이미 쓴 턴 */
+  cheap?: { paxTurn: number; usedTurn: number };
+  /** 3.1 대규모 공세: 선언한 턴들, 남은 추축 경보 대대 굴림(2.6e) */
+  massive?: { turns: number[]; alertRolls: number; /** 남은 횟수 (시나리오 파일의 마커 수) */ left: number; /** 시나리오가 대규모 공세 도중에 시작 (11월 19일 시나리오) */ atStart?: boolean } }
+type CbState = GameState & { cb?: CbMarkers };
+/** 읽고 쓰기 (없으면 만든다) */
+export const cbMarkers = (s: GameState): CbMarkers => ((s as CbState).cb ??= { soup: { axis: 0, allied: 0 }, sausages: 0, placed: [] });
+/** 읽기만 (없으면 undefined — 상태를 바꾸지 않는다) */
+export const cbPeek = (s: GameState): CbMarkers | undefined => (s as CbState).cb;
+
+/** 0..n-1 가운데 고르게 하나 (주사위 여러 개를 6진수로 이어 붙이고, 범위를 넘으면 다시) */
+export function pickIndex(s: GameState, n: number): number {
+  let digits = 1, span = 6;
+  while (span < n) { span *= 6; digits++; }
+  for (;;) {
+    let v = 0;
+    for (let i = 0; i < digits; i++) v = v * 6 + d6(s.rng) - 1;
+    if (v < span - (span % n)) return v % n;
+  }
+}

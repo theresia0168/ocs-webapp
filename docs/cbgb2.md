@@ -64,7 +64,7 @@ python tools/cbgb2/build_counters.py "<모듈>" tools/cbgb2/piece_index.json ocr
 - 올리지 않은 것: 오프맵 풀(분견대 풀, 경보 부대, 비상 증원), 철도 종점(Railhead) 마커, 경계선·헥스 채움 마커, Sausage·Tree Bark Soup·대규모 공세 마커(개수는 `pools`에 있음).
 - GBII 시나리오 정보(첫·마지막 턴, 선공, 배치 순서, 승리 조건)는 `GBII-Reprint-Scenarios.pdf`에서. **Case Blue·Crimea·합본 시나리오는 시나리오 책이 자료에 없어** 마지막 턴·선공·승리 조건이 가정값이다 (`src/scenarios/cbgb2.ts`에 표시).
 
-## 규칙 구현 상태 (`src/rules/cbgb2.ts`)
+## 규칙 구현 상태 (`src/rules/cbgb2/`)
 
 구현
 - 지형 효과표(보통 날씨): 숲 2종·늪·구릉·험지·산악·호수, 도시 3종, 소하천·대하천·볼가급 하천, 호수 헥스변
@@ -84,3 +84,23 @@ python tools/cbgb2/build_counters.py "<모듈>" tools/cbgb2/piece_index.json ocr
 - 1.9 경제, Soup의 적 ZOC 없는 경로 조건, 1.11a Sausage 2T 반입 굴림
 - 3.1 대규모 공세는 구현(v0.37.0): 소련 이동 단계에 아무 헥스나 골라 '대규모 공세 선언' 버튼. 그 턴 추축 반응 페이즈 없음, 다음 턴 소련 선공, 추축 경보 대대 굴림(2.6e)은 수만 알려 주고 놓기는 수동. 남은 횟수는 시나리오 파일의 마커 수(연습 시나리오 등 마커가 없으면 0). 1942년 11월 19일 시나리오는 대규모 공세 도중에 시작하고 첫 턴 비행 날씨는 소련이 헥스 버튼으로 고름
 - 2.x 추축 특별 규칙(41–42년 겨울, 요새, 전략 선택 등), 3.x 소련 특별 규칙(해상 강습, South Edge Box, 근위 전환 등), 4.x GBII 규칙(스탈린, 파르티잔, 방어선), 5.0 승리 점수
+
+## 코드 구조 (코어와의 경계)
+
+Case Blue · GBII 전용 규칙은 모두 `src/rules/cbgb2/`에, 시나리오 정보는 `src/scenarios/cbgb2.ts`에 있다. 공용 엔진(`src/engine`)·화면(`src/main.ts`, `src/ui`)·온라인·저장은 이 폴더를 가져오지 않고 타이틀 id로 갈라지지도 않는다 — 앱에 꽂는 곳은 `src/titles.ts` 하나, 엔진과 만나는 곳은 `GameRules`의 선택 훅뿐이다. `tests/cbgb2-boundary.test.ts`가 이 경계를 지킨다.
+
+| 모듈 | 내용 |
+|---|---|
+| `calendar` | 턴 번호 ↔ 날짜 |
+| `state` | 타이틀 전용 상태(`GameState`에 얹는 `s.cb` 한 칸), 시나리오 전용 값의 꼴 |
+| `area` | 플레이 구역, 1.6a·b 가장자리 보급원, 1.7 항구 |
+| `weather` | 1.3 날씨표, 날씨의 이동 칸 |
+| `rebuild` | 1.2d 재건표 (순수 표) |
+| `supplyTable` | 1.5 보급표, 1.12a 철도·해상 수송량 |
+| `repls` | 1.13 보충표, 1.13a 싼 소련 보병 |
+| `markers` | 1.10 Tree Bark Soup, 1.11 Sausages |
+| `massive` | 3.1 대규모 공세, 2.6e 경보 대대, 첫 턴 비행 선택 |
+| `feature` | 기능 하나의 꼴 (`CbFeature`) |
+| `index` | 기능 목록 `CB_FEATURES` → `CBGB2_RULES` |
+
+새 규칙을 넣을 때: 기능 모듈 하나를 만들어 `CbFeature`(헥스 버튼·실행, 증원 페이즈 굴림, 보급원, 단계 건너뛰기 등)를 내보내고 `index.ts`의 `CB_FEATURES`에 넣는다. 기능끼리는 서로를 가져오지 않고 바닥 모듈(`calendar`·`state`·`area`·`weather`·`rebuild`)만 본다. 엔진에 없는 접점이 필요하면 타이틀 이름이 없는 일반 훅을 `GameRules`에 선택 항목으로 더한다.
