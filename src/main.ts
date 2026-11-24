@@ -707,7 +707,8 @@ function rich(text: string): string {
   // 규칙 번호는 본문에서 빼고 작은 ⓘ 툴팁으로 (마우스를 올리거나 누르면 '규칙 1.10a — 항구 피해')
   // 규칙 번호 = 소수점 아래 한 자리, 또는 글자가 붙은 것. 소수점 아래 두 자리이고 글자가 없으면 헥스 번호 (5.15)
   const RULE = /(?:(?:Sicily II|OCS|규칙서) )?\d{1,2}\.(?:\d[a-z]?|\d{2}[a-z])(?: [A-Ha-h](?![가-힣A-Za-z]))?(?![\d])/g;
-  h = h.replace(/^(\d{1,2}\.\d{1,2}[a-z]?)\s/, (_m, r: string) => `${ruleTip([r])} `);
+  // 줄 머리의 규칙 번호도 같은 기준 (소수점 아래 두 자리이고 글자가 없으면 헥스 번호 — '31.25 …'는 헥스)
+  h = h.replace(/^(\d{1,2}\.(?:\d[a-z]?|\d{2}[a-z]))\s/, (_m, r: string) => `${ruleTip([r])} `);
   h = h.replace(/\(([^()]{0,60})\)/g, (m, inner: string) => {
     const refs = inner.match(RULE);
     if (!refs) return m;
@@ -715,7 +716,8 @@ function rich(text: string): string {
     return rest ? `(${rest}${ruleTip(refs)})` : ruleTip(refs);
   });
   // 헥스 번호 (31.25, 9.13) — 규칙 번호(1.10a, 18.5)와 겹치지 않게: 소수점 뒤 두 자리, 뒤에 글자·숫자 없음
-  h = h.replace(/(^|[\s(·,:→])(\d{1,2}\.\d{2})(?![\d.a-z])/g, '$1<a href="#" class="hexref" data-goto="$2">$2</a>');
+  // 태그 안(ⓘ 툴팁의 title·data-tip 속성 등)은 건드리지 않고 글자 부분만
+  h = h.split(/(<[^>]*>)/).map((part) => (part.startsWith('<') ? part : part.replace(/(^|[\s(·,:→])(\d{1,2}\.\d{2})(?![\d.a-z])/g, '$1<a href="#" class="hexref" data-goto="$2">$2</a>'))).join('');
   // 굴림 숫자
   h = h.replace(/(굴림|주사위) (\d{1,2})(?=[\s+\-−=,)→]|$)/g, '$1 <b class="dnum">$2</b>');
   // 줄 머리의 유닛 이름 (진영 색)
