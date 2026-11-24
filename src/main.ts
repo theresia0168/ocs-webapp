@@ -470,7 +470,7 @@ function onPlaceClick(place: string, m: ClickMods): void {
   selBox = place; selHex = null;
   // 항공기를 고른 채 오프맵 항공 기지 박스를 누르면 기지 이동 목표로 (고른 항공기는 그대로)
   const flying = [...selAir].some((id) => { const a = game.aircraft.find((q) => q.id === id); return a && !a.dead && a.base !== place; });
-  if (place.startsWith('off:') && flying && !m.ctrl) { sel.clear(); selShip.clear(); render(); return; }
+  if (place.startsWith('off:') && flying && !m.ctrl) { selShip.clear(); render(); return; } // 고른 지상 유닛은 항공 수송 짐으로 남김
   if (!m.ctrl) { sel.clear(); selShip.clear(); selAir.clear(); }
   render();
 }
@@ -884,7 +884,7 @@ function renderActions(): void {
     const opts: Array<[MissionType, string]> = st.id.endsWith('barrage')
       ? [['barrage', '포격/폭격'], ['facility', '시설 포격/폭격'], ['trainbusting', '항공 저지'], ['antiship', '대함 포격/폭격']]
       : [['sweep', '전투기 초계'], ['hipshoot', '힙 샷'], ['transport', '항공 수송'], ['drop', '공수 강하'], ['transfer', '기지 이동']];
-    parts.push(`<div>항공 임무 (${selAir.size}기) → 목표 ${selHex ?? (selBox?.startsWith('off:') ? esc(placeName(selBox)) + ' (기지 이동만)' : '헥스 또는 오프맵 기지 박스 선택')}</div><div class="btns">${opts.map(([k, l]) => btn(l, `air:${k}`)).join('')}</div>`);
+    parts.push(`<div>항공 임무 (${selAir.size}기) → 목표 ${selHex ?? (selBox?.startsWith('off:') ? esc(placeName(selBox)) + (ctx.rules.airBaseBox?.[selBox] ? ' (기지 이동·항공 수송)' : ' (기지 이동만)') : '헥스 또는 오프맵 기지 박스 선택')}</div><div class="btns">${opts.map(([k, l]) => btn(l, `air:${k}`)).join('')}</div>`);
   }
   // 함선 선택
   if (selShip.size === 1) {
@@ -1694,7 +1694,7 @@ async function onAct(a: string): Promise<void> {
       if (type === 'antiship') { const t = game.ships.find((s2) => s2.hex === selHex && s2.side !== side && !s2.dead); if (!t) { flash('목표 함선 없음'); return; } o.shipId = t.id; }
       if (type === 'transport' || type === 'drop') {
         const base = game.aircraft.find((p) => p.id === [...selAir][0])?.base;
-        const t = await askTokens('수송할 보급 (유닛은 체크된 지상 유닛)', base ? groundTokens(base, side) : null, 0); if (t === null) return;
+        const t = tgt.startsWith('off:') ? 0 : await askTokens('수송할 보급 (유닛은 체크된 지상 유닛)', base ? groundTokens(base, side) : null, 0); if (t === null) return;
         o.cargoTokens = t; o.cargoUnitIds = selUnits().filter((u) => u.hex === base || (base && u.hex === ctx.rules.airBaseBox?.[base])).map((u) => u.id);
       }
       if (tryDo(() => Actions.mission(ctx, game, o))) selAir.clear();

@@ -7,7 +7,7 @@ import { autoSetupAll, finishSetupSide, autoResolveTrivial, advanceSkippingIdle 
 import { syncDukws } from '../src/engine/logistics';
 import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, resolvePendingDrop, resolvePendingLanding, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { effectiveMA, makeUnit, type Unit, type UnitDef } from '../src/engine/units';
+import { effectiveMA, isTransport as isTransportAir, makeUnit, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, type Ctx } from '../src/engine/supply';
 import { oddsColumn, loyaltyTests, specializedCombat } from '../src/engine/combat';
 import { COMBAT_TABLE, COMBAT_COLUMNS, parseCombatResult, attritionLoss } from '../src/rules/ocs43-charts';
@@ -1204,5 +1204,21 @@ describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
     const a2 = g2.aircraft.find((a) => a.id === ftr.id)!;
     expect(a2.base).toBe('off:Malta');
     expect(a2.active).toBe(true); // 전투기, 보통 항속(30) 안 20헥스 → 활성 유지
+  });
+  it('항공 수송으로 지도 → 지상 유닛 박스가 딸린 자기 오프맵 기지 (Sicily II 1.4a), 박스 없는 기지는 불가', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    for (const a of g.aircraft) a.setup = undefined;
+    if (g.airActivation) g.airActivation.done = true;
+    g.setupPhase = undefined;
+    g = goto(ctx, g, 'mv.move');
+    const tpts = g.aircraft.filter((a) => a.side === 'allied' && !a.dead && isTransportAir(a)).slice(0, 4);
+    g.airbases.push({ hex: '35.06', side: 'allied', level: 1 });
+    for (const t of tpts) { t.base = '35.06'; t.active = true; t.flown = false; t.arrivesTurn = undefined; t.range = Math.max(t.range, 70); t.stepsLost = 0; }
+    const inf = g.units.find((u) => u.side === 'allied' && !u.dead && u.kind === 'combat' && u.faces.move.mobility === 'leg' && u.faces.move.ma <= 10 && u.re <= 1)!;
+    inf.hex = '35.06'; inf.orientation = 'move'; inf.mode = null; inf.mpSpent = 0; inf.moved = false;
+    expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: tpts.map((t) => t.id), target: 'off:Malta', cargoUnitIds: [inf.id] })).toThrow(/박스가 없음/);
+    const g2 = Actions.mission(ctx, g, { type: 'transport', aircraftIds: tpts.map((t) => t.id), target: 'off:Tunisia', cargoUnitIds: [inf.id] });
+    expect(g2.units.find((u) => u.id === inf.id)!.hex).toBe('box:Tunisia');
   });
 });

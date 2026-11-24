@@ -182,7 +182,7 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   const target = o.target;
   // 오프맵 박스로는 기지 이동만, 자기 진영 박스로만 (Sicily II 1.4c·1.5a, 14.11)
   if (isOffMap(target)) {
-    if (o.type !== 'transfer') throw new RuleError('오프맵 박스로는 기지 이동(14.11)만 할 수 있음');
+    if (o.type !== 'transfer' && o.type !== 'transport') throw new RuleError('오프맵 박스로는 기지 이동(14.11)과 항공 수송(Sicily II 1.4a)만 할 수 있음');
     if (!(ctx.rules.offMapBases?.[side] ?? []).includes(target.slice(4))) throw new RuleError('자기 진영의 오프맵 기지로만 (Sicily II 1.4c)');
   }
   const fo = ctx.rules.facilityOnlyAircraft;
@@ -336,8 +336,12 @@ function returnToBase(s: GameState, ctx: Ctx, a: Aircraft, from: HexId, keepActi
 
 function airTransport(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: MissionOpts): void {
   const side = mission[0]!.side;
-  const ab = airbaseAt(s, target);
-  if (!ab || ab.side !== side) throw new RuleError('항공 수송은 아군 기지로만 (14.9e)');
+  // Sicily II 1.4a: 지상 유닛은 항공·해상 수송으로만 박스와 지도 사이를 오감 — 지상 유닛 박스가 딸린 자기 오프맵 기지로 수송 가능
+  const box = isOffMap(target) ? ctx.rules.airBaseBox?.[target] : undefined;
+  if (isOffMap(target) && !box) throw new RuleError('이 오프맵 기지에는 지상 유닛을 받을 박스가 없음 (Sicily II 1.4a)');
+  if (box && o.cargoTokens) throw new RuleError('박스에는 보급이 무제한이라 SP는 실어 갈 필요 없음 (Sicily II 1.4)');
+  const ab = box ? undefined : airbaseAt(s, target);
+  if (!box && (!ab || ab.side !== side)) throw new RuleError('항공 수송은 아군 기지로만 (14.9e)');
   const origin = mission[0]!.base!;
   if (mission.some((a) => a.base !== origin)) throw new RuleError('같은 기지의 수송기만 함께 (14.9a)');
   let cap = mission.filter(isTransport).reduce((a, x) => a + (airFace(x).capacityT ?? 0), 0);
@@ -350,11 +354,15 @@ function airTransport(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId
     load += transportEquivalent(u) * 4;
   }
   if (load > cap + 1e-9) throw new RuleError(`수송 용량 ${cap}T 초과 (${load}T)`);
-  const limit = 8 * ab.level; // 2T x Level... 토큰 단위: 2T*level
-  const unloaded = ab.unloadedT ?? 0;
-  if (unloaded + load > 2 * ab.level && !ab.strip) logp(s, `  하역 한도 ${2 * ab.level}T 초과분 수송기는 목적지에서 비활성 (15.0b C)`);
-  void limit;
-  ab.unloadedT = unloaded + load;
+  if (box) {
+    if (!units.length) throw new RuleError('박스로 실어 갈 유닛을 고르세요');
+    for (const u of units) { u.hex = box; u.mpSpent = Math.max(u.mpSpent, u.faces.move.ma / 2); }
+    logp(s, `  항공 수송: ${units.map((u) => u.name).join(', ')} → ${box} (Sicily II 1.4a, 박스는 하역 한도 없음 1.4b)`);
+    return;
+  }
+  const unloaded = ab!.unloadedT ?? 0;
+  if (unloaded + load > 2 * ab!.level && !ab!.strip) logp(s, `  하역 한도 ${2 * ab!.level}T 초과분 수송기는 목적지에서 비활성 (15.0b C)`);
+  ab!.unloadedT = unloaded + load;
   if (o.cargoTokens) {
     const acc = dumpsAt(s, origin, side).map((d) => ({ dump: d, via: null }));
     if (!payTokens(acc, o.cargoTokens)) throw new RuleError('출발 기지에 보급 부족');
