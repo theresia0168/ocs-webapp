@@ -393,6 +393,29 @@ describe('이름 있는 곳 (places)', () => {
   });
 });
 
+describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
+  const sc = (id: string) => CBGB2_SCENARIOS[id]!;
+  it('마지막 턴·첫 플레이어·배치 순서', () => {
+    expect(sc('cbgb2-cb-6-1')).toMatchObject({ lastTurn: cbTurn(1942, 10, 29), firstPlayer: 'axis', setupOrder: ['axis', 'allied'], area: { zones: ['CB K'] } });
+    expect(sc('cbgb2-cb-6-2')).toMatchObject({ lastTurn: cbTurn(1942, 5, 29), firstPlayer: 'allied', setupOrder: ['axis', 'allied'], area: { zones: ['EatG A'] }, railCap: { allied: 4 } });
+    expect(sc('cbgb2-cb-7-9')).toMatchObject({ lastTurn: cbTurn(1942, 10, 19), firstPlayer: 'axis', setupOrder: ['axis', 'allied'] });
+    expect(sc('cbgb2-cb-7-1-7-2')).toMatchObject({ firstPlayer: 'axis', setupOrder: ['allied', 'axis'], lastTurn: cbTurn(1943, 5, 29) });
+    expect(sc('cbgb2-cb-7-3-7-4')).toMatchObject({ firstPlayer: 'allied', setupOrder: ['allied', 'axis'] });
+    expect(sc('cbgb2-cb-7-5-7-6')).toMatchObject({ firstPlayer: 'axis', setupOrder: ['axis', 'allied'] });
+    expect(sc('cbgb2-cb-7-7-7-8')).toMatchObject({ firstPlayer: 'axis', setupOrder: ['axis', 'allied'] });
+    expect(sc('cbgb2-cb-7-10-7-11-7-12')).toMatchObject({ firstPlayer: 'allied', setupOrder: ['axis', 'allied'], lastTurn: cbTurn(1943, 3, 22) });
+    expect(sc('cbgb2-cb-7-13-7-14-7-15')).toMatchObject({ firstPlayer: 'allied', setupOrder: ['axis', 'allied'], lastTurn: cbTurn(1943, 5, 29) });
+  });
+  it('책으로 확인한 시나리오에는 가정 표시가 없고, 확인 못 한 것(Crimea·연습·변형)에는 남아 있다', () => {
+    for (const id of ['cbgb2-cb-6-1', 'cbgb2-cb-6-2', 'cbgb2-cb-7-9', 'cbgb2-cb-7-1-7-2', 'cbgb2-cb-7-3-7-4', 'cbgb2-cb-7-5-7-6', 'cbgb2-cb-7-7-7-8', 'cbgb2-cb-7-10-7-11-7-12', 'cbgb2-cb-7-13-7-14-7-15']) {
+      expect(sc(id).special!.some((x) => /가정값/.test(x)), id).toBe(false);
+      expect(sc(id).special![0], id).toMatch(/시나리오 책에서 확인/);
+      expect(sc(id).victory.some((x) => /자료 없음/.test(x)), id).toBe(false);
+    }
+    for (const id of ['cbgb2-crimea1', 'cbgb2-cb-training-chir-river-battles', 'cbgb2-42-full-on-moscow-variant-20230911']) expect(sc(id).special!.some((x) => /가정값/.test(x)), id).toBe(true);
+  });
+});
+
 describe('스탈린과 정부 (4.5)', () => {
   const toSovietMove = (id: string) => {
     let s = autoSetupAll(ctx, beginGame(ctx, build(id))), n = 0;
