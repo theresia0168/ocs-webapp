@@ -624,9 +624,28 @@ function renderTop(): void {
   $('step').innerHTML = `${esc(locText(describeStep(game)))} ${ruleTip(st.rule.split(/,\s*/))}` +
     (side ? ` <span class="side ${side}">행동: ${SIDE_KO[side]}</span>` : '') +
     ` <span class="rule">날씨 ${esc(game.weather)}</span>` +
-    (st.implemented ? '' : ' <span class="todo">이 단계는 처리할 것이 없거나 아래 패널에서 진행</span>') +
+    stepHint(st.id) +
     (game.over ? ' <span class="todo">게임 종료</span>' : '') + phaseBar();
   ($('undo') as HTMLButtonElement).disabled = history.length === 0;
+}
+
+/** 자동으로 처리되거나 왼쪽 패널에서 하는 단계의 짧은 안내 (예전에는 '처리할 것이 없거나…'라는 같은 문구) */
+function stepHint(id: string): string {
+  const hint = (t: string) => ` <span class="rule">· ${esc(t)}</span>`;
+  const ph = phasingSide(game.pos);
+  switch (id) {
+    case 'weather': return hint(ctx.rules.id === 'sicily2' ? '날씨 굴림 없음 (Sicily II 1.1) · 지상 지원 횟수는 자동 굴림 (1.9a)' : '날씨는 자동 굴림 — 결과는 기록에');
+    case 'firstPlayer': return hint('굴림에서 이긴 쪽이 왼쪽 패널에서 먼저 할 진영을 고름');
+    case 'refit': {
+      const n = ph ? game.aircraft.filter((a) => a.side === ph && !a.dead && !a.active && a.base && a.arrivesTurn === undefined).length : 0;
+      return hint(n ? `비활성 항공기 ${n}기 — 왼쪽 패널에서 기지별 '정비' (15.1)` : '정비할 비활성 항공기 없음 — 다음 단계로');
+    }
+    case 'mv.breakout': {
+      const n = ph ? game.units.filter((u) => u.side === ph && onMap(u) && !u.dead && u.outOfSupply).length : 0;
+      return hint(n ? `보급 부족 유닛 ${n}개 — 유닛 메뉴의 '탈출 시도' (12.8e)` : '보급 부족 유닛 없음 — 다음 단계로');
+    }
+    default: return '';
+  }
 }
 
 /** 단계 진행 막대: 이번 플레이어 턴의 페이즈들, 지난 것·지금·남은 것 (지금 페이즈는 단계 n/m) */
