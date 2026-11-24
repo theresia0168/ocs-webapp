@@ -48,10 +48,10 @@ export function cbMainEffort(side: Side, y: number, m: number): CbMapSet {
 }
 
 /** 보급 상태 (지도 세트 합계 + 수정). 유전·모스크바·아스트라한 수정은 아직 넣지 않았다 */
-export function cbSupplyStatus(side: Side, sets: CbMapSet[], y: number, m: number, d: number): number {
+export function cbSupplyStatus(side: Side, sets: CbMapSet[], y: number, m: number, d: number, noMain = false): number {
   let st = 0;
   for (const k of sets) st += side === 'axis' ? GE_STATUS[k][gePeriod(y, m)]! : SV_STATUS[k][y <= 1941 ? 0 : 1]!;
-  if (sets.includes(cbMainEffort(side, y, m))) st += 2;
+  if (!noMain && sets.includes(cbMainEffort(side, y, m))) st += 2;
   // 소련 '스탈린그라드 수송' −1: 1942년 11월 19일 – 1943년 1월 29일, 그 지역(EatG)이 게임에 없을 때
   if (side === 'allied' && !sets.includes('EatG')) {
     const day = ym(y, m) * 100 + d;
@@ -66,12 +66,12 @@ export function cbSupplyRoll(side: Side, dice: number, status: number): number {
   return t[diceRow(dice)]![Math.max(1, Math.min(t[0]!.length, status)) - 1]!;
 }
 
-export function cbRailCap(side: Side, sets: CbMapSet[], y: number, m: number): number {
+export function cbRailCap(side: Side, sets: CbMapSet[], y: number, m: number, noMain = false): number {
   const t = side === 'axis' ? GE_RAIL : SV_RAIL;
   const i = side === 'axis' ? Math.min(3, gePeriod(y, m)) : y <= 1941 ? 0 : 1;
   let cap = 0;
   for (const k of sets) cap += t[k][i]!;
-  if (sets.includes(cbMainEffort(side, y, m))) cap += t.main[i]!;
+  if (!noMain && sets.includes(cbMainEffort(side, y, m))) cap += t.main[i]!;
   return cap;
 }
 
@@ -94,8 +94,11 @@ function supplyRoll(s: GameState, side: Side): string[] {
   const sc = cbScenario(s);
   const d = cbDate(s.pos.turn);
   const map = cbMap();
-  if (!sc?.mapSets?.length || sc.spPerTurn?.[side] !== undefined || !d || !map) return [];
-  const status = cbSupplyStatus(side, sc.mapSets, d[0], d[1], d[2]);
+  const fixed = sc?.supplyStatus;
+  if (!sc || (!sc.mapSets?.length && fixed === undefined) || sc.spPerTurn?.[side] !== undefined || !d || !map) return [];
+  const sets = sc.mapSets ?? [];
+  const main = cbMainEffort(side, d[0], d[1]);
+  const status = fixed ?? cbSupplyStatus(side, sets, d[0], d[1], d[2], sc.noMainEffort);
   // 4.7a: 모스크바가 넘어가 있으면 소련 보급표 굴림은 늘 2 (표의 최저 줄)
   const plum = side === 'allied' && moscowFallen(s);
   const r = plum ? 2 : roll2d6(s.rng).total;
@@ -104,7 +107,8 @@ function supplyRoll(s: GameState, side: Side): string[] {
   if (f) sp = f.round === 'up' ? Math.ceil(sp * f.mult) : Math.floor(sp * f.mult);
   const who = side === 'axis' ? '추축' : '소련';
   const hex = supplyEntryHex(s, map, side);
-  const lines = [`보급 상태 ${status} (지도 세트 ${sc.mapSets.join('·')}, 주공 ${cbMainEffort(side, d[0], d[1])}${sc.mapSets.includes(cbMainEffort(side, d[0], d[1])) ? ' +2' : ''}) · 2d6 = ${r}${plum ? ' (모스크바 함락: 굴리지 않고 2, 4.7a)' : ''} → ${sp} SP${f ? ` (시나리오: ×${f.mult})` : ''}`];
+  const why = fixed !== undefined ? '시나리오가 정한 칸' : `지도 세트 ${sets.join('·')}, ${sc.noMainEffort ? '주공 없음' : `주공 ${main}${sets.includes(main) ? ' +2' : ''}`}`;
+  const lines = [`보급 상태 ${status} (${why}) · 2d6 = ${r}${plum ? ' (모스크바 함락: 굴리지 않고 2, 4.7a)' : ''} → ${sp} SP${f ? ` (시나리오: ×${f.mult})` : ''}`];
   if (hex && sp > 0) {
     s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens: sp * 4 });
     lines.push(`${hex}에 놓음 — 지도 가장자리 진입 헥스(1.8). 도시 진입 헥스로 받으려면 직접 옮기세요`);
@@ -120,7 +124,7 @@ export const cbRailCapOf: GameRules['railCap'] = (s, side) => {
     if (sc?.railCap?.[side] !== undefined) return sc.railCap[side]!;
     const d = cbDate(s.pos.turn);
     if (!sc?.mapSets?.length || !d) return 0;
-    const base = cbRailCap(side, sc.mapSets, d[0], d[1]);
+    const base = cbRailCap(side, sc.mapSets, d[0], d[1], sc.noMainEffort);
     const f = sc.supplyFactor;
     const cap = f ? (f.round === 'up' ? Math.ceil(base * f.mult) : Math.floor(base * f.mult)) : base;
     // 4.7a: 모스크바가 넘어가 있으면 소련 철도 수송량은 절반

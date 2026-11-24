@@ -406,6 +406,27 @@ describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
     expect(sc('cbgb2-cb-7-10-7-11-7-12')).toMatchObject({ firstPlayer: 'allied', setupOrder: ['axis', 'allied'], lastTurn: cbTurn(1943, 3, 22) });
     expect(sc('cbgb2-cb-7-13-7-14-7-15')).toMatchObject({ firstPlayer: 'allied', setupOrder: ['axis', 'allied'], lastTurn: cbTurn(1943, 5, 29) });
   });
+  it('진영별 정보: 예비 마커, 6.1의 보급표 칸·보충 수정, 7.9의 주공 없음', () => {
+    expect(sc('cbgb2-cb-6-1')).toMatchObject({ reserveMarkers: { axis: 3, allied: 2 }, supplyStatus: 1, replMod: { axis: -2, allied: -2 }, railCap: { axis: 1, allied: 1 } });
+    expect(sc('cbgb2-cb-6-2')).toMatchObject({ reserveMarkers: { allied: 2, axis: 4 }, railCap: { allied: 4, axis: 3 }, noRepl: true });
+    expect(sc('cbgb2-cb-7-9')).toMatchObject({ reserveMarkers: { allied: 4, axis: 10 }, mapSets: ['CB'], noMainEffort: true });
+    expect(sc('cbgb2-cb-7-10-7-11-7-12').reserveMarkers).toEqual({ allied: 28, axis: 54 });
+    expect(sc('cbgb2-cb-7-3-7-4').reserveMarkers).toEqual({ allied: 16, axis: 48 });
+    // 6.1: 지도 세트가 없어도 '1 이하' 칸으로 보급표를 굴리고, 보충표는 −2로 굴린다
+    const s = beginGame(ctx, build('cbgb2-cb-6-1'));
+    const n = CBGB2_RULES.beforeArrivals!(s, 'axis')!;
+    const sup = n.lines.find((l) => l.startsWith('보급 상태'))!;
+    expect(sup).toMatch(/보급 상태 1 \(시나리오가 정한 칸\)/);
+    const dice = Number(/2d6 = (\d+)/.exec(sup)![1]);
+    expect(sup).toContain(`→ ${cbSupplyRoll('axis', dice, 1)} SP`);
+    expect(n.lines.find((l) => l.startsWith('보충표'))).toMatch(/−2\(시나리오\)/);
+    expect(n.lines.some((l) => /트럭 소모/.test(l))).toBe(false);
+    expect(CBGB2_RULES.railCap(s, 'allied')).toBe(1);
+    // 7.9: 주공 보너스가 없다
+    expect(cbSupplyStatus('axis', ['CB'], 1942, 7, 26, true)).toBe(cbSupplyStatus('axis', ['CB'], 1942, 7, 26));
+    expect(cbSupplyStatus('axis', ['EatG'], 1942, 7, 26, true)).toBe(cbSupplyStatus('axis', ['EatG'], 1942, 7, 26) - 2);
+    expect(cbRailCap('axis', ['EatG'], 1942, 7, true)).toBeLessThan(cbRailCap('axis', ['EatG'], 1942, 7));
+  });
   it('책으로 확인한 시나리오에는 가정 표시가 없고, 확인 못 한 것(Crimea·연습·변형)에는 남아 있다', () => {
     for (const id of ['cbgb2-cb-6-1', 'cbgb2-cb-6-2', 'cbgb2-cb-7-9', 'cbgb2-cb-7-1-7-2', 'cbgb2-cb-7-3-7-4', 'cbgb2-cb-7-5-7-6', 'cbgb2-cb-7-7-7-8', 'cbgb2-cb-7-10-7-11-7-12', 'cbgb2-cb-7-13-7-14-7-15']) {
       expect(sc(id).special!.some((x) => /가정값/.test(x)), id).toBe(false);

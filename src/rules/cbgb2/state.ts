@@ -18,6 +18,16 @@ export interface CbScenarioInfo {
   spPerTurn?: Partial<Record<Side, number>>;
   railCap?: Partial<Record<Side, number>>;
   noRepl?: boolean;
+  /** 시나리오가 정한 보급표 칸 (예: 6.1 '1 이하 칸으로 굴림'). 있으면 지도 세트 없이도 보급표를 굴린다 */
+  supplyStatus?: number;
+  /** 보충표 주사위 수정 (예: 6.1 양쪽 −2) */
+  replMod?: Partial<Record<Side, number>>;
+  /** 보충표를 지도 세트 배정 없이 그대로 받는다 (작은 시나리오) */
+  replDirect?: boolean;
+  /** 보충표의 트럭 소모 결과를 무시하는 진영 (예: 6.1 추축) */
+  noTruckAttrition?: Side[];
+  /** 이 시나리오에는 주공(Schwerpunkt)이 없다 — 보급 상태 +2·철도 보너스 없음 (예: 7.9) */
+  noMainEffort?: boolean;
   area?: CbArea;
 }
 export const cbScenario = (s: GameState): CbScenarioInfo | undefined => s.scenario as CbScenarioInfo | undefined;

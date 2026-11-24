@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
+import { syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -32,7 +32,7 @@ export function cbTurn(y: number, m: number, d: number): number {
   throw new Error(`턴 날짜가 아님: ${y}-${m}-${d}`);
 }
 
-export interface CbScenario extends ScenarioRules {
+export interface CbScenario extends ScenarioRules, Pick<CbScenarioInfo, 'supplyStatus' | 'replMod' | 'replDirect' | 'noTruckAttrition' | 'noMainEffort'> {
   lastTurn: number;
   railCap?: Partial<Record<Side, number>>;
   /** 매 턴 받는 SP (작은 시나리오) */
@@ -98,40 +98,42 @@ export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
   'cbgb2-gbii-7-7': gb('GBII 7.7 Campaign Start VII — Full On Moscow', [1942, 6, 26], [1943, 5, 29], 'axis', ['allied', 'axis'], GB_VP, ['배치 순서: 고정 헥스 유닛(소련→독일) → 독일 유동 부대를 세 집결지에 비밀 배분 → 소련 유동 전차군단 → 항공 → 독일 유동 부대 배치 (수동)', 'GBII 지도 밖으로의 추축 전출은 무시'], { reserveMarkers: { allied: 12 } }),
   'cbgb2-gbii-7-8': gb('GBII 7.8 Campaign Start VIII — Operation Mars', [1942, 11, 19], [1943, 3, 22], 'allied', ['axis', 'allied'], GB_VP, ['대규모 공세 진행 중: 소련 플레이어 턴부터 시작(독일 턴은 이미 끝남), 2턴 선공은 소련', '11월 19일 독일 증원(337 보병사단)은 남쪽 가장자리와 독일 궤간 철도로 이어진 하차 가능 헥스에 배치', '대규모 공세 2, Tree-Bark Soup 7'], { reserveMarkers: { allied: 12 } }),
   // ---- Case Blue (시나리오 책 없음)
-  'cbgb2-cb-6-1': book(cb('cb', 'Case Blue 6.1 Edge of the World (캅카스, 지도 K)', [1942, 8, 8], [1942, 10, 29], 'axis', ['추축 증원은 따로 적지 않으면 K1.22 북쪽의 서쪽 지도 가장자리', '추축: 보충표는 주사위 −2, 트럭 소모 결과 무시 / 보급표는 "1 이하" 칸 / 보급원 K1.24·K15.35 / 독일 궤간 철도 없음(개궤 뒤 수송량 1) / Sausage 없음 — 직접 적용', '선택 1: 49 산악군단과 1·4 산악사단(1스텝씩 뺌)이 8월 15일 도착, 독일은 K11.01도 차지해야 승리', '선택 2: 7 항공사단·Ju.52 4기 — 독일 공격 가능 유닛이 그로즈니 2헥스 안에서 보급선을 가지면 다음 증원 페이즈에 도착, 독일은 K38.01도 차지해야 승리', '플레이 구역: Case Blue 지도 K만']), ['axis', 'allied'],
+  'cbgb2-cb-6-1': book(cb('cb', 'Case Blue 6.1 Edge of the World (캅카스, 지도 K)', [1942, 8, 8], [1942, 10, 29], 'axis', ['추축 증원은 따로 적지 않으면 K1.22 북쪽의 서쪽 지도 가장자리', '양쪽: 보급표는 "1 이하" 칸, 보충표는 주사위 −2 (추축은 트럭 소모 결과 무시), 철도 수송량 1 — 자동', '추축 보급원 K1.24·K15.35, 독일 궤간 철도 없음(수송량 1은 개궤한 뒤부터), Sausage 없음 / 소련 보급원: 남쪽 가장자리의 별 표시 헥스·K45.35·카스피해 항구(작아도 됨), 대규모 공세·해상 강습 없음 — 직접 적용', '선택 1: 49 산악군단과 1·4 산악사단(1스텝씩 뺌)이 8월 15일 도착, 독일은 K11.01도 차지해야 승리', '선택 2: 7 항공사단·Ju.52 4기 — 독일 공격 가능 유닛이 그로즈니 2헥스 안에서 보급선을 가지면 다음 증원 페이즈에 도착, 독일은 K38.01도 차지해야 승리', '플레이 구역: Case Blue 지도 K만']), ['axis', 'allied'],
     ['독일 승리: 게임 끝에 보급선 있는 공격 가능 유닛이 K20.05, K30.08, K31.10, K32.08, K32.09, K33.10을 모두 차지', '소련 승리: 그 헥스 가운데 하나라도 소련 공격 가능 유닛(보급 상태 무관)이 차지하고 소련이 그로즈니를 가짐', '그 밖은 무승부'],
-    { area: { zones: ['CB K'] }, reserveMarkers: { axis: 3 } }),
+    { area: { zones: ['CB K'] }, reserveMarkers: { axis: 3, allied: 2 }, supplyStatus: 1, replDirect: true, replMod: { axis: -2, allied: -2 }, noTruckAttrition: ['axis'], railCap: { axis: 1, allied: 1 } }),
   'cbgb2-cb-6-2': book(cb('cb', 'Case Blue 6.2 Kharkov 1942: The Failed Offensive', [1942, 5, 12], [1942, 5, 29], 'allied', ['소련: 시작 전선 동쪽 가장자리 철도 헥스에 매 턴 4 SP, 철도 수송량 4 / 추축: 서쪽 가장자리 철도 헥스에 매 턴 3 SP', '2턴: 굴리기 전에 소련이 선공을 고를 수 있음 — 그러면 3턴 선공 굴림에 −3 (직접 적용)', '첫 턴 날씨: 비행 가능', '첫 턴 전투 페이즈의 소련 포격은 무료, 첫 턴 소련 전투 비용은 절반', '소련 24 전차군단: 독일이 도네츠 북쪽(오스콜 동쪽, A40.08)으로 가거나 A48.xx 동쪽으로 가면 연료를 채운 채 A40.xx 동쪽 아군 헥스에 배치(1 SP 실은 트럭과 함께). 또는 첫 턴 뒤 증원 페이즈에 2 VP를 내고 A52.00에 — 직접 처리', '대규모 공세 없음', '플레이 구역: EatG 지도 A만']), ['axis', 'allied'],
     ['양쪽이 승리 점수를 센다. 소련이 게임 끝에 보급선 있는 유닛으로 하리코프에서 나가는 철도를 모두 차지하거나 하리코프를 점령하면 자동 승리, 아니면 점수가 높은 쪽',
      '소련: 폴타바·드네프로페트롭스크·하리코프의 헥스를 점령할 때마다 1 VP(끝까지 지킬 필요 없음). 게임 끝에 벨고로드(A34.30)·데르가치(A28.24)·하리코프(헥스마다)·추구예프(A33.20)·즈미예프(A30.18)·(A27.20)·발레칼레야(A34.14)·크라스노그라드(A20.14)·로조바야(A28.07)·바르벤코보(A35.07)마다 보급선 있는 유닛이 차지하면 2 VP, 보급은 있으나 보급선이 없거나 보급선 있는 소련 유닛·ZOC로 둘러싸면 1 VP',
      '독일: 게임 끝에 보급선 있는 유닛이 차지한 하리코프 헥스마다 1 VP, 로조바야 2 VP, 바르벤코보 2 VP, 이쥼(A38.10) 5 VP(보급선 없으면 2 VP). 도네츠 남쪽·A40.xx 서쪽에 보급선 있는 소련 유닛이 없으면 10 VP. 공격하다 잃은 추축 3 RE마다 −1 VP'],
-    { area: { zones: ['EatG A'] }, spPerTurn: { allied: 4, axis: 3 }, railCap: { allied: 4 }, reserveMarkers: { allied: 2 } }),
+    { area: { zones: ['EatG A'] }, spPerTurn: { allied: 4, axis: 3 }, railCap: { allied: 4, axis: 3 }, reserveMarkers: { allied: 2, axis: 4 }, noRepl: true }),
   'cbgb2-cb-training-chir-river-battles': cb('cb', 'Case Blue 연습: Chir River Battles', [1942, 12, 8], [1942, 12, 15], 'allied', ['턴 마커가 없어 시작 날짜도 가정 (1942년 12월 8일)', '플레이 구역: 보드 CB NE — 가정'], ['CB NE']),
   'cbgb2-cb-training-stalingrad-relief-operation': cb('cb', 'Case Blue 연습: Stalingrad Relief Operation', [1942, 12, 12], [1942, 12, 26], 'axis', ['턴 마커가 없어 시작 날짜도 가정 (1942년 12월 12일)', '플레이 구역: 보드 CB NE — 가정'], ['CB NE']),
-  'cbgb2-cb-7-9': book(cb('cb', 'Case Blue 7.9 Change of Course: Drive for Oil (1942년 7월 26일)', [1942, 7, 26], [1942, 10, 19], 'axis', ['이 시나리오에는 양쪽 모두 주공(Schwerpunkt)이 없음', '북쪽 지도 가장자리에서 EatG 지도로 나가는 철도는 막힌 것으로 침 (보급원·증원 진입 불가)', '소련: 예비 마커 4, 대규모 공세 없음, 해상 강습 1', '지도 F는 대부분 빼도 됨 (케르치 해협 둘레의 기지는 포함 가능)']), ['axis', 'allied'],
+  'cbgb2-cb-7-9': book(cb('cb', 'Case Blue 7.9 Change of Course: Drive for Oil (1942년 7월 26일)', [1942, 7, 26], [1942, 10, 19], 'axis', ['이 시나리오에는 양쪽 모두 주공(Schwerpunkt)이 없음 (보급표·철도 수송량에 자동 반영)', '추축 보급원: 평소 것에 더해 G21.35·G40.35·G45.35 (새 SP와 유닛이 여기로 올 수 있음) — 직접 적용', '추축 예비 마커 10', '북쪽 지도 가장자리에서 EatG 지도로 나가는 철도는 막힌 것으로 침 (보급원·증원 진입 불가)', '소련: 예비 마커 4, 대규모 공세 없음, 해상 강습 1', '지도 F는 대부분 빼도 됨 (케르치 해협 둘레의 기지는 포함 가능)']), ['axis', 'allied'],
     ['독일 승리: 게임 끝에 그로즈니, 크라스노다르, 투압세를 모두 가짐', '(시나리오 머리말에는 "See 5.0 Strategic Victory"도 적혀 있음)'],
-    { reserveMarkers: { allied: 4 } }),
+    { reserveMarkers: { allied: 4, axis: 10 }, mapSets: ['CB'], noMainEffort: true }),
   'cbgb2-crimea1': cb('cb', 'Crimea 1 (1941년 9월 26일 시작)', [1941, 9, 26], [1941, 11, 15], 'axis', ['Crimea 추가 규칙(4-20)은 미구현', '오데사 보관 박스 3.6c', '플레이 구역: 보드 CB NW·SW — 가정'], ['CB NW', 'CB SW']),
   'cbgb2-crimea2': cb('cb', 'Crimea 2 (1941년 12월 26일 시작)', [1941, 12, 26], [1942, 2, 26], 'allied', ['Crimea 추가 규칙(4-20)은 미구현', '플레이 구역: 보드 CB NW·SW — 가정'], ['CB NW', 'CB SW']),
   'cbgb2-crimea3': cb('cb', 'Crimea 3 (1942년 5월 8일 시작)', [1942, 5, 8], [1942, 5, 22], 'axis', ['Crimea 추가 규칙(4-20)은 미구현', '플레이 구역: 보드 CB NW·SW — 가정'], ['CB NW', 'CB SW']),
   'cbgb2-crimea4': cb('cb', 'Crimea 4 (1942년 6월 5일 시작)', [1942, 6, 5], [1942, 7, 5], 'axis', ['Crimea 추가 규칙(4-20)은 미구현', '플레이 구역: 보드 CB NW·SW — 가정'], ['CB NW', 'CB SW']),
   // ---- 합본 (전 지도)
-  'cbgb2-cb-7-1-7-2': book(cb('combined', '합본 7.1 + 7.2 Operation Typhoon (1941년 10월 1일 캠페인)', [1941, 10, 1], [1943, 5, 29], 'axis', ['1941년 10월 1일은 비행 굴림 없이 항상 비행 가능']), ['allied', 'axis'], SV),
+  'cbgb2-cb-7-1-7-2': book(cb('combined', '합본 7.1 + 7.2 Operation Typhoon (1941년 10월 1일 캠페인)', [1941, 10, 1], [1943, 5, 29], 'axis', ['1941년 10월 1일은 비행 굴림 없이 항상 비행 가능', '예비 마커: 구역별 수의 합 (7.1 소련 없음·추축 24, 7.2 소련 9·추축 24)']), ['allied', 'axis'], SV, { reserveMarkers: { allied: 9, axis: 48 } }),
   'cbgb2-cb-7-1-7-2-crimea': cb('combined', '합본 7.1 + 7.2 + Crimea (1941년 9월 26일)', [1941, 9, 26], [1943, 5, 29], 'axis', ['Crimea 추가 규칙(4-20)은 미구현', '7.1·7.2는 10월 1일에 시작 — 9월 26일 시작은 Crimea 쪽 (시나리오 책에 Crimea 시나리오가 없어 가정)']),
-  'cbgb2-cb-7-3-7-4': book(cb('combined', '합본 7.3 + 7.4 The German Summer Offensive (1942년 6월 5일)', [1942, 6, 5], [1943, 5, 29], 'allied'), ['allied', 'axis'], SV),
-  'cbgb2-cb-7-5-7-6': book(cb('combined', '합본 7.5 + 7.6 Blau I (1942년 6월 29일 — 청색 작전)', [1942, 6, 29], [1943, 5, 29], 'axis', ['시나리오 책의 7.5 머리말은 6월 5일(7.3과 같은 글)로 적혀 있으나 VASSAL 배치와 7.6은 6월 29일 — 7.6의 값(배치 독일→소련, 선공 독일)을 씀']), ['axis', 'allied'], SV),
-  'cbgb2-cb-7-7-7-8': book(cb('combined', '합본 7.7 + 7.8 The German Summer Offensive (1942년 7월 8일)', [1942, 7, 8], [1943, 5, 29], 'axis'), ['axis', 'allied'], SV),
+  'cbgb2-cb-7-3-7-4': book(cb('combined', '합본 7.3 + 7.4 The German Summer Offensive (1942년 6월 5일)', [1942, 6, 5], [1943, 5, 29], 'allied', ['예비 마커: 구역별 수의 합 (7.3 소련 7·추축 24, 7.4 소련 9·추축 24)', '7.4: EatG 철도 수송량을 GBII 구역에서도 쓸 수 있음']), ['allied', 'axis'], SV, { reserveMarkers: { allied: 16, axis: 48 } }),
+  'cbgb2-cb-7-5-7-6': book(cb('combined', '합본 7.5 + 7.6 Blau I (1942년 6월 29일 — 청색 작전)', [1942, 6, 29], [1943, 5, 29], 'axis', ['시나리오 책의 7.5 머리말은 6월 5일(7.3과 같은 글)로 적혀 있으나 VASSAL 배치와 7.6은 6월 29일 — 7.6의 값(배치 독일→소련, 선공 독일)을 씀', '예비 마커: 구역별 수의 합 (7.5 소련 7·추축 24, 7.6 소련 9·추축 24)']), ['axis', 'allied'], SV, { reserveMarkers: { allied: 16, axis: 48 } }),
+  'cbgb2-cb-7-7-7-8': book(cb('combined', '합본 7.7 + 7.8 The German Summer Offensive (1942년 7월 8일)', [1942, 7, 8], [1943, 5, 29], 'axis', ['예비 마커: 구역별 수의 합 (7.7 소련 7·추축 24, 7.8 소련 9·추축 24)']), ['axis', 'allied'], SV, { reserveMarkers: { allied: 16, axis: 48 } }),
   'cbgb2-cb-7-10-7-11-7-12': book(cb('combined', '합본 7.10 + 7.11 + 7.12 Uranus & Mars (1942년 11월 19일 — 천왕성 작전)', [1942, 11, 19], [1943, 3, 22], 'allied'), ['axis', 'allied'],
     ['지도 구역별 독립 승리 조건 (합본으로 하면 아래 조합 규칙을 따름 — 자동 판정 없음)',
      '7.10 GBII: 르제프(A38.05)·뱌지마(B34.25)·벨리키예 루키(A4.11)를 모두 가진 쪽이 승리, 아무도 셋을 다 못 가지면 무승부',
      '7.11 EatG: 소련은 게임 끝까지 하리코프와 로스토프를 모두 차지·유지하고 독일이 자기 조건에 실패해야 승리. 독일 조건: 1943년 2월 15일까지 스탈린그라드 전 헥스·굼락(D51.35)·피톰니크(D48.34) 유지 — 1942년 12월 12일 뒤 요새에 보급선을 다시 이으면 구원 성공으로 침',
      '7.12 Case Blue: 독일은 기동 기갑·차량화 편제(대대 이상)를 모두 로스토프를 거쳐 북쪽 지도 가장자리로 빼내야 승리 — 조건: J·K 지도의 기동 편제는 1943년 1월 1일까지 소련 유닛과 접촉 유지 / 마이코프(K31.30)를 1월 12일까지, 아르마비르(J43.35)를 1월 26일까지 보급선과 함께 유지 / 1월 26일까지 지도 G 진입 금지. 못 지키면 소련 승리',
-     'Case Blue + EatG 합본: 독일이 시작 전에 "히틀러 지령" 또는 "히틀러 없음"을 고름 (시나리오 책 참조)']),
+     'Case Blue + EatG 합본: 독일이 시작 전에 "히틀러 지령" 또는 "히틀러 없음"을 고름 (시나리오 책 참조)'],
+    { reserveMarkers: { allied: 28, axis: 54 } }),
   'cbgb2-cb-7-13-7-14-7-15': book(cb('combined', '합본 7.13 + 7.14 + 7.15 The Back Hand Blow (1943년 1월 29일)', [1943, 1, 29], [1943, 5, 29], 'allied', ['7.14: 엘리스타(D48.01)·살스크(D19.03)는 보급원·증원 진입 헥스가 아님 (시나리오 책 특별 규칙 — 그 밖의 특별 규칙도 책 참조)', '7.15: 플레이는 xx.25 남쪽으로 제한']), ['axis', 'allied'],
     ['지도 구역별 독립 승리 조건 (합본 자동 판정 없음)',
      '7.13 GBII: 르제프(A38.05)·뱌지마(B34.25)·벨리키예 루키(A4.11)를 모두 가진 쪽이 승리, 아니면 무승부',
      '7.14 EatG: 소련이 게임 끝에 보급선 있는 유닛으로 하리코프와 로스토프를 모두 차지·유지하면 소련 승리, 아니면 독일 승리. 도시에 붙은 대·소도시 헥스를 모두 가져야 함',
-     '7.15 Case Blue: 독일이 게임 끝까지 케르치 해협 양쪽을 유지하면 승리']),
+     '7.15 Case Blue: 독일이 게임 끝까지 케르치 해협 양쪽을 유지하면 승리'],
+    { reserveMarkers: { allied: 28, axis: 54 } }),
   'cbgb2-42-full-on-moscow-variant-20230911': cb('combined', "합본 변형: '42 Full on Moscow (1942년 6월 5일)", [1942, 6, 5], [1943, 5, 29], 'allied', ['모듈에 든 변형(FoM) 배치 — 전용 도착표·보조표는 미구현', '선공은 같은 날짜의 7.3·7.4(소련)를 따름 — 변형 자체의 값은 확인 못 함']),
 };
 void END;

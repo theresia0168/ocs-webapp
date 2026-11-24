@@ -66,20 +66,23 @@ export function cheapProblem(s: GameState, map: MapData, hex: HexId): string | n
 function rollCbRepls(s: GameState, side: Side): string[] {
   const sc = cbScenario(s);
   const d = cbDate(s.pos.turn);
-  if (!sc?.mapSets?.length || sc.noRepl || !d) return [];
+  if (!sc || (!sc.mapSets?.length && !sc.replDirect) || sc.noRepl || !d) return [];
+  const sets = sc.mapSets ?? [];
   const who = side === 'axis' ? '추축' : '소련';
   const r = roll2d6(s.rng).total;
-  const res = { ...cbReplRoll(side, r, d[0]) };
-  const mod = d[0] <= 1941 ? ' −1' : d[0] >= 1943 ? ' +1' : '';
+  const extra = sc.replMod?.[side] ?? 0; // 시나리오의 주사위 수정 (연도 수정에 더한다)
+  const res = { ...cbReplRoll(side, r + extra, d[0]) };
+  const mod = `${d[0] <= 1941 ? ' −1' : d[0] >= 1943 ? ' +1' : ''}${extra ? ` ${extra > 0 ? '+' : '−'}${Math.abs(extra)}(시나리오)` : ''}`;
   const lines: string[] = [];
-  // 세 세트를 다 쓰지 않으면 포인트마다 주사위: 쓰지 않는 세트로 간 것은 잃는다
-  const all = sc.mapSets.length === 3;
+  if (sc.noTruckAttrition?.includes(side) && res.truck < 0) res.truck = 0;
+  // 세 세트를 다 쓰지 않으면 포인트마다 주사위: 쓰지 않는 세트로 간 것은 잃는다 (시나리오가 그대로 받게 했으면 배정하지 않는다)
+  const all = sets.length === 3 || !!sc.replDirect;
   let lost = 0;
   if (!all) {
     const main = cbMainEffort(side, d[0], d[1]);
     for (const k of ['fighter', 'otherAir', 'pax', 'eq'] as const) {
       let keep = 0;
-      for (let i = 0; i < res[k]; i++) { if (sc.mapSets.includes(cbReplGoesTo(d6(s.rng), sc.mapSets, main))) keep++; else lost++; }
+      for (let i = 0; i < res[k]; i++) { if (sets.includes(cbReplGoesTo(d6(s.rng), sets, main))) keep++; else lost++; }
       res[k] = keep;
     }
   }
@@ -99,7 +102,7 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   }
   const got = [res.fighter && `전투기 ${res.fighter}`, res.otherAir && `그 밖 항공 ${res.otherAir}`, res.pax && `Pax ${res.pax}`, res.eq && `Eq ${res.eq}`].filter(Boolean).join(', ') || '없음';
   lines.push(`보충표: 2d6 = ${r}${mod} → ${got}${lost ? ` (다른 지도 세트로 간 ${lost}포인트 제외)` : ''}`);
-  const onlyCb = sc.mapSets.length === 1 && sc.mapSets[0] === 'CB';
+  const onlyCb = sets.length === 1 && sets[0] === 'CB';
   if (res.truck > 0) lines.push(`트럭 ${res.truck}포인트 증원 — 직접 추가하세요`);
   if (res.truck < 0 && !onlyCb) lines.push(`트럭 소모: 정규 트럭 ${-res.truck}포인트를 골라 제거하세요 (편제 트럭 제외)`);
   if (res.arty) lines.push(`포병·카츄샤 여단 재건 ${res.arty}개 가능 — 데드 파일에 있을 때만 (수동)`);
