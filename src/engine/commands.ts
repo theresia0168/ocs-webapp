@@ -69,7 +69,23 @@ const REG = {
     if (!c.rules.doHexAction) throw new RuleError('이 타이틀에는 그 행동이 없음');
     return c.rules.doHexAction(s, c, id, hex);
   },
+  /** 직접 굴린 행동: 굴린 사람이 낸 값(salt)을 주사위 시드에 섞고 원래 명령을 실행 */
+  rolled: (c: Ctx, s: GameState, salt: number, inner: unknown): GameState => runRolled(c, s, salt, inner),
 };
+
+function runRolled(c: Ctx, s: GameState, salt: number, inner: unknown): GameState {
+  if (!isCommand(inner) || inner.t === 'rolled' || typeof salt !== 'number') throw new RuleError('잘못된 굴림 명령');
+  const f = REG[inner.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
+  return f(c, { ...s, rng: { seed: mixSeed(s.rng.seed, salt) } }, ...(inner.a as unknown[]));
+}
+
+/** 시드에 값 섞기 (32비트 해시) */
+export function mixSeed(seed: number, salt: number): number {
+  let h = (seed ^ Math.imul(salt | 0, 0x9e3779b1)) | 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) | 0;
+}
 
 type Args<F> = F extends (c: Ctx, s: GameState, ...a: infer A) => GameState ? A : never;
 export type CommandName = keyof typeof REG;
@@ -91,6 +107,7 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
 /** 그 명령을 낼 수 있는 진영. 'either' = 누구나 (턴 준비 단계, 지도 트랙 직접 조정 등) */
 export type Actor = Side | 'either';
 export function actorOf(s: GameState, c: Command): Actor {
+  if (c.t === 'rolled') return isCommand(c.a[1]) ? actorOf(s, c.a[1]) : 'either';
   const p = s.pending;
   if (p && p.stage !== 'done') return p.stage === 'defSupply' || p.stage === 'defender' ? otherSide(p.attackerSide) : p.attackerSide;
   if (s.setupPhase) return setupSide(s) ?? 'either';
@@ -102,3 +119,17 @@ export function actorOf(s: GameState, c: Command): Actor {
 }
 
 export const mayIssue = (s: GameState, c: Command, side: Side): boolean => { const a = actorOf(s, c); return a === 'either' || a === side; };
+
+/**
+ * 직접 굴리기: 명령을 미리 해 보고(결과는 버림) 주사위를 쓰는지, 누가 굴리는지.
+ * 상대 진영의 굴림이 섞인 행동(요격·대공·공중전, 첫 플레이어 결정)은 양쪽이 모두 굴린다.
+ * 규칙 위반이면 RuleError (굴리기 전에 알 수 있게)
+ */
+export function rollCheck(ctx: Ctx, s: GameState, c: Command, issuer?: Side): { rolls: boolean; rollers: Actor[] } {
+  const next = applyCommand(ctx, s, c);
+  if (next.rng.seed === s.rng.seed) return { rolls: false, rollers: [] };
+  const fresh = next.log.slice(s.log.length).join(' / ');
+  if (/요격|대공 사격|공중전|첫 플레이어 결정/.test(fresh)) return { rolls: true, rollers: ['allied', 'axis'] };
+  const a = actorOf(s, c);
+  return { rolls: true, rollers: [a === 'either' ? issuer ?? 'either' : a] };
+}

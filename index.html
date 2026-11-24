@@ -286,6 +286,16 @@
   .mseats { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
   .mseat { border:1px solid #4a505b; border-radius:999px; padding:3px 10px; font-size:12px; color:var(--muted); }
   .mseat.on { border-color:#5b9a6b; color:var(--ink); }
+  /* 주사위 직접 굴리기 */
+  #rollGate { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); z-index:40; min-width:300px; max-width:min(520px, calc(100vw - 32px)); background:#20242b; border:1px solid #c9a227; border-radius:10px; padding:12px 16px; box-shadow:0 8px 30px rgba(0,0,0,.5); display:flex; flex-direction:column; gap:8px; align-items:center; text-align:center; }
+  #rollGate .rgt { font-weight:700; color:var(--ink); }
+  #rollGate .rgs, #rollGate .rgw { font-size:12px; color:var(--muted); }
+  #rollGate .rgdice { font-size:34px; line-height:1; display:flex; gap:10px; color:#f2e6c2; }
+  #rollGate.rolling .rgdice .rg { animation:rgshake .18s infinite alternate; display:inline-block; }
+  #rollGate.rolling .rgdice .rg:nth-child(2) { animation-delay:.09s; }
+  @keyframes rgshake { from { transform:rotate(-18deg) translateY(-3px); } to { transform:rotate(16deg) translateY(2px); } }
+  #rollGate .rgb { display:flex; gap:8px; }
+  #rollGate .rgb button.primary { font-size:15px; padding:8px 18px; }
   #netStatus { font-size:12px; padding:3px 8px; border-radius:6px; border:1px solid #4a505b; color:var(--muted); white-space:nowrap; }
   #netStatus.mine { border-color:#5b9a6b; color:var(--ink); }
   #netStatus.off { border-color:#a05050; }
@@ -361,12 +371,13 @@
     <label><input type="checkbox" id="zocToggle"> 적 ZOC</label>
     <select id="fogMode" title="전장의 안개 (OCS 4.9): 적 스택 속·스텝 손실·내부 비축이 안 보임"><option value="curtain">안개 + 차례 가림</option><option value="on">안개</option><option value="off">안개 끔</option></select>
     <label title="지금 행동하는 진영의 일반 보급 범위 (12.6): 진한 초록 = 보급원에서 직접, 연한 초록 = 사령부 보급, S = 보급원"><input type="checkbox" id="supplyToggle"> 보급 범위</label>
+    <label title="주사위를 쓰는 행동은 굴릴 진영이 '주사위 굴리기'를 눌러야 실행 (온라인은 늘 켬)"><input type="checkbox" id="manualDice"> 직접 굴리기</label>
   </header>
   <aside id="left">
     <section id="actsec" data-tab="actions"><h2>지금 할 일</h2><div id="actions"></div><div id="tools"></div></section>
     <section id="scensec" data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
   </aside>
-  <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="flash"></div><div id="pending"></div></main>
+  <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="flash"></div><div id="pending"></div></main>
   <section id="logdock" data-tab="log"><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div></section>
   <aside id="right">
     <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>

@@ -8,7 +8,7 @@ import type { Ctx } from '../src/engine/supply';
 import { SICILY2_RULES } from '../src/rules/sicily2';
 import { attackTargets } from '../src/engine/combat';
 import { onMap } from '../src/engine/units';
-import { actorOf, applyCommand, cmd, isCommand, mayIssue, type Command } from '../src/engine/commands';
+import { actorOf, applyCommand, cmd, isCommand, mayIssue, rollCheck, type Command } from '../src/engine/commands';
 import { buildScenario } from '../src/scenarios/vassal';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
@@ -92,5 +92,21 @@ describe('명령 (온라인·리플레이)', () => {
     expect(mayIssue(s, cmd('next'), side)).toBe(true);
     expect(mayIssue(s, cmd('next'), other)).toBe(false);
     expect(mayIssue(s, cmd('setGroundSupport', side, 1), other)).toBe(true);
+  });
+  it('직접 굴리기: 굴린 사람의 값(salt)이 주사위에 섞이고, 같은 값이면 같은 결과', () => {
+    let s = start('sicily2-1a', 5);
+    // 주사위를 쓰는 '다음 단계'가 나올 때까지
+    let i = 0;
+    while (!rollCheck(ctx, s, cmd('next')).rolls && i++ < 200) s = applyCommand(ctx, s, cmd('next'));
+    const rc = rollCheck(ctx, s, cmd('next'));
+    expect(rc.rolls).toBe(true);
+    expect(rc.rollers.length).toBeGreaterThan(0);
+    const a1 = applyCommand(ctx, s, cmd('rolled', 123, cmd('next')));
+    const a2 = applyCommand(ctx, s, JSON.parse(JSON.stringify(cmd('rolled', 123, cmd('next')))) as Command);
+    expect(JSON.stringify(a1)).toBe(JSON.stringify(a2));
+    const b = applyCommand(ctx, s, cmd('rolled', 456, cmd('next')));
+    expect(b.rng.seed).not.toBe(a1.rng.seed);
+    expect(actorOf(s, cmd('rolled', 1, cmd('next')))).toBe(actorOf(s, cmd('next')));
+    expect(() => applyCommand(ctx, s, cmd('rolled', 1, cmd('rolled', 2, cmd('next'))))).toThrow(RuleError);
   });
 });

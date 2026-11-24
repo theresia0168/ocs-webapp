@@ -36,8 +36,8 @@ import { openCharts, chartsOpen, type ChartTab, type CrtPreset } from './ui/char
 import { visibleTop, visibleTopAir } from './engine/fog';
 import { ferryRoutesFor, ferryStatus, lcLoad, splittableLC } from './engine/logistics';
 import type { CounterFile } from './scenarios/counters';
-import { actorOf, applyCommand, cmd, mayIssue, type Actor, type Command, type ModeItem } from './engine/commands';
-import { GuestRoom, HostRoom, type SeatInfo } from './net/room';
+import { actorOf, applyCommand, cmd, mayIssue, mixSeed, rollCheck, type Actor, type Command, type ModeItem } from './engine/commands';
+import { GuestRoom, HostRoom, type GateView, type SeatInfo } from './net/room';
 
 let title: TitleDef = TITLES[0]!;
 /** 카운터 그림 묶음 (Artifact 배포판: 파일 수 한도 때문에 그림을 한 JSON에 data: URL로 묶음) */
@@ -295,15 +295,137 @@ function run(c: Command): boolean {
   const me = mySide();
   if (me === null) { flash('관전 중에는 조작할 수 없습니다'); return false; }
   if (me !== undefined && !mayIssue(game, c, me)) { const a = actorOf(game, c); flash(`지금은 ${a === 'either' ? '상대' : SIDE_KO[a]} 차례입니다`); return false; }
+  if (gate) { flash('먼저 주사위를 굴려 주세요'); return false; }
   if (net?.role === 'guest') {
     if (!net.room.connected) { flash('방장과 연결이 끊겨 있습니다'); return false; }
     net.room.send({ k: 'cmd', base: ver, cmd: c }); netWaiting = true; renderNet();
     return true;
   }
-  try { commit(applyCommand(ctx, game, c), actorOf(game, c)); return true; } catch (e) {
-    if (e instanceof RuleError) { flash(e.message); render(); return false; }
+  const err = execute(c, me ?? undefined);
+  if (err) { flash(err); render(); return false; }
+  return true;
+}
+
+/** 명령 실행 (핫시트·방장). 주사위를 쓰는 행동이고 직접 굴리기면 바로 하지 않고 굴림 대기를 연다. 실패하면 이유 */
+function execute(c: Command, issuer: Side | undefined): string | null {
+  if (gate) return '먼저 주사위를 굴려야 합니다';
+  const by = actorOf(game, c);
+  try {
+    if (net || manualDice) {
+      const rc = rollCheck(ctx, game, c, issuer);
+      if (rc.rolls) { openGate(c, rc.rollers, issuer); return null; }
+    }
+    commit(applyCommand(ctx, game, c), by);
+    return null;
+  } catch (e) {
+    if (e instanceof RuleError) return e.message;
     throw e;
   }
+}
+
+// ---------------- 주사위 직접 굴리기 ----------------
+
+/** 굴림 대기: 이 행동은 주사위를 쓰므로 굴릴 진영이 버튼을 눌러야 실행된다 */
+let gate: (GateView & { cmd: Command; salts: number[] }) | null = null;
+/** 핫시트에서 직접 굴리기 (온라인은 늘 켬) */
+let manualDice = true;
+try { manualDice = localStorage.getItem('ocs.manualDice') !== '0'; } catch { /* 저장소 없음 */ }
+const randSalt = (): number => { try { return crypto.getRandomValues(new Uint32Array(1))[0]! | 0; } catch { return (Math.random() * 2 ** 32) | 0; } };
+
+const CMD_KO: Partial<Record<Command['t'], string>> = {
+  attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무',
+  rebuild: '재건', rebuildAir: '항공 재건', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
+  resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동',
+};
+function gateLabel(c: Command): string {
+  if (c.t === 'next') return `다음 단계 — ${locText(describeStep(game))}`;
+  const a = c.a as unknown[];
+  const hex = typeof a[1] === 'string' && /^\d/.test(a[1]) ? a[1] : c.t === 'mission' ? (a[0] as { target?: string })?.target : undefined;
+  return `${CMD_KO[c.t] ?? '행동'}${hex ? ` → ${hex}` : ''}`;
+}
+
+const gateView = (): GateView | null => (gate ? { label: gate.label, rollers: gate.rollers, pressed: gate.pressed, issuer: gate.issuer, rolling: gate.rolling } : null);
+const canRoll = (g: GateView, side: Side | undefined): boolean =>
+  side === undefined ? !g.rolling : !g.rolling && !g.pressed.includes(side) && (g.rollers.includes(side) || (g.rollers.includes('either') && !g.pressed.length));
+const allRolled = (g: GateView): boolean => g.rollers.every((r) => (r === 'either' ? g.pressed.length > 0 : g.pressed.includes(r)));
+
+function openGate(c: Command, rollers: Actor[], issuer: Side | undefined): void {
+  gate = { cmd: c, salts: [], label: gateLabel(c), rollers, pressed: [], issuer: issuer ?? null };
+  if (net?.role === 'host') net.room.broadcastGate(gateView());
+  render();
+}
+
+/** 굴림 버튼 (side: 누른 진영, 핫시트는 undefined = 아무나 한 번) */
+function pressRoll(side: Side | undefined, salt: number): string | null {
+  const g = gate;
+  if (!g) return '굴릴 주사위가 없습니다';
+  if (!canRoll(g, side)) return g.rolling ? null : '지금은 상대가 굴릴 차례입니다';
+  g.salts.push(salt);
+  if (side) g.pressed.push(side);
+  if (side !== undefined && !allRolled(g)) { if (net?.role === 'host') net.room.broadcastGate(gateView()); render(); return null; }
+  g.rolling = true;
+  if (net?.role === 'host') net.room.broadcastGate(gateView());
+  render();
+  setTimeout(resolveGate, 650); // 잠깐 흔드는 모습
+  return null;
+}
+
+function resolveGate(): void {
+  const g = gate; if (!g) return;
+  gate = null;
+  const salt = g.salts.reduce((a, b) => mixSeed(a, b), 0x5eed);
+  const c2 = cmd('rolled', salt, g.cmd);
+  try { commit(applyCommand(ctx, game, c2), actorOf(game, c2)); } catch (e) {
+    if (!(e instanceof RuleError)) throw e;
+    flash(e.message); render();
+  }
+  if (net?.role === 'host') net.room.broadcastGate(null);
+}
+
+/** 굴리기 전 취소: 행동을 낸 사람만, 아직 아무도 굴리지 않았을 때 */
+function cancelGate(side: Side | undefined): string | null {
+  const g = gate; if (!g) return null;
+  if (g.rolling || g.pressed.length) return '이미 굴리기 시작해서 취소할 수 없습니다';
+  if (side !== undefined && g.issuer && g.issuer !== side) return '행동을 낸 쪽만 취소할 수 있습니다';
+  gate = null;
+  if (net?.role === 'host') net.room.broadcastGate(null);
+  render();
+  return null;
+}
+
+/** 내 화면의 굴림 버튼·취소 */
+function onRollButton(what: 'go' | 'cancel'): void {
+  if (!gate) return;
+  const me = mySide();
+  if (me === null) return;
+  if (net?.role === 'guest') {
+    if (what === 'go') { if (!canRoll(gate, me)) return; gate.rolling = !gate.rollers.some((r) => r !== me && r !== 'either' && !gate!.pressed.includes(r)); net.room.send({ k: 'roll', salt: randSalt() }); if (me) gate.pressed.push(me); }
+    else net.room.send({ k: 'rollcancel' });
+    renderGate(); return;
+  }
+  const err = what === 'go' ? pressRoll(me, randSalt()) : cancelGate(me);
+  if (err) flash(err);
+}
+
+function renderGate(): void {
+  const el = document.getElementById('rollGate'); if (!el) return;
+  const g = gate;
+  if (!g) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  const me = mySide();
+  const mine = me === undefined ? !g.rolling : me !== null && canRoll(g, me);
+  const who = (r: Side | 'either') => (r === 'either' ? '아무나' : SIDE_KO[r]);
+  const both = g.rollers.length > 1;
+  const status = both ? g.rollers.map((r) => `${who(r)} ${r !== 'either' && g.pressed.includes(r) ? '✓' : '…'}`).join(' · ') : '';
+  const waitFor = g.rollers.filter((r) => r === 'either' ? !g.pressed.length : !g.pressed.includes(r)).map(who).join('·');
+  const canCancel = !g.rolling && !g.pressed.length && (me === undefined || (me !== null && (!g.issuer || g.issuer === me)));
+  el.className = g.rolling ? 'rolling' : '';
+  el.innerHTML = `<div class="rgt">🎲 ${esc(g.label)}</div>`
+    + (both ? `<div class="rgs">${esc(status)} — 양쪽 모두 굴려야 진행됩니다</div>` : '')
+    + `<div class="rgdice"><span class="die rg">⚀</span><span class="die rg">⚄</span></div>`
+    + (g.rolling ? '<div class="rgw">굴리는 중…</div>'
+      : mine ? `<div class="rgb"><button class="primary" data-roll="go">주사위 굴리기 (Enter)</button>${canCancel ? '<button data-roll="cancel">취소</button>' : ''}</div>`
+      : `<div class="rgw">${esc(waitFor)} 플레이어가 주사위를 굴리기를 기다리는 중…</div>${canCancel ? '<div class="rgb"><button data-roll="cancel">취소</button></div>' : ''}`);
 }
 
 /** 되돌리기: 핫시트는 그대로. 온라인은 자기 행동이고 그 뒤 주사위를 굴리지 않았을 때만 */
@@ -322,6 +444,7 @@ function undoNow(): void {
   if (net?.role === 'host') net.room.broadcast(ver, game, [], true);
 }
 function onUndo(): void {
+  if (gate) { onRollButton('cancel'); return; }
   if (net?.role === 'guest') { if (mySide() === null) return; net.room.send({ k: 'undo', base: ver }); netWaiting = true; renderNet(); return; }
   const why = undoBlock(mySide() ?? undefined);
   if (why) { flash(why); return; }
@@ -333,6 +456,8 @@ function renderNet(): void {
   const el = document.getElementById('netStatus'); if (!el) return;
   const fogSel = document.getElementById('fogMode') as HTMLSelectElement | null;
   if (fogSel) { fogSel.disabled = !!net; fogSel.title = net ? '온라인: 늘 내 진영 시점 (안개 켬)' : ''; }
+  const mdBox = document.getElementById('manualDice') as HTMLInputElement | null;
+  if (mdBox) { mdBox.disabled = !!net; if (net) mdBox.checked = true; else mdBox.checked = manualDice; }
   if (!net || !game) { el.hidden = true; return; }
   el.hidden = false;
   const me = mySide();
@@ -1532,6 +1657,7 @@ function render(): void {
   renderPending();
   renderNotice();
   renderNet();
+  renderGate();
   const st = step();
   view.state = {
     ...view.state,
@@ -2054,7 +2180,7 @@ function autosave(): void {
 
 function enterGame(g: GameState, s: typeof session): void {
   game = g; session = s;
-  history.length = 0; histBy.length = 0; ver = 0; netWaiting = false; noticeQ.length = 0; noticeStep = 0; sel.clear(); selAir.clear(); selShip.clear(); pick = null; selHex = null; selBox = null;
+  history.length = 0; histBy.length = 0; ver = 0; netWaiting = false; gate = null; noticeQ.length = 0; noticeStep = 0; sel.clear(); selAir.clear(); selShip.clear(); pick = null; selHex = null; selBox = null;
   lastViewer = null;
   view.state.expandedHex = null;
   $('titleName').textContent = title.name;
@@ -2082,16 +2208,17 @@ function startHost(side: Side): void {
   leaveOnline();
   const room = new HostRoom(side, {
     info: () => ({ titleId: title.id, scenarioId: game.scenarioId, optionals: session.optionals, hostSide: side }),
-    current: () => ({ ver, game }),
+    current: () => ({ ver, game, gate: gateView() }),
     onCmd: (seat, base, c) => {
       if (base !== ver) return '그 사이에 판이 바뀌었습니다 — 화면을 확인하고 다시 해 주세요';
+      if (c.t === 'rolled') return '굴림은 주사위 버튼으로';
       if (!mayIssue(game, c, seat)) return '지금은 그 진영의 차례가 아닙니다';
-      try { commit(applyCommand(ctx, game, c), actorOf(game, c)); return null; } catch (e) {
-        if (e instanceof RuleError) return e.message;
-        console.error(e); return `처리 중 오류: ${String((e as Error)?.message ?? e)}`;
-      }
+      try { return execute(c, seat); } catch (e) { console.error(e); return `처리 중 오류: ${String((e as Error)?.message ?? e)}`; }
     },
+    onRoll: (seat, salt) => pressRoll(seat, salt),
+    onRollCancel: (seat) => cancelGate(seat),
     onUndo: (seat, base) => {
+      if (gate) return cancelGate(seat);
       if (base !== ver) return '그 사이에 판이 바뀌었습니다';
       const why = undoBlock(seat); if (why) return why;
       undoNow(); return null;
@@ -2114,7 +2241,7 @@ async function joinOnline(code: string): Promise<string> {
     if (history.length > 300) { history.shift(); histBy.shift(); }
     m.game.notices = m.notices;
     takeNotices(m.game, m.undo ? null : prevLen);
-    game = m.game; ver = m.ver; netWaiting = false;
+    game = m.game; ver = m.ver; netWaiting = false; gate = null;
     if (m.undo) pick = null;
     pruneSelection(); render();
   };
@@ -2127,14 +2254,16 @@ async function joinOnline(code: string): Promise<string> {
         bindCtx(ctx);
         enterGame(m.game, { mode: 'online', optionals: m.info.optionals });
         ver = m.ver; ready = true;
+        gate = m.gate ? { ...m.gate, cmd: cmd('next'), salts: [] } : null; renderGate();
         if (early) { const e = early; early = null; onState(e); }
         menu.hide();
         flashInfo(m.seat === 'watch' ? '관전자로 들어왔습니다' : `${SIDE_KO[m.seat]} 진영으로 참가했습니다`);
       })().catch((e) => { menu.show('join'); menu.setError(String((e as Error)?.message ?? e)); });
     },
     onState,
-    onError: (msg) => { netWaiting = false; flash(msg); renderNet(); },
+    onError: (msg) => { netWaiting = false; if (gate) gate.rolling = false; flash(msg); renderNet(); renderGate(); },
     onSeats: () => renderNet(),
+    onGate: (g) => { netWaiting = false; gate = g ? { ...g, cmd: cmd('next'), salts: [] } : null; if (ready) render(); },
     onClose: (reason) => { netWaiting = false; flash(reason); renderNet(); if (menu.open) { menu.setError(reason); } },
   });
   net = { role: 'guest', room };
@@ -2198,6 +2327,9 @@ async function main(): Promise<void> {
   try { setFold(localStorage.getItem('ocs.logFold') === '1'); } catch { setFold(false); }
   fold.onclick = () => setFold(!dock.classList.contains('collapsed'));
   $('zmulti').onclick = () => setMulti(!multiMode);
+  const md = $('manualDice') as HTMLInputElement;
+  md.checked = manualDice;
+  md.onchange = () => { manualDice = md.checked; try { localStorage.setItem('ocs.manualDice', manualDice ? '1' : '0'); } catch { /* 저장소 없음 */ } };
   const fogSel = $('fogMode') as HTMLSelectElement;
   fogSel.value = fogMode;
   fogSel.onchange = () => { fogMode = fogSel.value; try { localStorage.setItem('ocs.fog', fogMode); } catch { /* 저장소 없음 */ } lastViewer = null; render(); };
@@ -2218,6 +2350,8 @@ async function main(): Promise<void> {
   ($('supplyToggle') as HTMLInputElement).onchange = (e) => { showSupply = (e.target as HTMLInputElement).checked; render(); };
   document.body.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
+    const rb = t.closest<HTMLElement>('[data-roll]');
+    if (rb) { onRollButton(rb.dataset.roll as 'go' | 'cancel'); return; }
     const nb = t.closest<HTMLElement>('[data-notice]');
     if (nb) { dismissNotice(nb.dataset.notice as 'one' | 'next' | 'skip' | 'all'); return; }
     const act = t.closest<HTMLElement>('[data-act]');
@@ -2257,6 +2391,7 @@ async function main(): Promise<void> {
       dismissNotice(e.key === 'Escape' ? (inSteps ? 'skip' : 'all') : 'next');
       return;
     }
+    if (gate && e.key === 'Enter' && !noticeQ.length) { e.preventDefault(); onRollButton('go'); return; }
     if (e.key === 'n' || e.key === 'N') { if (noticeQ.length) { dismissNotice('next'); return; } $('next').click(); }
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); }
     if (e.key === 'Escape') closeMenu();
