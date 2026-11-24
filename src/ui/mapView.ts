@@ -308,6 +308,17 @@ export class MapView {
     this.draw();
   }
 
+  /** 지도 좌표의 사각형이 화면에 꽉 차게 (큰 지도에서 유닛이 있는 곳만 보이기) */
+  fitRect(x0: number, y0: number, x1: number, y1: number): void {
+    const r = this.canvas.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0) || x1 <= x0 || y1 <= y0) { this.fit(); return; }
+    this.fitted = true;
+    this.scale = Math.min(2, r.width / (x1 - x0), r.height / (y1 - y0));
+    this.ox = r.width / 2 - ((x0 + x1) / 2) * this.scale;
+    this.oy = r.height / 2 - ((y0 + y1) / 2) * this.scale;
+    this.draw();
+  }
+
   fit(): void {
     const r = this.canvas.getBoundingClientRect();
     const { width } = this.map.meta.image;

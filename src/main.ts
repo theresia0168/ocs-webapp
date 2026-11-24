@@ -1962,7 +1962,14 @@ function enterGame(g: GameState, s: typeof session): void {
   view.state.expandedHex = null;
   $('titleName').textContent = title.name;
   document.title = `OCS ${title.name}`;
-  render(); renderTools(); view.fit();
+  render(); renderTools();
+  // 큰 타일 지도(Case Blue·GBII)는 전체를 맞추면 유닛이 점으로 보인다 → 지도 위 유닛이 있는 범위로
+  const on = map.meta.tiles ? game.units.filter((u) => onMap(u) && map.hex(u.hex!)) : [];
+  if (on.length) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const u of on) { const p = map.hex(u.hex!)!.px; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+    view.fitRect(x0 - 300, y0 - 300, x1 + 300, y1 + 300);
+  } else view.fit();
   autosave();
 }
 
