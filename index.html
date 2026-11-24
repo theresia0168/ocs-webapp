@@ -393,6 +393,20 @@
 <div id="dialog" hidden></div>
 <div id="menu" hidden></div>
 <div id="curtain" hidden><div class="cbox"><div class="ct" id="curtainTitle"></div><div class="cx">전장의 안개(4.9): 상대 플레이어는 화면을 보지 마세요.</div><button class="primary" id="curtainGo">보기</button></div></div>
+<script>
+// 게임이 3초 안에 시작되지 않으면 이유를 보여 준다 (개발용 index.html을 파일로 연 경우가 가장 흔함)
+setTimeout(function () {
+  if (window.ocs) return;
+  var m = document.getElementById('menu'); if (!m) return;
+  var dev = location.protocol === 'file:' && document.querySelector('script[src*="/src/main.ts"]');
+  m.hidden = false;
+  m.innerHTML = '<div class="mcard"><div class="mhead"><h2>게임을 시작하지 못했습니다</h2></div><div class="mnote" style="font-size:14px;line-height:1.7">'
+    + (dev
+      ? '이 <b>index.html</b>은 개발용(소스)이라 파일로 직접 열면 실행되지 않습니다.<br>플레이하려면 <b>ocs-webapp\\dist\\index.html</b>을 여세요.<br>dist 폴더가 없으면 ocs-webapp에서 <code>npm run build</code>로 만들거나, 개발 서버(<code>npm run dev</code> → http://localhost:5173)로 여세요.'
+      : '게임 스크립트를 읽지 못했거나 오류가 났습니다. 새로고침해 보고, 그래도 안 되면 게임 폴더(dist)를 통째로 다시 받아 주세요.')
+    + '</div></div>';
+}, 3000);
+</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
