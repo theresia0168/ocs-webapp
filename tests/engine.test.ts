@@ -7,7 +7,7 @@ import { autoSetupAll, finishSetupSide, autoResolveTrivial, advanceSkippingIdle 
 import { syncDukws } from '../src/engine/logistics';
 import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, resolvePendingDrop, resolvePendingLanding, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { effectiveMA, isTransport as isTransportAir, makeUnit, type Unit, type UnitDef } from '../src/engine/units';
+import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, type Ctx } from '../src/engine/supply';
 import { oddsColumn, loyaltyTests, specializedCombat } from '../src/engine/combat';
 import { COMBAT_TABLE, COMBAT_COLUMNS, parseCombatResult, attritionLoss } from '../src/rules/ocs43-charts';
@@ -1220,5 +1220,41 @@ describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
     expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: tpts.map((t) => t.id), target: 'off:Malta', cargoUnitIds: [inf.id] })).toThrow(/박스가 없음/);
     const g2 = Actions.mission(ctx, g, { type: 'transport', aircraftIds: tpts.map((t) => t.id), target: 'off:Tunisia', cargoUnitIds: [inf.id] });
     expect(g2.units.find((u) => u.id === inf.id)!.hex).toBe('box:Tunisia');
+  });
+  it('항공 수송 제한: 전투 유닛만(14.9c), 이미 MA 1/2 넘게 움직인 유닛 불가·전후 합쳐 1/2(14.9d), 이번 페이즈에 옮겨 온 SP 불가(14.9d), 하역 한도 넘는 몫의 수송기는 목적지에 비활성(15.0b C)', async () => {
+    const { ctx, s } = await load('sicily2-5b');
+    let g = structuredClone(s); g.pendingLandings = []; g.pendingDrops = [];
+    for (const a of g.aircraft) a.setup = undefined;
+    if (g.airActivation) g.airActivation.done = true;
+    g.setupPhase = undefined;
+    g = goto(ctx, g, 'mv.move');
+    const tpts = g.aircraft.filter((a) => a.side === 'allied' && !a.dead && isTransportAir(a)).slice(0, 4);
+    g.airbases.push({ hex: '35.06', side: 'allied', level: 1 }, { hex: '40.07', side: 'allied', level: 1 });
+    for (const t of tpts) { t.base = '35.06'; t.active = true; t.flown = false; t.arrivesTurn = undefined; t.range = Math.max(t.range, 70); t.stepsLost = 0; }
+    const ids = tpts.map((t) => t.id);
+    const inf = g.units.find((u) => u.side === 'allied' && !u.dead && u.kind === 'combat' && u.faces.move.mobility === 'leg' && u.faces.move.ma <= 10 && u.re <= 1)!;
+    inf.hex = '35.06'; inf.orientation = 'move'; inf.mode = null; inf.moved = false;
+    // 이미 MA 1/2 넘게 움직임
+    inf.mpSpent = inf.faces.move.ma / 2 + 1;
+    expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoUnitIds: [inf.id] })).toThrow(/14\.9d/);
+    inf.mpSpent = 1;
+    const g2 = Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoUnitIds: [inf.id] });
+    const u2 = g2.units.find((u) => u.id === inf.id)!;
+    expect(u2.hex).toBe('40.07');
+    expect(u2.mpSpent).toBeCloseTo(1 + inf.faces.move.ma / 2); // 남은 이동 = 1/2 − 1
+    // 비전투 유닛 (도보 수송 유닛)
+    const mule = makeUnit(def('mule', 'allied', 'leg', 4, { kind: 'transport', type: 'mule' } as never), '35.06'); mule.orientation = 'move';
+    g.units.push(mule);
+    expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoUnitIds: ['mule'] })).toThrow(/전투 유닛/);
+    // 이번 페이즈에 철도로 옮겨 온 SP
+    g.dumps.push({ id: 'rail', side: 'allied', hex: '35.06', tokens: 4, movedBy: 'rail' });
+    expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoTokens: 1 })).toThrow(/14\.9d/);
+    // 하역 한도: 레벨 1 기지 = 2T. 4T를 나르면 넘는 몫의 수송기가 목적지에 남음
+    g.dumps.find((d) => d.id === 'rail')!.movedBy = undefined;
+    const cap = tpts.reduce((a, t) => a + (airFaceOf(t).capacityT ?? 0), 0);
+    expect(cap).toBeGreaterThanOrEqual(3); // 수송기 용량 합이 하역 한도(2T)를 넘어야 시험이 됨
+    const g3 = Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoTokens: Math.min(4, Math.floor(cap)) });
+    expect(g3.aircraft.some((a) => ids.includes(a.id) && a.base === '40.07' && !a.active)).toBe(true);
+    expect(g3.log.some((l) => l.includes('15.0b C'))).toBe(true);
   });
 });

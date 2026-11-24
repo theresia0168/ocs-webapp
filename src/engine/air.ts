@@ -12,7 +12,7 @@ import {
   AIR_DROP_SUCCESS, AIR_LOSS_DIE, airCombatResult, FLAK_KILL, MISSION_LOSS,
 } from '../rules/ocs43-charts';
 import {
-  airFace, isFighter, isTransport, onMap, otherSide, transportEquivalent, type Unit,
+  airFace, effectiveMA, isCombatUnit, isFighter, isTransport, onMap, otherSide, transportEquivalent, type Unit,
   type Aircraft, type Side,
 } from './units';
 
@@ -350,26 +350,54 @@ function airTransport(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId
   const units = (o.cargoUnitIds ?? []).map((id) => unitById(s, id));
   for (const u of units) {
     if (u.hex !== origin && u.hex !== ctx.rules.airBaseBox?.[origin]) throw new RuleError(`${u.name}: 출발 기지(또는 같은 오프맵 박스)에 있어야 함`);
+    if (!isCombatUnit(u)) throw new RuleError(`${u.name}: 항공 수송은 SP와 전투 유닛만 (14.9c)`);
     if (u.orientation !== 'move' || u.faces.move.mobility !== 'leg' || u.faces.move.ma > 10) throw new RuleError(`${u.name}: 이동 모드, Leg MA 10 이하만 (14.9c)`);
+    // 14.9d: 그 페이즈에 수송 전후 합쳐 MA의 1/2까지만 움직임 — 이미 1/2 넘게 움직였으면 실을 수 없음
+    if (u.mpSpent > halfMA(s, u) + 1e-9) throw new RuleError(`${u.name}: 이번 페이즈에 이미 이동력의 1/2(${+halfMA(s, u).toFixed(2)})보다 많이 움직임 (14.9d)`);
     load += transportEquivalent(u) * 4;
   }
   if (load > cap + 1e-9) throw new RuleError(`수송 용량 ${cap}T 초과 (${load}T)`);
   if (box) {
     if (!units.length) throw new RuleError('박스로 실어 갈 유닛을 고르세요');
-    for (const u of units) { u.hex = box; u.mpSpent = Math.max(u.mpSpent, u.faces.move.ma / 2); }
+    for (const u of units) { u.hex = box; afterAirTransport(s, u); }
     logp(s, `  항공 수송: ${units.map((u) => u.name).join(', ')} → ${box} (Sicily II 1.4a, 박스는 하역 한도 없음 1.4b)`);
     return;
   }
-  const unloaded = ab!.unloadedT ?? 0;
-  if (unloaded + load > 2 * ab!.level && !ab!.strip) logp(s, `  하역 한도 ${2 * ab!.level}T 초과분 수송기는 목적지에서 비활성 (15.0b C)`);
+  // 15.0b C·15.2 C: 이동 단계마다 2T × 레벨(비행장 2T)까지 하역. 넘는 몫을 나른 수송기는 목적지 기지에 남아 비활성
+  const unloaded = ab!.unloadedT ?? 0, limitT = ab!.strip ? 2 : 2 * ab!.level;
+  const excess = unloaded + load - limitT;
+  if (excess > 1e-9) {
+    let covered = 0;
+    for (const a of [...mission].sort((x, y) => (airFace(y).capacityT ?? 0) - (airFace(x).capacityT ?? 0))) {
+      if (covered >= excess - 1e-9) break;
+      if (!isTransport(a)) continue;
+      a.base = target; a.active = false; covered += (airFace(a).capacityT ?? 0) * (o.rangeMode === 'half' ? 2 : 1);
+      logp(s, `  ${a.name}: 하역 한도 ${limitT}T 초과분을 나른 수송기 → ${target}에 남아 비활성 (15.0b C)`);
+    }
+  }
   ab!.unloadedT = unloaded + load;
   if (o.cargoTokens) {
-    const acc = dumpsAt(s, origin, side).map((d) => ({ dump: d, via: null }));
-    if (!payTokens(acc, o.cargoTokens)) throw new RuleError('출발 기지에 보급 부족');
+    // 14.9d: SP는 수송 전후로 따로 옮길 수 없음 — 이번 페이즈에 철도·해상·항공·트럭으로 옮겨 온 SP는 못 실음
+    const acc = dumpsAt(s, origin, side).filter((d) => !d.onUnitId && !d.movedBy && !d.unloadedThisPhase).map((d) => ({ dump: d, via: null }));
+    if (!payTokens(acc, o.cargoTokens)) throw new RuleError('출발 기지에 실을 수 있는 보급 부족 (이번 페이즈에 옮겨 온 SP는 다시 못 옮김, 14.9d)');
     s.dumps.push({ id: `D${s.nextId++}`, side, hex: target, tokens: o.cargoTokens, movedBy: 'air' });
   }
-  for (const u of units) { u.hex = target; u.mpSpent = Math.max(u.mpSpent, u.faces.move.ma / 2); }
+  for (const u of units) { u.hex = target; afterAirTransport(s, u); }
   logp(s, `  항공 수송: ${units.map((u) => u.name).join(', ')}${o.cargoTokens ? ` ${o.cargoTokens}T` : ''} → ${target}`);
+}
+
+/** 14.9d: 항공 수송되는 페이즈의 MA 1/2 (반응·돌파 페이즈는 그 페이즈의 MA 기준 — 해제 예비가 아니면 0) */
+function halfMA(s: GameState, u: Unit): number {
+  const id = currentStep(s.pos).id;
+  const phase = id.startsWith('re') ? 'reaction' : id.startsWith('ex') ? 'exploitation' : 'movement';
+  return effectiveMA(u, phase) / 2;
+}
+
+/** 수송 뒤: 앞서 쓴 MP에 MA 1/2를 더해 남은 이동이 '1/2 − 이미 쓴 것'이 되게 (14.9d: 전후 합쳐 1/2) */
+function afterAirTransport(s: GameState, u: Unit): void {
+  const id = currentStep(s.pos).id;
+  const phase = id.startsWith('re') ? 'reaction' : id.startsWith('ex') ? 'exploitation' : 'movement';
+  u.mpSpent = Math.min(effectiveMA(u, phase), u.mpSpent + effectiveMA(u, phase) / 2);
 }
 
 function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: MissionOpts): void {
