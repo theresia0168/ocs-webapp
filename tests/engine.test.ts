@@ -5,7 +5,7 @@ import { MapData, type HexRecord, type HexsideRecord, type TerrainFile, type Ter
 import { reachable, stepCost } from '../src/engine/movement';
 import { autoSetupAll, finishSetupSide, autoResolveTrivial, advanceSkippingIdle } from '../src/engine/state';
 import { syncDukws } from '../src/engine/logistics';
-import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
+import { Actions, advanceStep, beginGame, changeMode, eliminateUnit, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide } from '../src/engine/sequence';
 import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, type Ctx } from '../src/engine/supply';
@@ -1538,5 +1538,17 @@ describe('공수 강하 계획 (14.10b·c)', () => {
     const g3 = Actions.changeDropPlan(g2, 'p', 'delay');
     expect(g3.dropPlans[0]!.turn).toBe(t + 3);
     expect(Actions.changeDropPlan(g3, 'p', 'cancel').dropPlans).toEqual([]);
+  });
+});
+
+describe('트럭 재건은 적의 행동으로 잃은 것만 (13.5e)', () => {
+  it('소유자가 없앤 트럭은 재건 불가', () => {
+    const ctx = ctxOf(synth());
+    const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 3, throwMobility: 'truck' } } }, '5.05');
+    const tr = makeUnit({ id: 'tr', side: 'allied', name: 'Truck', kind: 'transport', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } } }, '5.05');
+    let g = goto(ctx, mkState([hq, tr]), 'reinforcement');
+    g = eliminateUnit(g, 'tr');
+    g.repls.allied = { pax: 0, eq: 1, choice: 0, air: 0 };
+    expect(() => Actions.rebuild(ctx, g, 'tr', '5.05')).toThrow(/13\.5e/);
   });
 });

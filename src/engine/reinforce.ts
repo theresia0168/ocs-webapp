@@ -166,13 +166,14 @@ export function rebuildUnit(s: GameState, ctx: Ctx, unitId: string, hex: HexId, 
     && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg') && (!ctx.rules.hqServes || ctx.rules.hqServes(h, u)));
   if (!hq) throw new RuleError(`2헥스 안에 전투 모드 HQ 필요 (13.5a)${ctx.rules.hqServes ? ' — 연합은 같은 진영(미군·영연방) HQ만 (Sicily II 1.8c)' : ''}`);
   // 13.5e: 수송 유닛 중 트럭(편제 트럭 포함)만 재건, 트럭 하나에 Eq 1. 수레·노새 등(MA 10 이하, 9.14c와 같은 구분)은 재건 불가
+  if (u.kind === 'transport' && u.dead && u.selfLost) throw new RuleError('적의 행동으로 잃은 트럭만 재건할 수 있음 — 스스로 없애거나 소모로 잃은 트럭은 불가 (13.5e)');
   if (u.kind === 'transport' && u.faces.move.ma <= 10) throw new RuleError('수송 유닛은 트럭만 재건할 수 있음 — 수레·노새 등은 불가 (13.5e)');
   const cost = u.kind === 'transport' ? { eq: 1, pax: 0 } : ctx.rules.rebuildCost(u);
   const pool = s.repls[side];
   if (u.dead) {
     const n = u.steps > 1 ? Math.min(steps, u.steps) : 1;
     const paid = payRebuild(pool, { eq: cost.eq * n, pax: cost.pax * n });
-    u.dead = false; u.hex = hex; u.stepsLost = u.steps - n; u.mode = null; u.internal = 'ok'; u.outOfSupply = false;
+    u.dead = false; u.hex = hex; u.stepsLost = u.steps - n; u.mode = null; u.internal = 'ok'; u.outOfSupply = false; u.selfLost = undefined;
     logp(s, `재건: ${u.name} → ${hex} (${n}스텝, ${paid})`);
   } else {
     if (u.hex !== hex || u.stepsLost <= 0) throw new RuleError('그 헥스의 감소한 유닛이어야 함 (13.5a 2)');

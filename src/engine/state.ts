@@ -414,7 +414,7 @@ export function eliminateUnit(prev: GameState, unitId: string): GameState {
   const s = clone(prev);
   const u = unitById(s, unitId);
   if (u.side !== actingSide(s.pos) && u.side !== phasingSide(s.pos)) throw new RuleError('자기 유닛만');
-  u.dead = true; u.hex = null;
+  u.dead = true; u.hex = null; u.selfLost = true; // 13.5e: 스스로 없앤 트럭은 재건 불가
   logp(s, `${u.name}: 소유자가 제거 (4.8a)`);
   return s;
 }

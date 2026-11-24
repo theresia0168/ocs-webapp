@@ -499,10 +499,12 @@ export function applyStepLosses(s: GameState, list: Unit[], n: number, combat: b
   return taken;
 }
 
-export function loseStep(s: GameState, u: Unit): void {
+/** byEnemy=false: 적의 행동이 아닌 손실 (소모 등) — 그렇게 없어진 트럭은 재건 불가 (13.5e) */
+export function loseStep(s: GameState, u: Unit, byEnemy = true): void {
   u.stepsLost += 1;
   if (u.stepsLost >= u.steps) {
     u.dead = true;
+    if (!byEnemy) u.selfLost = true;
     logp(s, `  ✖ ${u.name} 제거`);
     // 실린 보급은 같이 사라진다 (수송 유닛)
     for (const d of s.dumps) if (d.onUnitId === u.id) d.tokens = 0;

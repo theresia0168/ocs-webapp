@@ -117,6 +117,8 @@ export interface Unit extends UnitDef {
   stackId?: string;
   /** 상륙정에 실려 있으면 그 함선 id */
   onShip?: string;
+  /** 적의 행동이 아닌 이유로 없어짐 (소유자 제거·소모 등) — 13.5e: 이런 트럭은 재건 불가 */
+  selfLost?: boolean;
 }
 
 export function makeUnit(def: Partial<UnitDef> & Pick<UnitDef, 'id' | 'side' | 'name' | 'faces'>, hex: HexId | null, orientation: Orientation = 'combat', mode: ModeMarker = null): Unit {
