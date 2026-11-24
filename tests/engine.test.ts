@@ -1437,3 +1437,26 @@ describe('예비 모드와 진지 (5.7g)', () => {
     expect(() => advanceStep(ctx, g)).not.toThrow();
   });
 });
+
+describe('어뢰 폭격기 (18.3e)·트럭 재건 (13.5e)', () => {
+  it('어뢰 폭격기는 육상 목표 포격 임무에 낄 수 없음', () => {
+    const ctx = ctxOf(synth());
+    const tb = { id: 'tb', side: 'allied' as const, name: 'Swordfish', airType: 'T' as const, range: 30, full: { airCombat: 0, airCombatParen: true, barrage: 4, torpedo: true }, reduced: { airCombat: 0, airCombatParen: true, barrage: 2, torpedo: true }, stepsLost: 0 as const, active: true, base: '5.01', flown: false, dead: false };
+    const e = makeUnit(def('e', 'axis', 'leg', 4), '5.08');
+    const g = goto(ctx, mkState([e], { aircraft: [tb], airbases: [{ hex: '5.01', side: 'allied', level: 2 }] } as Partial<GameState>), 'mv.barrage');
+    expect(currentStep(g.pos).id).toBe('mv.barrage');
+    expect(() => Actions.mission(ctx, g, { type: 'barrage', aircraftIds: ['tb'], target: '5.08' })).toThrow(/18\.3e/);
+  });
+  it('수레·노새(MA 10 이하)는 재건 불가, 트럭은 Eq 1', () => {
+    const ctx = ctxOf(synth());
+    const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 3, throwMobility: 'truck' } } }, '5.05');
+    const truck = makeUnit({ id: 'tr', side: 'allied', name: 'Truck', kind: 'transport', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } } }, null); truck.dead = true;
+    const wagon = makeUnit({ id: 'wg', side: 'allied', name: 'Wagon', kind: 'transport', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 8, mobility: 'leg' } } }, null); wagon.dead = true;
+    let g = goto(ctx, mkState([hq, truck, wagon]), 'reinforcement');
+    g.repls.allied = { pax: 0, eq: 1, choice: 0, air: 0 };
+    expect(() => Actions.rebuild(ctx, g, 'wg', '5.05')).toThrow(/13\.5e/);
+    const g2 = Actions.rebuild(ctx, g, 'tr', '5.05');
+    expect(g2.units.find((u) => u.id === 'tr')!.dead).toBe(false);
+    expect(g2.repls.allied.eq).toBe(0);
+  });
+});

@@ -221,6 +221,7 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
     const mult = o.type === 'transfer' || (o.type === 'transport' && o.rangeMode === 'double') ? 2 : o.type === 'transport' && o.rangeMode === 'half' ? 0.5 : 1;
     if (d > a.range * mult) throw new RuleError(`${a.name}: 항속 ${a.range * mult} 밖 (${d}헥스)`);
     if (a.airType === 'S' && (o.type === 'hipshoot' || o.type === 'antiship')) throw new RuleError('전략폭격기는 힙 샷·대함 불가 (14.1e)');
+    if (airFace(a).torpedo && ['barrage', 'facility', 'trainbusting', 'hipshoot'].includes(o.type)) throw new RuleError(`${a.name}: 어뢰 폭격기(괄호 속 포격력)는 함선만 공격 — 육상 목표는 어떤 것도 불가 (18.3e)`);
   }
   if (o.type === 'hipshoot') {
     if (planes.length !== 1) throw new RuleError('힙 샷는 1기만 (14.7d B)');
