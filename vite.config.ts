@@ -1,10 +1,13 @@
 import { defineConfig } from 'vite';
+import { ocsStatic } from './tools/vite-ocs-static';
 
-// 프로젝트 루트를 그대로 서빙한다. data/·assets/는 루트 기준 상대경로로 fetch한다.
+// 프로젝트 루트를 그대로 서빙한다. data/·assets/는 루트 기준 상대경로로 읽는다 (src/loadData.ts).
+// npm run build → dist/: 그 폴더만으로 플레이 (index.html 더블클릭도 됨, tools/vite-ocs-static.ts).
 // 개발 서버에서는 tools/hex-editor/도 같은 서버로 열 수 있다.
 export default defineConfig({
   root: '.',
   publicDir: false,
+  plugins: [ocsStatic()],
   server: {
     port: 5173,
     watch: {

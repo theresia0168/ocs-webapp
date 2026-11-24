@@ -16,7 +16,18 @@ npm run dev      # http://localhost:5173 (헥스 편집기: /tools/hex-editor/)
 npm test         # 엔진 테스트 (vitest)
 npm run test:smoke  # 오래 걸리는 점검: 모든 시나리오 끝까지 진행 + 무작위 자동 플레이 (약 1분)
 npm run typecheck
+npm run build    # dist/ — 그 폴더만으로 플레이 (아래)
 ```
+
+## 설치 없이 플레이 (dist/ 폴더, index.html 더블클릭)
+
+`npm run build`가 만드는 `dist/` 폴더에는 게임과 모든 타이틀의 지도·카운터·데이터가 들어 있습니다. 이 폴더를 다른 PC로 옮기거나 zip으로 받아 풀고 **`index.html`을 더블클릭**하면 브라우저에서 바로 열립니다 (Node·Python·서버 필요 없음, 오프라인 가능).
+
+- 빌드는 하나: 같은 `dist/`를 웹 서버에 올려도, Artifact(`tools/build_artifact.py`)도 이것으로 만듭니다.
+- 데이터 원본은 `data/…/*.json` 그대로이고, 빌드할 때 같은 이름 + `.js`로 바꿔 넣습니다 (`tools/vite-ocs-static.ts`, 읽기는 `src/loadData.ts`). 개발 서버는 지금처럼 JSON을 바로 읽습니다.
+- 타이틀 일부만 넣기: `OCS_DATA_DIRS=sicily2 VITE_TITLES=sicily2 npm run build`
+- 저장은 브라우저에 남으므로 PC·주소(파일/Artifact)가 바뀌면 메뉴의 '파일로 내보내기/불러오기'로 옮깁니다.
+- `dist/`는 저장소에 넣지 않습니다 (MMP 그림 약 140MB). 나눠 줄 때는 비공개 GitHub Release 등에 zip으로.
 
 ## 원격으로 플레이 (비공개 Artifact)
 

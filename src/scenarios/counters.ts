@@ -1,3 +1,4 @@
+import { loadJSON } from '../loadData';
 // data/<game>/counters.json (카운터 이미지에서 받아 적은 수치) → 엔진 객체.
 // 생성 도구: tools/counters/build_counters.py
 
@@ -30,9 +31,7 @@ export interface CounterFile {
 }
 
 export async function loadCounters(base: string): Promise<CounterFile> {
-  const r = await fetch(base + 'counters.json', { cache: 'no-store' });
-  if (!r.ok) throw new Error(`${base}counters.json 읽기 실패`);
-  return (await r.json()) as CounterFile;
+  return loadJSON<CounterFile>(base + 'counters.json');
 }
 
 /** 파일명의 공백은 복사할 때 _로 바꿨다 (assets/counters/<게임>/) */

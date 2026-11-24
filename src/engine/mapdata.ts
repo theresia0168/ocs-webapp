@@ -1,3 +1,4 @@
+import { loadJSON } from '../loadData';
 // data/<game>/ 의 JSON을 읽어 조회하기 쉬운 형태로 묶는다.
 // 데이터 파일은 사용자가 검수한 원본이므로 여기서는 읽기만 한다.
 
@@ -188,11 +189,7 @@ export class MapData {
 
 /** 브라우저에서 루트 기준 상대경로로 읽는다 (예: base = 'data/sicily2/') */
 export async function loadMapData(base: string): Promise<MapData> {
-  const get = async <T>(f: string): Promise<T> => {
-    const r = await fetch(base + f, { cache: 'no-store' });
-    if (!r.ok) throw new Error(`${base + f} 읽기 실패: ${r.status}`);
-    return (await r.json()) as T;
-  };
+  const get = <T>(f: string): Promise<T> => loadJSON<T>(base + f);
   const [hexes, sides, terrain, meta] = await Promise.all([
     get<HexRecord[]>('hexes.json'),
     get<HexsidesFile>('hexsides.json'),

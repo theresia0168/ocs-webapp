@@ -1,3 +1,4 @@
+import { loadOptionalJSON } from './loadData';
 import { loadMapData, type MapData } from './engine/mapdata';
 import type { HexId } from './engine/hexgrid';
 import { hexDistance } from './engine/hexgrid';
@@ -1884,15 +1885,13 @@ async function ensureTitle(t: TitleDef): Promise<void> {
   if (loadedTitle === t.id) return;
   const m = await loadMapData(t.data);
   const [img, cf] = await Promise.all([m.meta.tiles ? Promise.resolve(null) : loadImage(m.meta.image.path), loadCounters(t.data)]);
-  const bundle: Record<string, string> = {};
-  try {
-    const r = await fetch(t.counters + 'bundle.json');
-    if (r.ok) Object.assign(bundle, await r.json());
-  } catch { /* 개발 서버: 그림 파일을 하나씩 */ }
-  let boxes: MapView['boxes'] = null;
-  let ground: MapView['groundBoxes'] | undefined;
-  try { boxes = await (await fetch(t.data + 'map_boxes.json', { cache: 'no-store' })).json(); } catch { /* 보조표 없이 진행 */ }
-  try { ground = (await (await fetch(t.data + 'offmap_boxes.json', { cache: 'no-store' })).json()).boxes; } catch { /* 박스 없이 진행 */ }
+  // 카운터 그림 묶음은 Artifact 빌드에만 있음 (VITE_COUNTER_BUNDLE; 없으면 그림 파일을 하나씩). 보조표·박스도 없으면 없이 진행
+  const [bundle, boxes, groundFile] = await Promise.all([
+    import.meta.env.VITE_COUNTER_BUNDLE ? loadOptionalJSON<Record<string, string>>(t.counters + 'bundle.json').then((b) => b ?? {}) : ({} as Record<string, string>),
+    loadOptionalJSON<NonNullable<MapView['boxes']>>(t.data + 'map_boxes.json'),
+    loadOptionalJSON<{ boxes: MapView['groundBoxes'] }>(t.data + 'offmap_boxes.json'),
+  ]);
+  const ground = groundFile?.boxes;
   title = t; map = m; ctx = makeCtx(m, t.rules); counters = cf;
   SIDE_KO.allied = t.sideNames?.allied ?? '연합'; SIDE_KO.axis = t.sideNames?.axis ?? '추축';
   counterBundle.clear();

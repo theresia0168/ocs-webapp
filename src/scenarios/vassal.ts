@@ -1,3 +1,4 @@
+import { loadJSON } from '../loadData';
 // VASSAL 시나리오(.vsav)에서 변환한 data/<game>/scenarios/<id>.json → GameState.
 // 생성 도구: tools/scenarios/build_scenarios.py
 //
@@ -37,15 +38,11 @@ export interface ScenarioFile {
 }
 
 export async function loadScenarioIndex(base: string): Promise<ScenarioIndexEntry[]> {
-  const r = await fetch(base + 'scenarios/index.json', { cache: 'no-store' });
-  if (!r.ok) throw new Error('시나리오 목록을 읽지 못함');
-  return (await r.json()) as ScenarioIndexEntry[];
+  try { return await loadJSON<ScenarioIndexEntry[]>(base + 'scenarios/index.json'); } catch { throw new Error('시나리오 목록을 읽지 못함'); }
 }
 
 export async function loadScenario(base: string, id: string): Promise<ScenarioFile> {
-  const r = await fetch(`${base}scenarios/${id}.json`, { cache: 'no-store' });
-  if (!r.ok) throw new Error(`시나리오 ${id}를 읽지 못함`);
-  return (await r.json()) as ScenarioFile;
+  try { return await loadJSON<ScenarioFile>(`${base}scenarios/${id}.json`); } catch { throw new Error(`시나리오 ${id}를 읽지 못함`); }
 }
 
 const ARRIVAL_BOX: Record<string, string> = { allied: 'box:Tunisia', mainland: 'box:Central Italy', island: ISLAND_ARRIVAL_BOX };

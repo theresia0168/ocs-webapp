@@ -1,3 +1,4 @@
+import { loadOptionalJSON } from '../loadData';
 // 차트 보기 창: 엔진이 쓰는 표(전투·포격·지형·소모 등)를 한국어 표로, 그리고 원본 차트 그림.
 // ⚠ 표의 수치는 MMP OCS v4.3 Charts / Sicily II TEC에서 옮긴 것이다 (비공개 저장소·비공개 Artifact 전용).
 import {
@@ -242,7 +243,7 @@ function miscTab(): string {
 // ---------------- 원본 차트 ----------------
 
 async function loadOrig(): Promise<void> {
-  try { origIndex = await (await fetch('assets/charts/index.json')).json(); } catch { origIndex = []; }
+  origIndex = (await loadOptionalJSON<typeof origIndex>('assets/charts/index.json')) ?? [];
   if (state.tab === 'orig') render();
 }
 
