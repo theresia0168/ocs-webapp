@@ -1407,3 +1407,16 @@ describe('부대 통합 (13.9)', () => {
     expect(g2.aircraft.find((a) => a.id === 'y')!.dead).toBe(true);
   });
 });
+
+describe('예비 모드와 진지 (5.7g)', () => {
+  it('이동 단계가 끝날 때 예비 모드 유닛이 진지와 같은 헥스면 넘어갈 수 없음', () => {
+    const ctx = ctxOf(synth());
+    const u = makeUnit(def('r', 'allied', 'leg', 4), '5.05');
+    let g = goto(ctx, mkState([u], { hedgehogs: [{ hex: '5.05', side: 'allied', level: 1 }] } as Partial<GameState>), 'mv.move');
+    expect(currentStep(g.pos).id).toBe('mv.move');
+    g.units[0]!.mode = 'reserve';
+    expect(() => advanceStep(ctx, g)).toThrow(/5\.7g/);
+    g.units[0]!.mode = null;
+    expect(() => advanceStep(ctx, g)).not.toThrow();
+  });
+});
