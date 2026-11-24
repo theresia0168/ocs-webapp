@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -323,6 +323,41 @@ describe('Tree Bark Soup (1.10)·Sausages (1.11)', () => {
     expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'sausage', city.id)).toThrow(/이미/);
     s = advanceStep(ctx, s);
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain(city.id);
+  }, 60000);
+});
+
+describe('싼 소련 보병 (1.13a)', () => {
+  it('대상은 12-2-2·11-1-1·10-0-1 소총 사단', () => {
+    const us = (counters.units as any[]).filter((c) => cbCheapDivision(c));
+    expect(us.length).toBeGreaterThan(300);
+    expect(us.every((c) => / RD$| RD /.test(c.name) && c.nationality === 'Soviet')).toBe(true);
+    expect(cbCheapDivision((counters.units as any[]).find((c) => c.name === 'Sv 1 RD'))).toBe(false); // 13-3-3
+  });
+  it('Pax를 받은 턴에 Pax 1로 무작위 사단을 완편 재건, 턴에 한 번', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles')));
+    let n = 0;
+    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement') && n < 80) { s = advanceStep(ctx, s); n++; }
+    const hq = s.units.find((u) => u.side === 'allied' && u.kind === 'hq' && onMap(u))!;
+    hq.orientation = 'combat'; hq.mode = null;
+    const far = hexes.find((h) => hexDistance(h.id, hq.hex!) > 30)!.id;
+    const defs = (counters.units as any[]).filter((c) => cbCheapDivision(c)).slice(0, 3);
+    for (const [i, c] of defs.entries()) s.units.push({ ...structuredClone(s.units.find((u) => u.side === 'allied' && u.kind === 'combat')!), ...c, id: 'cheap' + i, dead: true, hex: null, stepsLost: c.steps, noRebuild: false } as any);
+    s.repls.allied = { pax: 1, eq: 0, air: 0, choice: 0 };
+    cbMarkers(s).cheap = { paxTurn: -1, usedTurn: -1 };
+    expect(cheapProblem(s, map, hq.hex!)).toMatch(/Pax를 받지/);
+    expect(CBGB2_RULES.hexActions!(s, map, hq.hex!)).toEqual([]);
+    cbMarkers(s).cheap = { paxTurn: s.pos.turn, usedTurn: -1 };
+    expect(CBGB2_RULES.hexActions!(s, map, far)).toEqual([]); // HQ가 멀다
+    const zoc = cheapProblem(s, map, hq.hex!);
+    if (zoc) { expect(zoc).toMatch(/ZOC/); return; }
+    expect(CBGB2_RULES.hexActions!(s, map, hq.hex!)[0]).toMatchObject({ id: 'cheap', label: '싼 보병 사단 재건 (Pax 1, 후보 3개)' });
+    s = CBGB2_RULES.doHexAction!(s, ctx, 'cheap', hq.hex!);
+    const back = s.units.filter((u) => u.id.startsWith('cheap') && !u.dead);
+    expect(back.length).toBe(1);
+    expect(back[0]).toMatchObject({ hex: hq.hex, stepsLost: 0 });
+    expect(s.repls.allied.pax).toBe(0);
+    s.repls.allied.pax = 1;
+    expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'cheap', hq.hex!)).toThrow(/턴에 한 번/);
   }, 60000);
 });
 
