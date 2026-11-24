@@ -19,6 +19,16 @@ import type { BuildOpts, ScenarioFile } from './vassal';
 
 type Loc = ScenarioFile['units'][number]['loc'];
 
+/**
+ * 선택 규칙(규칙서 v1.02 4.0 Variants) 유닛: VASSAL 파일의 태그('4.3', '4.3/4.4')는 옛 번호라 이름으로 다시 나눈다.
+ *  4.2 = CW 46 보병 사단·이탈리아 Alpi G 산악 사단, 4.3 = 4 공수 여단 BG ×2 (+ C-47+Gldr 완편, 3.3d 6개)
+ */
+function variantOf(name: string): string | null {
+  if (/46 ID|Alpi G/.test(name)) return '4.2';
+  if (/\b4 Para/.test(name)) return '4.3';
+  return null;
+}
+
 const ARRIVAL_BOX: Record<string, string> = { allied: 'box:Tunisia', mainland: 'box:Central Italy', island: ISLAND_ARRIVAL_BOX };
 
 function placeOf(loc: Loc): string | null {
@@ -42,7 +52,7 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
   for (const r of sc.units) {
     const c = byN.get(r.counter);
     if (!c) continue;
-    if (r.loc.optional && !opts.has(r.loc.optional)) { skippedOptional++; continue; }
+    if (r.loc.optional && !opts.has(variantOf(c.name) ?? r.loc.optional)) { skippedOptional++; continue; }
     const u = unitFromCounter(c, placeOf(r.loc));
     u.id = r.id;
     if (r.stepsLost) u.stepsLost = Math.min(r.stepsLost, u.steps - 1);
@@ -77,10 +87,10 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
   for (const r of sc.aircraft) {
     const c = airN.get(r.counter);
     if (!c) continue;
-    if (r.loc?.optional && !opts.has(r.loc.optional)) continue;
+    if (r.loc?.optional && !opts.has(variantOf(c.name) ?? r.loc.optional)) continue;
     const a = aircraftFromCounter(c, r.base);
     a.id = r.id;
-    a.stepsLost = r.reduced ? 1 : 0;
+    a.stepsLost = r.reduced && !(opts.has('4.3') && /C-47\s*\+\s*Gldr/.test(c.name)) ? 1 : 0; // 4.3: C-47+Gldr는 완편으로
     a.active = !r.inactive;
     if (rules?.activeAirOnly) a.active = new RegExp(rules.activeAirOnly).test(c.name); // 예: 시나리오 3 — Ju.88만 활성
     if (r.loc?.dead) { a.dead = true; a.base = null; }

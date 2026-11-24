@@ -62,7 +62,7 @@ const ALL_TITLES: TitleDef[] = [
     scenarios: SICILY2_SCENARIOS,
     demo: demoFromCounters,
     buildScenario: buildSicily2Scenario,
-    optionals: { ids: ['4.1', '4.3', '4.4', '4.3/4.4'], text: '4.1 29 PG 방출 굴림 · 4.3 공수 가정 · 4.4 46사단·Alpi G 포함' },
+    optionals: { ids: ['4.1', '4.2', '4.3'], text: '4.1 29 PG 방출 굴림 · 4.2 46사단·Alpi G 사단 추가 · 4.3 공수 가정(4 공수 BG ×2, C-47+Gldr 완편, 3.3d 6개)' },
   },
   cbgb2('gb2', "Guderian's Blitzkrieg II", '1941년 10월 – 1943년 5월 · 모스크바 전선 (태풍 작전, 소련 동계 반격, 화성 작전)', 'gb2'),
   cbgb2('caseblue', 'Case Blue', '1941년 9월 – 1943년 5월 · 남부 전선 (하리코프, 청색 작전, 스탈린그라드, 캅카스, 크림)', 'cb'),

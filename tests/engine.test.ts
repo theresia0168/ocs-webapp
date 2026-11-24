@@ -985,6 +985,21 @@ describe('예비 마커 (5.7)·29 PG 방출 (4.1)', () => {
     SICILY2_RULES.turnEndEvents!(s, 2);
     expect(s.reserveMarkers).toEqual({ axis: 8, allied: 8 });
   });
+  it('선택 규칙 번호는 규칙서 v1.02대로: 4.2 = 46사단·Alpi G, 4.3 = 4 공수 BG ×2·C-47+Gldr 완편·3.3d 6개', async () => {
+    const { USE_IT_OR_LOSE_IT } = await import('../src/rules/sicily2/airborne');
+    const names = (s: GameState) => s.units.map((u) => u.name);
+    const has = (s: GameState, re: RegExp) => names(s).filter((n) => re.test(n)).length;
+    const none = (await load('sicily2-5b', [])).s;
+    expect(has(none, /46 ID|Alpi G|\b4 Para/)).toBe(0);
+    const v42 = (await load('sicily2-5b', ['4.2'])).s;
+    expect(has(v42, /46 ID/)).toBe(1); expect(has(v42, /Alpi G/)).toBe(1); expect(has(v42, /\b4 Para/)).toBe(0);
+    expect(USE_IT_OR_LOSE_IT.need(v42)).toBe(5);
+    const v43 = (await load('sicily2-5b', ['4.3'])).s;
+    expect(has(v43, /\b4 Para/)).toBe(2); expect(has(v43, /46 ID|Alpi G/)).toBe(0);
+    expect(USE_IT_OR_LOSE_IT.need(v43)).toBe(6);
+    expect(v43.aircraft.filter((a) => /C-47\s*\+\s*Gldr/.test(a.name)).every((a) => a.stepsLost === 0)).toBe(true);
+    expect(none.aircraft.filter((a) => /C-47\s*\+\s*Gldr/.test(a.name)).every((a) => a.stepsLost === 1)).toBe(true);
+  });
   it('4.1: 29 PG 본대는 방출 굴림 전까지 오지 않고, 28일(6턴)엔 자동 방출', async () => {
     const { s } = await load('sicily2-5b', ['4.1']);
     const pg = s.units.filter((u) => u.formation === '29.PG' && u.arrivesTurn !== undefined);
