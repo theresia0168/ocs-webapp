@@ -41,7 +41,13 @@ export const GROZNY: readonly HexId[] = ['CB K32.08', 'CB K32.09'];
 export const KRASNODAR: readonly HexId[] = ['CB G19.03', 'CB G18.03', 'CB G20.02'];
 /** 투압세: 흑해 항구(용량 1) 마을. 시나리오 7.9 승리 조건 */
 export const TUAPSE: readonly HexId[] = ['CB J18.23'];
+/** 하리코프: 붉은 시가지 넷(A29.23·A28.22·A29.22·A30.22)과 붙은 회색 시가지 둘(A28.21·A31.22). 5.0 전략 승리·시나리오 6.2·7.11·7.14 ('도시에 붙은 대·소도시 헥스를 모두') */
+export const KHARKOV_MAJOR: readonly HexId[] = ['EatG A29.23', 'EatG A28.22', 'EatG A29.22', 'EatG A30.22'];
+export const KHARKOV: readonly HexId[] = [...KHARKOV_MAJOR, 'EatG A28.21', 'EatG A31.22'];
+/** 세바스토폴: 규칙서의 F17.04(3.5k)와 붙은 F18.04 — 회색 시가지 두 헥스, 항구는 F17.04 쪽 */
+export const SEVASTOPOL: readonly HexId[] = ['CB F17.04', 'CB F18.04'];
 const OTHER_CITIES: ReadonlyArray<{ hexes: readonly HexId[]; kind: VpCity['kind'] }> = [
+  { hexes: KHARKOV_MAJOR, kind: 'majorCity' }, { hexes: ['EatG A28.21', 'EatG A31.22'], kind: 'minorCity' }, { hexes: SEVASTOPOL, kind: 'minorCity' },
   { hexes: GROZNY, kind: 'minorCity' }, { hexes: ['CB G19.03'], kind: 'majorCity' }, { hexes: ['CB G18.03', 'CB G20.02'], kind: 'minorCity' }, { hexes: TUAPSE, kind: 'village' },
 ];
 

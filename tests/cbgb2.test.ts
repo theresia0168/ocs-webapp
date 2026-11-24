@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -526,6 +526,16 @@ describe('스탈린과 정부 (4.5)', () => {
     expect(s.mapMarkers!.some((m) => m.label === 'Stalin')).toBe(false);
     expect(feat.beforeArrivals!(s, 'axis')).toEqual([]);
   }, 60000);
+});
+
+describe('남부의 이름 있는 곳', () => {
+  it('하리코프(대도시 넷 + 소도시 둘)·세바스토폴(둘): 지도에 있고 이어져 있고 종류가 덧씌워진다', () => {
+    build('cbgb2-cb-6-2');
+    expect(KHARKOV.length).toBe(6);
+    expect(KHARKOV.map((h) => map.hex(h)!.features.settlement)).toEqual(['majorCity', 'majorCity', 'majorCity', 'majorCity', 'minorCity', 'minorCity']);
+    expect(SEVASTOPOL.map((h) => map.hex(h)!.features.settlement)).toEqual(['minorCity', 'minorCity']);
+    for (const set of [KHARKOV, SEVASTOPOL]) for (const h of set) expect(set.some((o) => o !== h && hexDistance(o, h) === 1), h).toBe(true);
+  });
 });
 
 describe('GBII 승리 점수 (4.6)', () => {
