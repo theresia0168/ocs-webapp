@@ -7,7 +7,20 @@ import { ocsStatic } from './tools/vite-ocs-static';
 export default defineConfig({
   root: '.',
   publicDir: false,
-  plugins: [ocsStatic()],
+  plugins: [ocsStatic(), {
+    // esbuild의 charset:'ascii'는 정규식 리터럴 속 한글(/^(증원|…)/ 등)은 그대로 둔다 — 마지막에 남은 비ASCII를 모두 \uXXXX로
+    // (문자열·템플릿·정규식 어디서나 같은 뜻. BMP 밖 글자는 서로게이트 쌍으로)
+    name: 'ascii-only-output',
+    renderChunk(code: string) {
+      return code.replace(/[^\x00-\x7f]/gu, (c: string) => {
+        const cp = c.codePointAt(0)!;
+        const u = (n: number) => '\\u' + n.toString(16).padStart(4, '0');
+        if (cp <= 0xffff) return u(cp);
+        const v = cp - 0x10000;
+        return u(0xd800 + (v >> 10)) + u(0xdc00 + (v & 0x3ff));
+      });
+    },
+  }],
   // 빌드한 JS를 ASCII만으로 (한글은 \uXXXX 이스케이프). index.html이 모듈이 아닌 <script defer>로 읽어서,
   // 페이지에 charset 선언이 없거나 다르면 한글이 깨져 정규식 오류로 앱 전체가 멈췄음
   esbuild: { charset: 'ascii' },
