@@ -113,7 +113,14 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
         s.pos.firstPlayer = s.scenario.firstPlayer; s.firstPlayerRolls = undefined;
         logp(s, `첫 플레이어: ${s.scenario.firstPlayer === 'axis' ? '추축' : '연합'} (시나리오 지정, 6.0 a)`);
         notify(s, `${s.pos.turn}턴 첫 플레이어`, [`${s.scenario.firstPlayer === 'axis' ? '추축' : '연합'} (시나리오가 정함, 6.0 a)`]);
-      } else R.rollFirstPlayer(s);
+      } else {
+        const fx = ctx.rules.fixedFirstPlayer?.(s);
+        if (fx) {
+          s.pos.firstPlayer = fx.side; s.firstPlayerRolls = undefined;
+          logp(s, `첫 플레이어: ${fx.side === 'axis' ? '추축' : '연합'} (${fx.why})`);
+          notify(s, `${s.pos.turn}턴 첫 플레이어`, [`${fx.side === 'axis' ? '추축' : '연합'} — ${fx.why}`]);
+        } else R.rollFirstPlayer(s);
+      }
       break;
     case 'refit': for (const b of s.airbases) b.refitted = false; s.offMapRefitUsed = {}; break;
     case 'reinforcement':
@@ -258,6 +265,11 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   }
   const prevKey = `${s.pos.playerTurn}:${st.phase}`;
   s.pos = nextPos(s.pos);
+  // 게임 규칙이 건너뛰게 한 단계 (같은 플레이어 턴 안에서만)
+  for (let i = 0, why = ctx.rules.skipStep?.(s); why && i < 4; i++, why = ctx.rules.skipStep?.(s)) {
+    logp(s, `건너뜀: ${currentStep(s.pos).phaseKo}${currentStep(s.pos).segmentKo ? ' ' + currentStep(s.pos).segmentKo : ''} — ${why}`);
+    s.pos = nextPos(s.pos);
+  }
   const nst = currentStep(s.pos);
   const newKey = `${s.pos.playerTurn}:${nst.phase}`;
   logp(s, `→ ${describeStep(s)}`);

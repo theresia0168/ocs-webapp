@@ -20,6 +20,10 @@ export interface GameRules {
   hexActions?(s: GameState, map: MapData, hex: HexId): Array<{ id: string; label: string; title?: string; disabled?: string }>;
   /** hexActions의 행동 실행 → 새 상태 (규칙 위반이면 RuleError) */
   doHexAction?(prev: GameState, ctx: { map: MapData; rules: GameRules }, id: string, hex: HexId): GameState;
+  /** 이번 턴의 첫 플레이어가 규칙으로 정해져 있으면 그 진영 (예: Case Blue 대량 공격 다음 턴은 소련). 없으면 평소대로 굴린다 */
+  fixedFirstPlayer?(s: GameState): { side: Side; why: string } | null;
+  /** 지금 단계를 건너뛰는가 (예: 대량 공격을 선언한 턴의 반응 페이즈). 문자열 = 기록에 남길 이유 */
+  skipStep?(s: GameState): string | null;
   /** 턴 번호를 화면에 보일 이름 (날짜로 턴을 세는 게임). 없으면 'N턴' */
   turnName?(turn: number): string;
   /** 지상 보급원 헥스 (12.6a 1번: 증원 진입 철도 헥스 + 게임 규칙의 보급원) */

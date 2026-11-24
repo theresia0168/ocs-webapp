@@ -7,7 +7,8 @@ import { reachable, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
-import { CBGB2_RULES, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { currentStep, phasingSide } from '../src/engine/sequence';
+import { CBGB2_RULES, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -322,6 +323,66 @@ describe('Tree Bark Soup (1.10)·Sausages (1.11)', () => {
     expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'sausage', city.id)).toThrow(/이미/);
     s = advanceStep(ctx, s);
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain(city.id);
+  }, 60000);
+});
+
+describe('대량 공격 (3.1)', () => {
+  const toStep = (s0: any, side: string, id: string) => {
+    let s = s0, n = 0;
+    while (!(phasingSide(s.pos) === side && currentStep(s.pos).id === id) && n < 80) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); n++; }
+    expect(phasingSide(s.pos)).toBe(side); expect(currentStep(s.pos).id).toBe(id);
+    return s;
+  };
+  const anyHex = hexes[0]!.id as string;
+  it('1941년 12월 전·남의 단계에는 선언 못 함', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-5-1'))); // 1941년 10월
+    s = toStep(s, 'allied', 'mv.move');
+    expect(massiveProblem(s)).toMatch(/12월 1일/);
+    expect(CBGB2_RULES.hexActions!(s, map, anyHex)).toEqual([]);
+    expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'massive', anyHex)).toThrow(/12월 1일/);
+  }, 60000);
+  it('선언하면 그 턴 추축 반응 페이즈가 없고 다음 턴은 소련 선공, 추축은 두 번 경보 대대 굴림', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles'))); // 1942년 12월
+    s = toStep(s, 'allied', 'mv.move');
+    if (s.pos.turn === s.scenario!.startTurn && s.pos.firstPlayer !== 'allied') {
+      expect(massiveProblem(s)).toMatch(/첫 턴/);
+      s = advanceStep(ctx, s);
+      s = toStep(s, 'allied', 'mv.move');
+    }
+    const t = s.pos.turn;
+    expect(massiveProblem(s)).toBeNull();
+    expect(CBGB2_RULES.hexActions!(s, map, anyHex)[0]).toMatchObject({ id: 'massive', label: '대량 공격 선언 (남은 4회)' });
+    s = CBGB2_RULES.doHexAction!(s, ctx, 'massive', anyHex);
+    expect(massiveProblem(s)).toMatch(/진행 중/);
+    expect(CBGB2_RULES.hexActions!(s, map, anyHex)[0]!.disabled).toMatch(/진행 중/);
+    // 이동 → 포격 → 보급 → (반응 건너뜀) → 전투
+    const seen: string[] = [];
+    while (s.pos.turn === t && phasingSide(s.pos) === 'allied') { s = advanceStep(ctx, s); seen.push(currentStep(s.pos).id); }
+    expect(seen).toContain('cb.barrage');
+    expect(seen.some((x) => x.startsWith('re.'))).toBe(false);
+    expect(s.log.some((l) => /건너뜀: 반응 페이즈/.test(l))).toBe(true);
+    // 다음 턴: 굴림 없이 소련 선공, 다음 턴에도 선언 불가(진행 중), 그 다음 턴은 가능
+    while (!(s.pos.turn === t + 1 && s.pos.playerTurn === 1)) s = advanceStep(ctx, s);
+    expect(s.pos.firstPlayer).toBe('allied');
+    expect(s.firstPlayerRolls).toBeUndefined();
+    s = toStep(s, 'allied', 'mv.move');
+    expect(s.pos.turn).toBe(t + 1);
+    expect(massiveProblem(s)).toMatch(/진행 중/);
+    // 둘째 턴에는 반응 페이즈가 있다
+    s = toStep(s, 'allied', 're.move');
+    expect(s.pos.turn).toBe(t + 1);
+    while (s.pos.turn < t + 3) s = advanceStep(ctx, s);
+    expect(s.log.filter((l) => /경보 대대 굴림 \(2\.6e\)/.test(l)).length).toBe(2);
+    expect(cbMarkers(s).massive).toMatchObject({ turns: [t], alertRolls: 0 });
+    s = toStep(s, 'allied', 'mv.move');
+    expect(massiveProblem(s)).toBeNull();
+  }, 120000);
+  it('네 번 쓰면 끝', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles')));
+    s = toStep(s, 'allied', 'mv.move');
+    cbMarkers(s).massive = { turns: [1, 2, 3, 4], alertRolls: 0 };
+    expect(massiveProblem(s)).toMatch(/모두 썼음/);
+    expect(CBGB2_RULES.hexActions!(s, map, anyHex)).toEqual([]);
   }, 60000);
 });
 
