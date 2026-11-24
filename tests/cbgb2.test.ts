@@ -309,6 +309,16 @@ describe('Tree Bark Soup (1.10)·Sausages (1.11)', () => {
     expect(s.mapMarkers).toEqual([{ hex: spot, side: 'allied', turn: s.pos.turn, playerTurn: s.pos.playerTurn, label: 'Soup', image: 'Tree_Bark_Soup_Sv.png' }]);
     expect(CBGB2_RULES.alwaysSupplied!(s, map, unit)).toBe(true);
     expect(cbMarkers(s).soup).toEqual({ axis: 1, allied: 4 });
+    // 적 ZOC 없는 경로가 있어야 한다: 마커에서 2헥스 떨어진 고리를 모두 적으로 채우면 4헥스 밖 유닛은 닿지 못한다
+    {
+      const blocked = structuredClone(s);
+      const enemy = blocked.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat' && u.faces.combat?.attackCapable)!;
+      const far = blocked.units.find((u) => u.id === unit.id)!;
+      far.hex = hexes.find((h) => hexDistance(h.id, spot!) === 4)!.id;
+      expect(hexDistance(spot!, far.hex)).toBeLessThanOrEqual(5);
+      for (const [i, h] of hexes.filter((x) => hexDistance(x.id, spot!) === 2).entries()) blocked.units.push({ ...structuredClone(enemy), id: 'wall' + i, hex: h.id, mode: null, dead: false } as any);
+      expect(CBGB2_RULES.alwaysSupplied!(blocked, map, far)).toBe(false);
+    }
     // 보급 페이즈를 나가면 효과가 끝난다
     s = advanceStep(ctx, s);
     expect(CBGB2_RULES.alwaysSupplied!(s, map, unit)).toBe(false);
@@ -322,6 +332,13 @@ describe('Tree Bark Soup (1.10)·Sausages (1.11)', () => {
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain(city.id);
     expect(cbMarkers(s).sausages).toBe(9);
     expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'sausage', city.id)).toThrow(/이미/);
+    // 1.11a: 2T 반입 굴림 — 1–3 제거, 4–6 되돌려 받음. 마커마다 한 번
+    expect(CBGB2_RULES.hexActions!(s, map, city.id).some((a) => a.id === 'sausage2t' && !a.disabled)).toBe(true);
+    s = CBGB2_RULES.doHexAction!(s, ctx, 'sausage2t', city.id);
+    const die = Number(/굴림 \(1\.11a\) .+?: (\d)/.exec(s.log.filter((l) => /2T 반입 굴림/.test(l)).pop()!)![1]);
+    expect(cbMarkers(s).sausages).toBe(die >= 4 ? 10 : 9);
+    expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain(city.id);
+    expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'sausage2t', city.id)).toThrow(/이미 굴렸음/);
     s = advanceStep(ctx, s);
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain(city.id);
   }, 60000);

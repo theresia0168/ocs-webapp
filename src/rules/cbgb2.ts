@@ -56,7 +56,7 @@ export function cbReplGoesTo(die: number, sets: CbMapSet[], main: CbMapSet): CbM
 
 // ---------------- 1.10 Tree Bark Soup, 1.11 Sausages ----------------
 /** 마커 상태 (GameState에 얹는다: s.cb). 놓은 마커는 그 보급 페이즈 동안만 효과 */
-export interface CbMarkers { soup: Record<Side, number>; sausages: number; placed: Array<{ kind: 'soup' | 'sausage'; side: Side; hex: HexId; turn: number; pt: number }>;
+export interface CbMarkers { soup: Record<Side, number>; sausages: number; placed: Array<{ kind: 'soup' | 'sausage'; side: Side; hex: HexId; turn: number; pt: number; /** 1.11a 굴림을 했음 */ rolled?: boolean }>;
   /** 1.13a 싼 소련 보병: 보충표에서 Pax를 받은 턴, 이미 쓴 턴 */
   cheap?: { paxTurn: number; usedTurn: number };
   /** 3.1 대규모 공세: 선언한 턴들, 남은 추축 경보 대대 굴림(2.6e) */
@@ -174,13 +174,32 @@ function hexActions(s: GameState, map: MapData, hex: HexId): Array<{ id: string;
   if (cb.soup[side] > 0 && h?.terrains.includes('heavywoods') && (h.zone ?? '').startsWith('GB')) {
     out.push({ id: 'soup', label: `Tree Bark Soup 놓기 (${cb.soup[side]}개)`, title: '5헥스 안의 도보(Leg) 아군이 이번 보급 페이즈에 보급선 있음. 쓴 마커는 상대에게 넘어감 (1.10)', disabled: markerProblem(s, map, 'soup', hex) ?? undefined });
   }
+  // 1.11a: 이번 페이즈에 놓은 Sausage — 2T 이상을 포위망에 들였으면 굴려서 4–6이면 마커를 되돌려 받는다
+  const here = cb.placed.find((m) => m.kind === 'sausage' && m.hex === hex && m.turn === s.pos.turn && m.pt === s.pos.playerTurn);
+  if (side === 'axis' && here) {
+    out.push({ id: 'sausage2t', label: '2T 반입 굴림 (1.11a)', title: '지난 추축 보급 페이즈 뒤로 2T 이상이 이 도시에서 도보 보급 수령 범위 안에 들어왔을 때만. 1–3 마커 제거, 4–6 마커를 되돌려 받음. 2T는 쓰지 않는다 (들어왔는지는 직접 확인)', disabled: here.rolled ? '이 마커는 이미 굴렸음' : undefined });
+  }
   if (side === 'axis' && cb.sausages > 0 && (h?.features.settlement === 'majorCity' || h?.features.settlement === 'minorCity')) {
-    out.push({ id: 'sausage', label: `Sausage 놓기 (${cb.sausages}개)`, title: '이 도시가 이번 보급 페이즈에 추축 보급원. 쓴 마커는 제거 (1.11, 1.11a의 2T 반입 굴림은 수동)', disabled: markerProblem(s, map, 'sausage', hex) ?? undefined });
+    out.push({ id: 'sausage', label: `Sausage 놓기 (${cb.sausages}개)`, title: '이 도시가 이번 보급 페이즈에 추축 보급원. 쓴 마커는 제거 — 2T를 반입했으면 놓은 뒤 2T 반입 굴림으로 되돌려 받을 수 있음 (1.11, 1.11a)', disabled: markerProblem(s, map, 'sausage', hex) ?? undefined });
   }
   return out;
 }
 
 function doHexAction(prev: GameState, ctx: { map: MapData; rules: GameRules }, id: string, hex: HexId): GameState {
+  if (id === 'sausage2t') {
+    const s = structuredClone(prev);
+    const cb = cbMarkers(s);
+    const m = phasingSide(s.pos) === 'axis' && currentStep(s.pos).id === 'supply' ? cb.placed.find((x) => x.kind === 'sausage' && x.hex === hex && x.turn === s.pos.turn && x.pt === s.pos.playerTurn) : undefined;
+    if (!m) throw new RuleError('이번 보급 페이즈에 Sausage를 놓은 헥스에서만 (1.11a)');
+    if (m.rolled) throw new RuleError('이 마커는 이미 굴렸음');
+    m.rolled = true;
+    const r = d6(s.rng);
+    if (r >= 4) cb.sausages++;
+    const res = r >= 4 ? `마커를 되돌려 받음 (남은 ${cb.sausages}개)` : '마커 제거';
+    logp(s, `추축: Sausage 2T 반입 굴림 (1.11a) ${hex}: ${r} → ${res}`);
+    notify(s, 'Sausage 2T 반입 굴림 (1.11a)', [`${hex}: 주사위 ${r} → ${res}`, '이번 보급 페이즈의 보급 효과는 그대로'], 'roll');
+    return s;
+  }
   if (id === 'flight') {
     const s = structuredClone(prev);
     if (!flightChoiceOpen(s)) throw new RuleError('비행 날씨는 대규모 공세로 시작하는 시나리오의 첫 턴, 소련 정비·증원 페이즈에만 고름 (3.1)');
@@ -235,17 +254,50 @@ function doHexAction(prev: GameState, ctx: { map: MapData; rules: GameRules }, i
     logp(s, `${who}: Tree Bark Soup → ${hex} — 5헥스 안의 도보 유닛 보급 (1.10). 마커는 상대에게 넘어감`);
   } else {
     cb.sausages--;
-    logp(s, `추축: Sausage → ${hex} — 이번 보급 페이즈의 보급원 (1.11). 마커 제거 (2T를 반입했다면 1.11a 굴림은 수동: 4–6이면 되돌려 받음)`);
+    logp(s, `추축: Sausage → ${hex} — 이번 보급 페이즈의 보급원 (1.11). 마커 제거 (2T를 반입했다면 같은 헥스에서 '2T 반입 굴림' — 1.11a)`);
   }
   // 보급 페이즈 계획(보급 부족 후보)을 다시 계산
   s.supplyPlan = planSupplyPhase(s, ctx as never, side);
   return s;
 }
 
-/** 1.10: Soup 마커 5헥스 안, 이동 모드면 MA가 도보(Leg), 전략 이동 모드 아님 (적 ZOC 없는 경로 조건은 확인하지 않음) */
-function alwaysSupplied(s: GameState, _map: MapData, u: import('../engine/units').Unit): boolean {
+/** Soup 마커에서 적 ZOC 없는 경로로 5헥스 안에 닿는 헥스 (상태마다 한 번만 계산) */
+const soupReachCache = new WeakMap<GameState, Map<string, Set<HexId>>>();
+function soupReach(s: GameState, map: MapData, side: Side): Set<HexId> {
+  let per = soupReachCache.get(s);
+  if (!per) soupReachCache.set(s, (per = new Map()));
+  const key = `${side}:${s.pos.turn}:${s.pos.playerTurn}:${cbMarkers(s).placed.length}`;
+  let out = per.get(key);
+  if (out) return out;
+  out = new Set<HexId>();
+  const ezoc = enemyZoc(s, map, side);
+  const enemyAt = new Set(s.units.filter((x) => x.side !== side && !x.dead && x.hex).map((x) => x.hex!));
+  for (const start of activeMarkers(s, 'soup', side)) {
+    // 유닛이 있는 끝 헥스는 적 ZOC여도 된다(포위된 유닛은 늘 적 옆). 지나가는 헥스는 적 ZOC·적 유닛이 없어야 하고 아군 유닛이 ZOC를 지우지 못한다 (1.10)
+    let frontier: HexId[] = [start];
+    const seen = new Set<HexId>([start]);
+    out.add(start);
+    for (let d = 0; d < 5; d++) {
+      const next: HexId[] = [];
+      for (const h of frontier) {
+        if (h !== start && ezoc.has(h)) continue; // 적 ZOC 헥스에서는 더 뻗지 못한다
+        for (const n of map.neighbors(h)) {
+          if (seen.has(n) || enemyAt.has(n)) continue;
+          seen.add(n); out.add(n); next.push(n);
+        }
+      }
+      frontier = next;
+    }
+  }
+  per.set(key, out);
+  return out;
+}
+
+/** 1.10: Soup 마커에서 적 ZOC 없는 경로로 5헥스 안, 이동 모드면 MA가 도보(Leg), 전략 이동 모드 아님 */
+function alwaysSupplied(s: GameState, map: MapData, u: import('../engine/units').Unit): boolean {
   if (!u.hex || u.mode === 'strat' || u.faces.move.mobility !== 'leg') return false;
-  return activeMarkers(s, 'soup', u.side).some((h) => hexDistance(h, u.hex!) <= 5);
+  if (!activeMarkers(s, 'soup', u.side).length) return false;
+  return soupReach(s, map, u.side).has(u.hex);
 }
 
 // ---------------- 1.2d 공용 재건표 (VASSAL 모듈 CB Rebuild Table.jpg) ----------------

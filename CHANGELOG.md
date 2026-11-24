@@ -10,6 +10,8 @@
 ## [Unreleased]
 
 ### 추가
+- Case Blue + GBII Sausage 2T 반입 굴림 (1.11a): 이번 보급 페이즈에 Sausage를 놓은 도시를 고르면 '2T 반입 굴림' 버튼 — 1–3 마커 제거, 4–6 마커를 되돌려 받음 (2T가 들어왔는지는 직접 확인)
+- Case Blue + GBII Tree Bark Soup (1.10): 마커에서 유닛까지 적 ZOC 없는 경로가 있어야 보급 (전에는 5헥스 거리만 봄). 아군 유닛은 적 ZOC를 지우지 못하고, 유닛이 있는 끝 헥스는 적 ZOC여도 됨
 - Case Blue + GBII: 놓은 Tree Bark Soup·Sausage 마커를 지도에 표시 (그 플레이어 턴 동안, 헥스 위쪽). 엔진: 게임 규칙이 지도 마커를 올리는 `GameState.mapMarkers`
 
 ### 수정
