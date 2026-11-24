@@ -23,7 +23,7 @@ export interface MenuHooks {
   /** 지금 열린 게임 (없으면 null) — 돌아가기·저장에 씀 */
   current(): { titleName: string; scenarioName: string; where: string } | null;
   /** 지금 게임을 칸에 저장 (slot 없으면 새 칸). 실패하면 오류 */
-  save(slot: string | null, label: string): SaveMeta;
+  save(slot: string | null, label: string): Promise<SaveMeta>;
   /** 지금 게임을 SaveFile로 (파일 내보내기용) */
   snapshot(): SaveFile;
   online: OnlineHooks;
@@ -173,14 +173,14 @@ export class Menu {
         return;
       }
       case 'open': {
-        const f = readSave(v);
+        const f = await readSave(v);
         if (!f) { this.err = '저장 칸을 읽지 못했습니다'; this.render(); return; }
         await this.run('불러오는 중…', () => this.hooks.load(f));
         if (!this.err && this.hooks.online.status()?.role === 'host') this.show('room');
         return;
       }
       case 'replay': {
-        const f = readSave(v);
+        const f = await readSave(v);
         if (!f?.record) { this.err = '이 저장에는 기보가 없습니다'; this.render(); return; }
         if (this.hooks.online.status() && !(await this.ask('리플레이를 열면 지금 온라인 방이 닫힙니다 (상대 연결이 끊김). 계속할까요?', '리플레이'))) return;
         await this.run('리플레이를 준비하는 중…', () => this.hooks.replay(f));
@@ -192,13 +192,13 @@ export class Menu {
         return;
       }
       case 'export': {
-        const f = v ? readSave(v) : this.hooks.snapshot();
+        const f = v ? await readSave(v) : this.hooks.snapshot();
         if (f) this.download(f);
         return;
       }
       case 'import': this.root.querySelector<HTMLInputElement>('#mFile')?.click(); return;
       case 'copy': {
-        const f = v ? readSave(v) : this.hooks.snapshot();
+        const f = v ? await readSave(v) : this.hooks.snapshot();
         if (!f) { this.err = '저장 칸을 읽지 못했습니다'; this.render(); return; }
         this.textBox = { mode: 'copy', text: JSON.stringify(f), name: saveFileName(f) }; this.copied = false; this.render();
         return;
@@ -224,7 +224,7 @@ export class Menu {
       case 'dosave': case 'overwrite': {
         const label = (this.root.querySelector<HTMLInputElement>('#mLabel')?.value ?? '').trim();
         try {
-          const meta = this.hooks.save(m === 'overwrite' ? v : null, m === 'overwrite' ? (listSaves().find((s) => s.slot === v)?.label ?? label) : label);
+          const meta = await this.hooks.save(m === 'overwrite' ? v : null, m === 'overwrite' ? (listSaves().find((s) => s.slot === v)?.label ?? label) : label);
           this.hide();
           this.onSaved?.(meta);
         } catch (e) { this.err = `저장하지 못했습니다: ${String((e as Error)?.message ?? e)} — 파일로 내보내기를 써 보세요`; this.render(); }

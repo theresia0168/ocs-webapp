@@ -2401,11 +2401,11 @@ function snapshot(slot: string, label: string): SaveFile {
 }
 
 /** 저장: 저장 공간이 모자라면 기보를 빼고 다시 */
-function writeSnapshot(f: SaveFile): void {
-  try { writeSave(f); } catch (e) {
+async function writeSnapshot(f: SaveFile): Promise<void> {
+  try { await writeSave(f); } catch (e) {
     if (!f.record) throw e;
     const { record: _r, moves: _m, ...rest } = f;
-    writeSave(rest as SaveFile);
+    await writeSave(rest as SaveFile);
     if (!warnedNoRecord) { warnedNoRecord = true; flashInfo('저장 공간이 모자라 기보(리플레이) 없이 저장했습니다 — 파일로 내보내면 기보까지 저장됩니다'); }
   }
 }
@@ -2415,7 +2415,7 @@ let warnedNoRecord = false;
 function autosave(): void {
   clearTimeout(autoTimer);
   if (net?.role === 'guest' || replay) return; // 참가자: 판은 방장 브라우저에 저장됨. 리플레이는 저장하지 않음
-  autoTimer = window.setTimeout(() => { if (game && !replay && net?.role !== 'guest') try { writeSnapshot(snapshot(AUTO_SLOT, '')); } catch { /* 저장소 가득·없음 */ } }, 400);
+  autoTimer = window.setTimeout(() => { if (game && !replay && net?.role !== 'guest') try { writeSnapshot(snapshot(AUTO_SLOT, '')).catch(() => { /* 저장소 가득·없음 */ }); } catch { /* 저장소 없음 */ } }, 400);
 }
 
 function enterGame(g: GameState, s: typeof session, keep?: { record?: GameRecord | null; chat?: ChatMsg[] }): void {
@@ -2544,10 +2544,10 @@ async function main(): Promise<void> {
     },
     current: () => (game ? { titleName: title.name, scenarioName: replay ? `리플레이 · ${scenarioName()}` : scenarioName(), where: replay ? `${replay.idx} / ${replay.rec.cmds.length}수` : whereText() } : null),
     replay: (f: SaveFile) => startReplay(f),
-    save: (slot: string | null, label: string): SaveMeta => {
+    save: async (slot: string | null, label: string): Promise<SaveMeta> => {
       if (net?.role === 'guest') throw new Error('참가자는 저장하지 않습니다 — 판은 방장 브라우저에 자동 저장됩니다');
       if (replay) throw new Error('리플레이는 저장하지 않습니다 (원래 저장 파일에 기보가 있습니다)');
-      const f = snapshot(slot ?? newSlotId(), label); writeSnapshot(f); return metaOf(f);
+      const f = snapshot(slot ?? newSlotId(), label); await writeSnapshot(f); return metaOf(f);
     },
     snapshot: () => { if (net?.role === 'guest') throw new Error('참가자는 판을 내보낼 수 없습니다 (방장에게 있음)'); return snapshot('file', ''); },
     online: {

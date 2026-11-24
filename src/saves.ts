@@ -55,16 +55,54 @@ export const metaOf = (f: SaveFile): SaveMeta => {
   return m;
 };
 
-/** 칸에 저장. 저장소가 가득 차거나 막혀 있으면 오류를 던진다 */
-export function writeSave(f: SaveFile): void {
-  localStorage.setItem(slotKey(f.slot), JSON.stringify(f));
-  writeIndex([...readIndex().filter((m) => m.slot !== f.slot), metaOf(f)]);
+// 큰 판(Case Blue 합본 등)은 저장 한 칸이 수백만 자라 브라우저 저장 공간(오리진당 약 500만 자)을 넘는다 →
+// 일정 크기가 넘으면 deflate로 압축해 base64로 저장 (머리 'OCSZ1:'). 옛 저장(압축 안 함)도 그대로 읽는다
+const ZHEAD = 'OCSZ1:';
+const ZMIN = 100_000;
+
+async function pipeBytes(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(stream)).arrayBuffer());
+}
+function toB64(b: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, Array.from(b.subarray(i, i + 0x8000)));
+  return btoa(s);
+}
+function fromB64(t: string): Uint8Array {
+  const s = atob(t); const b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+}
+/** 저장할 글: 크면 압축 */
+export async function packSave(json: string): Promise<string> {
+  if (json.length < ZMIN || typeof CompressionStream === 'undefined') return json;
+  return ZHEAD + toB64(await pipeBytes(new TextEncoder().encode(json), new CompressionStream('deflate-raw')));
+}
+/** 저장소에서 읽은 글 → JSON 글 (압축이면 풂) */
+export async function unpackSave(raw: string): Promise<string> {
+  if (!raw.startsWith(ZHEAD)) return raw;
+  return new TextDecoder().decode(await pipeBytes(fromB64(raw.slice(ZHEAD.length)), new DecompressionStream('deflate-raw')));
 }
 
-export function readSave(slot: string): SaveFile | null {
+// 자동 저장이 겹쳐도 순서대로 (나중 것이 이긴다)
+let writeQ: Promise<void> = Promise.resolve();
+
+/** 칸에 저장. 저장소가 가득 차거나 막혀 있으면 오류 (Promise 거부) */
+export function writeSave(f: SaveFile): Promise<void> {
+  const json = JSON.stringify(f);
+  const job = writeQ.then(async () => {
+    localStorage.setItem(slotKey(f.slot), await packSave(json));
+    writeIndex([...readIndex().filter((m) => m.slot !== f.slot), metaOf(f)]);
+  });
+  writeQ = job.catch(() => { /* 실패는 부른 쪽이 처리 */ });
+  return job;
+}
+
+export async function readSave(slot: string): Promise<SaveFile | null> {
   try {
+    await writeQ; // 쓰는 중이면 끝난 뒤에
     const raw = localStorage.getItem(slotKey(slot));
-    return raw ? parseSave(raw) : null;
+    return raw ? parseSave(await unpackSave(raw)) : null;
   } catch { return null; }
 }
 

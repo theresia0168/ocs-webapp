@@ -113,3 +113,16 @@ describe('명령 (온라인·리플레이)', () => {
     expect(() => applyCommand(ctx, s, cmd('rolled', 1, cmd('rolled', 2, cmd('next'))))).toThrow(RuleError);
   });
 });
+
+describe('저장 압축 (큰 판)', () => {
+  it('큰 저장은 압축되고 그대로 풀리며, 작은 저장·옛 저장은 그대로', async () => {
+    const { packSave, unpackSave } = await import('../src/saves');
+    const big = JSON.stringify({ app: 'ocs-webapp', units: Array.from({ length: 5000 }, (_, i) => ({ id: `u${i}`, name: '독일 보병 사단', hex: `${i % 60}.${i % 35}` })) });
+    const packed = await packSave(big);
+    expect(packed.startsWith('OCSZ1:')).toBe(true);
+    expect(packed.length).toBeLessThan(big.length / 4);
+    expect(await unpackSave(packed)).toBe(big);
+    expect(await packSave('{"a":1}')).toBe('{"a":1}');
+    expect(await unpackSave('{"a":1}')).toBe('{"a":1}');
+  });
+});
