@@ -916,6 +916,31 @@ describe('Sicily II 박스 ↔ 지도 (1.2d·1.5b·2.1b, src/rules/sicily2/boxes
   });
 });
 
+describe('Sicily II 1.3 공사 제한·3.4a 기뢰 구역', () => {
+  it('진지 불가, 추축 새 기지 불가, 연합 새 기지 4개까지(개량은 가능), 함선은 기뢰 헥스에 못 들어감', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const { buildLimit, shipForbiddenHex, newAlliedAirbases } = await import('../src/rules/sicily2/construction');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-4a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+    expect(buildLimit(s, 'allied', 'hedgehog', '40.07')).toMatch(/1\.3/);
+    expect(buildLimit(s, 'axis', 'hedgehog', '40.07')).toMatch(/1\.3/);
+    expect(buildLimit(s, 'axis', 'newAirbase', '40.07')).toMatch(/1\.3/);
+    expect(buildLimit(s, 'axis', 'improveAirbase', '40.07')).toBeNull();
+    expect(newAlliedAirbases(s)).toEqual([]);
+    expect(buildLimit(s, 'allied', 'newAirbase', '40.07')).toBeNull();
+    for (const h of ['30.10', '31.10', '32.10', '33.10']) s.airbases.push({ hex: h, side: 'allied', level: 1, builtTurn: s.pos.turn });
+    expect(buildLimit(s, 'allied', 'newAirbase', '34.10')).toMatch(/4개/);
+    expect(buildLimit(s, 'allied', 'improveAirbase', '30.10')).toBeNull();
+    const mined = [...map.hexes.keys()].filter((h) => map.hex(h)!.features.seaMines);
+    expect(mined.length).toBeGreaterThan(0);
+    expect(mined.every((h) => shipForbiddenHex(h, map))).toBe(true);
+    expect(shipForbiddenHex('45.01', map)).toBe(false);
+    // 옛 저장(시작 기지 목록 없음)은 세지 않음
+    delete (s as any).sicily.startAirbases;
+    expect(buildLimit(s, 'allied', 'newAirbase', '34.10')).toBeNull();
+  });
+});
+
 describe('Sicily II 도착표 이벤트·LST 복귀', () => {
   it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');

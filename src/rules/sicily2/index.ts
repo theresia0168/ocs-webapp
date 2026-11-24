@@ -20,6 +20,7 @@ import { sicily, sicilyPeek } from './state';
 import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from './airborne';
 import { scenario5Block, scenario5Commands, scenario5Todos, scenario5Trays } from './scenario5';
 import { garrisonBlock, garrisonCommands, garrisonTodos } from './garrison';
+import { buildLimit, shipForbiddenHex } from './construction';
 
 const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands };
 const WAIT_ANSWERS = ['dropIntercept'];
@@ -251,6 +252,8 @@ export const SICILY2_RULES: GameRules = {
   boxes: sicilyBoxes, // 1.2d·1.5b·2.1b 박스 ↔ 지도
   noSeaTransportBoxes: ['box:Floating Forces'], // 3.2d
   setupBases, // 6.0 배치표의 sicily·sicilyOrToe·toeOrOffmap
+  buildLimit, // 1.3 공사 제한
+  shipForbiddenHex, // 3.4a 기뢰 구역
   placeNames: PLACE_NAMES,
   placeHelp: PLACE_HELP,
   blockAdvance: (s, ctx) => scenario5Block(s, ctx) ?? garrisonBlock(s, ctx),

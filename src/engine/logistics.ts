@@ -194,6 +194,7 @@ export function moveShip(s: GameState, ctx: Ctx, shipId: string, to: HexId): voi
     const hr = ctx.map.hex(h); if (!hr) return false;
     const sea = !ctx.map.isLand(h);
     if (!sea && !(sh.kind === 'landingCraft' && hr.coastal)) return false; // 18.1c
+    if (ctx.rules.shipForbiddenHex?.(h, ctx.map)) return false; // 타이틀 규칙 (예: Sicily II 3.4a 기뢰 구역)
     if (combatUnitsAt(s, h, otherSide(side)).length) return false;
     if (s.ships.some((x) => x.hex === h && x.side !== side && !x.dead)) return false; // 18.1b
     return true;
@@ -483,6 +484,7 @@ export function buildHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[])
   const side = phasingSide(s.pos)!;
   const b = builders(s, ctx, hex, ids, true);
   const hog = hedgehogAt(s, hex);
+  { const why = ctx.rules.buildLimit?.(s, side, 'hedgehog', hex); if (why) throw new RuleError(why); }
   if (hog && hog.side !== side) throw new RuleError('적 진지');
   if (hog && hog.level >= 4) throw new RuleError('최대 레벨 4 (16.0a)');
   if (hog && hog.changedTurn === s.pos.turn) throw new RuleError('턴당 한 레벨만 (16.0b)');
@@ -509,6 +511,7 @@ export function buildAirbase(s: GameState, ctx: Ctx, hex: HexId, ids: string[], 
   const b = builders(s, ctx, hex, ids, false);
   const ab = airbaseAt(s, hex);
   if (ab && ab.side !== side) throw new RuleError('적 기지');
+  { const why = ctx.rules.buildLimit?.(s, side, strip ? 'strip' : ab && !ab.strip ? 'improveAirbase' : 'newAirbase', hex); if (why) throw new RuleError(why); }
   if (strip) {
     if (!ctx.rules.airStripsAllowed) throw new RuleError('이 게임은 비행장(Air Strip) 불허 (15.2)');
     if (ab) throw new RuleError('이미 기지가 있음');
