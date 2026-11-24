@@ -326,7 +326,7 @@ describe('Tree Bark Soup (1.10)·Sausages (1.11)', () => {
   }, 60000);
 });
 
-describe('대량 공격 (3.1)', () => {
+describe('대규모 공세 (3.1)', () => {
   const toStep = (s0: any, side: string, id: string) => {
     let s = s0, n = 0;
     while (!(phasingSide(s.pos) === side && currentStep(s.pos).id === id) && n < 80) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); n++; }
@@ -351,7 +351,7 @@ describe('대량 공격 (3.1)', () => {
     }
     const t = s.pos.turn;
     expect(massiveProblem(s)).toBeNull();
-    expect(CBGB2_RULES.hexActions!(s, map, anyHex)[0]).toMatchObject({ id: 'massive', label: '대량 공격 선언 (남은 4회)' });
+    expect(CBGB2_RULES.hexActions!(s, map, anyHex)[0]).toMatchObject({ id: 'massive', label: '대규모 공세 선언 (남은 4회)' });
     s = CBGB2_RULES.doHexAction!(s, ctx, 'massive', anyHex);
     expect(massiveProblem(s)).toMatch(/진행 중/);
     expect(CBGB2_RULES.hexActions!(s, map, anyHex)[0]!.disabled).toMatch(/진행 중/);

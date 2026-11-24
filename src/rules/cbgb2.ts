@@ -8,13 +8,13 @@
 //   1.3    날씨표 (주사위 1개 = 지면 상태, 1개 = 비행). 제한 비행이면 항공 작전은 이동 페이즈에만
 //   1.10   Tree Bark Soup, 1.11 Sausages: 보급 페이즈에 헥스 정보 칸의 버튼으로 마커를 놓는다
 //   1.13   보충표: 증원 페이즈에 2d6(1941년 −1, 1943년 +1) → 전투기·그 밖 항공·Pax·Eq (지도 세트 일부만 쓰면 포인트마다 주사위로 세트 배정)
-//   3.1    대량 공격: 소련 이동 단계에 선언(4회) → 그 턴 추축 반응 페이즈 없음, 다음 턴 소련 선공. 2.6e 경보 대대 굴림 알림
+//   3.1    대규모 공세: 소련 이동 단계에 선언(4회) → 그 턴 추축 반응 페이즈 없음, 다음 턴 소련 선공. 2.6e 경보 대대 굴림 알림
 //   1.5    보급표: 증원 페이즈에 2d6 → 받는 SP (지도 세트별 보급 상태 + 역사상 주공 +2). 1.12a 철도 수송량(세트 합계)
 //   2.1·3.4a 힙 샷: 독일만
 //   지형 효과표(보통 날씨), 하천 종류(소·대·볼가급), 호수 헥스변
 // 아직 수동·미구현 (docs/cbgb2.md 참고)
 //   1.3 날씨의 지형 효과(진창·결빙 칸)와 2.3 겨울 규칙, 1.5 보급표, 1.9 경제, 1.10 Tree Bark Soup, 1.11 Sausages, 1.12 철도 궤간·구역별 수송량,
-//   1.13 보충표, 1.14 비상 풀, 2.x·3.x·4.x 특별 규칙(대량 공격, 파르티잔, 스탈린 등), 5.0 승리 점수
+//   1.13 보충표, 1.14 비상 풀, 2.x·3.x·4.x 특별 규칙(대규모 공세, 파르티잔, 스탈린 등), 5.0 승리 점수
 // 값이 규칙서에 없어 가정한 것은 '가정'이라고 적었다.
 
 import type { GameRules, GameState } from '../engine/game';
@@ -54,24 +54,24 @@ export function cbReplGoesTo(die: number, sets: CbMapSet[], main: CbMapSet): CbM
 // ---------------- 1.10 Tree Bark Soup, 1.11 Sausages ----------------
 /** 마커 상태 (GameState에 얹는다: s.cb). 놓은 마커는 그 보급 페이즈 동안만 효과 */
 export interface CbMarkers { soup: Record<Side, number>; sausages: number; placed: Array<{ kind: 'soup' | 'sausage'; side: Side; hex: HexId; turn: number; pt: number }>;
-  /** 3.1 대량 공격: 선언한 턴들, 남은 추축 경보 대대 굴림(2.6e) */
+  /** 3.1 대규모 공세: 선언한 턴들, 남은 추축 경보 대대 굴림(2.6e) */
   massive?: { turns: number[]; alertRolls: number } }
 type CbState = GameState & { cb?: CbMarkers };
 export const cbMarkers = (s: GameState): CbMarkers => ((s as CbState).cb ??= { soup: { axis: 0, allied: 0 }, sausages: 0, placed: [] });
-// ---------------- 3.1 대량 공격 ----------------
+// ---------------- 3.1 대규모 공세 ----------------
 export const CB_MASSIVE_MAX = 4;
-/** 대량 공격을 지금 선언할 수 없는 이유 (null = 가능) */
+/** 대규모 공세을 지금 선언할 수 없는 이유 (null = 가능) */
 export function massiveProblem(s: GameState): string | null {
   const ma = (s as CbState).cb?.massive;
   const d = cbDate(s.pos.turn);
   if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'mv.move') return '소련 이동 단계에만 선언 (3.1)';
-  if ((ma?.turns.length ?? 0) >= CB_MASSIVE_MAX) return '대량 공격 4회를 모두 썼음';
-  if (ma?.turns.some((t) => t === s.pos.turn || t === s.pos.turn - 1)) return '대량 공격이 진행 중 (두 턴 동안)';
+  if ((ma?.turns.length ?? 0) >= CB_MASSIVE_MAX) return '대규모 공세 4회를 모두 썼음';
+  if (ma?.turns.some((t) => t === s.pos.turn || t === s.pos.turn - 1)) return '대규모 공세이 진행 중 (두 턴 동안)';
   if (d && d[0] === 1941 && d[1] < 12) return '1941년 12월 1일 전에는 선언할 수 없음 (3.1)';
   if (s.scenario && s.pos.turn === s.scenario.startTurn && s.pos.firstPlayer !== 'allied') return '시나리오 첫 턴에는 소련이 선공일 때만 (3.1)';
   return null;
 }
-/** 이 턴에 대량 공격이 선언됐는가 */
+/** 이 턴에 대규모 공세이 선언됐는가 */
 const massiveOn = (s: GameState, turn: number) => !!(s as CbState).cb?.massive?.turns.includes(turn);
 
 /** 지금 보급 페이즈에 살아 있는 마커 */
@@ -110,7 +110,7 @@ function hexActions(s: GameState, map: MapData, hex: HexId): Array<{ id: string;
     // 3.1: 선언할 수 있을 때(또는 진행 중일 때)만 보인다. 게임 전체 효과라 어느 헥스에서나 같다
     const bad = massiveProblem(s), used = (s as CbState).cb?.massive?.turns.length ?? 0;
     if (bad && !/진행 중/.test(bad)) return [];
-    return [{ id: 'massive', label: `대량 공격 선언 (남은 ${CB_MASSIVE_MAX - used}회)`, title: '이번 턴 추축 반응 페이즈 없음 + 다음 턴 소련 선공. 한 번 쓰면 사라짐 (3.1)', disabled: bad ?? undefined }];
+    return [{ id: 'massive', label: `대규모 공세 선언 (남은 ${CB_MASSIVE_MAX - used}회)`, title: '이번 턴 추축 반응 페이즈 없음 + 다음 턴 소련 선공. 한 번 쓰면 사라짐 (3.1)', disabled: bad ?? undefined }];
   }
   if (!side || currentStep(s.pos).id !== 'supply') return [];
   const cb = cbMarkers(s);
@@ -135,8 +135,8 @@ function doHexAction(prev: GameState, ctx: { map: MapData; rules: GameRules }, i
     ma.turns.push(s.pos.turn);
     ma.alertRolls = 2;
     const n = ma.turns.length;
-    logp(s, `소련: 대량 공격 선언 (${n}/${CB_MASSIVE_MAX}회째, 3.1) — 이번 턴 추축 반응 페이즈 없음, 다음 턴 소련 선공`);
-    notify(s, '소련 대량 공격 선언 (3.1)', [`${n}/${CB_MASSIVE_MAX}회째. 이번 턴 추축 반응 페이즈 없음`, '다음 턴은 굴림 없이 소련이 첫 플레이어', '추축은 다음 두 번의 증원 페이즈에 경보 대대를 굴림 (2.6e)'], 'warn');
+    logp(s, `소련: 대규모 공세 선언 (${n}/${CB_MASSIVE_MAX}회째, 3.1) — 이번 턴 추축 반응 페이즈 없음, 다음 턴 소련 선공`);
+    notify(s, '소련 대규모 공세 선언 (3.1)', [`${n}/${CB_MASSIVE_MAX}회째. 이번 턴 추축 반응 페이즈 없음`, '다음 턴은 굴림 없이 소련이 첫 플레이어', '추축은 다음 두 번의 증원 페이즈에 경보 대대를 굴림 (2.6e)'], 'warn');
     return s;
   }
   if (id !== 'soup' && id !== 'sausage') throw new RuleError(`모르는 행동: ${id}`);
@@ -505,7 +505,7 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   return lines;
 }
 
-/** 2.6e 독일 경보 부대: 대량 공격이 시작된 뒤 추축의 첫 두 증원 페이즈에 2d6 → 그 수까지 경보 대대 (놓기는 수동) */
+/** 2.6e 독일 경보 부대: 대규모 공세이 시작된 뒤 추축의 첫 두 증원 페이즈에 2d6 → 그 수까지 경보 대대 (놓기는 수동) */
 function alertRoll(s: GameState, side: Side): string[] {
   const ma = (s as CbState).cb?.massive;
   if (side !== 'axis' || !ma || ma.alertRolls <= 0) return [];
@@ -518,7 +518,7 @@ function alertRoll(s: GameState, side: Side): string[] {
   return [
     `경보 대대 (2.6e): 2d6 = ${r} → 최대 ${r}개 생성 가능 (지도 위 합계 한도 ${cap}개) — 직접 놓으세요`,
     '놓는 곳: 독일 HQ·추축 기지·독일이 점유한 마을/도시에서 3헥스 안, 한 곳에 하나씩 (적 헥스·금지 지형을 지나 뻗지 못함)',
-    ...(first ? ['이번 대량 공격의 첫 턴: Alarm KG HQ 하나를 새 경보 대대가 놓인 헥스에 추가'] : []),
+    ...(first ? ['이번 대규모 공세의 첫 턴: Alarm KG HQ 하나를 새 경보 대대가 놓인 헥스에 추가'] : []),
   ];
 }
 
@@ -554,9 +554,9 @@ export const CBGB2_RULES: GameRules = {
   id: 'cbgb2',
   hexActions,
   doHexAction,
-  // 3.1: 대량 공격을 선언한 턴에는 추축 반응 페이즈가 없고, 다음 턴은 소련이 첫 플레이어
-  skipStep: (s) => (currentStep(s.pos).phase === 'Reaction' && phasingSide(s.pos) === 'allied' && massiveOn(s, s.pos.turn) ? '소련 대량 공격 (3.1)' : null),
-  fixedFirstPlayer: (s) => (massiveOn(s, s.pos.turn - 1) ? { side: 'allied', why: '대량 공격 둘째 턴 (3.1)' } : null),
+  // 3.1: 대규모 공세을 선언한 턴에는 추축 반응 페이즈가 없고, 다음 턴은 소련이 첫 플레이어
+  skipStep: (s) => (currentStep(s.pos).phase === 'Reaction' && phasingSide(s.pos) === 'allied' && massiveOn(s, s.pos.turn) ? '소련 대규모 공세 (3.1)' : null),
+  fixedFirstPlayer: (s) => (massiveOn(s, s.pos.turn - 1) ? { side: 'allied', why: '대규모 공세 둘째 턴 (3.1)' } : null),
   alwaysSupplied,
   beforeArrivals,
   // 1.3: 지면 주사위 1개 + 비행 주사위 1개 (엔진이 넘기는 2d6 값은 쓰지 않는다). 지형 효과는 installCbWeatherTerrain
