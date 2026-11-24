@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -391,6 +391,53 @@ describe('이름 있는 곳 (places)', () => {
     }
     expect(s.units.find((u) => /^(Sv )?Stalin$/.test(u.name))?.hex ?? KREMLIN).toBe(KREMLIN);
   });
+});
+
+describe('GBII 승리 점수 (4.6)', () => {
+  it('지도 점수 도시: 29곳, 합 172, 헥스가 지도에 있고 종류가 덧씌워진다', () => {
+    build('cbgb2-gbii-7-1');
+    expect(GB_VP_CITIES.length).toBe(29);
+    expect(GB_VP_CITIES.reduce((n, c) => n + c.vp, 0)).toBe(172);
+    const seen = new Set<string>();
+    for (const c of GB_VP_CITIES) {
+      for (const h of c.hexes) {
+        expect(map.hex(h), `${c.name} ${h}`).toBeTruthy();
+        expect(map.hex(h)!.features.settlement, `${c.name} ${h}`).toBe(c.kind);
+        expect(seen.has(h), h).toBe(false); seen.add(h);
+      }
+      // 여러 헥스 도시는 이어져 있다
+      for (const h of c.hexes) expect(c.hexes.length === 1 || c.hexes.some((o) => o !== h && hexDistance(o, h) === 1), `${c.name} ${h}`).toBe(true);
+    }
+  });
+  it('처음 주인은 전선의 어느 쪽인가로, 점수는 독일이 모든 헥스를 가진 도시만', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-6-1'))); // 1941년 10월 1일: 스몰렌스크는 독일, 모스크바·툴라는 소련
+    updateControl(s);
+    const names = axisVpCities(s).map((c) => c.name);
+    expect(names).toContain('Smolensk');
+    expect(names).toContain('Roslavl');
+    expect(names).not.toContain('Moscow');
+    expect(names).not.toContain('Tula');
+    expect(names).not.toContain('Kalinin');
+    const v = CBGB2_RULES.victory!.evaluate(s, ctx);
+    expect(v.vp).toBe(axisVpCities(s).reduce((n, c) => n + c.vp, 0));
+    expect(v.lines[1]).toMatch(/기준: 74보다 크면/);
+    expect(v.verdict).toMatch(v.vp! > 74 ? /독일 승리/ : /소련 승리/);
+    // 칼리닌 두 헥스 가운데 하나만 가지면 점수 없음, 둘 다 가지면 10점
+    const ge = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat');
+    const kal = GB_VP_CITIES.find((c) => c.name === 'Kalinin')!;
+    for (const x of s.units) if (x.side === 'allied' && kal.hexes.includes(x.hex ?? '')) x.hex = MOSCOW[0]!;
+    ge[0]!.hex = kal.hexes[0]!;
+    updateControl(s);
+    expect(axisVpCities(s).map((c) => c.name)).not.toContain('Kalinin');
+    ge[1]!.hex = kal.hexes[1]!;
+    updateControl(s);
+    expect(axisVpCities(s).map((c) => c.name)).toContain('Kalinin');
+    expect(CBGB2_RULES.victory!.evaluate(s, ctx).vp).toBe(v.vp! + 10);
+  }, 60000);
+  it('GBII 지도만 쓰는 판이 아니면 판정하지 않는다', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles')));
+    expect(CBGB2_RULES.victory!.evaluate(s, ctx).verdict).toBe('판정 없음');
+  }, 60000);
 });
 
 describe('모스크바 함락 효과 (4.7)', () => {

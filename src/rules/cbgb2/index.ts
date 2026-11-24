@@ -40,6 +40,7 @@ import { moscowFeature } from './moscow';
 import { cbRebuild } from './rebuild';
 import { replsFeature } from './repls';
 import { cbRailCapOf, cbSeaCapOf, supplyTableFeature } from './supplyTable';
+import { cbVictory } from './victory';
 import { cbWeatherParse, rollCbWeather } from './weather';
 import { winter41Feature } from './winter41';
 
@@ -51,8 +52,8 @@ export { cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus } from './supplyT
 export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
-export { KREMLIN, MOSCOW, isMoscow } from './places';
-export { holder, moscowAxisHexes, moscowFallen, updateControl } from './control';
+export { GB_VP_CITIES, KREMLIN, MOSCOW, isMoscow, type VpCity } from './places';
+export { axisVpCities, holder, moscowAxisHexes, moscowFallen, updateControl } from './control';
 export { winter41Initial, type Winter41 } from './winter41';
 export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
@@ -120,4 +121,6 @@ export const CBGB2_RULES: GameRules = {
   replsExpireEndOfPhase: false,
   airStripsAllowed: true, // 가정값 (시리즈 규칙 15.3)
   portCapacityT: cbPortCapacityT,
+  // 4.6 GBII 승리 점수
+  victory: cbVictory,
 };

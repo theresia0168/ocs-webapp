@@ -4,13 +4,14 @@
 
 import type { GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
+import { hexDistance } from '../../engine/hexgrid';
 import type { Side } from '../../engine/units';
 import { cbOutsideArea } from './area';
-import { MOSCOW } from './places';
+import { GB_VP_CITIES, MOSCOW } from './places';
 import { cbMarkers, cbPeek } from './state';
 
-/** 추적하는 헥스 (지금은 모스크바). 처음 주인은 소련 */
-const TRACKED: readonly HexId[] = MOSCOW;
+/** 추적하는 헥스: 승리 점수 도시 (모스크바 포함) */
+const TRACKED: readonly HexId[] = [...new Set(GB_VP_CITIES.flatMap((c) => c.hexes))];
 
 /** 지금 그 헥스에 있는 쪽 (전투 유닛 기준). 없으면 null */
 function occupier(s: GameState, hex: HexId): Side | null {
@@ -18,13 +19,31 @@ function occupier(s: GameState, hex: HexId): Side | null {
   return null;
 }
 
-/** 점유 기록을 지금 지도에 맞춘다 (상태를 고친다) */
+/**
+ * 처음 주인: 아무도 없는 헥스는 가장 가까운 전투 유닛의 진영 (전선의 어느 쪽에 있는가). 시나리오 책에 처음 주인 표가 없어 쓰는 가정.
+ * 모스크바는 늘 소련에서 시작
+ */
+function nearestSide(s: GameState, hex: HexId): Side {
+  if (MOSCOW.includes(hex)) return 'allied';
+  let best: Side = 'allied', bd = Infinity;
+  for (const u of s.units) {
+    if (!u.hex || u.dead || u.kind !== 'combat') continue;
+    const d = hexDistance(u.hex, hex);
+    if (d < bd) { bd = d; best = u.side; }
+  }
+  return best;
+}
+
+/** 점유 기록을 지금 지도에 맞춘다 (상태를 고친다). 첫 호출이 처음 주인을 정한다 */
 export function updateControl(s: GameState): void {
-  const c = (cbMarkers(s).control ??= {});
+  const cb = cbMarkers(s);
+  const first = !cb.control;
+  const c = (cb.control ??= {});
   for (const h of TRACKED) {
+    if (cbOutsideArea(h)) continue;
     const o = occupier(s, h);
     if (o) c[h] = o;
-    else c[h] ??= 'allied';
+    else if (first || !c[h]) c[h] = nearestSide(s, h);
   }
 }
 
@@ -42,3 +61,8 @@ export const moscowFallen = (s: GameState): boolean => moscowInPlay() && moscowA
 
 /** 4.7a: 반으로 (보통 반올림, 나머지는 잃음) */
 export const halve = (n: number): number => Math.round(n / 2);
+
+/** 4.6: 추축이 가진 승리 점수 도시 (도시의 모든 헥스를 가져야 한다) */
+export function axisVpCities(s: GameState): Array<{ name: string; vp: number }> {
+  return GB_VP_CITIES.filter((c) => c.hexes.every((h) => !cbOutsideArea(h) && holder(s, h) === 'axis')).map((c) => ({ name: c.name, vp: c.vp }));
+}

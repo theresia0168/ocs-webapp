@@ -13,14 +13,35 @@ import type { MapData } from '../../engine/mapdata';
 export const KREMLIN: HexId = 'GB E2.27';
 export const MOSCOW: readonly HexId[] = ['GB E2.27', 'GB E1.27', 'GB E1.28', 'GB E2.26', 'GB E2.28', 'GB E3.27', 'GB E3.28'];
 
+/**
+ * 4.6 GBII 승리 점수 도시: 지도에 인쇄된 '[N]' 표시 (tools/cbgb2/find_vp_labels.py로 찾고, 숫자·이름·도시 헥스는 지도 그림을 보고 읽음).
+ * kind = 지도 그림의 도시 종류 (붉은 시가지 = 대도시, 회색 시가지 = 소도시, 집 몇 채 = 마을). 한 도시가 여러 헥스면 모두 가져야 점수 (4.6).
+ * 놓친 표시가 더 있을 수 있다 — 찾으면 여기 더한다. 로스토프 [10]은 Case Blue 지도라 4.6(GBII 독립 플레이)에는 안 들어간다
+ */
+export interface VpCity { name: string; vp: number; hexes: HexId[]; kind: 'majorCity' | 'minorCity' | 'village' }
+const C = (name: string, vp: number, kind: VpCity['kind'], ...hexes: string[]): VpCity => ({ name, vp, kind, hexes: hexes.map((h) => `GB ${h}`) });
+export const GB_VP_CITIES: readonly VpCity[] = [
+  { name: 'Moscow', vp: 50, kind: 'majorCity', hexes: [...MOSCOW] },
+  C('Kalinin', 10, 'majorCity', 'A52.10', 'A52.09'), C('Smolensk', 10, 'majorCity', 'B12.23', 'B12.22'), C('Yaroslavl', 10, 'majorCity', 'D25.17', 'D25.16'),
+  C('Staraya Russa', 5, 'majorCity', 'A15.33'), C('Rzhev', 5, 'majorCity', 'A38.05'), C('Tula', 5, 'majorCity', 'B59.07'), C('Voronezh', 5, 'majorCity', 'F6.05', 'F7.05'),
+  C('Klin', 5, 'minorCity', 'A58.02'), C('Pushkino', 5, 'minorCity', 'E3.30'), C('Noginsk', 5, 'minorCity', 'E9.26'), C('Ramenskoye', 5, 'minorCity', 'E6.24'),
+  C('Domodedovo', 5, 'minorCity', 'E2.23'), C("Podol'sk", 5, 'minorCity', 'B62.21'), C('Bryansk', 5, 'minorCity', 'C28.32'), C('Ryazan', 5, 'minorCity', 'E16.10', 'E17.10'),
+  C('Nelidovo', 3, 'minorCity', 'A27.07'), C('Kubinka', 3, 'minorCity', 'B58.26'), C('Vyazma', 3, 'minorCity', 'B34.25'), C('Serpukhov', 3, 'minorCity', 'B60.16'),
+  C('Aleksino', 3, 'minorCity', 'B56.11'), C('Roslavl', 3, 'minorCity', 'B16.10'),
+  C('Valday', 2, 'village', 'A31.31'), C('Demyansk', 2, 'village', 'A23.27'), C('Istra', 2, 'village', 'B59.30'), C("Yeln'ya", 2, 'village', 'B21.19'),
+  C('Spas Demyansk', 2, 'village', 'B30.14'), C('Mtsensk', 2, 'village', 'C48.29'), C('Yelets', 2, 'minorCity', 'F2.18'),
+];
+
 /** 자동 분류가 놓친 정착지를 메모리의 지도에 덧씌운다 (지도마다 한 번) */
 const patched = new WeakSet<MapData>();
 export function applyCbPlaces(map: MapData): void {
   if (patched.has(map)) return;
   patched.add(map);
-  for (const id of MOSCOW) {
-    const h = map.hex(id);
-    if (h) h.features.settlement = 'majorCity';
+  for (const c of GB_VP_CITIES) {
+    for (const id of c.hexes) {
+      const h = map.hex(id);
+      if (h) h.features.settlement = c.kind;
+    }
   }
 }
 

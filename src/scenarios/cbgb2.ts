@@ -47,7 +47,7 @@ export interface CbScenario extends ScenarioRules {
   game: 'gb2' | 'cb' | 'combined';
 }
 
-const GB_VP = ['4.6 독립 플레이 승리 점수(지도의 [숫자] VP 헥스 점유) — 자동 계산은 아직 없음, 승리 헥스는 지도에 별로 표시'];
+const GB_VP = ['4.6 독립 플레이 승리 점수: 독일이 가진 도시의 지도 점수([숫자]) 합 — 시나리오 칸에 자동 계산 (선택 규칙 비용·스탈린 점수는 직접 더하고 빼세요)'];
 const ASSUMED = '시나리오 책이 자료에 없어 마지막 턴·첫 플레이어·승리 조건은 가정값 — 규칙서를 확인해 고칠 것';
 const END = cbTurn(1943, 5, 29);
 
