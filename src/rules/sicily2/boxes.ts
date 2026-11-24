@@ -101,6 +101,16 @@ function enter(s: GameState, ctx: Ctx, unitIds: string[], shipIds: string[], box
   }
 }
 
+/** 시작 배치 범위 (규칙서 6.0 배치표): 섬(이탈리아 끝 제외), 섬 또는 이탈리아 끝, 이탈리아 끝 또는 오프맵 */
+export const setupBases: NonNullable<GameRules['setupBases']> = (_s, ctx, where, own, off) => {
+  switch (where) {
+    case 'sicily': return own.filter((h) => !isToeHex(ctx, h));
+    case 'sicilyOrToe': return own;
+    case 'toeOrOffmap': return [...off, ...own.filter((h) => isToeHex(ctx, h))];
+    default: return null;
+  }
+};
+
 export const sicilyBoxes: NonNullable<GameRules['boxes']> = { exitTargets, exit, entryBoxes: [TOE_BOX, FF_BOX], enter };
 
 export const PLACE_NAMES: Record<string, string> = {

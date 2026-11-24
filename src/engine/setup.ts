@@ -1,4 +1,4 @@
-// 시나리오 시작 전 배치: 시나리오 배치표(Sicily II 규칙서 6.0)가 '어디든'으로 둔 항공기의 기지를 플레이어가 고른다.
+// 시나리오 시작 전 배치: 시나리오 배치표(예: Sicily II 규칙서 6.0)가 '어디든'으로 둔 항공기의 기지를 플레이어가 고른다.
 
 import type { HexId } from './hexgrid';
 import type { MapData } from './mapdata';
@@ -10,21 +10,14 @@ export type Ctx = { map: MapData; rules: GameRules };
 
 const clone = <T>(x: T): T => structuredClone(x);
 
-/** 이탈리아 끝(The Toe) 헥스인가: 규칙 모듈이 알려 주지 않으면 없음 */
-function toe(ctx: Ctx, hex: HexId): boolean {
-  const h = ctx.map.hex(hex);
-  return !!h && h.col >= 58 && ctx.map.isLand(hex);
-}
-
 /** 이 배치 묶음이 갈 수 있는 기지: 'off:<이름>' 또는 지도 헥스 */
 export function allowedBases(s: GameState, ctx: Ctx, g: SetupGroup): string[] {
   const off = (ctx.rules.offMapBases?.[g.side] ?? []).map((n) => `off:${n}`);
   const own = s.airbases.filter((b) => b.side === g.side).map((b) => b.hex);
+  const title = ctx.rules.setupBases?.(s, ctx, g.where, own, off);
+  if (title) return title;
   switch (g.where) {
     case 'offmap': return off;
-    case 'sicily': return own.filter((h) => !toe(ctx, h));
-    case 'sicilyOrToe': return own;
-    case 'toeOrOffmap': return [...off, ...own.filter((h) => toe(ctx, h))];
     case 'carrier': return s.ships.filter((x) => x.side === g.side && x.kind === 'carrier' && !x.dead && x.hex && !x.hex.startsWith('box:')).map((x) => x.hex!);
     default: return [...off, ...own];
   }

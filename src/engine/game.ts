@@ -105,6 +105,10 @@ export interface GameRules {
     /** 지도 → 박스 (s는 복사본) */
     enter(s: GameState, ctx: { map: MapData; rules: GameRules }, unitIds: string[], shipIds: string[], box: string): void;
   };
+  /** 해상 수송(19.0)으로 오갈 수 없는 박스 (예: Sicily II 3.2d Floating Forces — 상륙정만) */
+  noSeaTransportBoxes?: string[];
+  /** 시작 배치 묶음의 타이틀 전용 배치 범위(SetupGroup.where) → 갈 수 있는 기지. 모르는 where면 null (엔진 기본: offmap·carrier·그 밖 = 오프맵 + 아군 기지) */
+  setupBases?(s: GameState, ctx: { map: MapData; rules: GameRules }, where: string, own: HexId[], off: string[]): string[] | null;
   /** 화면에 보일 박스 이름·설명 (없으면 'box:' 뒤 이름) */
   placeNames?: Record<string, string>;
   placeHelp?: Record<string, string>;
@@ -324,7 +328,7 @@ export interface ScenarioRules {
 
 export interface SetupGroup {
   side: Side;
-  /** offmap | sicily | sicilyOrToe | toeOrOffmap | any | carrier */
+  /** 엔진: offmap | carrier | any. 그 밖의 값은 타이틀 규칙(GameRules.setupBases)이 정함 (예: Sicily II sicily·sicilyOrToe·toeOrOffmap) */
   where: string;
   label: string;
 }

@@ -882,6 +882,22 @@ describe('Sicily II 박스 ↔ 지도 (1.2d·1.5b·2.1b, src/rules/sicily2/boxes
     expect(SICILY2_RULES.titleTrays!(s, null).some((x) => x.place === ISLAND_ARRIVAL_BOX && x.unitIds.includes(u.id))).toBe(true);
     expect(SICILY2_RULES.placeNames![ISLAND_ARRIVAL_BOX]).toMatch(/섬 도착/);
   });
+  it('시작 배치 범위(6.0)는 Sicily 모듈이 정함: sicily = 이탈리아 끝 제외, toeOrOffmap = 이탈리아 끝 + 오프맵', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const { allowedBases } = await import('../src/engine/setup');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+    const col = (h: string) => Number(h.split('.')[0]);
+    const sic = allowedBases(s, ctx, { side: 'axis', where: 'sicily', label: '' });
+    expect(sic.length).toBeGreaterThan(0);
+    expect(sic.every((h) => col(h) < 58)).toBe(true);
+    const toe = allowedBases(s, ctx, { side: 'axis', where: 'toeOrOffmap', label: '' });
+    expect(toe.some((h) => h.startsWith('off:'))).toBe(true);
+    expect(toe.filter((h) => !h.startsWith('off:')).every((h) => col(h) >= 58)).toBe(true);
+    // 다른 타이틀(규칙 훅 없음)에서는 엔진 기본만
+    expect(allowedBases(s, { map, rules: { ...SICILY2_RULES, setupBases: undefined } }, { side: 'axis', where: 'offmap', label: '' }).every((h) => h.startsWith('off:'))).toBe(true);
+  });
   it('Floating Forces 박스의 상륙정 → NRP (0 MP), NRP → 박스', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const { applyCommand, cmd } = await import('../src/engine/commands');

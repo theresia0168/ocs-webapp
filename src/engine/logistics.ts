@@ -85,10 +85,10 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
     if (u.mpSpent > 0 || u.moved) throw new RuleError(`${u.name}: 해상 수송 전후로 이동 불가 (19.0f C)`);
     load += transportEquivalent(u) * 4;
   }
-  // 오프맵 박스는 개념상 항구가 있어 용량 제한 없음 (Sicily II 1.4). Floating Forces 박스는 해상 수송 불가 (3.2d)
+  // 오프맵 박스는 개념상 항구가 있어 용량 제한 없음 (예: Sicily II 1.4). 타이틀이 막은 박스는 해상 수송 불가 (예: Sicily II 3.2d Floating Forces)
   const isBox = (h: string) => h.startsWith('box:');
   for (const h of [from, to]) {
-    if (h === 'box:Floating Forces') throw new RuleError('Floating Forces 박스는 해상 수송으로 오가지 못함 — 상륙정만 (3.2b, 3.2d)');
+    if (ctx.rules.noSeaTransportBoxes?.includes(h)) throw new RuleError(`${h.slice(4)} 박스는 해상 수송으로 오가지 못함 — 상륙정만 (Sicily II 3.2b, 3.2d)`);
     if (isBox(h) && !ctx.rules.unlimitedSupplyBox?.(s, h, side)) throw new RuleError(`${h.slice(4)}: 아군 오프맵 박스가 아님 (1.4c)`);
     if (!isBox(h) && ctx.rules.portUsable && !ctx.rules.portUsable(h, side) && !lstPortAt(s, h, side)) throw new RuleError(`${h}: 이 진영이 쓸 수 없는 항구 (1.2c)`);
   }
