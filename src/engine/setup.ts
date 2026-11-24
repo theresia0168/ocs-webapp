@@ -76,10 +76,20 @@ export function autoAssignSetup(ctx: Ctx, prev: GameState, side?: 'allied' | 'ax
     const off = bases.find((b) => b.startsWith('off:'));
     if (off) { assignInto(s, ctx, ids, off); continue; }
     // 기지 순서대로 한도(4 + 레벨)까지 채운다 — 비활성기도 한 자리로 쳐서 한 기지에 몰리지 않게
-    const count = new Map(bases.map((b) => [b, s.aircraft.filter((a) => !a.dead && a.base === b).length]));
+    // 나중에 도착할 항공 증원(arrivesTurn)은 아직 지도에 없으니 자리를 차지하지 않는다 — 도착 기지만 고르게 나눠 정해 두고,
+    // 한도는 도착할 때 본다 (13.6a, reinforce.ts)
+    const here = (a: { dead?: boolean; base: string | null; arrivesTurn?: number }, b: string) => !a.dead && a.base === b && a.arrivesTurn === undefined;
+    const count = new Map(bases.map((b) => [b, s.aircraft.filter((a) => here(a, b)).length]));
+    const later = new Map(bases.map((b) => [b, 0]));
     const plan = new Map<string, string[]>();
     for (const id of ids) {
       const a = s.aircraft.find((x) => x.id === id)!;
+      if (a.arrivesTurn !== undefined) {
+        const b = [...bases].sort((x, y) => later.get(x)! - later.get(y)!)[0]!;
+        later.set(b, later.get(b)! + 1);
+        (plan.get(b) ?? plan.set(b, []).get(b)!).push(id);
+        continue;
+      }
       const pick = bases.find((b) => count.get(b)! < activeAirLimit(s, b))
         ?? (a.active ? undefined : [...bases].sort((x, y) => count.get(x)! - count.get(y)!)[0]);
       if (!pick) throw new RuleError(`'${g.label}': 활성 항공기를 더 놓을 기지가 없음 (기지마다 4 + 레벨, 14.2a)`);

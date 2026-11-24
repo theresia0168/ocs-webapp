@@ -528,6 +528,24 @@ describe('스탈린과 정부 (4.5)', () => {
   }, 60000);
 });
 
+describe('시작 배치 자동화', () => {
+  it('모든 시나리오에서 자동 배치가 끝까지 된다 — 나중에 올 항공 증원은 기지 한도를 차지하지 않는다', () => {
+    const fails: string[] = [];
+    for (const x of index) {
+      try {
+        const s = autoSetupAll(ctx, beginGame(ctx, build(x.id)));
+        if (s.setupPhase || s.aircraft.some((a) => a.setup && !a.dead)) fails.push(`${x.id}: 배치가 남음`);
+      } catch (e) { fails.push(`${x.id}: ${(e as Error).message.slice(0, 80)}`); }
+    }
+    expect(fails).toEqual([]);
+    // 합본 7.1 + 7.2: 나중에 올 증원이 많아도 도착 기지가 정해지고, 지금 지도에 있는 활성기는 기지 한도 안
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-1-7-2')));
+    const later = s.aircraft.filter((a) => a.arrivesTurn !== undefined && !a.dead);
+    expect(later.length).toBeGreaterThan(100);
+    expect(later.every((a) => !!a.base)).toBe(true);
+  }, 300000);
+});
+
 describe('전략 승리 (5.0)·독일의 전략 선택 (2.5)', () => {
   it('목표 헥스가 지도에 있고 도시는 이어져 있다', () => {
     build('cbgb2-cb-7-1-7-2');
