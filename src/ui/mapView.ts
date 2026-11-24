@@ -761,22 +761,24 @@ export class MapView {
       if (src.preferred) { c.fillStyle = '#ffde3b'; c.font = 'bold 30px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('★', h.px.x - 52, h.px.y - 96); }
       this.hits.push({ id: `sp:${src.hex}`, hex: src.hex, x: h.px.x - 92, y: h.px.y - 84, w: 80, h: 80 });
     }
-    // 지도 위 기지의 항공기: 카운터 이미지를 작게 겹쳐서
+    // 지도 위 기지의 항공기: 지상 스택처럼 맨 위 한 장 + 가장자리 두께 + 개수 (헥스를 누르면 전부 보임)
     const air = new Map<string, typeof g.aircraft>();
     for (const a of g.aircraft) if (!a.dead && a.base && !a.base.startsWith('off:') && a.arrivesTurn === undefined) (air.get(a.base) ?? air.set(a.base, []).get(a.base)!).push(a);
     for (const [hx, list0] of air) {
       const h = this.map.hex(hx); if (!h) continue;
       const enemy = this.hidden(list0[0]!.side);
-      const list = enemy ? [visibleTopAir(list0)!] : list0;
-      if (enemy && list0.length > 1) this.badge(h.px.x + 56, h.px.y - 62, `${list0.length}`, '#111', '#ffde3b', 11);
-      list.forEach((a, i) => {
-        const im = this.counterImage(a.images?.[a.stepsLost && a.images[1] ? 1 : 0]);
-        const x = h.px.x + 8 + i * 6, y = h.px.y - 62 - i * 6;
-        if (im) { this.ctx.globalAlpha = a.active ? 1 : 0.55; this.ctx.drawImage(im, x, y, 40, 40); this.ctx.globalAlpha = 1; }
-        else this.badge(x + 20, y + 20, a.airType, '#222');
-        if (this.state.selectedAir?.has(a.id)) { this.ctx.strokeStyle = '#ffde3b'; this.ctx.lineWidth = 4; this.ctx.strokeRect(x, y, 40, 40); }
-        this.hits.push({ id: `air:${a.id}`, hex: hx, x, y, w: 40, h: 40 });
-      });
+      const sel = this.state.selectedAir;
+      // 맨 위: 선택한 것 > 활동 > 비활동
+      const rank = (a: (typeof list0)[number]) => (sel?.has(a.id) ? 2 : a.active ? 1 : 0);
+      const top = enemy ? visibleTopAir(list0)! : [...list0].sort((a, b) => rank(a) - rank(b)).at(-1)!;
+      const S = 40, x = h.px.x + 12, y = h.px.y - 62;
+      if (list0.length > 1) this.drawEdges(x, y, S, list0.length, top.side);
+      const im = this.counterImage(top.images?.[top.stepsLost && top.images[1] ? 1 : 0]);
+      if (im) { this.ctx.globalAlpha = top.active ? 1 : 0.55; this.ctx.drawImage(im, x, y, S, S); this.ctx.globalAlpha = 1; }
+      else this.badge(x + S / 2, y + S / 2, top.airType, '#222');
+      if (!enemy && list0.some((a) => sel?.has(a.id))) { this.ctx.strokeStyle = '#ffde3b'; this.ctx.lineWidth = 4; this.ctx.strokeRect(x, y, S, S); }
+      if (list0.length > 1) this.badge(x + S - 2, y + 2, `${list0.length}`, '#111', '#ffde3b', 11);
+      this.hits.push({ id: `air:${top.id}`, hex: hx, x, y, w: S, h: S });
     }
     // 함선
     const ships = new Map<string, typeof g.ships>();
