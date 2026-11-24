@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -391,6 +391,49 @@ describe('이름 있는 곳 (places)', () => {
     }
     expect(s.units.find((u) => /^(Sv )?Stalin$/.test(u.name))?.hex ?? KREMLIN).toBe(KREMLIN);
   });
+});
+
+describe('스탈린과 정부 (4.5)', () => {
+  const toSovietMove = (id: string) => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build(id))), n = 0;
+    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move') && n < 80) { s = advanceStep(ctx, s); n++; }
+    return s;
+  };
+  it('크렘린에서 시작하고 지도 마커로 보인다', () => {
+    const s = build('cbgb2-gbii-7-1');
+    expect(cbMarkers(s).stalin).toEqual({ hex: KREMLIN });
+    expect(s.mapMarkers).toContainEqual({ hex: KREMLIN, image: 'GB2_10_22_S3-R03-C06.png', side: 'allied', label: 'Stalin' });
+    expect(cbMarkers(build('cbgb2-gbii-5-1')).stalin).toBeUndefined(); // 모스크바가 없는 작은 시나리오
+  });
+  it('피난: 소련 이동 단계에 도시 헥스로, 철도 수송량 5 SP, 독일 전략 점수 +1', () => {
+    let s = toSovietMove('cbgb2-gbii-7-4');
+    const tula = GB_VP_CITIES.find((c) => c.name === 'Ryazan')!.hexes[0]!;
+    const open = hexes.find((h) => h.zone === 'GB E' && !h.features.settlement && h.terrains.includes('open'))!.id;
+    expect(CBGB2_RULES.hexActions!(s, map, open).some((a) => a.id === 'stalin')).toBe(false);
+    expect(CBGB2_RULES.hexActions!(s, map, KREMLIN).some((a) => a.id === 'stalin')).toBe(false);
+    expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'stalin', open)).toThrow(/도시 헥스로만/);
+    expect(CBGB2_RULES.hexActions!(s, map, tula).find((a) => a.id === 'stalin')).toMatchObject({ disabled: undefined });
+    const cap = CBGB2_RULES.railCap(s, 'allied');
+    s.railCapUsed.allied = cap - 4;
+    expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'stalin', tula)).toThrow(/철도 수송량 부족/);
+    s.railCapUsed.allied = 0;
+    s = CBGB2_RULES.doHexAction!(s, ctx, 'stalin', tula);
+    expect(cbMarkers(s).stalin).toEqual({ hex: tula, evacuations: 1 });
+    expect(s.railCapUsed.allied).toBe(STALIN_RAIL_COST);
+    expect(s.mapMarkers!.filter((m) => m.label === 'Stalin')).toEqual([{ hex: tula, image: 'GB2_10_22_S3-R03-C06.png', side: 'allied', label: 'Stalin' }]);
+    expect(s.log.some((l) => /스탈린과 정부 피난/.test(l))).toBe(true);
+  }, 60000);
+  it('포획: 독일 공격 가능 유닛이 그 헥스에 들어가면', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-4')));
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('4.5'))!;
+    expect(feat.beforeArrivals!(s, 'axis')).toEqual([]);
+    for (const x of s.units) if (x.side === 'allied' && x.hex === KREMLIN) x.hex = MOSCOW[1]!;
+    s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat' && u.faces.combat?.attackCapable)!.hex = KREMLIN;
+    expect(feat.beforeArrivals!(s, 'axis')[0]).toMatch(/스탈린 포획/);
+    expect(cbMarkers(s).stalin!.captured).toBe(true);
+    expect(s.mapMarkers!.some((m) => m.label === 'Stalin')).toBe(false);
+    expect(feat.beforeArrivals!(s, 'axis')).toEqual([]);
+  }, 60000);
 });
 
 describe('GBII 승리 점수 (4.6)', () => {

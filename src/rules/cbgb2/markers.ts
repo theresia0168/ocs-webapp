@@ -9,7 +9,7 @@ import { enemyZoc } from '../../engine/movement';
 import { d6 } from '../../engine/rng';
 import { currentStep, phasingSide } from '../../engine/sequence';
 import { planSupplyPhase } from '../../engine/supply';
-import { cbMarkers, cbPeek } from './state';
+import { cbMarkers, cbPeek, setCbMapMarkers } from './state';
 import type { CbFeature, HexAction } from './feature';
 
 /** 지금 보급 페이즈에 살아 있는 마커 */
@@ -130,10 +130,10 @@ function place(s: GameState, ctx: { map: MapData }, id: 'soup' | 'sausage', hex:
   cb.placed = cb.placed.filter((m) => m.turn === s.pos.turn && m.pt === s.pos.playerTurn); // 지난 페이즈의 마커는 치운다
   cb.placed.push({ kind: id, side, hex, turn: s.pos.turn, pt: s.pos.playerTurn });
   // 지도에 그릴 마커: 이번 플레이어 턴 동안만 보인다
-  s.mapMarkers = cb.placed.map((m) => ({
+  setCbMapMarkers(s, ['Soup', 'Sausage'], cb.placed.map((m) => ({
     hex: m.hex, side: m.side, turn: m.turn, playerTurn: m.pt, label: m.kind === 'soup' ? 'Soup' : 'Sausage',
     image: m.kind === 'sausage' ? 'GB2_10_22_S2-R07-C10B.png' : m.side === 'axis' ? 'Tree_Bark_Soup_Axis.png' : 'Tree_Bark_Soup_Sv.png',
-  }));
+  })));
   const who = side === 'axis' ? '추축' : '소련';
   if (id === 'soup') {
     cb.soup[side]--;

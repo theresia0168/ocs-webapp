@@ -8,7 +8,7 @@ import type { MapData } from '../../engine/mapdata';
 /**
  * 모스크바의 대도시 헥스 7개 (4.6 '모스크바의 대도시 헥스 일곱', 4.7 '7개 가운데 4개').
  * 근거: GBII 시나리오 책 배치 'E2.27: Stalin' (4.5 스탈린은 크렘린에) + 지도의 대도시 색이 E2.27과 둘레 여섯 헥스에 몰려 있음.
- * 인쇄 지도를 헥스 번호로 대조한 것은 아님 — 가정
+ * VASSAL 시나리오 파일 25개 모두 스탈린 카운터가 GB E2.27에 있고, 화면에서 붉은 시가지 그림의 한가운데임을 확인. 둘레 여섯 헥스는 그림으로 본 것
  */
 export const KREMLIN: HexId = 'GB E2.27';
 export const MOSCOW: readonly HexId[] = ['GB E2.27', 'GB E1.27', 'GB E1.28', 'GB E2.26', 'GB E2.28', 'GB E3.27', 'GB E3.28'];
@@ -16,7 +16,7 @@ export const MOSCOW: readonly HexId[] = ['GB E2.27', 'GB E1.27', 'GB E1.28', 'GB
 /**
  * 4.6 GBII 승리 점수 도시: 지도에 인쇄된 '[N]' 표시 (tools/cbgb2/find_vp_labels.py로 찾고, 숫자·이름·도시 헥스는 지도 그림을 보고 읽음).
  * kind = 지도 그림의 도시 종류 (붉은 시가지 = 대도시, 회색 시가지 = 소도시, 집 몇 채 = 마을). 한 도시가 여러 헥스면 모두 가져야 점수 (4.6).
- * 놓친 표시가 더 있을 수 있다 — 찾으면 여기 더한다. 로스토프 [10]은 Case Blue 지도라 4.6(GBII 독립 플레이)에는 안 들어간다
+ * 표시가 없는 도시 그림(키므리·알렉산드로프·키르자치·랴시스크·말로야로슬라베츠·리빈스크 등)도 훑어 놓친 표시가 없음을 확인. 로스토프 [10]은 Case Blue 지도라 4.6(GBII 독립 플레이)에는 안 들어간다
  */
 export interface VpCity { name: string; vp: number; hexes: HexId[]; kind: 'majorCity' | 'minorCity' | 'village' }
 const C = (name: string, vp: number, kind: VpCity['kind'], ...hexes: string[]): VpCity => ({ name, vp, kind, hexes: hexes.map((h) => `GB ${h}`) });

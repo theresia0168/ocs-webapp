@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
+import { syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -265,6 +265,9 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   cb.sausages = sc.pools?.['Axis Sausages'] ?? 0;
   // 3.1 대규모 공세: 남은 횟수 = 시나리오 파일의 마커 수. 1942년 11월 19일에 시작하는 시나리오는 대규모 공세 도중에 시작
   const d = cbDate(start);
+  // 4.5 스탈린: 시나리오 파일의 스탈린 카운터 자리 (모든 시나리오에서 크렘린)
+  const stalinHex = (sc as unknown as { markers?: { stalin?: string } }).markers?.stalin;
+  if (stalinHex && map.hex(stalinHex)) { cb.stalin = { hex: stalinHex }; syncStalinMarker(s); }
   if (d) cb.winter41 = winter41Initial(d[0], d[1]); // 2.3: 시작 날짜까지 이미 일어난 겨울 사건
   const atStart = !!d && d[0] === 1942 && d[1] === 11 && d[2] === 19;
   cb.massive = { turns: atStart ? [start] : [], alertRolls: atStart ? 2 : 0, left: sc.pools?.['Soviet Massive Assault'] ?? 0, ...(atStart ? { atStart } : {}) };

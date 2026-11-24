@@ -1,0 +1,77 @@
+// Case Blue + GBII 4.5 Stalin and the Government.
+//   - 스탈린(과 정부)은 모스크바 크렘린에서 시작한다. 보통 이동은 못 하고, 소련이 철도 수송량 5 SP를 써서 도시 헥스에서 도시 헥스로 피난시킬 수 있다.
+//     피난할 때마다 독일이 전략 승리 점수 1점.
+//   - 전투력이 없고 보급도 쓰지 않는다. 독일 공격 가능 유닛이 그 헥스에 들어가면 포획.
+//   - 유닛 재건 때 사령부 노릇을 할 수 있다 — 아직 미구현 (엔진 재건은 HQ 유닛을 찾는다).
+// 스탈린은 유닛이 아니라 이 타이틀 상태(s.cb.stalin)와 지도 마커로 둔다 — 엔진의 이동·전투·보급이 건드리지 않게.
+
+import type { GameState } from '../../engine/game';
+import type { HexId } from '../../engine/hexgrid';
+import type { MapData } from '../../engine/mapdata';
+import { logp, notify, RuleError } from '../../engine/game';
+import { currentStep, phasingSide } from '../../engine/sequence';
+import { cbMarkers, cbPeek, setCbMapMarkers } from './state';
+import type { CbFeature } from './feature';
+
+export const STALIN_RAIL_COST = 5;
+const IMAGE = 'GB2_10_22_S3-R03-C06.png';
+
+/** 스탈린 마커를 지도에 (포획·지도 밖이면 지운다) */
+export function syncStalinMarker(s: GameState): void {
+  const st = cbPeek(s)?.stalin;
+  setCbMapMarkers(s, 'Stalin', st?.hex && !st.captured ? [{ hex: st.hex, image: IMAGE, side: 'allied', label: 'Stalin' }] : []);
+}
+
+const isCity = (map: MapData, hex: HexId) => { const k = map.hex(hex)?.features.settlement; return k === 'majorCity' || k === 'minorCity'; };
+const axisAttackerAt = (s: GameState, hex: HexId) => s.units.some((u) => u.side === 'axis' && u.hex === hex && !u.dead && (u.kind === 'combat' || u.kind === 'artillery') && (u.faces.combat ?? u.faces.move).attackCapable);
+
+/** 피난을 못 하는 이유 (null = 가능) */
+export function evacuateProblem(s: GameState, map: MapData, railLeft: number, to: HexId): string | null {
+  const st = cbPeek(s)?.stalin;
+  if (!st?.hex || st.captured) return '스탈린이 지도에 없음';
+  if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'mv.move') return '소련 이동 단계에만 (철도 수송)';
+  if (to === st.hex) return '이미 이 헥스에 있음';
+  if (!isCity(map, to)) return '도시 헥스로만 피난 (4.5)';
+  if (s.units.some((u) => u.side === 'axis' && u.hex === to && !u.dead)) return '추축 유닛이 있는 헥스';
+  if (railLeft < STALIN_RAIL_COST) return `철도 수송량 부족: ${STALIN_RAIL_COST} SP 필요, 남은 ${railLeft}`;
+  return null;
+}
+
+/** 포획 확인: 독일 공격 가능 유닛이 스탈린의 헥스에 있으면 */
+function checkCapture(s: GameState): string[] {
+  const st = cbPeek(s)?.stalin;
+  if (!st?.hex || st.captured || !axisAttackerAt(s, st.hex)) return [];
+  st.captured = true;
+  syncStalinMarker(s);
+  logp(s, `4.5 스탈린 포획: 독일 공격 가능 유닛이 ${st.hex}에 들어감`);
+  return [`스탈린 포획 (4.5): 독일 공격 가능 유닛이 ${st.hex}에 들어감 — 승리 점수는 시나리오 승리 조건을 보고 직접 반영하세요`];
+}
+
+export const stalinFeature: CbFeature = {
+  name: '4.5 스탈린과 정부',
+  afterWeather: (s) => checkCapture(s),
+  beforeArrivals: (s) => checkCapture(s),
+  hexActions(s, map, hex) {
+    const st = cbPeek(s)?.stalin;
+    if (!st?.hex || st.captured || phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'mv.move') return [];
+    if (hex === st.hex || !isCity(map, hex)) return [];
+    // 철도 수송량은 실행할 때 다시 본다 (여기서는 규칙 객체가 없어 남은 양을 모른다)
+    const bad = evacuateProblem(s, map, Infinity, hex);
+    return [{ id: 'stalin', label: `스탈린을 이 도시로 피난 (철도 ${STALIN_RAIL_COST} SP)`, title: `지금 ${st.hex}. 도시 헥스에서 도시 헥스로 철도로만. 피난할 때마다 독일 전략 승리 점수 +1 (4.5). 철도가 이어져 있는지는 직접 확인`, disabled: bad ?? undefined }];
+  },
+  actions: {
+    stalin(s, ctx, hex) {
+      const left = ctx.rules.railCap(s, 'allied') - s.railCapUsed.allied;
+      const bad = evacuateProblem(s, ctx.map, left, hex);
+      if (bad) throw new RuleError(bad);
+      const st = cbMarkers(s).stalin!;
+      const from = st.hex;
+      s.railCapUsed.allied += STALIN_RAIL_COST;
+      st.hex = hex;
+      st.evacuations = (st.evacuations ?? 0) + 1;
+      syncStalinMarker(s);
+      logp(s, `소련: 스탈린과 정부 피난 ${from} → ${hex} (철도 수송량 ${STALIN_RAIL_COST} SP, 4.5) — 독일 전략 승리 점수 +1 (누적 ${st.evacuations})`);
+      notify(s, '스탈린 피난 (4.5)', [`${from} → ${hex} · 철도 수송량 ${STALIN_RAIL_COST} SP 사용`, `독일 전략 승리 점수 +1 (피난 누적 ${st.evacuations}회)`], 'warn');
+    },
+  },
+};

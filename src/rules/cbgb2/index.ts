@@ -25,7 +25,8 @@
 //   rebuild   1.2d 재건표           markers   1.10 Soup·1.11 Sausage
 //   massive   3.1 대규모 공세·2.6e  winter41  2.3 1941–42년 겨울
 //   places    이름 있는 곳          control   점유 추적 ('가졌다')
-//   moscow    4.7 모스크바 함락 효과
+//   moscow    4.7 모스크바 함락 효과  stalin    4.5 스탈린과 정부
+//   victory   4.6 GBII 승리 점수
 //   feature   기능 하나의 꼴
 // 새 규칙은 기능(CbFeature) 하나로 만들어 아래 FEATURES에 넣는다 — 다른 기능이나 엔진을 고치지 않는다.
 
@@ -39,6 +40,7 @@ import { massiveChoosesFlight, massiveFeature } from './massive';
 import { moscowFeature } from './moscow';
 import { cbRebuild } from './rebuild';
 import { replsFeature } from './repls';
+import { stalinFeature } from './stalin';
 import { cbRailCapOf, cbSeaCapOf, supplyTableFeature } from './supplyTable';
 import { cbVictory } from './victory';
 import { cbWeatherParse, rollCbWeather } from './weather';
@@ -52,6 +54,7 @@ export { cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus } from './supplyT
 export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
+export { evacuateProblem, STALIN_RAIL_COST, syncStalinMarker } from './stalin';
 export { GB_VP_CITIES, KREMLIN, MOSCOW, isMoscow, type VpCity } from './places';
 export { axisVpCities, holder, moscowAxisHexes, moscowFallen, updateControl } from './control';
 export { winter41Initial, type Winter41 } from './winter41';
@@ -59,7 +62,7 @@ export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature];
+export const CB_FEATURES: CbFeature[] = [moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }

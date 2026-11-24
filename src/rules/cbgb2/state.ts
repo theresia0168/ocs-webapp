@@ -33,6 +33,8 @@ export interface CbMarkers {
   control?: Record<HexId, Side>;
   /** 4.7 모스크바 함락 효과가 켜져 있다고 알린 상태 */
   moscowFallen?: boolean;
+  /** 4.5 스탈린과 정부: 있는 헥스, 포획됨, 피난 횟수 (stalin.ts) */
+  stalin?: { hex: HexId; captured?: boolean; evacuations?: number };
   /** 3.1 대규모 공세: 선언한 턴들, 남은 추축 경보 대대 굴림(2.6e) */
   massive?: { turns: number[]; alertRolls: number; /** 남은 횟수 (시나리오 파일의 마커 수) */ left: number; /** 시나리오가 대규모 공세 도중에 시작 (11월 19일 시나리오) */ atStart?: boolean } }
 type CbState = GameState & { cb?: CbMarkers };
@@ -50,4 +52,10 @@ export function pickIndex(s: GameState, n: number): number {
     for (let i = 0; i < digits; i++) v = v * 6 + d6(s.rng) - 1;
     if (v < span - (span % n)) return v % n;
   }
+}
+
+/** 지도 마커(GameState.mapMarkers) 가운데 이 이름표(label)들의 것만 갈아 끼운다 — 기능마다 자기 마커만 다룬다 */
+export function setCbMapMarkers(s: GameState, labels: string | string[], list: NonNullable<GameState['mapMarkers']>): void {
+  const mine = new Set(typeof labels === 'string' ? [labels] : labels);
+  s.mapMarkers = [...(s.mapMarkers ?? []).filter((m) => !mine.has(m.label)), ...list];
 }
