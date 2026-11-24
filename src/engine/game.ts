@@ -231,8 +231,6 @@ export interface GameState {
   vpMarks?: Record<string, boolean>;
   /** 남은(가진) 예비 마커 수 (5.7). 없으면 제한 없음 */
   reserveMarkers?: Partial<Record<Side, number>>;
-  /** Sicily II 4.1: 29 PG 사단 방출 대기 (선택 규칙) */
-  pg29?: { released: boolean };
   /** 시나리오 5: 이미 상륙정이 도착해 ALT 굴림만 남은 상륙 (규칙서 6.0) */
   pendingLandings?: Array<{ hex: HexId; side: Side; unitIds: string[]; tokens: number; lcIds: string[] }>;
   /** 시나리오 5: 이미 놓인 공수 임무 (판정만 남음) */

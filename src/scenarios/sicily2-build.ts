@@ -10,8 +10,9 @@ import type { GameState } from '../engine/game';
 import { newGame } from '../engine/state';
 import { isCombatUnit, onMap, type Aircraft, type Dump, type Ship, type Side, type Unit } from '../engine/units';
 import { ISLAND_ARRIVAL_BOX } from '../engine/state';
-import { BOX_OWNER, SICILY2_RULES } from '../rules/sicily2';
+import { BOX_OWNER } from '../rules/sicily2';
 import { SICILY2_SCENARIOS } from './sicily2-scenarios';
+import { sicily } from '../rules/sicily2/state';
 import type { SetupGroup } from '../engine/game';
 import { aircraftFromCounter, shipFromCounter, unitFromCounter, type CounterFile } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
@@ -132,7 +133,7 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
   }
   // 4.1 (선택 규칙, 시나리오 5·6): 29 PG 사단 본대는 7월 14일 증원 페이즈부터 굴림으로 방출 (28일 자동)
   if (opts.has('4.1') && (sc.id === 'sicily2-5b' || sc.id === 'sicily2-6b')) {
-    s.pg29 = { released: false };
+    sicily(s).pg29 = { released: false };
     for (const u of s.units) if (u.formation === '29.PG' && u.arrivesTurn !== undefined && u.arrivesTurn > 2) u.arrivesTurn = 99;
   }
   // 시나리오 5: 공수 임무가 '이미 놓인' 상태로 지도에 있는 공수 BG는 강하한 것으로 센다 (3.3d) — 임무 판정은 생략됨

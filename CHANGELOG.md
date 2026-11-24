@@ -24,6 +24,7 @@
 
 ### 바뀜
 - Case Blue + GBII 규칙을 코어와 분리된 모듈로: `src/rules/cbgb2.ts` 한 파일을 `src/rules/cbgb2/` 폴더(달력·상태·구역·날씨·보급표·보충표·재건표·마커·대규모 공세)로 나누고, 규칙 항목 하나를 기능(`CbFeature`) 하나로 묶어 `index.ts`가 엔진 훅으로 모음. 동작은 그대로. 경계 테스트(`tests/cbgb2-boundary.test.ts`): 코어는 타이틀 모듈·타이틀 id를 모르고, 기능 모듈은 서로를 모름
+- Sicily II 규칙을 코어와 분리된 모듈로: `src/rules/sicily2/` 폴더(규칙 값·승리 판정·상태·2.6b 충성도 검사·3.3d 공수 사단), 시나리오 생성은 `src/scenarios/sicily2-build.ts`. 엔진에는 범용 훅만 남김 — 전투 선언 직후(`onCombatDeclared`), 턴 시작(`onTurnStart`), 공수 강하(`onAirDrop`), 타이틀 명령(`titleCmd` → `titleCommand`), 할 일 패널 항목(`titleTodos`), 박스 보급·안내 문구(`supplyBoxes`·`weatherHint`·`supplyPanelRefs`). Sicily 전용 상태(충성도 결과·공수 강하 수·BG 교환·29 PG 방출)는 `s.sicily` 한 칸으로 — 옛 저장 파일의 칸은 읽을 때 옮겨 담고, 옛 기보의 명령 이름(`tradeAirborne`·`skipAirborneTrade`)도 그대로 재생됨. 동작은 그대로. 경계 테스트 `tests/sicily2-boundary.test.ts`
 
 ## [0.40.0] - 2026-11-24
 

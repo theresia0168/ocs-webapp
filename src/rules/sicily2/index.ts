@@ -14,6 +14,7 @@ import { d6 } from '../../engine/rng';
 import { currentStep } from '../../engine/sequence';
 import * as V from './victory';
 import { onCombatDeclared } from './loyalty';
+import { sicily, sicilyPeek } from './state';
 import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from './airborne';
 
 const TITLE_COMMANDS = { ...airborneCommands };
@@ -199,12 +200,13 @@ function onAircraftArrival(s: GameState, a: import('../../engine/units').Aircraf
 
 /** 4.1 29 PG 사단 (선택 규칙): 7월 14일 추축 증원 페이즈부터 굴림, 5–6이면 본토 도착, 28일엔 자동 */
 function beforeArrivals(s: GameState, side: Side): { title: string; lines: string[]; steps?: NoticeStep[] } | null {
-  if (side !== 'axis' || !s.pg29 || s.pg29.released || s.pos.turn < 2) return null;
+  const peek = sicilyPeek(s).pg29;
+  if (side !== 'axis' || !peek || peek.released || s.pos.turn < 2) return null;
   const auto = s.pos.turn >= 6;
   const r = auto ? 0 : d6(s.rng);
   const go = auto || r >= 5;
   if (go) {
-    s.pg29.released = true;
+    sicily(s).pg29 = { released: true };
     for (const u of s.units) if (u.formation === '29.PG' && u.arrivesTurn === 99) u.arrivesTurn = s.pos.turn;
   }
   logp(s, `29 PG 사단 방출 (4.1): ${auto ? '7월 28일 자동 방출' : `주사위 ${r} → ${go ? '방출, 이번 턴 본토 도착' : '히틀러 미결정, 다음 턴 다시'}`}`);

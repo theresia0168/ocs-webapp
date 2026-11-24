@@ -11,9 +11,11 @@ export interface SicilyState {
   airborneDropped?: Record<string, number>;
   /** 3.3d: 7월 14일 끝에 튀니지에 남은 여분 BG — 죽은 BG와 1:1 교환 가능 (그 다음 턴 동안) */
   airborneTrade?: { turn: number; extras: string[]; formations: string[] };
+  /** 4.1 (선택 규칙): 29 PG 사단 방출 대기 */
+  pg29?: { released: boolean };
 }
 
-const LEGACY = ['loyalty', 'airborneDropped', 'airborneTrade'] as const;
+const LEGACY = ['loyalty', 'airborneDropped', 'airborneTrade', 'pg29'] as const;
 type Legacy = { [K in (typeof LEGACY)[number]]?: SicilyState[K] };
 type WithSicily = GameState & { sicily?: SicilyState } & Legacy;
 

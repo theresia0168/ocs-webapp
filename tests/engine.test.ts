@@ -818,6 +818,15 @@ describe('예비 마커 (5.7)·29 PG 방출 (4.1)', () => {
     const n = SICILY2_RULES.beforeArrivals!(s, 'axis');
     expect(n!.lines[0]).toContain('자동');
     expect(s.units.filter((u) => u.formation === '29.PG').every((u) => u.arrivesTurn !== 99)).toBe(true);
+  });  it('4.1: 옛 저장(맨 위 s.pg29)도 이어서 방출 굴림, 방출 뒤엔 다시 굴리지 않음', async () => {
+    const { s } = await load('sicily2-5b', ['4.1']);
+    (s as any).pg29 = (s as any).sicily.pg29; delete (s as any).sicily; // 옛 저장 꼴
+    s.pos.turn = 6;
+    expect(SICILY2_RULES.beforeArrivals!(s, 'axis')!.lines[0]).toContain('자동');
+    expect((s as any).pg29).toBeUndefined();
+    expect((s as any).sicily.pg29).toEqual({ released: true });
+    s.pos.turn = 7;
+    expect(SICILY2_RULES.beforeArrivals!(s, 'axis')).toBeNull();
   });
 });
 
