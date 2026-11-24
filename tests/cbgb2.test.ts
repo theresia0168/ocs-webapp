@@ -372,6 +372,8 @@ describe('대규모 공세 (3.1)', () => {
   it('1941년 12월 전·남의 단계에는 선언 못 함', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-5-1'))); // 1941년 10월
     s = toStep(s, 'allied', 'mv.move');
+    expect(massiveProblem(s)).toMatch(/남은 대규모 공세가 없음/); // 5.1에는 마커가 없다
+    cbMarkers(s).massive!.left = 4;
     expect(massiveProblem(s)).toMatch(/12월 1일/);
     expect(CBGB2_RULES.hexActions!(s, map, anyHex)).toEqual([]);
     expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'massive', anyHex)).toThrow(/12월 1일/);
@@ -385,6 +387,8 @@ describe('대규모 공세 (3.1)', () => {
       s = toStep(s, 'allied', 'mv.move');
     }
     const t = s.pos.turn;
+    expect(massiveProblem(s)).toMatch(/남은 대규모 공세가 없음/); // 연습 시나리오에는 마커가 없다
+    cbMarkers(s).massive!.left = 4;
     expect(massiveProblem(s)).toBeNull();
     expect(CBGB2_RULES.hexActions!(s, map, anyHex)[0]).toMatchObject({ id: 'massive', label: '대규모 공세 선언 (남은 4회)' });
     s = CBGB2_RULES.doHexAction!(s, ctx, 'massive', anyHex);
@@ -408,15 +412,43 @@ describe('대규모 공세 (3.1)', () => {
     expect(s.pos.turn).toBe(t + 1);
     while (s.pos.turn < t + 3) s = advanceStep(ctx, s);
     expect(s.log.filter((l) => /경보 대대 굴림 \(2\.6e\)/.test(l)).length).toBe(2);
-    expect(cbMarkers(s).massive).toMatchObject({ turns: [t], alertRolls: 0 });
+    expect(cbMarkers(s).massive).toMatchObject({ turns: [t], alertRolls: 0, left: 3 });
     s = toStep(s, 'allied', 'mv.move');
     expect(massiveProblem(s)).toBeNull();
   }, 120000);
+  it('남은 횟수는 시나리오 파일의 마커 수', () => {
+    expect(cbMarkers(build('cbgb2-gbii-7-1')).massive).toMatchObject({ left: 4, turns: [] });
+    expect(cbMarkers(build('cbgb2-gbii-7-4')).massive).toMatchObject({ left: 3 });
+    expect(cbMarkers(build('cbgb2-gbii-5-1')).massive).toMatchObject({ left: 0 });
+  });
+  it('11월 19일 시나리오는 대규모 공세 도중에 시작: 반응 없음, 비행 날씨는 소련이 고름, 다음 턴 소련 선공', () => {
+    const b = build('cbgb2-gbii-7-8');
+    expect(cbMarkers(b).massive).toMatchObject({ left: 2, turns: [b.scenario!.startTurn], alertRolls: 2, atStart: true });
+    let s = autoSetupAll(ctx, beginGame(ctx, b));
+    s = toStep(s, 'allied', 'reinforcement');
+    expect(s.pos.turn).toBe(b.scenario!.startTurn);
+    expect(s.weather).toMatch(/비행 정상 .*소련이 고름/);
+    const act = CBGB2_RULES.hexActions!(s, map, anyHex);
+    expect(act[0]).toMatchObject({ id: 'flight' });
+    s = CBGB2_RULES.doHexAction!(s, ctx, 'flight', anyHex);
+    expect(cbWeatherParse(s.weather)!.limited).toBe(true);
+    s = CBGB2_RULES.doHexAction!(s, ctx, 'flight', anyHex);
+    expect(cbWeatherParse(s.weather)!.limited).toBe(false);
+    s = toStep(s, 'allied', 'mv.move');
+    expect(massiveProblem(s)).toMatch(/진행 중/);
+    expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'flight', anyHex)).toThrow(/첫 턴/);
+    const t = s.pos.turn;
+    const seen: string[] = [];
+    while (s.pos.turn === t && phasingSide(s.pos) === 'allied') { s = advanceStep(ctx, s); seen.push(currentStep(s.pos).id); }
+    expect(seen.some((x) => x.startsWith('re.'))).toBe(false);
+    while (!(s.pos.turn === t + 1 && s.pos.playerTurn === 1)) s = advanceStep(ctx, s);
+    expect(s.pos.firstPlayer).toBe('allied');
+  }, 180000);
   it('네 번 쓰면 끝', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles')));
     s = toStep(s, 'allied', 'mv.move');
-    cbMarkers(s).massive = { turns: [1, 2, 3, 4], alertRolls: 0 };
-    expect(massiveProblem(s)).toMatch(/모두 썼음/);
+    cbMarkers(s).massive = { turns: [1, 2, 3, 4], alertRolls: 0, left: 0 };
+    expect(massiveProblem(s)).toMatch(/남은 대규모 공세가 없음/);
     expect(CBGB2_RULES.hexActions!(s, map, anyHex)).toEqual([]);
   }, 60000);
 });

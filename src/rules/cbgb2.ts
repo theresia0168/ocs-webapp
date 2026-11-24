@@ -9,7 +9,7 @@
 //   1.10   Tree Bark Soup, 1.11 Sausages: 보급 페이즈에 헥스 정보 칸의 버튼으로 마커를 놓는다
 //   1.13   보충표: 증원 페이즈에 2d6(1941년 −1, 1943년 +1) → 전투기·그 밖 항공·Pax·Eq (지도 세트 일부만 쓰면 포인트마다 주사위로 세트 배정)
 //   1.13a  싼 소련 보병: 그 턴 보충표에서 Pax를 받았으면 Pax 1로 12-2-2·11-1-1·10-0-1 소총 사단 하나를 무작위로 완편 재건 (증원 페이즈, 헥스 버튼)
-//   3.1    대규모 공세: 소련 이동 단계에 선언(4회) → 그 턴 추축 반응 페이즈 없음, 다음 턴 소련 선공. 2.6e 경보 대대 굴림 알림
+//   3.1    대규모 공세: 소련 이동 단계에 선언(횟수 = 시나리오 파일의 마커 수) → 그 턴 추축 반응 페이즈 없음, 다음 턴 소련 선공. 2.6e 경보 대대 굴림 알림
 //   1.5    보급표: 증원 페이즈에 2d6 → 받는 SP (지도 세트별 보급 상태 + 역사상 주공 +2). 1.12a 철도 수송량(세트 합계)
 //   2.1·3.4a 힙 샷: 독일만
 //   지형 효과표(보통 날씨), 하천 종류(소·대·볼가급), 호수 헥스변
@@ -60,7 +60,7 @@ export interface CbMarkers { soup: Record<Side, number>; sausages: number; place
   /** 1.13a 싼 소련 보병: 보충표에서 Pax를 받은 턴, 이미 쓴 턴 */
   cheap?: { paxTurn: number; usedTurn: number };
   /** 3.1 대규모 공세: 선언한 턴들, 남은 추축 경보 대대 굴림(2.6e) */
-  massive?: { turns: number[]; alertRolls: number } }
+  massive?: { turns: number[]; alertRolls: number; /** 남은 횟수 (시나리오 파일의 마커 수) */ left: number; /** 시나리오가 대규모 공세 도중에 시작 (11월 19일 시나리오) */ atStart?: boolean } }
 type CbState = GameState & { cb?: CbMarkers };
 export const cbMarkers = (s: GameState): CbMarkers => ((s as CbState).cb ??= { soup: { axis: 0, allied: 0 }, sausages: 0, placed: [] });
 // ---------------- 1.13a 싼 소련 보병 ----------------
@@ -97,19 +97,24 @@ export function cheapProblem(s: GameState, map: MapData, hex: HexId): string | n
 }
 
 // ---------------- 3.1 대규모 공세 ----------------
-export const CB_MASSIVE_MAX = 4;
-/** 대규모 공세을 지금 선언할 수 없는 이유 (null = 가능) */
+/** 대규모 공세를 지금 선언할 수 없는 이유 (null = 가능) */
 export function massiveProblem(s: GameState): string | null {
   const ma = (s as CbState).cb?.massive;
   const d = cbDate(s.pos.turn);
   if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'mv.move') return '소련 이동 단계에만 선언 (3.1)';
-  if ((ma?.turns.length ?? 0) >= CB_MASSIVE_MAX) return '대규모 공세 4회를 모두 썼음';
-  if (ma?.turns.some((t) => t === s.pos.turn || t === s.pos.turn - 1)) return '대규모 공세이 진행 중 (두 턴 동안)';
+  if ((ma?.left ?? 0) <= 0) return '남은 대규모 공세가 없음 (3.1)';
+  if (ma?.turns.some((t) => t === s.pos.turn || t === s.pos.turn - 1)) return '대규모 공세가 진행 중 (두 턴 동안)';
   if (d && d[0] === 1941 && d[1] < 12) return '1941년 12월 1일 전에는 선언할 수 없음 (3.1)';
   if (s.scenario && s.pos.turn === s.scenario.startTurn && s.pos.firstPlayer !== 'allied') return '시나리오 첫 턴에는 소련이 선공일 때만 (3.1)';
   return null;
 }
-/** 이 턴에 대규모 공세이 선언됐는가 */
+/** 3.1 특별 날씨를 고를 수 있는 때: 대규모 공세로 시작하는 시나리오의 첫 턴, 소련 정비·증원 페이즈 */
+function flightChoiceOpen(s: GameState): boolean {
+  const ma = (s as CbState).cb?.massive;
+  const st = currentStep(s.pos).id;
+  return !!ma?.atStart && s.scenario?.startTurn === s.pos.turn && phasingSide(s.pos) === 'allied' && (st === 'refit' || st === 'reinforcement') && !!cbWeatherParse(s.weather);
+}
+/** 이 턴에 대규모 공세가 선언됐는가 */
 const massiveOn = (s: GameState, turn: number) => !!(s as CbState).cb?.massive?.turns.includes(turn);
 
 /** 지금 보급 페이즈에 살아 있는 마커 */
@@ -144,11 +149,16 @@ function markerProblem(s: GameState, map: MapData, kind: 'soup' | 'sausage', hex
 
 function hexActions(s: GameState, map: MapData, hex: HexId): Array<{ id: string; label: string; title?: string; disabled?: string }> {
   const side = phasingSide(s.pos);
+  if (flightChoiceOpen(s)) {
+    // 3.1 특별 날씨: 대규모 공세로 시작하는 시나리오의 첫 턴은 소련이 비행 날씨를 고른다
+    const lim = !!cbWeatherParse(s.weather)?.limited;
+    return [{ id: 'flight', label: `비행 날씨를 '${lim ? '정상' : '제한'}'으로 (지금 ${lim ? '제한' : '정상'})`, title: '대규모 공세로 시작하는 시나리오: 첫 턴은 비행 굴림 없이 소련이 고름. 소련 정비·증원 페이즈 동안 바꿀 수 있음 (3.1)' }];
+  }
   if (side === 'allied' && currentStep(s.pos).id === 'mv.move') {
     // 3.1: 선언할 수 있을 때(또는 진행 중일 때)만 보인다. 게임 전체 효과라 어느 헥스에서나 같다
-    const bad = massiveProblem(s), used = (s as CbState).cb?.massive?.turns.length ?? 0;
+    const bad = massiveProblem(s), left = (s as CbState).cb?.massive?.left ?? 0;
     if (bad && !/진행 중/.test(bad)) return [];
-    return [{ id: 'massive', label: `대규모 공세 선언 (남은 ${CB_MASSIVE_MAX - used}회)`, title: '이번 턴 추축 반응 페이즈 없음 + 다음 턴 소련 선공. 한 번 쓰면 사라짐 (3.1)', disabled: bad ?? undefined }];
+    return [{ id: 'massive', label: `대규모 공세 선언 (남은 ${left}회)`, title: '이번 턴 추축 반응 페이즈 없음 + 다음 턴 소련 선공. 한 번 쓰면 사라짐 (3.1)', disabled: bad ?? undefined }];
   }
   if (side === 'allied' && currentStep(s.pos).id === 'reinforcement') {
     // 1.13a: 재건할 수 있는 곳(전투 모드 HQ 2헥스 안)에서만 보인다
@@ -171,16 +181,25 @@ function hexActions(s: GameState, map: MapData, hex: HexId): Array<{ id: string;
 }
 
 function doHexAction(prev: GameState, ctx: { map: MapData; rules: GameRules }, id: string, hex: HexId): GameState {
+  if (id === 'flight') {
+    const s = structuredClone(prev);
+    if (!flightChoiceOpen(s)) throw new RuleError('비행 날씨는 대규모 공세로 시작하는 시나리오의 첫 턴, 소련 정비·증원 페이즈에만 고름 (3.1)');
+    const w = cbWeatherParse(s.weather)!;
+    w.limited = !w.limited;
+    s.weather = s.weather.replace(/북부 .+? · 남부 .+? · 비행 (제한|정상)/, cbWeatherText(w));
+    logp(s, `소련: 첫 턴 비행 날씨를 '${w.limited ? '제한' : '정상'}'으로 고름 (3.1 특별 날씨)`);
+    return s;
+  }
   if (id === 'massive') {
     const s = structuredClone(prev);
     const bad = massiveProblem(s);
     if (bad) throw new RuleError(bad);
-    const ma = (cbMarkers(s).massive ??= { turns: [], alertRolls: 0 });
+    const ma = cbMarkers(s).massive!;
     ma.turns.push(s.pos.turn);
     ma.alertRolls = 2;
-    const n = ma.turns.length;
-    logp(s, `소련: 대규모 공세 선언 (${n}/${CB_MASSIVE_MAX}회째, 3.1) — 이번 턴 추축 반응 페이즈 없음, 다음 턴 소련 선공`);
-    notify(s, '소련 대규모 공세 선언 (3.1)', [`${n}/${CB_MASSIVE_MAX}회째. 이번 턴 추축 반응 페이즈 없음`, '다음 턴은 굴림 없이 소련이 첫 플레이어', '추축은 다음 두 번의 증원 페이즈에 경보 대대를 굴림 (2.6e)'], 'warn');
+    ma.left--;
+    logp(s, `소련: 대규모 공세 선언 (남은 ${ma.left}회, 3.1) — 이번 턴 추축 반응 페이즈 없음, 다음 턴 소련 선공`);
+    notify(s, '소련 대규모 공세 선언 (3.1)', [`남은 대규모 공세 ${ma.left}회. 이번 턴 추축 반응 페이즈 없음`, '다음 턴은 굴림 없이 소련이 첫 플레이어', '추축은 다음 두 번의 증원 페이즈에 경보 대대를 굴림 (2.6e)'], 'warn');
     return s;
   }
   if (id === 'cheap') {
@@ -441,6 +460,11 @@ function rollWeather(s: GameState): string {
   // GBII 시나리오 5.1·5.2·5.3·7.1: 1941년 10월 1일은 비행 굴림 없이 항상 비행 가능
   const freeFlight = d[0] === 1941 && d[1] === 10 && d[2] === 1 && s.scenario?.startTurn === s.pos.turn;
   if (freeFlight) w.limited = false;
+  // 3.1 특별 날씨: 대규모 공세로 시작하는 시나리오의 첫 턴은 소련이 고른다 (기본 정상, 헥스 버튼으로 바꿈)
+  if ((s as CbState).cb?.massive?.atStart && s.scenario?.startTurn === s.pos.turn) {
+    w.limited = false;
+    return `${cbWeatherText(w)} (지면 주사위 ${g}, 비행은 소련이 고름 — 3.1)`;
+  }
   return `${cbWeatherText(w)} (지면 주사위 ${g}${freeFlight ? ', 첫 턴은 비행 굴림 없음' : `, 비행 주사위 ${f}`})`;
 }
 
@@ -567,7 +591,7 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   return lines;
 }
 
-/** 2.6e 독일 경보 부대: 대규모 공세이 시작된 뒤 추축의 첫 두 증원 페이즈에 2d6 → 그 수까지 경보 대대 (놓기는 수동) */
+/** 2.6e 독일 경보 부대: 대규모 공세가 시작된 뒤 추축의 첫 두 증원 페이즈에 2d6 → 그 수까지 경보 대대 (놓기는 수동) */
 function alertRoll(s: GameState, side: Side): string[] {
   const ma = (s as CbState).cb?.massive;
   if (side !== 'axis' || !ma || ma.alertRolls <= 0) return [];
@@ -616,7 +640,7 @@ export const CBGB2_RULES: GameRules = {
   id: 'cbgb2',
   hexActions,
   doHexAction,
-  // 3.1: 대규모 공세을 선언한 턴에는 추축 반응 페이즈가 없고, 다음 턴은 소련이 첫 플레이어
+  // 3.1: 대규모 공세를 선언한 턴에는 추축 반응 페이즈가 없고, 다음 턴은 소련이 첫 플레이어
   skipStep: (s) => (currentStep(s.pos).phase === 'Reaction' && phasingSide(s.pos) === 'allied' && massiveOn(s, s.pos.turn) ? '소련 대규모 공세 (3.1)' : null),
   fixedFirstPlayer: (s) => (massiveOn(s, s.pos.turn - 1) ? { side: 'allied', why: '대규모 공세 둘째 턴 (3.1)' } : null),
   alwaysSupplied,

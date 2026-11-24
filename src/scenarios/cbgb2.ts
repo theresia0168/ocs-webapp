@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { cbMarkers, cbPlayArea, cbRebuild, installCbWeatherTerrain, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
+import { cbDate, cbMarkers, cbPlayArea, cbRebuild, installCbWeatherTerrain, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -263,6 +263,10 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   cb.soup.allied = sc.pools?.['Soviet Tree Bark Soup'] ?? 0;
   cb.soup.axis = sc.pools?.['Axis Tree Bark Soup'] ?? 0;
   cb.sausages = sc.pools?.['Axis Sausages'] ?? 0;
+  // 3.1 대규모 공세: 남은 횟수 = 시나리오 파일의 마커 수. 1942년 11월 19일에 시작하는 시나리오는 대규모 공세 도중에 시작
+  const d = cbDate(start);
+  const atStart = !!d && d[0] === 1942 && d[1] === 11 && d[2] === 19;
+  cb.massive = { turns: atStart ? [start] : [], alertRolls: atStart ? 2 : 0, left: sc.pools?.['Soviet Massive Assault'] ?? 0, ...(atStart ? { atStart } : {}) };
   s.setupGroups = setupGroups;
   s.trainbusting = [];
   s.scenarioTitle = `${rules?.name ?? sc.title} (${sc.turnNames[start - 1] ?? ''} 시작)`;
