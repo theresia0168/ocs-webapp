@@ -37,7 +37,13 @@ export const GB_VP_CITIES: readonly VpCity[] = [
  * 그로즈니: 시나리오 6.1·7.9의 승리 조건 ('either hex of Grozny' — 두 헥스)
  */
 export const GROZNY: readonly HexId[] = ['CB K32.08', 'CB K32.09'];
-const OTHER_CITIES: ReadonlyArray<{ hexes: readonly HexId[]; kind: VpCity['kind'] }> = [{ hexes: GROZNY, kind: 'minorCity' }];
+/** 크라스노다르: 규칙서 '도시 헥스 15개' 목록의 'Krasnodar (3)' — 붉은 시가지 G19.03과 회색 시가지 G18.03·G20.02. 시나리오 7.9 승리 조건 */
+export const KRASNODAR: readonly HexId[] = ['CB G19.03', 'CB G18.03', 'CB G20.02'];
+/** 투압세: 흑해 항구(용량 1) 마을. 시나리오 7.9 승리 조건 */
+export const TUAPSE: readonly HexId[] = ['CB J18.23'];
+const OTHER_CITIES: ReadonlyArray<{ hexes: readonly HexId[]; kind: VpCity['kind'] }> = [
+  { hexes: GROZNY, kind: 'minorCity' }, { hexes: ['CB G19.03'], kind: 'majorCity' }, { hexes: ['CB G18.03', 'CB G20.02'], kind: 'minorCity' }, { hexes: TUAPSE, kind: 'village' },
+];
 
 /** 자동 분류가 놓친 정착지를 메모리의 지도에 덧씌운다 (지도마다 한 번) */
 const patched = new WeakSet<MapData>();

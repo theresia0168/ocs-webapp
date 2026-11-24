@@ -31,6 +31,8 @@ export interface CbScenarioInfo {
    * 소련: axisAll 가운데 하나라도 소련 공격 가능 유닛이 차지(보급 무관)하고 city의 모든 헥스를 가짐. 그 밖은 무승부
    */
   hexVictory?: { axisAll: HexId[]; city: { name: string; hexes: HexId[] } };
+  /** 도시 보유로 가리는 승리 (예: 7.9): 독일이 게임 끝에 이 도시들을 모두 가지면 독일 승리, 아니면 소련 승리 */
+  cityVictory?: { axisAll: Array<{ name: string; hexes: HexId[] }> };
   /** 이 시나리오에는 주공(Schwerpunkt)이 없다 — 보급 상태 +2·철도 보너스 없음 (예: 7.9) */
   noMainEffort?: boolean;
   area?: CbArea;

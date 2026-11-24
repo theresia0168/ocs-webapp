@@ -55,7 +55,7 @@ export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, type CbRepl } 
 export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
 export { evacuateProblem, STALIN_RAIL_COST, syncStalinMarker } from './stalin';
-export { GB_VP_CITIES, GROZNY, KREMLIN, MOSCOW, isMoscow, type VpCity } from './places';
+export { GB_VP_CITIES, GROZNY, KRASNODAR, TUAPSE, KREMLIN, MOSCOW, isMoscow, type VpCity } from './places';
 export { axisVpCities, holder, moscowAxisHexes, moscowFallen, updateControl } from './control';
 export { winter41Initial, type Winter41 } from './winter41';
 export { bindCbMap } from './area';

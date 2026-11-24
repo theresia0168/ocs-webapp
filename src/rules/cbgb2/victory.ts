@@ -48,9 +48,24 @@ function hexVictory(s: GameState, ctx: { map: MapData; rules: GameRules }): { li
   };
 }
 
+/** 도시 보유 승리 (시나리오의 cityVictory) */
+function cityVictory(s: GameState): { lines: string[]; verdict: string } {
+  const cv = cbScenario(s)!.cityVictory!;
+  const held = cv.axisAll.filter((c) => c.hexes.every((h) => holder(s, h) === 'axis'));
+  const miss = cv.axisAll.filter((c) => !held.includes(c));
+  return {
+    lines: [
+      `독일이 가진 목표 도시 ${held.length}/${cv.axisAll.length}: ${held.map((c) => c.name).join(', ') || '없음'}${miss.length ? ` — 못 가진 곳 ${miss.map((c) => c.name).join(', ')}` : ''}`,
+      '게임 끝의 상태로 판정 (지금 상태 기준으로 보인 것). 도시의 모든 헥스를 가져야 하고, 주인은 턴 시작과 증원 페이즈에 확인한 것',
+    ],
+    verdict: miss.length ? '소련 승리' : '독일 승리',
+  };
+}
+
 export const cbVictory: NonNullable<GameRules['victory']> = {
   evaluate(s, ctx) {
     if (cbScenario(s)?.hexVictory) return hexVictory(s, ctx);
+    if (cbScenario(s)?.cityVictory) return cityVictory(s);
     if (!usesGbVp(s)) return { lines: ['이 시나리오는 4.6 GBII 승리 점수를 쓰지 않음 (5.0 전략 승리 — 미구현)'], verdict: '판정 없음' };
     const held = axisVpCities(s);
     const vp = held.reduce((n, c) => n + c.vp, 0);

@@ -40,7 +40,8 @@ export function updateControl(s: GameState): void {
   const first = !cb.control;
   const c = (cb.control ??= {});
   // 시나리오 승리 조건이 '가졌는가'를 묻는 도시도 함께 추적
-  for (const h of [...TRACKED, ...(cbScenario(s)?.hexVictory?.city.hexes ?? [])]) {
+  const sc = cbScenario(s);
+  for (const h of [...TRACKED, ...(sc?.hexVictory?.city.hexes ?? []), ...(sc?.cityVictory?.axisAll.flatMap((c) => c.hexes) ?? [])]) {
     if (cbOutsideArea(h)) continue;
     const o = occupier(s, h);
     if (o) c[h] = o;

@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { GROZNY, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { GROZNY, KRASNODAR, TUAPSE, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -32,7 +32,7 @@ export function cbTurn(y: number, m: number, d: number): number {
   throw new Error(`턴 날짜가 아님: ${y}-${m}-${d}`);
 }
 
-export interface CbScenario extends ScenarioRules, Pick<CbScenarioInfo, 'hexVictory' | 'supplyStatus' | 'replMod' | 'replDirect' | 'noTruckAttrition' | 'noMainEffort'> {
+export interface CbScenario extends ScenarioRules, Pick<CbScenarioInfo, 'hexVictory' | 'cityVictory' | 'supplyStatus' | 'replMod' | 'replDirect' | 'noTruckAttrition' | 'noMainEffort'> {
   lastTurn: number;
   railCap?: Partial<Record<Side, number>>;
   /** 매 턴 받는 SP (작은 시나리오) */
@@ -110,7 +110,7 @@ export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
   'cbgb2-cb-training-stalingrad-relief-operation': cb('cb', 'Case Blue 연습: Stalingrad Relief Operation', [1942, 12, 12], [1942, 12, 26], 'axis', ['턴 마커가 없어 시작 날짜도 가정 (1942년 12월 12일)', '플레이 구역: 보드 CB NE — 가정'], ['CB NE']),
   'cbgb2-cb-7-9': book(cb('cb', 'Case Blue 7.9 Change of Course: Drive for Oil (1942년 7월 26일)', [1942, 7, 26], [1942, 10, 19], 'axis', ['이 시나리오에는 양쪽 모두 주공(Schwerpunkt)이 없음 (보급표·철도 수송량에 자동 반영)', '추축 보급원: 평소 것에 더해 G21.35·G40.35·G45.35 (새 SP와 유닛이 여기로 올 수 있음) — 직접 적용', '추축 예비 마커 10', '북쪽 지도 가장자리에서 EatG 지도로 나가는 철도는 막힌 것으로 침 (보급원·증원 진입 불가)', '소련: 예비 마커 4, 대규모 공세 없음, 해상 강습 1', '지도 F는 대부분 빼도 됨 (케르치 해협 둘레의 기지는 포함 가능)']), ['axis', 'allied'],
     ['독일 승리: 게임 끝에 그로즈니, 크라스노다르, 투압세를 모두 가짐', '(시나리오 머리말에는 "See 5.0 Strategic Victory"도 적혀 있음)'],
-    { reserveMarkers: { allied: 4, axis: 10 }, mapSets: ['CB'], noMainEffort: true }),
+    { reserveMarkers: { allied: 4, axis: 10 }, mapSets: ['CB'], noMainEffort: true, cityVictory: { axisAll: [{ name: '그로즈니', hexes: [...GROZNY] }, { name: '크라스노다르', hexes: [...KRASNODAR] }, { name: '투압세', hexes: [...TUAPSE] }] } }),
   'cbgb2-crimea1': cb('cb', 'Crimea 1 (1941년 9월 26일 시작)', [1941, 9, 26], [1941, 11, 15], 'axis', ['Crimea 추가 규칙(4-20)은 미구현', '오데사 보관 박스 3.6c', '플레이 구역: 보드 CB NW·SW — 가정'], ['CB NW', 'CB SW']),
   'cbgb2-crimea2': cb('cb', 'Crimea 2 (1941년 12월 26일 시작)', [1941, 12, 26], [1942, 2, 26], 'allied', ['Crimea 추가 규칙(4-20)은 미구현', '플레이 구역: 보드 CB NW·SW — 가정'], ['CB NW', 'CB SW']),
   'cbgb2-crimea3': cb('cb', 'Crimea 3 (1942년 5월 8일 시작)', [1942, 5, 8], [1942, 5, 22], 'axis', ['Crimea 추가 규칙(4-20)은 미구현', '플레이 구역: 보드 CB NW·SW — 가정'], ['CB NW', 'CB SW']),

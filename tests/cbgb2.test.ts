@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, GROZNY, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -453,6 +453,27 @@ describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
     v = CBGB2_RULES.victory!.evaluate(s, ctx);
     expect(v.verdict).toBe('무승부');
     expect(v.lines[1]).toMatch(/그로즈니 소련이 못 가짐/);
+  }, 60000);
+  it('7.9 승리 판정: 독일이 그로즈니·크라스노다르·투압세를 모두 가지면 독일 승리', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-9')));
+    expect(KRASNODAR.map((h) => map.hex(h)!.features.settlement)).toEqual(['majorCity', 'minorCity', 'minorCity']);
+    expect(map.hex(TUAPSE[0]!)).toBeTruthy();
+    for (const h of KRASNODAR) expect(KRASNODAR.some((o) => o !== h && hexDistance(o, h) === 1), h).toBe(true);
+    updateControl(s);
+    let v = CBGB2_RULES.victory!.evaluate(s, ctx);
+    expect(v.verdict).toBe('소련 승리'); // 1942년 7월 26일: 셋 다 아직 소련 것
+    expect(v.lines[0]).toMatch(/0\/3/);
+    const ge = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat');
+    const all = [...GROZNY, ...KRASNODAR, ...TUAPSE];
+    for (const x of s.units) if (x.side === 'allied' && all.includes(x.hex ?? '')) x.hex = null;
+    all.slice(0, -1).forEach((h, i) => { ge[i]!.hex = h; });
+    updateControl(s);
+    v = CBGB2_RULES.victory!.evaluate(s, ctx);
+    expect(v.verdict).toBe('소련 승리');
+    expect(v.lines[0]).toMatch(/2\/3.*못 가진 곳 투압세/);
+    ge[all.length - 1]!.hex = TUAPSE[0]!;
+    updateControl(s);
+    expect(CBGB2_RULES.victory!.evaluate(s, ctx).verdict).toBe('독일 승리');
   }, 60000);
   it('책으로 확인한 시나리오에는 가정 표시가 없고, 확인 못 한 것(Crimea·연습·변형)에는 남아 있다', () => {
     for (const id of ['cbgb2-cb-6-1', 'cbgb2-cb-6-2', 'cbgb2-cb-7-9', 'cbgb2-cb-7-1-7-2', 'cbgb2-cb-7-3-7-4', 'cbgb2-cb-7-5-7-6', 'cbgb2-cb-7-7-7-8', 'cbgb2-cb-7-10-7-11-7-12', 'cbgb2-cb-7-13-7-14-7-15']) {
