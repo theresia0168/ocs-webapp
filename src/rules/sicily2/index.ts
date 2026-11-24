@@ -13,6 +13,7 @@ import { enemyZoc } from '../../engine/movement';
 import { d6 } from '../../engine/rng';
 import { currentStep } from '../../engine/sequence';
 import * as V from './victory';
+import { onCombatDeclared } from './loyalty';
 import { PORT_DAMAGE_PCT } from '../ocs43-charts';
 import type { Side, Unit } from '../../engine/units';
 
@@ -218,7 +219,7 @@ export const SICILY2_RULES: GameRules = {
   supplyPanelRefs: { side: { axis: '2.1a', allied: '3.1a' }, noRail: '1.2a' },
   portUsable: (hex, side) => USABLE_PORTS[side].includes(hex),
   airBaseBox: { 'off:Tunisia': 'box:Tunisia', 'off:Central': 'box:Central Italy' },
-  loyaltyTest: true, // 2.6b
+  onCombatDeclared, // 2.6b
   // 1.2a 추축 철도 수송량 0, 연합 0 → 8월부터 2 (도착표 31 July 턴 끝). 8월 첫 턴 = 3 Aug = 8턴
   railCap: (s, side) => (side === 'axis' ? 0 : s.pos.turn >= 8 ? 2 : 0),
   seaCap: (_s, side) => (side === 'allied' ? 8 : 4), // 3.2a 연합 8 SP, 2.2a 추축 4 SP

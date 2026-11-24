@@ -208,14 +208,14 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
     if (s.attackedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 단계에 이미 공격받음 (9.1c)');
     if (step.id === 'ex.combat' && attackers.some((u) => !(u.released || u.mode === 'exploit'))) throw new RuleError('돌파 페이즈에는 해제된 예비·돌파 모드 유닛만 (11.0a)');
   }
-  // Sicily II 2.6b: 전투 선언 뒤, 보급·기습 전에 해안 방어 유닛 충성도 검사
-  if (ctx.rules.loyaltyTest && [...attackers, ...defenders].some((u) => u.coastal && !u.loyalty)) {
-    loyaltyTests(s, [...attackers, ...defenders]);
+  // 게임 규칙의 선언 직후 처리 (예: Sicily II 2.6b 충성도 검사) — 보급·기습 전
+  const pre = ctx.rules.onCombatDeclared?.(s, { hex, overrun, attackers, defenders });
+  if (pre) {
     const aLeft = attackers.filter((u) => !u.dead), dLeft = defenders.filter((u) => !u.dead);
-    if (!aLeft.length) { logp(s, '공격 유닛이 모두 항복 — 공격 취소 (2.6b)'); return; }
+    if (!aLeft.length) { logp(s, `공격 유닛이 모두 ${pre.why} — 공격 취소 (${pre.rule})`); return; }
     if (!dLeft.length) {
-      // 2.6b B: 방어 전투 유닛이 모두 항복 → 전투 단계에서는 공격 가능 유닛이 보급 없이 전진 가능 (이것이 이번 공격)
-      if (overrun) { logp(s, `${hex}의 방어 유닛이 모두 항복 — 오버런 3 MP는 그대로 (2.6b A)`); return; }
+      // 방어 전투 유닛이 모두 없어짐 → 전투 단계에서는 공격 가능 유닛이 보급 없이 전진 가능 (이것이 이번 공격, Sicily II 2.6b B)
+      if (overrun) { logp(s, `${hex}의 방어 유닛이 모두 ${pre.why} — 오버런 3 MP는 그대로 (${pre.rule} A)`); return; }
       for (const u of aLeft) u.attacked = true;
       s.attackedHexes.push(hex);
       const can = aLeft.filter((u) => face(u).attackCapable).map((u) => u.id);
@@ -223,9 +223,9 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
         kind: 'combat', id: s.nextId++, overrun: false, attackerSide: aLeft[0]!.side, defenderHex: hex,
         attackerIds: aLeft.map((u) => u.id), defenderIds: defenders.map((u) => u.id), enemyHexesAtStart: [], attackHexes: [...new Set(aLeft.map((u) => u.hex!))],
         arAttacker: aLeft[0]!.id, arDefender: defenders[0]!.id,
-        result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 0 }, text: '방어측 전원 항복' },
+        result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 0 }, text: `방어측 전원 ${pre.why}` },
         stage: can.length ? 'advance' : 'done', attackerRetreated: false, suppliedAttackers: can, exploitEligible: false,
-        summary: ['방어 전투 유닛이 모두 항복 (2.6b) — 공격 가능 유닛은 보급 없이 전진할 수 있음 (이것이 이번 공격)'],
+        summary: [`방어 전투 유닛이 모두 ${pre.why} (${pre.rule}) — 공격 가능 유닛은 보급 없이 전진할 수 있음 (이것이 이번 공격)`],
       };
       if (!can.length) s.pending = null;
       return;
@@ -637,35 +637,6 @@ export function overrun(s: GameState, ctx: Ctx, unitIds: string[], target: HexId
   for (const u of units) u.mpSpent += 3; // 8.1a
   s.activeIds = units.map((u) => u.id);
   declareAttack(s, ctx, unitIds, target, { overrun: true, askDefender });
-}
-
-/**
- * Sicily II 2.6b 충성도 검사: 처음 전투에 휘말린 해안 방어 유닛마다 주사위 1개, 1–4 항복(데드 파일), 5–6 정상.
- * 같은 편제의 해안 방어 유닛은 첫 검사 결과를 함께 따른다 (D). 게임당 한 번 (C).
- */
-export function loyaltyTests(s: GameState, units: Unit[]): void {
-  const book = (s.loyalty ??= {});
-  const steps: NoticeStep[] = [];
-  for (const u of units) {
-    if (!u.coastal || u.loyalty || u.dead) continue;
-    const key = u.formation ? `f:${u.formation}` : `u:${u.id}`;
-    let res = book[key];
-    const group = u.formation ? s.units.filter((x) => x.coastal && x.formation === u.formation && !x.dead) : [u];
-    const hex = u.hex;
-    if (!res) {
-      const r = d6(s.rng);
-      res = r >= 5 ? 'passed' : 'failed';
-      book[key] = res;
-      const names = group.map((x) => x.name).join(', ');
-      logp(s, `충성도 검사 (2.6b) ${u.name}: 주사위 ${r} → ${res === 'passed' ? '정상 전투' : '항복'}${group.length > 1 ? ` — 편제 전체 적용: ${names}` : ''}`);
-      steps.push({ hex: hex ?? undefined, place: `${u.name}${u.formation ? ` (${u.formation} 편제)` : ''}`, dice: [r], mod: '1–4 항복, 5–6 정상 (2.6b)', result: res === 'passed' ? '정상 전투' : '항복 → 데드 파일', detail: group.length > 1 ? `편제의 해안 방어 유닛 ${group.length}개 모두 같은 결과` : undefined, severity: res === 'passed' ? 0 : 3 });
-    }
-    for (const x of group) {
-      if (res === 'passed') x.loyalty = 'passed';
-      else { x.dead = true; x.hex = null; x.loyalty = 'passed'; }
-    }
-  }
-  if (steps.length) notify(s, '이탈리아 해안 방어 유닛 충성도 검사 (2.6b)', steps.map((x) => `${x.place}: ${x.dice[0]} → ${x.result}`), 'roll', steps);
 }
 
 // ---------------- 특수 전투 (9.14) ----------------

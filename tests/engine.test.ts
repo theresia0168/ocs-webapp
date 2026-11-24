@@ -9,7 +9,8 @@ import { Actions, advanceStep, beginGame, changeMode, moveUnits, newGame, resolv
 import { currentStep, phasingSide } from '../src/engine/sequence';
 import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, type Ctx } from '../src/engine/supply';
-import { oddsColumn, loyaltyTests, specializedCombat } from '../src/engine/combat';
+import { oddsColumn, specializedCombat } from '../src/engine/combat';
+import { loyaltyTests } from '../src/rules/sicily2/loyalty';
 import { COMBAT_TABLE, COMBAT_COLUMNS, parseCombatResult, attritionLoss } from '../src/rules/ocs43-charts';
 import { SICILY2_RULES } from '../src/rules/sicily2';
 import { demoScenario, DEMO_HEXES } from '../src/scenarios/sicily2-demo';
@@ -647,6 +648,19 @@ describe('Sicily II 2.6b 해안 방어 유닛 충성도 검사', () => {
       expect(s.notices!.some((x) => x.title.includes('충성도'))).toBe(true);
     }
     expect(outcomes.size).toBe(2); // 여러 시드에서 항복·정상 둘 다 나옴
+  });
+  it('옛 저장(맨 위 s.loyalty)의 검사 결과를 이어받아 다시 굴리지 않음', async () => {
+    const { sicilyPeek } = await import('../src/rules/sicily2/state');
+    const s = await load('sicily2-5b', 1);
+    const div = s.units.filter((u) => u.coastal && u.formation === '202' && !u.dead && u.hex);
+    (s as any).loyalty = { 'f:202': 'failed' };
+    expect(sicilyPeek(s).loyalty).toEqual({ 'f:202': 'failed' });
+    const n = s.log.length;
+    loyaltyTests(s, [div[0]!]);
+    expect(s.log.length).toBe(n); // 굴림 없음
+    expect(div.every((u) => u.dead)).toBe(true);
+    expect((s as any).loyalty).toBeUndefined();
+    expect((s as any).sicily.loyalty).toEqual({ 'f:202': 'failed' });
   });
   it('시나리오 4: 연합 유닛 2헥스 안의 해안 방어 유닛은 통과로 시작', async () => {
     const s = await load('sicily2-4a', 1);

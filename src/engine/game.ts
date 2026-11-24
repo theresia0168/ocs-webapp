@@ -77,8 +77,10 @@ export interface GameRules {
   forbiddenHex?(side: Side, hex: HexId): boolean;
   /** 페리 (Sicily II 2.2b): 쓸 수 있는 진영, 노선당 용량(토큰) */
   ferry?: { side: Side; capT: number };
-  /** 해안 방어(coastal) 유닛 충성도 검사 (Sicily II 2.6b) */
-  loyaltyTest?: boolean;
+  /** 전투 선언 직후, 보급·기습 전에 끼어드는 게임 규칙 (예: Sicily II 2.6b 충성도 검사). 유닛을 없앨 수 있다.
+   *  반환 = 없어진 이유와 규칙 번호 (기록 문구). 그 뒤 엔진은 남은 유닛으로: 공격 유닛이 다 없으면 공격 취소,
+   *  방어 유닛이 다 없으면 전투 없이 공격 가능 유닛이 보급 없이 전진 (오버런이면 3 MP는 그대로). 아무것도 안 했으면 null */
+  onCombatDeclared?(s: GameState, info: { hex: HexId; overrun: boolean; attackers: Unit[]; defenders: Unit[] }): { why: string; rule: string } | null;
   /** 시설 포격/폭격만 할 수 있는 항공기 이름 (Sicily II 1.9c 전략 폭격기) */
   facilityOnlyAircraft?: RegExp;
   /** 국적 → 진영(faction). 같은 공격·포격·항공 임무에는 한 진영만 (Sicily II 1.8a·b) */
@@ -205,8 +207,6 @@ export interface GameState {
   scenarioNotes?: string[];
   /** 시나리오 규칙 (Sicily II 규칙서 6.0) */
   scenario?: ScenarioRules;
-  /** 2.6b 충성도 검사 결과: 편제(없으면 유닛 id) → 통과/항복 */
-  loyalty?: Record<string, 'passed' | 'failed'>;
   /** 이번 이동 페이즈에 페리 노선별로 쓴 양 (토큰, 노선 번호 → T) */
   ferryUsed?: Record<number, number>;
   /** 3.3d 편제별로 강하(낙하산·글라이더)한 BG 수 */
