@@ -124,7 +124,7 @@ TITLES = {
 KO = {'sea': '바다', 'lake': '호수', 'open': '개활지', 'drylake': '마른 호수', 'lightwoods': '성긴 숲', 'heavywoods': '울창한 숲',
       'lowhills': '낮은 구릉', 'hills': '구릉', 'rough': '험지', 'mountain': '산악', 'swamp': '늪', 'lava': '용암',
       'village': '마을', 'city': '도시', 'minorCity': '소도시', 'majorCity': '대도시',
-      'road': '도로', 'track': '소로', 'railroad': '철도', 'river': '하천', 'seaBlocked': '바다 막힘', 'lakeSide': '호안',
+      'road': '도로', 'track': '소로', 'railroad': '철도', 'river': '하천', 'seaBlocked': '바다 막힘', 'lakeSide': '호수·바다 헥스변',
       'minor': '소하천', 'major': '대하천', 'volga': '볼가급'}
 
 
