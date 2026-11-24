@@ -105,7 +105,12 @@ export class HostRoom {
 
   async accept(answer: string): Promise<void> {
     if (!this.pending) throw new Error('먼저 초대 코드를 만드세요');
-    await this.pending.acceptAnswer(answer);
+    const link = this.pending;
+    try { await link.acceptAnswer(answer); } catch (e) {
+      // 실패한 초대는 버린다 — 같은 코드로 다시 '연결'을 눌러도 되지 않으므로 새 초대 코드를 만들게
+      if (this.pending === link && !link.open && link.pc.signalingState !== 'have-local-offer') { link.close(); this.pending = null; this.inviteCode = ''; this.hooks.onChange(); }
+      throw e;
+    }
   }
 
   private opponentTaken(): boolean { return this.guests.some((g) => g.seat && g.seat !== 'watch'); }

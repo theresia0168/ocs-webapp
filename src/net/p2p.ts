@@ -92,7 +92,18 @@ export class PeerLink {
 
   /** 방장: 참가자의 응답 코드로 연결 */
   async acceptAnswer(code: string): Promise<void> {
-    await this.pc.setRemoteDescription(await decodeCode('A', code));
+    const answer = await decodeCode('A', code);
+    // 같은 초대 코드에 응답을 두 번 넣으면 브라우저가 'wrong state: stable'로 거부한다
+    if (this.pc.signalingState !== 'have-local-offer') throw new Error('이 초대 코드에는 이미 응답 코드를 넣었습니다 — 연결되지 않으면 "새 초대 코드 만들기"부터 다시 하세요');
+    await this.pc.setRemoteDescription(answer);
+    // 실제로 채널이 열릴 때까지 (최대 15초). 다른(옛) 초대 코드로 만든 응답이거나 망이 막혀 있으면 여기서 실패
+    const t0 = performance.now();
+    while (!this.open) {
+      const st = this.pc.connectionState;
+      if (this.closed || st === 'failed' || st === 'closed' || performance.now() - t0 > 15000)
+        throw new Error('연결되지 않았습니다 — 친구가 가장 최근 초대 코드로 응답 코드를 만들었는지 확인하고, "새 초대 코드 만들기"로 다시 해 보세요 (회사·학교망 등에서는 직접 연결이 막힐 수 있습니다)');
+      await new Promise((r) => setTimeout(r, 200));
+    }
   }
 
   /** 참가자: 초대 코드 → 응답 코드 */
