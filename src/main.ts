@@ -562,7 +562,10 @@ function renderGate(): void {
   const canCancel = !g.rolling && !g.pressed.length && (me === undefined || (me !== null && (!g.issuer || g.issuer === me)));
   el.className = g.rolling ? 'rolling' : '';
   el.innerHTML = `<div class="rgt">🎲 ${esc(g.label)}</div>`
-    + (both ? `<div class="rgs">${esc(status)} — 양쪽 모두 굴려야 진행됩니다</div>` : '')
+    // 핫시트(me === undefined)는 한 번 누르면 굴릴 쪽 모두의 주사위를 함께 굴린다 — 온라인에서만 양쪽이 각자 누름
+    + (me === undefined
+      ? `<div class="rgs">${both ? '양쪽(연합·추축) 굴림 — 한 번 누르면 함께 굴립니다' : `굴리는 쪽: ${esc(g.rollers.map(who).join('·'))}`}</div>`
+      : both ? `<div class="rgs">${esc(status)} — 양쪽 모두 굴려야 진행됩니다</div>` : '')
     + `<div class="rgdice"><span class="die rg">⚀</span><span class="die rg">⚄</span></div>`
     + (g.rolling ? '<div class="rgw">굴리는 중…</div>'
       : mine ? `<div class="rgb"><button class="primary" data-roll="go">주사위 굴리기 (Enter)</button>${canCancel ? '<button data-roll="cancel">취소</button>' : ''}</div>`
