@@ -146,7 +146,8 @@ def title_status(key):
         runs.setdefault(s['run'], []).append(s)
     spot = []
     for run, L in runs.items():
-        spot.append({'run': run, 'n': len(L), 'all': wilson(sum(s['ok'] for s in L), len(L)),
+        # basis 없음 = 검수 화면이 모델 예측을 기본값으로 띄우던 때의 점검 (모델 정확도), 'data' = 현재 데이터 정확도
+        spot.append({'run': run, 'basis': L[-1].get('basis', 'pred'), 'n': len(L), 'all': wilson(sum(s['ok'] for s in L), len(L)),
                      'hex': wilson(sum(s['okHex'] for s in L), len(L)), 'sides': wilson(sum(s['okSides'] for s in L), len(L))})
     st = {'key': key, 'hasPred': P is not None, 'corrHex': len(c['hexes']), 'corrSide': len(c['sides']), 'spot': spot,
           'job': {k: v for k, v in ST.jobs.get(key, {}).items() if k != 'proc'}}
@@ -177,7 +178,7 @@ def correct(body):
             sp = body['spot']
             c['spot'] = [x for x in c['spot'] if not (x['run'] == sp['run'] and x['id'] == sp['id'])]
             c['spot'].append({'run': sp['run'], 'id': sp['id'], 'ok': bool(sp['ok']), 'okHex': bool(sp['okHex']),
-                              'okSides': bool(sp['okSides']), 'at': now})
+                              'okSides': bool(sp['okSides']), 'basis': 'data', 'at': now})
         save_corrections(t, c)
     return {'ok': True, 'corrHex': len(c['hexes']), 'corrSide': len(c['sides'])}
 

@@ -160,7 +160,10 @@ function render(){
   const allFlags = [...h.flags.map(f => [f, '헥스']), ...it.sides.flatMap(s => s.flags.map(f => [f, DIRKO[s.dir]]))];
   $('flags').innerHTML = allFlags.map(([f, w]) => `<span class="flag ${f === '현재 데이터와 다름' ? 'soft' : ''}">${w}: ${f}</span>`).join('') || '<span class="dim">플래그 없음</span>';
   const cur = h.cur || h.corr;
-  $('cur').textContent = cur ? `${h.cur ? '현재 데이터' : '저장된 수정'}: ${cur.terrains.map(ko).join(', ')}${cur.settlement ? ' · ' + ko(cur.settlement) : ''}` : '';
+  const hexTxt = v => `${v.terrains.map(ko).join(', ') || '(없음)'}${v.settlement ? ' · ' + ko(v.settlement) : ''}`;
+  const predDiff = cur && hexTxt(cur) !== hexTxt(h.pred);
+  $('cur').innerHTML = (cur ? `${h.cur ? '현재 데이터(기본값)' : '저장된 수정'}: ${hexTxt(cur)}` : '') +
+    (predDiff ? `<br><span class="dim">모델 제안: ${hexTxt(h.pred)} — 점선 테두리가 모델과 다른 칸</span>` : '');
   const tk = terrKeys();
   $('terr').innerHTML = tk.map((t, i) => {
     const p = h.p['T:' + t][0], on = ed.terrains.has(t), diff = h.cur && (h.cur.terrains.includes(t) !== (h.pred.terrains.includes(t)));
@@ -184,7 +187,7 @@ function render(){
 }
 function showStats(){
   if (!T) return;
-  const sp = (T.spot || []).slice(-3).map(s => `${s.run}: ${s.n}개 · 전부 맞음 ${pct(s.all)} · 지형 ${pct(s.hex)} · 헥스변 ${pct(s.sides)}`).join('<br>');
+  const sp = (T.spot || []).slice(-3).map(s => `${s.run}${s.basis === 'data' ? '' : ' (모델 예측 기준·이전 방식)'}: ${s.n}개 · 전부 맞음 ${pct(s.all)} · 지형 ${pct(s.hex)} · 헥스변 ${pct(s.sides)}`).join('<br>');
   $('stats').innerHTML = T.hasPred ? `예측 ${T.generatedAt} · 헥스 ${T.nHex} · 일관성 문제 ${T.flagged} · 현재 데이터와 다름 ${T.diff} · 확신도 0.8 미만 ${T.lowConf}<br>
     사람이 고친 헥스 ${T.corrHex} · 헥스변 ${T.corrSide}<br>${sp ? '표본 점검 (정확도, 95% 구간)<br>' + sp : '표본 점검 기록 없음'}` : '예측 없음';
   const j = T.job || {};

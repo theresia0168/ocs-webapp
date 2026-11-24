@@ -5,7 +5,7 @@
       python tools/map-classifier/predict.py <title> --export --write
                                     data/<title>/hexes.json·hexsides.json을 덮어씀 (사용자 허락 받은 뒤에만!)
 
-최종값 우선순위: 사람 수정(classifier_corrections.json) > 모델 예측.
+최종값 우선순위: 사람 수정(classifier_corrections.json) > 현재 데이터. 모델 예측은 의심 표시·검수 순서에만 쓴다.
 data 파일의 다른 필드(px, neighbors, 항구, aliases 등)는 그대로 두고 terrains·settlement·선 특징만 바꾼다.
 """
 import argparse
@@ -61,9 +61,10 @@ def build(t):
                 rec['ink'] = round(float(ink.get(k, 0)), 4)
             out[key][k] = rec
     checks(t, out, hexes)
-    # 최종값
+    # 최종값: 사람 수정 > 현재 데이터. 모델 예측은 "의심 표시"로만 쓴다
+    # (Sicily 검수 데이터 기준 모델이 육지 헥스 전체를 맞히는 비율은 72%뿐이라 기본값으로 쓰면 데이터가 나빠진다)
     for k, r in list(out['hexes'].items()) + list(out['sides'].items()):
-        r['final'] = r.get('corr', r['pred'])
+        r['final'] = final(r)
     return out
 
 
@@ -73,7 +74,9 @@ def pyes(r, head):
 
 
 def final(r):
-    return r.get('corr', r['pred'])
+    for k in ('corr', 'cur', 'pred'):   # 헥스변 수정값은 {}(특징 없음)일 수 있으니 키 존재로 판단
+        if k in r:
+            return r[k]
 
 
 def checks(t, out, hexes):
