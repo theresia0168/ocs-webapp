@@ -200,6 +200,8 @@ export type Pending = PendingCombat;
 
 /** 요격 결정 대기 (14.5: 요격은 방어측 선택). 임무측 공중전(14.2f C)까지 끝난 항공 임무가 방어측의 고르기를 기다린다 */
 export interface PendingIntercept {
+  /** 'base' = 목표 기지의 방어측이 공중전 전에 뺄 항공기를 고름 (14.3d A), 없으면 요격 결정 (14.5) */
+  stage?: 'base' | 'intercept';
   /** 임무를 낸 진영 (방어측 = 반대편) */
   side: Side;
   opts: import('./air').MissionOpts;

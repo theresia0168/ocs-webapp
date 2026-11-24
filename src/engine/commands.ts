@@ -53,7 +53,7 @@ const REG = {
   skipAirborneTrade: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'airborneSkip'),
   // 포격·항공
   artillery: Actions.artillery, naval: Actions.naval,
-  refit: Actions.refit, mission: Actions.mission, chooseIntercept: Actions.chooseIntercept, rebuildAir: noCtx(Actions.rebuildAir),
+  refit: Actions.refit, mission: Actions.mission, chooseIntercept: Actions.chooseIntercept, chooseBaseDefense: Actions.chooseBaseDefense, rebuildAir: noCtx(Actions.rebuildAir),
   consolidate: noCtx(Actions.consolidate), consolidateAir: noCtx(Actions.consolidateAir), swapFormation: noCtx(Actions.swapFormation),
   planDrop: noCtx(Actions.planDrop), changeDropPlan: noCtx(Actions.changeDropPlan),
   // 보급·수송

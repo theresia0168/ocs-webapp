@@ -535,6 +535,8 @@ export const Actions = {
   mission: (ctx: Ctx, p: GameState, o: A.MissionOpts) => act(p, (s) => A.flyMission(s, ctx, o)),
   /** 방어측 요격 결정 (14.5): 전투기 id, null = 요격 안 함 */
   chooseIntercept: (ctx: Ctx, p: GameState, fighterId: string | null) => act(p, (s) => A.chooseIntercept(s, ctx, fighterId), true),
+  /** 방어측 자발적 이탈 (14.3d A): 남아 싸울 기지 항공기 */
+  chooseBaseDefense: (ctx: Ctx, p: GameState, keepIds: string[]) => act(p, (s) => A.chooseBaseDefense(s, ctx, keepIds), true),
   planDrop: (p: GameState, unitId: string, hex: HexId, turn: number) => act(p, (s) => A.planDrop(s, unitId, hex, turn)),
   changeDropPlan: (p: GameState, unitId: string, how: 'delay' | 'cancel') => act(p, (s) => A.changeDropPlan(s, unitId, how)),
   // 보급

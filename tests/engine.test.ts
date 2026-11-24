@@ -1752,3 +1752,25 @@ describe('편제 교환 (13.9 2·3)', () => {
     expect(na.dead).toBe(true); expect(na.hex).toBe(null);
   });
 });
+
+describe('공중전 전 자발적 이탈 (14.3d A)', () => {
+  it('기지의 방어측 활성기가 둘 이상이면 멈추고, 방어측이 남길 항공기를 고름 (뺀 것은 비활성)', () => {
+    const ctx = ctxOf(synth());
+    const f = (id: string, side: 'allied' | 'axis', base: string, ac: number) => ({ id, side, name: id, airType: 'F' as const, range: 30, full: { airCombat: ac, airCombatParen: false, barrage: 1 }, reduced: { airCombat: 1, airCombatParen: false, barrage: 1 }, stepsLost: 0 as const, active: true, base, flown: false, dead: false });
+    const g0 = mkState([], {
+      aircraft: [f('m', 'allied', '5.01', 3), f('d1', 'axis', '5.06', 4), f('d2', 'axis', '5.06', 2)],
+      airbases: [{ hex: '5.01', side: 'allied', level: 1 }, { hex: '5.06', side: 'axis', level: 1 }],
+    } as Partial<GameState>);
+    const g = goto(ctx, g0, 'mv.move');
+    expect(currentStep(g.pos).id).toBe('mv.move');
+    const g1 = Actions.mission(ctx, g, { type: 'sweep', aircraftIds: ['m'], target: '5.06' });
+    expect(g1.pendingIntercept?.stage).toBe('base');
+    expect(() => Actions.chooseBaseDefense(ctx, g1, [])).toThrow(/14\.3d/);
+    expect(() => Actions.chooseIntercept(ctx, g1, null)).toThrow(RuleError);
+    const g2 = Actions.chooseBaseDefense(ctx, g1, ['d1']);
+    expect(g2.pendingIntercept).toBeFalsy();
+    expect(g2.aircraft.find((a) => a.id === 'd2')!.active).toBe(false);
+    expect(g2.log.some((l) => l.includes('자발적 이탈') && l.includes('d2'))).toBe(true);
+    expect(g2.log.some((l) => l.includes('공중전:'))).toBe(true);
+  });
+});

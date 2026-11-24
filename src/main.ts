@@ -474,7 +474,7 @@ try { manualDice = localStorage.getItem('ocs.manualDice') !== '0'; } catch { /* 
 const randSalt = (): number => { try { return crypto.getRandomValues(new Uint32Array(1))[0]! | 0; } catch { return (Math.random() * 2 ** 32) | 0; } };
 
 const CMD_KO: Partial<Record<Command['t'], string>> = {
-  attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정',
+  attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정', chooseBaseDefense: '공중전 준비',
   rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
 };
@@ -1675,6 +1675,23 @@ const TYPE_KO_AIR: Record<string, string> = { barrage: '포격/폭격', facility
 function renderPending(): void {
   const el = $('pending');
   const pi = game.pendingIntercept;
+  if (pi?.stage === 'base') {
+    // 14.3d A: 공중전 전에 기지의 방어측 활성기 중 일부를 빼서(비활성) 지킬 수 있음 — 적어도 하나는 남아 싸움
+    el.style.display = 'block';
+    const dside = otherSide(pi.side);
+    const ms = pi.missionIds.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead);
+    const mine = !net || mySide() === dside;
+    const rows = pi.candidates.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead && a.active).map((a) => {
+      const f = airFace(a!);
+      return `<label class="arpick"><input type="checkbox" data-bkeep="${a!.id}" checked ${mine ? '' : 'disabled'}> ${esc(a!.name)} (공중전 ${f.airCombatParen ? `(${f.airCombat})` : f.airCombat})</label>`;
+    });
+    el.innerHTML = `<h3>항공 임무 → ${pi.target}: 방어측(${SIDE_KO[dside]}) 공중전 준비 (14.3d)</h3>`
+      + `<div>들어오는 적: ${ms.map((a) => esc(a!.name)).join(', ')}</div>`
+      + `<div class="muted">기지의 활성기가 공중전을 치릅니다. 체크를 풀면 그 항공기는 공중전 전에 빠져서 비활성이 됩니다 (적어도 하나는 남아 싸워야 함).</div>`
+      + `<div>${rows.join(' ')}</div>`
+      + (mine ? `<div class="btns">${btn('이대로 공중전', 'bdef:go')}</div>` : `<div class="muted">${SIDE_KO[dside]} 플레이어가 고르는 중…</div>`);
+    return;
+  }
   if (pi) {
     // 14.5: 요격은 방어측 선택 — 경계 영공이 목표에 닿는 활성 전투기 하나로, 또는 요격 안 함
     el.style.display = 'block';
@@ -2189,6 +2206,11 @@ async function onAct(a: string): Promise<void> {
     }
     case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined)); defAr = null; break;
     case 'icpt': run(cmd('chooseIntercept', x === 'none' || !x ? null : x)); break;
+    case 'bdef': {
+      const keep = [...document.querySelectorAll<HTMLInputElement>('#pending input[data-bkeep]')].filter((i) => i.checked).map((i) => i.dataset.bkeep!);
+      if (!keep.length) { flash('적어도 하나는 남아 싸워야 합니다 (14.3d A)'); return; }
+      run(cmd('chooseBaseDefense', keep)); break;
+    }
     case 'skip': run(cmd('toggleSupplySkip', x!)); break;
     case 'lstport': run(cmd('lstPort', x!)); break;
     case 'autosetup': run(cmd('autoAssignSetup', setupSide(game) ?? undefined)); selAir.clear(); render(); break;

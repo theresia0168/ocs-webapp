@@ -249,13 +249,45 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   const en = otherSide(side);
   logp(s, `항공 임무 (${o.type}) → ${target}: ${planes.map((a) => a.name).join(', ')}`);
   for (const a of planes) a.flown = true;
-  let mission = [...planes];
-  const abort = (a: Aircraft) => { returnToBase(s, ctx, a, target, false); mission = mission.filter((x) => x !== a); };
+  const mission = [...planes];
 
   // C) 공중전: 목표 헥스에 적 활성기가 있으면 (적 기지)
   // 자기 오프맵 박스로 가는 기지 이동은 지도 헥스가 아니라 요격·대공·공중전 없음 (판단: 박스는 추상 기지, 경계 영공 밖)
   const toOwnBox = isOffMap(target);
   const enemyHere = toOwnBox ? [] : s.aircraft.filter((a) => !a.dead && a.side === en && a.active && a.base === target);
+  // 14.3d A: 공중전 전에 방어측은 일부를 빼(비활성) 지킬 수 있다 (적어도 하나는 남아 싸움) — 둘 이상일 때 방어측이 고를 때까지 멈춘다
+  if (enemyHere.length >= 2 && !o.autoIntercept) {
+    const test = structuredClone(s);
+    afterBaseCombat(test, ctx, side, o, mission.map((a) => test.aircraft.find((x) => x.id === a.id)!), target, enemyHere.map((a) => test.aircraft.find((x) => x.id === a.id)!));
+    s.pendingIntercept = { stage: 'base', side, opts: o, target, missionIds: mission.map((a) => a.id), candidates: enemyHere.map((a) => a.id), hadEnemy: true };
+    logp(s, `  방어측(${en === 'axis' ? '추축' : '연합'}) 결정 대기: 기지의 활성기 ${enemyHere.length}기 중 공중전에서 뺄 항공기 (14.3d)`);
+    return;
+  }
+  afterBaseCombat(s, ctx, side, o, mission, target, enemyHere);
+}
+
+/** 방어측의 자발적 이탈 결정 (14.3d A): keepIds = 남아 싸울 항공기 (하나 이상), 나머지는 비활성으로 빠짐 */
+export function chooseBaseDefense(s: GameState, ctx: Ctx, keepIds: string[]): void {
+  const p = s.pendingIntercept;
+  if (!p || p.stage !== 'base') throw new RuleError('공중전 전 이탈 결정을 기다리는 항공 임무가 없음');
+  const keep = new Set(keepIds);
+  if (![...keep].some((id) => p.candidates.includes(id))) throw new RuleError('적어도 하나는 남아 싸워야 함 (14.3d A)');
+  for (const id of keep) if (!p.candidates.includes(id)) throw new RuleError('그 기지의 활성 항공기만 고를 수 있음');
+  s.pendingIntercept = null;
+  const all = p.candidates.map((id) => air(s, id)).filter((a) => !a.dead && a.active);
+  const out = all.filter((a) => !keep.has(a.id));
+  for (const a of out) a.active = false;
+  if (out.length) logp(s, `  방어측 자발적 이탈 (14.3d A): ${out.map((a) => a.name).join(', ')} 비활성`);
+  const mission = p.missionIds.map((id) => air(s, id)).filter((a) => !a.dead);
+  afterBaseCombat(s, ctx, p.side, p.opts, mission, p.target, all.filter((a) => keep.has(a.id)));
+}
+
+/** 임무 C) 목표 헥스 공중전 뒤: D) 요격 결정(멈출 수 있음) → 나머지 */
+function afterBaseCombat(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, planes: Aircraft[], target: HexId, enemyHere: Aircraft[]): void {
+  const en = otherSide(side);
+  const toOwnBox = isOffMap(target);
+  let mission = [...planes];
+  const abort = (a: Aircraft) => { returnToBase(s, ctx, a, target, false); mission = mission.filter((x) => x !== a); };
   if (enemyHere.length) {
     mission = airCombat(s, mission, enemyHere, (a, wasAtt) => { if (wasAtt) abort(a); else { a.active = false; } });
   }
@@ -277,7 +309,7 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
 /** 방어측 요격 결정 (14.5): 고른 전투기로 요격하거나(null = 요격 안 함) — 그 뒤 대공·임무 실행·귀환 */
 export function chooseIntercept(s: GameState, ctx: Ctx, fighterId: string | null): void {
   const p = s.pendingIntercept;
-  if (!p) throw new RuleError('요격 결정을 기다리는 항공 임무가 없음');
+  if (!p || p.stage === 'base') throw new RuleError('요격 결정을 기다리는 항공 임무가 없음');
   let icpt: Aircraft | null = null;
   if (fighterId) {
     if (!p.candidates.includes(fighterId)) throw new RuleError('경계 영공이 목표에 닿는 활성 전투기만 요격할 수 있음 (14.5)');
