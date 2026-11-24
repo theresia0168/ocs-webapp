@@ -136,8 +136,7 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
     for (const u of s.units) if (u.formation === '29.PG' && u.arrivesTurn !== undefined && u.arrivesTurn > 2) u.arrivesTurn = 99;
   }
   // 시나리오 5: 공수 임무가 '이미 놓인' 상태로 지도에 있는 공수 BG는 강하한 것으로 센다 (3.3d) — 임무 판정은 생략됨
-  const uil = SICILY2_RULES.airDrop?.useItOrLoseIt;
-  void uil; // 대기 중인 공수 강하는 판정할 때 센다 (resolvePendingDrop)
+  // (대기 중인 공수 강하는 판정할 때 센다 — resolvePendingDrop → onAirDrop)
   // 시나리오 4: 연합 유닛 2헥스 안의 이탈리아 해안 방어 유닛은 충성도 검사 통과
   if (rules?.cdPassedNear) {
     const allied = s.units.filter((u) => u.side === 'allied' && onMap(u));

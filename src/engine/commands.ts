@@ -45,7 +45,9 @@ const REG = {
   // 전투
   attack: Actions.attack, beach: Actions.beach, defSupply: Actions.defSupply,
   attackerChoice: Actions.attackerChoice, defenderChoice: Actions.defenderChoice, advance: Actions.advance,
-  tradeAirborne: Actions.tradeAirborne, skipAirborneTrade: noCtx(Actions.skipAirborneTrade),
+  // 옛 기보 호환: Sicily II 3.3d 명령은 이제 titleCmd('airborneTrade'·'airborneSkip') — 옛 이름은 넘겨 주기만
+  tradeAirborne: (c: Ctx, s: GameState, extraId: string, deadId: string, port: HexId) => Actions.titleCmd(c, s, 'airborneTrade', extraId, deadId, port),
+  skipAirborneTrade: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'airborneSkip'),
   // 포격·항공
   artillery: Actions.artillery, naval: Actions.naval,
   refit: Actions.refit, mission: Actions.mission, rebuildAir: noCtx(Actions.rebuildAir),
@@ -69,6 +71,8 @@ const REG = {
     if (!c.rules.doHexAction) throw new RuleError('이 타이틀에는 그 행동이 없음');
     return c.rules.doHexAction(s, c, id, hex);
   },
+  /** 타이틀 전용 명령 (GameRules.titleCommand: Sicily II 'airborneTrade' 등). 인자는 JSON 값만 */
+  titleCmd: Actions.titleCmd,
   /** 직접 굴린 행동: 굴린 사람이 낸 값(salt)을 주사위 시드에 섞고 원래 명령을 실행 */
   rolled: (c: Ctx, s: GameState, salt: number, inner: unknown): GameState => runRolled(c, s, salt, inner),
 };

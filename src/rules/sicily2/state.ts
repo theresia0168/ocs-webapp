@@ -7,9 +7,13 @@ import type { GameState } from '../../engine/game';
 export interface SicilyState {
   /** 2.6b 충성도 검사 결과: 편제(f:이름, 없으면 u:유닛 id) → 통과/항복 */
   loyalty?: Record<string, 'passed' | 'failed'>;
+  /** 3.3d 편제별로 강하(낙하산·글라이더)한 BG 수 */
+  airborneDropped?: Record<string, number>;
+  /** 3.3d: 7월 14일 끝에 튀니지에 남은 여분 BG — 죽은 BG와 1:1 교환 가능 (그 다음 턴 동안) */
+  airborneTrade?: { turn: number; extras: string[]; formations: string[] };
 }
 
-const LEGACY = ['loyalty'] as const;
+const LEGACY = ['loyalty', 'airborneDropped', 'airborneTrade'] as const;
 type Legacy = { [K in (typeof LEGACY)[number]]?: SicilyState[K] };
 type WithSicily = GameState & { sicily?: SicilyState } & Legacy;
 

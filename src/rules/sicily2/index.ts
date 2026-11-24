@@ -8,12 +8,15 @@
 import type { HexId } from '../../engine/hexgrid';
 import { hexDistance } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
-import { logp, type GameRules, type GameState, type NoticeStep } from '../../engine/game';
+import { logp, RuleError, type GameRules, type GameState, type NoticeStep } from '../../engine/game';
 import { enemyZoc } from '../../engine/movement';
 import { d6 } from '../../engine/rng';
 import { currentStep } from '../../engine/sequence';
 import * as V from './victory';
 import { onCombatDeclared } from './loyalty';
+import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from './airborne';
+
+const TITLE_COMMANDS = { ...airborneCommands };
 import { PORT_DAMAGE_PCT } from '../ocs43-charts';
 import type { Side, Unit } from '../../engine/units';
 
@@ -220,6 +223,15 @@ export const SICILY2_RULES: GameRules = {
   portUsable: (hex, side) => USABLE_PORTS[side].includes(hex),
   airBaseBox: { 'off:Tunisia': 'box:Tunisia', 'off:Central': 'box:Central Italy' },
   onCombatDeclared, // 2.6b
+  // 3.3d: 첫 두 턴(7월 10·14일)에 각 공수 사단에서 BG 5개(선택 규칙 4.3이면 6개) 강하 — airborne.ts
+  onAirDrop: (s, u) => countDrop(s, u),
+  onTurnStart: (s) => checkUseItOrLoseIt(s),
+  titleCommand(s, ctx, id, args) {
+    const f = TITLE_COMMANDS[id];
+    if (!f) throw new RuleError(`모르는 행동: ${id}`);
+    f(s, ctx, args);
+  },
+  titleTodos: (s, ctx) => [...airborneTodos(s, ctx)],
   // 1.2a 추축 철도 수송량 0, 연합 0 → 8월부터 2 (도착표 31 July 턴 끝). 8월 첫 턴 = 3 Aug = 8턴
   railCap: (s, side) => (side === 'axis' ? 0 : s.pos.turn >= 8 ? 2 : 0),
   seaCap: (_s, side) => (side === 'allied' ? 8 : 4), // 3.2a 연합 8 SP, 2.2a 추축 4 SP
@@ -262,8 +274,6 @@ export const SICILY2_RULES: GameRules = {
     spOnly: (s, side) => side === 'axis' || s.pos.turn > 2, // 2.3b, 3.3c (7월 14일 턴 뒤)
     scatter: ['allied'], // 3.3e
     drm: { allied: -1 }, // 3.3e에 적힌 '표의 연합 −1' (항공 수송 성공표는 지도에 있음)
-    // 3.3d: 첫 두 턴(7월 10·14일)에 각 공수 사단에서 BG 5개(선택 규칙 4.3이면 6개) 강하
-    useItOrLoseIt: { formations: ['82.Abn', '1.Abn'], need: (s) => (s.units.some((u) => u.name === 'CW 1.Abn 4 Para' && !u.dead) ? 6 : 5), byTurn: 2 },
   },
   // 1.6b 정규 트럭만 노획 (노새·마차·편제 트럭은 노획분이 파괴), 1.6c 1포인트 단위, 2T 트럭(0.5포인트)이 있으면 0.5 단위
   transportCapture: {

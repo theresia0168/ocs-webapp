@@ -463,7 +463,7 @@ export function dropUnitsAt(s: GameState, ctx: Ctx, side: Side, target: HexId, u
         const why = !land ? '지도 밖' : !ctx.map.isLand(land) ? '바다' : '적 전투 유닛';
         logp(s, `  ${u.name} 산개 ${scatterDice.join(', ')} → ${land ?? '지도 밖'} (${why}) → 제거 (3.3e)`);
         steps.push({ hex: land ?? target, place: `${u.name} 산개`, dice: scatterDice, mod: '방향 1–6 = 북·북동·남동·남·남서·북서', result: '제거', detail: `${land ?? '지도 밖'}: ${why}`, severity: 3 });
-        if (u.formation) countDrop(s, u);
+        ctx.rules.onAirDrop?.(s, u);
         continue;
       }
     }
@@ -476,7 +476,7 @@ export function dropUnitsAt(s: GameState, ctx: Ctx, side: Side, target: HexId, u
     if (enemyHere || r < needHere) { u.dead = true; u.hex = null; logp(s, `  ${u.name} 공수 실패 (${r} < ${needHere})`); }
     else { u.hex = land!; u.moved = true; logp(s, `  ${u.name} 공수 성공 → ${land} (${r})`); }
     steps.push({ hex: land!, place: `${u.name}${scatterDice.length ? ` 산개 ${scatterDice.join('·')} → ${land}` : ` → ${land}`}`, dice: roll.dice, mod: `성공 ${needHere} 이상${mods ? ' · ' + mods : ''}`, result: u.dead ? '실패 → 제거' : '착지 성공', severity: u.dead ? 3 : 0 });
-    countDrop(s, u);
+    ctx.rules.onAirDrop?.(s, u);
   }
   if (steps.length) notify(s, `공수 강하 → ${target}`, steps.map((x) => `${x.place}: ${x.result}`), 'roll', steps);
 }
@@ -492,11 +492,6 @@ function scatterHex(ctx: Ctx, hex: HexId, die: number): HexId | null {
   return best && best.d < 0.6 ? best.n : null; // 그 방향 이웃이 없으면 지도 밖
 }
 
-/** 3.3d: 첫 두 턴 동안 BG급(1 RE 이상) 공수 유닛의 낙하산·글라이더 강하 수 */
-function countDrop(s: GameState, u: Unit): void {
-  if (!u.formation || u.re < 1) return;
-  (s.airborneDropped ??= {})[u.formation] = (s.airborneDropped[u.formation] ?? 0) + 1;
-}
 
 /** 공수 강하 계획 (14.10b): 항공 유닛 정비 페이즈에 2턴 이상 앞서 */
 export function planDrop(s: GameState, unitId: string, hex: HexId, turn: number): void {

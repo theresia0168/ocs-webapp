@@ -523,24 +523,28 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     expect(found).toBe(true);
   });
   it('3.3d 공수 BG 교환: 튀니지의 여분 BG 하나로 죽은 BG를 항구에 재건', async () => {
-    const R = await import('../src/engine/reinforce');
+    const R = await import('../src/rules/sicily2/airborne');
+    const { sicilyPeek } = await import('../src/rules/sicily2/state');
+    const { applyCommand, cmd } = await import('../src/engine/commands');
     const { islandArrivalPorts } = await import('../src/engine/setup');
     const { enemyZoc } = await import('../src/engine/movement');
     const { ctx, s } = await load('sicily2-5b');
     const g = structuredClone(s);
-    g.airborneDropped = { '82.Abn': 5, '1.Abn': 6 };
+    (g as any).airborneDropped = { '82.Abn': 5, '1.Abn': 6 }; // 옛 저장처럼 맨 위 칸 — 이어받아야 함
     const extra = g.units.find((u) => u.formation === '82.Abn' && u.para && u.kind === 'combat' && !u.dead && u.hex === 'box:Tunisia' && u.arrivesTurn === undefined)!;
     const victim = g.units.find((u) => u.formation === '1.Abn' && u.para && u.kind === 'combat' && u.id !== extra.id && u.arrivesTurn === undefined)!;
     victim.dead = true; victim.hex = null; victim.noRebuild = true; // 공수 BG는 평소 재건 불가여도 교환은 허용
     g.pos = { ...g.pos, turn: 3 };
-    R.checkUseItOrLoseIt(g, ctx);
-    expect(g.airborneTrade?.extras).toContain(extra.id);
+    R.checkUseItOrLoseIt(g);
+    expect(sicilyPeek(g).airborneTrade?.extras).toContain(extra.id);
+    expect(SICILY2_RULES.titleTodos!(g, ctx)[0]!.buttons.some((b) => b.cmd === 'airborneTrade' && b.args[0] === extra.id)).toBe(true);
     for (const h of Object.keys(g.ports)) g.ports[h]!.owner = 'allied';
     const port = islandArrivalPorts(g, ctx, 'allied', enemyZoc(g, ctx.map, 'allied'))[0]!;
-    expect(() => R.tradeAirborne(g, ctx, extra.id, victim.id, '30.30')).toThrow(RuleError);
-    R.tradeAirborne(g, ctx, extra.id, victim.id, port);
-    expect(g.units.find((u) => u.id === victim.id)!.hex).toBe(port);
-    expect(g.units.find((u) => u.id === extra.id)!.dead).toBe(true);
+    expect(() => applyCommand(ctx, g, cmd('titleCmd', 'airborneTrade', extra.id, victim.id, '30.30'))).toThrow(RuleError);
+    // 옛 기보의 명령 이름도 그대로 돈다
+    const h = applyCommand(ctx, g, cmd('tradeAirborne', extra.id, victim.id, port));
+    expect(h.units.find((u) => u.id === victim.id)!.hex).toBe(port);
+    expect(h.units.find((u) => u.id === extra.id)!.dead).toBe(true);
   });
   it('시나리오 5 예약 공수: 적 전투기가 있으면 요격·대공을 거친다 (14.4, 14.5)', async () => {
     const { ctx, s } = await load('sicily2-5b');
@@ -726,13 +730,13 @@ describe('Sicily II 3.3 연합 공수', () => {
     s0.pos.turn = 3; expect(dr.spOnly!(s0, 'allied')).toBe(true);
     expect(dr.noPlanning).toEqual(['allied']);
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
-    const { checkUseItOrLoseIt } = await import('../src/engine/reinforce');
+    const { checkUseItOrLoseIt } = await import('../src/rules/sicily2/airborne');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-6b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
-    s.airborneDropped = { '82.Abn': 5, '1.Abn': 2 };
+    (s as any).sicily = { airborneDropped: { '82.Abn': 5, '1.Abn': 2 } };
     s.pos.turn = 3;
-    checkUseItOrLoseIt(s, ctx);
+    checkUseItOrLoseIt(s);
     expect(s.units.filter((u) => u.formation === '1.Abn').every((u) => u.dead)).toBe(true);
     expect(s.units.filter((u) => u.formation === '82.Abn').some((u) => !u.dead)).toBe(true);
   });
@@ -835,7 +839,7 @@ describe('시나리오 5 시작 상태 (규칙서 6.0)', () => {
     for (const id of pl.unitIds) { const u = s.units.find((x) => x.id === id)!; expect(u.dead || u.hex === '41.07').toBe(true); }
     expect(s.pendingLandings!.some((p) => p.hex === '41.07')).toBe(false);
     s = resolvePendingDrop(ctx, s, '42.07');
-    expect(s.airborneDropped?.['82.Abn'] ?? 0).toBeGreaterThan(0);
+    expect((s as any).sicily?.airborneDropped?.['82.Abn'] ?? 0).toBeGreaterThan(0);
   });
 });
 

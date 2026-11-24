@@ -12,6 +12,13 @@ import {
 
 export class RuleError extends Error {}
 
+/** 타이틀 명령의 인자: 값 그대로, 또는 화면이 플레이어에게 고르게 할 것 (고른 값이 그 자리에 들어간다) */
+export type TitleArg = string | number
+  | { pick: 'choice'; title: string; choices: Array<[label: string, value: string]> }
+  | { pick: 'hex'; title: string; hexes: string[]; empty?: string };
+/** 할 일 패널의 타이틀 항목 */
+export interface TitleTodo { text: string; note?: string; buttons: Array<{ label: string; title?: string; cmd: string; args: TitleArg[] }> }
+
 /** 게임별 규칙 (Sicily II 등). 공용 규칙 엔진이 여기서 수치를 가져온다. */
 export interface GameRules {
   id: string;
@@ -68,8 +75,6 @@ export interface GameRules {
     scatter?: Side[];
     /** 공수 성공 굴림 수정치 (3.3e가 말하는 '표의 연합 −1') */
     drm?: Partial<Record<Side, number>>;
-    /** 3.3d '쓰지 않으면 잃는다': 첫 두 턴 동안 편제별로 강하해야 할 BG 수 */
-    useItOrLoseIt?: { formations: string[]; need(s: GameState): number; byTurn: number };
   };
   /** 수송 포인트 노획 제한 (Sicily II 1.6b·c) */
   transportCapture?: { capturable(u: Unit): boolean; roundUnit?(group: Unit[]): number };
@@ -77,6 +82,14 @@ export interface GameRules {
   forbiddenHex?(side: Side, hex: HexId): boolean;
   /** 페리 (Sicily II 2.2b): 쓸 수 있는 진영, 노선당 용량(토큰) */
   ferry?: { side: Side; capT: number };
+  /** 게임 턴이 시작될 때 (날씨 단계에 들어서며, 턴 끝 이벤트 다음). 예: Sicily II 3.3d 공수 사단 철수 확인 */
+  onTurnStart?(s: GameState, ctx: { map: MapData; rules: GameRules }): void;
+  /** 공수 유닛 하나의 강하 판정이 끝났을 때 (성공·실패·산개 제거 모두). 예: Sicily II 3.3d 강하 수 세기 */
+  onAirDrop?(s: GameState, u: Unit): void;
+  /** 타이틀 전용 명령 (명령 'titleCmd'). s는 이미 복사본이라 그대로 고친다. 규칙 위반이면 RuleError. args는 JSON 값만 */
+  titleCommand?(s: GameState, ctx: { map: MapData; rules: GameRules }, id: string, args: unknown[]): void;
+  /** 할 일 패널에 보일 타이틀 전용 항목 (버튼을 누르면 고르기 단계를 거쳐 titleCmd를 낸다) */
+  titleTodos?(s: GameState, ctx: { map: MapData; rules: GameRules }): TitleTodo[];
   /** 전투 선언 직후, 보급·기습 전에 끼어드는 게임 규칙 (예: Sicily II 2.6b 충성도 검사). 유닛을 없앨 수 있다.
    *  반환 = 없어진 이유와 규칙 번호 (기록 문구). 그 뒤 엔진은 남은 유닛으로: 공격 유닛이 다 없으면 공격 취소,
    *  방어 유닛이 다 없으면 전투 없이 공격 가능 유닛이 보급 없이 전진 (오버런이면 3 MP는 그대로). 아무것도 안 했으면 null */
@@ -209,12 +222,8 @@ export interface GameState {
   scenario?: ScenarioRules;
   /** 이번 이동 페이즈에 페리 노선별로 쓴 양 (토큰, 노선 번호 → T) */
   ferryUsed?: Record<number, number>;
-  /** 3.3d 편제별로 강하(낙하산·글라이더)한 BG 수 */
-  airborneDropped?: Record<string, number>;
   /** 게임 전 배치 (시나리오의 배치 순서대로 한 진영씩, 그다음 활성 항공 굴림) */
   setupPhase?: { order: Array<'allied' | 'axis'>; idx: number };
-  /** Sicily II 3.3d: 7월 14일 끝에 튀니지에 남은 여분 BG — 죽은 BG와 1:1 교환 가능 (그 다음 턴 동안) */
-  airborneTrade?: { turn: number; extras: string[]; formations: string[] };
   /** 다음 증원 페이즈에 더해 줄 보충 (도착표 이벤트) */
   bonusRepls?: Partial<Record<Side, { pax: number; eq: number; air: number; choice: number }>>;
   /** 승리 판정 기록: 상황 점수(턴별), 시나리오 표시 */
