@@ -129,7 +129,10 @@ export function rollCheck(ctx: Ctx, s: GameState, c: Command, issuer?: Side): { 
   const next = applyCommand(ctx, s, c);
   if (next.rng.seed === s.rng.seed) return { rolls: false, rollers: [] };
   const fresh = next.log.slice(s.log.length).join(' / ');
-  if (/요격|대공 사격|공중전|첫 플레이어 결정/.test(fresh)) return { rolls: true, rollers: ['allied', 'axis'] };
+  // 상대 진영의 굴림이 섞인 경우 (기록 문구로 찾음 — 문구를 바꾸면 여기도):
+  // 요격·대공·공중전(14), 첫 플레이어 결정(2.3), Sicily II 지상 지원 굴림(1.9a 양측), 해안 방어 충성도 검사(2.6b 추축),
+  // LST 복귀 굴림(3.2c C 연합), 항공 기지 노획 굴림(9.14f 기지를 잃는 쪽)
+  if (/요격|대공 사격|공중전|첫 플레이어 결정|지상 지원 폭격 굴림|충성도 검사|\(3\.2c C\)|항공 기지 노획/.test(fresh)) return { rolls: true, rollers: ['allied', 'axis'] };
   const a = actorOf(s, c);
   return { rolls: true, rollers: [a === 'either' ? issuer ?? 'either' : a] };
 }
