@@ -877,19 +877,24 @@ export class MapView {
     // 함선
     const ships = new Map<string, typeof g.ships>();
     for (const sh of g.ships) if (!sh.dead && sh.hex && !sh.hex.startsWith('box:') && sh.arrivesTurn === undefined) (ships.get(sh.hex) ?? ships.set(sh.hex, []).get(sh.hex)!).push(sh);
+    // 지상·항공 스택처럼 맨 위 한 장 + 가장자리 두께 + 개수 (헥스를 누르면 오른쪽 칸에 전부)
     for (const [hx, list] of ships) {
       const h = this.map.hex(hx); if (!h) continue;
-      list.forEach((sh, i) => {
-        const im = this.counterImage(sh.images?.[sh.damaged && sh.images[1] ? 1 : 0]);
-        const x = h.px.x - 28 + i * 7, y = h.px.y - 28 - i * 7;
-        if (im) this.ctx.drawImage(im, x, y, 56, 56);
-        else this.badge(h.px.x, h.px.y + 10, sh.kind === 'landingCraft' ? 'LC' : '⚓', '#16324a', '#fff', 18);
-        if (this.state.selectedShips?.has(sh.id)) { this.ctx.strokeStyle = '#ffde3b'; this.ctx.lineWidth = 4; this.ctx.strokeRect(x, y, 56, 56); }
-        const onShip = g.dumps.filter((d) => d.onUnitId === sh.id).reduce((a, d) => a + d.tokens, 0) + (sh.cargoTokens ?? 0);
-        if (onShip > 0 && !this.hidden(sh.side)) this.drawCarried(x, y + 56, onShip, 56);
-        if (sh.portDeployed) this.badge(x + 28, y + 64, 'LST 항구', '#1f4d7a', '#fff', 12);
-        this.hits.push({ id: `ship:${sh.id}`, hex: hx, x, y, w: 56, h: 56 });
-      });
+      const sel = this.state.selectedShips;
+      // 맨 위: 선택한 것 > 전투 함선(항모·순양함 …) > 상륙정
+      const rank = (sh: (typeof list)[number]) => (sel?.has(sh.id) ? 2 : sh.kind === 'landingCraft' ? 0 : 1);
+      const top = [...list].sort((a, b) => rank(a) - rank(b)).at(-1)!;
+      const S = 56, x = h.px.x - 28, y = h.px.y - 28;
+      if (list.length > 1) this.drawEdges(x, y, S, list.length, top.side);
+      const im = this.counterImage(top.images?.[top.damaged && top.images[1] ? 1 : 0]);
+      if (im) this.ctx.drawImage(im, x, y, S, S);
+      else this.badge(h.px.x, h.px.y + 10, top.kind === 'landingCraft' ? 'LC' : '⚓', '#16324a', '#fff', 18);
+      if (list.some((sh) => sel?.has(sh.id))) { this.ctx.strokeStyle = '#ffde3b'; this.ctx.lineWidth = 4; this.ctx.strokeRect(x, y, S, S); }
+      if (list.length > 1) this.badge(x + S - 2, y + 2, `${list.length}`, '#111', '#ffde3b', 11);
+      const onShip = list.reduce((a, sh) => a + g.dumps.filter((d) => d.onUnitId === sh.id).reduce((s2, d) => s2 + d.tokens, 0) + (sh.cargoTokens ?? 0), 0);
+      if (onShip > 0 && !this.hidden(top.side)) this.drawCarried(x, y + S, onShip, S);
+      if (list.some((sh) => sh.portDeployed)) this.badge(x + S / 2, y + S + 8, 'LST 항구', '#1f4d7a', '#fff', 12);
+      this.hits.push({ id: `ship:${top.id}`, hex: hx, x, y, w: S, h: S });
     }
   }
 
