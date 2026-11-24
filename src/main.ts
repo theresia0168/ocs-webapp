@@ -475,7 +475,7 @@ const randSalt = (): number => { try { return crypto.getRandomValues(new Uint32A
 
 const CMD_KO: Partial<Record<Command['t'], string>> = {
   attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정',
-  rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
+  rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
 };
 function gateLabel(c: Command): string {
@@ -1185,6 +1185,15 @@ function renderActions(): void {
     for (const a of game.aircraft) if (a.side === side && !a.dead && !a.active && a.base && a.arrivesTurn === undefined) (bases.get(a.base) ?? bases.set(a.base, []).get(a.base)!).push(a);
     if (!bases.size) parts.push('<div class="muted">정비할 비활성 항공기 없음</div>');
     for (const [b, list] of bases) parts.push(`<div>${esc(isOffMap(b) ? b.slice(4) : b)}: ${list.map((a) => esc(a.name)).join(', ')} ${btn('정비', `refit:${b}`)}</div>`);
+    // 공수 강하 계획 (14.10b·c): 공수 표시 유닛을 고르면 계획, 이미 있는 계획은 지연·취소
+    const plans = game.dropPlans.filter((p) => U(p.unitId)?.side === side && p.turn >= game.pos.turn);
+    const paraSel = selUnits().filter((u) => u.side === side && u.para && !u.dead && !game.dropPlans.some((p) => p.unitId === u.id));
+    if (ctx.rules.airDrop?.noPlanning?.includes(side)) parts.push('<div class="muted">공수 강하 계획: 이 게임에서는 이 진영의 계획을 생략합니다 (게임 규칙) — 이동 페이즈에 바로 공수</div>');
+    else if (plans.length || paraSel.length || game.units.some((u) => u.side === side && u.para && !u.dead)) {
+      parts.push(`<div><b>공수 강하 계획</b> <span class="muted">(14.10b: 2턴 이상 앞서, 전투 유닛 공수는 이동 페이즈에만)</span></div>`
+        + plans.map((p) => `<div>${esc(U(p.unitId)!.name)} → ${p.hex}, ${p.turn}턴 ${btn('지연', `dplan:${p.unitId}:delay`, '14.10c: 같은 강하를 다음 턴으로')}${btn('취소', `dplan:${p.unitId}:cancel`, '14.10c: 계획이 없어짐 (다시 하려면 처음부터 2턴 앞서)')}</div>`).join('')
+        + (paraSel.length ? `<div class="btns">${paraSel.map((u) => btn(`계획: ${u.name}`, `dplanNew:${u.id}`)).join('')}</div>` : '<div class="muted">공수 표시 유닛을 고르면 계획을 세울 수 있습니다</div>'));
+    }
   }
   if (st.id === 'reinforcement' && ph) {
     const p = game.repls[ph];
@@ -2067,6 +2076,18 @@ async function onAct(a: string): Promise<void> {
     }
     case 'rebuild': if (selHex) run(cmd('rebuild', x!, selHex!)); else flash('재건할 헥스를 먼저 선택'); break;
     case 'consol': run(cmd('consolidate', x!, y!)); break;
+    case 'dplan': run(cmd('changeDropPlan', x!, y === 'cancel' ? 'cancel' : 'delay')); break;
+    case 'dplanNew': {
+      const u = U(x!); if (!u) return;
+      const min = game.pos.turn + 2;
+      if (min > game.lastTurn) { flash('남은 턴이 모자라 계획할 수 없음 (14.10b: 2턴 이상 앞서)'); return; }
+      const t = await dialog({ title: `${u.name}: 공수 강하 턴 (14.10b)`, text: `${min}턴 이후 (마지막 ${game.lastTurn}턴)`, input: min, max: game.lastTurn });
+      if (!t) return;
+      const turn = Math.round(Number(t));
+      const land = [...map.hexes.keys()].filter((h) => map.isLand(h) && !view.outsideArea(h));
+      startPick(`${u.name}: 강하할 헥스`, land, (h) => { if (run(cmd('planDrop', u.id, h, turn))) sel.delete(u.id); });
+      break;
+    }
     case 'consolAir': if (run(cmd('consolidateAir', x!, y!))) selAir.delete(y!); render(); break;
     case 'rebuildAir': {
       const base = game.airbases.find((b) => b.side === side)?.hex ?? `off:${(ctx.rules.offMapBases?.[side] ?? [])[0]}`;

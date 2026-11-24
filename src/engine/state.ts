@@ -589,6 +589,7 @@ export const Actions = {
   /** 방어측 요격 결정 (14.5): 전투기 id, null = 요격 안 함 */
   chooseIntercept: (ctx: Ctx, p: GameState, fighterId: string | null) => act(p, (s) => A.chooseIntercept(s, ctx, fighterId), true),
   planDrop: (p: GameState, unitId: string, hex: HexId, turn: number) => act(p, (s) => A.planDrop(s, unitId, hex, turn)),
+  changeDropPlan: (p: GameState, unitId: string, how: 'delay' | 'cancel') => act(p, (s) => A.changeDropPlan(s, unitId, how)),
   // 보급
   fuelHq: (ctx: Ctx, p: GameState, hqId: string) => act(p, (s) => logp(s, fuelHq(s, ctx, unitById(s, hqId)))),
   fuelFormation: (ctx: Ctx, p: GameState, formation: string) => act(p, (s) => logp(s, fuelFormation(s, ctx, needSide(s), formation))),

@@ -1488,3 +1488,22 @@ describe('어뢰 폭격기 (18.3e)·트럭 재건 (13.5e)', () => {
     expect(g2.repls.allied.eq).toBe(0);
   });
 });
+
+describe('공수 강하 계획 (14.10b·c)', () => {
+  it('정비 페이즈에 2턴 앞서 계획, 지연은 다음 턴으로, 취소하면 없어짐', () => {
+    const ctx = ctxOf(synth());
+    const para = makeUnit(def('p', 'allied', 'leg', 4, { para: true }), '5.03');
+    const leg = makeUnit(def('l', 'allied', 'leg', 4), '5.03');
+    const g = goto(ctx, mkState([para, leg]), 'refit');
+    expect(currentStep(g.pos).id).toBe('refit');
+    const t = g.pos.turn;
+    expect(() => Actions.planDrop(g, 'p', '5.06', t + 1)).toThrow(/14\.10b/);
+    expect(() => Actions.planDrop(g, 'l', '5.06', t + 2)).toThrow(/14\.10a/);
+    const g2 = Actions.planDrop(g, 'p', '5.06', t + 2);
+    expect(g2.dropPlans).toEqual([{ unitId: 'p', hex: '5.06', turn: t + 2 }]);
+    expect(() => Actions.planDrop(g2, 'p', '5.07', t + 3)).toThrow(RuleError);
+    const g3 = Actions.changeDropPlan(g2, 'p', 'delay');
+    expect(g3.dropPlans[0]!.turn).toBe(t + 3);
+    expect(Actions.changeDropPlan(g3, 'p', 'cancel').dropPlans).toEqual([]);
+  });
+});

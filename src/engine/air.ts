@@ -570,10 +570,32 @@ function scatterHex(ctx: Ctx, hex: HexId, die: number): HexId | null {
 /** 공수 강하 계획 (14.10b): 항공 유닛 정비 페이즈에 2턴 이상 앞서 */
 export function planDrop(s: GameState, unitId: string, hex: HexId, turn: number): void {
   if (currentStep(s.pos).id !== 'refit') throw new RuleError('공수 강하 계획은 항공 유닛 정비 페이즈에 (14.10b)');
-  if (turn < s.pos.turn + 2) throw new RuleError('적어도 2턴 앞서 계획 (14.10b)');
-  if (s.dropPlans.some((p) => p.unitId === unitId)) throw new RuleError('이미 다른 공수 강하 계획에 있음');
+  s.dropPlans = s.dropPlans.filter((p) => p.turn >= s.pos.turn); // 날짜가 지난 계획은 없어짐
+  const u = unitById(s, unitId);
+  if (u.side !== actingSide(s.pos) || u.dead) throw new RuleError('지금 정비 페이즈인 진영의 유닛만');
+  if (!u.para) throw new RuleError(`${u.name}: 공수 표시 유닛만 계획 (14.10a — 글라이더 강하는 계획 없이 항공 수송처럼)`);
+  if (!Number.isInteger(turn) || turn < s.pos.turn + 2) throw new RuleError('적어도 2턴 앞서 계획 (14.10b)');
+  if (turn > s.lastTurn) throw new RuleError(`마지막 턴(${s.lastTurn}) 뒤로는 계획할 수 없음`);
+  if (s.dropPlans.some((p) => p.unitId === unitId)) throw new RuleError('이미 다른 공수 강하 계획에 있음 (14.10b)');
   s.dropPlans.push({ unitId, hex, turn });
-  logp(s, `공수 강하 계획: ${unitById(s, unitId).name} → ${hex}, ${turn}턴`);
+  logp(s, `공수 강하 계획: ${u.name} → ${hex}, ${turn}턴 (14.10b)`);
+}
+
+/** 공수 강하 계획의 지연·취소 (14.10c): 항공 유닛 정비 페이즈에. 지연 = 같은 강하를 다음 턴으로, 취소 = 계획이 없어짐 */
+export function changeDropPlan(s: GameState, unitId: string, how: 'delay' | 'cancel'): void {
+  if (currentStep(s.pos).id !== 'refit') throw new RuleError('공수 강하 계획의 지연·취소는 항공 유닛 정비 페이즈에 (14.10c)');
+  const p = s.dropPlans.find((x) => x.unitId === unitId);
+  if (!p) throw new RuleError('그 유닛의 공수 강하 계획이 없음');
+  const u = unitById(s, unitId);
+  if (u.side !== actingSide(s.pos)) throw new RuleError('자기 진영의 계획만');
+  if (how === 'cancel') {
+    s.dropPlans = s.dropPlans.filter((x) => x !== p);
+    logp(s, `공수 강하 계획 취소: ${u.name} → ${p.hex} (14.10c — 다시 하려면 처음부터 2턴 앞서 계획)`);
+  } else {
+    if (p.turn + 1 > s.lastTurn) throw new RuleError(`마지막 턴(${s.lastTurn}) 뒤로는 미룰 수 없음`);
+    p.turn += 1;
+    logp(s, `공수 강하 계획 지연: ${u.name} → ${p.hex}, ${p.turn}턴으로 (14.10c)`);
+  }
 }
 
 export function onMapAircraft(s: GameState): Aircraft[] {
