@@ -19,6 +19,14 @@ npm run typecheck
 npm run build    # dist/ — 그 폴더만으로 플레이 (아래)
 ```
 
+## 받아서 플레이 (GitHub Releases)
+
+저장소 페이지 오른쪽 **Releases** → 최신 버전 → `OCS-vX.Y.Z.zip`을 받아 풀고 **`index.html` 더블클릭**. 설치 필요 없음.
+(초록 **Code → Download ZIP**은 소스라서 그 안의 `index.html`은 열리지 않습니다 — 개발용)
+
+- 버전 태그(`v*`)를 푸시하면 GitHub Actions(`.github/workflows/release.yml`)가 테스트 → 빌드 → zip을 그 버전의 Release에 자동으로 올립니다. 이미 있는 태그는 Actions 탭 → Release zip → Run workflow로 다시 만들 수 있습니다.
+- 저장소가 비공개라 받으려면 저장소 접근 권한(협업자 초대)이 필요합니다.
+
 ## 설치 없이 플레이 (dist/ 폴더, index.html 더블클릭)
 
 `npm run build`가 만드는 `dist/` 폴더에는 게임과 모든 타이틀의 지도·카운터·데이터가 들어 있습니다. 이 폴더를 다른 PC로 옮기거나 zip으로 받아 풀고 **`index.html`을 더블클릭**하면 브라우저에서 바로 열립니다 (Node·Python·서버 필요 없음, 오프라인 가능).

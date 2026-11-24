@@ -1,0 +1,62 @@
+# 플레이용 zip을 GitHub Releases에 올린다.
+# - 버전 태그(v0.40.0 등)를 푸시하면 자동으로: 테스트 → 빌드(dist/) → OCS-v0.40.0.zip → 그 태그의 Release에 첨부
+# - 이미 있는 태그로 다시 만들려면: Actions 탭 → 이 워크플로 → Run workflow → 태그 입력
+# 받는 쪽: Releases에서 zip을 받아 풀고 index.html 더블클릭 (설치 필요 없음).
+# ⚠ MMP 저작물(지도·카운터)이 들어 있다. 저장소를 비공개로 둘 것 (공개 저장소의 Release는 누구나 받을 수 있음).
+name: Release zip
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'zip을 만들 버전 태그 (예: v0.40.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      - name: zip
+        run: |
+          NAME="OCS-${TAG}"
+          mkdir -p out
+          cp -r dist "out/${NAME}"
+          # 메모장에서 한글이 깨지지 않게 UTF-8 BOM
+          printf '\xEF\xBB\xBFOCS 웹 게임 %s\r\n\r\n실행: 이 폴더의 index.html 을 더블클릭 (Chrome·Edge 권장, 설치 필요 없음)\r\n저장은 브라우저에 남습니다. 새 버전을 받으면 같은 폴더 위치에 덮어쓰면 저장이 그대로 보입니다.\r\n온라인 대전: 메뉴 → 새 게임 → 온라인 (P2P) / 친구는 메뉴 → 온라인 참가. 양쪽이 같은 버전이어야 합니다.\r\n' "${TAG}" > "out/${NAME}/PLAY.txt"
+          (cd out && zip -qr "${NAME}.zip" "${NAME}")
+          ls -la out
+          echo "ZIP=out/${NAME}.zip" >> "$GITHUB_ENV"
+
+      - name: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="docs/patch-notes/${TAG}.md"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ZIP}" --clobber
+          elif [ -f "${NOTES}" ]; then
+            gh release create "${TAG}" "${ZIP}" --title "OCS ${TAG}" --notes-file "${NOTES}"
+          else
+            gh release create "${TAG}" "${ZIP}" --title "OCS ${TAG}" --notes "플레이용 zip: 받아서 풀고 index.html 더블클릭"
+          fi
