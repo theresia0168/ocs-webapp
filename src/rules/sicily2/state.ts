@@ -23,6 +23,8 @@ export interface SicilyState {
   /** 시나리오 5 상륙·공수 대기 (scenario5.ts) */
   /** 3.4c 북부 상륙 (선택 규칙): 18.28 NRP를 처음부터 쓸 수 있음 */
   northernInvasion?: boolean;
+  /** 2.2c 연합이 들어와 영구히 없어진 고유 대공 헥스 */
+  flakGone?: string[];
   /** 1.3: 시나리오 시작 때 있던 항공 기지 헥스 (새로 지은 기지 수를 세려고) */
   startAirbases?: string[];
   /** 4.5 연합 항구 수비대 (선택 규칙): 8월부터 */

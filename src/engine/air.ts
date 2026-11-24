@@ -419,7 +419,7 @@ export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircra
     if (unitsAt(s, target).some((u) => u.side === en && u.kind === 'hq')) { mod += 1; notes.push('사령부 +1'); }
     const ab = airbaseAt(s, target);
     if (ab && ab.side === en && !ab.strip) { mod += ab.level; notes.push(`기지 +${ab.level}`); }
-    const mapFlak = (ctx.map.hex(target)?.features.flak as number | undefined) ?? 0;
+    const mapFlak = ctx.rules.mapFlak ? ctx.rules.mapFlak(s, ctx.map, target, side) : (ctx.map.hex(target)?.features.flak as number | undefined) ?? 0;
     // 18.3f: 함선 대공은 그 헥스의 '항공 포격' 임무에만 더해짐 (수송·공수·기지 이동에는 아님). 지도 대공과는 합산
     const airBarrage = ['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot'].includes(type);
     const shipFlak = airBarrage ? s.ships.filter((x) => x.hex === target && x.side === en && !x.dead).reduce((a, x) => a + x.flak, 0) : 0;

@@ -106,6 +106,8 @@ export interface GameRules {
     /** 지도 → 박스 (s는 복사본) */
     enter(s: GameState, ctx: { map: MapData; rules: GameRules }, unitIds: string[], shipIds: string[], box: string): void;
   };
+  /** 이 헥스의 지도 대공 (14.4). 없으면 지도 표시값 그대로. 예: Sicily II 2.2c 추축 고유 대공 — 연합 임무에만, 연합이 들어가면 영구 제거 */
+  mapFlak?(s: GameState, map: MapData, hex: HexId, missionSide: Side): number;
   /** 함선이 들어갈 수 없는 헥스 (예: Sicily II 3.4a 기뢰 구역) */
   shipForbiddenHex?(hex: HexId, map: MapData): boolean;
   /** 공사 제한 (예: Sicily II 1.3): 지을 수 없으면 그 이유. kind = 진지·새 항공 기지·기존 기지 개량·비행장 */

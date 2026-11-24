@@ -941,6 +941,25 @@ describe('Sicily II 1.3 공사 제한·3.4a 기뢰 구역', () => {
   });
 });
 
+describe('Sicily II 2.2c 고유 대공', () => {
+  it('메시나(4)·근처(2)는 연합 임무에만, 연합 전투 유닛이 들어오면 영구 제거', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const { mapFlak } = await import('../src/rules/sicily2/flak');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-4a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+    expect(mapFlak(s, map, '57.33', 'allied')).toBe(4); // 메시나
+    expect(mapFlak(s, map, '57.33', 'axis')).toBe(0);
+    expect(mapFlak(s, map, '40.07', 'allied')).toBe(0);
+    const u = s.units.find((x) => x.side === 'allied' && x.kind === 'combat' && x.hex && !x.hex.startsWith('box:') && !x.dead)!;
+    const back = u.hex; u.hex = '57.33';
+    expect(mapFlak(s, map, '57.33', 'allied')).toBe(0);
+    u.hex = back; // 나가도 돌아오지 않음
+    expect(mapFlak(s, map, '57.33', 'allied')).toBe(0);
+    expect((s as any).sicily.flakGone).toContain('57.33');
+    expect(mapFlak(s, map, '56.31', 'allied')).toBeGreaterThan(0); // 다른 헥스는 그대로
+  });
+});
+
 describe('Sicily II 도착표 이벤트·LST 복귀', () => {
   it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');

@@ -21,6 +21,7 @@ import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from '
 import { scenario5Block, scenario5Commands, scenario5Todos, scenario5Trays } from './scenario5';
 import { garrisonBlock, garrisonCommands, garrisonTodos } from './garrison';
 import { buildLimit, shipForbiddenHex } from './construction';
+import { mapFlak, noteFlakLoss } from './flak';
 
 const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands };
 const WAIT_ANSWERS = ['dropIntercept'];
@@ -239,7 +240,8 @@ export const SICILY2_RULES: GameRules = {
   onCombatDeclared, // 2.6b
   // 3.3d: 첫 두 턴(7월 10·14일)에 각 공수 사단에서 BG 5개(선택 규칙 4.3이면 6개) 강하 — airborne.ts
   onAirDrop: (s, u) => countDrop(s, u),
-  onTurnStart: (s) => checkUseItOrLoseIt(s),
+  onTurnStart: (s, ctx) => { checkUseItOrLoseIt(s); noteFlakLoss(s, ctx.map); },
+  mapFlak, // 2.2c 고유 대공
   titleCommand(s, ctx, id, args) {
     const f = TITLE_COMMANDS[id];
     if (!f) throw new RuleError(`모르는 행동: ${id}`);
