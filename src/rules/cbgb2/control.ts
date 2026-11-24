@@ -7,11 +7,11 @@ import type { HexId } from '../../engine/hexgrid';
 import { hexDistance } from '../../engine/hexgrid';
 import type { Side } from '../../engine/units';
 import { cbOutsideArea } from './area';
-import { GB_VP_CITIES, MOSCOW } from './places';
+import { GB_VP_CITIES, KHARKOV, MOSCOW, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SEVASTOPOL, STALINGRAD } from './places';
 import { cbMarkers, cbPeek, cbScenario } from './state';
 
-/** 추적하는 헥스: 승리 점수 도시 (모스크바 포함) */
-const TRACKED: readonly HexId[] = [...new Set(GB_VP_CITIES.flatMap((c) => c.hexes))];
+/** 추적하는 헥스: GBII 승리 점수 도시(모스크바·스몰렌스크 포함)와 5.0 전략 승리 목표 */
+const TRACKED: readonly HexId[] = [...new Set([...GB_VP_CITIES.flatMap((c) => c.hexes), ...KHARKOV, ...SEVASTOPOL, ...ROSTOV, ...STALINGRAD, ...OIL_GROZNY, ...OIL_MAIKOP])];
 
 /** 지금 그 헥스에 있는 쪽 (전투 유닛 기준). 없으면 null */
 function occupier(s: GameState, hex: HexId): Side | null {

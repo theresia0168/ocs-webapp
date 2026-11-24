@@ -52,6 +52,8 @@ export interface CbMarkers {
   moscowFallen?: boolean;
   /** 4.5 스탈린과 정부: 있는 헥스, 포획됨, 피난 횟수 (stalin.ts) */
   stalin?: { hex: HexId; captured?: boolean; evacuations?: number };
+  /** 2.5 독일의 전략 선택, 5.0 연말 전략 승리 점수 기록 (strategic.ts) */
+  strategic?: { choice?: 'stalingrad' | 'oil' | 'moscow'; record?: Partial<Record<1941 | 1942, { axis: number; allied: number }>> };
   /** 3.1 대규모 공세: 선언한 턴들, 남은 추축 경보 대대 굴림(2.6e) */
   massive?: { turns: number[]; alertRolls: number; /** 남은 횟수 (시나리오 파일의 마커 수) */ left: number; /** 시나리오가 대규모 공세 도중에 시작 (11월 19일 시나리오) */ atStart?: boolean } }
 type CbState = GameState & { cb?: CbMarkers };

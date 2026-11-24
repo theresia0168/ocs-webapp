@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -525,6 +525,64 @@ describe('스탈린과 정부 (4.5)', () => {
     expect(cbMarkers(s).stalin!.captured).toBe(true);
     expect(s.mapMarkers!.some((m) => m.label === 'Stalin')).toBe(false);
     expect(feat.beforeArrivals!(s, 'axis')).toEqual([]);
+  }, 60000);
+});
+
+describe('전략 승리 (5.0)·독일의 전략 선택 (2.5)', () => {
+  it('목표 헥스가 지도에 있고 도시는 이어져 있다', () => {
+    build('cbgb2-cb-7-1-7-2');
+    for (const set of [STALINGRAD, ROSTOV, SMOLENSK]) for (const h of set) { expect(map.hex(h), h).toBeTruthy(); expect(set.some((o) => o !== h && hexDistance(o, h) === 1), h).toBe(true); }
+    for (const h of [...OIL_GROZNY, ...OIL_MAIKOP, ...MAIKOP]) expect(map.hex(h), h).toBeTruthy();
+    expect(STALINGRAD.map((h) => map.hex(h)!.features.settlement)).toEqual(['majorCity', 'majorCity', 'majorCity', 'majorCity', 'majorCity', 'minorCity']);
+  });
+  it('시기별 목표', () => {
+    expect(objectivesOf(1941, undefined).map((o) => o.name)).toEqual(['모스크바', '하리코프', '세바스토폴', '로스토프']);
+    expect(objectivesOf(1942, 'stalingrad').map((o) => o.name)).toEqual(['모스크바', '세바스토폴', '스탈린그라드']);
+    expect(objectivesOf(1942, 'moscow').map((o) => o.name)).toEqual(['모스크바']);
+    expect(objectivesOf(1943, 'oil').map((o) => o.name)).toEqual(['스몰렌스크', '하리코프', '로스토프', '세바스토폴', '마이코프·그로즈니 유전']);
+    expect(objectivesOf(1942, undefined).length).toBe(2);
+  });
+  it('1941년 캠페인: 지금 세면 소련이 앞서고, 12월 말에 점수를 기록, 독일이 전략 목표를 고름', () => {
+    const s = beginGame(ctx, build('cbgb2-cb-7-1-7-2')); // 1941년 10월 1일, 세 지도 모두 (지상 유닛은 이미 지도에 있다)
+    expect(usesStrategic(s)).toBe(true);
+    updateControl(s);
+    const c = countSvp(s, 1941);
+    expect(c.allied).toBeGreaterThanOrEqual(3); // 모스크바·세바스토폴·로스토프(·하리코프)는 아직 소련 것
+    expect(c.axis + c.allied).toBeLessThanOrEqual(4);
+    let v = CBGB2_RULES.victory!.evaluate(s, ctx);
+    expect(v.verdict).toMatch(/소련 승리 \(독일 \d : 소련 \d SVP\)/);
+    expect(v.winner).toBe('allied');
+    // 12월 29일 턴이 끝나면 기록되고 두 번 기록하지 않는다
+    const dec29 = cbTurn(1941, 12, 29);
+    const lines = CBGB2_RULES.victory!.atTurnEnd!(s, ctx, dec29);
+    expect(lines[0]).toMatch(/전략 승리 평가 — 1941년 말/);
+    expect(lines.some((l) => /전략 목표를 고르세요/.test(l))).toBe(true);
+    expect(cbMarkers(s).strategic!.record![1941]).toEqual({ axis: c.axis, allied: c.allied });
+    expect(CBGB2_RULES.victory!.atTurnEnd!(s, ctx, dec29)).toEqual([]);
+    expect(CBGB2_RULES.victory!.atTurnEnd!(s, ctx, dec29 - 3)).toEqual([]);
+    // 전략 선택: 독일 차례, 12월 29일 턴부터
+    s.pos = { ...s.pos, turn: cbTurn(1942, 1, 1), playerTurn: 1, firstPlayer: 'axis', stepIndex: 3 };
+    const acts = CBGB2_RULES.hexActions!(s, map, MOSCOW[0]!).filter((a) => a.id.startsWith('choice-'));
+    expect(acts.map((a) => a.id)).toEqual(['choice-stalingrad', 'choice-oil', 'choice-moscow']);
+    const s2 = CBGB2_RULES.doHexAction!(s, ctx, 'choice-oil', MOSCOW[0]!);
+    expect(cbMarkers(s2).strategic!.choice).toBe('oil');
+    expect(CBGB2_RULES.hexActions!(s2, map, MOSCOW[0]!).some((a) => a.id.startsWith('choice-'))).toBe(false);
+    expect(() => CBGB2_RULES.doHexAction!(s2, ctx, 'choice-stalingrad', MOSCOW[0]!)).toThrow(/한 번만/);
+    // 1942년: 유전 여섯 헥스를 독일이 모두 가지면 그 목표는 독일 것
+    const ge = s2.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat');
+    [...OIL_GROZNY, ...OIL_MAIKOP].forEach((h, i) => { for (const x of s2.units) if (x.side === 'allied' && x.hex === h) x.hex = null; ge[i]!.hex = h; });
+    updateControl(s2);
+    expect(countSvp(s2, 1942).detail).toMatch(/마이코프·그로즈니 유전 독일/);
+    v = CBGB2_RULES.victory!.evaluate(s2, ctx);
+    expect(v.lines[0]).toMatch(/1941년 말 \(확정\)/);
+    expect(v.lines[1]).toMatch(/1942년 말 \(지금 세면\)/);
+  }, 120000);
+  it('지도에 없는 목표는 아무도 못 얻고, GBII만 쓰는 판·고유 판정이 있는 판은 5.0을 쓰지 않는다', () => {
+    const s = beginGame(ctx, build('cbgb2-cb-7-9')); // Case Blue 지도만 + 도시 보유 승리
+    expect(usesStrategic(s)).toBe(false);
+    expect(usesStrategic(build('cbgb2-gbii-7-1'))).toBe(false);
+    CBGB2_RULES.supplySources(s, map, 'axis'); // 플레이 구역을 이 판에 맞춘다
+    expect(objectiveHolder(s, { name: '모스크바', hexes: MOSCOW })).toBeNull();
   }, 60000);
 });
 

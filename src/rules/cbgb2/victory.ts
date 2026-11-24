@@ -1,7 +1,8 @@
 // Case Blue + GBII 4.6 GBII 독립 플레이 승리 점수: 독일만 점수를 센다 — 가진 도시의 지도 점수 합.
 // 시나리오마다 '독일 VP 합계가 N보다 크면 독일 승리' (src/scenarios/cbgb2.ts의 승리 조건 글에서 N을 읽는다).
 // 헥스 점유로 가리는 시나리오(6.1)는 시나리오의 hexVictory를 읽어 판정한다.
-// 아직 안 넣은 것: 선택 규칙 비용, 스탈린 포획·피난 점수 (4.5), 5.0 전략 승리 (EatG·CB 지도를 쓰는 캠페인).
+// EatG·Case Blue 지도를 쓰는 캠페인은 5.0 전략 승리 (strategic.ts).
+// 아직 안 넣은 것: 선택 규칙 비용, 스탈린 포획·피난 점수 (4.5).
 
 import type { GameRules, GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
@@ -10,6 +11,7 @@ import { inTraceSupply } from '../../engine/supply';
 import type { Side } from '../../engine/units';
 import { axisVpCities, holder, updateControl } from './control';
 import { cbScenario } from './state';
+import { strategicAtTurnEnd, strategicTotals, usesStrategic } from './strategic';
 
 /** 시나리오 승리 조건 글에서 기준 점수 */
 function threshold(s: GameState): number | null {
@@ -68,7 +70,17 @@ export const cbVictory: NonNullable<GameRules['victory']> = {
   evaluate(s, ctx) {
     if (cbScenario(s)?.hexVictory) return hexVictory(s, ctx);
     if (cbScenario(s)?.cityVictory) return cityVictory(s);
-    if (!usesGbVp(s)) return { lines: ['이 시나리오는 4.6 GBII 승리 점수를 쓰지 않음 (5.0 전략 승리 — 미구현)'], verdict: '판정 없음' };
+    if (usesStrategic(s)) {
+      // 5.0 전략 승리: 2점 이상 앞서야 승리
+      const t = strategicTotals(s);
+      const diff = t.axis - t.allied;
+      const winner = diff >= 2 ? 'axis' as const : diff <= -2 ? 'allied' as const : 'draw' as const;
+      return {
+        lines: [...t.lines, '목표의 모든 헥스를 가진 쪽이 1 SVP, 상대보다 2점 이상 많아야 승리 (5.0). 주인은 턴 시작·증원 페이즈·턴 끝에 확인한 것'],
+        verdict: `${winner === 'axis' ? '독일 승리' : winner === 'allied' ? '소련 승리' : '무승부'} (독일 ${t.axis} : 소련 ${t.allied} SVP)`, winner,
+      };
+    }
+    if (!usesGbVp(s)) return { lines: ['이 시나리오에는 자동 판정이 없음 — 승리 조건 글을 보세요'], verdict: '판정 없음' };
     const held = axisVpCities(s);
     const vp = held.reduce((n, c) => n + c.vp, 0);
     const need = threshold(s);
@@ -81,6 +93,6 @@ export const cbVictory: NonNullable<GameRules['victory']> = {
     const scale = need === null ? undefined : { title: `4.6: ${need}보다 크면 독일 승리`, zones: [{ label: `≤${need} 소련`, cls: 'allied' as const }, { label: `${need + 1}+ 독일`, cls: 'axis' as const }], pos: (vp / (need * 2)) * 100 };
     return { lines, vp, scale, winner: need === null ? undefined : vp > need ? 'axis' as const : 'allied' as const, verdict: need === null ? `독일 ${vp}점` : vp > need ? `독일 승리 (${vp} > ${need})` : `소련 승리 (${vp} ≤ ${need})` };
   },
-  // 턴 끝마다 도시 주인을 다시 확인한다 (알림은 없음)
-  atTurnEnd(s) { updateControl(s); return []; },
+  // 턴 끝마다 도시 주인을 다시 확인하고, 12월 말이면 5.0 전략 승리 점수를 기록한다
+  atTurnEnd(s, _ctx, ended) { updateControl(s); return strategicAtTurnEnd(s, ended); },
 };

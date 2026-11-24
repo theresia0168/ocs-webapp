@@ -46,7 +46,20 @@ export const KHARKOV_MAJOR: readonly HexId[] = ['EatG A29.23', 'EatG A28.22', 'E
 export const KHARKOV: readonly HexId[] = [...KHARKOV_MAJOR, 'EatG A28.21', 'EatG A31.22'];
 /** 세바스토폴: 규칙서의 F17.04(3.5k)와 붙은 F18.04 — 회색 시가지 두 헥스, 항구는 F17.04 쪽 */
 export const SEVASTOPOL: readonly HexId[] = ['CB F17.04', 'CB F18.04'];
+/** 스몰렌스크 (GBII 지도 점수 도시와 같은 헥스) */
+export const SMOLENSK: readonly HexId[] = ['GB B12.23', 'GB B12.22'];
+/** 로스토프: 붉은 시가지 두 헥스 (지도의 [10] 표시) */
+export const ROSTOV: readonly HexId[] = ['CB G29.33', 'CB G30.33'];
+/** 스탈린그라드: 볼가강 서안의 붉은 시가지 다섯(C54.02·C53.02·C53.01·D52.34·D51.34)과 붙은 회색 시가지 D51.33 */
+export const STALINGRAD_MAJOR: readonly HexId[] = ['EatG C54.02', 'EatG C53.02', 'EatG C53.01', 'EatG D52.34', 'EatG D51.34'];
+export const STALINGRAD: readonly HexId[] = [...STALINGRAD_MAJOR, 'EatG D51.33'];
+/** 마이코프: J31.30 (시나리오 책 7.12의 'K31.30'은 오기 — K31.30은 빈 초원) */
+export const MAIKOP: readonly HexId[] = ['CB J31.30'];
+/** 유전 헥스 여섯 (지도의 유전 탑 그림을 찾아 정함): 그로즈니 근처 셋, 마이코프 근처 셋 */
+export const OIL_GROZNY: readonly HexId[] = ['CB K30.08', 'CB K31.10', 'CB K33.10'];
+export const OIL_MAIKOP: readonly HexId[] = ['CB J32.30', 'CB J27.31', 'CB J26.28'];
 const OTHER_CITIES: ReadonlyArray<{ hexes: readonly HexId[]; kind: VpCity['kind'] }> = [
+  { hexes: ROSTOV, kind: 'majorCity' }, { hexes: STALINGRAD_MAJOR, kind: 'majorCity' }, { hexes: ['EatG D51.33'], kind: 'minorCity' }, { hexes: MAIKOP, kind: 'minorCity' },
   { hexes: KHARKOV_MAJOR, kind: 'majorCity' }, { hexes: ['EatG A28.21', 'EatG A31.22'], kind: 'minorCity' }, { hexes: SEVASTOPOL, kind: 'minorCity' },
   { hexes: GROZNY, kind: 'minorCity' }, { hexes: ['CB G19.03'], kind: 'majorCity' }, { hexes: ['CB G18.03', 'CB G20.02'], kind: 'minorCity' }, { hexes: TUAPSE, kind: 'village' },
 ];
