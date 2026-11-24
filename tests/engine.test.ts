@@ -1000,6 +1000,34 @@ describe('예비 마커 (5.7)·29 PG 방출 (4.1)', () => {
     expect(v43.aircraft.filter((a) => /C-47\s*\+\s*Gldr/.test(a.name)).every((a) => a.stepsLost === 0)).toBe(true);
     expect(none.aircraft.filter((a) => /C-47\s*\+\s*Gldr/.test(a.name)).every((a) => a.stepsLost === 1)).toBe(true);
   });
+  it('4.5 항구 수비대: 8월부터 연합 정리 페이즈는 빈 연합 항구에 전투 유닛을 둬야 끝남, 섬 어디서든 바로 옮김', async () => {
+    const { ungarrisoned } = await import('../src/rules/sicily2/garrison');
+    const { applyCommand, cmd } = await import('../src/engine/commands');
+    const { ctx, s } = await load('sicily2-6b', ['4.5']);
+    s.setupPhase = undefined; for (const a of s.aircraft) a.setup = undefined; if (s.airActivation) s.airActivation.done = true;
+    // 연합이 섬 남쪽 항구 둘을 가졌다고 치고, 연합 전투 유닛 몇을 섬 위에
+    for (const h of ['34.07', '57.11']) s.ports[h] = { ...(s.ports[h] ?? { hits: 0 }), owner: 'allied', hits: 0 } as any;
+    const movers = s.units.filter((u) => u.side === 'allied' && u.kind === 'combat' && !u.dead).slice(0, 3);
+    movers.forEach((u, i) => { u.hex = ['40.07', '41.07', '42.06'][i]!; u.arrivesTurn = undefined; });
+    const cleanup = (turn: number) => { s.pos = { turn, playerTurn: 1, stepIndex: 0, firstPlayer: 'allied' }; while (currentStep(s.pos).id !== 'cleanup') s.pos = { ...s.pos, stepIndex: s.pos.stepIndex + 1 }; };
+    cleanup(7); // 7월 31일: 아직
+    expect(SICILY2_RULES.blockAdvance!(s, ctx)).toBeNull();
+    cleanup(8); // 8월 3일
+    const empty = ungarrisoned(s, ctx);
+    expect(empty).toEqual(expect.arrayContaining(['34.07', '57.11']));
+    expect(SICILY2_RULES.blockAdvance!(s, ctx)).toMatch(/4\.5/);
+    const todo = SICILY2_RULES.titleTodos!(s, ctx).find((x) => /4\.5/.test(x.text))!;
+    expect(todo.side).toBe('allied');
+    let g: GameState = s;
+    for (const h of empty) {
+      const u = ungarrisoned(g, ctx).includes(h) ? g.units.find((x) => movers.some((m) => m.id === x.id) && !ungarrisoned(g, ctx).includes(x.hex!) && !['34.07', '57.11'].includes(x.hex!))! : null;
+      if (u) g = applyCommand(ctx, g, cmd('titleCmd', 'garrison', h, u.id));
+    }
+    expect(g.units.find((x) => x.id === movers[0]!.id)!.hex).toBe(empty[0]);
+    // 다른 타이틀 상태 없이(선택 규칙 끔)는 확인하지 않음
+    const off = (await load('sicily2-6b', [])).s; off.pos = s.pos;
+    expect(SICILY2_RULES.blockAdvance!(off, ctx)).toBeNull();
+  });
   it('3.4c 북부 상륙: 구축함 4척·B-17 2·B-24 1·B-25 2를 빼고, 18.28 NRP를 처음부터 쓸 수 있음', async () => {
     const { sicilyBoxes } = await import('../src/rules/sicily2/boxes');
     const base = (await load('sicily2-6b', [])).s, ni = (await load('sicily2-6b', ['3.4c'])).s;

@@ -114,7 +114,7 @@ export interface GameRules {
   placeNames?: Record<string, string>;
   placeHelp?: Record<string, string>;
   /** 다음 단계로 못 넘어가는 타이틀 전용 이유 (예: 시나리오 5 판정 전). 없으면 null */
-  blockAdvance?(s: GameState): string | null;
+  blockAdvance?(s: GameState, ctx?: { map: MapData; rules: GameRules }): string | null;
   /** 할 일 패널에 보일 타이틀 전용 항목 (버튼을 누르면 고르기 단계를 거쳐 titleCmd를 낸다) */
   titleTodos?(s: GameState, ctx: { map: MapData; rules: GameRules }): TitleTodo[];
   /** 전투 선언 직후, 보급·기습 전에 끼어드는 게임 규칙 (예: Sicily II 2.6b 충성도 검사). 유닛을 없앨 수 있다.

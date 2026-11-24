@@ -19,8 +19,9 @@ import { islandTodos, islandTrays, PLACE_HELP, PLACE_NAMES, setupBases, sicilyBo
 import { sicily, sicilyPeek } from './state';
 import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from './airborne';
 import { scenario5Block, scenario5Commands, scenario5Todos, scenario5Trays } from './scenario5';
+import { garrisonBlock, garrisonCommands, garrisonTodos } from './garrison';
 
-const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands };
+const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands };
 const WAIT_ANSWERS = ['dropIntercept'];
 import { PORT_DAMAGE_PCT } from '../ocs43-charts';
 import type { Side, Unit } from '../../engine/units';
@@ -245,14 +246,14 @@ export const SICILY2_RULES: GameRules = {
     if (s.titleWait && !WAIT_ANSWERS.includes(id)) throw new RuleError(s.titleWait.text);
     f(s, ctx, args);
   },
-  titleTodos: (s, ctx) => [...airborneTodos(s, ctx), ...scenario5Todos(s, ctx), ...islandTodos(s, ctx)],
+  titleTodos: (s, ctx) => [...airborneTodos(s, ctx), ...scenario5Todos(s, ctx), ...islandTodos(s, ctx), ...garrisonTodos(s, ctx)],
   titleTrays: (s, viewer) => [...scenario5Trays(s, viewer), ...islandTrays(s, viewer)], // 시나리오 5 상륙·공수 대기, 섬 도착
   boxes: sicilyBoxes, // 1.2d·1.5b·2.1b 박스 ↔ 지도
   noSeaTransportBoxes: ['box:Floating Forces'], // 3.2d
   setupBases, // 6.0 배치표의 sicily·sicilyOrToe·toeOrOffmap
   placeNames: PLACE_NAMES,
   placeHelp: PLACE_HELP,
-  blockAdvance: scenario5Block,
+  blockAdvance: (s, ctx) => scenario5Block(s, ctx) ?? garrisonBlock(s, ctx),
   // 1.2a 추축 철도 수송량 0, 연합 0 → 8월부터 2 (도착표 31 July 턴 끝). 8월 첫 턴 = 3 Aug = 8턴
   railCap: (s, side) => (side === 'axis' ? 0 : s.pos.turn >= 8 ? 2 : 0),
   seaCap: (_s, side) => (side === 'allied' ? 8 : 4), // 3.2a 연합 8 SP, 2.2a 추축 4 SP

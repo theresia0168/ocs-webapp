@@ -247,7 +247,7 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   if (s.setupPhase) throw new RuleError('게임 전 배치를 먼저 끝내세요 (왼쪽 패널의 "배치 완료")');
   if (s.airActivation && !s.airActivation.done) throw new RuleError('시작 배치: 활성 추축 항공 유닛을 먼저 고르고 확정하세요 (왼쪽 패널)');
   if (s.aircraft.some((a) => a.setup && !a.dead)) throw new RuleError('시작 배치: 배치 대기 중인 항공기의 기지를 먼저 고르세요 (지도 아래 배치 대기 칸)');
-  { const why = ctx.rules.blockAdvance?.(s); if (why) throw new RuleError(why); }
+  { const why = ctx.rules.blockAdvance?.(s, ctx); if (why) throw new RuleError(why); }
   // 5.7g: 이동 단계가 끝날 때 예비 모드 유닛은 진지와 같은 헥스에 있을 수 없다 (이 단계에 움직이는 진영)
   if (['mv.move', 're.move', 'ex.move'].includes(currentStep(s.pos).id)) {
     const mover = actingSide(s.pos);

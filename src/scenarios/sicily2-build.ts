@@ -165,6 +165,8 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
     s.aircraft = s.aircraft.filter((a) => !air.has(a.id));
     notes.push(`3.4c 북부 상륙: 구축함 ${drop.size}척(미군·영연방 2척씩 — 원문은 아무 4척), 항공기 ${air.size}기(B-17 2·B-24 1·B-25 2) 뺌, 18.28 NRP 처음부터 사용`);
   }
+  // 4.5 연합 항구 수비대 (선택 규칙, 시나리오 5·6): 8월부터 — garrison.ts
+  if (opts.has('4.5') && (sc.id === 'sicily2-5b' || sc.id === 'sicily2-6b')) sicily(s).portGarrison = true;
   // 4.1 (선택 규칙, 시나리오 5·6): 29 PG 사단 본대는 7월 14일 증원 페이즈부터 굴림으로 방출 (28일 자동)
   if (opts.has('4.1') && (sc.id === 'sicily2-5b' || sc.id === 'sicily2-6b')) {
     sicily(s).pg29 = { released: false };
