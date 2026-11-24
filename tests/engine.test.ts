@@ -528,8 +528,7 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     const R = await import('../src/rules/sicily2/airborne');
     const { sicilyPeek } = await import('../src/rules/sicily2/state');
     const { applyCommand, cmd } = await import('../src/engine/commands');
-    const { islandArrivalPorts } = await import('../src/engine/setup');
-    const { enemyZoc } = await import('../src/engine/movement');
+    const { islandArrivalPorts } = await import('../src/rules/sicily2/boxes');
     const { ctx, s } = await load('sicily2-5b');
     const g = structuredClone(s);
     (g as any).airborneDropped = { '82.Abn': 5, '1.Abn': 6 }; // 옛 저장처럼 맨 위 칸 — 이어받아야 함
@@ -541,7 +540,7 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
     expect(sicilyPeek(g).airborneTrade?.extras).toContain(extra.id);
     expect(SICILY2_RULES.titleTodos!(g, ctx)[0]!.buttons.some((b) => b.cmd === 'airborneTrade' && b.args[0] === extra.id)).toBe(true);
     for (const h of Object.keys(g.ports)) g.ports[h]!.owner = 'allied';
-    const port = islandArrivalPorts(g, ctx, 'allied', enemyZoc(g, ctx.map, 'allied'))[0]!;
+    const port = islandArrivalPorts(g, ctx, 'allied')[0]!;
     expect(() => applyCommand(ctx, g, cmd('titleCmd', 'airborneTrade', extra.id, victim.id, '30.30'))).toThrow(RuleError);
     // 옛 기보의 명령 이름도 그대로 돈다
     const h = applyCommand(ctx, g, cmd('tradeAirborne', extra.id, victim.id, port));
@@ -764,7 +763,7 @@ describe('Sicily II 시나리오 3 특별 규칙 (규칙서 6.0)', () => {
   it('Ju.88만 활성, 7월 14일 끝엔 글라이더 수송기 2기만 제거(도착표 대신), 17일 증원에 Gldr BG 1개가 섬 도착으로', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const { placeArrivals } = await import('../src/engine/reinforce');
-    const { ISLAND_ARRIVAL_BOX } = await import('../src/engine/state');
+    const { ISLAND_ARRIVAL_BOX } = await import('../src/rules/sicily2/boxes');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-3b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
@@ -848,6 +847,56 @@ describe('Sicily II 시나리오 지도 구역 (6.0 Map Area)', () => {
     }
     const s4 = buildScenario(read<any>('data/sicily2/scenarios/sicily2-4a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
     expect(SICILY2_RULES.playArea!(s4, map)).toBeNull();
+  });
+});
+
+describe('Sicily II 박스 ↔ 지도 (1.2d·1.5b·2.1b, src/rules/sicily2/boxes.ts)', () => {
+  it('이탈리아 끝 박스 ↔ 이탈리아 끝 헥스 1 MP, Floating Forces 함선 ↔ NRP, 섬 도착은 증원 페이즈에 적 ZOC 밖 항구', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const { applyCommand, cmd } = await import('../src/engine/commands');
+    const { ISLAND_ARRIVAL_BOX, islandArrivalPorts } = await import('../src/rules/sicily2/boxes');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    let s = autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-4a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 4 })));
+    for (let i = 0; i < 60 && !(currentStep(s.pos).id === 'mv.move' && phasingSide(s.pos) === 'axis'); i++) s = advanceStep(ctx, s);
+    expect(currentStep(s.pos).id).toBe('mv.move');
+    // 추축 유닛 하나를 이탈리아 끝 박스에 두고 → 이탈리아 끝 헥스로 (1 MP)
+    const u = s.units.find((x) => x.side === 'axis' && x.kind === 'combat' && x.hex && !x.hex.startsWith('box:') && !x.dead)!;
+    u.hex = 'box:The Toe'; u.mpSpent = 0;
+    const toe = SICILY2_RULES.boxes!.exitTargets(s, ctx, [u.id], [])!;
+    expect(toe.length).toBeGreaterThan(5);
+    expect(toe.every((h) => Number(h.split('.')[0]) >= 58)).toBe(true);
+    expect(() => applyCommand(ctx, s, cmd('boxToMap', [u.id], [], '40.10'))).toThrow(RuleError);
+    let g = applyCommand(ctx, s, cmd('boxToMap', [u.id], [], toe[0]!));
+    expect(g.units.find((x) => x.id === u.id)!.hex).toBe(toe[0]);
+    expect(g.units.find((x) => x.id === u.id)!.mpSpent).toBe(1);
+    g = applyCommand(ctx, g, cmd('mapToBox', [u.id], [], 'box:The Toe'));
+    expect(g.units.find((x) => x.id === u.id)!.hex).toBe('box:The Toe');
+    expect(() => applyCommand(ctx, g, cmd('mapToBox', [u.id], [], 'box:Tunisia'))).toThrow(RuleError);
+    // 박스 규칙이 없는 박스(튀니지)에서는 수송으로만
+    const tun = s.units.find((x) => x.hex === 'box:Tunisia' && !x.dead && x.arrivesTurn === undefined);
+    if (tun) expect(SICILY2_RULES.boxes!.exitTargets(s, ctx, [tun.id], [])).toBeNull();
+    // 섬 도착: 증원 페이즈가 아니면 거부, 놓을 수 있는 곳은 적 ZOC 밖 아군 항구
+    u.hex = ISLAND_ARRIVAL_BOX;
+    expect(() => applyCommand(ctx, s, cmd('boxToMap', [u.id], [], islandArrivalPorts(s, ctx, 'axis')[0] ?? '52.18'))).toThrow(/증원 페이즈/);
+    expect(SICILY2_RULES.titleTrays!(s, null).some((x) => x.place === ISLAND_ARRIVAL_BOX && x.unitIds.includes(u.id))).toBe(true);
+    expect(SICILY2_RULES.placeNames![ISLAND_ARRIVAL_BOX]).toMatch(/섬 도착/);
+  });
+  it('Floating Forces 박스의 상륙정 → NRP (0 MP), NRP → 박스', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const { applyCommand, cmd } = await import('../src/engine/commands');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    let s = autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-6b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 4 })));
+    for (let i = 0; i < 60 && !(currentStep(s.pos).id === 'mv.move' && phasingSide(s.pos) === 'allied'); i++) s = advanceStep(ctx, s);
+    const lc = s.ships.find((x) => x.hex === 'box:Floating Forces' && !x.dead)!;
+    const nrp = SICILY2_RULES.boxes!.exitTargets(s, ctx, [], [lc.id])!;
+    expect(nrp.length).toBeGreaterThan(3);
+    const free = nrp.find((h) => typeof map.hex(h)!.features.nrp !== 'object')!;
+    const g = applyCommand(ctx, s, cmd('boxToMap', [], [lc.id], free));
+    expect(g.ships.find((x) => x.id === lc.id)!.hex).toBe(free);
+    const b = applyCommand(ctx, g, cmd('mapToBox', [], [lc.id], 'box:Floating Forces'));
+    expect(b.ships.find((x) => x.id === lc.id)!.hex).toBe('box:Floating Forces');
   });
 });
 

@@ -4,7 +4,6 @@ import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import { activeAirAt, activeAirLimit, combatUnitsAt, logp, notify, RuleError, unitById, type GameState, type NoticeStep } from './game';
 import { enemyZoc } from './movement';
-import { islandArrivalPorts } from './setup';
 import { d6, roll2d6 } from './rng';
 import { currentStep, phasingSide } from './sequence';
 import type { Ctx } from './supply';

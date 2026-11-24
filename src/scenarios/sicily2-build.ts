@@ -9,7 +9,7 @@ import type { MapData } from '../engine/mapdata';
 import type { GameState } from '../engine/game';
 import { newGame } from '../engine/state';
 import { isCombatUnit, onMap, type Aircraft, type Dump, type Ship, type Side, type Unit } from '../engine/units';
-import { ISLAND_ARRIVAL_BOX } from '../engine/state';
+import { ISLAND_ARRIVAL_BOX } from '../rules/sicily2/boxes';
 import { BOX_OWNER } from '../rules/sicily2';
 import { SICILY2_SCENARIOS } from './sicily2-scenarios';
 import { sicily } from '../rules/sicily2/state';

@@ -93,19 +93,6 @@ export function autoAssignSetup(ctx: Ctx, prev: GameState, side?: 'allied' | 'ax
   return s;
 }
 
-/** Sicily II 2.1b: '섬' 도착 유닛은 적 ZOC 밖의 사용 가능한 항구(1.2c)에 놓는다 */
-export function islandArrivalPorts(s: GameState, ctx: Ctx, side: 'axis' | 'allied', zoc: Set<HexId>): HexId[] {
-  const out: HexId[] = [];
-  for (const [id, h] of ctx.map.hexes) {
-    if (!h.features.port && !h.features.ports) continue;
-    if (toe(ctx, id)) continue;
-    if (ctx.rules.portUsable && !ctx.rules.portUsable(id, side)) continue;
-    if (s.ports[id]?.owner !== side || zoc.has(id)) continue;
-    out.push(id);
-  }
-  return out;
-}
-
 // ---------------- 시나리오 시작 굴림 (Sicily II 1.10a, 시나리오 4~6 특별 규칙) ----------------
 
 const PORT_DAMAGE_ROLL = (r: number) => (r <= 2 ? 1 : r <= 4 ? 2 : 3); // 1.10a

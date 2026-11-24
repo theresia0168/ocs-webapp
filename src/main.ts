@@ -26,8 +26,8 @@ import { TITLES, titleById, type PlayMode, type TitleDef } from './titles';
 import { AUTO_SLOT, SAVE_VERSION, newSlotId, writeSave, metaOf, type SaveFile, type SaveMeta } from './saves';
 import { Menu, type NewGameOpts } from './ui/menu';
 import { setupSide, finishSetupSide, bindCtx, autoResolveTrivial, advanceSkippingIdle } from './engine/state';
-import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, toggleSupplyPrefer, toggleSupplySkip } from './engine/state';
-import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
+import { placeFromBox, boxToMap, mapToBox, toggleSupplyPrefer, toggleSupplySkip } from './engine/state';
+import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
 import { supplyCoverage, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
 import { ruleTitle } from './ui/ruleTitles';
@@ -684,7 +684,7 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
     if (run(cmd('assignSetupBase', setupAir, hex))) selAir.clear();
     render(); return;
   }
-  // 오프맵 박스에 있는 유닛·함선 → 지도 (규칙에 맞는 경우만: 섬 도착 2.1b, 이탈리아 끝 1.2d, NRP 1.5b)
+  // 오프맵 박스에 있는 유닛·함선 → 지도 (타이틀 규칙에 맞는 경우만: 예 Sicily II 섬 도착 2.1b, 이탈리아 끝 1.2d, NRP 1.5b)
   const boxU = selUnits().filter((u) => u.hex?.startsWith('box:'));
   const boxS = [...selShip].filter((id) => game.ships.find((x) => x.id === id)?.hex?.startsWith('box:'));
   if (boxU.length || boxS.length) {
@@ -805,10 +805,10 @@ function onPlaceClick(place: string, m: ClickMods): void {
     if (run(cmd('assignSetupBase', setupAir, place))) selAir.clear();
     render(); return;
   }
-  // 지도 → 박스 (이탈리아 끝 1.2d, Floating Forces 1.5b)
+  // 지도 → 박스 (타이틀 규칙: 예 Sicily II 이탈리아 끝 1.2d, Floating Forces 1.5b)
   const onMapSel = selUnits().filter((u) => onMap(u));
   const shipsSel = [...selShip].filter((id) => !game.ships.find((x) => x.id === id)?.hex?.startsWith('box:'));
-  if ((onMapSel.length || shipsSel.length) && (place === 'box:The Toe' || place === 'box:Floating Forces')) {
+  if ((onMapSel.length || shipsSel.length) && ctx.rules.boxes?.entryBoxes.includes(place)) {
     if (run(cmd('mapToBox', onMapSel.map((u) => u.id), shipsSel, place))) { sel.clear(); selShip.clear(); selBox = place; selHex = null; }
     render(); return;
   }
@@ -1177,8 +1177,6 @@ function renderActions(): void {
     + (td.side && net && mySide() !== td.side ? `<div class="muted">${SIDE_KO[td.side]} 플레이어의 결정을 기다리는 중</div>` : `<div class="btns">${td.buttons.map((b, j) => btn(b.label, `ttodo:${i}:${j}`, b.title ?? '')).join('')}</div>`
     + (td.more ? `<details class="pendlist"><summary class="muted">${esc(td.more.label)}</summary><div class="btns">${td.more.buttons.map((b, j) => btn(b.label, `ttodo:${i}:m${j}`, b.title ?? '')).join('')}</div></details>` : '')
     + (td.note ? `<div class="muted">${esc(td.note)}</div>` : ''))));
-  const island = game.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined && u.side === acting());
-  if (island.length && step().id === 'reinforcement') parts.push(`<div class="pick">▶ 섬 도착 증원 ${island.length}개: 지도 아래 칸에서 고르고 초록 항구를 클릭 (2.1b)</div>`);
   if (st.id === 'firstPlayer') parts.push(`<div>제1플레이어 결정 굴림: 추축 ${game.firstPlayerRolls?.axis ?? '-'}, ${SIDE_KO.allied} ${game.firstPlayerRolls?.allied ?? '-'}</div><div class="btns">${btn('추축 먼저', 'first:axis')}${btn('연합 먼저', 'first:allied')}</div>`);
   if (st.id === 'refit' && side) {
     const bases = new Map<string, Aircraft[]>();
@@ -1448,19 +1446,8 @@ function airCard(a: Aircraft): string {
     <div>${a.airType} · 공중전 ${af.airCombatParen ? `(${af.airCombat})` : af.airCombat} · 포격 ${af.barrage}${af.capacityT ? ` · 수송 ${af.capacityT}T` : ''} · 항속 ${a.range} · ${a.active ? '활성' : '비활성'}${a.stepsLost ? ' · 손상' : ''}${a.flown ? ' · 임무 완료' : ''}</div>`;
 }
 
-const BOX_KO: Record<string, string> = {
-  'box:Tunisia': '튀니지 박스 (연합)', 'box:Central Italy': '중부 이탈리아 박스 (추축)', 'box:The Toe': '이탈리아 끝(The Toe) 박스 (추축)',
-  'box:Floating Forces': 'Floating Forces 박스 (연합 해상)', [ISLAND_ARRIVAL_BOX]: '섬 도착 증원 (항구 배치 대기)',
-};
-const BOX_RULE: Record<string, string> = {
-  'box:Tunisia': '연합 증원이 도착하는 곳 (3.1b). 보급 무제한(1.4). 지도로는 해상 수송(3.2a) 또는 항공 수송(1.4a)으로만. 상륙정 불가(3.2e)',
-  'box:Central Italy': "추축 '본토' 증원이 도착하는 곳 (2.1b). 보급 무제한(1.4). 지도로는 해상 수송(2.2a) 또는 항공 수송으로",
-  'box:The Toe': '이탈리아 끝과 이어진 박스: 이탈리아 끝의 아무 헥스와 1 MP로 오감 (1.2d). 보급 무제한, 섬에서는 못 씀',
-  'box:Floating Forces': '상륙정만 지상 유닛을 지도로 옮김 (3.2b), 적재는 이동 페이즈 시작에만. 해상 수송 불가(3.2d). 함선은 NRP와 0 MP로 오감 (1.5b)',
-  [ISLAND_ARRIVAL_BOX]: '자기 증원 페이즈에 적 ZOC 밖의 사용 가능한 아군 항구(1.2c)에 배치 (2.1b) — 유닛을 고르고 초록 항구를 클릭',
-};
 const placeName = (p: string): string => {
-  if (BOX_KO[p]) return BOX_KO[p]!;
+  const named = ctx.rules.placeNames?.[p]; if (named) return named;
   if (p.startsWith('off:')) return `${p.slice(4)} 오프맵 항공 기지`;
   if (p.startsWith('box:')) return p.slice(4);
   if (p.startsWith('setup:')) { const g = game.setupGroups?.[p.slice(6)]; return g ? `배치 대기 — ${SIDE_KO[g.side]}: ${g.label}` : '배치 대기 항공기'; }
@@ -1486,7 +1473,7 @@ function renderPlace(): void {
     const enemyThere = !!bvs && [...units, ...ships, ...air, ...sp0.filter((d) => !d.unlimited)].some((x) => x.side !== bvs);
     const sp = sp0.filter((d) => d.unlimited || !bvs || d.side === bvs);
     el.innerHTML = `<div class="hid">${esc(placeName(selBox))}</div>`
-      + `<div class="muted">${esc(BOX_RULE[selBox] ?? (selBox.startsWith('off:') ? '오프맵 항공 기지: 쌓기·활성 한도 없음, 정비 한도는 지도 표시 (1.4b). 보급 무제한 (1.4)' : ''))}</div>`
+      + `<div class="muted">${esc(ctx.rules.placeHelp?.[selBox] ?? (selBox.startsWith('off:') ? '오프맵 항공 기지: 쌓기·활성 한도 없음, 정비 한도는 지도 표시 (1.4b). 보급 무제한 (1.4)' : ''))}</div>`
       + `<div>${bvs ? `${SIDE_KO[bvs]} ` : ''}유닛 ${mineOnly(units).length} · 함선 ${mineOnly(ships).length} · 항공기 ${mineOnly(air).length}${sp.length ? ` · 보급 ${sp.some((d) => d.unlimited) ? '무제한' : fmtTokens(sp.reduce((a, d) => a + d.tokens, 0))}` : ''}</div>`
       + (enemyThere ? `<div class="muted">적 유닛·보급 있음 — 내용은 비공개 ${ruleTip(['4.9a'])}</div>` : '');
     return;
@@ -1757,13 +1744,10 @@ function setupTargets(): { hexes: Set<HexId> | null; places: Set<string> | null 
 /** 박스 유닛을 고르면 규칙상 놓을 수 있는 헥스 */
 function boxTargets(): Set<HexId> | null {
   const us = selUnits().filter((u) => u.hex?.startsWith('box:'));
-  const side = acting();
-  if (!side) return null;
-  if (us.length && us.every((u) => u.hex === ISLAND_ARRIVAL_BOX) && step().id === 'reinforcement') return new Set(islandArrivalPorts(game, ctx, side, enemyZoc(game, map, side)));
-  if (us.length && us.every((u) => u.hex === 'box:The Toe') && step().groundMove) return new Set([...map.hexes.keys()].filter((h) => map.hex(h)!.col >= 58 && map.isLand(h)));
-  const ff = [...selShip].some((id) => game.ships.find((x) => x.id === id)?.hex === 'box:Floating Forces');
-  if (ff && step().groundMove) return new Set([...map.hexes.keys()].filter((h) => map.hex(h)!.features.nrp));
-  return null;
+  const ships = [...selShip].filter((id) => game.ships.find((x) => x.id === id)?.hex?.startsWith('box:'));
+  if (!us.length && !ships.length) return null;
+  const hx = ctx.rules.boxes?.exitTargets(game, ctx, us.map((u) => u.id), ships);
+  return hx ? new Set(hx) : null;
 }
 
 /** 사령부 하나를 고르면 그 보급 범위(노랑), 저장소 헥스만 고르면 그 직접 보급 범위(초록) — 12.3 */
@@ -2370,8 +2354,6 @@ function wireView(): void {
     const sdNow = g.setupPhase && g.setupPhase.idx < g.setupPhase.order.length ? g.setupPhase.order[g.setupPhase.idx] : null;
     for (const [k, list] of groups) { const sg = g.setupGroups?.[k]; if (sdNow && (sg?.side ?? list[0]!.side) !== sdNow) continue; out.push({ place: `setup:${k}`, title: `시작 배치 — ${SIDE_KO[sg?.side ?? list[0]!.side]}: ${sg?.label ?? k}`, side: sg?.side ?? list[0]!.side, units: [], aircraft: list }); }
     for (const tr of ctx.rules.titleTrays?.(g, viewerSide() ?? null) ?? []) out.push({ place: tr.place, title: tr.title, side: tr.side, units: tr.unitIds.map((id) => g.units.find((u) => u.id === id)!).filter(Boolean), aircraft: [] });
-    const isl = g.units.filter((u) => u.hex === ISLAND_ARRIVAL_BOX && !u.dead && u.arrivesTurn === undefined);
-    if (isl.length) out.push({ place: ISLAND_ARRIVAL_BOX, title: '섬 도착 증원 — 적 ZOC 밖 아군 항구에 배치 (2.1b)', side: isl[0]!.side, units: isl, aircraft: [] });
     return out;
   };
   view.refitLimit = (base) => ctx.rules.offMapRefitLimit?.[base];

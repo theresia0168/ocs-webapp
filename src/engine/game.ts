@@ -93,6 +93,21 @@ export interface GameRules {
   titleCommand?(s: GameState, ctx: { map: MapData; rules: GameRules }, id: string, args: unknown[]): void;
   /** 지도 아래 대기 칸에 보일 타이틀 전용 묶음 (예: Sicily II 시나리오 5 상륙·공수 대기). viewer = 보는 진영(없으면 모두) */
   titleTrays?(s: GameState, viewer: Side | null): Array<{ place: string; title: string; side: Side; unitIds: string[] }>;
+  /** 오프맵 박스와 지도 사이를 수송 없이 오가는 타이틀 규칙 (예: Sicily II 1.2d 이탈리아 끝 박스, 1.5b Floating Forces, 2.1b 섬 도착).
+   *  없으면 박스와 지도 사이는 수송으로만 */
+  boxes?: {
+    /** 고른 박스 유닛·함선이 갈 수 있는 지도 헥스 (화면 하이라이트). 없으면 null */
+    exitTargets(s: GameState, ctx: { map: MapData; rules: GameRules }, unitIds: string[], shipIds: string[]): HexId[] | null;
+    /** 박스 → 지도 (s는 복사본, 규칙 위반이면 RuleError) */
+    exit(s: GameState, ctx: { map: MapData; rules: GameRules }, unitIds: string[], shipIds: string[], hex: HexId): void;
+    /** 지도에서 직접 들어갈 수 있는 박스 */
+    entryBoxes: string[];
+    /** 지도 → 박스 (s는 복사본) */
+    enter(s: GameState, ctx: { map: MapData; rules: GameRules }, unitIds: string[], shipIds: string[], box: string): void;
+  };
+  /** 화면에 보일 박스 이름·설명 (없으면 'box:' 뒤 이름) */
+  placeNames?: Record<string, string>;
+  placeHelp?: Record<string, string>;
   /** 다음 단계로 못 넘어가는 타이틀 전용 이유 (예: 시나리오 5 판정 전). 없으면 null */
   blockAdvance?(s: GameState): string | null;
   /** 할 일 패널에 보일 타이틀 전용 항목 (버튼을 누르면 고르기 단계를 거쳐 titleCmd를 낸다) */

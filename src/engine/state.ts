@@ -17,7 +17,7 @@ import * as B from './barrage';
 import * as A from './air';
 import * as L from './logistics';
 import * as R from './reinforce';
-import { autoAssignSetup, autoStartActive, confirmStartActive, islandArrivalPorts, maybeStartAirActivation, scenarioStartRolls } from './setup';
+import { autoAssignSetup, autoStartActive, confirmStartActive, maybeStartAirActivation, scenarioStartRolls } from './setup';
 import {
   airFace, effectiveMA, isCombatUnit, onMap, otherSide,
   type Aircraft, type ModeMarker, type Orientation, type Side, type Unit,
@@ -477,7 +477,6 @@ export function placeFromBox(ctx: Ctx, prev: GameState, unitIds: string[], shipI
   return s;
 }
 
-export const ISLAND_ARRIVAL_BOX = 'box:섬 도착 (항구 배치)';
 
 /** 보급 페이즈: 이 유닛에 SP를 쓸지 켜고 끔 */
 export function toggleSupplySkip(prev: GameState, unitId: string): GameState {
@@ -497,70 +496,16 @@ export function toggleSupplyPrefer(prev: GameState, hex: HexId): GameState {
   return s;
 }
 
-/**
- * 규칙에 따른 박스 → 지도 이동 (Sicily II):
- *  - '섬 도착' 증원(2.1b): 자기 증원 페이즈에, 적 ZOC 밖의 사용 가능한 항구(1.2c)로
- *  - The Toe 박스(1.2d): 자기 이동 단계에, 이탈리아 끝의 아무 헥스로 1 MP
- *  - Floating Forces 박스의 함선(1.5b): 자기 이동 단계에, 아무 NRP 헥스로 0 MP
- *  그 밖의 박스 유닛은 항공·해상 수송이 필요하다 (1.4a).
- */
+/** 박스 → 지도: 수송 없이 오가는 규칙은 타이틀이 정한다 (GameRules.boxes). 없으면 박스와 지도 사이는 항공·해상 수송으로만 */
 export function boxToMap(ctx: Ctx, prev: GameState, unitIds: string[], shipIds: string[], hex: HexId): GameState {
-  const s = clone(prev);
-  const st = currentStep(s.pos);
-  const side = actingSide(s.pos);
-  const h = ctx.map.hex(hex);
-  if (!h) throw new RuleError('지도 헥스를 고르세요');
-  for (const id of unitIds) {
-    const u = unitById(s, id);
-    if (u.side !== side) throw new RuleError(`${u.name}: 지금 행동하는 진영이 아님`);
-    if (u.hex === ISLAND_ARRIVAL_BOX) {
-      if (st.id !== 'reinforcement') throw new RuleError('섬 도착 증원은 자기 증원 페이즈에 배치 (2.1b)');
-      const ok = islandArrivalPorts(s, ctx, u.side, enemyZoc(s, ctx.map, u.side));
-      if (!ok.includes(hex)) throw new RuleError('적 ZOC 밖의 사용 가능한 아군 항구에만 (2.1b, 1.2c)');
-      logp(s, `증원 배치: ${u.name} → ${hex} (2.1b)`);
-      u.hex = hex; u.phaseStartHex = hex;
-    } else if (u.hex === 'box:The Toe') {
-      if (st.groundMove !== 'movement' && st.groundMove !== 'exploitation' && st.groundMove !== 'reaction') throw new RuleError('이탈리아 끝 박스에서 나가기는 자기 이동 단계에 (1.2d)');
-      if (!(h.col >= 58 && ctx.map.isLand(hex))) throw new RuleError('이탈리아 끝 박스에서는 이탈리아 끝의 헥스로만 (1.2d)');
-      u.hex = hex; u.phaseStartHex = hex; u.mpSpent += 1;
-      logp(s, `${u.name}: 이탈리아 끝 박스 → ${hex} (1 MP, 1.2d)`);
-    } else throw new RuleError(`${u.name}: 오프맵 박스와 지도 사이는 항공·해상 수송으로만 (1.4a) — '해상 수송' 또는 항공 수송 임무를 쓰세요`);
-  }
-  for (const id of shipIds) {
-    const sh = s.ships.find((x) => x.id === id);
-    if (!sh || sh.side !== side) throw new RuleError('지금 행동하는 진영의 함선이 아님');
-    if (sh.hex !== 'box:Floating Forces') throw new RuleError(`${sh.name}: Floating Forces 박스의 함선이 아님`);
-    if (!st.groundMove) throw new RuleError('함선은 자기 이동 단계에 (18.1e)');
-    if (!h.features.nrp) throw new RuleError('Floating Forces 박스에서는 NRP 헥스로만 (1.5b)');
-    const nrp = h.features.nrp as boolean | { restrictedUse?: boolean };
-    if (typeof nrp === 'object' && nrp.restrictedUse && !(s.ports['6.19']?.owner === 'allied' && s.ports['5.15']?.owner === 'allied')) throw new RuleError('18.28 NRP는 연합이 트라파니·마르살라를 장악한 뒤에만 (1.5b)');
-    sh.hex = hex;
-    logp(s, `${sh.name}: Floating Forces → NRP ${hex} (0 MP, 1.5b)`);
-  }
-  return s;
+  if (!ctx.rules.boxes) throw new RuleError('오프맵 박스와 지도 사이는 항공·해상 수송으로만');
+  return act(prev, (s) => ctx.rules.boxes!.exit(s, ctx, unitIds, shipIds, hex));
 }
 
-/** 지도 → 박스: 이탈리아 끝 헥스의 유닛 → 이탈리아 끝 박스(1 MP, 1.2d), NRP의 함선 → Floating Forces (1.5b) */
+/** 지도 → 박스 (GameRules.boxes.enter) */
 export function mapToBox(ctx: Ctx, prev: GameState, unitIds: string[], shipIds: string[], box: string): GameState {
-  const s = clone(prev);
-  const st = currentStep(s.pos);
-  const side = actingSide(s.pos);
-  for (const id of unitIds) {
-    const u = unitById(s, id);
-    if (u.side !== side || !onMap(u)) throw new RuleError(`${u.name}: 지금 움직일 수 있는 지도 위 유닛이 아님`);
-    if (box !== 'box:The Toe' || !(ctx.map.hex(u.hex!)!.col >= 58)) throw new RuleError('지상 유닛은 이탈리아 끝의 헥스에서 이탈리아 끝 박스로만 직접 갈 수 있음 (1.2d) — 다른 박스는 수송 필요 (1.4a)');
-    if (!st.groundMove) throw new RuleError('자기 이동 단계에만');
-    u.hex = box; u.mpSpent += 1; u.moved = true;
-    logp(s, `${u.name} → 이탈리아 끝 박스 (1 MP, 1.2d)`);
-  }
-  for (const id of shipIds) {
-    const sh = s.ships.find((x) => x.id === id);
-    if (!sh || sh.side !== side || !sh.hex) throw new RuleError('지금 행동하는 진영의 함선이 아님');
-    if (box !== 'box:Floating Forces' || !ctx.map.hex(sh.hex)?.features.nrp) throw new RuleError('함선은 NRP 헥스에서 Floating Forces 박스로만 (1.5b)');
-    sh.hex = box;
-    logp(s, `${sh.name}: NRP → Floating Forces (1.5b)`);
-  }
-  return s;
+  if (!ctx.rules.boxes?.entryBoxes.includes(box)) throw new RuleError('그 박스로는 수송으로만 갈 수 있음');
+  return act(prev, (s) => ctx.rules.boxes!.enter(s, ctx, unitIds, shipIds, box));
 }
 
 export const Actions = {

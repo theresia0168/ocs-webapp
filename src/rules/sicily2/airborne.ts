@@ -3,8 +3,7 @@
 
 import { logp, notify, RuleError, unitById, type GameRules, type GameState, type TitleTodo } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
-import { enemyZoc } from '../../engine/movement';
-import { islandArrivalPorts } from '../../engine/setup';
+import { islandArrivalPorts } from './boxes';
 import type { Ctx } from '../../engine/supply';
 import type { Unit } from '../../engine/units';
 import { sicily, sicilyPeek } from './state';
@@ -62,7 +61,7 @@ export function tradeAirborne(s: GameState, ctx: Ctx, extraId: string, deadId: s
   const ex = unitById(s, extraId), dead = unitById(s, deadId);
   if (ex.dead || ex.hex !== TUNISIA) throw new RuleError(`${ex.name}: 튀니지 박스에 있어야 함`);
   if (!tradeableDead(s, tr.formations).some((u) => u.id === deadId)) throw new RuleError(`${dead.name}: 재건할 수 있는 죽은 공수 BG가 아님`);
-  const ports = islandArrivalPorts(s, ctx, 'allied', enemyZoc(s, ctx.map, 'allied'));
+  const ports = islandArrivalPorts(s, ctx, 'allied');
   if (!ports.includes(port)) throw new RuleError('적 ZOC 밖의 사용 가능한 아군 항구만 (1.2c)');
   ex.dead = true; ex.hex = null; ex.noRebuild = true;
   dead.dead = false; dead.hex = port; dead.stepsLost = 0; dead.mode = null; dead.internal = 'ok'; dead.outOfSupply = false; dead.moved = false; dead.mpSpent = 0;
@@ -83,7 +82,7 @@ export const airborneTodos: NonNullable<GameRules['titleTodos']> = (s, ctx) => {
   const dead = tradeableDead(s, tr.formations);
   const ex = tr.extras.map((id) => s.units.find((u) => u.id === id)).filter((u): u is Unit => !!u && !u.dead && u.hex === TUNISIA);
   if (!ex.length || !dead.length) return [];
-  const ports = islandArrivalPorts(s, ctx, 'allied', enemyZoc(s, ctx.map, 'allied'));
+  const ports = islandArrivalPorts(s, ctx, 'allied');
   const todo: TitleTodo = {
     text: '▶ 공수 BG 교환 (3.3d): 튀니지의 여분 BG 하나를 없애고, 죽은 BG 하나를 적 ZOC 밖 사용 가능 항구에 재건합니다 (부대 등급·전투력·진영은 달라도 됨). 이번 턴 동안 가능',
     note: `재건 가능: ${dead.map((u) => u.name).join(', ')}`,
