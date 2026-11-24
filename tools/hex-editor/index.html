@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sicily II 지도 데이터 검수기</title>
+<title>지도 데이터 검수기</title>
 <style>
   :root { --bg:#1b1d20; --panel:#25282c; --line:#3a3e44; --text:#ebe8e2; --muted:#9aa0a6; --accent:#e0a23a; --ok:#5fb36b; }
   * { box-sizing:border-box; }
@@ -61,6 +61,7 @@
   .tg.on.railroad { background:#7a1020; border-color:#ff5060; }
   .tg.on.river { background:#164a99; border-color:#5aa0ff; }
   .tg.on.seaBlocked { background:#333; border-color:#fff; }
+  .tg.on.lakeSide { background:#0a2a80; border-color:#9fd0ff; }
   .legend { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; font-size:12px; color:var(--muted); align-items:center; }
   .lg { width:26px; height:8px; }
   .net { display:inline-flex; }
@@ -72,7 +73,8 @@
 </head>
 <body>
 <header>
-  <h1>Sicily II 지도 데이터 검수기</h1>
+  <h1 id="h1">지도 데이터 검수기</h1>
+  <select id="titleSel" title="타이틀 바꾸기 (저장 안 한 수정은 이 브라우저에 임시저장되어 있음)"><option value="sicily2">Sicily II</option><option value="cbgb2">Case Blue + GBII</option></select>
   <button id="openBtn">폴더/파일 열기</button>
   <button class="primary" id="saveBtn">💾 저장 (hexes + hexsides)</button>
   <span id="dirty"></span><span id="msg"></span>
@@ -94,7 +96,7 @@
 <div id="view"><canvas id="cv"></canvas><div id="tip"></div>
   <div id="loader"><div>
     <b>데이터 파일을 자동으로 읽지 못했습니다.</b>
-    <p class="hint">index.html을 더블클릭해서 열면 브라우저가 JSON 자동 읽기를 막습니다. 웹앱 루트에서 <code>python -m http.server</code>를 실행하고 <code>http://localhost:8000/tools/hex-editor/</code>로 열거나, 아래에서 <code>data/sicily2</code>의 <b>hexes.json과 hexsides.json 두 파일을 함께</b> 선택하세요.</p>
+    <p class="hint">index.html을 더블클릭해서 열면 브라우저가 JSON 자동 읽기를 막습니다. 웹앱 루트에서 <code>python -m http.server</code>를 실행하고 <code>http://localhost:8000/tools/hex-editor/</code>로 열거나, 아래에서 <code>data/<span class="tkey"></span></code>의 <b>hexes.json과 hexsides.json 두 파일을 함께</b> 선택하세요.</p>
     <label class="btn">JSON 두 파일 선택<input type="file" accept=".json" multiple hidden id="fileIn"></label>
   </div></div>
 </div>
@@ -125,13 +127,17 @@
     <span class="lg" style="background:repeating-linear-gradient(90deg,#f0a030 0 6px,transparent 6px 10px)"></span><span>소로 (track)</span>
     <span class="lg" style="background:#e01030"></span><span>철도</span>
     <span class="lg" style="background:#2f7bff"></span><span>소하천 (헥스변 위 굵은 선)</span>
-    <span class="lg" style="background:repeating-linear-gradient(90deg,#000 0 5px,#fff 5px 9px)"></span><span>바다로 막힌 헥스변</span>
-    <span>■ ●</span><span>도시 / 마을 · 빨간 원 = 항구 · 노란 원 = 페리항 · 파란 숫자 = 대공</span>
+    <span class="lg cb" style="background:#1450c8;height:11px"></span><span class="cb">대하천</span>
+    <span class="lg cb" style="background:#0a2a80;height:14px"></span><span class="cb">볼가급 하천</span>
+    <span class="lg cb" style="background:repeating-linear-gradient(90deg,#0a2a80 0 6px,#9fd0ff 6px 10px)"></span><span class="cb">호수·바다 헥스변</span>
+    <span class="lg sic" style="background:repeating-linear-gradient(90deg,#000 0 5px,#fff 5px 9px)"></span><span class="sic">바다로 막힌 헥스변</span>
+    <span class="sic">■ ●</span><span class="sic">도시 / 마을 · 빨간 원 = 항구 · 노란 원 = 페리항 · 파란 숫자 = 대공</span>
+    <span class="cb">■ ●</span><span class="cb">큰 네모 = 대도시 · 작은 네모 = 소도시 · 원 = 마을 · 분홍 점 = 자동 판정이 확인 필요로 표시</span>
   </div>
  </div>
 
  <div class="col">
-  <h2>지형 (<kbd>1</kbd>–<kbd>7</kbd>, 헥스에 있는 지형 모두 켜기)</h2>
+  <h2>지형 (<kbd>1</kbd>–<kbd id="terrMaxKey">7</kbd>, 헥스에 있는 지형 모두 켜기)</h2>
   <div class="terr" id="terrBtns"></div>
   <div class="row" style="margin-top:6px"><button id="coastBtn">해안 헥스 <kbd>C</kbd></button></div>
 
@@ -145,17 +151,38 @@
 </aside>
 
 <script>
-const MAP_IMG = '../../assets/maps/sicily2_map.png';
-const HEX_JSON = '../../data/sicily2/hexes.json', SIDE_JSON = '../../data/sicily2/hexsides.json';
-const DX = 94.9, DY = 109.7, X0 = 71, Y0 = 57, R = DX / 1.5;
-const TERR = [
-  ['open','개활지','#f5f5cd'], ['lowhills','낮은 구릉','#6e965a'], ['hills','구릉','#cdb98c'],
-  ['rough','험지','#e6a032'], ['mountain','산악','#82460f'], ['lava','용암지대','#aa0028'], ['sea','바다 (전부 바다)','#6ea0e6']];
+// ---------- 타이틀 설정 (?title=sicily2 | cbgb2) ----------
+const TITLES = {
+  sicily2: {
+    name: 'Sicily II', img: '../../assets/maps/sicily2_map.png', R: 94.9 / 1.5, DY: 109.7, compact: false, lsKey: 'sicily2-edit-v3',
+    terr: [['open','개활지','#f5f5cd'], ['lowhills','낮은 구릉','#6e965a'], ['hills','구릉','#cdb98c'],
+           ['rough','험지','#e6a032'], ['mountain','산악','#82460f'], ['lava','용암지대','#aa0028'], ['sea','바다 (전부 바다)','#6ea0e6']],
+    water: ['sea'], settle: [['', '없음'], ['village', '마을'], ['city', '도시']],
+    sides: [['road','도로'],['track','소로'],['railroad','철도'],['river','하천'],['seaBlocked','바다']],
+  },
+  cbgb2: {
+    name: 'Case Blue + GBII', tiles: '../../assets/maps/cbgb2/', R: 61.27, DY: 105.5, compact: true,
+    terr: [['open','개활지','#f5f5cd'], ['drylake','마른 호수','#d9c9a0'], ['lightwoods','숲','#8fc77a'], ['heavywoods','울창한 숲','#2f7a3a'],
+           ['hills','구릉','#cdb98c'], ['rough','험지','#e6a032'], ['mountain','산악','#82460f'], ['swamp','늪','#5fb3a8'],
+           ['lake','호수 (전부 물)','#4f86d9'], ['sea','바다 (전부 물)','#6ea0e6']],
+    water: ['sea', 'lake'], settle: [['', '없음'], ['village', '마을'], ['minorCity', '소도시'], ['majorCity', '대도시']],
+    sides: [['road','도로'],['track','소로'],['railroad','철도'],['river','하천'],['lakeSide','호수·바다']],
+    riverVals: ['minor', 'major', 'volga'],
+  },
+};
+const TITLE_KEY = TITLES[new URLSearchParams(location.search).get('title')] ? new URLSearchParams(location.search).get('title') : 'sicily2';
+const TT = TITLES[TITLE_KEY];
+const MAP_IMG = TT.img;
+const HEX_JSON = `../../data/${TITLE_KEY}/hexes.json`, SIDE_JSON = `../../data/${TITLE_KEY}/hexsides.json`;
+const R = TT.R, DY = TT.DY;
+const TERR = TT.terr;
 const ORDER = TERR.map(t => t[0]);
 const KO = Object.fromEntries(TERR.map(t => [t[0], t[1]]));
 const COLOR = Object.fromEntries(TERR.map(t => [t[0], t[2]]));
-const SIDEF = [['road','도로'],['track','소로'],['railroad','철도'],['river','하천'],['seaBlocked','바다']];
-const LS_KEY = 'sicily2-edit-v3';
+const SETTLE_KO = Object.fromEntries(TT.settle);
+const SIDEF = TT.sides;
+const RIVER_KO = { minor: '소하천', major: '대하천', volga: '볼가급' };
+const LS_KEY = TT.lsKey || `${TITLE_KEY}-edit-v1`;
 
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), view = document.getElementById('view');
 const pv = document.getElementById('preview'), pctx = pv.getContext('2d'), tip = document.getElementById('tip');
@@ -166,9 +193,76 @@ let scale = 0.2, ox = 0, oy = 0, showTerr = true, showSide = true, showFeat = tr
 
 const hexKey = s => s.split('.').map(Number);
 const cmpHex = (a, b) => { const [ac, ar] = hexKey(a), [bc, br] = hexKey(b); return ac - bc || ar - br; };
-const sideId = (a, b) => [a, b].sort(cmpHex).join('~');
-const isSea = h => h.terrains.length === 1 && h.terrains[0] === 'sea';
+// Sicily: 열.행 숫자 순 / Case Blue: 문자열 순 (tools/map-classifier/titles.py side_id와 같음)
+const sideId = (a, b) => TT.compact ? [a, b].sort().join('~') : [a, b].sort(cmpHex).join('~');
+const isSea = h => h.terrains.length === 1 && TT.water.includes(h.terrains[0]);   // 전부 물(바다·호수) 헥스
 const moveTerrain = h => h.terrains[h.terrains.length - 1];
+// 칠할 색: Sicily는 마지막 지형(이동 적용), Case Blue는 가장 험한 지형
+const SEVERE = ['sea', 'lake', 'mountain', 'swamp', 'heavywoods', 'rough', 'hills', 'lightwoods', 'drylake', 'open'];
+const paintTerrain = h => TT.compact ? (SEVERE.find(t => h.terrains.includes(t)) || 'open') : moveTerrain(h);
+
+// ---------- 지도 이미지: 한 장(Sicily) 또는 보드별 타일(Case Blue, z0=원본·z1=1/2·z2=1/4·z3=1/8) ----------
+let BOARDS = [], MAP_W = 0, MAP_H = 0;
+const tileCache = new Map();
+let drawQueued = false;
+function queueDraw(){ if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); drawPreview(); }); }
+function tile(b, z, tx, ty){
+  const k = `${b.key}/${z}/${tx}_${ty}`;
+  let im = tileCache.get(k);
+  if (!im){ im = new Image(); im.onload = queueDraw; im.onerror = () => { im.bad = true; }; im.src = `${TT.tiles}${b.key}/z${z}/${tx}_${ty}.jpg`; tileCache.set(k, im); }
+  return im;
+}
+// 월드 좌표 사각형 [x0,y0,x1,y1]을 화면 배율 s로 그림 (c의 변환은 이미 월드 좌표)
+function drawMap(c, x0, y0, x1, y1, s){
+  if (!TT.tiles){ if (img.complete && img.naturalWidth) c.drawImage(img, 0, 0); return; }
+  const want = Math.max(0, Math.min(3, Math.floor(Math.log2(1 / Math.max(s, 1e-6)))));
+  for (const b of BOARDS){
+    const bx0 = Math.max(x0, b.x), by0 = Math.max(y0, b.y), bx1 = Math.min(x1, b.x + b.w), by1 = Math.min(y1, b.y + b.h);
+    if (bx1 <= bx0 || by1 <= by0) continue;
+    const span = 1024 * 2 ** want;
+    for (let ty = Math.floor((by0 - b.y) / span); ty * span < by1 - b.y; ty++)
+      for (let tx = Math.floor((bx0 - b.x) / span); tx * span < bx1 - b.x; tx++){
+        // 원하는 단계가 아직 안 왔으면 거친 단계 타일로 대신 채움
+        let drawn = false;
+        for (let z = want; z <= 3 && !drawn; z++){
+          const sp = 1024 * 2 ** z, ttx = Math.floor(tx * span / sp), tty = Math.floor(ty * span / sp);
+          const im = tile(b, z, ttx, tty);
+          if (im.complete && im.naturalWidth){
+            const k = 2 ** z, sx = (tx * span - ttx * sp) / k, sy = (ty * span - tty * sp) / k, sw = Math.min(span / k, im.naturalWidth - sx), sh = Math.min(span / k, im.naturalHeight - sy);
+            const pad = 1 / s;   // 타일 사이 1픽셀 틈 메우기
+            if (sw > 0 && sh > 0) c.drawImage(im, sx, sy, sw, sh, b.x + tx * span, b.y + ty * span, sw * k + pad, sh * k + pad);
+            drawn = true;
+          }
+        }
+      }
+  }
+}
+let terrCache = null;
+function terrLayer(){
+  if (terrCache) return terrCache;
+  const c = document.createElement('canvas'); c.width = Math.ceil(MAP_W / 16); c.height = Math.ceil(MAP_H / 16);
+  const g = c.getContext('2d'); g.scale(1 / 16, 1 / 16);
+  const paths = {};
+  for (const h of hexes){
+    if (isSea(h) && !showSea) continue;
+    const col = COLOR[paintTerrain(h)] || '#f0f', p = paths[col] || (paths[col] = new Path2D());
+    for (let i = 0; i < 6; i++){ const a = Math.PI / 3 * i, x = h.px.x + R * Math.cos(a), y = h.px.y + R * Math.sin(a); i ? p.lineTo(x, y) : p.moveTo(x, y); }
+    p.closePath();
+  }
+  for (const [col, p] of Object.entries(paths)){ g.fillStyle = col; g.fill(p); }
+  return terrCache = c;
+}
+// 헥스 찾기용 격자 버킷
+let bucket = new Map(); const BK = 120;
+function buildBucket(){
+  bucket = new Map();
+  for (const h of hexes){ const k = Math.floor(h.px.x / BK) + ',' + Math.floor(h.px.y / BK); if (!bucket.has(k)) bucket.set(k, []); bucket.get(k).push(h); }
+}
+function nearHexes(x, y){
+  const out = [], gx = Math.floor(x / BK), gy = Math.floor(y / BK);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++){ const L = bucket.get((gx + i) + ',' + (gy + j)); if (L) out.push(...L); }
+  return out;
+}
 
 // ---------- Python json.dumps(separators=(", ", ": "), ensure_ascii=False)와 같은 출력 ----------
 function py(v){
@@ -177,25 +271,51 @@ function py(v){
   if (typeof v === 'object') return '{' + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ': ' + py(x)).join(', ') + '}';
   return JSON.stringify(v);
 }
+// Case Blue 형식: Python json.dumps(separators=(',', ':')) 한 줄에 하나. px·water는 실수라 83.0처럼 .0을 살림
+const FLOATK = new Set(['x', 'y', 'water']);
+function pyc(v, key){
+  if (v === null) return 'null';
+  if (Array.isArray(v)) return '[' + v.map(x => pyc(x)).join(',') + ']';
+  if (typeof v === 'object') return '{' + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ':' + pyc(x, k)).join(',') + '}';
+  if (typeof v === 'number' && FLOATK.has(key) && Number.isInteger(v)) return v + '.0';
+  return JSON.stringify(v);
+}
 function dumpHexes(arr){
+  if (TT.compact) return '[\n' + arr.map(o => pyc(o)).join(',\n') + '\n]\n';
   return '[\n' + arr.map(o => '  {\n' + Object.entries(o).map(([k, v]) => `    ${JSON.stringify(k)}: ${py(v)}`).join(',\n') + '\n  }').join(',\n') + '\n]\n';
 }
 function dumpSides(doc){
+  if (TT.compact){
+    const head = pyc(Object.fromEntries(Object.entries(doc).filter(([k]) => k !== 'hexsides')));
+    return head.slice(0, -1) + ',"hexsides":[\n' + doc.hexsides.map(x => pyc(x)).join(',\n') + '\n]}\n';
+  }
   let s = '{\n';
   for (const k of ['schemaVersion', 'rules', 'ferryRoutes']) s += `  ${JSON.stringify(k)}: ${py(doc[k])},\n`;
   return s + '  "hexsides": [\n' + doc.hexsides.map(x => '    ' + py(x)).join(',\n') + '\n  ]\n}\n';
 }
 const cleanHexes = () => hexes.map(h => { const o = {...h}; delete o._edited; if (o.review && !o.review.length) delete o.review; return o; });
 
-function store(){ try { localStorage.setItem(LS_KEY, JSON.stringify({hexes, sideDoc})); } catch(e){} }
-function restore(){ try { const s = localStorage.getItem(LS_KEY); return s ? JSON.parse(s) : null; } catch(e){ return null; } }
+// 임시저장: Sicily는 localStorage(기존 키 유지), Case Blue는 크기가 커서 IndexedDB. 편집이 몰리면 1초 뒤 한 번만
+function idb(){ return new Promise((ok, no) => { const r = indexedDB.open('hex-editor', 1); r.onupgradeneeded = () => r.result.createObjectStore('edits'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+async function idbDo(mode, fn){ const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction('edits', mode), q = fn(tx.objectStore('edits')); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => no(tx.error); }); }
+let storeT = null;
+function storeNow(){
+  clearTimeout(storeT); storeT = null;
+  if (!TT.compact){ try { localStorage.setItem(LS_KEY, JSON.stringify({hexes, sideDoc})); } catch(e){} return Promise.resolve(); }
+  return idbDo('readwrite', s => s.put({ hexes, sideDoc }, LS_KEY)).catch(e => console.warn('임시저장 실패', e));
+}
+function store(){ clearTimeout(storeT); storeT = setTimeout(storeNow, 1000); }
+async function restore(){
+  if (!TT.compact){ try { const s = localStorage.getItem(LS_KEY); return s ? JSON.parse(s) : null; } catch(e){ return null; } }
+  try { return await idbDo('readonly', s => s.get(LS_KEY)) || null; } catch(e){ return null; }
+}
 function setDirty(v){ dirty = v; document.getElementById('dirty').textContent = v ? '● 저장 안 된 변경 있음' : ''; }
 function msg(t){ const m = document.getElementById('msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 5000); }
 
 function setData(hx, sd, note){
   if (!hx.length || !hx[0].terrains){ alert('hexes.json 형식이 맞지 않습니다.'); return; }
   if (!sd || !sd.hexsides){ alert('hexsides.json이 필요합니다.'); return; }
-  hexes = hx; byId = Object.fromEntries(hexes.map(h => [h.id, h]));
+  hexes = hx; byId = Object.fromEntries(hexes.map(h => [h.id, h])); buildBucket(); terrCache = null;
   sideDoc = sd; sideMap = new Map(sd.hexsides.map(s => [s.id, s])); buildNet();
   document.getElementById('loader').style.display = 'none';
   msg(note || `헥스 ${hexes.length}개 · 헥스변 ${sd.hexsides.length}개`); updateReview(); draw();
@@ -206,7 +326,8 @@ function reviewList(){
   for (const s of sideDoc.hexsides) if (s.review && s.review.length) set.add(s.hexes[0]);
   return hexes.filter(h => set.has(h.id));
 }
-function updateReview(){ document.getElementById('reviewCount').textContent = `남은 검수 대상 헥스 ${reviewList().length}개`; }
+let revSet = new Set();
+function updateReview(){ const L = reviewList(); revSet = new Set(L.map(h => h.id)); document.getElementById('reviewCount').textContent = `남은 검수 대상 헥스 ${L.length}개`; }
 
 // ---------- 기하 ----------
 function hexPath(c, x, y, r){ c.beginPath(); for (let i = 0; i < 6; i++){ const a = Math.PI / 3 * i; c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); } c.closePath(); }
@@ -224,19 +345,34 @@ function draw(){
   const d = window.devicePixelRatio || 1;
   ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = '#111'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(scale * d, 0, 0, scale * d, ox * d, oy * d);
-  if (img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0);
+  // 화면에 보이는 월드 범위 (+여유 2헥스) — Case Blue는 헥스가 2만 7천 개라 보이는 것만 그림
+  const vx0 = -ox / scale - 2 * R, vy0 = -oy / scale - 2 * R, vx1 = (view.clientWidth - ox) / scale + 2 * R, vy1 = (view.clientHeight - oy) / scale + 2 * R;
+  const vis = p => p.x >= vx0 && p.x <= vx1 && p.y >= vy0 && p.y <= vy1;
+  drawMap(ctx, vx0, vy0, vx1, vy1, scale);
   if (!hexes.length) return;
-  const rev = new Set(reviewList().map(h => h.id));
+  const visHex = hexes.filter(h => vis(h.px));
+  const rev = revSet;
   if (netMode){ drawNet(); }
   else {
-  if (showTerr) for (const h of hexes){
-    if (isSea(h) && !showSea) continue;
-    hexPath(ctx, h.px.x, h.px.y, R); ctx.globalAlpha = 0.33; ctx.fillStyle = COLOR[moveTerrain(h)]; ctx.fill(); ctx.globalAlpha = 1;
+  if (showTerr && TT.tiles && scale < 0.15){
+    // 멀리서 볼 때는 1/16 크기로 미리 칠해 둔 지형 그림을 씀 (2만 7천 헥스를 매번 칠하면 1초 가까이 걸림)
+    const tc = terrLayer(); ctx.globalAlpha = 0.33; ctx.drawImage(tc, 0, 0, tc.width * 16, tc.height * 16); ctx.globalAlpha = 1;
+  } else if (showTerr){
+    const paths = {};
+    for (const h of visHex){
+      if (isSea(h) && !showSea) continue;
+      const col = COLOR[paintTerrain(h)] || '#f0f', p = paths[col] || (paths[col] = new Path2D());
+      for (let i = 0; i < 6; i++){ const a = Math.PI / 3 * i, x = h.px.x + R * Math.cos(a), y = h.px.y + R * Math.sin(a); i ? p.lineTo(x, y) : p.moveTo(x, y); }
+      p.closePath();
+    }
+    ctx.globalAlpha = 0.33; for (const [col, p] of Object.entries(paths)){ ctx.fillStyle = col; ctx.fill(p); } ctx.globalAlpha = 1;
   }
   if (showSide) for (const s of sideDoc.hexsides){
-    const a = byId[s.hexes[0]], b = byId[s.hexes[1]]; if (!a || !b) continue;
+    const a = byId[s.hexes[0]], b = byId[s.hexes[1]]; if (!a || !b || !(vis(a.px) || vis(b.px))) continue;
     const g = sideGeom(a, b);
-    if (s.river){ ctx.strokeStyle = '#2f7bff'; ctx.lineWidth = 9; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(...g.p0); ctx.lineTo(...g.p1); ctx.stroke(); }
+    if (s.river){ ctx.strokeStyle = s.river === 'major' ? '#1450c8' : s.river === 'volga' ? '#0a2a80' : '#2f7bff'; ctx.lineWidth = s.river === 'volga' ? 18 : s.river === 'major' ? 13 : 9; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(...g.p0); ctx.lineTo(...g.p1); ctx.stroke(); }
+    if (s.lakeSide){ ctx.lineWidth = 9; ctx.strokeStyle = '#0a2a80'; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(...g.p0); ctx.lineTo(...g.p1); ctx.stroke();
+      ctx.strokeStyle = '#9fd0ff'; ctx.lineWidth = 3; ctx.setLineDash([8, 8]); ctx.stroke(); ctx.setLineDash([]); }
     if (s.seaBlocked){ ctx.lineWidth = 7; ctx.strokeStyle = '#fff'; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(...g.p0); ctx.lineTo(...g.p1); ctx.stroke();
       ctx.strokeStyle = '#000'; ctx.setLineDash([10, 8]); ctx.stroke(); ctx.setLineDash([]); }
     const conns = [['road', '#111', []], ['track', '#f0a030', [10, 7]], ['railroad', '#e01030', []]].filter(c => s[c[0]]);
@@ -250,9 +386,11 @@ function draw(){
     if (s.review && s.review.length){ ctx.fillStyle = '#ff00ff'; ctx.fillRect(g.mx - 5, g.my - 5, 10, 10); }
   }
   }
-  if (showFeat) for (const h of hexes){
+  if (showFeat) for (const h of visHex){
     const f = h.features || {}, {x, y} = h.px;
-    if (f.settlement === 'city'){ ctx.fillStyle = '#333'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.fillRect(x - 15, y - 15, 30, 30); ctx.strokeRect(x - 15, y - 15, 30, 30); }
+    if (f.settlement === 'city' || f.settlement === 'minorCity' || f.settlement === 'majorCity'){
+      const q = f.settlement === 'majorCity' ? 20 : f.settlement === 'minorCity' ? 12 : 15;
+      ctx.fillStyle = '#333'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.fillRect(x - q, y - q, 2 * q, 2 * q); ctx.strokeRect(x - q, y - q, 2 * q, 2 * q); }
     else if (f.settlement === 'village'){ ctx.fillStyle = '#555'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill(); ctx.stroke(); }
     const ports = f.port ? [f.port] : (f.ports || []);
     if (ports.length){ ctx.fillStyle = '#b0001e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 26, y - 22, 11, 0, 7); ctx.fill(); ctx.stroke();
@@ -264,7 +402,7 @@ function draw(){
     if (f.seaMines){ ctx.fillStyle = '#000'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('☠', x + 22, y + 30); }
     if (f.dangerous){ ctx.fillStyle = '#c00'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚠', x + 22, y + 30); }
   }
-  for (const h of hexes){
+  for (const h of visHex){
     if (rev.has(h.id)){ ctx.fillStyle = '#ff00ff'; ctx.fillRect(h.px.x - 7, h.px.y + 34, 14, 14); }
     if (showNum && scale > 0.3){ ctx.fillStyle = '#000'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(h.id, h.px.x, h.px.y + 30); }
   }
@@ -288,7 +426,7 @@ function buildNet(){
     const n = node('v' + nodes.size, x, y, null); vgrid.set(gx + ',' + gy, n); return n;
   };
   for (const s of sideDoc.hexsides){
-    if (!s[k]) continue;
+    if (!s[k] && !(k === 'river' && s.lakeSide)) continue;   // 하천은 호수·바다 헥스변으로 이어져도 연결로 봄
     const a = byId[s.hexes[0]], b = byId[s.hexes[1]]; if (!a || !b) continue;
     let u, v;
     if (k === 'river'){ const g = sideGeom(a, b); u = vtx(...g.p0); v = vtx(...g.p1); }
@@ -301,14 +439,14 @@ function buildNet(){
   const comps = [...size.entries()].sort((x, y) => y[1] - x[1]).map(e => e[0]);
   const color = new Map(comps.map((r, i) => [r, NET_COL[i % NET_COL.length]]));
   // 하천이 바다 헥스에 닿는 끝은 하구이므로 정상
-  const atSea = n => hexes.some(h => isSea(h) && Math.hypot(h.px.x - n.x, h.px.y - n.y) < R * 1.1);
+  const atSea = n => nearHexes(n.x, n.y).some(h => isSea(h) && Math.hypot(h.px.x - n.x, h.px.y - n.y) < R * 1.1);
   const ends = [...nodes.values()].filter(n => n.deg === 1 && !(k === 'river' && atSea(n))).sort((p, q) => p.x - q.x || p.y - q.y);
   net = { edges: edges.map(([u, v, s]) => [u, v, s, color.get(find(u).key)]), ends, comps: comps.length };
   netIdx = -1;
   document.getElementById('netInfo').innerHTML = `${NET.find(n => n[0] === k)[1]} ${edges.length}구간 · 연결 덩어리 ${comps.length}개 · 끊긴 끝 <b>${ends.length}</b>곳`;
 }
 function drawNet(){
-  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(-1e4, -1e4, 4e4, 4e4);
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(-1e6, -1e6, 2e6, 2e6);
   if (!net) return;
   const w = Math.max(7, 3.5 / scale);
   ctx.lineCap = 'round';
@@ -342,11 +480,11 @@ function nextEnd(){
 }
 function drawPreview(){
   pctx.fillStyle = '#111'; pctx.fillRect(0, 0, pv.width, pv.height);
-  if (!sel || !img.naturalWidth) return;
+  if (!sel || (!TT.tiles && !img.naturalWidth)) return;
   const s = pv.height / (DY * 2.6), {x, y} = sel.px;
   pctx.save(); pctx.setTransform(s, 0, 0, s, pv.width / 2 - x * s, pv.height / 2 - y * s);
-  pctx.drawImage(img, 0, 0); hexPath(pctx, x, y, R); pctx.lineWidth = 3 / s; pctx.strokeStyle = '#ffea00'; pctx.stroke();
-  for (const n of sel.neighbors){ const b = byId[n]; pctx.fillStyle = '#000'; pctx.font = `bold ${13 / s * 0.9}px sans-serif`; pctx.textAlign = 'center';
+  drawMap(pctx, x - pv.width / 2 / s, y - pv.height / 2 / s, x + pv.width / 2 / s, y + pv.height / 2 / s, s); hexPath(pctx, x, y, R); pctx.lineWidth = 3 / s; pctx.strokeStyle = '#ffea00'; pctx.stroke();
+  for (const n of sel.neighbors){ const b = byId[n]; if (!b) continue; pctx.fillStyle = '#000'; pctx.font = `bold ${13 / s * 0.9}px sans-serif`; pctx.textAlign = 'center';
     const g = sideGeom(sel, b); pctx.fillStyle = 'rgba(255,255,255,.85)'; pctx.fillText(dirOf(sel, b), g.mx + (b.px.x - g.mx) * 0.35, g.my + (b.px.y - g.my) * 0.35); }
   pctx.restore();
 }
@@ -354,14 +492,8 @@ function drawPreview(){
 // ---------- 좌표 → 헥스 ----------
 function pick(cx, cy){
   const x = (cx - ox) / scale, y = (cy - oy) / scale;
-  const c0 = Math.round((x - X0) / DX) + 1; let best = null, bd = Infinity;
-  for (let c = c0 - 1; c <= c0 + 1; c++){
-    const r0 = (c % 2 === 1) ? 35 - Math.round((y - Y0) / DY) : 34 - Math.round((y - Y0 - DY / 2) / DY);
-    for (let r = r0 - 1; r <= r0 + 1; r++){
-      const h = byId[`${c}.${String(r).padStart(2, '0')}`]; if (!h) continue;
-      const dd = (h.px.x - x) ** 2 + (h.px.y - y) ** 2; if (dd < bd){ bd = dd; best = h; }
-    }
-  }
+  let best = null, bd = Infinity;
+  for (const h of nearHexes(x, y)){ const dd = (h.px.x - x) ** 2 + (h.px.y - y) ** 2; if (dd < bd){ bd = dd; best = h; } }
   return bd <= R * R ? best : null;
 }
 function evPos(e){ const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
@@ -374,9 +506,10 @@ function select(h, center){
   const land = !isSea(h), f = h.features || {};
   info.innerHTML = `<span>헥스</span><span><b style="font-size:15px">${h.id}</b>${(f.names || []).length ? ' · ' + f.names.join(', ') : ''}${h._edited ? ' · 수정됨' : ''}</span>
     <span>지형</span><span>${h.terrains.map(t => KO[t]).join(', ')}</span>
-    ${land ? `<span>이동 적용</span><span>${KO[moveTerrain(h)]}${f.settlement ? ` <span class="hint">(+${f.settlement === 'city' ? '도시' : '마을'}: ot)</span>` : ''}</span>
+    ${TT.compact ? `<span>정착지</span><span>${SETTLE_KO[f.settlement || ''] || f.settlement}</span>${f.water !== undefined ? `<span>물 비율</span><span>${f.water}</span>` : ''}${h.aliases ? `<span>같은 헥스</span><span>${h.aliases.join(', ')}</span>` : ''}` : ''}
+    ${land && !TT.compact ? `<span>이동 적용</span><span>${KO[moveTerrain(h)]}${f.settlement ? ` <span class="hint">(+${f.settlement === 'city' ? '도시' : '마을'}: ot)</span>` : ''}</span>
     <span>방어 선택지</span><span>${[...h.terrains.map(t => KO[t]), ...(f.settlement ? [f.settlement === 'city' ? '도시' : '마을'] : [])].join(' / ')}</span>` : ''}`;
-  const sideFlags = h.neighbors.map(n => sideMap.get(sideId(h.id, n))).filter(s => s && s.review && s.review.length).map(s => `${s.id}: ${s.review.join(', ')}`);
+  const sideFlags = h.neighbors.filter(n => byId[n]).map(n => sideMap.get(sideId(h.id, n))).filter(s => s && s.review && s.review.length).map(s => `${s.id}: ${s.review.join(', ')}`);
   flags.innerHTML = (h.review || []).map(f => `<span class="flag">${f}</span>`).join('') + sideFlags.map(f => `<span class="flag">헥스변 ${f}</span>`).join('');
   refresh();
   if (center){ ox = view.clientWidth / 2 - h.px.x * scale; oy = view.clientHeight / 2 - h.px.y * scale; }
@@ -384,7 +517,7 @@ function select(h, center){
 }
 function refresh(){
   document.querySelectorAll('#terrBtns button').forEach(b => { b.disabled = !sel; b.classList.toggle('on', !!sel && sel.terrains.includes(b.dataset.t)); });
-  const cb = document.getElementById('coastBtn'); cb.disabled = !sel || isSea(sel); cb.classList.toggle('on', !!sel && !!sel.coastal);
+  const cb = document.getElementById('coastBtn'); cb.style.display = TT.compact ? 'none' : ''; cb.disabled = !sel || isSea(sel); cb.classList.toggle('on', !!sel && !!sel.coastal);
   document.getElementById('okBtn').disabled = !sel;
   renderFeatures(); renderSides();
 }
@@ -396,9 +529,9 @@ function renderFeatures(){
   const seaInfo = [f.aep ? `AEP ${Object.entries(f.aep).map(([k, v]) => k + ' ' + v).join(', ')}` : '', f.nrp ? `NRP${f.nrp.restrictedUse ? ' (Restricted Use)' : ''}` : ''].filter(Boolean).join(' · ');
   box.innerHTML = `
     <div class="row"><span style="width:70px" class="hint">거주지</span>
-      ${['', 'village', 'city'].map(v => `<button class="sm ${(f.settlement || '') === v ? 'on' : ''}" data-set="${v}">${v === '' ? '없음' : v === 'city' ? '도시' : '마을'}</button>`).join('')}</div>
+      ${TT.settle.map(([v, ko], i) => `<button class="sm ${(f.settlement || '') === v ? 'on' : ''}" data-set="${v}">${ko}</button>`).join('')}${TT.compact ? ' <kbd>M</kbd>' : ''}</div>
     <div style="margin-top:6px"><span class="hint">지명 (쉼표로 구분)</span><input type="text" id="namesIn" value="${(f.names || []).join(', ').replace(/"/g, '&quot;')}"></div>
-    <div style="margin-top:6px">${ports.map((p, i) => `<div class="row" style="margin-top:3px"><span style="width:70px" class="hint">항구</span>
+    ${TT.compact ? '' : `<div style="margin-top:6px">${ports.map((p, i) => `<div class="row" style="margin-top:3px"><span style="width:70px" class="hint">항구</span>
         <input type="text" style="width:120px" data-pname="${i}" value="${p.name}"> 용량 <input type="text" style="width:56px" data-pcap="${i}" value="${p.capacity}">
         <button class="sm" data-pdel="${i}">삭제</button></div>
         ${p.damageTrack ? `<div class="hint" style="margin-left:76px">피해 단계: ${p.damageTrack.join(' → ')}</div>` : ''}`).join('')}
@@ -408,9 +541,10 @@ function renderFeatures(){
       <button class="sm ${f.ferryPort ? 'on' : ''}" id="ferryBtn">페리항</button>
       <button class="sm ${f.seaMines ? 'on' : ''}" id="mineBtn">기뢰 (3.4b)</button>
       <button class="sm ${f.dangerous ? 'on' : ''}" id="dangerBtn">위험 해역 (1.2c)</button></div>
-    ${seaInfo ? `<div class="hint" style="margin-top:6px">${seaInfo}</div>` : ''}`;
+    ${seaInfo ? `<div class="hint" style="margin-top:6px">${seaInfo}</div>` : ''}`}`;
   box.querySelectorAll('[data-set]').forEach(b => b.onclick = () => edit(h => { const v = b.dataset.set; if (v) h.features.settlement = v; else delete h.features.settlement; }));
   box.querySelector('#namesIn').onchange = e => edit(h => { const a = e.target.value.split(',').map(s => s.trim()).filter(Boolean); if (a.length) h.features.names = a; else delete h.features.names; });
+  if (TT.compact) return;
   const setPorts = (h, arr) => { delete h.features.port; delete h.features.ports; if (arr.length === 1) h.features.port = arr[0]; else if (arr.length) h.features.ports = arr; };
   box.querySelectorAll('[data-pname]').forEach(inp => inp.onchange = () => edit(h => { const a = h.features.port ? [h.features.port] : h.features.ports; a[+inp.dataset.pname].name = inp.value.trim(); }));
   box.querySelectorAll('[data-pcap]').forEach(inp => inp.onchange = () => edit(h => { const a = h.features.port ? [h.features.port] : h.features.ports; a[+inp.dataset.pcap].capacity = inp.value.trim(); }));
@@ -423,13 +557,13 @@ function renderFeatures(){
 function renderSides(){
   const box = document.getElementById('sideBox');
   if (!sel){ box.innerHTML = '헥스를 선택하세요'; return; }
-  const rows = sel.neighbors.map(n => byId[n]).sort((a, b) => DIRS.indexOf(dirOf(sel, a)) - DIRS.indexOf(dirOf(sel, b))).map(b => {
+  const rows = sel.neighbors.map(n => byId[n]).filter(Boolean).sort((a, b) => DIRS.indexOf(dirOf(sel, a)) - DIRS.indexOf(dirOf(sel, b))).map(b => {
     const id = sideId(sel.id, b.id), s = sideMap.get(id) || {}, rv = s.review && s.review.length;
     return `<tr class="${rv ? 'rev' : ''}"><td class="dir">${dirOf(sel, b)}<br><span class="hint">${b.id}</span></td><td>
-      ${SIDEF.map(([k, ko]) => `<button class="tg ${k} ${s[k] ? 'on' : ''}" data-side="${id}" data-k="${k}">${ko}</button>`).join('')}
+      ${SIDEF.map(([k, ko]) => `<button class="tg ${k} ${s[k] ? 'on' : ''}" data-side="${id}" data-k="${k}">${k === 'river' && RIVER_KO[s[k]] ? RIVER_KO[s[k]] : ko}</button>`).join('')}
       ${rv ? `<div class="hint">${s.review.join(', ')} <button class="sm" data-sok="${id}">✔</button></div>` : ''}</td></tr>`;
   });
-  box.innerHTML = `<table class="sides">${rows.join('')}</table><div class="hint" style="margin-top:4px">도로·소로·철도 = 두 헥스가 그 선으로 연결됨 · 하천 = 헥스변을 넘을 때 +비용 · 바다 = 헥스변 전체가 바다(통행 불가)</div>`;
+  box.innerHTML = `<table class="sides">${rows.join('')}</table><div class="hint" style="margin-top:4px">${TT.compact ? '도로·소로·철도 = 두 헥스가 그 선으로 연결됨 · 하천은 누를 때마다 소하천 → 대하천 → 볼가급 → 없음 · 호수·바다 = 헥스변이 넓은 물(짙은 남색 띠)' : '도로·소로·철도 = 두 헥스가 그 선으로 연결됨 · 하천 = 헥스변을 넘을 때 +비용 · 바다 = 헥스변 전체가 바다(통행 불가)'}</div>`;
   box.querySelectorAll('[data-side]').forEach(b => b.onclick = () => toggleSide(b.dataset.side, b.dataset.k));
   box.querySelectorAll('[data-sok]').forEach(b => b.onclick = () => { const s = sideMap.get(b.dataset.sok); delete s.review; markSide(); });
 }
@@ -440,20 +574,22 @@ function getSide(id, create){
 }
 function toggleSide(id, k){
   const s = getSide(id, true);
-  if (s[k]) delete s[k]; else s[k] = true;
-  if (k === 'seaBlocked' && s[k]) delete s.river;
-  if (k === 'river' && s[k]) delete s.seaBlocked;
+  if (k === 'river' && TT.riverVals){ const i = TT.riverVals.indexOf(s.river); if (i + 1 < TT.riverVals.length) s.river = TT.riverVals[i + 1]; else delete s.river; }
+  else if (s[k]) delete s[k]; else s[k] = true;
+  if ((k === 'seaBlocked' || k === 'lakeSide') && s[k]) delete s.river;
+  if (k === 'river' && s[k]){ delete s.seaBlocked; delete s.lakeSide; }
   delete s.review;
   if (Object.keys(s).length <= 2){ sideMap.delete(id); sideDoc.hexsides = sideDoc.hexsides.filter(x => x !== s); }
   markSide();
 }
 function markSide(){ buildNet(); store(); setDirty(true); updateReview(); select(sel); }
-function edit(fn){ if (!sel) return; fn(sel); sel._edited = true; store(); setDirty(true); updateReview(); select(sel); }
+function edit(fn){ if (!sel) return; fn(sel); terrCache = null; sel._edited = true; store(); setDirty(true); updateReview(); select(sel); }
 function toggleTerrain(t){
   edit(h => {
-    if (t === 'sea'){ h.terrains = ['sea']; delete h.coastal; return; }
-    let s = h.terrains.filter(x => x !== 'sea');
+    if (TT.water.includes(t)){ h.terrains = [t]; delete h.coastal; return; }
+    let s = h.terrains.filter(x => !TT.water.includes(x));
     s = s.includes(t) ? s.filter(x => x !== t) : [...s, t];
+    if (TT.compact){ h.terrains = s; return; }   // Case Blue: 기존 순서 유지, 빈 목록 허용
     if (!s.length){ h.terrains = ['sea']; delete h.coastal; return; }
     h.terrains = ORDER.filter(x => s.includes(x)); if (h.coastal === undefined) h.coastal = false;
   });
@@ -479,7 +615,7 @@ async function save(){
   const ht = dumpHexes(cleanHexes()), st = dumpSides(sideDoc);
   try {
     if (window.showDirectoryPicker){
-      if (!dirHandle){ msg('data/sicily2 폴더를 선택하세요'); dirHandle = await window.showDirectoryPicker({ id: 'sicily2data', mode: 'readwrite' }); }
+      if (!dirHandle){ msg(`data/${TITLE_KEY} 폴더를 선택하세요`); dirHandle = await window.showDirectoryPicker({ id: TITLE_KEY + 'data', mode: 'readwrite' }); }
       await writeFile(dirHandle, 'hexes.json', ht); await writeFile(dirHandle, 'hexsides.json', st);
       setDirty(false); msg(`저장 완료: ${dirHandle.name}/hexes.json, hexsides.json`); return;
     }
@@ -487,16 +623,16 @@ async function save(){
   for (const [name, text] of [['hexes.json', ht], ['hexsides.json', st]]){
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click();
   }
-  setDirty(false); msg('다운로드 폴더에 두 파일 저장됨 → data/sicily2/에 덮어쓰세요');
+  setDirty(false); msg(`다운로드 폴더에 두 파일 저장됨 → data/${TITLE_KEY}/에 덮어쓰세요`);
 }
 async function openData(){
   if (window.showDirectoryPicker){
     try {
-      const dir = await window.showDirectoryPicker({ id: 'sicily2data', mode: 'readwrite' });
+      const dir = await window.showDirectoryPicker({ id: TITLE_KEY + 'data', mode: 'readwrite' });
       const rd = async n => JSON.parse(await (await (await dir.getFileHandle(n)).getFile()).text());
       setData(await rd('hexes.json'), await rd('hexsides.json'), `열림: ${dir.name} (저장 시 이 폴더에 덮어씀)`);
       dirHandle = dir; store(); setDirty(false);
-    } catch (e){ if (e.name !== 'AbortError') alert('열기 실패: data/sicily2 폴더를 선택하세요. (' + e.message + ')'); }
+    } catch (e){ if (e.name !== 'AbortError') alert(`열기 실패: data/${TITLE_KEY} 폴더를 선택하세요. (` + e.message + ')'); }
   } else document.getElementById('fileIn').click();
 }
 document.getElementById('fileIn').onchange = async e => {
@@ -510,8 +646,8 @@ document.getElementById('fileIn').onchange = async e => {
 const tb = document.getElementById('terrBtns');
 TERR.forEach(([k, ko, c], i) => {
   const b = document.createElement('button'); b.dataset.t = k;
-  b.innerHTML = `<span class="sw" style="background:${c}"></span><kbd>${i + 1}</kbd> ${ko}<span class="ck">✓</span>`;
-  if (k === 'sea') b.style.gridColumn = '1 / -1';
+  b.innerHTML = `<span class="sw" style="background:${c}"></span><kbd>${(i + 1) % 10}</kbd> ${ko}<span class="ck">✓</span>`;
+  if (k === 'sea' && !TT.compact) b.style.gridColumn = '1 / -1';
   b.onclick = () => toggleTerrain(k); tb.appendChild(b);
 });
 const nb = document.getElementById('netBtns');
@@ -526,19 +662,20 @@ document.getElementById('openBtn').onclick = openData;
 document.getElementById('fitBtn').onclick = fit;
 const tog = (id, f) => { const b = document.getElementById(id); b.onclick = () => { b.classList.toggle('on', f()); draw(); }; };
 tog('layTerr', () => showTerr = !showTerr); tog('laySide', () => showSide = !showSide); tog('layFeat', () => showFeat = !showFeat);
-tog('seaBtn', () => showSea = !showSea); tog('numBtn', () => showNum = !showNum);
+tog('seaBtn', () => { terrCache = null; return showSea = !showSea; }); tog('numBtn', () => showNum = !showNum);
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); save(); return; }
-  const n = parseInt(e.key, 10); if (n >= 1 && n <= TERR.length){ toggleTerrain(TERR[n - 1][0]); return; }
+  const n = parseInt(e.key, 10); const ti = n === 0 ? 9 : n - 1; if (!isNaN(n) && ti < TERR.length){ toggleTerrain(TERR[ti][0]); return; }
   const k = e.key.toLowerCase();
-  if (k === 'c') document.getElementById('coastBtn').click();
+  if (k === 'c' && !TT.compact) document.getElementById('coastBtn').click();
+  else if (k === 'm' && TT.compact && sel){ const vals = TT.settle.map(x => x[0]); edit(h => { const v = vals[(vals.indexOf(h.features.settlement || '') + 1) % vals.length]; if (v) h.features.settlement = v; else delete h.features.settlement; }); }
   else if (e.key === 'Enter'){ e.preventDefault(); approve(); }
   else if (k === 'n') jumpReview(1);
   else if (k === 'p') jumpReview(-1);
   else if (k === 'e') nextEnd();
 });
-window.addEventListener('beforeunload', e => { if (dirty){ e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (storeT) storeNow(); if (dirty){ e.preventDefault(); e.returnValue = ''; } });
 
 let drag = null;
 view.addEventListener('pointerdown', e => { view.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, ox, oy, moved: false }; });
@@ -564,15 +701,35 @@ view.addEventListener('wheel', e => {
 }, { passive: false });
 new ResizeObserver(resize).observe(view);
 
-function fit(){ if (!img.naturalWidth) return; scale = Math.min(view.clientWidth / img.width, view.clientHeight / img.height); ox = (view.clientWidth - img.width * scale) / 2; oy = 0; draw(); }
-img.onload = () => { fit(); drawPreview(); };
-img.onerror = () => alert('지도 이미지를 찾지 못했습니다: ' + MAP_IMG);
-img.src = MAP_IMG;
+function fit(){
+  const W = TT.tiles ? MAP_W : img.naturalWidth, H = TT.tiles ? MAP_H : img.naturalHeight; if (!W) return;
+  scale = Math.min(view.clientWidth / W, view.clientHeight / H); ox = (view.clientWidth - W * scale) / 2; oy = 0; draw();
+}
+// ---------- 시작 ----------
+document.title = `${TT.name} 지도 데이터 검수기`;
+document.getElementById('h1').textContent = `${TT.name} 지도 데이터 검수기`;
+document.querySelectorAll('.tkey').forEach(e => e.textContent = TITLE_KEY);
+document.querySelectorAll(TT.compact ? '.sic' : '.cb').forEach(e => e.style.display = 'none');
+document.getElementById('terrMaxKey').textContent = TERR.length >= 10 ? '0' : TERR.length;
+const tsel = document.getElementById('titleSel'); tsel.value = TITLE_KEY;
+tsel.onchange = async () => { if (storeT) await storeNow(); location.search = '?title=' + tsel.value; };
+if (TT.tiles){
+  fetch(`../../data/${TITLE_KEY}/map_meta.json`).then(r => r.json()).then(m => {
+    BOARDS = m.tiles.boards; MAP_W = m.image.width; MAP_H = m.image.height;
+    for (const b of BOARDS) for (let tx = 0; tx * 8192 < b.w; tx++) for (let ty = 0; ty * 8192 < b.h; ty++) tile(b, 3, tx, ty);   // 전체 보기용 1/8 타일 미리 받기
+    fit();
+  }).catch(() => alert('map_meta.json을 읽지 못했습니다'));
+} else {
+  img.onload = () => { fit(); drawPreview(); };
+  img.onerror = () => alert('지도 이미지를 찾지 못했습니다: ' + MAP_IMG);
+  img.src = MAP_IMG;
+}
 refresh();
-const saved = restore();
-if (saved && saved.hexes && saved.sideDoc) setData(saved.hexes, saved.sideDoc, '이 브라우저에 임시저장된 수정본을 불러왔습니다 (원본을 다시 보려면 폴더/파일 열기)');
-else Promise.all([fetch(HEX_JSON).then(r => { if (!r.ok) throw 0; return r.json(); }), fetch(SIDE_JSON).then(r => { if (!r.ok) throw 0; return r.json(); })])
-  .then(([a, b]) => setData(a, b)).catch(() => { document.getElementById('loader').style.display = 'flex'; });
+restore().then(saved => {
+  if (saved && saved.hexes && saved.sideDoc){ setData(saved.hexes, saved.sideDoc, '이 브라우저에 임시저장된 수정본을 불러왔습니다 (원본을 다시 보려면 폴더/파일 열기)'); return; }
+  Promise.all([fetch(HEX_JSON).then(r => { if (!r.ok) throw 0; return r.json(); }), fetch(SIDE_JSON).then(r => { if (!r.ok) throw 0; return r.json(); })])
+    .then(([a, b]) => setData(a, b)).catch(() => { document.getElementById('loader').style.display = 'flex'; });
+});
 </script>
 </body>
 </html>
