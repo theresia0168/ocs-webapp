@@ -29,6 +29,10 @@ export interface CbMarkers {
   cheap?: { paxTurn: number; usedTurn: number };
   /** 2.3 1941–42년 겨울 사건의 진행 (winter41.ts) */
   winter41?: { panje: string[]; mudSeen: boolean; trucks: boolean; frost: boolean; engines: boolean };
+  /** 점유 추적 (control.ts): 헥스 → 가진 쪽 */
+  control?: Record<HexId, Side>;
+  /** 4.7 모스크바 함락 효과가 켜져 있다고 알린 상태 */
+  moscowFallen?: boolean;
   /** 3.1 대규모 공세: 선언한 턴들, 남은 추축 경보 대대 굴림(2.6e) */
   massive?: { turns: number[]; alertRolls: number; /** 남은 횟수 (시나리오 파일의 마커 수) */ left: number; /** 시나리오가 대규모 공세 도중에 시작 (11월 19일 시나리오) */ atStart?: boolean } }
 type CbState = GameState & { cb?: CbMarkers };

@@ -11,6 +11,7 @@ import { d6, roll2d6 } from '../../engine/rng';
 import { currentStep, phasingSide } from '../../engine/sequence';
 import { onMap } from '../../engine/units';
 import { cbDate } from './calendar';
+import { halve, moscowFallen } from './control';
 import { cbMarkers, cbPeek, cbScenario, pickIndex, type CbMapSet } from './state';
 import { cbMainEffort } from './supplyTable';
 import type { CbFeature } from './feature';
@@ -81,6 +82,13 @@ function rollCbRepls(s: GameState, side: Side): string[] {
       for (let i = 0; i < res[k]; i++) { if (sc.mapSets.includes(cbReplGoesTo(d6(s.rng), sc.mapSets, main))) keep++; else lost++; }
       res[k] = keep;
     }
+  }
+  // 4.7a·d: 모스크바가 넘어가 있으면 소련 보충은 절반(보통 반올림), 트럭 증원 없음
+  const plum = side === 'allied' && moscowFallen(s);
+  if (plum) {
+    for (const k of ['fighter', 'otherAir', 'pax', 'eq'] as const) res[k] = halve(res[k]);
+    if (res.truck > 0) res.truck = 0;
+    lines.push('모스크바 함락 (4.7): 보충은 절반, 트럭 증원 없음. AR 4 유닛은 재건할 수 없음 (직접 지키세요)');
   }
   const pool = s.repls[side];
   pool.pax += res.pax; pool.eq += res.eq; pool.air += res.fighter + res.otherAir;

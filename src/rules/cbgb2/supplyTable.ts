@@ -8,6 +8,7 @@ import { logp } from '../../engine/game';
 import { roll2d6 } from '../../engine/rng';
 import { cbDate, ym } from './calendar';
 import { cbEdgeSources, cbMap } from './area';
+import { halve, moscowFallen } from './control';
 import { cbScenario, type CbMapSet } from './state';
 import type { CbFeature } from './feature';
 
@@ -95,13 +96,15 @@ function supplyRoll(s: GameState, side: Side): string[] {
   const map = cbMap();
   if (!sc?.mapSets?.length || sc.spPerTurn?.[side] !== undefined || !d || !map) return [];
   const status = cbSupplyStatus(side, sc.mapSets, d[0], d[1], d[2]);
-  const r = roll2d6(s.rng).total;
+  // 4.7a: 모스크바가 넘어가 있으면 소련 보급표 굴림은 늘 2 (표의 최저 줄)
+  const plum = side === 'allied' && moscowFallen(s);
+  const r = plum ? 2 : roll2d6(s.rng).total;
   let sp = cbSupplyRoll(side, r, status);
   const f = sc.supplyFactor;
   if (f) sp = f.round === 'up' ? Math.ceil(sp * f.mult) : Math.floor(sp * f.mult);
   const who = side === 'axis' ? '추축' : '소련';
   const hex = supplyEntryHex(s, map, side);
-  const lines = [`보급 상태 ${status} (지도 세트 ${sc.mapSets.join('·')}, 주공 ${cbMainEffort(side, d[0], d[1])}${sc.mapSets.includes(cbMainEffort(side, d[0], d[1])) ? ' +2' : ''}) · 2d6 = ${r} → ${sp} SP${f ? ` (시나리오: ×${f.mult})` : ''}`];
+  const lines = [`보급 상태 ${status} (지도 세트 ${sc.mapSets.join('·')}, 주공 ${cbMainEffort(side, d[0], d[1])}${sc.mapSets.includes(cbMainEffort(side, d[0], d[1])) ? ' +2' : ''}) · 2d6 = ${r}${plum ? ' (모스크바 함락: 굴리지 않고 2, 4.7a)' : ''} → ${sp} SP${f ? ` (시나리오: ×${f.mult})` : ''}`];
   if (hex && sp > 0) {
     s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens: sp * 4 });
     lines.push(`${hex}에 놓음 — 지도 가장자리 진입 헥스(1.8). 도시 진입 헥스로 받으려면 직접 옮기세요`);
@@ -117,9 +120,11 @@ export const cbRailCapOf: GameRules['railCap'] = (s, side) => {
     if (sc?.railCap?.[side] !== undefined) return sc.railCap[side]!;
     const d = cbDate(s.pos.turn);
     if (!sc?.mapSets?.length || !d) return 0;
-    const cap = cbRailCap(side, sc.mapSets, d[0], d[1]);
+    const base = cbRailCap(side, sc.mapSets, d[0], d[1]);
     const f = sc.supplyFactor;
-    return f ? (f.round === 'up' ? Math.ceil(cap * f.mult) : Math.floor(cap * f.mult)) : cap;
+    const cap = f ? (f.round === 'up' ? Math.ceil(base * f.mult) : Math.floor(base * f.mult)) : base;
+    // 4.7a: 모스크바가 넘어가 있으면 소련 철도 수송량은 절반
+    return side === 'allied' && moscowFallen(s) ? halve(cap) : cap;
 };
 
 /** 해상 수송: 소련 흑해 4(1941)/2(1942 이후) — Case Blue 지도를 쓸 때. 독일 흑해 1은 세바스토폴 점령 조건이라 0으로 둠 (수동). 카스피해 3은 따로 (미구현) */

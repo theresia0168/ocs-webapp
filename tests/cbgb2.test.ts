@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -390,6 +390,49 @@ describe('이름 있는 곳 (places)', () => {
     }
     expect(s.units.find((u) => /^(Sv )?Stalin$/.test(u.name))?.hex ?? KREMLIN).toBe(KREMLIN);
   });
+});
+
+describe('모스크바 함락 효과 (4.7)', () => {
+  it('독일이 7개 가운데 4개를 가지면 켜지고, 되찾으면 꺼진다 — 보급표 2 고정, 보충·철도 절반', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-4'))); // 1942년 1월, GBII 지도
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('4.7'))!;
+    expect(feat.beforeArrivals!(s, 'allied')).toEqual([]);
+    expect(moscowFallen(s)).toBe(false);
+    const rail0 = CBGB2_RULES.railCap(s, 'allied');
+    expect(rail0).toBeGreaterThan(4);
+    // 독일 유닛 넷을 모스크바 헥스로: 있던 소련 유닛은 치운다
+    const ge = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat').slice(0, 4);
+    for (const [i, u] of ge.entries()) {
+      for (const x of s.units) if (x.side === 'allied' && x.hex === MOSCOW[i]) x.hex = MOSCOW[6]!;
+      u.hex = MOSCOW[i]!;
+    }
+    const on = feat.beforeArrivals!(s, 'allied');
+    expect(on[0]).toMatch(/함락 효과 시작 .*4\/7/);
+    expect(moscowAxisHexes(s)).toBe(4);
+    expect(moscowFallen(s)).toBe(true);
+    expect(feat.beforeArrivals!(s, 'allied')).toEqual([]); // 같은 상태면 다시 알리지 않는다
+    expect(CBGB2_RULES.railCap(s, 'allied')).toBe(Math.round(rail0 / 2));
+    expect(CBGB2_RULES.railCap(s, 'axis')).toBeGreaterThan(0);
+    // 증원 페이즈 굴림: 소련 보급표는 2로, 보충은 절반
+    const n = CBGB2_RULES.beforeArrivals!(s, 'allied')!;
+    expect(n.lines.some((l) => /굴리지 않고 2, 4\.7a/.test(l))).toBe(true);
+    expect(n.lines.some((l) => /보충은 절반/.test(l))).toBe(true);
+    // 독일이 떠나도 '마지막으로 차지한 쪽'이라 그대로, 소련이 한 헥스를 되찾으면 꺼진다
+    ge[0]!.hex = ge[1]!.hex;
+    expect(feat.beforeArrivals!(s, 'allied')).toEqual([]);
+    expect(moscowFallen(s)).toBe(true);
+    s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat')!.hex = MOSCOW[0]!;
+    const off = feat.beforeArrivals!(s, 'allied');
+    expect(off[0]).toMatch(/함락 효과 끝 .*3\/7/);
+    expect(CBGB2_RULES.railCap(s, 'allied')).toBe(rail0);
+  }, 60000);
+  it('모스크바가 판에 없는 시나리오에는 아무 일도 없다', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles')));
+    CBGB2_RULES.supplySources(s, map, 'allied'); // 플레이 구역을 이 판에 맞춘다
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('4.7'))!;
+    expect(feat.beforeArrivals!(s, 'allied')).toEqual([]);
+    expect(moscowFallen(s)).toBe(false);
+  }, 60000);
 });
 
 describe('1941–42년 겨울 (2.3)', () => {

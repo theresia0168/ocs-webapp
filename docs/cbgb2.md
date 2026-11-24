@@ -101,6 +101,8 @@ Case Blue · GBII 전용 규칙은 모두 `src/rules/cbgb2/`에, 시나리오 �
 | `repls` | 1.13 보충표, 1.13a 싼 소련 보병 |
 | `markers` | 1.10 Tree Bark Soup, 1.11 Sausages |
 | `massive` | 3.1 대규모 공세, 2.6e 경보 대대, 첫 턴 비행 선택 |
+| `control` | 점유 추적: 헥스를 '가진' 쪽 (4.6) — 바닥 모듈 |
+| `moscow` | 4.7 모스크바 함락 효과 (켜짐·꺼짐 알림; 숫자 효과는 보급표·보충표가 control을 읽어 적용) |
 | `winter41` | 2.3 1941–42년 겨울 (수레 징발·트럭 소모·동상·얼어붙은 엔진) |
 | `feature` | 기능 하나의 꼴 (`CbFeature`) |
 | `index` | 기능 목록 `CB_FEATURES` → `CBGB2_RULES` |
