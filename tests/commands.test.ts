@@ -9,7 +9,7 @@ import { SICILY2_RULES } from '../src/rules/sicily2';
 import { attackTargets } from '../src/engine/combat';
 import { onMap } from '../src/engine/units';
 import { actorOf, applyCommand, cmd, isCommand, mayIssue, rollCheck, type Command } from '../src/engine/commands';
-import { buildScenario } from '../src/scenarios/vassal';
+import { buildSicily2Scenario as buildScenario } from '../src/scenarios/sicily2-build';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
 const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), read<TerrainFile>('data/sicily2/terrain_types.json'), read<any>('data/sicily2/map_meta.json'));

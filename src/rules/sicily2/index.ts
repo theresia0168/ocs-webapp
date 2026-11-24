@@ -5,16 +5,16 @@
 // ⚠ 가정값: 19.0e 보급원 항구의 최소 용량(1 SP), 비행장 허용 여부.
 // ⚠ MMP 저작물 수치 — 공개 저장소에서는 분리할 것.
 
-import type { HexId } from '../engine/hexgrid';
-import { hexDistance } from '../engine/hexgrid';
-import type { MapData } from '../engine/mapdata';
-import { logp, type GameRules, type GameState, type NoticeStep } from '../engine/game';
-import { enemyZoc } from '../engine/movement';
-import { d6 } from '../engine/rng';
-import { currentStep } from '../engine/sequence';
-import * as V from './sicily2-victory';
-import { PORT_DAMAGE_PCT } from './ocs43-charts';
-import type { Side, Unit } from '../engine/units';
+import type { HexId } from '../../engine/hexgrid';
+import { hexDistance } from '../../engine/hexgrid';
+import type { MapData } from '../../engine/mapdata';
+import { logp, type GameRules, type GameState, type NoticeStep } from '../../engine/game';
+import { enemyZoc } from '../../engine/movement';
+import { d6 } from '../../engine/rng';
+import { currentStep } from '../../engine/sequence';
+import * as V from './victory';
+import { PORT_DAMAGE_PCT } from '../ocs43-charts';
+import type { Side, Unit } from '../../engine/units';
 
 /** '4' → 16T, '2+2T' → 10T, '3T' → 3T */
 function capToT(c: string): number {
@@ -185,7 +185,7 @@ function turnEndEvents(s: GameState, ended: number): string[] {
 }
 
 /** 7월 17일 Do.217K 도착 상태: 1–3 데드 파일, 4–5 손상, 6 온전 */
-function onAircraftArrival(s: GameState, a: import('../engine/units').Aircraft): string | null {
+function onAircraftArrival(s: GameState, a: import('../../engine/units').Aircraft): string | null {
   if (!/Do\.?217/.test(a.name)) return null;
   const r = d6(s.rng);
   if (r <= 3) { a.dead = true; a.base = null; return `도착 굴림 ${r} → 데드 파일`; }
@@ -213,6 +213,9 @@ export const SICILY2_RULES: GameRules = {
   supplySources,
   alwaysSupplied,
   unlimitedSupplyBox,
+  supplyBoxes: BOX_OWNER,
+  weatherHint: '날씨 굴림 없음 (Sicily II 1.1) · 지상 지원 횟수는 자동 굴림 (1.9a)',
+  supplyPanelRefs: { side: { axis: '2.1a', allied: '3.1a' }, noRail: '1.2a' },
   portUsable: (hex, side) => USABLE_PORTS[side].includes(hex),
   airBaseBox: { 'off:Tunisia': 'box:Tunisia', 'off:Central': 'box:Central Italy' },
   loyaltyTest: true, // 2.6b

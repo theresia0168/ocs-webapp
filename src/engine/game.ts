@@ -30,6 +30,12 @@ export interface GameRules {
   supplySources(s: GameState, map: MapData, side: Side): HexId[];
   /** 게임 특별 규칙상 언제나 일반 보급을 받는 유닛 (예: Sicily II 1.2d 이탈리아 끝(The Toe)) */
   alwaysSupplied?(s: GameState, map: MapData, u: Unit): boolean;
+  /** 무제한 보급이 있는 오프맵 박스 → 소유 진영 (화면의 '박스 보급' 줄·보급 들여오기 안내) */
+  supplyBoxes?: Record<string, Side>;
+  /** 날씨 단계 안내 문구 (없으면 '날씨는 자동 굴림') */
+  weatherHint?: string;
+  /** 보급 패널에 붙일 규칙 번호: 진영별 보급원 규칙, 철도 수송이 없는 규칙 */
+  supplyPanelRefs?: { side?: Record<Side, string>; noRail?: string };
   /** 무제한 보급이 있는 오프맵 박스 (Sicily II 1.4) */
   unlimitedSupplyBox?(s: GameState, place: string, side: Side): boolean;
   /** 이 진영이 쓸 수 있는 항구인가 (Sicily II 1.2c). 없으면 모두 가능 */

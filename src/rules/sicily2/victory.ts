@@ -2,12 +2,12 @@
 // 턴 번호: 2 = 7월 14일, 4 = 7월 21일, 8 = 8월 3일, 10 = 8월 10일, 16 = 8월 31일.
 // '점령'은 헥스 통제(전투 유닛이 마지막으로 들어간 진영, 13.3h)로 판단한다.
 
-import type { HexId } from '../engine/hexgrid';
-import { hexDistance } from '../engine/hexgrid';
-import type { GameState } from '../engine/game';
-import { inTraceSupply, supplyCoverage, type Ctx } from '../engine/supply';
-import { isCombatUnit, onMap, stepsLeft } from '../engine/units';
-import { isToe } from './sicily2';
+import type { HexId } from '../../engine/hexgrid';
+import { hexDistance } from '../../engine/hexgrid';
+import type { GameState } from '../../engine/game';
+import { inTraceSupply, supplyCoverage, type Ctx } from '../../engine/supply';
+import { isCombatUnit, onMap, stepsLeft } from '../../engine/units';
+import { isToe } from './index';
 
 export interface VictoryReport { lines: string[]; verdict: string; vp?: number }
 

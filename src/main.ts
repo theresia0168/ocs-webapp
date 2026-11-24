@@ -20,7 +20,7 @@ import {
 } from './engine/units';
 import { loadCounters } from './scenarios/counters';
 import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView';
-import { buildScenario, loadScenario } from './scenarios/vassal';
+import { loadScenario } from './scenarios/vassal';
 import { TITLES, titleById, type PlayMode, type TitleDef } from './titles';
 import { AUTO_SLOT, SAVE_VERSION, newSlotId, writeSave, metaOf, type SaveFile, type SaveMeta } from './saves';
 import { Menu, type NewGameOpts } from './ui/menu';
@@ -30,7 +30,6 @@ import { placeFromBox, boxToMap, mapToBox, ISLAND_ARRIVAL_BOX, resolvePendingLan
 import { allowedBases, assignSetupBase, autoAssignSetup, islandArrivalPorts, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
 import { supplyCoverage, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
-import { BOX_OWNER } from './rules/sicily2';
 import { ruleTitle } from './ui/ruleTitles';
 import { openCharts, chartsOpen, type ChartTab, type CrtPreset } from './ui/charts';
 import { visibleTop, visibleTopAir } from './engine/fog';
@@ -1005,7 +1004,7 @@ function stepHint(id: string): string {
   const hint = (t: string) => ` <span class="rule">· ${esc(t)}</span>`;
   const ph = phasingSide(game.pos);
   switch (id) {
-    case 'weather': return hint(ctx.rules.id === 'sicily2' ? '날씨 굴림 없음 (Sicily II 1.1) · 지상 지원 횟수는 자동 굴림 (1.9a)' : '날씨는 자동 굴림 — 결과는 기록에');
+    case 'weather': return hint(ctx.rules.weatherHint ?? '날씨는 자동 굴림 — 결과는 기록에');
     case 'firstPlayer': return hint('굴림에서 이긴 쪽이 왼쪽 패널에서 먼저 할 진영을 고름');
     case 'refit': {
       const n = ph ? game.aircraft.filter((a) => a.side === ph && !a.dead && !a.active && a.base && a.arrivesTurn === undefined).length : 0;
@@ -1213,7 +1212,7 @@ function renderActions(): void {
       + (plan.feed.length ? `<div><b>SP로 일반 보급</b> (12.6c, 일반 보급 범위 밖 유닛)</div>${plan.feed.map(row).join('')}` : '<div class="muted">SP로 일반 보급할 유닛 없음 — 범위 밖 유닛은 손실 판정 (12.8)</div>'));
   }
   if (st.id === 'supply') parts.push('<div class="muted">처리 순서: 탄약 재비축(12.10e) → 일반 보급 확인(12.6, 안 되면 SP로 일반 보급 12.6c) → 보급 부족 유닛 손실 판정(12.8). 결과는 알림 창과 카운터의 \'보급부족\' 표시. 헤더의 \'보급 범위\'로 범위를 볼 수 있음</div>');
-  if (st.id === 'mv.move' && phasingSide(game.pos) === acting()) parts.push(`<div class="muted">보급 들여오기: 박스(${Object.entries(BOX_OWNER).filter(([p, sd]) => sd === acting() && p.startsWith('box:')).map(([p]) => p.slice(4)).join(', ')})를 클릭 → '해상 수송' (남은 수송량 ${fmtTokens(Math.max(0, ctx.rules.seaCap(game, acting()!) * 4 - game.seaCapUsed[acting()!] * 4))}), 또는 오프맵 기지의 수송기로 항공 수송</div>`);
+  if (st.id === 'mv.move' && phasingSide(game.pos) === acting()) parts.push(`<div class="muted">보급 들여오기: 박스(${Object.entries(ctx.rules.supplyBoxes ?? {}).filter(([p, sd]) => sd === acting() && p.startsWith('box:')).map(([p]) => p.slice(4)).join(', ')})를 클릭 → '해상 수송' (남은 수송량 ${fmtTokens(Math.max(0, ctx.rules.seaCap(game, acting()!) * 4 - game.seaCapUsed[acting()!] * 4))}), 또는 오프맵 기지의 수송기로 항공 수송</div>`);
   // 전투
   if ((st.id === 'cb.combat' || st.id === 'ex.combat') && side && !game.pending) {
     const tg = combatTargets();
@@ -1617,18 +1616,18 @@ function renderSupply(): void {
   const cov = coverage(side);
   const src = [...cov.sources];
   const mapT = game.dumps.filter((d) => d.side === side && !d.unlimited && dumpHex(game, d) && !dumpHex(game, d)!.startsWith('box:') && !dumpHex(game, d)!.startsWith('off:')).reduce((a, d) => a + d.tokens, 0);
-  const boxes = Object.entries(BOX_OWNER).filter(([p, sd]) => sd === side && p.startsWith('box:')).map(([p]) => p.slice(4));
+  const boxes = Object.entries(ctx.rules.supplyBoxes ?? {}).filter(([p, sd]) => sd === side && p.startsWith('box:')).map(([p]) => p.slice(4));
   const ff = game.dumps.filter((d) => d.side === side && d.hex === 'box:Floating Forces').reduce((a, d) => a + d.tokens, 0);
   const seaLeft = ctx.rules.seaCap(game, side) * 4 - game.seaCapUsed[side] * 4;
   const oos = game.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u) && u.outOfSupply);
-  const sic = ctx.rules.id === 'sicily2'; // 규칙 번호·오프맵 박스 줄은 Sicily II 것
+  const refs = ctx.rules.supplyPanelRefs; // 타이틀의 규칙 번호 (진영 보급원·철도 없음)
   const rows = [
-    `<div class="kv"><b>진영</b><span>${SIDE_KO[side]}${sic ? ` (${side === 'axis' ? '2.1a' : '3.1a'})` : ''}</span>`,
+    `<div class="kv"><b>진영</b><span>${SIDE_KO[side]}${refs?.side ? ` (${refs.side[side]})` : ''}</span>`,
     `<b>보급원</b><span>${src.length ? src.slice(0, 8).map((h) => `<a href="#" data-goto="${h}">${h}</a>`).join(' ') + (src.length > 8 ? ` 외 ${src.length - 8}` : '') : '<span class="bad">없음</span>'}</span>`,
     `<b>지도 위 SP</b><span>${fmtTokens(mapT)}</span>`,
-    ...(sic ? [`<b>박스 보급</b><span>${boxes.join(', ')} 무제한${ff ? ` · Floating Forces ${fmtTokens(ff)}` : ''}</span>`] : []),
+    ...(boxes.length ? [`<b>박스 보급</b><span>${boxes.join(', ')} 무제한${ff ? ` · Floating Forces ${fmtTokens(ff)}` : ''}</span>`] : []),
     `<b>해상 수송</b><span>남음 ${fmtTokens(Math.max(0, seaLeft))} / ${ctx.rules.seaCap(game, side)} SP</span>`,
-    `<b>철도 수송</b><span>${ctx.rules.railCap(game, side)} SP${ctx.rules.railCap(game, side) ? '' : sic ? ' (1.2a)' : ' — 구역별 수송량 표 미입력, 수동'}</span>`,
+    `<b>철도 수송</b><span>${ctx.rules.railCap(game, side)} SP${ctx.rules.railCap(game, side) ? '' : refs?.noRail ? ` (${refs.noRail})` : ' — 구역별 수송량 표 미입력, 수동'}</span>`,
     `<b>보급 부족</b><span class="${oos.length ? 'bad' : 'ok'}">${oos.length}유닛</span></div>`,
   ];
   const u = selUnits()[0];
@@ -2129,7 +2128,7 @@ async function onAct(a: string): Promise<void> {
     case 'shiptobox': {
       const side2 = acting()!;
       const us = selUnits().filter((u) => u.side === side2);
-      const boxes = Object.entries(BOX_OWNER).filter(([p, sd]) => sd === side2 && p.startsWith('box:')).map(([p]) => p);
+      const boxes = Object.entries(ctx.rules.supplyBoxes ?? {}).filter(([p, sd]) => sd === side2 && p.startsWith('box:')).map(([p]) => p);
       const box = await dialog({ title: '보낼 오프맵 박스', choices: boxes.map((b) => [placeName(b), b] as [string, string]) }); if (!box) return;
       run(cmd('sea', us.map((u) => u.id), 0, us[0]!.hex!, box)); sel.clear(); render(); break;
     }
@@ -2457,7 +2456,7 @@ async function main(): Promise<void> {
       const t = titleById(o.titleId);
       if (!t) throw new Error('알 수 없는 타이틀');
       await ensureTitle(t);
-      const init = o.scenarioId === 'demo' && t.demo ? t.demo(counters) : (t.buildScenario ?? buildScenario)(await loadScenario(t.data, o.scenarioId), counters, map, { optionals: o.optionals });
+      const init = o.scenarioId === 'demo' && t.demo ? t.demo(counters) : t.buildScenario(await loadScenario(t.data, o.scenarioId), counters, map, { optionals: o.optionals });
       leaveOnline();
       enterGame(beginGame(ctx, init), { mode: o.mode, optionals: o.optionals });
       if (o.mode === 'online') startHost(o.hostSide ?? 'allied');

@@ -5,6 +5,7 @@ import type { CounterFile } from './scenarios/counters';
 import { SICILY2_RULES } from './rules/sicily2';
 import { SICILY2_SCENARIOS } from './scenarios/sicily2-scenarios';
 import { demoFromCounters } from './scenarios/sicily2-demo';
+import { buildSicily2Scenario } from './scenarios/sicily2-build';
 import { CBGB2_RULES } from './rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, type CbScenario } from './scenarios/cbgb2';
 import type { MapData } from './engine/mapdata';
@@ -27,8 +28,8 @@ export interface TitleDef {
   demo?: (cf: CounterFile) => GameState;
   /** 선택 규칙(변형) 묶음 — 켜면 ids를 시나리오 생성에 넘김 */
   optionals?: { ids: string[]; text: string };
-  /** 시나리오 파일 → 게임 상태 (없으면 Sicily II용 vassal.buildScenario) */
-  buildScenario?: (sc: ScenarioFile, cf: CounterFile, map: MapData, o?: BuildOpts) => GameState;
+  /** 시나리오 파일 → 게임 상태 */
+  buildScenario: (sc: ScenarioFile, cf: CounterFile, map: MapData, o?: BuildOpts) => GameState;
   /** 같은 데이터 폴더를 여러 타이틀이 나눠 쓸 때: 이 타이틀에 보일 시나리오 */
   scenarioFilter?: (id: string) => boolean;
   /** 턴 번호가 날짜 순번이라 '몇 턴부터'가 뜻이 없는 타이틀: 메뉴에 턴 수만 보임 */
@@ -60,6 +61,7 @@ const ALL_TITLES: TitleDef[] = [
     rules: SICILY2_RULES,
     scenarios: SICILY2_SCENARIOS,
     demo: demoFromCounters,
+    buildScenario: buildSicily2Scenario,
     optionals: { ids: ['4.1', '4.3', '4.4', '4.3/4.4'], text: '4.1 29 PG 방출 굴림 · 4.3 공수 가정 · 4.4 46사단·Alpi G 포함' },
   },
   cbgb2('gb2', "Guderian's Blitzkrieg II", '1941년 10월 – 1943년 5월 · 모스크바 전선 (태풍 작전, 소련 동계 반격, 화성 작전)', 'gb2'),

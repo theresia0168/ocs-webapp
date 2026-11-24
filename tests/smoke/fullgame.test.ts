@@ -30,7 +30,7 @@ describe('전체 진행 점검', () => {
   const index = read<Array<{ id: string; startTurn: number }>>('data/sicily2/scenarios/index.json');
   for (const e of index) {
     it(`${e.id}: 마지막 턴까지`, async () => {
-      const { buildScenario } = await import('../../src/scenarios/vassal');
+      const { buildSicily2Scenario: buildScenario } = await import('../../src/scenarios/sicily2-build');
       const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), read<TerrainFile>('data/sicily2/terrain_types.json'), read<any>('data/sicily2/map_meta.json'));
       const ctx: Ctx = { map, rules: SICILY2_RULES };
       let s: GameState = beginGame(ctx, buildScenario(read<any>(`data/sicily2/scenarios/${e.id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 7 }));

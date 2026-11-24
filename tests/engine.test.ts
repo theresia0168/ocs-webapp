@@ -359,7 +359,7 @@ describe('Sicily II 해상 수송량 (2.2a, 3.2a)', () => {
 
 describe('VASSAL 시나리오 (data/sicily2/scenarios)', () => {
   it('6개 시나리오가 모두 만들어지고 한 턴을 돌 수 있다', async () => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const hexes = read<HexRecord[]>('data/sicily2/hexes.json');
     const map = new MapData(hexes, read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
@@ -385,7 +385,7 @@ describe('VASSAL 시나리오 (data/sicily2/scenarios)', () => {
 
 describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
   const load = async (id: string) => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     const s = beginGame(ctx, buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 3 }));
@@ -570,7 +570,7 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
 
 describe('시나리오 시작 굴림 (1.10a, 시나리오 4~6)', () => {
   const load = async (id: string) => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     return { ctx, s: beginGame(ctx, buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 5 })) };
@@ -616,7 +616,7 @@ describe('Sicily II 작은 특별 규칙 (1.8, 1.9a, 1.9c, 2.5)', () => {
     expect(rules.rollGs!('axis', 4)).toBe(4);
   });
   it('시나리오 3: GS는 매 턴 2회로 고정', async () => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     let s = autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-3b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 2 })));
@@ -627,7 +627,7 @@ describe('Sicily II 작은 특별 규칙 (1.8, 1.9a, 1.9c, 2.5)', () => {
 
 describe('Sicily II 2.6b 해안 방어 유닛 충성도 검사', () => {
   const load = async (id: string, seed: number) => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     return buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed });
   };
@@ -659,7 +659,7 @@ describe('Sicily II 2.6b 해안 방어 유닛 충성도 검사', () => {
 
 describe('Sicily II 2.2b 메시나 페리, 1.2d 토', () => {
   it('추축 전투 유닛이 노선 용량(1 SP)까지 건너고, 건넌 뒤 이동 끝; 연합은 토 진입 불가', async () => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const { ferryCross, ferryStatus } = await import('../src/engine/logistics');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
@@ -711,7 +711,7 @@ describe('Sicily II 3.3 연합 공수', () => {
     s0.pos.turn = 2; expect(dr.spOnly!(s0, 'allied')).toBe(false);
     s0.pos.turn = 3; expect(dr.spOnly!(s0, 'allied')).toBe(true);
     expect(dr.noPlanning).toEqual(['allied']);
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const { checkUseItOrLoseIt } = await import('../src/engine/reinforce');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
@@ -726,7 +726,7 @@ describe('Sicily II 3.3 연합 공수', () => {
 
 describe('Sicily II 도착표 이벤트·LST 복귀', () => {
   it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const { shipReturns } = await import('../src/engine/state');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
@@ -751,13 +751,13 @@ describe('Sicily II 도착표 이벤트·LST 복귀', () => {
 
 describe('Sicily II 승리 판정 (5.0, 6.0)', () => {
   const load = async (id: string) => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     return { ctx, s: buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 1 }) };
   };
   it('시간 점수·집계 점수 표', async () => {
-    const V = await import('../src/rules/sicily2-victory');
+    const V = await import('../src/rules/sicily2/victory');
     expect([9, 10, 11, 16].map(V.timeVP)).toEqual([0, 0, 1, 6]);
   });
   it('시나리오 1: 목표 3곳 연합 통제면 연합 승리', async () => {
@@ -781,7 +781,7 @@ describe('Sicily II 승리 판정 (5.0, 6.0)', () => {
 
 describe('예비 마커 (5.7)·29 PG 방출 (4.1)', () => {
   const load = async (id: string, optionals: string[] = []) => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     return { ctx, s: buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 3, optionals }) };
@@ -805,7 +805,7 @@ describe('예비 마커 (5.7)·29 PG 방출 (4.1)', () => {
 
 describe('시나리오 5 시작 상태 (규칙서 6.0)', () => {
   it('연합 이동 단계에서 시작, 해안 짐은 ALT 대기, 공수는 강하 대기', async () => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const { resolvePendingLanding, resolvePendingDrop } = await import('../src/engine/state');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
@@ -983,7 +983,7 @@ describe('전장의 안개·스택 순서 (4.9a, 4.8b)', () => {
 
 describe('상륙 후 이동·LST 항구·DUKW (18.5h, 18.4f, 18.4e)', () => {
   const load5 = async (seed: number) => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     return { ctx, s: beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed })) };
@@ -1174,7 +1174,7 @@ describe('상륙정 나누기·합치기 (18.4d)', () => {
 
 describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
   const load = async (id: string) => {
-    const { buildScenario } = await import('../src/scenarios/vassal');
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     const s = beginGame(ctx, buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed: 3 }));
