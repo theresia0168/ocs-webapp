@@ -217,6 +217,7 @@ describe('공용 재건표 (1.2d)', () => {
     expect(rb('Ge 177 AG Bn')).toMatchObject({ eq: 1, pax: 0 });
     expect(rb('Ge 400 Arty Bn')).toMatchObject({ eq: 1, pax: 0 });
     expect(rb('Ge 1 Werfer Rgt')).toMatchObject({ eq: 2, pax: 0 });
+    expect(rb('Ge KG Nehring')).toMatchObject({ eq: 0, pax: 1 });         // Nehring Inf KG
     expect(rb('Sv 10 Army')).toMatchObject({ eq: 1, pax: 1 });             // HQ
     expect(rb('Sv 1 UR Bde')).toMatchObject({ eq: 0, pax: 1 });
     expect(rb('Sv 71 Naval Bde')).toMatchObject({ eq: 0, pax: 2 });

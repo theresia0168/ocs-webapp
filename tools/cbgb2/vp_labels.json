@@ -1,0 +1,305 @@
+{
+ "note": "지도에 인쇄된 [N] 승리 점수 표시 (find_vp_labels.py로 찾고 숫자·이름은 그림을 보고 읽음). nearestHex는 표시 글자에서 가장 가까운 헥스일 뿐 도시 헥스가 아니다 — cityHexes는 아직 정하지 않음. 놓친 표시가 더 있을 수 있음",
+ "labels": [
+  {
+   "name": "Staraya Russa",
+   "vp": 5,
+   "labelAt": [
+    3237,
+    265
+   ],
+   "nearestHex": "GB A14.33",
+   "cityHexes": null
+  },
+  {
+   "name": "Valday",
+   "vp": 2,
+   "labelAt": [
+    4798,
+    448
+   ],
+   "nearestHex": "GB A31.32",
+   "cityHexes": null
+  },
+  {
+   "name": "Demyansk",
+   "vp": 2,
+   "labelAt": [
+    4098,
+    952
+   ],
+   "nearestHex": "GB A24.26",
+   "cityHexes": null
+  },
+  {
+   "name": "Kalinin",
+   "vp": 10,
+   "labelAt": [
+    6818,
+    2700
+   ],
+   "nearestHex": "GB A53.10",
+   "cityHexes": null
+  },
+  {
+   "name": "Nelidovo",
+   "vp": 3,
+   "labelAt": [
+    4346,
+    3042
+   ],
+   "nearestHex": "GB A26.06",
+   "cityHexes": null
+  },
+  {
+   "name": "Rzhev",
+   "vp": 5,
+   "labelAt": [
+    5448,
+    3080
+   ],
+   "nearestHex": "GB A38.06",
+   "cityHexes": null
+  },
+  {
+   "name": "Klin",
+   "vp": 5,
+   "labelAt": [
+    7296,
+    3414
+   ],
+   "nearestHex": "GB A58.03",
+   "cityHexes": null
+  },
+  {
+   "name": "Istra",
+   "vp": 2,
+   "labelAt": [
+    7342,
+    4220
+   ],
+   "nearestHex": "GB B59.30",
+   "cityHexes": null
+  },
+  {
+   "name": "Pushkino",
+   "vp": 5,
+   "labelAt": [
+    8161,
+    4218
+   ],
+   "nearestHex": "GB E6.29",
+   "cityHexes": null
+  },
+  {
+   "name": "Moscow",
+   "vp": 50,
+   "labelAt": [
+    8270,
+    4470
+   ],
+   "nearestHex": "GB E7.27",
+   "cityHexes": null
+  },
+  {
+   "name": "Noginsk",
+   "vp": 5,
+   "labelAt": [
+    8456,
+    4520
+   ],
+   "nearestHex": "GB E9.27",
+   "cityHexes": null
+  },
+  {
+   "name": "Kubinka",
+   "vp": 3,
+   "labelAt": [
+    7198,
+    4552
+   ],
+   "nearestHex": "GB B57.26",
+   "cityHexes": null
+  },
+  {
+   "name": "Vyazma",
+   "vp": 3,
+   "labelAt": [
+    5226,
+    4662
+   ],
+   "nearestHex": "GB B36.25",
+   "cityHexes": null
+  },
+  {
+   "name": "Smolensk",
+   "vp": 10,
+   "labelAt": [
+    3304,
+    4726
+   ],
+   "nearestHex": "GB B15.25",
+   "cityHexes": null
+  },
+  {
+   "name": "Ramenskoye",
+   "vp": 5,
+   "labelAt": [
+    8181,
+    4794
+   ],
+   "nearestHex": "GB E6.24",
+   "cityHexes": null
+  },
+  {
+   "name": "Domodedovo",
+   "vp": 5,
+   "labelAt": [
+    7919,
+    4918
+   ],
+   "nearestHex": "GB E3.23",
+   "cityHexes": null
+  },
+  {
+   "name": "Podol'sk",
+   "vp": 5,
+   "labelAt": [
+    7512,
+    5132
+   ],
+   "nearestHex": "GB B61.21",
+   "cityHexes": null
+  },
+  {
+   "name": "Yeln'ya",
+   "vp": 2,
+   "labelAt": [
+    3845,
+    5380
+   ],
+   "nearestHex": "GB B21.19",
+   "cityHexes": null
+  },
+  {
+   "name": "Serpukhov",
+   "vp": 3,
+   "labelAt": [
+    7521,
+    5580
+   ],
+   "nearestHex": "GB B61.17",
+   "cityHexes": null
+  },
+  {
+   "name": "Spas Demyansk",
+   "vp": 2,
+   "labelAt": [
+    4756,
+    5802
+   ],
+   "nearestHex": "GB B31.15",
+   "cityHexes": null
+  },
+  {
+   "name": "Aleksino",
+   "vp": 3,
+   "labelAt": [
+    6989,
+    6178
+   ],
+   "nearestHex": "GB B55.11",
+   "cityHexes": null
+  },
+  {
+   "name": "Roslavl",
+   "vp": 3,
+   "labelAt": [
+    3404,
+    6277
+   ],
+   "nearestHex": "GB B16.10",
+   "cityHexes": null
+  },
+  {
+   "name": "Tula",
+   "vp": 5,
+   "labelAt": [
+    7304,
+    6506
+   ],
+   "nearestHex": "GB B59.08",
+   "cityHexes": null
+  },
+  {
+   "name": "Bryansk",
+   "vp": 5,
+   "labelAt": [
+    4633,
+    7518
+   ],
+   "nearestHex": "GB C29.32",
+   "cityHexes": null
+  },
+  {
+   "name": "Mtsensk",
+   "vp": 2,
+   "labelAt": [
+    6437,
+    7844
+   ],
+   "nearestHex": "GB C49.29",
+   "cityHexes": null
+  },
+  {
+   "name": "Yelets",
+   "vp": 2,
+   "labelAt": [
+    7842,
+    9034
+   ],
+   "nearestHex": "GB F2.17",
+   "cityHexes": null
+  },
+  {
+   "name": "Voronezh",
+   "vp": 5,
+   "labelAt": [
+    8172,
+    10443
+   ],
+   "nearestHex": "GB F6.04",
+   "cityHexes": null
+  },
+  {
+   "name": "Yaroslavl",
+   "vp": 10,
+   "labelAt": [
+    9765,
+    2060
+   ],
+   "nearestHex": "GB D23.16",
+   "cityHexes": null
+  },
+  {
+   "name": "Ryazan",
+   "vp": 5,
+   "labelAt": [
+    9102,
+    6380
+   ],
+   "nearestHex": "GB E16.09",
+   "cityHexes": null
+  },
+  {
+   "name": "Rostov",
+   "vp": 10,
+   "labelAt": [
+    8194,
+    16395
+   ],
+   "nearestHex": "CB G28.33",
+   "cityHexes": null
+  }
+ ]
+}

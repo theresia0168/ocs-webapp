@@ -19,6 +19,7 @@ export function cbRebuild(u: Pick<UnitDef, 'name' | 'kind' | 'nationality' | 'co
   if (u.nationality === 'German' && has(/\bAufk\b/) && bn) return RB(0, 0, { none: 'no' });
   if (has(/\bAlert\b|\bAlarm\b|\bIrreg|Partisan/) || (has(/\bSki\b/) && bn)) return RB(0, 0, { none: 'pool' });
   if (u.kind === 'hq') return RB(1, 1);
+  if (has(/KG Nehring/)) return RB(0, 1); // 표의 'Nehring Inf KG 1x Pax'
   if (u.kind === 'artillery' || has(/\bArty\b|Werfer|Katy|Mortar/)) {
     if (has(/Bty|Battery/)) return RB(1, 0, { two: true });
     return RB(rgt || bde || has(/\bGrp\b/) ? 2 : 1, 0);
