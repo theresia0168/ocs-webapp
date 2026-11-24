@@ -143,9 +143,6 @@ export function trainbustCost(s: GameState, map: MapData, side: Side, hex: HexId
   return 0;
 }
 
-function bridgedFor(s: GameState, side: Side, from: HexId, to: HexId): boolean {
-  return s.units.some((u) => u.side === side && onMap(u) && (u.hex === from || u.hex === to) && engineerCapable(u));
-}
 
 // ---------------- 일반 경로 탐색 ----------------
 
@@ -183,6 +180,8 @@ export function search(s: GameState, map: MapData, o: SearchOpts): Map<HexId, Re
   const result = new Map<HexId, ReachNode>();
   const en = otherSide(o.side);
   const enemyCombat = new Set(s.units.filter((u) => u.side === en && onMap(u) && isCombatUnit(u)).map((u) => u.hex!));
+  // 이웃마다 전체 유닛을 훑지 않게 한 번만 (큰 지도에서 탐색이 몇 초씩 걸리던 원인)
+  const engHexes = new Set(s.units.filter((u) => u.side === o.side && onMap(u) && engineerCapable(u)).map((u) => u.hex!));
   const startSpent = o.startSpent ?? 0;
   const open: ReachNode[] = [];
   for (const st of o.starts) {
@@ -203,11 +202,11 @@ export function search(s: GameState, map: MapData, o: SearchOpts): Map<HexId, Re
     for (const next of map.neighbors(cur.hex)) {
       if (enemyCombat.has(next)) continue;
       if (o.forbidden?.(next)) continue;
-      const nonCombatEnemy = enemyNonCombatAt(s, map, next, o.side);
+      const nonCombatEnemy = o.unitRules ? enemyNonCombatAt(s, map, next, o.side) : false; // 보급 경로 등(unitRules 없음)에서는 쓰지 않음
       if (nonCombatEnemy && !o.enterEnemyNonCombat && o.unitRules) continue;
       const inZoc = !!o.zoc?.has(next) && !o.negated?.has(next);
       if (inZoc && (o.zocMode === 'enterBlock' || o.zocMode === 'block')) continue;
-      const sc = stepCost(map, cur.hex, next, o.mobility, { bridged: bridgedFor(s, o.side, cur.hex, next), weather: s.weather, side: o.side });
+      const sc = stepCost(map, cur.hex, next, o.mobility, { bridged: engHexes.has(cur.hex) || engHexes.has(next), weather: s.weather, side: o.side });
       if (!sc) continue;
       const extra = o.trainbusting ? trainbustCost(s, map, o.side, next, o.mobility) : 0;
 

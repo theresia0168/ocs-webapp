@@ -30,6 +30,12 @@ export function setupPending(s: GameState): Aircraft[] {
 /** 고른 항공기를 기지에 놓는다 (시작 전에만) */
 export function assignSetupBase(ctx: Ctx, prev: GameState, ids: string[], base: string): GameState {
   const s = clone(prev);
+  assignInto(s, ctx, ids, base);
+  return s;
+}
+
+/** assignSetupBase의 본체 (복사 없이 s를 바꿈) — 자동 배치가 기지마다 큰 상태를 통째로 복사하지 않게 */
+function assignInto(s: GameState, ctx: Ctx, ids: string[], base: string): void {
   if (!ids.length) throw new RuleError('배치할 항공기를 고르세요');
   for (const id of ids) {
     const a = s.aircraft.find((x) => x.id === id);
@@ -50,12 +56,11 @@ export function assignSetupBase(ctx: Ctx, prev: GameState, ids: string[], base: 
   const side = s.aircraft.find((x) => x.id === ids[0])!.side;
   logp(s, `[시작 배치] ${side === 'axis' ? '추축' : '연합'} ${ids.length}기 → ${base}: ${names.join(', ')}`);
   if (!s.setupPhase && !setupPending(s).length) { notify(s, '시작 항공기 배치 완료', ['배치 대기 항공기를 모두 놓았습니다.']); maybeStartAirActivation(s); }
-  return s;
 }
 
 /** 남은 배치 대기 항공기를 첫 번째 허용 기지(오프맵 우선)에 놓는다 */
 export function autoAssignSetup(ctx: Ctx, prev: GameState, side?: 'allied' | 'axis'): GameState {
-  let s = prev;
+  const s = clone(prev);
   // 묶음마다 허용 기지에 나눠 놓는다: 오프맵 기지(한도 없음)가 있으면 거기, 아니면 기지 순서대로 활성 한도(14.2a)까지 채우고,
   // 모두 차면 비활성기만 가장 덜 찬 기지로 (활성기는 놓을 곳이 없으면 오류). 기록은 기지별 한 줄
   const byGroup = new Map<string, string[]>();
@@ -69,7 +74,7 @@ export function autoAssignSetup(ctx: Ctx, prev: GameState, side?: 'allied' | 'ax
     const bases = allowedBases(s, ctx, g);
     if (!bases.length) throw new RuleError(`'${g.label}': 놓을 수 있는 기지가 없음`);
     const off = bases.find((b) => b.startsWith('off:'));
-    if (off) { s = assignSetupBase(ctx, s, ids, off); continue; }
+    if (off) { assignInto(s, ctx, ids, off); continue; }
     // 기지 순서대로 한도(4 + 레벨)까지 채운다 — 비활성기도 한 자리로 쳐서 한 기지에 몰리지 않게
     const count = new Map(bases.map((b) => [b, s.aircraft.filter((a) => !a.dead && a.base === b).length]));
     const plan = new Map<string, string[]>();
@@ -81,7 +86,7 @@ export function autoAssignSetup(ctx: Ctx, prev: GameState, side?: 'allied' | 'ax
       count.set(pick, count.get(pick)! + 1);
       (plan.get(pick) ?? plan.set(pick, []).get(pick)!).push(id);
     }
-    for (const [b, list] of plan) s = assignSetupBase(ctx, s, list, b);
+    for (const [b, list] of plan) assignInto(s, ctx, list, b);
   }
   return s;
 }

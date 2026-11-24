@@ -15,6 +15,8 @@ import {
 export interface Ctx { map: MapData; rules: GameRules }
 
 const DRAW_MP = 5; // 12.3a
+/** 한 헥스에 드는 가장 싼 이동 비용 (도로 1/2 MP) — 거리로 미리 거를 때 */
+const MIN_STEP_MP = 0.5;
 
 interface ZocCtx { zoc: Set<HexId>; negated: Set<HexId> }
 function zctx(s: GameState, map: MapData, side: Side): ZocCtx {
@@ -98,7 +100,11 @@ export function accessibleDumps(s: GameState, ctx: Ctx, side: Side, hex: HexId, 
     return a;
   };
   const out: Access[] = [];
-  const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && onMap(u) && hqMaySupply(u, consumer, ctx));
+  // 한 헥스에 드는 이동 비용은 최소 1/2 MP(도로) — MP 안에 닿을 수 없는 먼 저장소·사령부는 경로 탐색 전에 거른다
+  // (큰 지도에서 저장소 수백 개마다 경로를 찾으면 몇 분이 걸림). 결과는 같다
+  const reach = (mp: number) => Math.ceil(mp / MIN_STEP_MP) + 1;
+  const near = (a: HexId, b: HexId, mp: number) => hexDistance(a, b) <= reach(mp);
+  const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && onMap(u) && hqMaySupply(u, consumer, ctx) && near(u.hex!, hex, (face(u).throwRange ?? 0) + 0.5));
   const throwCache = (cache as Map<string, Set<HexId>> | undefined) ?? new Map<string, Set<HexId>>();
   for (const d of s.dumps) {
     if (d.side !== side || (d.tokens <= 0 && !d.unlimited)) continue;
@@ -119,9 +125,9 @@ export function accessibleDumps(s: GameState, ctx: Ctx, side: Side, hex: HexId, 
       if (hexDistance(dh, hex) <= 1) out.push({ dump: d, via: null });
       continue;
     }
-    if (area(dh, consumer?.kind === 'hq' ? hqDrawMobility(consumer) : 'truck').has(hex)) out.push({ dump: d, via: null });
+    if (near(dh, hex, DRAW_MP) && area(dh, consumer?.kind === 'hq' ? hqDrawMobility(consumer) : 'truck').has(hex)) out.push({ dump: d, via: null });
     for (const hq of hqs) {
-      if (!area(dh, hqDrawMobility(hq)).has(hq.hex!)) continue;
+      if (!near(dh, hq.hex!, DRAW_MP) || !area(dh, hqDrawMobility(hq)).has(hq.hex!)) continue;
       let ta = throwCache.get(`t|${hq.id}`);
       if (!ta) { ta = throwArea(s, map, hq, z); throwCache.set(`t|${hq.id}`, ta); }
       if (ta.has(hex)) out.push({ dump: d, via: hq.id });

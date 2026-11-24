@@ -29,7 +29,7 @@ import { setupSide, finishSetupSide, bindCtx, autoResolveTrivial, advanceSkippin
 import { placeFromBox, boxToMap, mapToBox, toggleSupplyPrefer, toggleSupplySkip } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
-import { supplyCoverage, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
+import { supplyCoverage, traceSources, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
 import { ruleTitle } from './ui/ruleTitles';
 import { openCharts, chartsOpen, type ChartTab, type CrtPreset } from './ui/charts';
 import { visibleTop, visibleTopAir } from './engine/fog';
@@ -1615,16 +1615,23 @@ function scenarioPanel(): string {
 let covCache: { g: GameState; side: Side; cov: SupplyCoverage } | null = null;
 function coverage(side: Side): SupplyCoverage {
   if (covCache?.g === game && covCache.side === side) return covCache.cov;
-  const cov = supplyCoverage(game, ctx, side);
+  const cov = supplyCoverage(game, ctx, side, supplySources(side));
   covCache = { g: game, side, cov };
   return cov;
+}
+/** 보급원만 (요약 칸용) — 보급 범위 전체(사령부 범위 포함)는 큰 지도에서 몇 초 걸리므로 필요할 때만 coverage로 */
+let srcCache: { g: GameState; side: Side; src: Set<HexId> } | null = null;
+function supplySources(side: Side): Set<HexId> {
+  if (srcCache?.g === game && srcCache.side === side) return srcCache.src;
+  const src = traceSources(game, ctx, side);
+  srcCache = { g: game, side, src };
+  return src;
 }
 
 /** 오른쪽 아래: 보급 요약 (12.x, Sicily II 2.1a·3.1a·1.4) */
 function renderSupply(): void {
   const side: Side = viewerSide() ?? acting() ?? phasingSide(game.pos) ?? 'allied';
-  const cov = coverage(side);
-  const src = [...cov.sources];
+  const src = [...supplySources(side)];
   const mapT = game.dumps.filter((d) => d.side === side && !d.unlimited && dumpHex(game, d) && !dumpHex(game, d)!.startsWith('box:') && !dumpHex(game, d)!.startsWith('off:')).reduce((a, d) => a + d.tokens, 0);
   const boxes = Object.entries(ctx.rules.supplyBoxes ?? {}).filter(([p, sd]) => sd === side && p.startsWith('box:')).map(([p]) => p.slice(4));
   const ff = game.dumps.filter((d) => d.side === side && d.hex === 'box:Floating Forces').reduce((a, d) => a + d.tokens, 0);
@@ -1642,7 +1649,7 @@ function renderSupply(): void {
   ];
   const u = selUnits()[0];
   if (u && onMap(u) && isCombatUnit(u)) {
-    const c = u.side === side ? cov : coverage(u.side);
+    const c = coverage(u.side);
     const ok = ctx.rules.alwaysSupplied?.(game, map, u) || inTraceSupply(game, ctx, u, c);
     const acc = accessibleDumps(game, ctx, u.side, u.hex!, u);
     const direct = acc.filter((a) => !a.via), viaHq = acc.filter((a) => a.via);
