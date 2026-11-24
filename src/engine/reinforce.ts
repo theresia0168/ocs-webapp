@@ -198,6 +198,45 @@ export function rebuildAircraft(s: GameState, aircraftId: string, base: string):
   logp(s, `항공 재건: ${a.name}`);
 }
 
+// ---------------- 부대 통합 (13.9) ----------------
+
+/** 13.9: 앞뒤 값이 같은 카운터인가 (종류·국적·스텝·RE·AR·대전차·전투 등급·양면 수치·사거리) */
+function sameCounter(a: Unit, b: Unit): boolean {
+  const k = (u: Unit) => JSON.stringify([u.type, u.kind, u.nationality ?? '', u.steps, u.re, u.ar, u.at, u.combatClass, u.faces, u.range ?? 0]);
+  return k(a) === k(b);
+}
+
+/** 13.9 (1)에 걸리는 이유 (없으면 null): 자기 증원 페이즈, 같은 헥스·박스의 같은 카운터 다단계 유닛 두 개, 탄약 부족·고갈·DG 아님 */
+export function consolidateIssue(s: GameState, keep: Unit, other: Unit): string | null {
+  if (currentStep(s.pos).id !== 'reinforcement') return '증원 페이즈에만 (13.9)';
+  if (keep.side !== phasingSide(s.pos) || other.side !== keep.side) return '자기 증원 페이즈의 자기 유닛만 (13.9)';
+  if (keep.id === other.id || keep.dead || other.dead || !keep.hex || keep.hex !== other.hex) return '같은 헥스(또는 오프맵 박스)의 두 유닛만 (13.9 1)';
+  if (keep.steps < 2 || !isCombatUnit(keep)) return '다단계 전투 유닛만 (13.9 1)';
+  if (!sameCounter(keep, other)) return '앞뒤 수치가 같은 카운터끼리만 (13.9)';
+  if (keep.stepsLost <= 0) return '남길 유닛이 이미 완편 (13.9 1)';
+  for (const u of [keep, other]) {
+    if (u.internal !== 'ok') return `${u.name}: 탄약 부족·고갈이면 통합 불가 (13.9)`;
+    if (u.mode === 'dg') return `${u.name}: DG면 통합 불가 (13.9)`;
+    if (u.onShip) return `${u.name}: 함선에 실려 있음`;
+  }
+  return null;
+}
+
+/** 13.9 (1): other를 없애고 그 남은 스텝을 keep에 더한다 (완편을 넘는 스텝은 잃음). other는 죽은 유닛 더미로 (나중에 재건 가능) */
+export function consolidateUnits(s: GameState, keepId: string, otherId: string): void {
+  const keep = unitById(s, keepId), other = unitById(s, otherId);
+  const why = consolidateIssue(s, keep, other);
+  if (why) throw new RuleError(why);
+  const add = other.steps - other.stepsLost;
+  const before = keep.stepsLost;
+  keep.stepsLost = Math.max(0, keep.stepsLost - add);
+  const lost = add - (before - keep.stepsLost);
+  // 실려 있던 보급은 남는 유닛으로
+  for (const d of s.dumps) if (d.onUnitId === other.id) d.onUnitId = keep.id;
+  other.dead = true; other.hex = null; other.stepsLost = 0; other.mode = null;
+  logp(s, `통합 (13.9): ${other.name}의 ${add}스텝 → ${keep.name} (손실 ${before} → ${keep.stepsLost}${lost ? `, 넘친 ${lost}스텝은 잃음` : ''}), ${other.name}은 죽은 유닛 더미로`);
+}
+
 // ---------------- 분견대 (20.0) ----------------
 
 export function createBreakdown(s: GameState, unitId: string, template: Omit<UnitDef, 'id' | 'side'>): Unit {

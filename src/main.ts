@@ -11,7 +11,8 @@ import {
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
-import { isOffMap, type MissionType } from './engine/air';
+import { consolidateAirIssue, isOffMap, type MissionType } from './engine/air';
+import { consolidateIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
 import { accessibleDumps, totalTokens } from './engine/supply';
 import {
@@ -473,7 +474,7 @@ const randSalt = (): number => { try { return crypto.getRandomValues(new Uint32A
 
 const CMD_KO: Partial<Record<Command['t'], string>> = {
   attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정',
-  rebuild: '재건', rebuildAir: '항공 재건', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
+  rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
 };
 function gateLabel(c: Command): string {
@@ -1196,6 +1197,17 @@ function renderActions(): void {
     const dead = game.units.filter((u) => u.side === ph && u.dead && !u.noRebuild);
     const reduced = selHex ? unitsAt(selHex).filter((u) => u.side === ph && u.stepsLost > 0) : [];
     if (dead.length || reduced.length) parts.push(`<div class="muted">재건 위치 = 선택 헥스 ${selHex ?? '(없음)'}</div><div class="btns">${[...dead, ...reduced].map((u) => btn(`재건: ${u.name}`, `rebuild:${u.id}`)).join('')}</div>`);
+    // 13.9 (1) 부대 통합: 고른 헥스의 같은 카운터 다단계 유닛 — 손실 많은 쪽을 없애고 적은 쪽에 더함
+    if (selHex) {
+      const list = unitsAt(selHex).filter((u) => u.side === ph);
+      const pairs: string[] = [];
+      for (const k of list) for (const o of list) {
+        if (k === o || consolidateIssue(game, k, o)) continue;
+        if (k.stepsLost > o.stepsLost || (k.stepsLost === o.stepsLost && k.id > o.id)) continue; // 손실 적은 쪽을 남김, 쌍마다 한 번
+        pairs.push(btn(`통합: ${o.name} → ${k.name}`, `consol:${k.id}:${o.id}`, `13.9: ${o.name}(남은 ${o.steps - o.stepsLost}스텝)을 없애고 ${k.name}(손실 ${k.stepsLost})에 더함. 없앤 유닛은 죽은 유닛 더미로`));
+      }
+      if (pairs.length) parts.push(`<div class="muted">부대 통합 (13.9): 같은 헥스의 같은 카운터 다단계 유닛 (탄약 부족·고갈·DG 아님)</div><div class="btns">${pairs.join('')}</div>`);
+    }
     const deadAir = game.aircraft.filter((a) => a.side === ph && (a.dead || a.stepsLost > 0));
     if (deadAir.length && p.air) parts.push(`<div class="btns">${deadAir.map((a) => btn(`항공 재건: ${a.name}`, `rebuildAir:${a.id}`)).join('')}</div>`);
   }
@@ -1239,6 +1251,10 @@ function renderActions(): void {
     const opts: Array<[MissionType, string]> = st.id.endsWith('barrage')
       ? [['barrage', '포격/폭격'], ['facility', '시설 포격/폭격'], ['trainbusting', '항공 저지'], ['antiship', '대함 포격/폭격']]
       : [['sweep', '전투기 초계'], ['hipshoot', '힙 샷'], ['transport', '항공 수송'], ['drop', '공수 강하'], ['transfer', '기지 이동']];
+    if (selAir.size === 2) {
+      const [a, b] = [...selAir].map((id) => game.aircraft.find((x) => x.id === id)!);
+      if (a && b && !consolidateAirIssue(a, b)) parts.push(`<div class="btns">${btn(`항공기 통합: ${a.name} + ${b.name} → 완편 1기`, `consolAir:${a.id}:${b.id}`, '13.9 (4): 같은 종류·수치·상태의 감소한 항공기 둘이 같은 기지에 있으면 어느 페이즈든 완편 하나로 (다른 하나는 죽은 유닛 더미로)')}</div>`);
+    }
     parts.push(`<div>항공 임무 (${selAir.size}기) → 목표 ${selHex ?? (selBox?.startsWith('off:') ? esc(placeName(selBox)) + (ctx.rules.airBaseBox?.[selBox] ? ' (기지 이동·항공 수송)' : ' (기지 이동만)') : '헥스 또는 오프맵 기지 박스 선택')}</div><div class="btns">${opts.map(([k, l]) => btn(l, `air:${k}`)).join('')}</div>`);
   }
   // 함선 선택
@@ -2055,6 +2071,8 @@ async function onAct(a: string): Promise<void> {
       run(cmd('refit', base, ids)); break;
     }
     case 'rebuild': if (selHex) run(cmd('rebuild', x!, selHex!)); else flash('재건할 헥스를 먼저 선택'); break;
+    case 'consol': run(cmd('consolidate', x!, y!)); break;
+    case 'consolAir': if (run(cmd('consolidateAir', x!, y!))) selAir.delete(y!); render(); break;
     case 'rebuildAir': {
       const base = game.airbases.find((b) => b.side === side)?.hex ?? `off:${(ctx.rules.offMapBases?.[side] ?? [])[0]}`;
       run(cmd('rebuildAir', x!, base)); break;

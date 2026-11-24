@@ -1361,3 +1361,31 @@ describe('항공 증원 도착 (13.6·13.6a)', () => {
     expect(a.active).toBe(true);
   });
 });
+
+describe('부대 통합 (13.9)', () => {
+  it('(1) 증원 페이즈에 같은 헥스의 같은 카운터 다단계 유닛: 남은 스텝을 더하고 넘친 스텝은 잃음', () => {
+    const ctx = ctxOf(synth());
+    const a = makeUnit(def('a', 'allied', 'leg', 4, { steps: 3, re: 3 }), '5.05'); a.stepsLost = 2;
+    const b = makeUnit(def('b', 'allied', 'leg', 4, { steps: 3, re: 3 }), '5.05'); b.stepsLost = 1;
+    const c = makeUnit(def('c', 'allied', 'leg', 5, { steps: 3, re: 3 }), '5.05'); c.stepsLost = 1; // 수치가 다름
+    const g0 = mkState([a, b, c]);
+    expect(() => Actions.consolidate(g0, 'a', 'b')).toThrow(RuleError); // 증원 페이즈 아님
+    const g = goto(ctx, g0, 'reinforcement');
+    expect(currentStep(g.pos).id).toBe('reinforcement');
+    expect(() => Actions.consolidate(g, 'a', 'c')).toThrow(RuleError);
+    const g2 = Actions.consolidate(g, 'b', 'a'); // b(손실 1)에 a의 남은 1스텝
+    expect(g2.units.find((u) => u.id === 'b')!.stepsLost).toBe(0);
+    expect(g2.units.find((u) => u.id === 'a')!.dead).toBe(true);
+    const g3 = Actions.consolidate(g, 'a', 'b'); // a(손실 2)에 b의 남은 2스텝
+    expect(g3.units.find((u) => u.id === 'a')!.stepsLost).toBe(0);
+  });
+  it('(4) 같은 기지의 같은 종류·상태 감소 항공기 둘 → 완편 하나 (어느 페이즈든)', () => {
+    const p = (id: string, active: boolean, lost: 0 | 1 = 1) => ({ id, side: 'allied' as const, name: id, airType: 'F' as const, range: 30, full: { airCombat: 4, airCombatParen: false, barrage: 2 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: lost, active, base: '5.01', flown: false, dead: false });
+    const g = mkState([], { aircraft: [p('x', true), p('y', true), p('z', false), p('w', true, 0)], airbases: [{ hex: '5.01', side: 'allied', level: 2 }] } as Partial<GameState>);
+    expect(() => Actions.consolidateAir(g, 'x', 'z')).toThrow(RuleError); // 상태 다름
+    expect(() => Actions.consolidateAir(g, 'x', 'w')).toThrow(RuleError); // 완편
+    const g2 = Actions.consolidateAir(g, 'x', 'y');
+    expect(g2.aircraft.find((a) => a.id === 'x')!.stepsLost).toBe(0);
+    expect(g2.aircraft.find((a) => a.id === 'y')!.dead).toBe(true);
+  });
+});

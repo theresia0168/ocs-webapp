@@ -88,6 +88,30 @@ export function refit(s: GameState, ctx: Ctx, base: string, aircraftIds: string[
   logp(s, `${base}: ${planes.map((a) => a.name).join(', ')} 정비 (1T)`);
 }
 
+// ---------------- 감소한 항공기 통합 (13.9 4) ----------------
+
+/** 13.9 (4)에 걸리는 이유 (없으면 null): 같은 종류·수치·상태(활성/비활성)의 감소한 항공기 둘이 같은 기지. 어느 페이즈든 */
+export function consolidateAirIssue(a: Aircraft, b: Aircraft): string | null {
+  if (a.id === b.id || a.dead || b.dead || a.side !== b.side) return '같은 진영의 항공기 둘만';
+  if (a.stepsLost !== 1 || b.stepsLost !== 1) return '둘 다 감소한 항공기만 (13.9 4)';
+  if (!a.base || a.base !== b.base || a.arrivesTurn !== undefined || b.arrivesTurn !== undefined) return '같은 기지(헥스·오프맵 박스)에 있어야 함 (13.9 4)';
+  const k = (x: Aircraft) => JSON.stringify([x.airType, x.nationality ?? '', x.range, x.full, x.reduced]);
+  if (k(a) !== k(b)) return '같은 종류·수치의 항공기끼리만 (13.9 4)';
+  if (a.active !== b.active) return '활성/비활성 상태가 같아야 함 (13.9 4)';
+  return null;
+}
+
+/** 13.9 (4): 감소한 항공기 둘 → keep을 완편으로, other는 죽은 유닛 더미로 */
+export function consolidateAircraft(s: GameState, keepId: string, otherId: string): void {
+  const keep = air(s, keepId), other = air(s, otherId);
+  const why = consolidateAirIssue(keep, other);
+  if (why) throw new RuleError(why);
+  keep.stepsLost = 0;
+  keep.flown = keep.flown || other.flown;
+  other.dead = true; other.base = null; other.stepsLost = 0; other.active = false;
+  logp(s, `항공기 통합 (13.9): ${keep.name} + ${other.name} → ${keep.name} 완편, ${other.name}은 죽은 유닛 더미로`);
+}
+
 function air(s: GameState, id: string): Aircraft {
   const a = s.aircraft.find((x) => x.id === id);
   if (!a) throw new RuleError(`항공기 없음: ${id}`);

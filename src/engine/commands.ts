@@ -51,6 +51,7 @@ const REG = {
   // 포격·항공
   artillery: Actions.artillery, naval: Actions.naval,
   refit: Actions.refit, mission: Actions.mission, chooseIntercept: Actions.chooseIntercept, rebuildAir: noCtx(Actions.rebuildAir),
+  consolidate: noCtx(Actions.consolidate), consolidateAir: noCtx(Actions.consolidateAir),
   // 보급·수송
   fuelHq: Actions.fuelHq, fuelFormation: Actions.fuelFormation, breakout: Actions.breakout,
   toggleSupplySkip: noCtx(toggleSupplySkip), toggleSupplyPrefer: noCtx(toggleSupplyPrefer),
@@ -119,6 +120,7 @@ export function actorOf(s: GameState, c: Command): Actor {
   switch (c.t) {
     case 'setPortHits': case 'setShipping': case 'setGroundSupport': case 'toggleSupplyPrefer': return 'either';
     case 'toggleSupplySkip': return s.units.find((u) => u.id === c.a[0])?.side ?? 'either';
+    case 'consolidateAir': return s.aircraft.find((a) => a.id === c.a[0])?.side ?? 'either'; // 13.9 (4): 어느 페이즈든 소유자
   }
   return actingSide(s.pos) ?? 'either';
 }

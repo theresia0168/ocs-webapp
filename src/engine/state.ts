@@ -725,6 +725,10 @@ export const Actions = {
   chooseFirst: (p: GameState, side: Side) => act(p, (s) => R.chooseFirstPlayer(s, side)),
   rebuild: (ctx: Ctx, p: GameState, id: string, hex: HexId, steps = 1) => act(p, (s) => R.rebuildUnit(s, ctx, id, hex, steps)),
   rebuildAir: (p: GameState, id: string, base: string) => act(p, (s) => R.rebuildAircraft(s, id, base)),
+  /** 13.9 부대 통합: 다단계 유닛 (증원 페이즈) */
+  consolidate: (p: GameState, keepId: string, otherId: string) => act(p, (s) => R.consolidateUnits(s, keepId, otherId)),
+  /** 13.9 (4) 감소한 항공기 둘 → 완편 하나 (어느 페이즈든) */
+  consolidateAir: (p: GameState, keepId: string, otherId: string) => act(p, (s) => A.consolidateAircraft(s, keepId, otherId)),
   breakdown: (p: GameState, id: string) => act(p, (s) => {
     const u = unitById(s, id);
     const tpl = s.breakdownTemplates[u.nationality ?? ''];
