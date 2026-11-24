@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -376,6 +376,53 @@ describe('싼 소련 보병 (1.13a)', () => {
     expect(s.repls.allied.pax).toBe(0);
     s.repls.allied.pax = 1;
     expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'cheap', hq.hex!)).toThrow(/턴에 한 번/);
+  }, 60000);
+});
+
+describe('1941–42년 겨울 (2.3)', () => {
+  it('시작 날짜로 본 처음 상태 (시나리오 책: 11월 15일 = a·b·c 적용, 12월 뒤 = 모두 적용)', () => {
+    expect(cbMarkers(build('cbgb2-gbii-5-1')).winter41).toEqual({ panje: [], mudSeen: false, trucks: false, frost: false, engines: false });
+    expect(cbMarkers(build('cbgb2-gbii-7-2')).winter41).toMatchObject({ trucks: true, frost: true, engines: false });
+    expect(cbMarkers(build('cbgb2-gbii-7-3')).winter41).toMatchObject({ trucks: true, frost: true, engines: true });
+    expect(winter41Initial(1942, 6)).toMatchObject({ engines: true });
+  });
+  it('날씨가 처음 나온 턴에 한 번씩: 수레 징발 → 트럭 소모·동상 → 얼어붙은 엔진', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1'))); // 1941년 10월 1일, GBII 지도
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('2.3'))!;
+    const alive = (f: (u: any) => boolean) => s.units.filter((u) => u.side === 'axis' && !u.dead && onMap(u) && f(u));
+    const steps = () => alive((u) => u.steps > 1 && /\b(ID|Div)\b/.test(u.name)).reduce((n, u) => n + u.steps - u.stepsLost, 0);
+    const trucks = () => alive((u) => u.kind === 'transport' && u.faces.move.mobility === 'truck' && u.nationality === 'German' && !/Wagon/.test(u.name)).reduce((n, u) => n + (u.points ?? 1), 0);
+    const yellow = () => alive((u) => u.combatClass === 'armor').length;
+    const s0 = steps(), t0 = trucks(), y0 = yellow();
+    expect(t0).toBeGreaterThan(5); expect(y0).toBeGreaterThan(3);
+    expect(feat.afterWeather!(s, { north: 0, south: 0, limited: false })).toEqual([]);          // 건조: 아무 일 없음
+    let l = feat.afterWeather!(s, { north: 1, south: 0, limited: false });                     // 첫 약한 진창
+    expect(l.length).toBe(1); expect(l[0]).toMatch(/수레 징발 .*북부 첫 약한 진창/);
+    expect(feat.afterWeather!(s, { north: 1, south: 0, limited: false })).toEqual([]);          // 두 번째는 없음
+    l = feat.afterWeather!(s, { north: 2, south: 1, limited: false });                         // 첫 진창 (남부는 이 시나리오에 없음)
+    expect(l.length).toBe(1); expect(l[0]).toMatch(/북부 첫 진창/);
+    expect(steps()).toBe(s0); expect(trucks()).toBe(t0);
+    l = feat.afterWeather!(s, { north: 3, south: 1, limited: false });                         // 진창 뒤 첫 결빙: 트럭 소모 + 동상
+    expect(l.some((x) => /트럭 소모/.test(x))).toBe(true);
+    expect(l.some((x) => /동상/.test(x))).toBe(true);
+    expect(l.some((x) => /얼어붙은 엔진/.test(x))).toBe(false);
+    expect(steps()).toBeLessThan(s0);
+    expect(trucks()).toBeLessThanOrEqual(t0);
+    expect(yellow()).toBe(y0);
+    const s1 = steps(), t1 = trucks();
+    l = feat.afterWeather!(s, { north: 4, south: 3, limited: false });                         // 첫 보통 결빙: 엔진만
+    expect(l.length).toBe(1); expect(l[0]).toMatch(/얼어붙은 엔진/);
+    expect(yellow()).toBeLessThan(y0);
+    expect(steps()).toBe(s1); expect(trucks()).toBe(t1);
+    expect(feat.afterWeather!(s, { north: 5, south: 4, limited: false })).toEqual([]);          // 모두 끝남
+    expect(cbMarkers(s).winter41).toMatchObject({ trucks: true, frost: true, engines: true });
+  }, 60000);
+  it('1942년에 시작한 판·옛 저장(상태 없음)에는 아무 일도 없다', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles')));
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('2.3'))!;
+    expect(feat.afterWeather!(s, { north: 5, south: 4, limited: false })).toEqual([]);
+    delete cbMarkers(s).winter41;
+    expect(feat.afterWeather!(s, { north: 5, south: 4, limited: false })).toEqual([]);
   }, 60000);
 });
 

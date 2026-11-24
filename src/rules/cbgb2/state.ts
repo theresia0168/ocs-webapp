@@ -27,6 +27,8 @@ export interface CbMarkers {
   soup: Record<Side, number>; sausages: number; placed: Array<{ kind: 'soup' | 'sausage'; side: Side; hex: HexId; turn: number; pt: number; /** 1.11a 굴림을 했음 */ rolled?: boolean }>;
   /** 1.13a 싼 소련 보병: 보충표에서 Pax를 받은 턴, 이미 쓴 턴 */
   cheap?: { paxTurn: number; usedTurn: number };
+  /** 2.3 1941–42년 겨울 사건의 진행 (winter41.ts) */
+  winter41?: { panje: string[]; mudSeen: boolean; trucks: boolean; frost: boolean; engines: boolean };
   /** 3.1 대규모 공세: 선언한 턴들, 남은 추축 경보 대대 굴림(2.6e) */
   massive?: { turns: number[]; alertRolls: number; /** 남은 횟수 (시나리오 파일의 마커 수) */ left: number; /** 시나리오가 대규모 공세 도중에 시작 (11월 19일 시나리오) */ atStart?: boolean } }
 type CbState = GameState & { cb?: CbMarkers };

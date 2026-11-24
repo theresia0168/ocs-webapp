@@ -1,0 +1,122 @@
+// Case Blue + GBII 2.3 1941–42년 겨울 (Weather of 1941-42): 날씨 결정 단계에 그 날씨가 처음 나온 턴에 한 번씩.
+//   2.3a 수레 징발 (첫 약한 진창·첫 진창, 지도 세트별)   — 수만 알려 주고 놓기는 수동 (도시 점유를 앱이 모른다)
+//   2.3b 트럭 소모 (진창 뒤 첫 결빙, 지도 전체)          — 독일 트럭 포인트마다 주사위, 1이면 제거
+//   2.3c 동상 (1941년 첫 결빙)                           — 추축 보병 사단마다 주사위, 1–3이면 1스텝 손실
+//   2.3d 얼어붙은 엔진 (첫 보통·강한 결빙)               — 추축 노란 기호(기갑류) 유닛마다 주사위, 1–2면 제거
+// 2.3a·b는 1941년 12월 29일까지 안 일어났으면 그 턴에 실행. 1942년 1월 뒤에 시작하는 시나리오는 모두 끝난 것으로 본다.
+
+import type { GameState } from '../../engine/game';
+import { logp } from '../../engine/game';
+import { d6 } from '../../engine/rng';
+import { loseStep } from '../../engine/supply';
+import { onMap, type Unit } from '../../engine/units';
+import { cbDate } from './calendar';
+import { cbMarkers, cbPeek, cbScenario } from './state';
+import type { CbFeature } from './feature';
+import type { CbWeather } from './weather';
+
+export interface Winter41 { /** 끝난 수레 징발: '북부:약한 진창' 등 */ panje: string[]; mudSeen: boolean; trucks: boolean; frost: boolean; engines: boolean }
+
+/**
+ * 시나리오 시작 날짜로 본 처음 상태 (GBII 시나리오 책의 Special Rules: 1941년 11월 15일 시작 = 2.3a·b·c 적용됨,
+ * 12월 5일 뒤 시작 = 2.3a–d 적용됨. 10월 1일 시작 = 아무것도 안 일어남). Case Blue 쪽 1941년 시나리오도 같은 날짜 기준 — 가정
+ */
+export function winter41Initial(y: number, m: number): Winter41 {
+  const all = ['북부:약한 진창', '북부:진창', '남부:약한 진창', '남부:진창'];
+  if (y > 1941 || m >= 12) return { panje: all, mudSeen: true, trucks: true, frost: true, engines: true };
+  if (m === 11) return { panje: all, mudSeen: true, trucks: true, frost: true, engines: false };
+  return { panje: [], mudSeen: false, trucks: false, frost: false, engines: false };
+}
+
+const isGermanTruck = (u: Unit) => u.side === 'axis' && u.kind === 'transport' && u.nationality === 'German' && u.faces.move.mobility === 'truck' && !/Wagon/i.test(u.name);
+const isInfDivision = (u: Unit) => u.side === 'axis' && u.kind === 'combat' && u.steps > 1 && /\b(ID|Div)\b/.test(u.name);
+const isYellow = (u: Unit) => u.side === 'axis' && u.combatClass === 'armor' && (u.kind === 'combat' || u.kind === 'artillery');
+
+function afterWeather(s: GameState, w: CbWeather): string[] {
+  const st = cbPeek(s)?.winter41;
+  const d = cbDate(s.pos.turn);
+  if (!st || !d || d[0] !== 1941) return []; // 옛 저장(상태 없음)과 1942년 뒤에는 아무 일도 없다
+  const sets = cbScenario(s)?.mapSets;
+  const regions: Array<['북부' | '남부', number]> = [];
+  if (!sets?.length || sets.includes('GBII') || sets.includes('EatG')) regions.push(['북부', w.north]);
+  if (!sets?.length || sets.includes('CB')) regions.push(['남부', w.south]);
+  const lastTurn = d[1] === 12 && d[2] === 29;
+  const lines: string[] = [];
+  const w41 = cbMarkers(s).winter41!;
+
+  // 2.3a 수레 징발: 지역별로 첫 약한 진창, 첫 진창
+  for (const [name, g] of regions) {
+    for (const [kind, idx] of [['약한 진창', 1], ['진창', 2]] as const) {
+      const key = `${name}:${kind}`;
+      if (w41.panje.includes(key) || !(g === idx || lastTurn)) continue;
+      w41.panje.push(key);
+      lines.push(`수레 징발 (2.3a) — ${name} 첫 ${kind}${g === idx ? '' : ' (12월 29일까지 안 일어나 지금 실행)'}: 독일이 가진 대·소도시를 북서쪽부터 하나 걸러 하나씩 세어 도시마다 수레 1포인트 — 직접 놓으세요`);
+      logp(s, `2.3a 수레 징발: ${name} 첫 ${kind} (수레 포인트는 수동)`);
+    }
+  }
+  const anyMud = regions.some(([, g]) => g === 1 || g === 2);
+  const anyFreeze = regions.some(([, g]) => g >= 3);
+  const hardFreeze = regions.some(([, g]) => g >= 4);
+
+  // 2.3b 트럭 소모: 진창이 있은 뒤 첫 결빙. 지도 전체, 한 번
+  if (!w41.trucks && ((w41.mudSeen && anyFreeze) || lastTurn)) {
+    w41.trucks = true;
+    let rolled = 0, lost = 0;
+    for (const u of s.units) {
+      if (!isGermanTruck(u) || u.dead || !onMap(u)) continue;
+      const pts = u.points ?? 1;
+      let gone = 0;
+      for (let i = 0; i < pts; i++) { rolled++; if (d6(s.rng) === 1) gone++; }
+      if (!gone) continue;
+      lost += gone;
+      if (gone >= pts) {
+        // 실은 짐은 땅에 내려놓는다 (편제 트럭 하역 제한의 예외)
+        for (const dump of s.dumps) if (dump.onUnitId === u.id) { dump.onUnitId = undefined; dump.hex = u.hex!; }
+        u.dead = true; u.hex = null;
+        logp(s, `  ✖ ${u.name} 제거 (2.3b 트럭 소모)`);
+      } else {
+        u.points = pts - gone;
+        logp(s, `  − ${u.name} 트럭 ${gone}포인트 손실 (남은 ${u.points}, 2.3b)`);
+      }
+    }
+    lines.push(`트럭 소모 (2.3b): 독일 트럭 ${rolled}포인트마다 주사위, 1이면 제거 → ${lost}포인트 손실 (다시 만들 수 있음). 연장 보급대에 든 트럭과 줄어든 트럭의 넘치는 짐은 직접 처리하세요`);
+    logp(s, `2.3b 트럭 소모: ${rolled}포인트 굴림 → ${lost}포인트 손실`);
+  }
+  if (anyMud) w41.mudSeen = true;
+
+  // 2.3c 동상: 1941년 첫 결빙. 추축 보병 사단마다, 한 번
+  if (!w41.frost && anyFreeze) {
+    w41.frost = true;
+    const hit: string[] = [];
+    let n = 0;
+    for (const u of [...s.units]) {
+      if (!isInfDivision(u) || u.dead || !onMap(u)) continue;
+      n++;
+      if (d6(s.rng) <= 3) { loseStep(s, u); hit.push(u.name); }
+    }
+    lines.push(`동상 (2.3c): 추축 보병 사단 ${n}개마다 주사위, 1–3이면 1스텝 손실 → ${hit.length}개 사단${hit.length ? ` (${hit.slice(0, 8).join(', ')}${hit.length > 8 ? ' …' : ''})` : ''}. 5헥스 안의 분견 연대에서 대신 잃게 하려면 직접 고치세요`);
+    logp(s, `2.3c 동상: 사단 ${n}개 굴림 → ${hit.length}개가 1스텝 손실`);
+  }
+
+  // 2.3d 얼어붙은 엔진: 첫 보통·강한 결빙. 추축 노란 기호 유닛마다, 한 번
+  if (!w41.engines && hardFreeze) {
+    w41.engines = true;
+    const hit: string[] = [];
+    let n = 0;
+    for (const u of [...s.units]) {
+      if (!isYellow(u) || u.dead || !onMap(u)) continue;
+      n++;
+      if (d6(s.rng) <= 2) {
+        hit.push(u.name);
+        for (const dump of s.dumps) if (dump.onUnitId === u.id) dump.tokens = 0;
+        u.dead = true; u.hex = null;
+        logp(s, `  ✖ ${u.name} 제거 (2.3d 얼어붙은 엔진)`);
+      }
+    }
+    lines.push(`얼어붙은 엔진 (2.3d): 추축 노란 기호(기갑류) 유닛 ${n}개마다 주사위, 1–2면 제거 → ${hit.length}개${hit.length ? ` (${hit.slice(0, 8).join(', ')}${hit.length > 8 ? ' …' : ''})` : ''}`);
+    logp(s, `2.3d 얼어붙은 엔진: ${n}개 굴림 → ${hit.length}개 제거`);
+  }
+  return lines;
+}
+
+export const winter41Feature: CbFeature = { name: '2.3 1941–42년 겨울', afterWeather };

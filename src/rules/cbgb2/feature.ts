@@ -5,6 +5,7 @@ import type { GameRules, GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import type { Side, Unit } from '../../engine/units';
+import type { CbWeather } from './weather';
 
 export interface HexAction { id: string; label: string; title?: string; disabled?: string }
 export interface CbCtx { map: MapData; rules: GameRules }
@@ -16,6 +17,8 @@ export interface CbFeature {
   hexActions?(s: GameState, map: MapData, hex: HexId): HexAction[];
   /** 버튼 id → 실행. s는 이미 복사본이라 그대로 고친다. 규칙 위반이면 RuleError */
   actions?: Record<string, (s: GameState, ctx: CbCtx, hex: HexId) => void>;
+  /** 날씨 결정 단계에 날씨가 정해진 직후 (그 날씨에 딸린 사건). 반환 = 알림 줄 */
+  afterWeather?(s: GameState, w: CbWeather): string[];
   /** 증원 페이즈 시작 때 굴림·알림 줄 */
   beforeArrivals?(s: GameState, side: Side): string[];
   /** 이번 보급 페이즈에만 더해지는 보급원 */

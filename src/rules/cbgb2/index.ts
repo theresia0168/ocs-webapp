@@ -23,11 +23,12 @@
 //   area      플레이 구역·보급원    weather   1.3 날씨표·날씨 지형
 //   supplyTable 1.5 보급표·1.12a    repls     1.13 보충표·1.13a
 //   rebuild   1.2d 재건표           markers   1.10 Soup·1.11 Sausage
-//   massive   3.1 대규모 공세·2.6e  feature   기능 하나의 꼴
+//   massive   3.1 대규모 공세·2.6e  winter41  2.3 1941–42년 겨울
+//   feature   기능 하나의 꼴
 // 새 규칙은 기능(CbFeature) 하나로 만들어 아래 FEATURES에 넣는다 — 다른 기능이나 엔진을 고치지 않는다.
 
 import type { GameRules } from '../../engine/game';
-import { RuleError } from '../../engine/game';
+import { notify, RuleError } from '../../engine/game';
 import { cbBaseSupplySources, cbOutsideArea, cbPortCapacityT } from './area';
 import { cbDate } from './calendar';
 import type { CbFeature } from './feature';
@@ -36,7 +37,8 @@ import { massiveChoosesFlight, massiveFeature } from './massive';
 import { cbRebuild } from './rebuild';
 import { replsFeature } from './repls';
 import { cbRailCapOf, cbSeaCapOf, supplyTableFeature } from './supplyTable';
-import { rollCbWeather } from './weather';
+import { cbWeatherParse, rollCbWeather } from './weather';
+import { winter41Feature } from './winter41';
 
 export { cbDate } from './calendar';
 export { cbMarkers, type CbArea, type CbMapSet, type CbMarkers, type CbScenarioInfo } from './state';
@@ -46,11 +48,12 @@ export { cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus } from './supplyT
 export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
+export { winter41Initial, type Winter41 } from './winter41';
 export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 굴림 순서 (보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [supplyTableFeature, replsFeature, massiveFeature, markersFeature];
+export const CB_FEATURES: CbFeature[] = [supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
@@ -82,7 +85,14 @@ export const CBGB2_RULES: GameRules = {
 
   // ---- 표·값 ----
   // 1.3: 지면 주사위 1개 + 비행 주사위 1개 (엔진이 넘기는 2d6 값은 쓰지 않는다). 지형 효과는 weather.ts의 installCbWeatherTerrain
-  rollWeather: (s) => rollCbWeather(s, massiveChoosesFlight(s)),
+  rollWeather(s) {
+    const text = rollCbWeather(s, massiveChoosesFlight(s));
+    // 그 날씨에 딸린 사건 (예: 2.3 1941–42년 겨울)
+    const w = cbWeatherParse(text);
+    const lines = w ? CB_FEATURES.flatMap((f) => f.afterWeather?.(s, w) ?? []) : [];
+    if (lines.length) notify(s, '날씨에 딸린 사건', lines, 'roll');
+    return text;
+  },
   // 날씨표 Flight Effects: 제한 비행 = 항공 작전은 자기 정규 이동 페이즈에만 (정비는 평소대로)
   flightAllowed: (weather, phase) => !/비행 제한/.test(weather) || phase === 'movement',
   railCap: cbRailCapOf,
