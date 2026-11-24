@@ -56,7 +56,8 @@ export interface GameRules {
   beforeArrivals?(s: GameState, side: Side): { title: string; lines: string[]; steps?: NoticeStep[] } | null;
   /** 승리 판정 (게임별) */
   victory?: {
-    evaluate(s: GameState, ctx: { map: MapData; rules: GameRules }): { lines: string[]; verdict: string; vp?: number };
+    /** winner = 판정 색 (없으면 판정 글에서 '추축 승'·'연합 승'을 찾는다). scale = 점수 눈금 (게임마다 다름 — 없으면 눈금을 그리지 않는다): pos는 0–100 */
+    evaluate(s: GameState, ctx: { map: MapData; rules: GameRules }): { lines: string[]; verdict: string; vp?: number; winner?: Side | 'draw'; scale?: { title: string; zones: Array<{ label: string; cls: 'allied' | 'draw' | 'axis' }>; pos: number } };
     atTurnEnd?(s: GameState, ctx: { map: MapData; rules: GameRules }, ended: number): string[];
     earlyEnd?(s: GameState, ctx: { map: MapData; rules: GameRules }): string | null;
   };

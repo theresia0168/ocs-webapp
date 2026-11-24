@@ -284,7 +284,11 @@ export const SICILY2_RULES: GameRules = {
   turnEndEvents,
   beforeArrivals,
   victory: {
-    evaluate: (s, ctx) => V.evaluateVictory(s, ctx as never),
+    evaluate: (s, ctx) => {
+      const v = V.evaluateVictory(s, ctx as never);
+      // 5.2 눈금: 5 이하 연합 승 · 6 무승부 · 7 이상 추축 승 (0–12 VP 폭으로 그린다)
+      return { ...v, scale: { title: '5.2: 5 이하 연합 승 · 6 무승부 · 7 이상 추축 승', zones: [{ label: '≤5 연합', cls: 'allied' as const }, { label: '6', cls: 'draw' as const }, { label: '7+ 추축', cls: 'axis' as const }], pos: ((v.vp ?? 0) / 12) * 100 } };
+    },
     atTurnEnd: (s, ctx, ended) => [...V.scenarioMarksAtTurnEnd(s, ended), ...V.situationalAtTurnEnd(s, ctx as never, ended)],
     earlyEnd: (s, ctx) => V.earlyEnd(s, ctx as never),
   },

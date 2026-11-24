@@ -1595,10 +1595,10 @@ function scenarioPanel(): string {
   if (game.reserveMarkers) rows.push(`<div class="chips"><span class="muted">예비 마커 (5.7)</span><span class="schip axis">추축 ${game.reserveMarkers.axis ?? '-'}</span><span class="schip allied">${SIDE_KO.allied} ${game.reserveMarkers.allied ?? '-'}</span></div>`);
   const v = ctx.rules.victory?.evaluate(game, ctx);
   if (v) {
-    const sd = verdictSide(v.verdict);
+    const sd = v.winner ?? verdictSide(v.verdict);
     const head = v.vp !== undefined
       ? `<div class="vpboard"><div class="vpnum">${v.vp}<small>VP</small></div><div class="vpright"><span class="verdict ${sd}">${esc(v.verdict.replace(/^합계 \d+ VP → /, '').replace(/ \(5\.2.*$/, ''))}</span>`
-        + `<div class="vpscale" title="5.2: 5 이하 연합 승 · 6 무승부 · 7 이상 추축 승"><span class="z allied">≤5 연합</span><span class="z draw">6</span><span class="z axis">7+ 추축</span><i style="left:${Math.max(0, Math.min(100, (v.vp / 12) * 100))}%"></i></div></div></div>`
+        + (v.scale ? `<div class="vpscale" title="${esc(v.scale.title)}">${v.scale.zones.map((z) => `<span class="z ${z.cls}">${esc(z.label)}</span>`).join('')}<i style="left:${Math.max(0, Math.min(100, v.scale.pos))}%"></i></div>` : '') + `</div></div>`
       : `<div><span class="verdict ${sd}">${esc(v.verdict)}</span></div>`;
     rows.push(`<div class="vphead muted">${game.over ? '최종 판정' : '지금 끝나면'}</div>${head}`
       + `<details ${v.vp !== undefined ? '' : 'open'}><summary>점수 내역</summary>${v.lines.map((l) => `<div class="vline">${rich(l)}</div>`).join('')}</details>`);

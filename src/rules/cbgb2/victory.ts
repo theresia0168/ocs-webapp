@@ -27,7 +27,7 @@ const usesGbVp = (s: GameState): boolean => { const sets = cbScenario(s)?.mapSet
 const attackersAt = (s: GameState, side: Side, hex: HexId) => s.units.filter((u) => u.side === side && u.hex === hex && !u.dead && (u.kind === 'combat' || u.kind === 'artillery') && (u.faces.combat ?? u.faces.move).attackCapable);
 
 /** 헥스 점유 승리 (시나리오의 hexVictory) */
-function hexVictory(s: GameState, ctx: { map: MapData; rules: GameRules }): { lines: string[]; verdict: string } {
+function hexVictory(s: GameState, ctx: { map: MapData; rules: GameRules }): { lines: string[]; verdict: string; winner: Side | 'draw' } {
   const hv = cbScenario(s)!.hexVictory!;
   const short = (h: HexId) => h.replace(/^CB /, '');
   const axisOk: HexId[] = [], axisMiss: HexId[] = [], sovietOn: HexId[] = [];
@@ -45,11 +45,12 @@ function hexVictory(s: GameState, ctx: { map: MapData; rules: GameRules }): { li
       '게임 끝의 상태로 판정 (지금 상태 기준으로 보인 것). 선택 규칙을 쓰면 추가 헥스도 직접 확인',
     ],
     verdict: german ? '독일 승리' : soviet ? '소련 승리' : '무승부',
+    winner: german ? 'axis' as const : soviet ? 'allied' as const : 'draw' as const,
   };
 }
 
 /** 도시 보유 승리 (시나리오의 cityVictory) */
-function cityVictory(s: GameState): { lines: string[]; verdict: string } {
+function cityVictory(s: GameState): { lines: string[]; verdict: string; winner: Side } {
   const cv = cbScenario(s)!.cityVictory!;
   const held = cv.axisAll.filter((c) => c.hexes.every((h) => holder(s, h) === 'axis'));
   const miss = cv.axisAll.filter((c) => !held.includes(c));
@@ -59,6 +60,7 @@ function cityVictory(s: GameState): { lines: string[]; verdict: string } {
       '게임 끝의 상태로 판정 (지금 상태 기준으로 보인 것). 도시의 모든 헥스를 가져야 하고, 주인은 턴 시작과 증원 페이즈에 확인한 것',
     ],
     verdict: miss.length ? '소련 승리' : '독일 승리',
+    winner: miss.length ? 'allied' as const : 'axis' as const,
   };
 }
 
@@ -75,7 +77,9 @@ export const cbVictory: NonNullable<GameRules['victory']> = {
       need === null ? '이 시나리오의 기준 점수를 읽지 못함 — 승리 조건 글과 직접 비교하세요' : `기준: ${need}보다 크면 독일 승리`,
       '선택 규칙 비용과 스탈린 점수(4.5)는 포함하지 않음. 도시 주인은 턴 시작과 증원 페이즈에 확인한 것',
     ];
-    return { lines, vp, verdict: need === null ? `독일 ${vp}점` : vp > need ? `독일 승리 (${vp} > ${need})` : `소련 승리 (${vp} ≤ ${need})` };
+    // 눈금: 기준 점수의 두 배 폭 (기준이 한가운데)
+    const scale = need === null ? undefined : { title: `4.6: ${need}보다 크면 독일 승리`, zones: [{ label: `≤${need} 소련`, cls: 'allied' as const }, { label: `${need + 1}+ 독일`, cls: 'axis' as const }], pos: (vp / (need * 2)) * 100 };
+    return { lines, vp, scale, winner: need === null ? undefined : vp > need ? 'axis' as const : 'allied' as const, verdict: need === null ? `독일 ${vp}점` : vp > need ? `독일 승리 (${vp} > ${need})` : `소련 승리 (${vp} ≤ ${need})` };
   },
   // 턴 끝마다 도시 주인을 다시 확인한다 (알림은 없음)
   atTurnEnd(s) { updateControl(s); return []; },
