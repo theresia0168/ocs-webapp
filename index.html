@@ -286,8 +286,30 @@
   .mseats { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
   .mseat { border:1px solid #4a505b; border-radius:999px; padding:3px 10px; font-size:12px; color:var(--muted); }
   .mseat.on { border-color:#5b9a6b; color:var(--ink); }
+  /* 채팅·내보내기 */
+  #logExport { padding:1px 8px; font-size:12px; margin-right:4px; }
+  #chatbar { display:flex; gap:6px; padding:6px 8px; border-top:1px solid var(--line); }
+  #chatbar[hidden] { display:none; }
+  #chatIn { flex:1; min-width:0; background:#16181c; color:var(--ink); border:1px solid #4a505b; border-radius:6px; padding:5px 8px; font-size:13px; }
+  .cmsg { padding:2px 0; font-size:13px; }
+  .cmsg .cwho { font-weight:700; margin-right:4px; }
+  .cmsg .cwho.allied { color:#e0c070; } .cmsg .cwho.axis { color:#9fb4d6; } .cmsg .cwho.watch { color:var(--muted); }
+  .cmsg .ctime { color:var(--muted); font-size:11px; margin-left:4px; }
+  .cmsg.me { opacity:.85; }
+  #logtabs button b.unread { background:#c0392b; color:#fff; border-radius:8px; padding:0 5px; }
+  /* 리플레이 */
+  #replayBar { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:39; display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:center; max-width:calc(100vw - 32px); background:#20242b; border:1px solid #5d9ad4; border-radius:10px; padding:8px 12px; box-shadow:0 8px 30px rgba(0,0,0,.5); font-size:13px; }
+  #replayBar[hidden] { display:none; }
+  #replayBar .rpname, #replayBar .rpmove { color:var(--muted); max-width:340px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #replayBar .rpmove { color:var(--ink); }
+  #replayBar .rpcount { font-variant-numeric:tabular-nums; min-width:70px; text-align:center; }
+  #replayBar input[type=range] { width:180px; }
+  #replayBar .rpwarn { color:#e0a040; font-size:12px; }
+  #replayBar button.on { background:#2f5d8a; }
+  body.replaying #next, body.replaying #undo, body.replaying #saveBtn { visibility:hidden; }
   /* 주사위 직접 굴리기 */
   #rollGate { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); z-index:40; min-width:300px; max-width:min(520px, calc(100vw - 32px)); background:#20242b; border:1px solid #c9a227; border-radius:10px; padding:12px 16px; box-shadow:0 8px 30px rgba(0,0,0,.5); display:flex; flex-direction:column; gap:8px; align-items:center; text-align:center; }
+  #rollGate[hidden] { display:none; }
   #rollGate .rgt { font-weight:700; color:var(--ink); }
   #rollGate .rgs, #rollGate .rgw { font-size:12px; color:var(--muted); }
   #rollGate .rgdice { font-size:34px; line-height:1; display:flex; gap:10px; color:#f2e6c2; }
@@ -377,8 +399,8 @@
     <section id="actsec" data-tab="actions"><h2>지금 할 일</h2><div id="actions"></div><div id="tools"></div></section>
     <section id="scensec" data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
   </aside>
-  <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="flash"></div><div id="pending"></div></main>
-  <section id="logdock" data-tab="log"><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div></section>
+  <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="replayBar" hidden></div><div id="flash"></div><div id="pending"></div></main>
+  <section id="logdock" data-tab="log"><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logExport" title="기록(게임 로그 + 채팅)을 글 파일로 내려받기">⤓ 내보내기</button><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div><div id="chatbar" hidden><input id="chatIn" type="text" maxlength="300" placeholder="메시지 입력 후 Enter" autocomplete="off"><button id="chatSend" class="primary">보내기</button></div></section>
   <aside id="right">
     <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
     <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)</h2><div id="units"></div></section>

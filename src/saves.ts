@@ -3,6 +3,7 @@
 
 import type { GameState } from './engine/game';
 import type { PlayMode } from './titles';
+import type { ChatMsg, GameRecord } from './record';
 
 export const SAVE_VERSION = 1;
 export const AUTO_SLOT = 'auto';
@@ -21,12 +22,17 @@ export interface SaveMeta {
   label?: string;
   /** 온라인(P2P) 판: 방장의 진영 — 불러오면 이 진영으로 방을 다시 연다 */
   hostSide?: 'allied' | 'axis';
+  /** 기보의 수 (리플레이할 수 있는 저장) */
+  moves?: number;
 }
 
 export interface SaveFile extends SaveMeta {
   app: 'ocs-webapp';
   v: number;
   game: GameState;
+  /** 기보: 시작 상태 + 명령들 (리플레이) */
+  record?: GameRecord;
+  chat?: ChatMsg[];
 }
 
 const INDEX_KEY = 'ocs.saves';
@@ -45,7 +51,7 @@ export function listSaves(): SaveMeta[] {
 }
 
 export const metaOf = (f: SaveFile): SaveMeta => {
-  const { app: _a, v: _v, game: _g, ...m } = f;
+  const { app: _a, v: _v, game: _g, record: _r, chat: _c, ...m } = f;
   return m;
 };
 

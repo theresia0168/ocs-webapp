@@ -8,6 +8,7 @@ import type { GameState, Notice } from '../engine/game';
 import type { Command } from '../engine/commands';
 import type { Side } from '../engine/units';
 import { PeerLink } from './p2p';
+import { CHAT_LEN, type ChatMsg } from '../record';
 
 declare const __APP_VERSION__: string;
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -38,11 +39,13 @@ type ToHost =
   | { k: 'cmd'; base: number; cmd: Command }
   | { k: 'undo'; base: number }
   | { k: 'roll'; salt: number }
-  | { k: 'rollcancel' };
+  | { k: 'rollcancel' }
+  | { k: 'chat'; text: string };
 
 /** 방장 → 참가자 */
 export type ToGuest =
-  | { k: 'welcome'; app: string; seat: Seat; info: Welcome; ver: number; game: GameState; gate: GateView | null }
+  | { k: 'welcome'; app: string; seat: Seat; info: Welcome; ver: number; game: GameState; gate: GateView | null; chat: ChatMsg[] }
+  | { k: 'chat'; msg: ChatMsg }
   | { k: 'gate'; gate: GateView | null }
   | { k: 'state'; ver: number; game: GameState; notices: Notice[]; undo?: boolean }
   | { k: 'err'; msg: string }
@@ -59,7 +62,9 @@ export const stripState = (g: GameState): GameState => ({ ...g, rng: { seed: 0 }
 export interface HostHooks {
   info(): Welcome;
   /** 지금 상태와 버전 */
-  current(): { ver: number; game: GameState; gate: GateView | null };
+  current(): { ver: number; game: GameState; gate: GateView | null; chat: ChatMsg[] };
+  /** 채팅 (관전자도 가능) */
+  onChat(from: Seat, text: string): void;
   /** 참가자 명령: 실패하면 이유 */
   onCmd(seat: Side, base: number, cmd: Command): string | null;
   onUndo(seat: Side, base: number): string | null;
@@ -114,13 +119,14 @@ export class HostRoom {
         return;
       }
       g.seat = this.opponentTaken() ? 'watch' : this.side === 'allied' ? 'axis' : 'allied';
-      const { ver, game, gate } = this.hooks.current();
-      void g.link.send({ k: 'welcome', app: APP_VERSION, seat: g.seat, info: this.hooks.info(), ver, game: stripState(game), gate } satisfies ToGuest);
+      const { ver, game, gate, chat } = this.hooks.current();
+      void g.link.send({ k: 'welcome', app: APP_VERSION, seat: g.seat, info: this.hooks.info(), ver, game: stripState(game), gate, chat } satisfies ToGuest);
       this.hooks.onChange(g.seat === 'watch' ? '관전자가 들어왔습니다' : '상대가 들어왔습니다');
       this.sendSeats();
       return;
     }
     if (!g.seat) return;
+    if (m.k === 'chat') { const t = String(m.text ?? '').trim().slice(0, CHAT_LEN); if (t) this.hooks.onChat(g.seat, t); return; }
     if (g.seat === 'watch') { void g.link.send({ k: 'err', msg: '관전 중에는 조작할 수 없습니다' } satisfies ToGuest); return; }
     const err = m.k === 'cmd' ? this.hooks.onCmd(g.seat, m.base, m.cmd) : m.k === 'undo' ? this.hooks.onUndo(g.seat, m.base)
       : m.k === 'roll' ? this.hooks.onRoll(g.seat, Number(m.salt) | 0) : m.k === 'rollcancel' ? this.hooks.onRollCancel(g.seat) : '알 수 없는 메시지';
@@ -131,6 +137,11 @@ export class HostRoom {
   broadcast(ver: number, game: GameState, notices: Notice[], undo = false): void {
     const msg: ToGuest = { k: 'state', ver, game: stripState(game), notices, undo };
     for (const g of this.guests) if (g.seat) void g.link.send(msg);
+  }
+
+  /** 채팅 한 줄을 모든 참가자에게 */
+  broadcastChat(msg: ChatMsg): void {
+    for (const g of this.guests) if (g.seat) void g.link.send({ k: 'chat', msg } satisfies ToGuest);
   }
 
   /** 주사위 굴림 대기가 바뀜 */
@@ -160,6 +171,7 @@ export interface GuestHooks {
   onError(msg: string): void;
   onSeats(list: SeatInfo[]): void;
   onGate(gate: GateView | null): void;
+  onChat(msg: ChatMsg): void;
   onClose(reason: string): void;
 }
 
@@ -178,6 +190,7 @@ export class GuestRoom {
       else if (m.k === 'err') hooks.onError(m.msg);
       else if (m.k === 'seats') { this.seatList = m.list; hooks.onSeats(m.list); }
       else if (m.k === 'gate') hooks.onGate(m.gate);
+      else if (m.k === 'chat') hooks.onChat(m.msg);
       else if (m.k === 'reject') { this.rejected = m.msg; }
     };
     link.onClose = () => { this.connected = false; hooks.onClose(this.rejected || '방장과의 연결이 끊겼습니다 — 방장에게 새 초대 코드를 받아 다시 참가하세요'); };

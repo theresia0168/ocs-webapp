@@ -27,6 +27,8 @@ export interface MenuHooks {
   /** 지금 게임을 SaveFile로 (파일 내보내기용) */
   snapshot(): SaveFile;
   online: OnlineHooks;
+  /** 저장의 기보로 리플레이 보기 */
+  replay(f: SaveFile): Promise<void>;
 }
 
 type Screen = 'home' | 'new' | 'load' | 'save' | 'room' | 'join';
@@ -177,6 +179,13 @@ export class Menu {
         if (!this.err && this.hooks.online.status()?.role === 'host') this.show('room');
         return;
       }
+      case 'replay': {
+        const f = readSave(v);
+        if (!f?.record) { this.err = '이 저장에는 기보가 없습니다'; this.render(); return; }
+        if (this.hooks.online.status() && !(await this.ask('리플레이를 열면 지금 온라인 방이 닫힙니다 (상대 연결이 끊김). 계속할까요?', '리플레이'))) return;
+        await this.run('리플레이를 준비하는 중…', () => this.hooks.replay(f));
+        return;
+      }
       case 'del': {
         const m0 = listSaves().find((s) => s.slot === v);
         if (m0 && (await this.ask(`"${m0.label || m0.scenarioName}" 저장을 지울까요? 되돌릴 수 없습니다.`, '지우기'))) { deleteSave(v); this.render(); }
@@ -256,6 +265,10 @@ export class Menu {
   private async importFile(file: File): Promise<void> {
     let f: SaveFile;
     try { f = parseSave(await file.text()); } catch (e) { this.err = `불러오지 못했습니다: ${String((e as Error)?.message ?? e)}`; this.render(); return; }
+    if (f.record?.cmds?.length && (await this.ask(`이 파일에는 기보 ${f.record.cmds.length}수가 들어 있습니다. 리플레이로 볼까요? (취소 = 이어서 하기)`, '리플레이'))) {
+      await this.run('리플레이를 준비하는 중…', () => this.hooks.replay(f));
+      return;
+    }
     await this.run('불러오는 중…', () => this.hooks.load(f));
   }
 
@@ -379,10 +392,10 @@ export class Menu {
     const name = s.slot === AUTO_SLOT ? '자동 저장' : s.label || s.scenarioName;
     const mode = PLAY_MODES.find((p) => p.id === s.mode)?.name ?? s.mode;
     return `<div class="msave">
-      <div class="msinfo"><b>${esc(name)}</b><span>${esc(s.titleName)} · ${esc(s.scenarioName)} · ${esc(s.where)}</span><span class="mmuted">${esc(mode)}${s.optionals.length ? ' · 선택 규칙' : ''} · ${when(s.savedAt)}</span></div>
+      <div class="msinfo"><b>${esc(name)}</b><span>${esc(s.titleName)} · ${esc(s.scenarioName)} · ${esc(s.where)}</span><span class="mmuted">${esc(mode)}${s.optionals.length ? ' · 선택 규칙' : ''}${s.moves ? ` · 기보 ${s.moves}수` : ''} · ${when(s.savedAt)}</span></div>
       <div class="msbtn">${forSave
         ? (s.slot === AUTO_SLOT ? '' : `<button data-m="overwrite" data-v="${s.slot}">덮어쓰기</button>`)
-        : `<button class="primary" data-m="open" data-v="${s.slot}">불러오기</button><button data-m="export" data-v="${s.slot}" title="JSON 파일로 내려받기">파일로</button><button data-m="copy" data-v="${s.slot}" title="글자로 복사 — 파일 내려받기가 안 되는 화면(비공개 웹 페이지 등)에서">복사</button>${s.slot === AUTO_SLOT ? '' : `<button data-m="del" data-v="${s.slot}" title="지우기" aria-label="지우기">✕</button>`}`}</div>
+        : `<button class="primary" data-m="open" data-v="${s.slot}">불러오기</button>${s.moves ? `<button data-m="replay" data-v="${s.slot}" title="처음부터 한 수씩 다시 보기 (기보 ${s.moves}수)">리플레이</button>` : ''}<button data-m="export" data-v="${s.slot}" title="JSON 파일로 내려받기">파일로</button><button data-m="copy" data-v="${s.slot}" title="글자로 복사 — 파일 내려받기가 안 되는 화면(비공개 웹 페이지 등)에서">복사</button>${s.slot === AUTO_SLOT ? '' : `<button data-m="del" data-v="${s.slot}" title="지우기" aria-label="지우기">✕</button>`}`}</div>
     </div>`;
   }
 

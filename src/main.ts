@@ -37,7 +37,8 @@ import { visibleTop, visibleTopAir } from './engine/fog';
 import { ferryRoutesFor, ferryStatus, lcLoad, splittableLC } from './engine/logistics';
 import type { CounterFile } from './scenarios/counters';
 import { actorOf, applyCommand, cmd, mayIssue, mixSeed, rollCheck, type Actor, type Command, type ModeItem } from './engine/commands';
-import { GuestRoom, HostRoom, type GateView, type SeatInfo } from './net/room';
+import { APP_VERSION, GuestRoom, HostRoom, type GateView, type Seat, type SeatInfo } from './net/room';
+import { CHAT_LEN, CHAT_MAX, cloneState, logText, type ChatMsg, type GameRecord } from './record';
 
 let title: TitleDef = TITLES[0]!;
 /** 카운터 그림 묶음 (Artifact 배포판: 파일 수 한도 때문에 그림을 한 JSON에 data: URL로 묶음) */
@@ -93,6 +94,7 @@ const pendingSide = (): Side | null => {
   return p.stage === 'defSupply' || p.stage === 'defender' ? otherSide(p.attackerSide) : p.attackerSide;
 };
 const viewerSide = (): Side | null => {
+  if (replay) return null; // 리플레이: 양쪽 모두 보임
   if (net) return mySide() ?? null; // 온라인: 늘 내 진영 시점 (관전은 전체)
   return fogMode === 'off' ? null : pendingSide() ?? acting() ?? phasingSide(game.pos) ?? game.pos.firstPlayer;
 };
@@ -277,8 +279,9 @@ function pruneSelection(): void {
   for (const id of [...selShip]) { const x = game.ships.find((q) => q.id === id); if (!x || x.dead || !x.hex) selShip.delete(id); }
 }
 
-function commit(next: GameState, by: Actor = 'either'): void {
+function commit(next: GameState, by: Actor = 'either', c?: Command): void {
   $('flash').classList.remove('show');
+  if (c && record) record.cmds.push({ c, by, at: Date.now() });
   history.push(game); histBy.push({ by, seed: game.rng.seed });
   if (history.length > 300) { history.shift(); histBy.shift(); }
   const notices = [...(next.notices ?? [])];
@@ -292,6 +295,7 @@ function commit(next: GameState, by: Actor = 'either'): void {
 
 /** 행동 하나 = 명령 하나. 온라인이면 차례를 확인하고, 참가자는 방장에게 보냄 */
 function run(c: Command): boolean {
+  if (replay) { flash('리플레이 중에는 조작할 수 없습니다 — 메뉴에서 게임을 열어 주세요'); return false; }
   const me = mySide();
   if (me === null) { flash('관전 중에는 조작할 수 없습니다'); return false; }
   if (me !== undefined && !mayIssue(game, c, me)) { const a = actorOf(game, c); flash(`지금은 ${a === 'either' ? '상대' : SIDE_KO[a]} 차례입니다`); return false; }
@@ -315,12 +319,148 @@ function execute(c: Command, issuer: Side | undefined): string | null {
       const rc = rollCheck(ctx, game, c, issuer);
       if (rc.rolls) { openGate(c, rc.rollers, issuer); return null; }
     }
-    commit(applyCommand(ctx, game, c), by);
+    commit(applyCommand(ctx, game, c), by, c);
     return null;
   } catch (e) {
     if (e instanceof RuleError) return e.message;
     throw e;
   }
+}
+
+// ---------------- 기보·채팅·리플레이 ----------------
+
+/** 기보: 이 판의 시작 상태 + 실행한 명령 (핫시트·방장. 참가자는 없음) */
+let record: GameRecord | null = null;
+/** 채팅 (온라인) */
+let chat: ChatMsg[] = [];
+let chatUnread = 0;
+/** 리플레이 보기: 기보를 처음부터 다시 실행해 idx번째 명령 뒤 상태를 보여 줌 (조작 불가) */
+let replay: { rec: GameRecord; idx: number; marks: Map<number, GameState>; timer: number; name: string } | null = null;
+
+const sideOrWatchKo = (x: Side | 'watch') => (x === 'watch' ? '관전' : SIDE_KO[x]);
+
+function addChat(m: ChatMsg): void {
+  chat.push(m); if (chat.length > CHAT_MAX) chat.splice(0, chat.length - CHAT_MAX);
+  if (logTab !== 'chat' || $('logdock').classList.contains('collapsed')) {
+    chatUnread++;
+    flashInfo(`💬 ${sideOrWatchKo(m.from)}: ${m.text}`);
+  }
+  renderLog(); autosave();
+}
+
+function sendChat(): void {
+  const inp = $('chatIn') as HTMLInputElement;
+  const text = inp.value.trim().slice(0, CHAT_LEN);
+  if (!text || !net) return;
+  inp.value = '';
+  if (net.role === 'guest') { if (!net.room.connected) { flash('방장과 연결이 끊겨 있습니다'); return; } net.room.send({ k: 'chat', text }); return; }
+  const m: ChatMsg = { from: net.room.side, text, at: Date.now() };
+  addChat(m); net.room.broadcastChat(m);
+}
+
+/** 기록(게임 로그 + 채팅)을 글 파일로 */
+function exportLog(): void {
+  if (!game) return;
+  const txt = logText({ title: title.name, scenario: scenarioName(), log: game.log.map(locText), chat, sideKo: sideOrWatchKo, moves: record?.cmds.length });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([String.fromCharCode(0xfeff) + txt], { type: 'text/plain;charset=utf-8' }));
+  const d = new Date(); const p = (n: number) => String(n).padStart(2, '0');
+  a.download = `ocs-${title.id}-기록-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+const MOVE_KO: Partial<Record<Command['t'], string>> = {
+  next: '다음 단계', moveUnits: '이동', endMove: '이동 끝', changeMode: '모드 바꾸기', modeBatch: '모드 바꾸기', releaseReserve: '예비 해제',
+  assignSetupBase: '배치', autoAssignSetup: '자동 배치', finishSetupSide: '배치 완료', setStartActive: '시작 활성', autoStartActive: '시작 활성 자동', confirmStartActive: '시작 활성 확정',
+  placeFromBox: '박스에서 배치', boxToMap: '박스 → 지도', mapToBox: '지도 → 박스', defSupply: '방어 보급', attackerChoice: '공격측 결과', defenderChoice: '방어측 결과', advance: '전진',
+  rail: '철도 수송', sea: '해상 수송', loadTruck: '트럭 적재', unloadTruck: '트럭 하역', fuelHq: '사령부 연료', fuelFormation: '포메이션 연료', chooseFirst: '선공 선택',
+  eliminateUnit: '유닛 제거', breakdown: '분견대', moveShip: '함선 이동', loadLC: '상륙정 적재', toggleSupplySkip: '보급 제외', toggleSupplyPrefer: '저장소 ★',
+};
+function moveLabel(c: Command): string {
+  if (c.t === 'rolled') { const inner = c.a[1] as Command; return `${moveLabel(inner)} 🎲`; }
+  const a = c.a as unknown[];
+  const hex = c.t === 'moveUnits' ? a[1] : typeof a[1] === 'string' && /^\d/.test(a[1]) ? a[1] : c.t === 'mission' ? (a[0] as { target?: string })?.target : undefined;
+  return `${MOVE_KO[c.t] ?? CMD_KO[c.t] ?? c.t}${hex ? ` → ${hex}` : ''}`;
+}
+
+/** 리플레이 i번째 명령 뒤 상태 (10수마다 저장해 두고 그 사이는 다시 실행) */
+function replayState(i: number): GameState {
+  const r = replay!;
+  let k = i; while (k > 0 && !r.marks.has(k)) k--;
+  let s = cloneState(r.marks.get(k) ?? r.rec.start);
+  for (let j = k; j < i; j++) {
+    s = applyCommand(ctx, s, r.rec.cmds[j]!.c);
+    if ((j + 1) % 10 === 0 && !r.marks.has(j + 1)) r.marks.set(j + 1, cloneState(s));
+  }
+  return s;
+}
+
+function replayGo(i: number): void {
+  const r = replay; if (!r) return;
+  const n = r.rec.cmds.length;
+  const to = Math.max(0, Math.min(n, i));
+  if (to === r.idx && game) { renderReplay(); return; }
+  const prevLen = game ? game.log.length : 0;
+  let s: GameState;
+  try { s = replayState(to); } catch (e) {
+    clearInterval(r.timer); r.timer = 0;
+    flash(`기보를 재현하지 못했습니다 (${to}수째): ${String((e as Error)?.message ?? e)} — 다른 버전에서 만든 기보일 수 있습니다`);
+    renderReplay(); return;
+  }
+  const forwardOne = to === r.idx + 1;
+  noticeQ.length = 0; noticeStep = 0;
+  if (forwardOne) takeNotices(s, prevLen); else s.notices = [];
+  game = s; r.idx = to; ver++;
+  pruneSelection(); render();
+  if (to >= n && r.timer) { clearInterval(r.timer); r.timer = 0; renderReplay(); }
+}
+
+function renderReplay(): void {
+  const el = document.getElementById('replayBar'); if (!el) return;
+  const r = replay;
+  document.body.classList.toggle('replaying', !!r);
+  if (!r) { el.hidden = true; return; }
+  el.hidden = false;
+  const n = r.rec.cmds.length;
+  const cur = r.idx > 0 ? r.rec.cmds[r.idx - 1]! : null;
+  const who = cur ? (cur.by === 'either' ? '' : `${SIDE_KO[cur.by]} · `) : '';
+  el.innerHTML = `<b>리플레이</b> <span class="rpname">${esc(r.name)}</span>`
+    + `<button data-rp="first" title="처음 (Home)">⏮</button><button data-rp="prev" title="한 수 뒤로 (←)">◀</button>`
+    + `<span class="rpcount">${r.idx} / ${n}</span>`
+    + `<button data-rp="next" title="한 수 앞으로 (→)">▶</button><button data-rp="last" title="끝 (End)">⏭</button>`
+    + `<button data-rp="play" class="${r.timer ? 'on' : ''}" title="자동 재생 (Space)">${r.timer ? '⏸ 멈춤' : '▶ 자동'}</button>`
+    + `<input type="range" min="0" max="${n}" value="${r.idx}" data-rp="seek" aria-label="위치">`
+    + `<span class="rpmove">${cur ? esc(who + moveLabel(cur.c)) : '시작 상태'}</span>`
+    + (r.rec.app !== APP_VERSION ? `<span class="rpwarn" title="기보를 만든 버전과 지금 버전이 다르면 재현이 어긋날 수 있습니다">v${esc(r.rec.app)} 기보</span>` : '')
+    + `<button data-rp="menu">메뉴</button>`;
+}
+
+function onReplayButton(k: string, v?: string): void {
+  const r = replay; if (!r) return;
+  if (k === 'menu') { if (r.timer) { clearInterval(r.timer); r.timer = 0; } menu.show('home'); renderReplay(); return; }
+  if (k === 'play') {
+    if (r.timer) { clearInterval(r.timer); r.timer = 0; }
+    else { if (r.idx >= r.rec.cmds.length) replayGo(0); r.timer = window.setInterval(() => { noticeQ.length = 0; replayGo(replay!.idx + 1); }, 900); }
+    renderReplay(); return;
+  }
+  const n = r.rec.cmds.length;
+  replayGo(k === 'first' ? 0 : k === 'prev' ? r.idx - 1 : k === 'next' ? r.idx + 1 : k === 'last' ? n : k === 'seek' ? Number(v) : r.idx);
+}
+
+/** 저장 파일의 기보로 리플레이 시작 */
+async function startReplay(f: SaveFile): Promise<void> {
+  if (!f.record?.cmds) throw new Error('이 저장에는 기보가 없습니다');
+  const t = titleById(f.titleId);
+  if (!t) throw new Error(`이 앱에 없는 타이틀의 저장입니다: ${f.titleName ?? f.titleId}`);
+  await ensureTitle(t);
+  bindCtx(ctx);
+  leaveOnline();
+  const rec = f.record;
+  enterGame(cloneState(rec.start), { mode: f.mode ?? 'hotseat', optionals: f.optionals ?? [] }, { record: null, chat: f.chat ?? [] });
+  replay = { rec, idx: 0, marks: new Map(), timer: 0, name: `${f.titleName} · ${f.scenarioName}` };
+  noticeQ.length = 0; game.notices = [];
+  render();
 }
 
 // ---------------- 주사위 직접 굴리기 ----------------
@@ -375,7 +515,7 @@ function resolveGate(): void {
   gate = null;
   const salt = g.salts.reduce((a, b) => mixSeed(a, b), 0x5eed);
   const c2 = cmd('rolled', salt, g.cmd);
-  try { commit(applyCommand(ctx, game, c2), actorOf(game, c2)); } catch (e) {
+  try { commit(applyCommand(ctx, game, c2), actorOf(game, c2), c2); } catch (e) {
     if (!(e instanceof RuleError)) throw e;
     flash(e.message); render();
   }
@@ -440,10 +580,12 @@ function undoBlock(side: Side | undefined): string | null {
 function undoNow(): void {
   const p = history.pop(); histBy.pop();
   if (!p) return;
+  record?.cmds.pop();
   game = p; ver++; pick = null; pruneSelection(); render(); autosave();
   if (net?.role === 'host') net.room.broadcast(ver, game, [], true);
 }
 function onUndo(): void {
+  if (replay) { replayGo(replay.idx - 1); return; }
   if (gate) { onRollButton('cancel'); return; }
   if (net?.role === 'guest') { if (mySide() === null) return; net.room.send({ k: 'undo', base: ver }); netWaiting = true; renderNet(); return; }
   const why = undoBlock(mySide() ?? undefined);
@@ -945,12 +1087,27 @@ try { logTab = localStorage.getItem('ocs.logTab') ?? 'all'; } catch { /* 저장�
 
 function renderLog(): void {
   const logEl = $('log');
+  const chatOn = !!net || chat.length > 0;
+  if (logTab === 'chat' && !chatOn) logTab = 'all';
+  const chatBtn = chatOn ? `<button data-logtab="chat" class="${logTab === 'chat' ? 'on' : ''}">💬 채팅${chatUnread && logTab !== 'chat' ? `<b class="unread">${chatUnread}</b>` : ''}</button>` : '';
+  ($('chatbar') as HTMLElement).hidden = logTab !== 'chat' || !net;
+  if (logTab === 'chat') {
+    chatUnread = 0;
+    const atB = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 30;
+    $('logtabs').innerHTML = LOG_CATS.map(([k, label]) => `<button data-logtab="${k}">${label}</button>`).join('') + chatBtn;
+    const me = mySide();
+    logEl.innerHTML = chat.map((m) => `<div class="cmsg ${m.from === me ? 'me' : ''}"><span class="cwho ${m.from}">${esc(sideOrWatchKo(m.from))}</span> ${esc(m.text)} <span class="ctime">${new Date(m.at).toTimeString().slice(0, 5)}</span></div>`).join('')
+      || `<div class="muted">${net ? '아직 메시지가 없습니다. 아래 칸에 써서 Enter' : '채팅 기록'}</div>`;
+    if (atB || logEl.dataset.n !== 'chat') logEl.scrollTop = logEl.scrollHeight;
+    logEl.dataset.n = 'chat';
+    return;
+  }
   const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 30;
   const lines = game.log.slice(-400);
   // 분류별 개수 (단계 구분선 제외)
   const counts: Record<string, number> = {};
   for (const l of lines) if (!l.startsWith('→')) for (const [k, , re] of LOG_CATS) if (!re || re.test(l)) counts[k] = (counts[k] ?? 0) + 1;
-  $('logtabs').innerHTML = LOG_CATS.map(([k, label]) => `<button data-logtab="${k}" class="${logTab === k ? 'on' : ''}">${label}<b>${counts[k] ?? 0}</b></button>`).join('');
+  $('logtabs').innerHTML = LOG_CATS.map(([k, label]) => `<button data-logtab="${k}" class="${logTab === k ? 'on' : ''}">${label}<b>${counts[k] ?? 0}</b></button>`).join('') + chatBtn;
   const re = LOG_CATS.find(([k]) => k === logTab)?.[2] ?? null;
   // 분류 탭에서는 해당 줄이 있는 단계의 구분선만 남김
   const out: string[] = [];
@@ -1658,6 +1815,7 @@ function render(): void {
   renderNotice();
   renderNet();
   renderGate();
+  renderReplay();
   const st = step();
   view.state = {
     ...view.state,
@@ -2168,18 +2326,36 @@ function snapshot(slot: string, label: string): SaveFile {
     scenarioId: game.scenarioId, scenarioName: scenarioName(), mode: session.mode, optionals: session.optionals,
     where: whereText(), savedAt: Date.now(), game,
     ...(net?.role === 'host' ? { hostSide: net.room.side } : {}),
+    ...(record ? { record, moves: record.cmds.length } : {}),
+    ...(chat.length ? { chat } : {}),
   };
 }
+
+/** 저장: 저장 공간이 모자라면 기보를 빼고 다시 */
+function writeSnapshot(f: SaveFile): void {
+  try { writeSave(f); } catch (e) {
+    if (!f.record) throw e;
+    const { record: _r, moves: _m, ...rest } = f;
+    writeSave(rest as SaveFile);
+    if (!warnedNoRecord) { warnedNoRecord = true; flashInfo('저장 공간이 모자라 기보(리플레이) 없이 저장했습니다 — 파일로 내보내면 기보까지 저장됩니다'); }
+  }
+}
+let warnedNoRecord = false;
 
 /** 행동할 때마다 자동 저장 칸을 덮어씀 (잠깐 모아서) */
 function autosave(): void {
   clearTimeout(autoTimer);
-  if (net?.role === 'guest') return; // 참가자: 판은 방장 브라우저에 저장됨
-  autoTimer = window.setTimeout(() => { if (game) try { writeSave(snapshot(AUTO_SLOT, '')); } catch { /* 저장소 가득·없음 */ } }, 400);
+  if (net?.role === 'guest' || replay) return; // 참가자: 판은 방장 브라우저에 저장됨. 리플레이는 저장하지 않음
+  autoTimer = window.setTimeout(() => { if (game && !replay && net?.role !== 'guest') try { writeSnapshot(snapshot(AUTO_SLOT, '')); } catch { /* 저장소 가득·없음 */ } }, 400);
 }
 
-function enterGame(g: GameState, s: typeof session): void {
+function enterGame(g: GameState, s: typeof session, keep?: { record?: GameRecord | null; chat?: ChatMsg[] }): void {
   game = g; session = s;
+  if (replay?.timer) clearInterval(replay.timer);
+  replay = null;
+  // 기보: 불러온 저장에 있으면 이어서, 없으면 지금 상태부터 새로 (참가자는 null)
+  record = keep && 'record' in keep ? keep.record ?? null : { app: APP_VERSION, start: cloneState(g), cmds: [] };
+  chat = keep?.chat ? [...keep.chat] : []; chatUnread = 0;
   history.length = 0; histBy.length = 0; ver = 0; netWaiting = false; gate = null; noticeQ.length = 0; noticeStep = 0; sel.clear(); selAir.clear(); selShip.clear(); pick = null; selHex = null; selBox = null;
   lastViewer = null;
   view.state.expandedHex = null;
@@ -2208,7 +2384,8 @@ function startHost(side: Side): void {
   leaveOnline();
   const room = new HostRoom(side, {
     info: () => ({ titleId: title.id, scenarioId: game.scenarioId, optionals: session.optionals, hostSide: side }),
-    current: () => ({ ver, game, gate: gateView() }),
+    current: () => ({ ver, game, gate: gateView(), chat }),
+    onChat: (from: Seat, text: string) => { const m: ChatMsg = { from, text, at: Date.now() }; addChat(m); net?.role === 'host' && net.room.broadcastChat(m); },
     onCmd: (seat, base, c) => {
       if (base !== ver) return '그 사이에 판이 바뀌었습니다 — 화면을 확인하고 다시 해 주세요';
       if (c.t === 'rolled') return '굴림은 주사위 버튼으로';
@@ -2252,7 +2429,7 @@ async function joinOnline(code: string): Promise<string> {
         if (!t) throw new Error(`이 게임 파일에 없는 타이틀입니다: ${m.info.titleId}`);
         await ensureTitle(t);
         bindCtx(ctx);
-        enterGame(m.game, { mode: 'online', optionals: m.info.optionals });
+        enterGame(m.game, { mode: 'online', optionals: m.info.optionals }, { record: null, chat: m.chat ?? [] });
         ver = m.ver; ready = true;
         gate = m.gate ? { ...m.gate, cmd: cmd('next'), salts: [] } : null; renderGate();
         if (early) { const e = early; early = null; onState(e); }
@@ -2263,6 +2440,7 @@ async function joinOnline(code: string): Promise<string> {
     onState,
     onError: (msg) => { netWaiting = false; if (gate) gate.rolling = false; flash(msg); renderNet(); renderGate(); },
     onSeats: () => renderNet(),
+    onChat: (msg) => { if (ready) addChat(msg); },
     onGate: (g) => { netWaiting = false; gate = g ? { ...g, cmd: cmd('next'), salts: [] } : null; if (ready) render(); },
     onClose: (reason) => { netWaiting = false; flash(reason); renderNet(); if (menu.open) { menu.setError(reason); } },
   });
@@ -2290,13 +2468,16 @@ async function main(): Promise<void> {
       await ensureTitle(t);
       bindCtx(ctx);
       leaveOnline();
-      enterGame(f.game, { mode: f.mode ?? 'hotseat', optionals: f.optionals ?? [] });
+      // 기보는 저장 시점 상태로 이어져야 함 — 기보 없는 예전 저장이면 지금부터 새로
+      enterGame(f.game, { mode: f.mode ?? 'hotseat', optionals: f.optionals ?? [] }, { record: f.record ? { ...f.record, cmds: [...f.record.cmds] } : { app: APP_VERSION, start: cloneState(f.game), cmds: [] }, chat: f.chat ?? [] });
       if (f.mode === 'online') startHost(f.hostSide ?? 'allied');
     },
-    current: () => (game ? { titleName: title.name, scenarioName: scenarioName(), where: whereText() } : null),
+    current: () => (game ? { titleName: title.name, scenarioName: replay ? `리플레이 · ${scenarioName()}` : scenarioName(), where: replay ? `${replay.idx} / ${replay.rec.cmds.length}수` : whereText() } : null),
+    replay: (f: SaveFile) => startReplay(f),
     save: (slot: string | null, label: string): SaveMeta => {
       if (net?.role === 'guest') throw new Error('참가자는 저장하지 않습니다 — 판은 방장 브라우저에 자동 저장됩니다');
-      const f = snapshot(slot ?? newSlotId(), label); writeSave(f); return metaOf(f);
+      if (replay) throw new Error('리플레이는 저장하지 않습니다 (원래 저장 파일에 기보가 있습니다)');
+      const f = snapshot(slot ?? newSlotId(), label); writeSnapshot(f); return metaOf(f);
     },
     snapshot: () => { if (net?.role === 'guest') throw new Error('참가자는 판을 내보낼 수 없습니다 (방장에게 있음)'); return snapshot('file', ''); },
     online: {
@@ -2334,6 +2515,12 @@ async function main(): Promise<void> {
   fogSel.value = fogMode;
   fogSel.onchange = () => { fogMode = fogSel.value; try { localStorage.setItem('ocs.fog', fogMode); } catch { /* 저장소 없음 */ } lastViewer = null; render(); };
   $('curtainGo').onclick = () => { $('curtain').hidden = true; };
+  $('logExport').onclick = exportLog;
+  $('chatSend').onclick = sendChat;
+  ($('chatIn') as HTMLInputElement).onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendChat(); } };
+  const rpBar = $('replayBar');
+  rpBar.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-rp]'); if (b && b.tagName === 'BUTTON') onReplayButton(b.dataset.rp!); });
+  rpBar.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.dataset.rp === 'seek') onReplayButton('seek', t.value); });
   $('zout').onclick = () => view.zoomCenter(1 / 1.4);
   $('zfit').onclick = () => view.fit();
   // 휴대폰: 아래 탭으로 패널을 지도 위에 띄움 (같은 탭 다시 누르면 닫힘)
@@ -2392,6 +2579,10 @@ async function main(): Promise<void> {
       return;
     }
     if (gate && e.key === 'Enter' && !noticeQ.length) { e.preventDefault(); onRollButton('go'); return; }
+    if (replay && !noticeQ.length) {
+      const k = e.key === 'ArrowRight' ? 'next' : e.key === 'ArrowLeft' ? 'prev' : e.key === 'Home' ? 'first' : e.key === 'End' ? 'last' : e.key === ' ' ? 'play' : '';
+      if (k) { e.preventDefault(); onReplayButton(k); return; }
+    }
     if (e.key === 'n' || e.key === 'N') { if (noticeQ.length) { dismissNotice('next'); return; } $('next').click(); }
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); }
     if (e.key === 'Escape') closeMenu();
