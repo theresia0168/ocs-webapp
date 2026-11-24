@@ -240,6 +240,7 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   actCtx = ctx;
   const s = clone(prev);
   if (s.pending) throw new RuleError('처리 중인 전투를 먼저 끝내세요');
+  if (s.pendingIntercept) throw new RuleError('항공 임무: 방어측의 요격 결정을 먼저 기다리세요 (14.5)');
   if (s.setupPhase) throw new RuleError('게임 전 배치를 먼저 끝내세요 (왼쪽 패널의 "배치 완료")');
   if (s.airActivation && !s.airActivation.done) throw new RuleError('시작 배치: 활성 추축 항공 유닛을 먼저 고르고 확정하세요 (왼쪽 패널)');
   if (s.aircraft.some((a) => a.setup && !a.dead)) throw new RuleError('시작 배치: 배치 대기 중인 항공기의 기지를 먼저 고르세요 (지도 아래 배치 대기 칸)');
@@ -294,6 +295,7 @@ export function moveContext(s: GameState): { phase: 'movement' | 'reaction' | 'e
 
 export function canMove(s: GameState, u: Unit): { ok: boolean; reason?: string } {
   if (s.pending) return { ok: false, reason: '전투 처리 중' };
+  if (s.pendingIntercept) return { ok: false, reason: '요격 결정 대기 중' };
   const ctx = moveContext(s);
   if (!ctx) return { ok: false, reason: '지상 이동 단계가 아님' };
   if (u.side !== ctx.side) return { ok: false, reason: '이 단계에 움직일 수 없는 진영 (6.3a)' };
@@ -411,7 +413,9 @@ export function eliminateUnit(prev: GameState, unitId: string): GameState {
 
 // ---------------- 그 밖의 모든 액션: 복제 → 실행 ----------------
 
-function act(prev: GameState, f: (s: GameState) => void): GameState {
+function act(prev: GameState, f: (s: GameState) => void, duringIntercept = false): GameState {
+  // 14.5: 방어측 요격 결정을 기다리는 동안에는 다른 행동을 막는다
+  if (prev.pendingIntercept && !duringIntercept) throw new RuleError('항공 임무: 방어측의 요격 결정을 먼저 기다리세요 (14.5)');
   const s = clone(prev);
   f(s);
   L.syncDukws(s);
@@ -566,7 +570,7 @@ export function resolvePendingDrop(ctx: Ctx, prev: GameState, hex: HexId): GameS
   const cap0 = cap(planes);
   const aborted: typeof planes = [];
   const logStart = s.log.length;
-  const alive = planes.length ? A.defendMission(s, ctx, pd.side, planes, hex, 'drop', true, (a) => { aborted.push(a); }) : [];
+  const alive = planes.length ? A.defendMission(s, ctx, pd.side, planes, hex, 'drop', 'auto', (a) => { aborted.push(a); }) : [];
   if (cap0 > 0 && planes.length) {
     const n = units.length;
     const back = Math.floor((n * cap(aborted)) / cap0);
@@ -675,6 +679,8 @@ export const Actions = {
   // 항공
   refit: (ctx: Ctx, p: GameState, base: string, ids: string[]) => act(p, (s) => A.refit(s, ctx, base, ids)),
   mission: (ctx: Ctx, p: GameState, o: A.MissionOpts) => act(p, (s) => A.flyMission(s, ctx, o)),
+  /** 방어측 요격 결정 (14.5): 전투기 id, null = 요격 안 함 */
+  chooseIntercept: (ctx: Ctx, p: GameState, fighterId: string | null) => act(p, (s) => A.chooseIntercept(s, ctx, fighterId), true),
   planDrop: (p: GameState, unitId: string, hex: HexId, turn: number) => act(p, (s) => A.planDrop(s, unitId, hex, turn)),
   // 보급
   fuelHq: (ctx: Ctx, p: GameState, hqId: string) => act(p, (s) => logp(s, fuelHq(s, ctx, unitById(s, hqId)))),

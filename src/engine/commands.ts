@@ -50,7 +50,7 @@ const REG = {
   skipAirborneTrade: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'airborneSkip'),
   // 포격·항공
   artillery: Actions.artillery, naval: Actions.naval,
-  refit: Actions.refit, mission: Actions.mission, rebuildAir: noCtx(Actions.rebuildAir),
+  refit: Actions.refit, mission: Actions.mission, chooseIntercept: Actions.chooseIntercept, rebuildAir: noCtx(Actions.rebuildAir),
   // 보급·수송
   fuelHq: Actions.fuelHq, fuelFormation: Actions.fuelFormation, breakout: Actions.breakout,
   toggleSupplySkip: noCtx(toggleSupplySkip), toggleSupplyPrefer: noCtx(toggleSupplyPrefer),
@@ -112,6 +112,7 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
 export type Actor = Side | 'either';
 export function actorOf(s: GameState, c: Command): Actor {
   if (c.t === 'rolled') return isCommand(c.a[1]) ? actorOf(s, c.a[1]) : 'either';
+  if (s.pendingIntercept) return otherSide(s.pendingIntercept.side); // 14.5 요격은 방어측이 고름
   const p = s.pending;
   if (p && p.stage !== 'done') return p.stage === 'defSupply' || p.stage === 'defender' ? otherSide(p.attackerSide) : p.attackerSide;
   if (s.setupPhase) return setupSide(s) ?? 'either';

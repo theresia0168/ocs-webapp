@@ -87,6 +87,7 @@ let lastViewer: Side | null = null;
 /** 지금 화면을 보는 진영 (핫시트: 행동하는 진영, 없으면 페이즈측·첫 플레이어). 안개 끔이면 null */
 /** 전투 처리 중 결정을 내리는 진영 (방어측 보급·AR·손실은 방어측) */
 const pendingSide = (): Side | null => {
+  if (game?.pendingIntercept) return otherSide(game.pendingIntercept.side); // 14.5 요격 결정은 방어측
   const p = game?.pending;
   if (!p || p.stage === 'done') return null;
   return p.stage === 'defSupply' || p.stage === 'defender' ? otherSide(p.attackerSide) : p.attackerSide;
@@ -471,7 +472,7 @@ try { manualDice = localStorage.getItem('ocs.manualDice') !== '0'; } catch { /* 
 const randSalt = (): number => { try { return crypto.getRandomValues(new Uint32Array(1))[0]! | 0; } catch { return (Math.random() * 2 ** 32) | 0; } };
 
 const CMD_KO: Partial<Record<Command['t'], string>> = {
-  attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무',
+  attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정',
   rebuild: '재건', rebuildAir: '항공 재건', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
 };
@@ -601,7 +602,7 @@ function renderNet(): void {
   if (!net || !game) { el.hidden = true; return; }
   el.hidden = false;
   const me = mySide();
-  const a = game.pending && game.pending.stage !== 'done' ? pendingSide() : acting();
+  const a = pendingSide() ?? acting();
   const turn = me === null ? '관전' : !a ? '' : a === me ? '내 차례' : '상대 차례';
   const seats: SeatInfo[] = net.role === 'host' ? net.room.seats() : net.room.seatList;
   const opp = seats.find((x) => !x.host && x.seat !== 'watch');
@@ -1646,8 +1647,28 @@ function renderSide(): void {
   renderLog();
 }
 
+/** 항공 임무 종류 이름 */
+const TYPE_KO_AIR: Record<string, string> = { barrage: '포격/폭격', facility: '시설 포격/폭격', trainbusting: '항공 저지', antiship: '대함 포격/폭격', sweep: '전투기 초계', hipshoot: '힙 샷', transport: '항공 수송', drop: '공수 강하', transfer: '기지 이동' };
+
 function renderPending(): void {
   const el = $('pending');
+  const pi = game.pendingIntercept;
+  if (pi) {
+    // 14.5: 요격은 방어측 선택 — 경계 영공이 목표에 닿는 활성 전투기 하나로, 또는 요격 안 함
+    el.style.display = 'block';
+    const dside = otherSide(pi.side);
+    const ms = pi.missionIds.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead);
+    const mine = !net || mySide() === dside;
+    const rows = pi.candidates.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead && a.active).map((a) => {
+      const f = airFace(a!);
+      return `<div class="icpt">${btn(`${a!.name} (공중전 ${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}) · ${a!.base} 기지`, `icpt:${a!.id}`)}</div>`;
+    });
+    el.innerHTML = `<h3>항공 임무 → ${pi.target}: 방어측(${SIDE_KO[dside]}) 요격 결정 (14.5)</h3>`
+      + `<div>임무: ${esc(TYPE_KO_AIR[pi.opts.type] ?? pi.opts.type)} — ${ms.map((a) => esc(a!.name)).join(', ')}</div>`
+      + `<div class="muted">목표가 경계 영공 안이라 활성 전투기 하나로 가로챌 수 있습니다. 요격은 방어측의 선택이고, 한 임무에 한 번만. 진 요격기는 비활성, 이긴 요격기는 활성으로 남습니다. 요격하지 않아도 대공 사격은 그대로입니다.</div>`
+      + (mine ? rows.join('') + `<div class="btns">${btn('요격하지 않음', 'icpt:none')}</div>` : `<div class="muted">${SIDE_KO[dside]} 플레이어가 고르는 중…</div>`);
+    return;
+  }
   const p = game.pending;
   if (!p) { el.style.display = 'none'; return; }
   el.style.display = 'block';
@@ -2135,6 +2156,7 @@ async function onAct(a: string): Promise<void> {
       break;
     }
     case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined)); defAr = null; break;
+    case 'icpt': run(cmd('chooseIntercept', x === 'none' || !x ? null : x)); break;
     case 'skip': run(cmd('toggleSupplySkip', x!)); break;
     case 'lstport': run(cmd('lstPort', x!)); break;
     case 'autosetup': run(cmd('autoAssignSetup', setupSide(game) ?? undefined)); selAir.clear(); render(); break;

@@ -158,7 +158,7 @@ export interface MissionOpts {
   cargoTokens?: number;
   /** 수송 거리 방식 (14.9e) */
   rangeMode?: 'double' | 'normal' | 'half';
-  /** 비페이즈측 자동 요격 여부 */
+  /** 요격(14.5)을 방어측에게 묻지 않고 자동으로 (가장 강한 전투기) — 시험·일괄 처리용. 기본은 방어측이 고름 */
   autoIntercept?: boolean;
   glider?: boolean;
 }
@@ -204,6 +204,15 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
     if (!hasSpotter(s, ctx.map, target, side)) throw new RuleError('힙 샷는 관측자 필요 (10.0b)');
   }
   if ((o.type === 'barrage' || o.type === 'facility') && s.barragedHexes.includes(target)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
+  if (o.type === 'antiship' && !s.ships.some((x) => x.id === o.shipId && x.hex === target && x.side !== side && !x.dead)) throw new RuleError('목표 함선 없음');
+  if (o.type === 'transfer') {
+    const ab = airbaseAt(s, target);
+    if (!isOffMap(target) && (!ab || ab.side !== side)) throw new RuleError('아군 기지로만 이전 (14.11)');
+    // 정상 거리의 전투기는 활성으로 도착 (14.11) — 도착 기지의 활성 한도(14.2a)를 넘으면 이전 불가
+    const stay = planes.filter((a) => isFighter(a) && airDistance(ctx, a.base!, target) <= a.range);
+    const lim = activeAirLimit(s, target), here = activeAirAt(s, target, new Set(planes.map((a) => a.id)));
+    if (here + stay.length > lim) throw new RuleError(`${target}: 활성 항공기 한도 ${lim}기(4 + 기지 레벨, 14.2a) — 이미 활성 ${here}기라 활성 전투기 ${stay.length}기를 옮길 수 없음`);
+  }
   if (o.type === 'trainbusting' && s.trainbusting.some((t) => t.hex === target)) throw new RuleError('이미 항공 저지 마커가 있음 (14.8)');
   // 1.9a: 적 전투 유닛을 노리는 항공 폭격(힙 샷 포함)은 이번 턴 GS 횟수만큼
   const gs = (o.type === 'barrage' || o.type === 'hipshoot') ? s.gsAvail?.[side] : undefined;
@@ -225,7 +234,53 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   if (enemyHere.length) {
     mission = airCombat(s, mission, enemyHere, (a, wasAtt) => { if (wasAtt) abort(a); else { a.active = false; } });
   }
-  if (!toOwnBox) mission = defendMission(s, ctx, side, mission, target, o.type, o.autoIntercept !== false, abort);
+  // D) 요격은 방어측 선택 (14.5) — 요격할 수 있는 전투기가 있으면 방어측이 고를 때까지 멈춘다
+  if (!toOwnBox && mission.length && !o.autoIntercept) {
+    const cand = interceptCandidates(s, ctx, side, target, o.type);
+    if (cand.length) {
+      // 방어측 결정 뒤에 규칙 위반이 드러나지 않게, 요격 없이 끝까지 미리 해 본다 (결과는 버림)
+      const test = structuredClone(s);
+      finishMission(test, ctx, side, o, mission.map((a) => test.aircraft.find((x) => x.id === a.id)!), target, enemyHere.length > 0, null);
+      s.pendingIntercept = { side, opts: o, target, missionIds: mission.map((a) => a.id), candidates: cand.map((a) => a.id), hadEnemy: enemyHere.length > 0 };
+      logp(s, `  방어측(${en === 'axis' ? '추축' : '연합'}) 결정 대기: 경계 영공 안 — 전투기 ${cand.length}기로 가로챌 수 있음 (14.5)`);
+      return;
+    }
+  }
+  finishMission(s, ctx, side, o, mission, target, enemyHere.length > 0, toOwnBox ? null : 'auto');
+}
+
+/** 방어측 요격 결정 (14.5): 고른 전투기로 요격하거나(null = 요격 안 함) — 그 뒤 대공·임무 실행·귀환 */
+export function chooseIntercept(s: GameState, ctx: Ctx, fighterId: string | null): void {
+  const p = s.pendingIntercept;
+  if (!p) throw new RuleError('요격 결정을 기다리는 항공 임무가 없음');
+  let icpt: Aircraft | null = null;
+  if (fighterId) {
+    if (!p.candidates.includes(fighterId)) throw new RuleError('경계 영공이 목표에 닿는 활성 전투기만 요격할 수 있음 (14.5)');
+    icpt = air(s, fighterId);
+    if (icpt.dead || !icpt.active) throw new RuleError(`${icpt.name}: 활성 전투기가 아님`);
+  }
+  s.pendingIntercept = null;
+  const mission = p.missionIds.map((id) => air(s, id)).filter((a) => !a.dead);
+  if (!icpt) logp(s, `  방어측: 요격하지 않음 (14.5)`);
+  finishMission(s, ctx, p.side, p.opts, mission, p.target, p.hadEnemy, icpt);
+}
+
+/** 요격할 수 있는 방어측 전투기 (14.5): 대공 대상 임무이고 목표가 경계 영공 안일 때, 경계 영공이 목표에 닿는 활성 전투기. 강한 것부터 */
+export function interceptCandidates(s: GameState, ctx: Ctx, side: Side, target: HexId, type: MissionType): Aircraft[] {
+  const en = otherSide(side);
+  const inPZ = inPatrolZone(s, ctx, en, target);
+  const subjectToFlak = ['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot'].includes(type) || (['transport', 'drop', 'transfer'].includes(type) && inPZ);
+  if (!subjectToFlak || !inPZ) return [];
+  return s.aircraft.filter((a) => !a.dead && a.side === en && a.active && isFighter(a) && a.base && airDistance(ctx, a.base, target) <= 10)
+    .sort((x, y) => airFace(y).airCombat - airFace(x).airCombat);
+}
+
+/** 항공 임무의 나머지: 요격·대공(14.2f D·E), 임무 실행, 귀환(G) */
+function finishMission(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, planes: Aircraft[], target: HexId, hadEnemy: boolean, interceptor: Aircraft | null | 'auto'): void {
+  const en = otherSide(side);
+  let mission = [...planes];
+  const abort = (a: Aircraft) => { returnToBase(s, ctx, a, target, false); mission = mission.filter((x) => x !== a); };
+  if (!isOffMap(target)) mission = defendMission(s, ctx, side, mission, target, o.type, interceptor, abort);
   if (!mission.length) { logp(s, '  임무 기체 모두 이탈·격파 — 임무 취소'); return; }
 
 
@@ -254,17 +309,11 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
       break;
     }
     case 'sweep':
-      if (!enemyHere.length) logp(s, '  적 활성기 없음');
+      if (!hadEnemy) logp(s, '  적 활성기 없음');
       break;
     case 'transport': airTransport(s, ctx, mission, target, o); break;
     case 'drop': airDrop(s, ctx, mission, target, o); break;
     case 'transfer': {
-      const ab = airbaseAt(s, target);
-      if (!isOffMap(target) && (!ab || ab.side !== side)) throw new RuleError('아군 기지로만 이전 (14.11)');
-      // 정상 거리의 전투기는 활성으로 도착 (14.11) — 도착 기지의 활성 한도(14.2a)를 넘으면 이전 불가
-      const stay = mission.filter((a) => isFighter(a) && airDistance(ctx, a.base!, target) <= a.range);
-      const lim = activeAirLimit(s, target), here = activeAirAt(s, target, new Set(mission.map((a) => a.id)));
-      if (here + stay.length > lim) throw new RuleError(`${target}: 활성 항공기 한도 ${lim}기(4 + 기지 레벨, 14.2a) — 이미 활성 ${here}기라 활성 전투기 ${stay.length}기를 옮길 수 없음`);
       for (const a of mission) {
         const normal = airDistance(ctx, a.base!, target) <= a.range;
         a.base = target; a.active = isFighter(a) && normal;
@@ -279,7 +328,8 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
 
 
 /** 요격(14.5)·대공(14.4): 살아서 임무를 마치는 기체를 돌려준다. 이탈한 기체는 abort로 */
-export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircraft[], target: HexId, type: MissionType, autoIntercept: boolean, abort: (a: Aircraft) => void): Aircraft[] {
+/** interceptor: 방어측이 고른 요격기, null = 요격 안 함, 'auto' = 가장 강한 전투기가 자동으로 (일괄 처리) */
+export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircraft[], target: HexId, type: MissionType, interceptor: Aircraft | null | 'auto', abort: (a: Aircraft) => void): Aircraft[] {
   const en = otherSide(side);
   let mission = [...planes];
   const abortX = (a: Aircraft) => { abort(a); mission = mission.filter((x) => x !== a); };
@@ -287,9 +337,8 @@ export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircra
   const subjectToFlak = ['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot'].includes(type)
     || (['transport', 'drop', 'transfer'].includes(type) && inPatrolZone(s, ctx, en, target));
   const inPZ = inPatrolZone(s, ctx, en, target);
-  if (mission.length && subjectToFlak && inPZ && autoIntercept) {
-    const icpt = s.aircraft.filter((a) => !a.dead && a.side === en && a.active && isFighter(a) && a.base && airDistance(ctx, a.base, target) <= 10)
-      .sort((x, y) => airFace(y).airCombat - airFace(x).airCombat)[0];
+  if (mission.length && subjectToFlak && inPZ && interceptor) {
+    const icpt = interceptor === 'auto' ? interceptCandidates(s, ctx, side, target, type)[0] : interceptor;
     if (icpt) {
       logp(s, `  요격: ${icpt.name}`);
       // 14.4d: 목표 헥스에 있던 임무 쪽 활성기(예: 수송을 받는 아군 기지의 활성기)도 임무기와 함께 공중전에 참여

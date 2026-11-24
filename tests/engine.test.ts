@@ -1264,9 +1264,19 @@ describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
     const [mover, extra] = alF as [typeof alF[0], typeof alF[0]];
     mover.base = '35.06'; mover.active = true; mover.flown = false; mover.arrivesTurn = undefined; mover.range = 40;
     extra.base = '47.15'; extra.active = true; extra.arrivesTurn = undefined;
-    const g2 = Actions.mission(ctx, g, { type: 'transfer', aircraftIds: [mover.id], target: '47.15' });
+    const g1 = Actions.mission(ctx, g, { type: 'transfer', aircraftIds: [mover.id], target: '47.15' });
+    // 14.5: 요격은 방어측 선택 — 방어측이 고를 때까지 멈추고, 그동안 다른 행동은 막힘
+    expect(g1.pendingIntercept?.candidates).toEqual([axF.id]);
+    expect(() => Actions.mission(ctx, g1, { type: 'transfer', aircraftIds: [extra.id], target: '35.06' })).toThrow(RuleError);
+    expect(() => Actions.chooseIntercept(ctx, g1, extra.id)).toThrow(RuleError);
+    const g2 = Actions.chooseIntercept(ctx, g1, axF.id);
+    expect(g2.pendingIntercept).toBeFalsy();
     expect(g2.log.some((l) => l.includes('요격:'))).toBe(true);
     expect(g2.log.some((l) => l.includes('공중전 참여') && l.includes(extra.name))).toBe(true);
+    // 요격 안 함: 공중전 없이 임무 진행
+    const g3 = Actions.chooseIntercept(ctx, g1, null);
+    expect(g3.log.some((l) => l.includes('요격:'))).toBe(false);
+    expect(g3.aircraft.find((a) => a.id === mover.id)!.base).toBe('47.15');
   });
   it('항공 수송 제한: 전투 유닛만(14.9c), 이미 MA 1/2 넘게 움직인 유닛 불가·전후 합쳐 1/2(14.9d), 이번 페이즈에 옮겨 온 SP 불가(14.9d), 하역 한도 넘는 몫의 수송기는 목적지에 비활성(15.0b C)', async () => {
     const { ctx, s } = await load('sicily2-5b');

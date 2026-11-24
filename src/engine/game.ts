@@ -169,6 +169,20 @@ export interface PendingCombat {
 
 export type Pending = PendingCombat;
 
+/** 요격 결정 대기 (14.5: 요격은 방어측 선택). 임무측 공중전(14.2f C)까지 끝난 항공 임무가 방어측의 고르기를 기다린다 */
+export interface PendingIntercept {
+  /** 임무를 낸 진영 (방어측 = 반대편) */
+  side: Side;
+  opts: import('./air').MissionOpts;
+  target: HexId;
+  /** 아직 임무 중인 기체 */
+  missionIds: string[];
+  /** 요격할 수 있는 방어측 활성 전투기 (경계 영공이 목표에 닿음) */
+  candidates: string[];
+  /** 목표 헥스에 적 활성기가 있었는가 (전투기 소탕 기록용) */
+  hadEnemy: boolean;
+}
+
 export interface GameState {
   scenarioId: string;
   rulesId: string;
@@ -202,6 +216,8 @@ export interface GameState {
   dropPlans: Array<{ unitId: string; hex: HexId; turn: number }>;
   /** 진지·기지 공사 기록: 헥스 → 턴 */
   pending: Pending | null;
+  /** 항공 임무의 방어측 요격 결정 대기 (14.5) */
+  pendingIntercept?: PendingIntercept | null;
   /** 지금 움직이는 유닛·스택 (6.1g: 다른 유닛을 움직이면 이 유닛들의 이동은 끝난다) */
   activeIds: string[];
   /** 예정된 보급 도착 (시나리오) */
