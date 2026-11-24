@@ -6,6 +6,7 @@
 //   1.6a·b 지도 가장자리 보급원 (추축: 서쪽 가장자리 철도 헥스 / 소련: 동쪽 가장자리 철도·도로·소로 헥스 + 살스크·엘리스타·프롤로보)
 //   1.7    항구는 1 SP 이상이면 점유 측 보급원 (해역 제한은 미구현)
 //   1.3    날씨표 (주사위 1개 = 지면 상태, 1개 = 비행). 제한 비행이면 항공 작전은 이동 페이즈에만
+//   1.10   Tree Bark Soup, 1.11 Sausages: 보급 페이즈에 헥스 정보 칸의 버튼으로 마커를 놓는다
 //   1.13   보충표: 증원 페이즈에 2d6(1941년 −1, 1943년 +1) → 전투기·그 밖 항공·Pax·Eq (지도 세트 일부만 쓰면 포인트마다 주사위로 세트 배정)
 //   1.5    보급표: 증원 페이즈에 2d6 → 받는 SP (지도 세트별 보급 상태 + 역사상 주공 +2). 1.12a 철도 수송량(세트 합계)
 //   2.1·3.4a 힙 샷: 독일만
@@ -20,7 +21,10 @@ import type { HexId } from '../engine/hexgrid';
 import type { MapData, Mobility, MoveEntry } from '../engine/mapdata';
 import type { Side, UnitDef } from '../engine/units';
 import { d6, roll2d6 } from '../engine/rng';
-import { logp } from '../engine/game';
+import { logp, RuleError } from '../engine/game';
+import { hexDistance } from '../engine/hexgrid';
+import { currentStep, phasingSide } from '../engine/sequence';
+import { planSupplyPhase } from '../engine/supply';
 
 // ---------------- 1.13 보충표 (VASSAL 모듈 CB Axis/Soviet Repl Table.jpg) ----------------
 export interface CbRepl { fighter: number; otherAir: number; pax: number; eq: number; truck: number; arty: number; emergency: number }
@@ -44,6 +48,86 @@ export function cbReplGoesTo(die: number, sets: CbMapSet[], main: CbMapSet): CbM
   if (die <= 3) return 'GBII';
   if (die <= 5) return 'EatG';
   return sets.length === 1 && sets[0] === 'CB' ? 'CB' : main;
+}
+
+// ---------------- 1.10 Tree Bark Soup, 1.11 Sausages ----------------
+/** 마커 상태 (GameState에 얹는다: s.cb). 놓은 마커는 그 보급 페이즈 동안만 효과 */
+export interface CbMarkers { soup: Record<Side, number>; sausages: number; placed: Array<{ kind: 'soup' | 'sausage'; side: Side; hex: HexId; turn: number; pt: number }> }
+type CbState = GameState & { cb?: CbMarkers };
+export const cbMarkers = (s: GameState): CbMarkers => ((s as CbState).cb ??= { soup: { axis: 0, allied: 0 }, sausages: 0, placed: [] });
+/** 지금 보급 페이즈에 살아 있는 마커 */
+function activeMarkers(s: GameState, kind: 'soup' | 'sausage', side: Side): HexId[] {
+  const cb = (s as CbState).cb;
+  if (!cb || currentStep(s.pos).id !== 'supply') return [];
+  return cb.placed.filter((m) => m.kind === kind && m.side === side && m.turn === s.pos.turn && m.pt === s.pos.playerTurn).map((m) => m.hex);
+}
+const enemyCombatAt = (s: GameState, side: Side, hex: HexId) => s.units.some((u) => u.side !== side && u.hex === hex && !u.dead && u.kind !== 'transport' && u.kind !== 'extender');
+
+/** 마커를 놓을 수 있는가. 문자열 = 못 놓는 이유 */
+function markerProblem(s: GameState, map: MapData, kind: 'soup' | 'sausage', hex: HexId): string | null {
+  const side = phasingSide(s.pos);
+  const h = map.hex(hex);
+  const cb = cbMarkers(s);
+  if (!side || currentStep(s.pos).id !== 'supply') return '자기 보급 페이즈에만';
+  if (!h) return '지도 헥스가 아님';
+  if (kind === 'soup') {
+    if (cb.soup[side] <= 0) return '가진 Tree Bark Soup 마커가 없음';
+    if (!(h.zone ?? '').startsWith('GB')) return 'GBII 지도에서만 (1.10)';
+    if (!h.terrains.includes('heavywoods')) return '울창한 숲 헥스에만 (1.10)';
+    if (enemyCombatAt(s, side, hex) || h.neighbors.some((n) => enemyCombatAt(s, side, n))) return '적 전투 유닛이 있거나 인접한 헥스에는 못 놓음 (1.10)';
+  } else {
+    if (side !== 'axis') return 'Sausage는 추축만 (1.11)';
+    if (cb.sausages <= 0) return '남은 Sausage 마커가 없음';
+    if (h.features.settlement !== 'majorCity' && h.features.settlement !== 'minorCity') return '대도시·소도시 헥스에만 (1.11)';
+    if (enemyCombatAt(s, side, hex)) return '적이 있는 헥스';
+  }
+  if (cb.placed.some((m) => m.hex === hex && m.kind === kind && m.turn === s.pos.turn && m.pt === s.pos.playerTurn)) return '이미 이 헥스에 놓았음';
+  return null;
+}
+
+function hexActions(s: GameState, map: MapData, hex: HexId): Array<{ id: string; label: string; title?: string; disabled?: string }> {
+  const side = phasingSide(s.pos);
+  if (!side || currentStep(s.pos).id !== 'supply') return [];
+  const cb = cbMarkers(s);
+  const h = map.hex(hex);
+  const out: Array<{ id: string; label: string; title?: string; disabled?: string }> = [];
+  // 놓을 만한 헥스에서만 버튼을 보인다
+  if (cb.soup[side] > 0 && h?.terrains.includes('heavywoods') && (h.zone ?? '').startsWith('GB')) {
+    out.push({ id: 'soup', label: `Tree Bark Soup 놓기 (${cb.soup[side]}개)`, title: '5헥스 안의 도보(Leg) 아군이 이번 보급 페이즈에 보급선 있음. 쓴 마커는 상대에게 넘어감 (1.10)', disabled: markerProblem(s, map, 'soup', hex) ?? undefined });
+  }
+  if (side === 'axis' && cb.sausages > 0 && (h?.features.settlement === 'majorCity' || h?.features.settlement === 'minorCity')) {
+    out.push({ id: 'sausage', label: `Sausage 놓기 (${cb.sausages}개)`, title: '이 도시가 이번 보급 페이즈에 추축 보급원. 쓴 마커는 제거 (1.11, 1.11a의 2T 반입 굴림은 수동)', disabled: markerProblem(s, map, 'sausage', hex) ?? undefined });
+  }
+  return out;
+}
+
+function doHexAction(prev: GameState, ctx: { map: MapData; rules: GameRules }, id: string, hex: HexId): GameState {
+  if (id !== 'soup' && id !== 'sausage') throw new RuleError(`모르는 행동: ${id}`);
+  const s = structuredClone(prev);
+  const bad = markerProblem(s, ctx.map, id, hex);
+  if (bad) throw new RuleError(bad);
+  const side = phasingSide(s.pos)!;
+  const cb = cbMarkers(s);
+  cb.placed = cb.placed.filter((m) => m.turn === s.pos.turn && m.pt === s.pos.playerTurn); // 지난 페이즈의 마커는 치운다
+  cb.placed.push({ kind: id, side, hex, turn: s.pos.turn, pt: s.pos.playerTurn });
+  const who = side === 'axis' ? '추축' : '소련';
+  if (id === 'soup') {
+    cb.soup[side]--;
+    cb.soup[side === 'axis' ? 'allied' : 'axis']++;
+    logp(s, `${who}: Tree Bark Soup → ${hex} — 5헥스 안의 도보 유닛 보급 (1.10). 마커는 상대에게 넘어감`);
+  } else {
+    cb.sausages--;
+    logp(s, `추축: Sausage → ${hex} — 이번 보급 페이즈의 보급원 (1.11). 마커 제거 (2T를 반입했다면 1.11a 굴림은 수동: 4–6이면 되돌려 받음)`);
+  }
+  // 보급 페이즈 계획(보급 부족 후보)을 다시 계산
+  s.supplyPlan = planSupplyPhase(s, ctx as never, side);
+  return s;
+}
+
+/** 1.10: Soup 마커 5헥스 안, 이동 모드면 MA가 도보(Leg), 전략 이동 모드 아님 (적 ZOC 없는 경로 조건은 확인하지 않음) */
+function alwaysSupplied(s: GameState, _map: MapData, u: import('../engine/units').Unit): boolean {
+  if (!u.hex || u.mode === 'strat' || u.faces.move.mobility !== 'leg') return false;
+  return activeMarkers(s, 'soup', u.side).some((h) => hexDistance(h, u.hex!) <= 5);
 }
 
 // ---------------- 1.2d 공용 재건표 (VASSAL 모듈 CB Rebuild Table.jpg) ----------------
@@ -167,6 +251,8 @@ function supplySources(s: GameState, map: MapData, side: Side): HexId[] {
     if (side === 'allied') for (const h of [SALSK, ELISTA, FROLOVO]) if (inArea(h) && !axisAt(h)) out.add(h);
     if (side === 'axis' && inArea(ELISTA) && axisAt(ELISTA)) out.add(ELISTA);
   }
+  // 1.11 Sausage를 놓은 도시는 이번 보급 페이즈의 추축 보급원 (사령부가 여기서 끌어와 던질 수 있음)
+  for (const h of activeMarkers(s, 'sausage', side)) out.add(h);
   // 1.7 항구 (1 SP 이상, 점유 측)
   if (s.scenario?.portsAreSources?.[side] !== false) {
     for (const [hex, p] of Object.entries(s.ports)) if (p.owner === side && CBGB2_RULES.portCapacityT(map, hex, p.hits) >= 4) out.add(hex);
@@ -412,6 +498,9 @@ function supplyRoll(s: GameState, side: Side): { title: string; lines: string[] 
 
 export const CBGB2_RULES: GameRules = {
   id: 'cbgb2',
+  hexActions,
+  doHexAction,
+  alwaysSupplied,
   beforeArrivals,
   // 1.3: 지면 주사위 1개 + 비행 주사위 1개 (엔진이 넘기는 2d6 값은 쓰지 않는다). 지형 효과는 installCbWeatherTerrain
   rollWeather: (s) => rollWeather(s),

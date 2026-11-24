@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { cbPlayArea, cbRebuild, installCbWeatherTerrain, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
+import { cbMarkers, cbPlayArea, cbRebuild, installCbWeatherTerrain, setCbPlayArea, type CbArea, type CbMapSet } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -258,6 +258,11 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   // 예비 마커: 시나리오 파일의 풀에 놓인 수 (규칙 값이 없을 때)
   s.reserveMarkers ??= {};
   for (const side of ['axis', 'allied'] as const) if (s.reserveMarkers[side] === undefined && sc.pools?.[`reserve_${side}`]) s.reserveMarkers[side] = sc.pools[`reserve_${side}`];
+  // 1.10·1.11 마커 수: 시나리오 파일의 오프맵 박스에 놓인 개수
+  const cb = cbMarkers(s);
+  cb.soup.allied = sc.pools?.['Soviet Tree Bark Soup'] ?? 0;
+  cb.soup.axis = sc.pools?.['Axis Tree Bark Soup'] ?? 0;
+  cb.sausages = sc.pools?.['Axis Sausages'] ?? 0;
   s.setupGroups = setupGroups;
   s.trainbusting = [];
   s.scenarioTitle = `${rules?.name ?? sc.title} (${sc.turnNames[start - 1] ?? ''} 시작)`;

@@ -992,6 +992,9 @@ function hexInfo(hex: HexId): string {
   }
   if (sides.length) rows.push(`<div class="sides">헥스변 — ${sides.join(' / ')}</div>`);
   if (h.review?.length) rows.push(`<div class="review">검수: ${esc(h.review.join(', '))}</div>`);
+  // 게임 전용 헥스 행동 (Case Blue: Tree Bark Soup·Sausage)
+  const acts = ctx.rules.hexActions?.(game, map, hex) ?? [];
+  if (acts.length) rows.push(`<div class="btns">${acts.map((a) => `<button data-hexact="${esc(a.id)}" data-hex="${esc(hex)}" ${a.disabled ? 'disabled' : ''} title="${esc(a.disabled ?? a.title ?? '')}">${esc(a.label)}</button>`).join('')}</div>${acts.filter((a) => a.disabled).map((a) => `<div class="muted">${esc(a.label)}: ${esc(a.disabled!)}</div>`).join('')}`);
   return rows.join('');
 }
 
@@ -2005,6 +2008,8 @@ async function main(): Promise<void> {
     if (lt) { logTab = lt.dataset.logtab!; try { localStorage.setItem('ocs.logTab', logTab); } catch { /* 저장소 없음 */ } const lg = $('log'); delete lg.dataset.n; renderLog(); return; }
     const tip = t.closest<HTMLElement>('.rtip');
     if (tip) { flashInfo(tip.dataset.tip ?? ''); return; }
+    const ha = t.closest<HTMLElement>('[data-hexact]');
+    if (ha && ctx.rules.doHexAction) { tryDo(() => ctx.rules.doHexAction!(game, ctx, ha.dataset.hexact!, ha.dataset.hex!)); return; }
     const go = t.closest<HTMLElement>('[data-goto]');
     if (go) { e.preventDefault(); selHex = go.dataset.goto!; selBox = null; view.centerOn(selHex); render(); }
   });

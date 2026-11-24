@@ -7,7 +7,7 @@ import { reachable, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
-import { CBGB2_RULES, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -269,6 +269,60 @@ describe('공용 재건표 (1.2d)', () => {
     }
     console.log('재건표 분포', tally);
   });
+});
+
+describe('Tree Bark Soup (1.10)·Sausages (1.11)', () => {
+  const toSupply = async (id: string, want: 'axis' | 'allied') => {
+    const { currentStep, phasingSide } = await import('../src/engine/sequence');
+    let s = beginGame(ctx, build(id));
+    s = autoSetupAll(ctx, s);
+    let n = 0;
+    while (!(currentStep(s.pos).id === 'supply' && phasingSide(s.pos) === want) && n < 60) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); n++; }
+    expect(currentStep(s.pos).id).toBe('supply');
+    return s;
+  };
+
+  it('시나리오의 마커 수 (GBII 5.1: 소련 Soup 5, 추축 Sausage 10)', () => {
+    const cb = cbMarkers(build('cbgb2-gbii-5-1'));
+    expect(cb.soup).toEqual({ axis: 0, allied: 5 });
+    expect(cb.sausages).toBe(10);
+  });
+
+  it('Soup: 울창한 숲에만, 5헥스 안 도보 유닛이 보급, 마커는 상대에게', async () => {
+    let s = await toSupply('cbgb2-gbii-5-1', 'allied');
+    const sv = s.units.filter((u) => u.side === 'allied' && onMap(u) && u.faces.move.mobility === 'leg');
+    // 소련 도보 유닛 5헥스 안의 울창한 숲 (적이 없고 인접하지도 않은 곳)
+    let spot: string | null = null, unit = sv[0]!;
+    for (const u of sv) {
+      for (const h of hexes) {
+        if (!h.terrains.includes('heavywoods') || h.zone !== 'GB C' || hexDistance(h.id, u.hex!) > 5) continue;
+        if (CBGB2_RULES.hexActions!(s, map, h.id).some((a) => a.id === 'soup' && !a.disabled)) { spot = h.id; unit = u; break; }
+      }
+      if (spot) break;
+    }
+    expect(spot).toBeTruthy();
+    expect(CBGB2_RULES.alwaysSupplied!(s, map, unit)).toBe(false);
+    const open = hexes.find((h) => h.zone === 'GB C' && h.terrains.length === 1 && h.terrains[0] === 'open')!;
+    expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'soup', open.id)).toThrow(/울창한 숲/);
+    s = CBGB2_RULES.doHexAction!(s, ctx, 'soup', spot!);
+    expect(CBGB2_RULES.alwaysSupplied!(s, map, unit)).toBe(true);
+    expect(cbMarkers(s).soup).toEqual({ axis: 1, allied: 4 });
+    // 보급 페이즈를 나가면 효과가 끝난다
+    s = advanceStep(ctx, s);
+    expect(CBGB2_RULES.alwaysSupplied!(s, map, unit)).toBe(false);
+  }, 60000);
+
+  it('Sausage: 추축만, 도시에만, 놓은 도시가 그 보급 페이즈의 보급원', async () => {
+    let s = await toSupply('cbgb2-gbii-5-1', 'axis');
+    const city = hexes.find((h) => h.zone?.startsWith('GB') && (h.features.settlement === 'minorCity' || h.features.settlement === 'majorCity') && !s.units.some((u) => u.side === 'allied' && u.hex === h.id))!;
+    expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain(city.id);
+    s = CBGB2_RULES.doHexAction!(s, ctx, 'sausage', city.id);
+    expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain(city.id);
+    expect(cbMarkers(s).sausages).toBe(9);
+    expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'sausage', city.id)).toThrow(/이미/);
+    s = advanceStep(ctx, s);
+    expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain(city.id);
+  }, 60000);
 });
 
 describe('Case Blue 날씨의 지형 효과', () => {

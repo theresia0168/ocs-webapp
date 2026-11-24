@@ -16,6 +16,10 @@ export class RuleError extends Error {}
 export interface GameRules {
   id: string;
   name: string;
+  /** 게임 전용 헥스 행동 (예: Case Blue의 Tree Bark Soup·Sausage 마커 놓기). 헥스 정보 칸에 버튼으로 나온다. disabled = 못 하는 이유 */
+  hexActions?(s: GameState, map: MapData, hex: HexId): Array<{ id: string; label: string; title?: string; disabled?: string }>;
+  /** hexActions의 행동 실행 → 새 상태 (규칙 위반이면 RuleError) */
+  doHexAction?(prev: GameState, ctx: { map: MapData; rules: GameRules }, id: string, hex: HexId): GameState;
   /** 턴 번호를 화면에 보일 이름 (날짜로 턴을 세는 게임). 없으면 'N턴' */
   turnName?(turn: number): string;
   /** 지상 보급원 헥스 (12.6a 1번: 증원 진입 철도 헥스 + 게임 규칙의 보급원) */
