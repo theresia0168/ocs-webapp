@@ -9,6 +9,7 @@ import {
 } from './game';
 import { canEnterForCombat, enemyZoc, stepCost } from './movement';
 import { amphibiousLanding } from './logistics';
+import { captureDisplaceOptions } from './air';
 import { d6, roll2d6 } from './rng';
 import { currentStep } from './sequence';
 import { accessibleDumps, applyStepLosses, defaultAttackPlan, ensureFuel, extenderCollapseHexes, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx, type SupplyPlan } from './supply';
@@ -785,8 +786,9 @@ export function specializedCombat(s: GameState, ctx: Ctx, hex: HexId, side: Side
       const roll = roll2d6(s.rng).total + (a.active ? 2 : 0) + (viaAdvance ? 2 : 0);
       if (roll <= AIRBASE_CAPTURE_LOSS_MAX) { a.stepsLost = (a.stepsLost + 1) as 0 | 1 | 2; }
       if (a.stepsLost >= 2) { a.dead = true; a.base = null; logp(s, `  ${a.name} 격파`); continue; }
-      const dest = s.airbases.filter((b) => b.side === en && hexDistance(b.hex, hex) <= a.range * 2).sort((x, y) => hexDistance(x.hex, hex) - hexDistance(y.hex, hex))[0];
-      if (dest) { a.base = dest.hex; a.active = false; logp(s, `  ${a.name} → ${dest.hex} 비활성`); }
+      // 항속 2배 안의 아군 기지 (지도·오프맵·항모) 중 가장 가까운 곳으로, 비활성 (9.14f)
+      const dest = captureDisplaceOptions(s, ctx, a, hex)[0];
+      if (dest) { a.base = dest; a.active = false; logp(s, `  ${a.name} → ${dest.startsWith('off:') ? dest.slice(4) : dest} 비활성`); }
       else { a.dead = true; a.base = null; logp(s, `  ${a.name}: 옮길 기지 없음 → 격파`); }
     }
   }

@@ -2352,3 +2352,21 @@ describe('노획 (9.14b·d)', () => {
     expect(s.log.some((l) => l.includes('그 자리에서 뒤집고'))).toBe(true);
   });
 });
+
+describe('항공 기지 노획 (9.14f)', () => {
+  it('살아남은 항공기는 지도 기지가 없어도 항속 2배 안의 아군 항모로 옮겨 비활성', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['2.02']);
+    const s = mkState([makeUnit(def('a', 'allied', 'leg', 4), '5.04')], {
+      airbases: [{ hex: '5.05', side: 'axis', level: 1 }],
+      ships: [{ id: 'cv', side: 'axis', name: 'Formidable', kind: 'carrier', hex: '5.09', barrage: 1, barrageDamaged: 1, range: 1, dead: false, damaged: false } as never],
+      aircraft: [{ id: 'f', side: 'axis', name: 'CW CV-F Fighter', airType: 'F', range: 3, full: { airCombat: 3, airCombatParen: false, barrage: 1 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: 0, active: true, base: '5.05', flown: false, dead: false }],
+    });
+    specializedCombat(s, ctx, '5.05', 'allied', false);
+    const f = s.aircraft[0]!;
+    expect(f.dead).toBe(false); // 한 번 굴림의 결과는 감소 또는 없음 — 옮길 곳이 있으면 살아남음
+    expect(f.base).toBe('5.09');
+    expect(f.active).toBe(false);
+    expect(s.airbases[0]!.side).toBe('allied');
+  });
+});

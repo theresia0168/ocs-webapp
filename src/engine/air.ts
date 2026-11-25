@@ -751,6 +751,12 @@ export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircra
 
 /** 범위 안 아군 기지로 귀환해 비활성화. 없으면 격파 */
 /** 돌아갈 수 있는 기지 (14.1c): 임무 헥스에서 항속 안의 아군 기지 (오프맵 기지 포함), 가까운 순 */
+/** 9.14f: 노획된 기지에서 쫓겨난 항공기가 옮겨 갈 수 있는 아군 기지 — 지도·오프맵 기지·항모 중 항속 2배 안, 가까운 순 */
+export function captureDisplaceOptions(s: GameState, ctx: Ctx, a: Aircraft, from: HexId): string[] {
+  return friendlyBases(s, ctx, a.side).filter((b) => b !== from && airDistance(ctx, b, from) <= a.range * 2 && baseTakes(s, ctx, a, b))
+    .sort((x, y) => airDistance(ctx, x, from) - airDistance(ctx, y, from) || x.localeCompare(y));
+}
+
 export function returnOptions(s: GameState, ctx: Ctx, a: Aircraft, from: HexId): string[] {
   return friendlyBases(s, ctx, a.side).filter((b) => airDistance(ctx, b, from) <= a.range && baseTakes(s, ctx, a, b)).sort((x, y) => airDistance(ctx, x, from) - airDistance(ctx, y, from));
 }
