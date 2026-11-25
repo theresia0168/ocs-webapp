@@ -843,6 +843,7 @@ function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: 
   for (const u of units) {
     if (!u.para && !o.glider) throw new RuleError(`${u.name}: 공수 표시 유닛만 (14.10a)`);
     { const why = landedTransportBlock(u); if (why) throw new RuleError(why); }
+    if (u.mpSpent > 0 || u.moved) throw new RuleError(`${u.name}: 공수 강하하는 페이즈에는 MP를 쓸 수 없음 — 이미 움직임 (4.7d)`);
     if (u.hex !== origin && u.hex !== ctx.rules.airBaseBox?.[origin]) throw new RuleError(`${u.name}: 수송기 기지(또는 같은 오프맵 박스)에 있어야 함`);
     if (step.id !== 'mv.move') throw new RuleError('유닛 공수는 이동 페이즈에만 (14.10b)');
     if (!dr?.noPlanning?.includes(side) && !s.dropPlans.some((p) => p.unitId === u.id && p.hex === target && p.turn === s.pos.turn)) throw new RuleError(`${u.name}: 공수 강하 계획 없음 (14.10b)`);
