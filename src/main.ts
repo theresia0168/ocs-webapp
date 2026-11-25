@@ -197,6 +197,9 @@ function renderNotice(): void {
   el.style.display = 'block';
   const cnt = noticeQ.length > 1 ? `<span class="cnt">알림 ${noticeQ.length}개 남음</span>` : '';
   const icon = n.tone === 'roll' ? '🎲' : n.tone === 'warn' ? '⚠' : 'ℹ';
+  // 전장의 안개 (4.9a): 알림 글에서도 상대 지상 유닛 이름·스텝 수는 가림 (기록과 같은 규칙, 시나리오 소개는 그대로)
+  const fv = replay ? null : viewerSide();
+  const fz = (t: string) => fogLogLine(t, fv);
   const steps = n.steps ?? [];
   // 단계별 보기: 그 헥스로 이동하며 주사위 → 결과
   if (steps.length && noticeStep < steps.length) {
@@ -204,12 +207,12 @@ function renderNotice(): void {
     const sev = Math.max(0, Math.min(3, st.severity ?? 0));
     const key = `${noticeQ.length}:${n.title}:${noticeStep}`;
     const fresh = rolledKey !== key;
-    el.innerHTML = `<div class="nt">${icon} ${esc(n.title)}<span class="cnt">${noticeStep + 1} / ${steps.length}</span></div>`
-      + `<div class="sp">${esc(st.place)}</div>`
+    el.innerHTML = `<div class="nt">${icon} ${esc(fz(n.title))}<span class="cnt">${noticeStep + 1} / ${steps.length}</span></div>`
+      + `<div class="sp">${esc(fz(st.place))}</div>`
       // 주사위와 결과를 한 줄에 (팝업을 낮게 해서 지도 강조가 가리지 않게)
       + `<div class="srow"><div class="sdice">${st.dice.map((d) => dieHTML(d, fresh ? 'rolling' : '')).join('')}${st.dice.length > 1 ? `<span class="sum ${fresh ? 'hide' : ''}">= ${st.dice.reduce((a, b) => a + b, 0)}</span>` : ''}</div>`
-      + `<div class="sreveal ${fresh ? 'hide' : ''}"><div class="sres sev${sev}">${esc(st.result)}</div>${st.mod ? `<div class="smod">${esc(st.mod)}</div>` : ''}</div></div>`
-      + (st.detail ? `<div class="sreveal sdet ${fresh ? 'hide' : ''}">${esc(st.detail)}</div>` : '')
+      + `<div class="sreveal ${fresh ? 'hide' : ''}"><div class="sres sev${sev}">${esc(fz(st.result))}</div>${st.mod ? `<div class="smod">${esc(fz(st.mod))}</div>` : ''}</div></div>`
+      + (st.detail ? `<div class="sreveal sdet ${fresh ? 'hide' : ''}">${esc(fz(st.detail))}</div>` : '')
       + `<div class="dots">${steps.map((s2, i) => `<i class="${i < noticeStep ? `done sev${Math.min(3, s2.severity ?? 0)}` : i === noticeStep ? 'cur' : ''}"></i>`).join('')}</div>`
       + `<div class="nf"><button data-notice="skip" title="Esc">결과 한꺼번에 보기</button><button class="primary" data-notice="next">${noticeStep + 1 < steps.length ? '다음 ▶' : '요약 보기'} (Enter)</button></div>${cnt}`;
     if (fresh && noticeStep === 0 && steps.some((x) => x.hex)) savedCam = view.getCamera();
@@ -237,10 +240,10 @@ function renderNotice(): void {
   if (savedCam) { view.flyCamera(savedCam); savedCam = null; } // 단계 보기 전 화면으로
   // 요약 (단계가 있었으면 표로)
   const body = steps.length
-    ? `<table class="ntab">${steps.map((s2) => `<tr><td>${esc(s2.place)}</td><td class="dd">${s2.dice.map((d) => dieHTML(d, 'mini')).join('')}</td><td><span class="chip sev${Math.min(3, s2.severity ?? 0)}">${esc(s2.result)}</span></td></tr>`).join('')}</table>`
-      + n.lines.filter((l) => !steps.some((s2) => l.includes(s2.place.split(' ')[0]!))).slice(0, 3).map((l) => `<div class="nl muted">${esc(l)}</div>`).join('')
-    : n.intro ? introCard(n) : n.lines.map((l) => `<div class="nl">${rich(l)}</div>`).join('');
-  el.innerHTML = `<div class="nt">${icon} ${esc(n.title)}${steps.length ? '<span class="cnt">요약</span>' : ''}</div>${body}`
+    ? `<table class="ntab">${steps.map((s2) => `<tr><td>${esc(fz(s2.place))}</td><td class="dd">${s2.dice.map((d) => dieHTML(d, 'mini')).join('')}</td><td><span class="chip sev${Math.min(3, s2.severity ?? 0)}">${esc(fz(s2.result))}</span></td></tr>`).join('')}</table>`
+      + n.lines.filter((l) => !steps.some((s2) => l.includes(s2.place.split(' ')[0]!))).slice(0, 3).map((l) => `<div class="nl muted">${esc(fz(l))}</div>`).join('')
+    : n.intro ? introCard(n) : n.lines.map((l) => `<div class="nl">${rich(fz(l))}</div>`).join('');
+  el.innerHTML = `<div class="nt">${icon} ${esc(fz(n.title))}${steps.length ? '<span class="cnt">요약</span>' : ''}</div>${body}`
     + `<div class="nf">${noticeQ.length > 1 ? '<button data-notice="all" title="Esc">모두 확인</button>' : ''}<button class="primary" data-notice="one">확인 (Enter)</button></div>${cnt}`;
 }
 
