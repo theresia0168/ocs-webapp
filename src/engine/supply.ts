@@ -286,8 +286,54 @@ export function payDefenseSupply(s: GameState, ctx: Ctx, defenders: Unit[], with
 }
 
 /** 포병 포격 보급: 같은 HQ 또는 같은 보급 저장소 하나에서 (10.1b A). 내부 비축 불가 (C) */
-export function payBarrageSupply(s: GameState, ctx: Ctx, firers: Unit[], cost: number): string {
+/**
+ * 10.1b 포격 보급원 후보: (A) 모든 포병이 직접 닿는 저장소 하나, (B) 모든 포병에게 던질 수 있는 HQ 하나(그 HQ가 받을 수 있는 저장소들).
+ * 화면의 보급원 표와 지정 검사에 씀
+ */
+export function barrageSupplySources(s: GameState, ctx: Ctx, firers: Unit[]): { direct: Dump[]; hqs: { hq: string; dumps: Dump[] }[] } {
+  if (!firers.length) return { direct: [], hqs: [] };
   const side = firers[0]!.side;
+  const per = firers.map((u) => accessibleDumps(s, ctx, side, u.hex!, u));
+  const direct = [...new Set((per[0] ?? []).filter((a) => !a.via && per.every((l) => l.some((x) => !x.via && x.dump.id === a.dump.id))).map((a) => a.dump))];
+  const hqs: { hq: string; dumps: Dump[] }[] = [];
+  for (const hq of new Set((per[0] ?? []).filter((a) => a.via).map((a) => a.via!))) {
+    if (!per.every((l) => l.some((x) => x.via === hq))) continue;
+    hqs.push({ hq, dumps: [...new Set((per[0] ?? []).filter((x) => x.via === hq).map((x) => x.dump))] });
+  }
+  return { direct, hqs };
+}
+
+/** 지정하지 않았을 때 실제로 낼 저장소·양 (payBarrageSupply와 같은 순서). 낼 수 없으면 null */
+export function defaultBarragePlan(s: GameState, ctx: Ctx, firers: Unit[], cost: number): SupplyPlan | null {
+  const { direct, hqs } = barrageSupplySources(s, ctx, firers);
+  const d = direct.find((x) => x.unlimited || x.tokens >= cost);
+  if (d) return { [d.id]: cost };
+  for (const h of hqs) {
+    const acc = h.dumps.map((dump) => ({ dump, via: h.hq }));
+    const t = JSON.parse(JSON.stringify(acc)) as typeof acc;
+    if (!payTokens(t, cost)) continue;
+    const plan: SupplyPlan = {};
+    t.forEach((a, i) => { const used = acc[i]!.dump.unlimited ? 0 : acc[i]!.dump.tokens - a.dump.tokens; if (used) plan[a.dump.id] = used; });
+    if (!Object.keys(plan).length && acc.some((a) => a.dump.unlimited)) plan[acc.find((a) => a.dump.unlimited)!.dump.id] = cost;
+    return plan;
+  }
+  return null;
+}
+
+export function payBarrageSupply(s: GameState, ctx: Ctx, firers: Unit[], cost: number, plan?: SupplyPlan): string {
+  const side = firers[0]!.side;
+  if (plan) {
+    // 지정한 저장소로: 합이 비용과 같고, 저장소 하나(모두 직접) 또는 HQ 하나를 거쳐 닿는 저장소들이어야 함 (10.1b)
+    checkPlan(s, side, plan);
+    const ids = Object.entries(plan).filter(([, n]) => n > 0).map(([id]) => id);
+    const sum = ids.reduce((a, id) => a + plan[id]!, 0);
+    if (sum !== cost) throw new RuleError(`포격 보급은 ${fmtTokens(cost)} — 지정한 합 ${fmtTokens(sum)} (10.1b)`);
+    const { direct, hqs } = barrageSupplySources(s, ctx, firers);
+    const how = ids.length === 1 && direct.some((d) => d.id === ids[0]) ? '직접 보급' : hqs.some((h) => ids.every((id) => h.dumps.some((d) => d.id === id))) ? '사령부 보급' : null;
+    if (!how) throw new RuleError('포격 보급은 모든 포병이 직접 닿는 저장소 하나, 또는 모두에게 던지는 사령부 하나를 거친 저장소에서만 (10.1b)');
+    for (const id of ids) { const d = s.dumps.find((x) => x.id === id)!; if (!d.unlimited) d.tokens -= plan[id]!; }
+    return `포격 보급 ${fmtTokens(cost)} (${how})`;
+  }
   const per = firers.map((u) => accessibleDumps(s, ctx, side, u.hex!, u));
   // A) 모두가 직접 보급할 수 있는 보급 저장소 하나
   for (const a of per[0] ?? []) {

@@ -16,7 +16,7 @@ import { COMBAT_TABLE, COMBAT_COLUMNS, parseCombatResult, attritionLoss } from '
 import { SICILY2_RULES } from '../src/rules/sicily2';
 import { demoScenario, DEMO_HEXES } from '../src/scenarios/sicily2-demo';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, setStartActive } from '../src/engine/setup';
-import { applyStepLosses, payTokens } from '../src/engine/supply';
+import { applyStepLosses, payTokens, defaultBarragePlan } from '../src/engine/supply';
 import { applyCommand, cmd } from '../src/engine/commands';
 import { answerIntercept, clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from './sicily2-helpers';
 
@@ -2233,5 +2233,32 @@ describe('6.1g: 다른 유닛이 움직이기 시작하면 앞 유닛 이동 끝
     s = applyCommand(ctx, s, cmd('moveUnits', ['c'], '8.07'));
     expect(s.units.find((u) => u.id === 'a')!.moved).toBe(true);
     expect(() => applyCommand(ctx, s, cmd('moveUnits', ['a'], '2.05'))).toThrow();
+  });
+});
+
+describe('포격 보급원 지정 (10.1b)', () => {
+  const mk = () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '5.08']);
+    const art = makeUnit({ id: 'art', side: 'allied', name: 'art', kind: 'artillery', range: 3, faces: { combat: { strength: 1, attackCapable: false, ma: 6, mobility: 'truck', barrage: 20 }, move: { strength: 1, attackCapable: false, ma: 10, mobility: 'truck', barrage: 10 } } }, '5.05');
+    const spot = makeUnit(def('spot', 'allied', 'leg', 4), '5.07');
+    const tgt = makeUnit(def('tgt', 'axis', 'leg', 4), '5.08');
+    const s = mkState([art, spot, tgt], { dumps: [{ id: 'big', side: 'allied', hex: '5.05', tokens: 8 }, { id: 'small', side: 'allied', hex: '5.05', tokens: 4 }] });
+    return { ctx, s: goto(ctx, s, 'cb.barrage') };
+  };
+  it('지정한 저장소에서 내고, 합이 틀리거나 두 저장소에 나누면(직접 보급) 거부', () => {
+    const { ctx, s } = mk();
+    const g = Actions.artillery(ctx, s, ['art'], '5.08', 'units', { big: 3 });
+    expect(g.dumps.find((d) => d.id === 'big')!.tokens).toBe(5);
+    expect(g.dumps.find((d) => d.id === 'small')!.tokens).toBe(4);
+    expect(() => Actions.artillery(ctx, s, ['art'], '5.08', 'units', { big: 2 })).toThrow(RuleError);
+    expect(() => Actions.artillery(ctx, s, ['art'], '5.08', 'units', { big: 2, small: 1 })).toThrow(/10\.1b/);
+  });
+  it('기본 지정은 자동 지불과 같은 저장소', () => {
+    const { ctx, s } = mk();
+    const plan = defaultBarragePlan(s, ctx, [s.units[0]!], 3)!;
+    const auto = Actions.artillery(ctx, s, ['art'], '5.08');
+    const id = Object.keys(plan)[0]!;
+    expect(auto.dumps.find((d) => d.id === id)!.tokens).toBe(s.dumps.find((d) => d.id === id)!.tokens - 3);
   });
 });

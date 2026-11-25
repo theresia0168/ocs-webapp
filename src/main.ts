@@ -14,7 +14,7 @@ import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue,
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
-import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens } from './engine/supply';
+import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan } from './engine/supply';
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit, landedTransportBlock,
@@ -1431,7 +1431,21 @@ function barragePanel(t: BarrageTarget, side: Side): string {
   const enemyShips = game.ships.filter((x) => x.hex === t.hex && x.side !== side && !x.dead);
   return `<div><b>포격 목표 ${t.hex}</b>${top ? ` · 보이는 유닛 ${esc(top.name)}` : ''} · 관측자 ${spot ? '있음' : `<span class="bad">없음</span> (인접 아군 전투 유닛 없음, 10.0b${ctx.rules.factionOf && shooter ? `, 같은 진영 ${FKO[fo(shooter)] ?? fo(shooter)} — 1.8a` : ''})`}</div>`
     + (aRows ? `<div class="muted">포병 (같은 진영만 한 번에, 1.8a)</div>${aRows}` : '')
-    + (arts.length ? `<div>포병 포격력 <b>${aStr}</b> · 보급 ${fmtTokens(barrageCost(aStr))} (저장소 하나 또는 사령부 하나에서, 10.1b)</div><div class="btns">${btn(`${t.hex} 포병 포격 (${arts.length})`, 'art:units')}${btn('항구 포격', 'art:port')}${btn('항공 기지 포격', 'art:airbase')}</div>` : '')
+    + (arts.length ? (() => {
+      // 10.1b 보급원 표: 모두가 직접 닿는 저장소 하나, 또는 사령부 하나를 거친 저장소들. 유닛 포격만 (시설 포격은 비용이 달라 자동)
+      const cost = barrageCost(aStr);
+      const src = barrageSupplySources(game, ctx, arts);
+      const rows = new Map<string, SupRow>();
+      for (const d of src.direct) rows.set(d.id, { id: d.id, hex: dumpHex(game, d) ?? '?', tokens: d.unlimited ? 999 : d.tokens, direct: true, via: [] });
+      for (const h of src.hqs) for (const d of h.dumps) {
+        const r = rows.get(d.id) ?? rows.set(d.id, { id: d.id, hex: dumpHex(game, d) ?? '?', tokens: d.unlimited ? 999 : d.tokens, direct: false, via: [] }).get(d.id)!;
+        const hx = U(h.hq)?.hex; if (hx && !r.via.includes(hx)) r.via.push(hx);
+      }
+      const def = defaultBarragePlan(game, ctx, arts, cost);
+      const tb = supplyTable(`B|${t.hex}|${arts.map((u) => u.id).join(',')}`, [...rows.values()].sort((a, b) => a.tokens - b.tokens), def ?? {}, cost, true, '포격 보급원 (저장소 하나에서 직접, 또는 사령부 하나를 거쳐 — 10.1b)');
+      return `<div>포병 포격력 <b>${aStr}</b> · 보급 ${fmtTokens(cost)}${def ? '' : ' · <span class="bad">한 저장소·사령부에서 낼 수 없음</span>'}</div>${tb.html}`
+        + `<div class="btns">${tb.ok ? btn(`${t.hex} 포병 포격 (${arts.length})`, 'art:units') : '<button disabled title="보급원에서 낼 양의 합을 맞추세요">포격: 보급 합을 맞추세요</button>'}${btn('항구 포격', 'art:port', '시설 포격 보급은 자동으로 냄')}${btn('항공 기지 포격', 'art:airbase', '시설 포격 보급은 자동으로 냄')}</div>`;
+    })() : '')
     + (mixA || mixS ? '<div class="bad">진영이 섞여 있음 — 한 포격에는 같은 진영만 (Sicily II 1.8a). 한쪽 체크를 푸세요</div>' : '')
     + (sRows ? `<div class="muted">함선 (지상 목표는 게임 턴당 1번, 18.3a B)</div>${sRows}` : '')
     + (ships.length ? `<div>함포 포격력 <b>${sStr}</b> (보급 필요 없음)</div><div class="btns">${btn(`${t.hex} 함포 포격 (${ships.length})`, 'nav:units')}${btn('함포: 항구', 'nav:port')}${btn('함포: 기지', 'nav:airbase')}${enemyShips.map((x) => btn(`대함: ${x.name}`, `nav:ship:${x.id}`)).join('')}</div>` : '')
@@ -2751,7 +2765,8 @@ async function onAct(a: string): Promise<void> {
     case 'art': {
       const bt = selHex ? barrageTargets().get(selHex) : undefined;
       const ids = (bt ? bt.arts.filter((u) => sel.has(u.id)) : selUnits().filter((u) => (face(u).barrage ?? 0) > 0)).map((u) => u.id);
-      if (run(cmd('artillery', ids, selHex!, x as 'units'))) { for (const id of ids) sel.delete(id); }
+      const bplan = x === 'units' && supPlan && supKey === `B|${selHex}|${ids.join(',')}` ? supPlan : undefined;
+      if (run(cmd('artillery', ids, selHex!, x as 'units', bplan))) { for (const id of ids) sel.delete(id); supPlan = null; }
       render(); break;
     }
     case 'nav': run(cmd('naval', [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;

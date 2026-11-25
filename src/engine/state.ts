@@ -542,7 +542,7 @@ export const Actions = {
   defenderChoice: (ctx: Ctx, p: GameState, ch: C.SideChoice) => act(p, (s) => C.defenderChoice(s, ctx, ch)),
   advance: (ctx: Ctx, p: GameState, ids: string[]) => act(p, (s) => C.advanceAfterCombat(s, ctx, ids)),
   // 포격
-  artillery: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, target: 'units' | B.FacilityTarget = 'units') => act(p, (s) => B.artilleryBarrage(s, ctx, ids, hex, target)),
+  artillery: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, target: 'units' | B.FacilityTarget = 'units', plan?: Record<string, number>) => act(p, (s) => B.artilleryBarrage(s, ctx, ids, hex, target, plan)),
   naval: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, target: Parameters<typeof B.navalBarrage>[4]) => act(p, (s) => B.navalBarrage(s, ctx, ids, hex, target)),
   // 항공
   refit: (ctx: Ctx, p: GameState, base: string, ids: string[]) => act(p, (s) => A.refit(s, ctx, base, ids)),
