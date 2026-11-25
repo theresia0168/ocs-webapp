@@ -56,4 +56,13 @@ describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
     if (u.orientation !== 'move') s = changeMode(ctx, s, u.id, 'move', null);
     expect(() => applyCommand(ctx, s, cmd('rail', [u.id], 0, u.hex!, u.hex!))).toThrow(/4\.7d/);
   });
+
+  it('이번 턴 공수 강하한 유닛은 지도 칩 빈헥스공격 (3.3f), 공격하면 사라짐', () => {
+    const s = start();
+    const u = s.units.find((x) => x.hex && !x.hex.startsWith('box:') && !x.dead && x.faces.combat?.attackCapable)!;
+    (s as any).sicily = { ...(s as any).sicily, droppedTurn: { [u.id]: s.pos.turn } };
+    expect(SICILY2_RULES.unitChips!(s, u)).toEqual([{ t: '빈헥스공격', k: 'act' }]);
+    u.attacked = true;
+    expect(SICILY2_RULES.unitChips!(s, u)).toEqual([]);
+  });
 });

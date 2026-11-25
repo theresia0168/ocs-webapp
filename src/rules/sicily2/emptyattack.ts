@@ -43,6 +43,10 @@ export function emptyAttack(s: GameState, ctx: Ctx, unitId: string, hex: HexId):
   logp(s, `빈 헥스 공격 (3.3f·21.8): ${u.name} ${from} → ${hex} — 보급 비용 없음, 전투 굴림·돌파 없음`);
 }
 
+/** 지도 카운터 칩: 이번 턴 공수 강하해 아직 공격하지 않은 유닛 — 전투 단계에 빈 헥스 공격 가능 (3.3f) */
+export const emptyAttackChips: NonNullable<GameRules['unitChips']> = (s, u) =>
+  (sicilyPeek(s).droppedTurn ?? {})[u.id] === s.pos.turn && !u.attacked && !u.dead && face(u).attackCapable ? [{ t: '빈헥스공격', k: 'act' }] : [];
+
 export const emptyAttackTodos: NonNullable<GameRules['titleTodos']> = (s, ctx) => {
   const list = eligible(s).map((u) => ({ u, hx: targets(s, ctx, u) })).filter((x) => x.hx.length);
   if (!list.length) return [];

@@ -97,6 +97,8 @@ export interface GameRules {
   /** 타이틀 전용 명령 (명령 'titleCmd'). s는 이미 복사본이라 그대로 고친다. 규칙 위반이면 RuleError. args는 JSON 값만 */
   titleCommand?(s: GameState, ctx: { map: MapData; rules: GameRules }, id: string, args: unknown[]): void;
   /** 지도 아래 대기 칸에 보일 타이틀 전용 묶음 (예: Sicily II 시나리오 5 상륙·공수 대기). viewer = 보는 진영(없으면 모두) */
+  /** 타이틀 고유 상태를 지도 카운터 칩으로 (예: Sicily II 3.3f '빈헥스공격'). k: 'act' = 이번 턴·페이즈에 할 수 있는 것/한 것, 'warn' = 경고. 안개로 가린 상대 유닛에는 그리지 않음 */
+  unitChips?(s: GameState, u: Unit): Array<{ t: string; k: 'act' | 'warn' }>;
   titleTrays?(s: GameState, viewer: Side | null): Array<{ place: string; title: string; side: Side; unitIds: string[] }>;
   /** 오프맵 박스와 지도 사이를 수송 없이 오가는 타이틀 규칙 (예: Sicily II 1.2d 이탈리아 끝 박스, 1.5b Floating Forces, 2.1b 섬 도착).
    *  없으면 박스와 지도 사이는 수송으로만 */

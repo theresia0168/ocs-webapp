@@ -20,7 +20,7 @@ import { sicily, sicilyPeek } from './state';
 import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from './airborne';
 import { afterTitleAirCombat, scenario5Block, scenario5Commands, scenario5Todos, scenario5Trays } from './scenario5';
 import { garrisonBlock, garrisonCommands, garrisonTodos } from './garrison';
-import { emptyAttackCommands, emptyAttackTodos, noteLanding } from './emptyattack';
+import { emptyAttackChips, emptyAttackCommands, emptyAttackTodos, noteLanding } from './emptyattack';
 import { buildLimit, carrierAllows, carrierRefitLimit, shipForbiddenHex, shipMoveLimit } from './construction';
 import { mapFlak, noteFlakLoss } from './flak';
 import { truckActions, truckHexActions } from './trucks';
@@ -245,6 +245,7 @@ export const SICILY2_RULES: GameRules = {
   onTurnStart: (s, ctx) => { checkUseItOrLoseIt(s); noteFlakLoss(s, ctx.map); },
   mapFlak, // 2.2c 고유 대공
   afterTitleAirCombat, // 시나리오 5 공수 강하 요격 공중전 뒤 마무리
+  unitChips: emptyAttackChips, // 3.3f 이번 턴 강하한 유닛의 빈 헥스 공격 가능 칩
   hexActions: truckHexActions, // 1.6a 편제 트럭 되살리기 (헥스 정보 칸 버튼)
   doHexAction(prev, _ctx, id, hex) {
     const [kind, arg] = id.split(':');

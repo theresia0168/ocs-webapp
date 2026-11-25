@@ -39,6 +39,8 @@ export interface MapViewState {
   attackedHexes?: Set<HexId> | null;
   /** 연료(12.5)가 있는 유닛 — 단일 유닛·편제·사령부 방식 모두, 사령부 연료 마커를 놓은 HQ 포함. 카운터 오른쪽 아래 초록 '연료' */
   fueledIds?: Set<string> | null;
+  /** 타이틀 고유 칩 (GameRules.unitChips) — 유닛 id → 칩 */
+  titleChips?: Map<string, { t: string; k: 'act' | 'warn' }[]> | null;
   /** 전투 단계: 이미 공격한 유닛을 흐리게 */
   combatSpent?: boolean;
   /** 이동 중(움직이기 시작했고 아직 끝나지 않은) 아군 유닛의 남은 MP — 카운터 왼쪽 아래 'MP n' */
@@ -942,7 +944,7 @@ export class MapView {
     }
     c.strokeStyle = sel ? '#ffde3b' : '#111'; c.lineWidth = sel ? 5 : 1.5; c.strokeRect(x, y, S, S);
     // 상태 칩: 종류별 색 (모드 = 파랑, 경고 = 빨강, 이번 페이즈 행동 = 회색, 스텝 = 어두운 회색). 폭을 넘으면 다음 줄
-    const chips = fogged ? [] : unitChips(u);
+    const chips = fogged ? [] : [...unitChips(u), ...(this.state.titleChips?.get(u.id) ?? [])];
     if (!fogged) { const ml = MODE_LABEL[modeName(u)]; if (ml && u.kind !== 'transport' && u.kind !== 'extender') chips.unshift({ t: ml, k: modeName(u) === 'dg' ? 'warn' : 'mode' }); }
     else if (modeName(u) === 'dg' || modeName(u) === 'reserve' || modeName(u) === 'strat' || modeName(u) === 'exploit') chips.push({ t: MODE_LABEL[modeName(u)]!, k: modeName(u) === 'dg' ? 'warn' : 'mode' }); // 모드 마커는 맨 위 카운터에 보임
     if (chips.length) {
