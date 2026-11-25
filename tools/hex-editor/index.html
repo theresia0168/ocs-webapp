@@ -114,6 +114,10 @@
     <button id="nextBtn">다음 검수 ▶ <kbd>N</kbd></button>
     <button id="okBtn">✔ 검수 완료 <kbd>Enter</kbd></button>
   </div>
+  <div class="row" style="margin-top:4px"><select id="revMode" style="display:none" title="N·P로 돌아볼 목록">
+    <option value="review">돌아볼 목록: 검수 표시된 헥스</option>
+    <option value="noName">돌아볼 목록: 이름 없는 정착지</option>
+    <option value="noSettle">돌아볼 목록: 정착지 없는 지명 (빠진 마을·도시?)</option></select></div>
   <div class="hint" id="reviewCount" style="margin-top:4px"></div>
 
   <h2>선택한 헥스</h2>
@@ -299,10 +303,15 @@ const cleanHexes = () => hexes.map(h => { const o = {...h}; delete o._edited; if
 function idb(){ return new Promise((ok, no) => { const r = indexedDB.open('hex-editor', 1); r.onupgradeneeded = () => r.result.createObjectStore('edits'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function idbDo(mode, fn){ const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction('edits', mode), q = fn(tx.objectStore('edits')); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => no(tx.error); }); }
 let storeT = null;
+// 임시저장본에 "어떤 파일 내용에서 출발했는지"(stamp)와 저장 안 한 수정 여부를 같이 둔다.
+// 다음에 열 때 파일이 그 사이 바뀌었으면(다른 도구가 지명 등을 넣었으면) 옛 임시저장본을 그냥 쓰지 않는다.
+let baseStamp = null;
+function stampOf(a, b){ const t = (a + '|' + b).split(String.fromCharCode(13)).join(''); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) | 0; return t.length + ':' + (h >>> 0); }
 function storeNow(){
   clearTimeout(storeT); storeT = null;
-  if (!TT.compact){ try { localStorage.setItem(LS_KEY, JSON.stringify({hexes, sideDoc})); } catch(e){} return Promise.resolve(); }
-  return idbDo('readwrite', s => s.put({ hexes, sideDoc }, LS_KEY)).catch(e => console.warn('임시저장 실패', e));
+  const snap = { hexes, sideDoc, stamp: baseStamp, dirty };
+  if (!TT.compact){ try { localStorage.setItem(LS_KEY, JSON.stringify(snap)); } catch(e){} return Promise.resolve(); }
+  return idbDo('readwrite', s => s.put(snap, LS_KEY)).catch(e => console.warn('임시저장 실패', e));
 }
 function store(){ clearTimeout(storeT); storeT = setTimeout(storeNow, 1000); }
 async function restore(){
@@ -322,12 +331,68 @@ function setData(hx, sd, note){
 }
 // 검수 대상 = 헥스 review + 헥스변 review(앞쪽 헥스에 귀속)
 function reviewList(){
+  if (revMode === 'noName') return hexes.filter(h => h.features && h.features.settlement && !(h.features.names || []).length);
+  if (revMode === 'noSettle') return pendingLabels().map(l => l.hex);
   const set = new Set(hexes.filter(h => h.review && h.review.length).map(h => h.id));
   for (const s of sideDoc.hexsides) if (s.review && s.review.length) set.add(s.hexes[0]);
   return hexes.filter(h => set.has(h.id));
 }
-let revSet = new Set();
-function updateReview(){ const L = reviewList(); revSet = new Set(L.map(h => h.id)); document.getElementById('reviewCount').textContent = `남은 검수 대상 헥스 ${L.length}개`; }
+let revSet = new Set(), revMode = 'review';
+const REV_TXT = { review: '남은 검수 대상 헥스', noName: '이름 없는 정착지', noSettle: '정착지 없는 지명 (빠진 마을·도시?)' };
+function updateReview(){ if (!sideDoc) return; const L = reviewList(); revSet = new Set(L.map(h => h.id)); document.getElementById('reviewCount').textContent = `${REV_TXT[revMode]} ${L.length}개`; }
+
+// ---------- 지명 후보 (Case Blue: Windows OCR로 읽은 지도 글자, tools/hex-editor/names/<title>.json) ----------
+let LABELS = [];
+const normName = s => s.toLowerCase().replace(/[^a-z]/g, '');
+function nameSim(a, b){   // 0~1, 철자 한두 글자 고친 것도 같은 이름으로 봄
+  a = normName(a); b = normName(b); if (a === b) return 1; if (!a || !b) return 0;
+  let p = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++){ const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; }
+  return 1 - p[b.length] / Math.max(a.length, b.length);
+}
+const boxDist = (b, x, y) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]));
+function hexesInRect(x0, y0, x1, y1){
+  const out = [];
+  for (let gx = Math.floor(x0 / BK); gx <= Math.floor(x1 / BK); gx++) for (let gy = Math.floor(y0 / BK); gy <= Math.floor(y1 / BK); gy++){ const L = bucket.get(gx + ',' + gy); if (L) out.push(...L); }
+  return out;
+}
+const labelHexes = (l, r) => hexesInRect(l.box[0] - r, l.box[1] - r, l.box[2] + r, l.box[3] + r).filter(h => boxDist(l.box, h.px.x, h.px.y) < r);
+// 이 헥스 근처 글자 (가까운 순)
+const labelsNear = h => LABELS.map(l => [boxDist(l.box, h.px.x, h.px.y), l]).filter(([d]) => d < 2 * R).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+// 지명처럼 생긴 글자만 목록에 (범례·턴 기록표 글자 등은 빼려고)
+const STOP = new Set(['map', 'mud', 'dry', 'light', 'heavy', 'woods', 'open', 'swamp', 'hills', 'rough', 'mountain', 'lake', 'sea', 'river', 'road', 'track', 'railroad', 'frost', 'snow', 'winter', 'turn', 'west', 'east', 'north', 'south', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']);
+const looksName = t => /^[A-Z][a-z'\-]+(?:[ \-][A-Za-z'\-]+)*$/.test(t) && t.length >= 4 && !t.split(/[ \-]/).some(w => STOP.has(w.toLowerCase()));
+function labelUsed(l){
+  return labelHexes(l, 2 * R).some(h => (h.features.names || []).some(m => nameSim(m, l.t) >= 0.75 || (l.alt && nameSim(m, l.alt) >= 0.75)));
+}
+// 아직 어느 헥스 이름에도 안 쓰였고, 근처에 이름 없는 정착지도 없는 지명 → 정착지가 빠졌을 수 있음
+function pendingLabels(){
+  const out = [];
+  for (const l of LABELS){
+    if (!(looksName(l.t) || (l.alt && looksName(l.alt))) || labelUsed(l)) continue;
+    const near = labelHexes(l, 1.6 * R);
+    if (near.some(h => h.features.settlement && !(h.features.names || []).length)) continue;
+    let best = null, bd = Infinity;
+    for (const h of near){ const d = boxDist(l.box, h.px.x, h.px.y) + 0.01 * Math.hypot(h.px.x - (l.box[0] + l.box[2]) / 2, h.px.y - (l.box[1] + l.box[3]) / 2); if (d < bd){ bd = d; best = h; } }
+    if (best) out.push({ l, hex: best });
+  }
+  const seen = new Set(); return out.filter(x => !seen.has(x.hex.id) && seen.add(x.hex.id)).sort((a, b) => hexes.indexOf(a.hex) - hexes.indexOf(b.hex));
+}
+function loadLabels(){
+  if (!TT.compact) return;
+  fetch(`names/${TITLE_KEY}.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) return; LABELS = j.labels;
+    document.getElementById('revMode').style.display = '';
+    updateReview(); if (sel) select(sel); else draw();
+  }).catch(() => {});
+}
+function pickLabel(t, add){
+  edit(h => {
+    const cur = h.features.names || [];
+    h.features.names = add ? (cur.some(m => normName(m) === normName(t)) ? cur : [...cur, t]) : [t];
+    if (!h.features.settlement) h.features.settlement = 'village';
+  });
+}
 
 // ---------- 기하 ----------
 function hexPath(c, x, y, r){ c.beginPath(); for (let i = 0; i < 6; i++){ const a = Math.PI / 3 * i; c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); } c.closePath(); }
@@ -408,6 +473,10 @@ function draw(){
   }
   if (hover && hover !== sel){ hexPath(ctx, hover.px.x, hover.px.y, R); ctx.lineWidth = 2.5 / scale; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke(); }
   if (sel){ hexPath(ctx, sel.px.x, sel.px.y, R); ctx.lineWidth = 4 / scale; ctx.strokeStyle = '#ffea00'; ctx.stroke(); }
+  if (sel && LABELS.length && !netMode && scale > 0.25) labelsNear(sel).slice(0, 8).forEach((l, i) => {   // 지명 후보 글자 상자 (번호 = 패널 버튼 번호)
+    const [x0, y0, x1, y1] = l.box; ctx.lineWidth = 2 / scale; ctx.strokeStyle = '#00b7ff'; ctx.setLineDash([6 / scale, 4 / scale]); ctx.strokeRect(x0 - 3, y0 - 3, x1 - x0 + 6, y1 - y0 + 6); ctx.setLineDash([]);
+    const fs = 13 / scale; ctx.font = `bold ${fs}px sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#00b7ff'; ctx.fillRect(x0 - 3 - fs, y0 - 3 - fs * 0.1, fs, fs * 1.1); ctx.fillStyle = '#fff'; ctx.fillText(i + 1, x0 - 3 - fs / 2, y0 - 3 + fs * 0.85);
+  });
   document.getElementById('zoomTxt').textContent = Math.round(scale * 100) + '%';
 }
 // ---------- 연결망 보기 (종류별로 이어 그려 끊긴 곳 찾기) ----------
@@ -531,6 +600,10 @@ function renderFeatures(){
     <div class="row"><span style="width:70px" class="hint">거주지</span>
       ${TT.settle.map(([v, ko], i) => `<button class="sm ${(f.settlement || '') === v ? 'on' : ''}" data-set="${v}">${ko}</button>`).join('')}${TT.compact ? ' <kbd>M</kbd>' : ''}</div>
     <div style="margin-top:6px"><span class="hint">지명 (쉼표로 구분)</span><input type="text" id="namesIn" value="${(f.names || []).join(', ').replace(/"/g, '&quot;')}"></div>
+    ${TT.compact && LABELS.length ? (() => { const L = labelsNear(sel).slice(0, 8); const opts = [];
+      L.forEach((l, i) => { for (const t of [l.t, l.alt].filter((t, k, a) => t && a.indexOf(t) === k)) opts.push([i + 1, t, l.ok]); });
+      return `<div style="margin-top:6px"><span class="hint">지도 글자 후보 — 누르면 지명이 됨 (정착지 없으면 마을로) · Shift+클릭 = 이름 추가</span><div class="row" style="flex-wrap:wrap;gap:3px;margin-top:3px">${
+        opts.length ? opts.map(([n, t, ok]) => `<button class="sm" data-lab="${t.replace(/"/g, '&quot;')}" title="${ok ? '두 방식이 같게 읽음' : '철자 확인 필요'}"><b>${n}</b> ${t.replace(/</g, '&lt;')}${ok ? ' ✓' : ''}</button>`).join('') : '<span class="hint">근처에 읽은 글자 없음</span>'}</div></div>`; })() : ''}
     ${TT.compact ? '' : `<div style="margin-top:6px">${ports.map((p, i) => `<div class="row" style="margin-top:3px"><span style="width:70px" class="hint">항구</span>
         <input type="text" style="width:120px" data-pname="${i}" value="${p.name}"> 용량 <input type="text" style="width:56px" data-pcap="${i}" value="${p.capacity}">
         <button class="sm" data-pdel="${i}">삭제</button></div>
@@ -544,6 +617,7 @@ function renderFeatures(){
     ${seaInfo ? `<div class="hint" style="margin-top:6px">${seaInfo}</div>` : ''}`}`;
   box.querySelectorAll('[data-set]').forEach(b => b.onclick = () => edit(h => { const v = b.dataset.set; if (v) h.features.settlement = v; else delete h.features.settlement; }));
   box.querySelector('#namesIn').onchange = e => edit(h => { const a = e.target.value.split(',').map(s => s.trim()).filter(Boolean); if (a.length) h.features.names = a; else delete h.features.names; });
+  box.querySelectorAll('[data-lab]').forEach(b => b.onclick = e => pickLabel(b.dataset.lab, e.shiftKey));
   if (TT.compact) return;
   const setPorts = (h, arr) => { delete h.features.port; delete h.features.ports; if (arr.length === 1) h.features.port = arr[0]; else if (arr.length) h.features.ports = arr; };
   box.querySelectorAll('[data-pname]').forEach(inp => inp.onchange = () => edit(h => { const a = h.features.port ? [h.features.port] : h.features.ports; a[+inp.dataset.pname].name = inp.value.trim(); }));
@@ -607,6 +681,8 @@ function jumpReview(dir){
     i = dir > 0 ? (after < 0 ? 0 : after) : (after <= 0 ? list.length - 1 : after - 1); }
   else i = (i + dir + list.length) % list.length;
   if (scale < 0.55) scale = 0.55; select(list[i], true);
+  if (revMode === 'noSettle'){ const p = pendingLabels().find(x => x.hex === sel); if (p) msg(`${i + 1}/${list.length} · 지명 "${p.l.t}" 근처에 정착지 없음 — 맞는 헥스를 골라 후보를 누르세요 (지도 글자가 아니면 N으로 넘김)`); }
+  else if (revMode === 'noName') msg(`${i + 1}/${list.length} · 이름 없는 정착지 — 후보를 누르거나, 정착지가 아니면 '없음'`);
 }
 
 // ---------- 열기/저장 ----------
@@ -617,28 +693,29 @@ async function save(){
     if (window.showDirectoryPicker){
       if (!dirHandle){ msg(`data/${TITLE_KEY} 폴더를 선택하세요`); dirHandle = await window.showDirectoryPicker({ id: TITLE_KEY + 'data', mode: 'readwrite' }); }
       await writeFile(dirHandle, 'hexes.json', ht); await writeFile(dirHandle, 'hexsides.json', st);
-      setDirty(false); msg(`저장 완료: ${dirHandle.name}/hexes.json, hexsides.json`); return;
+      setDirty(false); baseStamp = stampOf(ht, st); storeNow(); msg(`저장 완료: ${dirHandle.name}/hexes.json, hexsides.json`); return;
     }
   } catch (e){ if (e.name === 'AbortError') return; console.warn(e); alert('폴더 저장 실패 — 다운로드로 저장합니다: ' + e.message); }
   for (const [name, text] of [['hexes.json', ht], ['hexsides.json', st]]){
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click();
   }
-  setDirty(false); msg(`다운로드 폴더에 두 파일 저장됨 → data/${TITLE_KEY}/에 덮어쓰세요`);
+  setDirty(false); baseStamp = stampOf(ht, st); storeNow(); msg(`다운로드 폴더에 두 파일 저장됨 → data/${TITLE_KEY}/에 덮어쓰세요`);
 }
 async function openData(){
   if (window.showDirectoryPicker){
     try {
       const dir = await window.showDirectoryPicker({ id: TITLE_KEY + 'data', mode: 'readwrite' });
-      const rd = async n => JSON.parse(await (await (await dir.getFileHandle(n)).getFile()).text());
-      setData(await rd('hexes.json'), await rd('hexsides.json'), `열림: ${dir.name} (저장 시 이 폴더에 덮어씀)`);
-      dirHandle = dir; store(); setDirty(false);
+      const rd = async n => await (await (await dir.getFileHandle(n)).getFile()).text();
+      const a = await rd('hexes.json'), b = await rd('hexsides.json');
+      setData(JSON.parse(a), JSON.parse(b), `열림: ${dir.name} (저장 시 이 폴더에 덮어씀)`);
+      dirHandle = dir; baseStamp = stampOf(a, b); setDirty(false); storeNow();
     } catch (e){ if (e.name !== 'AbortError') alert(`열기 실패: data/${TITLE_KEY} 폴더를 선택하세요. (` + e.message + ')'); }
   } else document.getElementById('fileIn').click();
 }
 document.getElementById('fileIn').onchange = async e => {
-  const files = [...e.target.files]; let hx = null, sd = null;
-  for (const f of files){ const j = JSON.parse(await f.text()); if (Array.isArray(j)) hx = j; else if (j.hexsides) sd = j; }
-  if (hx && sd){ setData(hx, sd); store(); setDirty(false); } else alert('hexes.json과 hexsides.json을 함께 선택하세요.');
+  const files = [...e.target.files]; let hx = null, sd = null, ht = '', st = '';
+  for (const f of files){ const txt = await f.text(), j = JSON.parse(txt); if (Array.isArray(j)){ hx = j; ht = txt; } else if (j.hexsides){ sd = j; st = txt; } }
+  if (hx && sd){ setData(hx, sd); baseStamp = stampOf(ht, st); setDirty(false); storeNow(); } else alert('hexes.json과 hexsides.json을 함께 선택하세요.');
   e.target.value = '';
 };
 
@@ -725,11 +802,24 @@ if (TT.tiles){
   img.src = MAP_IMG;
 }
 refresh();
-restore().then(saved => {
-  if (saved && saved.hexes && saved.sideDoc){ setData(saved.hexes, saved.sideDoc, '이 브라우저에 임시저장된 수정본을 불러왔습니다 (원본을 다시 보려면 폴더/파일 열기)'); return; }
-  Promise.all([fetch(HEX_JSON).then(r => { if (!r.ok) throw 0; return r.json(); }), fetch(SIDE_JSON).then(r => { if (!r.ok) throw 0; return r.json(); })])
-    .then(([a, b]) => setData(a, b)).catch(() => { document.getElementById('loader').style.display = 'flex'; });
-});
+loadLabels();
+document.getElementById('revMode').onchange = e => { revMode = e.target.value; e.target.blur(); updateReview(); draw(); jumpReview(1); };
+Promise.all([restore(), Promise.all([HEX_JSON, SIDE_JSON].map(u => fetch(u, { cache: 'no-store' }).then(r => r.ok ? r.text() : null))).catch(() => [null, null])])
+  .then(([saved, [ht, st]]) => {
+    const fileStamp = ht && st ? stampOf(ht, st) : null;
+    const useSaved = () => { setData(saved.hexes, saved.sideDoc, '이 브라우저에 임시저장된 수정본을 불러왔습니다 (원본을 다시 보려면 폴더/파일 열기)'); baseStamp = saved.stamp || fileStamp; setDirty(!!saved.dirty); };
+    if (saved && saved.hexes && saved.sideDoc){
+      // 예전 임시저장본(stamp 없음)이나 같은 파일에서 출발한 것 → 그대로 이어서
+      if (!saved.stamp || !fileStamp || saved.stamp === fileStamp) return useSaved();
+      // 파일이 그 사이 바뀜: 저장 안 한 수정이 없으면 새 파일을 연다
+      if (!saved.dirty || !confirm('데이터 파일이 마지막으로 연 뒤에 바뀌었습니다 (다른 도구가 고쳤을 수 있음).\n\n확인 = 이 브라우저의 저장 안 한 수정본을 계속 씀 (파일의 새 내용은 안 보임)\n취소 = 새 파일을 엶 (저장 안 한 수정은 버림)')){
+        setData(JSON.parse(ht), JSON.parse(st), '데이터 파일이 바뀌어 새로 읽었습니다'); baseStamp = fileStamp; setDirty(false); storeNow(); return;
+      }
+      return useSaved();
+    }
+    if (!ht || !st){ document.getElementById('loader').style.display = 'flex'; return; }
+    setData(JSON.parse(ht), JSON.parse(st)); baseStamp = fileStamp; storeNow();
+  });
 </script>
 </body>
 </html>

@@ -130,6 +130,7 @@
 - 지도 분류기 (`tools/map-classifier/`, 문서 `docs/map-classifier.md`): 지도 이미지에서 헥스 지형·정착지와 헥스변 특징(도로·소로·철도·하천 등)을 알아보는 작은 CNN. Sicily II 검수 데이터로 잰 교차검증 F1 지형 0.87–0.99·도로/소로/하천 0.98·철도 0.94. Case Blue + GBII는 자동 판정을 학습해 다른 곳·확신 낮은 곳·일관성 문제(하천 끊김, 철도 끝 등)를 먼저 보여 주고, 헥스 편집기의 새 '🔎 분류기 검수' 화면(`review.html`, 서버 8001)에서 키보드로 고치면 `data/<title>/classifier_corrections.json`에 따로 저장, '다시 학습'으로 반영, '표본 점검 50'으로 정확도 추정. data의 hexes/hexsides는 `--export --write`로만 바뀜
 - 지도 분류기 검수 화면: 기본값을 모델 예측 대신 현재 데이터로 바꿈 (사람이 고친 값 기준 모델은 Sicily 헥스 72/96, 현재 데이터 94/96만큼 맞음). 모델 예측은 '모델 제안'·점선 표시·검수 순서에만 쓰고, 표본 점검은 현재 데이터의 정확도를 잼. 표시 이름 '호안'→'호수·바다 헥스변', '성긴 숲'→'숲'
 - 헥스 편집기(`tools/hex-editor/`)가 Case Blue + GBII도 엽니다 (`?title=cbgb2` 또는 상단 타이틀 목록): 보드별 타일 지도, CB 지형 10종·소도시/대도시·하천 3단계·호수·바다 헥스변 편집, 자동 판정 검수 표시와 연결망 '끊긴 끝' 따라가기, `classify_map.py`와 같은 저장 형식, IndexedDB 임시저장. 사용법은 docs/hex-data.md
+- 헥스 편집기 Case Blue: 지명 후보 — 지도 글자 인식 결과(`tools/hex-editor/names/cbgb2.json`)를 헥스 근처 번호 버튼으로 보여 주고 누르면 지명·마을로 넣음. N·P 목록에 '이름 없는 정착지'·'정착지 없는 지명' 추가. 열 때 데이터 파일이 임시저장본 이후 바뀌었으면 옛 임시저장본을 그냥 쓰지 않음
 - Case Blue + GBII Sausage 2T 반입 굴림 (1.11a): 이번 보급 페이즈에 Sausage를 놓은 도시를 고르면 '2T 반입 굴림' 버튼 — 1–3 마커 제거, 4–6 마커를 되돌려 받음 (2T가 들어왔는지는 직접 확인)
 - Case Blue + GBII Tree Bark Soup (1.10): 마커에서 유닛까지 적 ZOC 없는 경로가 있어야 보급 (전에는 5헥스 거리만 봄). 아군 유닛은 적 ZOC를 지우지 못하고, 유닛이 있는 끝 헥스는 적 ZOC여도 됨
 - Case Blue + GBII: 놓은 Tree Bark Soup·Sausage 마커를 지도에 표시 (그 플레이어 턴 동안, 헥스 위쪽). 엔진: 게임 규칙이 지도 마커를 올리는 `GameState.mapMarkers`
