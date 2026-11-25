@@ -105,6 +105,8 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
         const lines = [...(ctx.rules.turnEndEvents?.(s, s.pos.turn - 1) ?? []), ...(ctx.rules.victory?.atTurnEnd?.(s, ctx, s.pos.turn - 1) ?? [])];
         if (lines.length) { for (const l of lines) logp(s, `턴 끝 이벤트 (도착표): ${l}`); notify(s, `${s.pos.turn - 1}턴 끝 — 도착표 이벤트`, lines); }
       }
+      // 마지막 턴이 끝나 게임이 끝나는 때에는 앞 턴의 끝 이벤트만 — 없는 다음 턴의 날씨·지상 지원 굴림은 하지 않음
+      if (s.pos.turn > s.lastTurn) break;
       ctx.rules.onTurnStart?.(s, ctx); R.rollWeather(s, ctx); R.rollGroundSupport(s, ctx); break;
     }
     case 'firstPlayer':
