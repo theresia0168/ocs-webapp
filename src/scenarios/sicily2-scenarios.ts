@@ -67,7 +67,7 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
     setupOrder: ['axis', 'allied'],
     name: '시나리오 5: Operation Husky', startStep: 'mv.move', reserveMarkers: { axis: 0, allied: 0 }, startTurn: 1, lastTurn: 16, firstPlayer: 'allied', gs: { axis: 2, allied: 4 }, portDamage: 'roll', axisAirActivation: true,
     victory: VP_RULES,
-    special: ['배치 뒤 주사위로 활성 독일 항공 유닛 수, 다시 이탈리아 수를 정함', '항구 피해(1.10a)', '연합 이동 페이즈 도중에서 시작: 상륙정 이동 완료, ALT 굴림과 상륙 후 이동부터', '공수 임무가 이미 놓여 있음 (추축 전투기 초계 후 실행)'],
+    special: ['배치 뒤 주사위로 활성 독일 항공 유닛 수, 다시 이탈리아 수를 정함', '항구 피해(1.10a)', '연합 이동 페이즈 도중에서 시작: 상륙정 이동 완료. 전투기 소탕·다른 함선 이동을 마친 뒤 ALT 굴림과 상륙 후 이동', '공수 강하 임무가 화물과 함께 이미 놓여 있음 — 판정 전에 추축 F형 전투기를 소탕해 두라는 안내 (선택)'],
   },
   'sicily2-6b': {
     setupOrder: ['axis', 'allied'],

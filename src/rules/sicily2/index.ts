@@ -23,6 +23,7 @@ import { garrisonBlock, garrisonCommands, garrisonTodos } from './garrison';
 import { emptyAttackCommands, emptyAttackTodos, noteLanding } from './emptyattack';
 import { buildLimit, carrierAllows, carrierRefitLimit, shipForbiddenHex, shipMoveLimit } from './construction';
 import { mapFlak, noteFlakLoss } from './flak';
+import { truckActions, truckHexActions } from './trucks';
 
 const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands, ...emptyAttackCommands };
 const WAIT_ANSWERS = ['dropIntercept'];
@@ -244,6 +245,16 @@ export const SICILY2_RULES: GameRules = {
   onTurnStart: (s, ctx) => { checkUseItOrLoseIt(s); noteFlakLoss(s, ctx.map); },
   mapFlak, // 2.2c 고유 대공
   afterTitleAirCombat, // 시나리오 5 공수 강하 요격 공중전 뒤 마무리
+  hexActions: truckHexActions, // 1.6a 편제 트럭 되살리기 (헥스 정보 칸 버튼)
+  doHexAction(prev, _ctx, id, hex) {
+    const [kind, arg] = id.split(':');
+    const f = truckActions[kind!];
+    if (!f || !arg) throw new RuleError(`모르는 행동: ${id}`);
+    if (prev.titleWait) throw new RuleError(prev.titleWait.text);
+    const s = structuredClone(prev);
+    f(s, arg, hex);
+    return s;
+  },
   titleCommand(s, ctx, id, args) {
     const f = TITLE_COMMANDS[id];
     if (!f) throw new RuleError(`모르는 행동: ${id}`);

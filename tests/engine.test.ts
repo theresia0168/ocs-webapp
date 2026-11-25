@@ -2116,6 +2116,38 @@ describe('편제 교환 (13.9 2·3)', () => {
   });
 });
 
+describe('Sicily II 1.6a 편제 트럭 되살리기 (13.9 3)', () => {
+  it('6T 편제 트럭은 같은 헥스의 트럭 2포인트(8T)를 없애고 되살리며, 실린 보급은 새 트럭으로', () => {
+    const ctx = ctxOf(synth());
+    const tr = (id: string, pts: number, extra: Partial<UnitDef> = {}) => { const u = makeUnit(def(id, 'allied', 'truck', 12, { kind: 'transport', points: pts, ...extra }), '5.05', 'move'); return u; };
+    const reg = tr('reg', 3);
+    const org = tr('org6', 1.5, { organic: true, formation: '2.Arm' }); org.dead = true; org.hex = null;
+    const g0 = goto(ctx, mkState([reg, org]), 'reinforcement');
+    g0.dumps.push({ id: 'D1', side: 'allied', hex: null, tokens: 12, onUnitId: 'reg' }); // 3포인트 가득
+    const acts = SICILY2_RULES.hexActions!(g0, ctx.map, '5.05');
+    expect(acts.map((a) => a.id)).toContain('organicTruck:org6');
+    expect(acts[0]!.disabled).toBeUndefined();
+    const g = applyCommand(ctx, g0, cmd('hexAction', 'organicTruck:org6', '5.05'));
+    const nOrg = g.units.find((u) => u.id === 'org6')!, nReg = g.units.find((u) => u.id === 'reg')!;
+    expect(nOrg.dead).toBe(false); expect(nOrg.hex).toBe('5.05');
+    expect(nReg.points).toBe(1); // 2포인트 제거
+    const onNew = g.dumps.filter((d) => d.onUnitId === 'org6').reduce((a, d) => a + d.tokens, 0);
+    const onReg = g.dumps.filter((d) => d.onUnitId === 'reg').reduce((a, d) => a + d.tokens, 0);
+    const ground = g.dumps.filter((d) => d.hex === '5.05').reduce((a, d) => a + d.tokens, 0);
+    expect([onReg, onNew, ground]).toEqual([4, 6, 2]); // 남은 트럭 4T, 새 트럭 6T, 나머지 2T는 헥스에
+  });
+  it('트럭이 모자라면 버튼이 꺼지고, 증원 페이즈가 아니면 버튼이 없음', () => {
+    const ctx = ctxOf(synth());
+    const reg = makeUnit(def('reg', 'allied', 'truck', 12, { kind: 'transport', points: 1 }), '5.05', 'move');
+    const org = makeUnit(def('org6', 'allied', 'truck', 12, { kind: 'transport', points: 1.5, organic: true, formation: '2.Arm' }), null, 'move'); org.dead = true;
+    const s0 = mkState([reg, org]);
+    expect(SICILY2_RULES.hexActions!(s0, ctx.map, '5.05')).toHaveLength(0);
+    const g = goto(ctx, s0, 'reinforcement');
+    expect(SICILY2_RULES.hexActions!(g, ctx.map, '5.05')[0]!.disabled).toMatch(/1\.6a/);
+    expect(() => applyCommand(ctx, g, cmd('hexAction', 'organicTruck:org6', '5.05'))).toThrow(/1\.6a/);
+  });
+});
+
 describe('공중전 전 자발적 이탈 (14.3d A)', () => {
   it('기지의 방어측 활성기가 둘 이상이면 멈추고, 방어측이 남길 항공기를 고름 (뺀 것은 비활성)', () => {
     const ctx = ctxOf(synth());
