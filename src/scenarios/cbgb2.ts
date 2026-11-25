@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -225,14 +225,17 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     a.stepsLost = r.reduced ? 1 : 0;
     a.active = !r.inactive;
     if (L.dead) { a.dead = true; a.base = null; }
-    else if (L.arrives !== undefined && L.arrives > start) { a.arrivesTurn = L.arrives; a.base = null; a.setup = `arr-${a.side}`; }
-    else if (!a.base) { a.base = null; a.setup = `air-${a.side}`; }
+    else if (L.arrives !== undefined && L.arrives > start) { a.arrivesTurn = L.arrives; a.base = null; a.setup = isMmd(a.name) ? 'arr-mmd' : `arr-${a.side}`; }
+    else if (!a.base) { a.base = null; a.setup = isMmd(a.name) ? 'air-mmd' : `air-${a.side}`; }
     aircraft.push(a);
   }
   for (const side of ['axis', 'allied'] as const) {
     setupGroups[`air-${side}`] = { side, where: 'any', label: '아군 항공 기지 아무 곳' };
     setupGroups[`arr-${side}`] = { side, where: 'any', label: '항공 증원 — 아군 항공 기지 아무 곳' };
   }
+  // 3.4c: 모스크바 군관구(MMD) 항공기는 모스크바 대도시 헥스에서 5헥스 안의 기지에만
+  if (aircraft.some((a) => a.setup === 'air-mmd')) setupGroups['air-mmd'] = { side: 'allied', where: 'mmd', label: 'MMD — 모스크바에서 5헥스 안의 기지 (3.4c)' };
+  if (aircraft.some((a) => a.setup === 'arr-mmd')) setupGroups['arr-mmd'] = { side: 'allied', where: 'mmd', label: 'MMD 항공 증원 — 모스크바에서 5헥스 안의 기지 (3.4c)' };
 
   for (const d of sc.dumps) {
     const L = d.loc as Loc;

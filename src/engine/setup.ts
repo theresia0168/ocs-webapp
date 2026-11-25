@@ -69,7 +69,9 @@ export function autoAssignSetup(ctx: Ctx, prev: GameState, side?: 'allied' | 'ax
     if (!g || (side && g.side !== side)) continue;
     (byGroup.get(a.setup!) ?? byGroup.set(a.setup!, []).get(a.setup!)!).push(a.id);
   }
-  for (const [k, ids] of byGroup) {
+  // 갈 곳이 정해진 묶음(where가 'any'가 아닌 것)부터 — 아무 데나 가도 되는 묶음이 그 자리를 먼저 채우지 않게
+  const order = [...byGroup].sort((a, b) => Number(prev.setupGroups![a[0]]!.where === 'any') - Number(prev.setupGroups![b[0]]!.where === 'any'));
+  for (const [k, ids] of order) {
     const g = prev.setupGroups![k]!;
     const bases = allowedBases(s, ctx, g);
     if (!bases.length) throw new RuleError(`'${g.label}': 놓을 수 있는 기지가 없음`);

@@ -16,6 +16,13 @@ const onMapHex = (h: string | null | undefined): h is HexId => !!h && h.startsWi
 /** 모스크바 대도시 헥스에서 5헥스 안인가 (GBII 지도의 헥스만) */
 export const inMmdArea = (hex: string | null | undefined): boolean => onMapHex(hex) && MOSCOW.some((m) => hexDistance(m, hex) <= MMD_RANGE);
 
+/** 시작 배치·증원 도착 묶음 'mmd': 모스크바 구역 안의 아군 기지만. 구역 안에 기지가 없는 판(모스크바가 없는 시나리오)은 엔진 기본값 */
+export const mmdSetupBases: NonNullable<GameRules['setupBases']> = (_s, _ctx, where, own) => {
+  if (where !== 'mmd') return null;
+  const inside = own.filter((h) => inMmdArea(h));
+  return inside.length ? inside : null;
+};
+
 export const mmdBlocked: NonNullable<GameRules['missionBlocked']> = (_s, m) => {
   if (m.side !== 'allied' || !m.aircraft?.length || !m.target) return null; // 목표를 고르기 전에는 판정하지 않는다
   const inside = inMmdArea(m.target);

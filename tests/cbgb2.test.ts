@@ -685,6 +685,21 @@ describe('모스크바 군관구 항공기 (3.4c·d)', () => {
     expect(q(s, [a], 'transfer', far)).toMatch(/기지에만.*3\.4c/);
     expect(q(s, [a], 'sweep', null)).toBeNull(); // 목표를 고르기 전
   });
+  it('시작 배치·증원 도착: MMD 항공기는 모스크바 구역 안 기지에만 놓인다 (자동 배치 포함)', () => {
+    let s = build('cbgb2-gbii-7-1');
+    s = beginGame(ctx, s);
+    s = autoSetupAll(ctx, s);
+    const mmd = s.aircraft.filter((a) => isMmd(a.name) && !a.dead);
+    expect(mmd.length).toBeGreaterThan(10);
+    for (const a of mmd) expect(inMmdArea(a.base), `${a.name} ${a.base}`).toBe(true);
+    // 직접 놓을 때도 구역 밖 기지는 거부
+    const t = build('cbgb2-gbii-7-1');
+    const g = t.setupGroups!['air-mmd']!;
+    const ok = CBGB2_RULES.setupBases!(t, ctx, g.where, t.airbases.filter((b) => b.side === 'allied').map((b) => b.hex), [])!;
+    expect(ok.length).toBeGreaterThan(0);
+    expect(ok.every((h) => inMmdArea(h))).toBe(true);
+    expect(CBGB2_RULES.setupBases!(t, ctx, 'any', ['GB A38.05'], [])).toBeNull();
+  });
   it('구역 안 기지의 다른 소련 항공기도 같은 제한 (3.4d) — 구역 밖으로 기지 이동은 가능, 구역 밖 기지의 항공기와 독일은 무관', () => {
     const s = build('cbgb2-gbii-7-1');
     const other = s.aircraft.find((a) => a.side === 'allied' && !isMmd(a.name))!;

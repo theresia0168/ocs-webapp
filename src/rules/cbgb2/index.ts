@@ -39,7 +39,7 @@ import { cbDate } from './calendar';
 import type { CbFeature } from './feature';
 import { markersFeature } from './markers';
 import { massiveChoosesFlight, massiveFeature } from './massive';
-import { mmdBlocked } from './mmd';
+import { mmdBlocked, mmdSetupBases } from './mmd';
 import { moscowFeature } from './moscow';
 import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
@@ -127,6 +127,7 @@ export const CBGB2_RULES: GameRules = {
   flightAllowed: (weather, phase) => !/비행 제한/.test(weather) || phase === 'movement',
   // 3.4b 소련 공군: 반응 페이즈 불가, 1942년 5월 전에는 이동 페이즈만, 소탕·포격·철도 차단은 20헥스 안
   missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m),
+  setupBases: mmdSetupBases, // 3.4c MMD 항공기의 배치·도착 기지
   railCap: cbRailCapOf,
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다
   railBlocked: noRetreatBlocks,
