@@ -467,7 +467,10 @@ export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
         const opts = retreatOptions(s, ctx.map, list, h, ret, [p.defenderHex]);
         const pick = autoRetreat(opts, [p.defenderHex]);
         if (!pick) { logp(s, `  ${h}: 후퇴 불가 → 남은 옵션을 손실로`); applyStepLosses(s, list, ret, true, took); continue; }
+        // 9.12d 따라붙기: 그 헥스의 같은 편 Organic 트럭도 함께 (방어측과 같게)
+        const tag = unitsAt(s, h).filter((u) => u.side === list[0]!.side && u.kind === 'transport' && u.organic && !list.includes(u));
         doRetreat(s, ctx.map, list, pick);
+        for (const t of tag) t.hex = pick.dest;
         for (const u of list) if (p.overrun) u.moved = true; // 8.1f
       }
       if (p.overrun) s.activeIds = [];

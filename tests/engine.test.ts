@@ -2403,3 +2403,21 @@ describe('철도 수송량: 복선 1/2·항공 저지 2배는 실제 경로로 (
     expect(s.railCapUsed.allied - used0).toBeCloseTo(0.5); // 1 RE × 1/2
   });
 });
+
+describe('후퇴 따라붙기 (9.12d)', () => {
+  it('공격측이 옵션을 후퇴로 받으면 같은 헥스의 편제(Organic) 트럭도 함께 후퇴', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05']);
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '5.05'); a.orientation = 'combat';
+    const tr = makeUnit({ id: 'tr', side: 'allied', name: 'Org Truck', kind: 'transport', points: 1, organic: true, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } } } as never, '5.05');
+    const d = makeUnit(def('d', 'axis', 'leg', 4), '5.06');
+    let s = mkState([a, tr, d]);
+    s.pos = { ...s.pos, playerTurn: 1, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.combat') };
+    s.pending = { kind: 'combat', id: 1, overrun: false, attackerSide: 'allied', defenderHex: '5.06', attackerIds: ['a'], defenderIds: ['d'], enemyHexesAtStart: ['5.06'], attackHexes: ['5.05'], arAttacker: 'a', arDefender: 'd',
+      result: { attacker: { loss: 0, option: 1 }, defender: { loss: 0, option: 0 }, text: 'Ao1 D' }, stage: 'attacker', attackerRetreated: false, suppliedAttackers: ['a'], exploitEligible: false, summary: [] };
+    s = Actions.attackerChoice(ctx, s, { optionAsLoss: 0 });
+    const ah = s.units.find((u) => u.id === 'a')!.hex;
+    expect(ah).not.toBe('5.05');
+    expect(s.units.find((u) => u.id === 'tr')!.hex).toBe(ah);
+  });
+});
