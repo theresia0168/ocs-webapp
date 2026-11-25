@@ -1869,6 +1869,10 @@ describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
     // 5.10d: 혼란(DG) 유닛은 항공 수송 불가
     inf.mode = 'dg';
     expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoUnitIds: [inf.id] })).toThrow(/5\.10d/);
+    inf.mode = 'strat'; // 5.8d
+    expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoUnitIds: [inf.id] })).toThrow(/5\.8d/);
+    inf.mode = 'reserve'; // 5.7e
+    expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoUnitIds: [inf.id] })).toThrow(/5\.7e/);
     inf.mode = null;
     const g2 = Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoUnitIds: [inf.id] });
     const u2 = g2.units.find((u) => u.id === inf.id)!;
