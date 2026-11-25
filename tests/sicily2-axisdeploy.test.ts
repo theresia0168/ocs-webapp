@@ -38,7 +38,7 @@ describe('4.4 추축 배치', () => {
     clearPending(s);
     const hg = s.units.find((u) => u.hex === AXIS_WAIT_BOX && u.formation === 'HG.Pz')!;
     const picks = (s as any).sicily.axisDeploy.picks as Record<string, string>;
-    expect(() => applyCommand(ctx, s, cmd('boxToMap', [hg.id], [], picks['HG.Pz']))).toThrow(/4\.4/);
+    expect(() => applyCommand(ctx, s, cmd('boxToMap', [hg.id], [], picks['HG.Pz']!))).toThrow(/4\.4/);
     for (let i = 0; i < 20 && !(currentStep(s.pos).id === 're.move' && actingSide(s.pos) === 'axis'); i++) s = applyCommand(ctx, s, cmd('next'));
     expect(currentStep(s.pos).id).toBe('re.move');
     expect(() => applyCommand(ctx, s, cmd('next'))).toThrow(/4\.4/);
@@ -49,7 +49,7 @@ describe('4.4 추축 배치', () => {
     expect(s.units.find((u) => u.id === hg.id)!.hex).toBe(adj);
     for (const f of ['HG.Pz', 'KG Schm', 'KG Krnr']) {
       const ids = s.units.filter((u) => u.hex === AXIS_WAIT_BOX && u.formation === f).map((u) => u.id);
-      if (ids.length) s = applyCommand(ctx, s, cmd('boxToMap', ids, [], picks[f]));
+      if (ids.length) s = applyCommand(ctx, s, cmd('boxToMap', ids, [], picks[f]!));
     }
     expect(s.units.some((u) => u.hex === AXIS_WAIT_BOX)).toBe(false);
     expect(() => applyCommand(ctx, s, cmd('next'))).not.toThrow();
