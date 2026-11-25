@@ -147,6 +147,8 @@ export interface GameRules {
   rollWeather?(s: GameState, roll: number): string;
   /** 날씨가 비행을 막는지 */
   flightAllowed?(weather: string, phase: 'movement' | 'reaction' | 'exploitation'): boolean;
+  /** 게임 규칙이 이 항공 임무를 막는 이유 (없으면 null). 예: Case Blue 3.4b 소련 공군의 페이즈·거리 제한. dist = 기체마다 기지에서 목표까지 헥스 수 */
+  missionBlocked?(s: GameState, m: { side: Side; phase: 'movement' | 'reaction' | 'exploitation'; type: string; dist: number[] }): string | null;
   /** 상륙표 (18.5f): 지형별 [실패 최대, 혼합 최대] */
   alt: Record<string, [number, number]>;
   altModifiers(s: GameState, map: MapData, hex: HexId, side: Side, cargo: Unit[]): Array<[string, number]>;

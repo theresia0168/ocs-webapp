@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -541,6 +541,32 @@ describe('스탈린과 정부 (4.5)', () => {
     expect(s.mapMarkers!.some((m) => m.label === 'Stalin')).toBe(false);
     expect(feat.beforeArrivals!(s, 'axis')).toEqual([]);
   }, 60000);
+});
+
+describe('소련 공군의 제한 (3.4b)', () => {
+  const at = (y: number, m: number, d: number) => ({ pos: { turn: cbTurn(y, m, d) } }) as any;
+  const blocked = (s: any, side: 'axis' | 'allied', phase: 'movement' | 'reaction' | 'exploitation', type: string, dist: number[]) => CBGB2_RULES.missionBlocked!(s, { side, phase, type, dist });
+  it('반응 페이즈는 늘 불가, 돌파 페이즈는 1942년 5월 1일부터', () => {
+    expect(blocked(at(1941, 10, 1), 'allied', 'movement', 'barrage', [5])).toBeNull();
+    expect(blocked(at(1941, 10, 1), 'allied', 'reaction', 'barrage', [5])).toMatch(/반응 페이즈/);
+    expect(blocked(at(1943, 2, 1), 'allied', 'reaction', 'transfer', [5])).toMatch(/반응 페이즈/);
+    expect(blocked(at(1942, 4, 29), 'allied', 'exploitation', 'barrage', [5])).toMatch(/5월 1일 전/);
+    expect(blocked(at(1942, 5, 1), 'allied', 'exploitation', 'barrage', [5])).toBeNull();
+  });
+  it('소탕·포격·철도 차단은 기지에서 20헥스 안, 다른 임무는 제한 없음', () => {
+    const s = at(1942, 8, 1);
+    expect(blocked(s, 'allied', 'movement', 'barrage', [20, 12])).toBeNull();
+    expect(blocked(s, 'allied', 'movement', 'barrage', [20, 21])).toMatch(/20헥스 안.*21헥스/);
+    expect(blocked(s, 'allied', 'movement', 'sweep', [25])).toMatch(/20헥스/);
+    expect(blocked(s, 'allied', 'movement', 'trainbusting', [25])).toMatch(/20헥스/);
+    expect(blocked(s, 'allied', 'movement', 'transfer', [60])).toBeNull();
+    expect(blocked(s, 'allied', 'movement', 'transport', [40])).toBeNull();
+    expect(RED_AIR_RANGE).toBe(20);
+  });
+  it('추축 항공기에는 적용하지 않는다', () => {
+    expect(blocked(at(1941, 10, 1), 'axis', 'reaction', 'barrage', [45])).toBeNull();
+    expect(blocked(at(1941, 10, 1), 'axis', 'exploitation', 'sweep', [45])).toBeNull();
+  });
 });
 
 describe('소련 전차 군단 밀집 (3.5c)', () => {

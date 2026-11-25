@@ -39,14 +39,14 @@ describe('Case Blue + GBII 모듈 경계', () => {
 
   it('기능 모듈은 서로를 모른다', () => {
     // 바닥 모듈: 누구나 봐도 되는 것. supplyTable의 주공 표는 보충표(세트 배정)가 함께 쓴다
-    const base = new Set(['./calendar', './state', './feature', './area', './weather', './rebuild', './places', './control']);
+    const base = new Set(['./calendar', './state', './feature', './area', './weather', './rebuild', './places', './control', './redAirForce']);
     const allowed: Record<string, string[]> = { repls: ['./supplyTable'], massive: [], markers: [], supplyTable: [], winter41: [], moscow: [], victory: ['./strategic'], stalin: [], strategic: [], tankCorps: [] };
     for (const [name, extra] of Object.entries(allowed)) {
       const local = imports(`src/rules/cbgb2/${name}.ts`).filter((i) => i.startsWith('./'));
       expect(local.filter((i) => !base.has(i) && !extra.includes(i)), name).toEqual([]);
     }
     // 바닥 모듈은 기능을 모른다
-    for (const b of ['calendar', 'state', 'feature', 'area', 'weather', 'rebuild', 'places', 'control']) {
+    for (const b of ['calendar', 'state', 'feature', 'area', 'weather', 'rebuild', 'places', 'control', 'redAirForce']) {
       expect(imports(`src/rules/cbgb2/${b}.ts`).filter((i) => /\.\/(repls|massive|markers|supplyTable|winter41|moscow|victory|stalin|strategic|tankCorps|index)$/.test(i)), b).toEqual([]);
     }
   });

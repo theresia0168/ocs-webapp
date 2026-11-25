@@ -361,6 +361,10 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   if (ctx.rules.flightAllowed && !ctx.rules.flightAllowed(s.weather, phase)) throw new RuleError(`날씨(${s.weather})로 비행 불가 (14.1f)`);
   const planes = o.aircraftIds.map((id) => air(s, id));
   if (!planes.length || planes.length > 4) throw new RuleError('임무 기체는 1–4기 (14.2a)');
+  if (ctx.rules.missionBlocked) {
+    const why = ctx.rules.missionBlocked(s, { side, phase, type: o.type, dist: planes.map((a) => (a.base ? airDistance(ctx, a.base, o.target as HexId) : Infinity)) });
+    if (why) throw new RuleError(why);
+  }
   const target = o.target;
   // 오프맵 박스로는 기지 이동만, 자기 진영 박스로만 (Sicily II 1.4c·1.5a, 14.11)
   if (isOffMap(target)) {

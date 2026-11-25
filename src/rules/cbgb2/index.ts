@@ -26,7 +26,7 @@
 //   massive   3.1 대규모 공세·2.6e  winter41  2.3 1941–42년 겨울
 //   places    이름 있는 곳          control   점유 추적 ('가졌다')
 //   moscow    4.7 모스크바 함락 효과  stalin    4.5 스탈린과 정부
-//   tankCorps 3.5c 전차 군단 밀집
+//   tankCorps 3.5c 전차 군단 밀집   redAirForce 3.4b 소련 공군 제한
 //   victory   4.6 GBII 승리 점수    strategic 5.0 전략 승리·2.5 독일의 전략 선택
 //   feature   기능 하나의 꼴
 // 새 규칙은 기능(CbFeature) 하나로 만들어 아래 FEATURES에 넣는다 — 다른 기능이나 엔진을 고치지 않는다.
@@ -40,6 +40,7 @@ import { markersFeature } from './markers';
 import { massiveChoosesFlight, massiveFeature } from './massive';
 import { moscowFeature } from './moscow';
 import { cbRebuild } from './rebuild';
+import { redAirBlocked } from './redAirForce';
 import { replsFeature } from './repls';
 import { stalinFeature } from './stalin';
 import { strategicFeature } from './strategic';
@@ -57,6 +58,7 @@ export { cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus } from './supplyT
 export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
+export { RED_AIR_RANGE, redAirBlocked } from './redAirForce';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
 export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicTotals, usesStrategic, type StrategicChoice } from './strategic';
 export { evacuateProblem, STALIN_RAIL_COST, syncStalinMarker } from './stalin';
@@ -114,6 +116,8 @@ export const CBGB2_RULES: GameRules = {
   },
   // 날씨표 Flight Effects: 제한 비행 = 항공 작전은 자기 정규 이동 페이즈에만 (정비는 평소대로)
   flightAllowed: (weather, phase) => !/비행 제한/.test(weather) || phase === 'movement',
+  // 3.4b 소련 공군: 반응 페이즈 불가, 1942년 5월 전에는 이동 페이즈만, 소탕·포격·철도 차단은 20헥스 안
+  missionBlocked: redAirBlocked,
   railCap: cbRailCapOf,
   seaCap: cbSeaCapOf,
   hipShootNationalities: ['German'], // 2.1 독일만. 3.4a 소련 공군은 불가
