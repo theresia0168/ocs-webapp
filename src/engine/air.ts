@@ -196,7 +196,9 @@ export interface AirCombatState {
   auto: Side[];
   /** 이탈한 기체 */
   aborted: string[];
-  mission: { side: Side; opts: MissionOpts; target: HexId; missionIds: string[]; extras: string[]; hadEnemy: boolean };
+  mission: { side: Side; opts: MissionOpts; target: HexId; missionIds: string[]; extras: string[]; hadEnemy: boolean;
+    /** 타이틀 규칙이 시작한 공중전 (예: Sicily II 시나리오 5 공수 강하 요격): 끝나면 GameRules.afterTitleAirCombat로 넘긴다 */
+    title?: string; titleData?: unknown };
 }
 
 const byRating = (x: Aircraft, y: Aircraft) => airFace(y).airCombat - airFace(x).airCombat;
@@ -289,8 +291,22 @@ function finishAirCombat(s: GameState, ctx: Ctx): void {
   s.lastAirCombat = ac;
   const m = ac.mission;
   const survivors = m.missionIds.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a && !a.dead && a.active && !ac.aborted.includes(a.id));
+  if (m.title) { ctx.rules.afterTitleAirCombat?.(s, ctx, m.title, m.titleData, survivors, ac.aborted); return; }
   if (ac.kind === 'base') continueAfterBase(s, ctx, m.side, m.opts, survivors, m.target, m.hadEnemy);
   else finishMission(s, ctx, m.side, m.opts, survivors, m.target, m.hadEnemy, null);
+}
+
+/**
+ * 타이틀 규칙의 요격 공중전 (14.5, 라운드마다 고름): 요격기가 공격측, 임무기와 목표 헥스의 임무 쪽 활성기(14.4d)가 방어측.
+ * 끝나면 GameRules.afterTitleAirCombat(title, titleData, 살아남은 임무기, 이탈한 기체)로 넘긴다 — 대공 등 나머지는 타이틀이 처리
+ */
+export function startTitleIntercept(s: GameState, ctx: Ctx, missionSide: Side, icpt: Aircraft, planes: Aircraft[], target: HexId, type: MissionType, title: string, titleData?: unknown): void {
+  logp(s, `  요격: ${icpt.name}`);
+  const extras = s.aircraft.filter((a) => !a.dead && a.side === missionSide && a.active && a.base === target && !planes.includes(a));
+  if (extras.length) logp(s, `  목표 헥스의 활성기도 공중전 참여: ${extras.map((a) => a.name).join(', ')} (14.4d)`);
+  startAirCombat(s, ctx, 'intercept', icpt.side, [icpt], [...planes, ...extras], {
+    side: missionSide, opts: { type, aircraftIds: planes.map((a) => a.id), target }, target, missionIds: planes.map((a) => a.id), extras: extras.map((a) => a.id), hadEnemy: false, title, titleData,
+  });
 }
 
 /** 공중전에서 고르기 (공격측: 괄호 없는 기체, 방어측: 아무 기체) */

@@ -18,7 +18,7 @@ import { outsideArea, sicilyPlayArea } from './area';
 import { islandTodos, islandTrays, PLACE_HELP, PLACE_NAMES, setupBases, sicilyBoxes } from './boxes';
 import { sicily, sicilyPeek } from './state';
 import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from './airborne';
-import { scenario5Block, scenario5Commands, scenario5Todos, scenario5Trays } from './scenario5';
+import { afterTitleAirCombat, scenario5Block, scenario5Commands, scenario5Todos, scenario5Trays } from './scenario5';
 import { garrisonBlock, garrisonCommands, garrisonTodos } from './garrison';
 import { buildLimit, shipForbiddenHex } from './construction';
 import { mapFlak, noteFlakLoss } from './flak';
@@ -242,6 +242,7 @@ export const SICILY2_RULES: GameRules = {
   onAirDrop: (s, u) => countDrop(s, u),
   onTurnStart: (s, ctx) => { checkUseItOrLoseIt(s); noteFlakLoss(s, ctx.map); },
   mapFlak, // 2.2c 고유 대공
+  afterTitleAirCombat, // 시나리오 5 공수 강하 요격 공중전 뒤 마무리
   titleCommand(s, ctx, id, args) {
     const f = TITLE_COMMANDS[id];
     if (!f) throw new RuleError(`모르는 행동: ${id}`);

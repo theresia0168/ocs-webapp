@@ -85,16 +85,33 @@ export function resolveDrop(s: GameState, ctx: Ctx, hex: HexId, interceptor?: st
       return false;
     }
   }
+  // 방어측이 고른 요격기: 라운드마다 고르는 공중전 (14.3e) — 끝나면 afterTitleAirCombat → finishDrop
+  const icptA = interceptor && interceptor !== 'auto' ? s.aircraft.find((a) => a.id === interceptor) ?? null : null;
+  if (icptA && planes.length) {
+    A.startTitleIntercept(s, ctx, pd.side, icptA, planes, hex, 'drop', DROP_COMBAT, { hex });
+    return !s.airCombat && !pendingD(s).some((x) => x.hex === hex) ? true : false;
+  }
+  finishDrop(s, ctx, hex, [], interceptor === null ? null : 'auto');
+  return true;
+}
+
+/** 공중전 뒤(또는 요격 없이) 강하 마무리: 대공(14.4) → 이탈·감소한 수송량만큼 화물 귀환·상실 → 산개·성공 굴림 */
+function finishDrop(s: GameState, ctx: Ctx, hex: HexId, abortedIds: string[], interceptor: 'auto' | null): void {
+  const list = sicily(s).pendingDrops ?? [];
+  const i = list.findIndex((x) => x.hex === hex);
+  if (i < 0) return;
+  const pd = list[i]!;
   list.splice(i, 1);
+  const all = pd.aircraftIds.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a);
   let units = pd.unitIds.map((id) => unitById(s, id));
   // 요격(14.5)·대공(14.4): 이탈한 수송기의 화물은 기지로 돌아가고, 대공으로 줄어든 수송량만큼 화물을 잃는다 (14.4g, 화물 쪽으로 반올림)
-  const icpt = interceptor === 'auto' || interceptor === undefined ? 'auto' : interceptor ? s.aircraft.find((a) => a.id === interceptor) ?? null : null;
-  const cap = (l: typeof planes) => l.reduce((x, a) => x + (a.dead ? 0 : airFace(a).capacityT ?? 0), 0);
-  const cap0 = cap(planes);
-  const aborted: typeof planes = [];
+  const cap = (l: typeof all) => l.reduce((x, a) => x + (a.dead ? 0 : airFace(a).capacityT ?? 0), 0);
+  const cap0 = all.reduce((x, a) => x + (airFace(a).capacityT ?? 0), 0);
+  const aborted: typeof all = all.filter((a) => abortedIds.includes(a.id) && !a.dead);
+  const flying = all.filter((a) => !a.dead && !abortedIds.includes(a.id));
   const logStart = s.log.length;
-  const alive = planes.length ? A.defendMission(s, ctx, pd.side, planes, hex, 'drop', icpt, (a) => { aborted.push(a); }) : [];
-  if (cap0 > 0 && planes.length) {
+  const alive = flying.length ? A.defendMission(s, ctx, pd.side, flying, hex, 'drop', interceptor, (a) => { aborted.push(a); }) : [];
+  if (cap0 > 0 && all.length) {
     const n = units.length;
     const back = Math.floor((n * cap(aborted)) / cap0);
     const lost = Math.floor((n * Math.max(0, cap0 - cap(aborted) - cap(alive))) / cap0);
@@ -108,8 +125,16 @@ export function resolveDrop(s: GameState, ctx: Ctx, hex: HexId, interceptor?: st
   }
   A.dropUnitsAt(s, ctx, pd.side, hex, units, (u) => /Gldr/.test(u.name));
   for (const id of pd.aircraftIds) { const a = s.aircraft.find((x) => x.id === id); if (a) a.flown = true; }
-  return true;
 }
+
+/** 공수 강하 요격 공중전의 표지 (AirCombatState.mission.title) */
+export const DROP_COMBAT = 'sicily2.drop';
+
+/** 엔진 훅: 공수 강하 요격 공중전이 끝나면 강하를 마무리 */
+export const afterTitleAirCombat: NonNullable<GameRules['afterTitleAirCombat']> = (s, ctx, title, data, _survivors, aborted) => {
+  if (title !== DROP_COMBAT) return;
+  finishDrop(s, ctx, (data as { hex: string }).hex, aborted, null);
+};
 
 /** 방어측 요격 결정 (14.5): 고른 전투기(없으면 요격 안 함)로 기다리던 강하를 판정 */
 export function chooseDropIntercept(s: GameState, ctx: Ctx, fighterId: string | null): void {

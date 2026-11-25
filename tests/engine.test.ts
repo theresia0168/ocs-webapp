@@ -622,10 +622,19 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
       expect(SICILY2_RULES.titleTodos!(w, ctx)[0]!.buttons.some((b) => b.args[0] === ftr.id)).toBe(true);
       expect(() => applyCommand(ctx, w, cmd('titleCmd', 'dropIntercept', 'nope'))).toThrow(RuleError);
       // 요격: 고른 전투기로 공중전
-      const r = applyCommand(ctx, w, cmd('titleCmd', 'dropIntercept', ftr.id));
+      let r = applyCommand(ctx, w, cmd('titleCmd', 'dropIntercept', ftr.id));
       expect(r.titleWait).toBeFalsy();
+      // 라운드마다 고르는 공중전 (14.3e): 수송기가 여럿이면 방어측(연합)이 고를 때까지 강하는 대기에 남음
+      if (r.airCombat) {
+        expect(r.airCombat.mission.title).toBe('sicily2.drop');
+        expect(pendD(r).some((x) => x.hex === pd.hex)).toBe(true);
+        for (const side of ['axis', 'allied'] as const) if (r.airCombat) r = applyCommand(ctx, r, cmd('airAuto', side));
+      }
+      expect(r.airCombat).toBeFalsy();
+      expect(r.lastAirCombat?.mission.title).toBe('sicily2.drop'); // 공중전 결과 창
       expect(pendD(r).some((x) => x.hex === pd.hex)).toBe(false);
       expect(r.log.slice(w.log.length).join(' ')).toMatch(/요격: /);
+      expect(r.log.slice(w.log.length).join(' ')).toMatch(/공중전: /);
       // 요격 안 함: 공중전 없이 대공만
       const n = applyCommand(ctx, w, cmd('titleCmd', 'dropIntercept', ''));
       const nl = n.log.slice(w.log.length).join(' ');

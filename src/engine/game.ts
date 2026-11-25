@@ -106,6 +106,8 @@ export interface GameRules {
     /** 지도 → 박스 (s는 복사본) */
     enter(s: GameState, ctx: { map: MapData; rules: GameRules }, unitIds: string[], shipIds: string[], box: string): void;
   };
+  /** 타이틀 규칙이 시작한 공중전(air.startTitleIntercept)이 끝났을 때 (s는 복사본). survivors = 살아남아 계속하는 임무기, aborted = 이탈한 기체 id */
+  afterTitleAirCombat?(s: GameState, ctx: { map: MapData; rules: GameRules }, title: string, data: unknown, survivors: Aircraft[], aborted: string[]): void;
   /** 이 헥스의 지도 대공 (14.4). 없으면 지도 표시값 그대로. 예: Sicily II 2.2c 추축 고유 대공 — 연합 임무에만, 연합이 들어가면 영구 제거 */
   mapFlak?(s: GameState, map: MapData, hex: HexId, missionSide: Side): number;
   /** 함선이 들어갈 수 없는 헥스 (예: Sicily II 3.4a 기뢰 구역) */

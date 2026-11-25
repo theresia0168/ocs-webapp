@@ -9,7 +9,10 @@ export const resolvePendingLanding = (ctx: Ctx, s: GameState, hex: string): Game
 export const resolvePendingDrop = (ctx: Ctx, s: GameState, hex: string): GameState => answerIntercept(ctx, applyCommand(ctx, s, cmd('titleCmd', 'dropPending', hex)));
 export const answerIntercept = (ctx: Ctx, s: GameState, pick: 'first' | 'none' = 'first'): GameState => {
   const w = sicilyPeek(s).dropIntercept;
-  return w && s.titleWait ? applyCommand(ctx, s, cmd('titleCmd', 'dropIntercept', pick === 'first' ? w.candidates[0]! : '')) : s;
+  let g = w && s.titleWait ? applyCommand(ctx, s, cmd('titleCmd', 'dropIntercept', pick === 'first' ? w.candidates[0]! : '')) : s;
+  // 고른 요격기로 라운드마다 고르는 공중전(14.3e)이 열리면 양쪽 모두 자동으로
+  for (const side of ['axis', 'allied'] as const) if (g.airCombat) g = applyCommand(ctx, g, cmd('airAuto', side));
+  return g;
 };
 export const pendL = (s: GameState): PendingLanding[] => sicilyPeek(s).pendingLandings ?? [];
 export const pendD = (s: GameState): PendingDrop[] => sicilyPeek(s).pendingDrops ?? [];
