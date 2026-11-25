@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { effectiveMA, onMap } from '../src/engine/units';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -1039,8 +1039,39 @@ describe('노동자 경보 부대 (3.5f)', () => {
     CBGB2_RULES.skipStep!(t);
     expect(t.units.some((u) => u.id.startsWith('worker-') && !u.dead)).toBe(false);
     expect(cbMarkers(t).workers!.done).toBe(true);
-    // 1942년에 시작하는 판에는 없다
-    expect(cbMarkers(build('cbgb2-cb-6-1')).workers).toBeUndefined();
+    // 1942년에 시작하는 판: 본은 있지만(3.5g용) 3.5f는 만들 수 없다
+    const k = build('cbgb2-cb-6-1');
+    expect(workerProblem(k, map, spots[0]!)).toMatch(/1941년에만/);
+  });
+});
+
+describe('스탈린그라드 노동자 경보 부대 (3.5g)', () => {
+  it('독일이 5헥스 안으로 오면 스탈린그라드 헥스에 여섯 개까지, 한 헥스에 둘까지, 캠페인에 한 번', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('3.5f'))!;
+    const city = STALINGRAD[0]!;
+    // 독일을 모두 멀리: 조건이 안 됨 → 버튼 없음
+    for (const u of s.units) if (u.side === 'axis' && u.hex && STALINGRAD.some((h) => hexDistance(h, u.hex!) <= 6)) u.hex = null;
+    expect(stalingradWorkerProblem(s, city)).toMatch(/5헥스 안에 없음/);
+    expect(feat.hexActions!(s, map, city).some((a) => a.id === 'worker-stalingrad')).toBe(false);
+    expect(stalingradWorkerProblem(s, 'EatG C20.20')).toMatch(/도시 헥스에만/);
+    const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!;
+    ge.hex = hexes.find((h) => h.id.startsWith('EatG ') && hexDistance(h.id, city) === 5 && !STALINGRAD.includes(h.id))!.id;
+    expect(stalingradWorkerProblem(s, city)).toBeNull();
+    feat.actions!['worker-stalingrad']!(s, ctx, city);
+    feat.actions!['worker-stalingrad']!(s, ctx, city);
+    expect(stalingradWorkerProblem(s, city)).toMatch(/둘까지/);
+    // 놓기 시작한 뒤에는 독일이 물러나도 나머지를 놓을 수 있다
+    ge.hex = null;
+    for (const h of [STALINGRAD[1]!, STALINGRAD[1]!, STALINGRAD[2]!, STALINGRAD[2]!]) feat.actions!['worker-stalingrad']!(s, ctx, h);
+    const w = s.units.filter((u) => u.id.startsWith('swork-') && !u.dead);
+    expect(w.length).toBe(STALINGRAD_WORKERS);
+    expect(w.every((u) => STALINGRAD.includes(u.hex!) && u.side === 'allied')).toBe(true);
+    expect(stalingradWorkerProblem(s, STALINGRAD[3]!)).toMatch(/캠페인에 한 번/);
+    expect(() => feat.actions!['worker-stalingrad']!(s, ctx, STALINGRAD[3]!)).toThrow(/캠페인에 한 번/);
+    // 스탈린그라드가 판에 없는 시나리오에는 없다
+    const g = build('cbgb2-gbii-7-1');
+    expect(stalingradWorkerProblem(g, city)).toMatch(/도시 헥스에만/);
   });
 });
 

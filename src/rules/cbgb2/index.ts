@@ -73,7 +73,7 @@ export { GUDERIAN_MULT, startDatesInit } from './startDates';
 export { RED_AIR_RANGE, redAirBlocked } from './redAirForce';
 export { inMmdArea, isMmd, mmdBlocked, MMD_RANGE } from './mmd';
 export { hedgehogLimit } from './hedgehogLimit';
-export { WORKER_LIMIT, workerHexOk, workerProblem } from './workers';
+export { WORKER_LIMIT, STALINGRAD_WORKERS, stalingradWorkerProblem, workerHexOk, workerProblem } from './workers';
 export { moscowRebuildBlocked, withholdArrivals } from './moscow';
 export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';

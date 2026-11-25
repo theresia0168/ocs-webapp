@@ -61,7 +61,7 @@ export interface CbMarkers {
   /** 1.13b 소련 보충표 두 번째 굴림을 한 턴 */
   repl2Turn?: number;
   /** 3.5f 노동자 경보 부대: 복사해 놓을 유닛의 본, 이번 턴에 놓은 헥스, 끝났는가(1942년 1월 1일 제거 뒤) */
-  workers?: { template?: import('../../engine/units').Unit; turn?: number; hexes?: HexId[]; done?: boolean };
+  workers?: { template?: import('../../engine/units').Unit; turn?: number; hexes?: HexId[]; done?: boolean; /** 3.5g: 스탈린그라드에 놓은 수 (캠페인에 한 번, 6개까지) */ stalingrad?: number };
   /** 3.5k·1.13b: 독일이 돈 강 북쪽(EatG C7.26–C46.07)으로 건넜다고 플레이어가 표시함 (한 번 켜지면 끝까지) */
   donCrossed?: boolean;
   /** 2.3 1941–42년 겨울 사건의 진행 (winter41.ts) */
