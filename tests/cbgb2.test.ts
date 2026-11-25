@@ -6,9 +6,10 @@ import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata
 import { reachable, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
-import { effectiveMA, onMap } from '../src/engine/units';
+import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
+import { defenderChoice } from '../src/engine/combat';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, isNkvdBorder, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -20,6 +21,57 @@ const counters = read<any>(D + 'counters.json');
 const index = read<Array<{ id: string; startTurn: number; startDate: string }>>(D + 'scenarios/index.json');
 const ctx: Ctx = { map, rules: CBGB2_RULES };
 afterAll(() => setAxialCoords(null)); // 다른 테스트 파일(Sicily II 열.행 산술)에 영향이 없게
+
+describe('NKVD 국경 연대 (3.5i)', () => {
+  const setup = () => {
+    const s = build('cbgb2-gbii-7-1');
+    // 카운터에서 국경 연대의 꼴을 빌려 지도 위 소련 유닛 하나를 국경 연대로 만든다
+    const sov = s.units.filter((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat' && u.steps === 1);
+    const bdr = sov[0]!, mate = sov.find((u) => u !== bdr && effectiveAR(u) !== 4)!;
+    bdr.name = 'Sv 10 NKVD Bdr Rgt'; bdr.ar = 4;
+    for (const u of s.units) if (u.hex === bdr.hex && u !== bdr) u.hex = null;
+    mate.hex = bdr.hex;
+    return { s, bdr, mate };
+  };
+  it("이름에 'NKVD Bdr'이 붙은 유닛만: 다른 NKVD 유닛은 아니다", () => {
+    expect(isNkvdBorder({ name: 'Sv 10 NKVD Bdr Rgt' })).toBe(true);
+    expect(isNkvdBorder({ name: 'Sv 10 NKVD Div' })).toBe(false);
+    expect(isNkvdBorder({ name: 'Sv 116 NKVD RR Sec Rgt' })).toBe(false);
+    expect(counters.units.filter((c: { name: string }) => isNkvdBorder(c)).length).toBeGreaterThan(20);
+  });
+  it('방어 때 국경 연대의 AR을 스택에 적용하고, 혼자면 AR 0. 국경 연대가 없으면 간섭하지 않는다', () => {
+    const { s, bdr, mate } = setup();
+    expect(nkvdDefenderAr(s, [mate, bdr])).toMatchObject({ unitId: bdr.id, ar: 4, lossLast: true, optionsAsLosses: true });
+    expect(nkvdDefenderAr(s, [bdr])).toMatchObject({ unitId: bdr.id, ar: 0 });
+    expect(nkvdDefenderAr(s, [mate])).toBeNull();
+    const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!;
+    ge.name = 'Ge NKVD Bdr 흉내';
+    expect(nkvdDefenderAr(s, [ge])).toBeNull(); // 소련 유닛만
+  });
+  it('전투 결과: 방어측 옵션은 공격측이 물러났어도 손실로 받고, 국경 연대는 마지막에 잃는다', () => {
+    const { s, bdr, mate } = setup();
+    const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!;
+    const pend = (rule: boolean) => ({
+      kind: 'combat', id: 1, overrun: false, attackerSide: 'axis', defenderHex: bdr.hex, attackerIds: [ge.id], defenderIds: [bdr.id, mate.id],
+      enemyHexesAtStart: [ge.hex], attackHexes: [ge.hex], arAttacker: ge.id, arDefender: bdr.id,
+      result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 1 }, text: 'Ao1/Do1' }, stage: 'defender', attackerRetreated: true,
+      suppliedAttackers: [ge.id], exploitEligible: [], summary: [], effects: [],
+      ...(rule ? { defenderRule: { rule: '3.5i', lossLast: true, optionsAsLosses: true } } : {}),
+    });
+    // 규칙 없이: 공격측이 물러났으니 옵션을 무시 — 아무도 잃지 않는다
+    const a = structuredClone(s);
+    a.pending = pend(false) as never;
+    defenderChoice(a, ctx, {});
+    expect(a.units.find((u) => u.id === bdr.id)!.dead || a.units.find((u) => u.id === mate.id)!.dead).toBe(false);
+    // 3.5i: 옵션 1을 손실로 — 국경 연대가 아니라 함께 있던 유닛이 먼저 잃는다
+    const b = structuredClone(s);
+    b.pending = pend(true) as never;
+    defenderChoice(b, ctx, {});
+    expect(b.units.find((u) => u.id === mate.id)!.dead).toBe(true);
+    expect(b.units.find((u) => u.id === bdr.id)!.dead).toBe(false);
+    expect(b.log.join(' / ')).toMatch(/옵션 1스텝 손실 — 3\.5i/);
+  });
+});
 
 describe('증원 진입 도시의 복선 연결 (1.8a·b)', () => {
   // 지도의 철도 헥스변이 군데군데 빠져 있어, 실제 지도 대신 작은 구간에서 판정을 확인한다

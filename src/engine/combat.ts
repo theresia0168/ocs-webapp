@@ -285,14 +285,19 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
   // 3) AR 유닛
   // 고른 AR 유닛이 그사이 빠졌으면 (예: Sicily II 2.6b 항복) 남은 유닛 중 최고 AR로 (9.6)
   const arA = attackers.find((u) => u.id === opts.arAttacker && !u.dead) ?? bestAR(attackers);
-  const arD = defenders.find((u) => u.id === opts.arDefender && !u.dead) ?? bestAR(defenders);
+  // 게임 규칙이 방어측 AR 유닛을 정하면 그것이 먼저 (예: Case Blue 3.5i)
+  const forced = ctx.rules.defenderAr?.(s, defenders) ?? null;
+  const forcedUnit = forced ? defenders.find((u) => u.id === forced.unitId && !u.dead) : undefined;
+  const arD = forcedUnit ?? defenders.find((u) => u.id === opts.arDefender && !u.dead) ?? bestAR(defenders);
+  const arDv = forcedUnit ? forced!.ar : effectiveAR(arD);
+  if (forcedUnit) summary.push(`방어측 AR: ${arD.name} ${arDv} — ${forced!.rule}`);
   // 4) 지형·승산
   const b = bestDefense(s, ctx.map, attackers, defenders, hex, ds.supplied, !!opts.beach);
   summary.push(`방어 지형: ${b.defTerrain.label} (${b.cat})` + Object.entries(b.attackTerrain).map(([h, o]) => ` · ${h}→${o.label}`).join(''));
   summary.push(`전투력 ${+b.att.toFixed(2)} : ${+b.def.toFixed(2)} → ${b.oddsLabel}`);
   // 5) DRM
   const hog = hedgehogAt(s, hex);
-  const drm = effectiveAR(arA) - effectiveAR(arD);
+  const drm = effectiveAR(arA) - arDv;
   // 6) 기습 (9.8)
   const sr = roll2d6(s.rng);
   const sMod = sr.total + drm - (hog ? 1 : 0);
@@ -326,12 +331,13 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
     attackerIds: attackers.map((u) => u.id), defenderIds: defenders.map((u) => u.id),
     enemyHexesAtStart: [...new Set(attackers.map((u) => u.hex!))],
     attackHexes: hexes, arAttacker: arA.id, arDefender: arD.id,
+    ...(forcedUnit ? { defenderRule: { rule: forced!.rule, lossLast: forced!.lossLast, optionsAsLosses: forced!.optionsAsLosses } } : {}),
     result: res, stage: 'attacker', attackerRetreated: false,
     suppliedAttackers: attackers.map((u) => u.id), exploitEligible, summary,
     beach: opts.beach ? { lcId: opts.beach } : undefined,
     calc: {
       att: +b.att.toFixed(2), def: +b.def.toFixed(2), odds: b.oddsLabel, cat: b.cat, terrain: b.defTerrain.label, supplied: ds.supplied,
-      arA: { id: arA.id, ar: effectiveAR(arA) }, arD: { id: arD.id, ar: effectiveAR(arD) }, drm, hog: hog?.level ?? 0,
+      arA: { id: arA.id, ar: effectiveAR(arA) }, arD: { id: arD.id, ar: arDv }, drm, hog: hog?.level ?? 0,
       sDice, sMod, surprise: sSev === 1 ? 'atk' : sSev === 2 ? 'def' : null, shift, colLabel, cDice: [...cr.dice], cMod: mod,
     },
     effects: [],
@@ -340,7 +346,7 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
   // 결과 알림 (시작 굴림과 같은 방식: 헥스로 이동하며 한 단계씩)
   const side = (r: { loss: number; option: number; exploit?: number; dg?: boolean }) => [r.loss ? `손실 ${r.loss}` : '', r.option ? `옵션 ${r.option}` : '', r.exploit ? `돌파 e${r.exploit}` : '', r.dg ? 'DG' : ''].filter(Boolean).join(' · ') || '없음';
   notify(s, `${overrun ? '오버런' : '전투'} — ${hex}`, summary, 'roll', [
-    { hex, place: `기습 굴림 (9.8) · ${b.oddsLabel}`, dice: sDice, mod: `AR ${arA.name} ${effectiveAR(arA)} − ${arD.name} ${effectiveAR(arD)} = ${fmt(drm) || '±0'}${hog ? ', 진지 −1' : ''}`, result: sTxt, detail: `전투력 ${+b.att.toFixed(2)} : ${+b.def.toFixed(2)}${ds.supplied ? '' : ' (방어측 보급 없음 ½)'} · ${b.defTerrain.label}`, severity: sSev },
+    { hex, place: `기습 굴림 (9.8) · ${b.oddsLabel}`, dice: sDice, mod: `AR ${arA.name} ${effectiveAR(arA)} − ${arD.name} ${arDv} = ${fmt(drm) || '±0'}${hog ? ', 진지 −1' : ''}`, result: sTxt, detail: `전투력 ${+b.att.toFixed(2)} : ${+b.def.toFixed(2)}${ds.supplied ? '' : ' (방어측 보급 없음 ½)'} · ${b.defTerrain.label}`, severity: sSev },
     { hex, place: `전투 굴림 (9.9) · ${colLabel} 열`, dice: [...cr.dice], mod: `DRM ${fmt(drm) || '±0'}${hog ? ` −${hog.level}(진지)` : ''} = ${mod}`, result: text, detail: `공격측: ${side(res.attacker)} / 방어측: ${side(res.defender)}`, severity: res.attacker.loss || res.attacker.option > res.defender.option ? 2 : res.defender.loss ? 0 : 1 },
   ]);
   logp(s, `${overrun ? '오버런' : '공격'}: ${attackers.map((u) => u.name).join(', ')} → ${hex}`);
@@ -509,7 +515,9 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   if (!p || p.stage !== 'defender') throw new RuleError('방어측 결과 단계가 아님');
   const n0 = s.log.length;
   const def = p.defenderIds.map((id) => unitById(s, id)).filter((u) => !u.dead && u.hex === p.defenderHex);
-  const ordered = lossOrdered(def, p.arDefender, ch.lossOrder);
+  let ordered = lossOrdered(def, p.arDefender, ch.lossOrder);
+  // 게임 규칙이 정한 AR 유닛은 마지막에 손실 (예: Case Blue 3.5i)
+  if (p.defenderRule?.lossLast) { const ar = ordered.find((u) => u.id === p.arDefender); if (ar) ordered = [...ordered.filter((u) => u !== ar), ar]; }
   const r = p.result.defender;
   const anyResult = r.loss || r.option || r.dg;
   if (anyResult) for (const u of def) if (u.mode === 'reserve') u.mode = null; // 5.7d
@@ -517,13 +525,14 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   const took = new Map<string, number>();
   if (r.loss) { logp(s, `방어측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true, took); }
   const attackersLeft = p.attackerIds.some((id) => !unitById(s, id).dead);
-  const ignorable = p.attackerRetreated || !attackersLeft;
+  const mustLose = !!p.defenderRule?.optionsAsLosses; // 옵션을 모두 손실로, 무시도 못 함
+  const ignorable = !mustLose && (p.attackerRetreated || !attackersLeft);
   let o = r.option;
   if (o && ignorable && !ch.applyIgnorableOption) { logp(s, `방어측 옵션 ${o} 무시 (9.10c)`); o = 0; }
   if (o > 0) {
     const left = ordered.filter((u) => !u.dead);
-    const asLoss = Math.max(0, Math.min(o, ch.optionAsLoss ?? 0));
-    if (asLoss) { logp(s, `방어측 옵션 ${asLoss}스텝 손실`); applyStepLosses(s, left, asLoss, true, took); }
+    const asLoss = mustLose ? o : Math.max(0, Math.min(o, ch.optionAsLoss ?? 0));
+    if (asLoss) { logp(s, `방어측 옵션 ${asLoss}스텝 손실${mustLose ? ` — ${p.defenderRule!.rule}` : ''}`); applyStepLosses(s, left, asLoss, true, took); }
     const ret = o - asLoss;
     const still = left.filter((u) => !u.dead);
     if (ret > 0 && still.length) {

@@ -43,6 +43,7 @@ import { sovietDropBlocked } from './airdrop';
 import { entryLines } from './entry';
 import { hedgehogLimit, hedgehogLimitFeature } from './hedgehogLimit';
 import { mmdBlocked, mmdSetupBases } from './mmd';
+import { nkvdDefenderAr } from './nkvd';
 import { moscowFeature, moscowRebuildBlocked } from './moscow';
 import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
@@ -73,6 +74,7 @@ export { sovietArtilleryBlocked } from './sovietArtillery';
 export { GUDERIAN_MULT, startDatesInit } from './startDates';
 export { RED_AIR_RANGE, redAirBlocked } from './redAirForce';
 export { inMmdArea, isMmd, mmdBlocked, MMD_RANGE } from './mmd';
+export { isNkvdBorder, nkvdDefenderAr } from './nkvd';
 export { hedgehogLimit } from './hedgehogLimit';
 export { WORKER_LIMIT, STALINGRAD_WORKERS, stalingradWorkerProblem, workerHexOk, workerProblem } from './workers';
 export { moscowRebuildBlocked, withholdArrivals } from './moscow';
@@ -140,6 +142,7 @@ export const CBGB2_RULES: GameRules = {
   missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m),
   airDrop: { targetBlocked: (s, side, hex) => { const map = cbMap(); return map ? sovietDropBlocked(s, { map, rules: CBGB2_RULES }, side, hex) : null; } }, // 3.4f
   rebuildBlocked: moscowRebuildBlocked, // 4.7c
+  defenderAr: nkvdDefenderAr, // 3.5i
   buildLimit: hedgehogLimit, // 3.5k
   setupBases: mmdSetupBases, // 3.4c MMD 항공기의 배치·도착 기지
   railCap: cbRailCapOf,

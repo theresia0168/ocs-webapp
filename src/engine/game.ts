@@ -183,6 +183,9 @@ export interface GameRules {
   /** 보충표 (13.5): 국적 그룹별로 주사위 → 결과 */
   replGroups: Record<Side, string[]>;
   rollRepl(side: Side, group: string, roll: number): { air: number; paxOrEq: number; pax: number };
+  /** 게임 규칙이 방어측 AR 유닛과 AR 값을 정한다 (없으면 null — 방어측이 고른 유닛·최고 AR). 예: Case Blue 3.5i NKVD 국경 연대.
+   *  lossLast = 그 유닛은 헥스에서 마지막으로 손실을 받는다, optionsAsLosses = 방어측 옵션을 모두 스텝 손실로 (공격측이 물러나도 무시 못 함) */
+  defenderAr?(s: GameState, defenders: Unit[]): { unitId: string; ar: number; rule: string; lossLast?: boolean; optionsAsLosses?: boolean } | null;
   /** 게임 규칙이 이 유닛의 재건을 막는 이유 (없으면 null). 예: Case Blue 4.7c 모스크바 함락 중 AR 4 소련 유닛 */
   rebuildBlocked?(s: GameState, u: Unit): string | null;
   /** 재건 비용 (Rebuild Table) */
@@ -222,6 +225,8 @@ export interface PendingCombat {
   attackHexes: HexId[];
   arAttacker: string;
   arDefender: string;
+  /** 게임 규칙이 방어측 AR 유닛을 정했을 때 (GameRules.defenderAr): 그 유닛은 마지막에 손실, 방어측 옵션은 모두 손실로 */
+  defenderRule?: { rule: string; lossLast?: boolean; optionsAsLosses?: boolean };
   result: { attacker: { loss: number; option: number; exploit?: number }; defender: { loss: number; option: number; dg?: boolean }; text: string };
   /** 진행 단계 */
   stage: 'defSupply' | 'attacker' | 'defender' | 'advance' | 'done';
