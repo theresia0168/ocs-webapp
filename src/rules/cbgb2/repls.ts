@@ -140,6 +140,7 @@ export const replsFeature: CbFeature = {
       const bad = secondReplProblem(s);
       if (bad) throw new RuleError(bad);
       cbMarkers(s).repl2Turn = s.pos.turn;
+      if (!cbMarkers(s).donCrossed) { cbMarkers(s).donCrossed = true; logp(s, '3.5k: 독일이 돈 강 북쪽으로 건넌 것으로 표시 (1.13b와 같은 조건) — 소련의 레벨 3·4 진지 허용'); }
       const lines = rollCbRepls(s, 'allied');
       logp(s, '소련: 보충표 두 번째 굴림 (1.13b — 추축 전투 유닛이 돈 강 북쪽에 있음)');
       notify(s, '소련 보충표 두 번째 굴림 (1.13b)', lines, 'roll');

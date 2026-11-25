@@ -40,6 +40,7 @@ import type { CbFeature } from './feature';
 import { markersFeature } from './markers';
 import { massiveChoosesFlight, massiveFeature } from './massive';
 import { sovietDropBlocked } from './airdrop';
+import { hedgehogLimit, hedgehogLimitFeature } from './hedgehogLimit';
 import { mmdBlocked, mmdSetupBases } from './mmd';
 import { moscowFeature, moscowRebuildBlocked } from './moscow';
 import { noRetreatBlocks } from './noRetreat';
@@ -70,6 +71,7 @@ export { sovietArtilleryBlocked } from './sovietArtillery';
 export { GUDERIAN_MULT, startDatesInit } from './startDates';
 export { RED_AIR_RANGE, redAirBlocked } from './redAirForce';
 export { inMmdArea, isMmd, mmdBlocked, MMD_RANGE } from './mmd';
+export { hedgehogLimit } from './hedgehogLimit';
 export { moscowRebuildBlocked, withholdArrivals } from './moscow';
 export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
@@ -82,7 +84,7 @@ export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature];
+export const CB_FEATURES: CbFeature[] = [moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
@@ -133,6 +135,7 @@ export const CBGB2_RULES: GameRules = {
   missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m),
   airDrop: { targetBlocked: (s, side, hex) => { const map = cbMap(); return map ? sovietDropBlocked(s, { map, rules: CBGB2_RULES }, side, hex) : null; } }, // 3.4f
   rebuildBlocked: moscowRebuildBlocked, // 4.7c
+  buildLimit: hedgehogLimit, // 3.5k
   setupBases: mmdSetupBases, // 3.4c MMD 항공기의 배치·도착 기지
   railCap: cbRailCapOf,
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다

@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { effectiveMA, onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -989,6 +989,34 @@ describe('GBII 승리 점수 (4.6)', () => {
   }, 60000);
 });
 
+describe('소련 진지 레벨 제한 (3.5k)', () => {
+  it('EatG·Case Blue 지도에서 소련은 레벨 2까지 — 세바스토폴 5헥스 안·GBII·독일은 예외, 돈 강 도하 표시 뒤 해제', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const hex = 'EatG C20.20', gb = 'GB B30.20', sev = hexes.find((h) => h.id.startsWith('CB ') && hexDistance(h.id, SEVASTOPOL[0]!) === 5)!.id;
+    s.hedgehogs = s.hedgehogs.filter((h) => ![hex, gb, sev].includes(h.hex));
+    expect(hedgehogLimit(s, 'allied', 'hedgehog', hex)).toBeNull(); // 레벨 0 → 1
+    s.hedgehogs.push({ hex, side: 'allied', level: 1, changedTurn: -1 });
+    expect(hedgehogLimit(s, 'allied', 'hedgehog', hex)).toBeNull(); // 1 → 2
+    s.hedgehogs.find((h) => h.hex === hex)!.level = 2;
+    expect(hedgehogLimit(s, 'allied', 'hedgehog', hex)).toMatch(/3\.5k/); // 2 → 3 금지
+    expect(hedgehogLimit(s, 'allied', 'newAirbase', hex)).toBeNull();
+    expect(hedgehogLimit(s, 'axis', 'hedgehog', hex)).toBeNull();
+    s.hedgehogs.push({ hex: gb, side: 'allied', level: 3, changedTurn: -1 }, { hex: sev, side: 'allied', level: 3, changedTurn: -1 });
+    expect(hedgehogLimit(s, 'allied', 'hedgehog', gb)).toBeNull();
+    expect(hedgehogLimit(s, 'allied', 'hedgehog', sev)).toBeNull();
+    // 버튼: 소련 차례, 레벨 2 진지 헥스에서만
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('3.5k'))!;
+    s.pos = { ...s.pos, playerTurn: s.pos.playerTurn };
+    if (phasingSide(s.pos) === 'allied') {
+      expect(feat.hexActions!(s, map, hex).map((a) => a.id)).toEqual(['don-crossed']);
+      expect(feat.hexActions!(s, map, gb)).toEqual([]);
+      feat.actions!['don-crossed']!(s, ctx, hex);
+    } else cbMarkers(s).donCrossed = true;
+    expect(hedgehogLimit(s, 'allied', 'hedgehog', hex)).toBeNull();
+    expect(feat.hexActions!(s, map, hex)).toEqual([]);
+  });
+});
+
 describe('소련 보충표 두 번 (1.13b)', () => {
   it('소련 증원 페이즈에, EatG 지도 C에 추축 전투 유닛이 있을 때 턴에 한 번 더 굴린다', () => {
     let s = build('cbgb2-cb-7-3-7-4');
@@ -1006,6 +1034,7 @@ describe('소련 보충표 두 번 (1.13b)', () => {
     feat.actions!.repl2!(s, ctx, 'EatG C20.20');
     expect(s.log.slice(logs).join(' / ')).toMatch(/보충표 \(1\.13\).*두 번째 굴림 \(1\.13b/);
     expect(secondReplProblem(s)).toMatch(/턴에 한 번/);
+    expect(cbMarkers(s).donCrossed).toBe(true); // 같은 조건이라 3.5k 표시도 켜진다
     expect(() => feat.actions!.repl2!(s, ctx, 'EatG C20.20')).toThrow(/턴에 한 번/);
     // GBII만 쓰는 판에는 없다
     const g = build('cbgb2-gbii-7-1');
