@@ -553,6 +553,8 @@ function onRollButton(what: 'go' | 'cancel'): void {
 function renderGate(): void {
   const el = document.getElementById('rollGate'); if (!el) return;
   const g = gate;
+  // 굴리기를 기다리는 동안 전투·공중전 창과 결정 패널의 결정 버튼을 흐리게 잠금 (명령은 run()이 어차피 막음 — 눌리는 것처럼 보이지 않게)
+  document.body.classList.toggle('gating', !!g);
   if (!g) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
   const me = mySide();
