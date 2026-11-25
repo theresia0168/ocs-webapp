@@ -1093,6 +1093,23 @@ const LOG_CATS: Array<[string, string, RegExp | null]> = [
 let logTab = 'all';
 try { logTab = localStorage.getItem('ocs.logTab') ?? 'all'; } catch { /* 저장소 없음 */ }
 
+/** 전장의 안개 (4.9a): 기록에서 상대 지상 유닛의 이름·스텝 수를 가림 (항공기는 4.9d로 공개). 보는 진영이 바뀔 때만 다시 만듦 */
+let fogNameCache: { key: string; re: RegExp | null } = { key: '', re: null };
+function fogLogLine(l: string, vs: Side | null): string {
+  if (!vs) return l;
+  const key = `${vs}|${game.units.length}|${game.scenarioId ?? ''}`;
+  if (fogNameCache.key !== key) {
+    const names = [...new Set(game.units.filter((u) => u.side !== vs).map((u) => u.name))].filter((n) => n.length >= 3).sort((a, b) => b.length - a.length);
+    fogNameCache = { key, re: names.length ? new RegExp(names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g') : null };
+  }
+  const re = fogNameCache.re;
+  if (!re) return l;
+  re.lastIndex = 0;
+  if (!re.test(l)) return l;
+  re.lastIndex = 0;
+  return l.replace(re, '적 유닛').replace(/\s*\(\d+\/\d+\)/g, '');
+}
+
 function renderLog(): void {
   const logEl = $('log');
   const chatOn = !!net || chat.length > 0;
@@ -1117,6 +1134,7 @@ function renderLog(): void {
   for (const l of lines) if (!l.startsWith('→')) for (const [k, , re] of LOG_CATS) if (!re || re.test(l)) counts[k] = (counts[k] ?? 0) + 1;
   $('logtabs').innerHTML = LOG_CATS.map(([k, label]) => `<button data-logtab="${k}" class="${logTab === k ? 'on' : ''}">${label}<b>${counts[k] ?? 0}</b></button>`).join('') + chatBtn;
   const re = LOG_CATS.find(([k]) => k === logTab)?.[2] ?? null;
+  const fogVs = replay ? null : viewerSide();
   // 분류 탭에서는 해당 줄이 있는 단계의 구분선만 남김
   const out: string[] = [];
   let pendingHead: string | null = null;
@@ -1131,7 +1149,8 @@ function renderLog(): void {
     if (pendingHead) { out.push(pendingHead); pendingHead = null; }
     const sub = /^\s/.test(l);
     const cls = l.includes('✖') ? 'lkill' : /굴림|판정/.test(l) ? 'lroll' : '';
-    out.push(`<div class="lline ${cls} ${sub ? 'lsub' : ''}" title="${esc(l.trim())}">${rich(l.trim())}</div>`);
+    const shown = fogLogLine(l.trim(), fogVs);
+    out.push(`<div class="lline ${cls} ${sub ? 'lsub' : ''}" title="${esc(shown)}">${rich(shown)}</div>`);
   }
   if (pendingHead && !re) out.push(pendingHead);
   logEl.innerHTML = out.join('') || '<div class="muted">이 분류의 기록이 아직 없습니다</div>';
@@ -1790,7 +1809,13 @@ function renderCombatFight(): void {
       + (im ? `<img src="${esc(counterUrl(im))}" alt="">` : `<span>${esc(u.name)}</span>`)
       + (o.badge ? `<span class="bdg">${o.badge}</span>` : '') + `<span class="tag">${esc(u.dead ? '제거' : o.tag ?? `${face(u).strength} · AR${effectiveAR(u)}`)}</span></div>`;
   };
-  const hidden = (n: number) => (n > 0 ? `<div class="afc empty" title="전장의 안개 (4.9b)">?${n > 1 ? `<span class="tag">+${n}</span>` : ''}</div>` : '');
+  // 전장의 안개 (4.9a·b): 상대 스택 속은 볼 수 없다 — 헥스마다 맨 위 보이는 유닛만, 나머지는 '?' 한 칸 (몇 개인지도 모름).
+  // 전투 중 공개되는 것은 AR·대전차 효과·전체 전투력뿐 (판정 칸의 수치)
+  const hideSide = (sd: Side) => !!vs && vs !== sd;
+  const fogStack = (sd: Side, hexes: HexId[]) => {
+    const tops = [...new Set(hexes)].map((h) => visibleTop(game.units.filter((x) => x.hex === h && x.side === sd && onMap(x)))).filter((x): x is Unit => !!x);
+    return tops.map((t) => card(t, { tag: '보이는 유닛' })).join('') + `<div class="afc empty" title="전장의 안개 (4.9a): 적 스택 속은 볼 수 없음">?<span class="tag">스택 비공개</span></div>`;
+  };
   const side = (cls: string, s: Side, role: string, body: string) => `<div class="afside ${cls} ${s}"><h4>${SIDE_KO[s]} · ${role}</h4><div class="afroster">${body}</div></div>`;
   const frame = (title: string, rule: string, status: string, left: string, zone: string, right: string, below: string, btns: string, fk: string) => {
     const forced = !!pick; // 지도에서 고르는 중 (후퇴 도착지 등) — 창을 접어 지도를 보여 줌
@@ -1812,9 +1837,8 @@ function renderCombatFight(): void {
     const mine = isMine(aside);
     const left = side('left', aside, '공격측', t.eligible.map((u) => card(u, { cls: sel.has(u.id) ? 'up' : 'out', act: mine ? `cbsel:${u.id}` : undefined, badge: u === ar ? 'AR' : undefined })).join(''));
     const defs = combatUnitsAt(game, t.hex, dside);
-    const fogged = !!vs && vs !== dside;
-    const top = fogged ? visibleTop(defs) : null;
-    const right = side('right', dside, '방어측', fogged ? card(top ?? undefined, { tag: '?' }) + hidden(defs.length - (top ? 1 : 0)) : defs.map((u) => card(u, { tag: `방어 ${face(u).strength} · AR${effectiveAR(u)}` })).join(''));
+    const fogged = hideSide(dside);
+    const right = side('right', dside, '방어측', fogged ? fogStack(dside, [t.hex]) : defs.map((u) => card(u, { tag: `방어 ${face(u).strength} · AR${effectiveAR(u)}` })).join(''));
     let zone = '', btns = '';
     if (!chosen.length) zone = `<div class="afduel"><div class="afc empty">?</div><span class="vs">VS</span><div class="afc empty">${esc(t.hex)}</div></div><div style="font-size:13px;color:#b8c4d4">공격할 유닛을 누르세요</div>`;
     else {
@@ -1880,11 +1904,19 @@ function renderCombatFight(): void {
     if (ordering && lossSide === 'd' && lossIds.includes(id)) return card(u, { cls: id === lossAr ? 'up' : 'can', act: id === lossAr ? undefined : `cbloss:${id}`, badge: String(orderOf(id)) });
     return card(u, { badge: id === p.arDefender && c ? 'AR' : undefined, tag: u && !u.dead && u.hex !== p.defenderHex ? `후퇴 → ${u.hex}` : undefined });
   };
-  const left = side('left', aside, '공격측', p.attackerIds.map(atkCard).join(''));
+  // 상대 쪽은 맨 위 보이는 유닛만 (판정 뒤에도 — 4.9b는 유닛을 보여 줄 필요가 없다고 함). 후퇴한 유닛은 옮겨 간 헥스의 맨 위
+  const where = (ids: string[], fallback: HexId[]) => { const hs = ids.map(U).filter((u) => u && !u.dead && u.hex && !u.hex.startsWith('box:')).map((u) => u.hex!); return hs.length ? hs : fallback; };
+  const left = side('left', aside, '공격측', hideSide(aside) ? fogStack(aside, where(p.attackerIds, p.attackHexes)) : p.attackerIds.map(atkCard).join(''));
   // 판정 전 방어측 내용은 공격측에게 가림 (4.9b)
-  const fogD = !c && !!vs && vs !== dside;
-  const topD = fogD ? visibleTop(defsAlive as Unit[]) : null;
-  const right = side('right', dside, '방어측', fogD ? card(topD ?? undefined, { tag: '?' }) + hidden(defsAlive.length - (topD ? 1 : 0)) : p.defenderIds.map(defCard).join(''));
+  const right = side('right', dside, '방어측', hideSide(dside) ? fogStack(dside, where(p.defenderIds, [p.defenderHex])) : p.defenderIds.map(defCard).join(''));
+  // 기록 줄: 상대 유닛 이름과 스텝 수는 가림 (4.9a — 상대의 스텝 손실은 알 수 없음)
+  const oppUnits = vs ? [...p.attackerIds, ...p.defenderIds].map(U).filter((u) => u && u.side !== vs) : [];
+  const redact = (l: string) => {
+    if (!oppUnits.length) return l;
+    let t = l, hit = false;
+    for (const u of [...oppUnits].sort((a, b) => b.name.length - a.name.length)) if (t.includes(u.name)) { t = t.split(u.name).join('적 유닛'); hit = true; }
+    return hit ? t.replace(/\s*\(\d+\/\d+\)/g, '') : t;
+  };
 
   // 가운데: 판정 과정
   let zone = '';
@@ -1901,16 +1933,19 @@ function renderCombatFight(): void {
       + `<div class="afsplit"><div><div class="aflbl">공격측</div><div class="afres">${chipsOf(r.attacker, 'hit')}</div></div><div><div class="aflbl">방어측</div><div class="afres">${chipsOf(r.defender, 'ok')}</div></div></div>`;
   } else if (p.stage === 'defSupply' && p.pre) {
     const pre = p.pre, can = pre.defAvailT >= pre.defCost;
-    zone = `<div class="aflbl">방어측 보급 결정 (9.5)</div><div class="afcalc">${fmtTokens(pre.defCost)}</div>`
-      + `<div class="afnote">방어 RE 1 이하면 1T · 쓸 수 있는 SP ${pre.defAvailT >= 999 ? '무제한' : fmtTokens(pre.defAvailT)}${!can && pre.defInternal.length ? ` · 모자라면 내부 비축 (${esc(pre.defInternal.join(', '))})` : ''}</div>`
-      + `<div class="afnote">내지 않으면 방어력이 절반 (9.5 B)</div>`
-      + (defsAlive.length > 1 ? `<div class="afnote">방어측 AR 유닛 (9.6): 오른쪽 카운터를 눌러 고름 — 첫 스텝 손실을 입음 (9.11c)</div>` : '')
-      + p.summary.map((l) => `<div class="afnote">${esc(l)}</div>`).join('');
-  } else zone = p.summary.map((l) => `<div class="afnote">${esc(l)}</div>`).join('');
+    zone = `<div class="aflbl">방어측 보급 결정 (9.5)</div>`
+      + (hideSide(dside)
+        ? `<div class="afnote">방어측이 보급을 낼지 정하는 중 — 방어측의 보급·유닛은 비공개 (4.9)</div>`
+        : `<div class="afcalc">${fmtTokens(pre.defCost)}</div>`
+          + `<div class="afnote">방어 RE 1 이하면 1T · 쓸 수 있는 SP ${pre.defAvailT >= 999 ? '무제한' : fmtTokens(pre.defAvailT)}${!can && pre.defInternal.length ? ` · 모자라면 내부 비축 (${esc(pre.defInternal.join(', '))})` : ''}</div>`
+          + `<div class="afnote">내지 않으면 방어력이 절반 (9.5 B)</div>`
+          + (defsAlive.length > 1 ? `<div class="afnote">방어측 AR 유닛 (9.6): 오른쪽 카운터를 눌러 고름 — 첫 스텝 손실을 입음 (9.11c)</div>` : ''))
+      + p.summary.map((l) => `<div class="afnote">${esc(redact(l))}</div>`).join('');
+  } else zone = p.summary.map((l) => `<div class="afnote">${esc(redact(l))}</div>`).join('');
 
   // 아래: 결과 적용 기록
   const eff = (p.effects ?? []).filter(Boolean);
-  const below = eff.length ? `<div class="afrounds">${eff.map((l) => `<div class="afround">${esc(l)}</div>`).join('')}</div>` : '';
+  const below = eff.length ? `<div class="afrounds">${eff.map((l) => `<div class="afround">${esc(redact(l))}</div>`).join('')}</div>` : '';
 
   let status = '', btns = '';
   const wait = (s: Side) => `${SIDE_KO[s]} 플레이어가 고르는 중…`;
