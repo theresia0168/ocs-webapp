@@ -34,6 +34,7 @@
 - Sicily II의 박스 ↔ 지도 규칙(1.2d 이탈리아 끝 박스, 1.5b Floating Forces ↔ NRP, 2.1b 섬 도착 증원)과 박스 이름·설명을 코어(state.ts·main.ts)에서 Sicily II 모듈로 (`src/rules/sicily2/boxes.ts`). 엔진엔 범용 `GameRules.boxes`(exitTargets·exit·entryBoxes·enter)·`placeNames`·`placeHelp` 훅만, '섬 도착' 대기 칸·안내는 `titleTrays`·`titleTodos`로. 동작은 그대로, 박스 이동 테스트 추가
 
 ### 추가
+- Case Blue + GBII 소련 전차 군단 밀집 (3.5c): 소련 이동 페이즈가 끝날 때 지도 위의 전차 군단 유닛이 서로 모두 인접(또는 같은 헥스)해 있지 않으면 군단 전체와 함께 쌓인 유닛이 DG — 알림. 이 DG는 정리 페이즈에 풀리지 않고, 다시 모인 소련 이동 페이즈 끝에 풀림. 기병·기계화·공수 군단은 해당 없음
 - Sicily II 시나리오 6: 7월 10일 연합 항모·순양함·구축함은 NRP 두 곳만 (상륙정은 모든 NRP). 해석: 그 턴에 연합 전투 함선이 머무는 NRP 헥스가 두 곳을 넘게 되는 이동(함선 이동·Floating Forces → NRP)을 막음, 지나가는 것은 허용. 엔진: `shipMoveLimit` 훅, 시나리오 값 `warshipNrpLimit`
 - Sicily II 시나리오 5 미리 놓인 공수 강하의 요격도 공중전 창(14.3e)으로: 방어측이 고른 요격기와 수송기가 라운드마다 기체를 고르며 싸우고(나머지 자동 가능), 끝나면 대공(14.4) → 화물 귀환·상실 → 산개·성공 굴림으로 이어짐 (전에는 그 자리에서 자동 공중전). 엔진: `air.startTitleIntercept`, 공중전 표지 `mission.title`, `GameRules.afterTitleAirCombat` 훅
 - Case Blue 6.1 소련 보급원을 책대로: 지도 K 남쪽 가장자리의 별 표시 헥스 여섯(K11.01·K20.01·K31.01·K38.01·K50.01·K55.01)과 K45.35뿐 (전에는 동쪽 가장자리 전체). 별 표시는 지도 그림에서 찾음. 카스피해 항구는 항구 데이터가 없어 빠짐

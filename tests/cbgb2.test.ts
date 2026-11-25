@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -541,6 +541,51 @@ describe('스탈린과 정부 (4.5)', () => {
     expect(s.mapMarkers!.some((m) => m.label === 'Stalin')).toBe(false);
     expect(feat.beforeArrivals!(s, 'axis')).toEqual([]);
   }, 60000);
+});
+
+describe('소련 전차 군단 밀집 (3.5c)', () => {
+  it('전차 군단 편제만 해당', () => {
+    expect(isTankCorps('3.Tk')).toBe(true);
+    expect(isTankCorps('1.GdTk')).toBe(true);
+    expect(isTankCorps('15.Tk(II)')).toBe(true);
+    expect(isTankCorps('1.Mech')).toBe(false);
+    expect(isTankCorps('1.Pz')).toBe(false);
+    expect(isTankCorps(undefined)).toBe(false);
+  });
+  it('소련 이동 페이즈 끝에 흩어져 있으면 군단 전체 DG, 정리 페이즈에도 안 풀리고, 다시 모이면 풀린다', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles'))); // 1 전차 군단이 한 헥스에 모여 있다
+    const corps = new Map<string, any[]>();
+    for (const u of s.units) if (u.side === 'allied' && onMap(u) && u.kind !== 'transport' && isTankCorps(u.formation)) (corps.get(u.formation!) ?? corps.set(u.formation!, []).get(u.formation!)!).push(u);
+    const [name, units] = [...corps].find(([, us]) => us.length >= 2 && compact(us))!;
+    expect(name).toBeTruthy();
+    // 시작 상태에서 검사하면 이 군단은 멀쩡하다
+    expect(checkTankCorps(s).broken).not.toContain(name);
+    // 한 유닛을 멀리 떼어 놓고 소련 이동 페이즈를 끝낸다
+    const far = hexes.find((h) => h.zone === map.hex(units[0].hex)!.zone && hexDistance(h.id, units[0].hex) === 6 && !s.units.some((u) => u.hex === h.id))!.id;
+    let n = 0;
+    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.barrage') && n < 80) { s = advanceStep(ctx, s); n++; }
+    const ids = units.map((u) => u.id);
+    const home = s.units.find((u) => u.id === ids[0])!.hex!;
+    s.units.find((u) => u.id === ids[0])!.hex = far;
+    s = advanceStep(ctx, s); // → 소련 보급 페이즈: 검사
+    expect(cbMarkers(s).tankDg).toContain(name);
+    expect(s.units.filter((u) => ids.includes(u.id) && onMap(u)).every((u) => u.mode === 'dg')).toBe(true);
+    expect(s.log.some((l) => /3\.5c 전차 군단 밀집/.test(l))).toBe(true);
+    // 소련 정리 페이즈를 지나 추축 턴으로 넘어가도 DG가 유지된다
+    while (phasingSide(s.pos) === 'allied') s = advanceStep(ctx, s);
+    s = advanceStep(ctx, s);
+    const live = () => s.units.filter((u) => ids.includes(u.id) && onMap(u)); // 떼어 놓은 유닛은 보급이 끊겨 없어질 수 있다
+    expect(live().length).toBeGreaterThanOrEqual(2);
+    expect(live().every((u) => u.mode === 'dg')).toBe(true);
+    // 다시 모으고 다음 소련 이동 페이즈를 끝내면 풀린다
+    n = 0;
+    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.barrage') && n < 80) { s = advanceStep(ctx, s); n++; }
+    const moved = s.units.find((u) => u.id === ids[0])!;
+    if (onMap(moved)) moved.hex = home;
+    s = advanceStep(ctx, s);
+    expect(cbMarkers(s).tankDg).not.toContain(name);
+    expect(live().every((u) => u.mode !== 'dg')).toBe(true);
+  }, 120000);
 });
 
 describe('플레이 구역은 게임 상태로 판정한다', () => {

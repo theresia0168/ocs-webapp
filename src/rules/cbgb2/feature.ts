@@ -25,6 +25,8 @@ export interface CbFeature {
   extraSupplySources?(s: GameState, map: MapData, side: Side): HexId[];
   /** 보급선 없이도 보급으로 치는 유닛 */
   alwaysSupplied?(s: GameState, map: MapData, u: Unit): boolean;
+  /** 새 단계에 들어섰을 때 (엔진의 단계 건너뛰기 훅이 불리는 시점 — 상태를 고칠 수 있다) */
+  onStepEnter?(s: GameState): void;
   /** 지금 단계를 건너뛰는 이유 */
   skipStep?(s: GameState): string | null;
   /** 이번 턴 첫 플레이어 고정 */
