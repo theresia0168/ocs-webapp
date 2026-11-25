@@ -160,6 +160,17 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
 }
 
 /** 첫 단계의 자동 처리 실행 (newGame 직후 한 번) */
+/**
+ * 불러온 판(예전 저장·온라인으로 받은 판)을 지금 규칙에 맞춤 — 판의 진행은 바꾸지 않음.
+ * 18.2: 아직 항모에 안 묶인 탑재기를 묶어 같은 헥스의 항모마다 별개 기지로 (전에는 첫 명령 때 묶여, 그때까지 한 헥스에 섞여 보였음)
+ */
+export function prepareLoaded(ctx: Ctx, s: GameState): GameState {
+  if (!A.unattachedCarrierPlanes(s)) return s;
+  const t = clone(s);
+  A.syncCarrierPlanes(ctx, t, t);
+  return t;
+}
+
 export function beginGame(ctx: Ctx, prev: GameState): GameState {
   actCtx = ctx;
   const s = clone(prev);

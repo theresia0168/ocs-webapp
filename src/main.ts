@@ -5,7 +5,7 @@ import { hexDistance } from './engine/hexgrid';
 import { enemyZoc } from './engine/movement';
 import { currentStep, actingSide, phasingSide, PLAYER_TURN, PRE_TURN } from './engine/sequence';
 import {
-  Actions, advanceStep, beginGame, canMove, changeMode, describeStep, endMove, eliminateUnit, moveContext, moveUnits,
+  Actions, advanceStep, beginGame, prepareLoaded, canMove, changeMode, describeStep, endMove, eliminateUnit, moveContext, moveUnits,
   reachFor, releaseReserve, RuleError, makeCtx, type GameState,
 } from './engine/state';
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
@@ -3176,6 +3176,7 @@ function autosave(): void {
 }
 
 function enterGame(g: GameState, s: typeof session, keep?: { record?: GameRecord | null; chat?: ChatMsg[] }): void {
+  g = prepareLoaded(ctx, g); // 예전 저장: 항모 탑재기를 항모마다 묶음 (18.2)
   game = g; session = s;
   airFightClosed = g.lastAirCombat ? acKey(g.lastAirCombat) : '';
   cbClosed = g.lastCombat?.id ?? -1; // 불러온 판의 지난 전투 결과도 // 불러온 판의 지난 공중전 결과는 다시 띄우지 않음

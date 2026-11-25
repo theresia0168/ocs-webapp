@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata';
-import { beginGame, reachFor, RuleError, type GameState } from '../src/engine/state';
+import { beginGame, prepareLoaded, reachFor, RuleError, type GameState } from '../src/engine/state';
 import { actingSide, currentStep } from '../src/engine/sequence';
 import type { Ctx } from '../src/engine/supply';
 import { SICILY2_RULES } from '../src/rules/sicily2';
@@ -149,5 +149,14 @@ describe('항모는 항모마다 별개 기지 (18.2, Sicily II 시나리오 3)'
       expect(cv.name.startsWith(a.name.includes('CV-I') ? 'Indom' : 'Formid')).toBe(true);
     }
     expect(s.aircraft.filter((a) => a.active).every((a) => a.name.includes('Ju.88'))).toBe(true);
+  });
+  it('예전 저장(탑재기가 항모에 안 묶임)도 불러올 때 항모마다 묶임', () => {
+    const old = structuredClone(start('sicily2-3b', 1));
+    for (const a of old.aircraft) a.carrierId = undefined;
+    const g = prepareLoaded(ctx, old);
+    const ids = new Set(g.aircraft.filter((a) => /CV-[IF]/.test(a.name)).map((a) => a.carrierId));
+    expect(ids.size).toBe(2);
+    expect(ids.has(undefined)).toBe(false);
+    expect(prepareLoaded(ctx, g)).toBe(g); // 이미 묶였으면 그대로
   });
 });
