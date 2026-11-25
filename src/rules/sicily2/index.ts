@@ -25,8 +25,9 @@ import { buildLimit, carrierAllows, carrierRefitLimit, shipForbiddenHex, shipMov
 import { mapFlak, noteFlakLoss } from './flak';
 import { truckActions, truckHexActions } from './trucks';
 import { FF_BOX as LC_BOX, lcCheck } from './landing';
+import { axisDeployAuto, axisDeployBlock, axisDeployCommands, axisDeploySetupBlock, axisDeployTodos, axisDeployTrays } from './axisdeploy';
 
-const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands, ...emptyAttackCommands };
+const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands, ...emptyAttackCommands, ...axisDeployCommands };
 const WAIT_ANSWERS = ['dropIntercept'];
 import { PORT_DAMAGE_PCT } from '../ocs43-charts';
 import type { Side, Unit } from '../../engine/units';
@@ -264,8 +265,8 @@ export const SICILY2_RULES: GameRules = {
     if (s.titleWait && !WAIT_ANSWERS.includes(id)) throw new RuleError(s.titleWait.text);
     f(s, ctx, args);
   },
-  titleTodos: (s, ctx) => [...airborneTodos(s, ctx), ...scenario5Todos(s, ctx), ...islandTodos(s, ctx), ...garrisonTodos(s, ctx), ...emptyAttackTodos(s, ctx)],
-  titleTrays: (s, viewer) => [...scenario5Trays(s, viewer), ...islandTrays(s, viewer)], // 시나리오 5 상륙·공수 대기, 섬 도착
+  titleTodos: (s, ctx) => [...airborneTodos(s, ctx), ...scenario5Todos(s, ctx), ...islandTodos(s, ctx), ...garrisonTodos(s, ctx), ...emptyAttackTodos(s, ctx), ...axisDeployTodos(s, ctx)],
+  titleTrays: (s, viewer) => [...scenario5Trays(s, viewer), ...islandTrays(s, viewer), ...axisDeployTrays(s, viewer)], // 시나리오 5 상륙·공수 대기, 섬 도착
   boxes: sicilyBoxes, // 1.2d·1.5b·2.1b 박스 ↔ 지도
   noSeaTransportBoxes: ['box:Floating Forces'], // 3.2d
   lcLoadBoxes: [LC_BOX], // 3.2b Floating Forces 박스에서 상륙정 적재
@@ -278,7 +279,9 @@ export const SICILY2_RULES: GameRules = {
   carrierRefitLimit, // 3.4b 손상 항모 정비 0
   placeNames: PLACE_NAMES,
   placeHelp: PLACE_HELP,
-  blockAdvance: (s, ctx) => scenario5Block(s, ctx) ?? garrisonBlock(s, ctx),
+  blockAdvance: (s, ctx) => scenario5Block(s, ctx) ?? garrisonBlock(s, ctx) ?? axisDeployBlock(s, ctx),
+  setupBlock: axisDeploySetupBlock, // 4.4 추축 비밀 배치 헥스 기록
+  autoSetupTitle: axisDeployAuto,
   // 1.2a 추축 철도 수송량 0, 연합 0 → 8월부터 2 (도착표 31 July 턴 끝). 8월 첫 턴 = 3 Aug = 8턴
   railCap: (s, side) => (side === 'axis' ? 0 : s.pos.turn >= 8 ? 2 : 0),
   seaCap: (_s, side) => (side === 'allied' ? 8 : 4), // 3.2a 연합 8 SP, 2.2a 추축 4 SP

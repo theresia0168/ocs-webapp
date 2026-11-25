@@ -4,6 +4,7 @@
 // ⚠ 가정: 철도 통제(13.3h)·항구 소유는 시작 시 가장 가까운 전투 유닛의 진영으로 나눔
 
 import { splitLandingCraftNationality } from '../rules/sicily2/landing';
+import { setupAxisDeploy } from '../rules/sicily2/axisdeploy';
 import type { HexId } from '../engine/hexgrid';
 import { hexDistance } from '../engine/hexgrid';
 import type { MapData } from '../engine/mapdata';
@@ -166,6 +167,8 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
     s.aircraft = s.aircraft.filter((a) => !air.has(a.id));
     notes.push(`3.4c 북부 상륙: 구축함 ${drop.size}척(미군·영연방 2척씩 — 원문은 아무 4척), 항공기 ${air.size}기(B-17 2·B-24 1·B-25 2) 뺌, 18.28 NRP 처음부터 사용`);
   }
+  // 4.4 추축 배치 (선택 규칙, 시나리오 5·6): 독일 편제 셋을 비밀 배치 대기 칸으로 — axisdeploy.ts
+  if (opts.has('4.4') && (sc.id === 'sicily2-5b' || sc.id === 'sicily2-6b')) notes.push(setupAxisDeploy(s));
   // 1.10b 상륙정 나눔 (시나리오 6): 상륙정·LST·DUKW 포인트를 미군·영연방 반씩 — landing.ts
   if (rules?.lcSplit) notes.push(`1.10b 상륙정 나눔: ${splitLandingCraftNationality(s, rules.lcSplit.turn).join(', ')}`);
   sicily(s).startAirbases = s.airbases.map((b) => b.hex); // 1.3 새로 지은 기지 세기

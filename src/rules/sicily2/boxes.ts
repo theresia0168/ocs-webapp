@@ -8,6 +8,7 @@ import { actingSide, currentStep } from '../../engine/sequence';
 import type { Ctx } from '../../engine/supply';
 import type { Side } from '../../engine/units';
 import { sicilyPeek } from './state';
+import { AXIS_WAIT_BOX, deployExitTargets, placeDeployed } from './axisdeploy';
 
 /** '섬 도착' 증원(2.1b)이 항구 배치를 기다리는 칸 */
 export const ISLAND_ARRIVAL_BOX = 'box:섬 도착 (항구 배치)';
@@ -35,6 +36,7 @@ function exitTargets(s: GameState, ctx: Ctx, unitIds: string[], shipIds: string[
   if (!side) return null;
   const st = currentStep(s.pos);
   const us = unitIds.map((id) => s.units.find((u) => u.id === id)).filter((u): u is NonNullable<typeof u> => !!u);
+  if (us.length && us.every((u) => u.hex === AXIS_WAIT_BOX)) return deployExitTargets(s, ctx, unitIds); // 4.4
   if (us.length && us.every((u) => u.hex === ISLAND_ARRIVAL_BOX) && st.id === 'reinforcement') return islandArrivalPorts(s, ctx, side);
   if (us.length && us.every((u) => u.hex === TOE_BOX) && st.groundMove) return [...ctx.map.hexes.keys()].filter((h) => isToeHex(ctx, h));
   if (shipIds.some((id) => s.ships.find((x) => x.id === id)?.hex === FF_BOX) && st.groundMove) return [...ctx.map.hexes.keys()].filter((h) => ctx.map.hex(h)!.features.nrp);
@@ -53,6 +55,8 @@ function exit(s: GameState, ctx: Ctx, unitIds: string[], shipIds: string[], hex:
   const side = actingSide(s.pos);
   const h = ctx.map.hex(hex);
   if (!h) throw new RuleError('지도 헥스를 고르세요');
+  // 4.4 추축 비밀 배치 대기 칸 → 기록한 헥스와 인접 헥스
+  if (unitIds.length && !shipIds.length && unitIds.every((id) => unitById(s, id).hex === AXIS_WAIT_BOX)) { placeDeployed(s, ctx, unitIds, hex); return; }
   for (const id of unitIds) {
     const u = unitById(s, id);
     if (u.side !== side) throw new RuleError(`${u.name}: 지금 행동하는 진영이 아님`);
@@ -117,13 +121,14 @@ export const sicilyBoxes: NonNullable<GameRules['boxes']> = { exitTargets, exit,
 
 export const PLACE_NAMES: Record<string, string> = {
   'box:Tunisia': '튀니지 박스 (연합)', 'box:Central Italy': '중부 이탈리아 박스 (추축)', [TOE_BOX]: '이탈리아 끝(The Toe) 박스 (추축)',
-  [FF_BOX]: 'Floating Forces 박스 (연합 해상)', [ISLAND_ARRIVAL_BOX]: '섬 도착 증원 (항구 배치 대기)',
+  [FF_BOX]: 'Floating Forces 박스 (연합 해상)', [ISLAND_ARRIVAL_BOX]: '섬 도착 증원 (항구 배치 대기)', [AXIS_WAIT_BOX]: '추축 비밀 배치 대기 (4.4)',
 };
 export const PLACE_HELP: Record<string, string> = {
   'box:Tunisia': '연합 증원이 도착하는 곳 (3.1b). 보급 무제한(1.4). 지도로는 해상 수송(3.2a) 또는 항공 수송(1.4a)으로만. 상륙정 불가(3.2e)',
   'box:Central Italy': "추축 '본토' 증원이 도착하는 곳 (2.1b). 보급 무제한(1.4). 지도로는 해상 수송(2.2a) 또는 항공 수송으로",
   [TOE_BOX]: '이탈리아 끝과 이어진 박스: 이탈리아 끝의 아무 헥스와 1 MP로 오감 (1.2d). 보급 무제한, 섬에서는 못 씀',
   [FF_BOX]: '상륙정만 지상 유닛을 지도로 옮김 (3.2b), 적재는 이동 페이즈 시작에만. 해상 수송 불가(3.2d). 함선은 NRP와 0 MP로 오감 (1.5b)',
+  [AXIS_WAIT_BOX]: '선택 규칙 4.4: 7월 10일 추축 반응 페이즈의 이동 단계에, 편제마다 게임 전에 기록한 헥스와 그 인접 헥스로 배치 — 유닛을 고르고 초록 헥스를 클릭',
   [ISLAND_ARRIVAL_BOX]: '자기 증원 페이즈에 적 ZOC 밖의 사용 가능한 아군 항구(1.2c)에 배치 (2.1b) — 유닛을 고르고 초록 항구를 클릭',
 };
 

@@ -97,6 +97,10 @@ export interface GameRules {
   /** 타이틀 전용 명령 (명령 'titleCmd'). s는 이미 복사본이라 그대로 고친다. 규칙 위반이면 RuleError. args는 JSON 값만 */
   titleCommand?(s: GameState, ctx: { map: MapData; rules: GameRules }, id: string, args: unknown[]): void;
   /** 지도 아래 대기 칸에 보일 타이틀 전용 묶음 (예: Sicily II 시나리오 5 상륙·공수 대기). viewer = 보는 진영(없으면 모두) */
+  /** 게임 전 배치에서 그 진영의 배치를 마치기 전에 할 타이틀 고유 결정 (예: Sicily II 4.4 추축 비밀 배치 헥스). 이유 문자열이면 마칠 수 없음 */
+  setupBlock?(s: GameState, side: Side): string | null;
+  /** 자동 배치(autoSetupAll)에서 setupBlock이 요구하는 결정을 기본값으로 채움 */
+  autoSetupTitle?(s: GameState, side: Side): void;
   /** 상륙정이 항구가 아니어도 적재할 수 있는 오프맵 박스 (예: Sicily II 3.2b Floating Forces) */
   lcLoadBoxes?: string[];
   /** 상륙정 적재·합치기의 타이틀 제한 (예: Sicily II 3.2b 박스 적재는 이동 단계에만, 1.10b 7월 10일 미군·영연방 상륙정 나눔). 이유 문자열이면 거부 */

@@ -35,7 +35,7 @@ const REG = {
   next: advanceSkippingIdle,
   // 게임 전 배치
   assignSetupBase, autoAssignSetup,
-  finishSetupSide: noCtx(finishSetupSide),
+  finishSetupSide: (ctx: Ctx, p: GameState) => finishSetupSide(p, ctx),
   setStartActive: noCtx(setStartActive), autoStartActive: noCtx(autoStartActive), confirmStartActive: noCtx(confirmStartActive),
   // 이동·모드
   moveUnits, endMove: noCtx(endMove), overrun: Actions.overrun,

@@ -66,6 +66,7 @@ const ALL_TITLES: TitleDef[] = [
       { id: '4.1', text: '4.1 29 PG 사단 방출 굴림 (7월 14일부터, 28일 자동)', scenarios: ['sicily2-5b', 'sicily2-6b'] },
       { id: '4.2', text: '4.2 영연방 46 보병 사단·이탈리아 Alpi G 산악 사단 추가', scenarios: ['sicily2-5b', 'sicily2-6b'] },
       { id: '4.3', text: '4.3 공수 가정: 4 공수 여단 BG ×2, C-47+Gldr 완편, 3.3d 6개 강하', scenarios: ['sicily2-5b', 'sicily2-6b'] },
+      { id: '4.4', text: '4.4 추축 배치: 독일 편제 셋(Schm·HG·Krnr — Ens·Flrd는 Krnr에 합침)을 다섯 후보 중 비밀로 고른 헥스에 7월 10일 추축 반응 페이즈에 배치', scenarios: ['sicily2-5b', 'sicily2-6b'] },
       { id: '4.5', text: '4.5 연합 항구 수비대: 8월부터 용량 1 이상인 연합 항구마다 전투 유닛 하나', scenarios: ['sicily2-5b', 'sicily2-6b'] },
       { id: '3.4c', text: '3.4c 북부 상륙: 18.28 NRP를 처음부터 사용, 구축함 4척·B-17 2·B-24 1·B-25 2 빼고 시작', scenarios: ['sicily2-5b', 'sicily2-6b'] },
     ],

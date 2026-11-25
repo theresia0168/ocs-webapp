@@ -25,6 +25,8 @@ export interface SicilyState {
   northernInvasion?: boolean;
   /** 1.10b 미군·영연방 상륙정 나눔을 지키는 턴 (시나리오 6: 7월 10일) — landing.ts */
   lcSplitTurn?: number;
+  /** 4.4 추축 비밀 배치: 편제 → 기록한 헥스 — axisdeploy.ts */
+  axisDeploy?: { picks: Record<string, string> };
   /** 3.3f: 공수 강하로 내린 턴 (유닛 id → 턴) */
   droppedTurn?: Record<string, number>;
   /** 2.2c 연합이 들어와 영구히 없어진 고유 대공 헥스 */

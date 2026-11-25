@@ -213,11 +213,12 @@ export function setupSide(s: GameState): 'allied' | 'axis' | null {
 }
 
 /** 이 진영의 배치를 마침 → 다음 진영 (또는 활성 항공 굴림) */
-export function finishSetupSide(prev: GameState): GameState {
+export function finishSetupSide(prev: GameState, ctx?: Ctx): GameState {
   const s = clone(prev);
   const ph = s.setupPhase;
   if (!ph || ph.idx >= ph.order.length) throw new RuleError('지금은 배치 차례가 아님');
   const side = ph.order[ph.idx]!;
+  { const why = ctx?.rules.setupBlock?.(s, side); if (why) throw new RuleError(why); }
   const left = s.aircraft.filter((a) => a.setup && !a.dead && s.setupGroups?.[a.setup]?.side === side);
   if (left.length) throw new RuleError(`${side === 'axis' ? '추축' : '연합'} 배치 대기 항공기 ${left.length}기를 먼저 놓으세요`);
   logp(s, `게임 전 배치: ${side === 'axis' ? '추축' : '연합'} 배치 완료`);
@@ -231,7 +232,11 @@ export function autoSetupAll(ctx: Ctx, prev: GameState): GameState {
   let s = prev;
   for (let i = 0; i < 6 && s.setupPhase; i++) {
     const ph = s.setupPhase;
-    if (ph.idx < ph.order.length) { s = autoAssignSetup(ctx, s, ph.order[ph.idx]); s = finishSetupSide(s); }
+    if (ph.idx < ph.order.length) {
+      s = autoAssignSetup(ctx, s, ph.order[ph.idx]);
+      if (ctx.rules.autoSetupTitle) { const side = ph.order[ph.idx]!; s = clone(s); ctx.rules.autoSetupTitle(s, side); }
+      s = finishSetupSide(s, ctx);
+    }
     else if (s.airActivation && !s.airActivation.done) s = confirmStartActive(autoStartActive(s));
     else break;
   }
