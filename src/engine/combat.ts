@@ -276,8 +276,9 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
   const ds = payDefenseSupply(s, ctx, defenders, withhold);
   if (ds.note) summary.push(ds.note);
   // 3) AR 유닛
-  const arA = opts.arAttacker ? unitById(s, opts.arAttacker) : bestAR(attackers);
-  const arD = opts.arDefender ? unitById(s, opts.arDefender) : bestAR(defenders);
+  // 고른 AR 유닛이 그사이 빠졌으면 (예: Sicily II 2.6b 항복) 남은 유닛 중 최고 AR로 (9.6)
+  const arA = attackers.find((u) => u.id === opts.arAttacker && !u.dead) ?? bestAR(attackers);
+  const arD = defenders.find((u) => u.id === opts.arDefender && !u.dead) ?? bestAR(defenders);
   // 4) 지형·승산
   const b = bestDefense(s, ctx.map, attackers, defenders, hex, ds.supplied, !!opts.beach);
   summary.push(`방어 지형: ${b.defTerrain.label} (${b.cat})` + Object.entries(b.attackTerrain).map(([h, o]) => ` · ${h}→${o.label}`).join(''));
@@ -402,13 +403,16 @@ function doRetreat(s: GameState, map: MapData, units: Unit[], opt: RetreatOption
   }
   let alive = units.filter((u) => !u.dead);
   opt.path.slice(1).forEach((h, i) => {
+    // 9.12e: 들어가기 '전에' DG였는가 — 같은 헥스에서 생기는 2헥스째 DG(9.12a)는 세지 않음
+    const dgBefore = new Set(alive.filter((u) => u.mode === 'dg'));
     for (const u of alive) u.hex = h;
-    const here = combatUnitsAt(s, h, side);
-    if (i === 1) for (const u of here) { if (u.mode !== 'dg') { u.mode = 'dg'; } } // 2헥스째 DG
     if (zoc.has(h)) {
       for (const u of alive) if (u.mode === 'strat') { logp(s, `  ${u.name}: 전략 이동 모드로 적 ZOC 후퇴 → 제거 (5.8a)`); u.dead = true; u.hex = null; }
       alive = alive.filter((u) => !u.dead);
-      const wasDg = alive.filter((u) => u.mode === 'dg');
+    }
+    if (i === 1) for (const u of alive) u.mode = 'dg'; // 9.12a: 후퇴하는 유닛이 둘째 헥스에 들어가는 순간 DG
+    if (zoc.has(h)) {
+      const wasDg = alive.filter((u) => dgBefore.has(u));
       if (wasDg.length) applyStepLosses(s, wasDg, 1, false);
       for (const u of combatUnitsAt(s, h, side)) u.mode = 'dg';
       logp(s, `  ${h}: 적 ZOC로 후퇴 → DG${wasDg.length ? ', 1스텝 손실' : ''} (9.12e)`);
@@ -446,11 +450,12 @@ export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   const atk = p.attackerIds.map((id) => unitById(s, id)).filter((u) => !u.dead);
   const ordered = lossOrdered(atk, p.arAttacker, ch.lossOrder);
   const r = p.result.attacker;
-  if (r.loss) { logp(s, `공격측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true); }
+  const took = new Map<string, number>(); // 9.11c: L 손실과 옵션 손실을 한 분배로
+  if (r.loss) { logp(s, `공격측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true, took); }
   const o = r.option;
   if (o > 0) {
     const asLoss = p.beach ? o : Math.max(0, Math.min(o, ch.optionAsLoss ?? o)); // 18.6a C: 해안 강습은 옵션 전부 손실
-    if (asLoss) { logp(s, `공격측 옵션 ${asLoss}스텝 손실`); applyStepLosses(s, ordered.filter((u) => !u.dead), asLoss, true); }
+    if (asLoss) { logp(s, `공격측 옵션 ${asLoss}스텝 손실`); applyStepLosses(s, ordered.filter((u) => !u.dead), asLoss, true, took); }
     const ret = o - asLoss;
     const left = ordered.filter((u) => !u.dead);
     if (ret > 0 && left.length) {
@@ -460,7 +465,7 @@ export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
       for (const [h, list] of byHex) {
         const opts = retreatOptions(s, ctx.map, list, h, ret, [p.defenderHex]);
         const pick = autoRetreat(opts, [p.defenderHex]);
-        if (!pick) { logp(s, `  ${h}: 후퇴 불가 → 남은 옵션을 손실로`); applyStepLosses(s, list, ret, true); continue; }
+        if (!pick) { logp(s, `  ${h}: 후퇴 불가 → 남은 옵션을 손실로`); applyStepLosses(s, list, ret, true, took); continue; }
         doRetreat(s, ctx.map, list, pick);
         for (const u of list) if (p.overrun) u.moved = true; // 8.1f
       }
@@ -498,7 +503,8 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   const anyResult = r.loss || r.option || r.dg;
   if (anyResult) for (const u of def) if (u.mode === 'reserve') u.mode = null; // 5.7d
   if (r.dg) { for (const u of combatUnitsAt(s, p.defenderHex, otherSide(p.attackerSide))) u.mode = 'dg'; logp(s, '방어측 DG (9.12a)'); }
-  if (r.loss) { logp(s, `방어측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true); }
+  const took = new Map<string, number>();
+  if (r.loss) { logp(s, `방어측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true, took); }
   const attackersLeft = p.attackerIds.some((id) => !unitById(s, id).dead);
   const ignorable = p.attackerRetreated || !attackersLeft;
   let o = r.option;
@@ -506,7 +512,7 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   if (o > 0) {
     const left = ordered.filter((u) => !u.dead);
     const asLoss = Math.max(0, Math.min(o, ch.optionAsLoss ?? 0));
-    if (asLoss) { logp(s, `방어측 옵션 ${asLoss}스텝 손실`); applyStepLosses(s, left, asLoss, true); }
+    if (asLoss) { logp(s, `방어측 옵션 ${asLoss}스텝 손실`); applyStepLosses(s, left, asLoss, true, took); }
     const ret = o - asLoss;
     const still = left.filter((u) => !u.dead);
     if (ret > 0 && still.length) {
@@ -514,7 +520,7 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
       const tag = unitsAt(s, p.defenderHex).filter((u) => u.side === still[0]!.side && u.kind === 'transport' && u.organic);
       const opts = retreatOptions(s, ctx.map, still, p.defenderHex, ret, p.enemyHexesAtStart);
       const pick = (ch.retreatTo && opts.find((x) => x.dest === ch.retreatTo)) || autoRetreat(opts, p.attackHexes);
-      if (!pick) { logp(s, '  후퇴할 곳 없음 → 손실로 대체'); applyStepLosses(s, still, ret, false); }
+      if (!pick) { logp(s, '  후퇴할 곳 없음 → 손실로 대체'); applyStepLosses(s, still, ret, true, took); }
       else { doRetreat(s, ctx.map, still, pick); for (const t of tag) t.hex = pick.dest; }
     }
   }
@@ -840,11 +846,21 @@ export function attackTargets(s: GameState, ctx: Ctx, side: Side): Map<HexId, At
 export function attackSupplyNeed(s: GameState, ctx: Ctx, attackers: Unit[]): { tokens: number; internal: string[] } {
   let tokens = 0;
   const internal: string[] = [];
+  // 실제 지불(payAttackSupply)처럼 유닛 순서대로 저장소에서 빼 가며 — 같은 저장소를 나눠 쓰면 뒤 유닛이 모자랄 수 있음
+  const left = new Map<string, number>();
   for (const u of attackers) {
     const cost = Math.max(1, stepsLeft(u));
     tokens += cost;
-    const have = accessibleDumps(s, ctx, u.side, u.hex!, u).reduce((a, x) => a + (x.dump.unlimited ? 999 : x.dump.tokens), 0);
-    if (have < cost) internal.push(u.name);
+    const acc = [...new Map(accessibleDumps(s, ctx, u.side, u.hex!, u).map((x) => [x.dump.id, x.dump])).values()];
+    if (acc.some((d) => d.unlimited)) continue;
+    const have = acc.reduce((a, d) => a + (left.get(d.id) ?? d.tokens), 0);
+    if (have < cost) { internal.push(u.name); continue; }
+    let need = cost;
+    for (const d of acc.sort((a, b) => (left.get(b.id) ?? b.tokens) - (left.get(a.id) ?? a.tokens))) {
+      const take = Math.min(left.get(d.id) ?? d.tokens, need);
+      left.set(d.id, (left.get(d.id) ?? d.tokens) - take); need -= take;
+      if (!need) break;
+    }
   }
   return { tokens, internal };
 }

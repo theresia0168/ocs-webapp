@@ -483,17 +483,18 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
  * 스텝 손실 적용. combat=true면 9.11c 분배(첫 손실은 리스트 첫 유닛 = AR 유닛, 모두 1번씩 먼저).
  * 아니면 소유자 선택 → 약한 유닛부터 자동 선택.
  */
-export function applyStepLosses(s: GameState, list: Unit[], n: number, combat: boolean): number {
+/** now: 이번 전투에서 이미 잃은 스텝 (L 손실과 옵션 손실을 한 분배로 — 9.11c) */
+export function applyStepLosses(s: GameState, list: Unit[], n: number, combat: boolean, now: Map<string, number> = new Map()): number {
   let taken = 0;
   const alive = () => list.filter((u) => !u.dead && onMap(u));
   if (combat) {
+    // 9.11c: 목록 순서대로(AR 유닛이 맨 앞) — 이번 결과에서 모두 한 스텝씩 잃은 뒤에야 둘째.
+    // 전에 잃은 스텝은 세지 않는다 (이미 줄어든 AR 유닛도 첫 손실을 입음)
     let round = 0;
     while (taken < n && alive().length) {
-      const pool = alive().filter((u) => u.stepsLost <= round);
-      if (!pool.length) { round++; continue; }
-      for (const u of pool) {
+      for (const u of alive().filter((x) => (now.get(x.id) ?? 0) <= round)) {
         if (taken >= n) break;
-        loseStep(s, u); taken++;
+        loseStep(s, u); taken++; now.set(u.id, (now.get(u.id) ?? 0) + 1);
       }
       round++;
     }

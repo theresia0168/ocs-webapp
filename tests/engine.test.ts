@@ -6,16 +6,17 @@ import { reachable, stepCost } from '../src/engine/movement';
 import { autoSetupAll, finishSetupSide, autoResolveTrivial, advanceSkippingIdle } from '../src/engine/state';
 import { syncDukws } from '../src/engine/logistics';
 import { Actions, advanceStep, beginGame, changeMode, eliminateUnit, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
-import { currentStep, phasingSide } from '../src/engine/sequence';
+import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
 import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, type Ctx } from '../src/engine/supply';
-import { oddsColumn, specializedCombat } from '../src/engine/combat';
+import { oddsColumn, retreatOptions, specializedCombat } from '../src/engine/combat';
+import { enemyZoc } from '../src/engine/movement';
 import { loyaltyTests } from '../src/rules/sicily2/loyalty';
 import { COMBAT_TABLE, COMBAT_COLUMNS, parseCombatResult, attritionLoss } from '../src/rules/ocs43-charts';
 import { SICILY2_RULES } from '../src/rules/sicily2';
 import { demoScenario, DEMO_HEXES } from '../src/scenarios/sicily2-demo';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, setStartActive } from '../src/engine/setup';
-import { payTokens } from '../src/engine/supply';
+import { applyStepLosses, payTokens } from '../src/engine/supply';
 import { applyCommand, cmd } from '../src/engine/commands';
 import { answerIntercept, clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from './sicily2-helpers';
 
@@ -192,7 +193,55 @@ describe('전투 (9)', () => {
     expect(s.lastCombat?.effects?.length).toBeGreaterThan(0);
     expect(() => Actions.attack(ctx, s, ['a1'], '5.06')).toThrow(RuleError); // 9.1c
   });
-  it('공격 보급이 없고 내부 비축도 소진이면 공격 불가', () => {
+  it('9.11c: 이미 한 스텝 잃은 AR 유닛도 첫 손실을 입고, 분배는 이번 전투의 손실로 센다', () => {
+    const ar = makeUnit(def('ar', 'allied', 'leg', 4, { steps: 3, re: 3 }), '5.05');
+    const b = makeUnit(def('b', 'allied', 'leg', 4, { steps: 3, re: 3 }), '5.05');
+    ar.stepsLost = 1;
+    const s = mkState([ar, b]);
+    applyStepLosses(s, [s.units[0]!, s.units[1]!], 1, true);
+    expect(s.units[0]!.stepsLost).toBe(2); // AR 유닛이 첫 스텝
+    expect(s.units[1]!.stepsLost).toBe(0);
+    applyStepLosses(s, [s.units[0]!, s.units[1]!], 2, true);
+    expect(s.units[0]!.dead).toBe(true); // 이번엔 AR 1, b 1 — AR(3스텝)이 다 없어짐
+    expect(s.units[1]!.stepsLost).toBe(1);
+    // L 손실과 옵션 손실은 한 분배 (같은 took): AR 1 → 다음은 다른 유닛
+    const c = makeUnit(def('c', 'allied', 'leg', 4, { steps: 3, re: 3 }), '5.05');
+    const d = makeUnit(def('d', 'allied', 'leg', 4, { steps: 3, re: 3 }), '5.05');
+    const s2 = mkState([c, d]);
+    const took = new Map<string, number>();
+    applyStepLosses(s2, [s2.units[0]!, s2.units[1]!], 1, true, took);
+    applyStepLosses(s2, [s2.units[0]!, s2.units[1]!], 1, true, took);
+    expect(s2.units.map((u) => u.stepsLost)).toEqual([1, 1]);
+  });
+    it('9.12a·e: 2헥스 후퇴의 둘째 헥스가 적 ZOC여도 그 DG만으로는 스텝 손실 없음 (들어가기 전 DG가 아님)', () => {
+    const m = synth();
+    const ctx = ctxOf(m);
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '6.05'); a.orientation = 'combat';
+    const d = makeUnit(def('d', 'axis', 'leg', 4, { steps: 2, re: 2 }), '6.06');
+    let found: { dest: string; z: string } | null = null;
+    const s0 = mkState([a, d]);
+    for (const o of retreatOptions(s0, m, [s0.units[1]!], '6.06', 2, ['6.05'])) {
+      if (enemyZoc(s0, m, 'axis').has(o.path[1]!)) continue;
+      for (const z of m.neighbors(o.path[2]!)) {
+        if (o.path.includes(z) || hexDistance(z, o.path[1]!) < 2 || hexDistance(z, '6.06') < 2) continue;
+        found = { dest: o.dest, z }; break;
+      }
+      if (found) break;
+    }
+    expect(found).not.toBeNull();
+    const zu = makeUnit(def('z', 'allied', 'leg', 4), found!.z); zu.orientation = 'combat';
+    let s = mkState([a, d, zu]);
+    s.pos = { ...s.pos, playerTurn: 1, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.combat') }; // 단계만 (보급 판정 없이)
+    s.pending = { kind: 'combat', id: 1, overrun: false, attackerSide: 'allied', defenderHex: '6.06', attackerIds: ['a'], defenderIds: ['d'], enemyHexesAtStart: ['6.05'], attackHexes: ['6.05'], arAttacker: 'a', arDefender: 'd',
+      result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 2 }, text: 'A Do2' }, stage: 'defender', attackerRetreated: false, suppliedAttackers: ['a'], exploitEligible: false, summary: [] };
+    expect(enemyZoc(s, m, 'axis').has(s.units[1]!.hex === '6.06' ? retreatOptions(s, m, [s.units[1]!], '6.06', 2, ['6.05']).find((o) => o.dest === found!.dest)!.path[2]! : '')).toBe(true);
+    s = Actions.defenderChoice(ctx, s, { optionAsLoss: 0, retreatTo: found!.dest });
+    const du = s.units.find((u) => u.id === 'd')!;
+    expect(du.hex).toBe(found!.dest);
+    expect(du.mode).toBe('dg');
+    expect(du.stepsLost).toBe(0);
+  });
+    it('공격 보급이 없고 내부 비축도 소진이면 공격 불가', () => {
     const m = synth();
     const ctx = ctxOf(m, ['5.05', '5.06']);
     let s = mkState([makeUnit(def('a1', 'allied', 'leg', 4), '5.05'), makeUnit(def('d1', 'axis', 'leg', 4), '5.06')]);
