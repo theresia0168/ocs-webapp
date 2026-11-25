@@ -21,6 +21,21 @@ const index = read<Array<{ id: string; startTurn: number; startDate: string }>>(
 const ctx: Ctx = { map, rules: CBGB2_RULES };
 afterAll(() => setAxialCoords(null)); // 다른 테스트 파일(Sicily II 열.행 산술)에 영향이 없게
 
+describe('철도의 단선·복선 (13.3)', () => {
+  it('복선 헥스변에는 multiTrack이 붙는다: 스몰렌스크·코노토프로 나가는 복선(1.8a)은 복선, 벨리키예 루키 쪽 A1.09는 단선', () => {
+    expect(map.side('GB B1.25', 'GB B2.24')).toMatchObject({ railroad: true, multiTrack: true });
+    expect(map.side('GB C1.11', 'GB C2.10')).toMatchObject({ railroad: true, multiTrack: true });
+    const single = map.side('GB A1.09', 'GB A2.09')!;
+    expect(single.railroad).toBe(true);
+    expect(single.multiTrack).toBeUndefined();
+    const sides = read<{ hexsides: Array<{ railroad?: boolean; multiTrack?: boolean }> }>(D + 'hexsides.json').hexsides;
+    const multi = sides.filter((x) => x.multiTrack);
+    expect(multi.every((x) => x.railroad)).toBe(true); // 철도가 아닌 헥스변에는 없다
+    expect(multi.length).toBeGreaterThan(400);
+    expect(multi.length).toBeLessThan(sides.filter((x) => x.railroad).length / 2); // 대부분은 단선
+  });
+});
+
 describe('Case Blue + GBII 지도', () => {
   it('헥스 id·이웃·축좌표 거리', () => {
     expect(hexes.length).toBeGreaterThan(26900);

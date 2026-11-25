@@ -55,6 +55,8 @@ export interface HexsideRecord {
   road?: boolean;
   track?: boolean;
   railroad?: boolean;
+  /** 복선 철도 (multi-track, 13.3). 없으면 단선. railroad인 헥스변에만 */
+  multiTrack?: boolean;
   /** true = 소하천 (Sicily II). Case Blue + GBII는 하천 종류 */
   river?: boolean | RiverKind;
   /** 호수 헥스변 (Case Blue: 통행·공격 불가) */
