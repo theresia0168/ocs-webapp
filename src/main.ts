@@ -2434,6 +2434,7 @@ function render(): void {
     attackTargets: game.pending ? null : step().id.endsWith('barrage') ? (selAir.size ? null : new Set(barrageTargets().keys())) : new Set(combatTargets().keys()),
     attackedHexes: step().id === 'cb.combat' || step().id === 'ex.combat' ? new Set(game.attackedHexes) : step().id.endsWith('barrage') ? new Set(game.barragedHexes) : null,
     combatSpent: step().id === 'cb.combat' || step().id === 'ex.combat',
+    fueledIds: fueledUnitIds(),
     combatHexes: game.pending ? { target: game.pending.defenderHex, from: game.pending.attackHexes } : null,
     patrol: patrolOverlay(),
   };
@@ -2616,6 +2617,16 @@ function interceptCard(id: string, act: string, target?: HexId): string {
     + (im ? `<img src="${esc(counterUrl(im))}" alt="">` : `<span class="nm">${esc(a.name)}</span>`)
     + `<span class="ac">${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}</span>`
     + `<span class="bs">${a.base ? (map.hex(a.base) ? hexLink(a.base) : esc(placeName(a.base))) : ''}${dist !== null && Number.isFinite(dist) ? ` · ${dist}헥스` : ''}</span></div>`;
+}
+
+/** 지도에 '연료' 표시를 붙일 유닛: 연료가 필요한데 이미 있는 유닛(단일 유닛 1T·편제·사령부 방식, 12.5c)과 연료 마커를 놓은 HQ */
+function fueledUnitIds(): Set<string> {
+  const out = new Set<string>();
+  for (const u of game.units) {
+    if (!onMap(u)) continue;
+    if ((u.kind === 'hq' && u.hqFuelMarker) || (needsFuel(u) && hasFuel(game, ctx, u))) out.add(u.id);
+  }
+  return out;
 }
 
 /** 요격 고르기 중이면 지도에 후보의 경계 영공·출격 기지·목표 (방어측 화면에서만 — 4.9) */

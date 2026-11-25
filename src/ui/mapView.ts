@@ -37,6 +37,8 @@ export interface MapViewState {
   attackTargets?: Set<HexId> | null;
   /** 전투 단계: 이번 단계에 이미 공격받은 헥스 (9.1c, 회색) */
   attackedHexes?: Set<HexId> | null;
+  /** 연료(12.5)가 있는 유닛 — 단일 유닛·편제·사령부 방식 모두, 사령부 연료 마커를 놓은 HQ 포함. 카운터 오른쪽 아래 초록 '연료' */
+  fueledIds?: Set<string> | null;
   /** 전투 단계: 이미 공격한 유닛을 흐리게 */
   combatSpent?: boolean;
   /** 처리 중인 전투: 목표 헥스와 공격 출발 헥스 */
@@ -936,6 +938,15 @@ export class MapView {
       c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x + S - w / 2, y + 8);
     }
     if (u.moved) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x, y, S, S); }
+    // 연료 (12.5c): 이번 페이즈(단일 유닛) 또는 다음 정리까지(편제·사령부) 연료가 있음 — 상대 유닛은 안개(4.9)면 숨김
+    if (!fogged && this.state.fueledIds?.has(u.id)) {
+      const hq = u.kind === 'hq' && u.hqFuelMarker;
+      c.font = 'bold 12px system-ui, sans-serif';
+      const txt = hq ? '연료 HQ' : '연료', w = c.measureText(txt).width + 8;
+      c.fillStyle = '#17803d'; c.fillRect(x + S - w, y + S - 17, w, 17);
+      c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(x + S - w, y + S - 17, w, 17);
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x + S - w / 2, y + S - 8);
+    }
     if (this.state.combatSpent && u.attacked) {
       c.fillStyle = 'rgba(30,30,30,0.5)'; c.fillRect(x, y, S, S);
       c.font = 'bold 11px system-ui, sans-serif'; const w = c.measureText('공격함').width + 6;
