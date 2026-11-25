@@ -248,6 +248,8 @@ export const SICILY2_RULES: GameRules = {
   mapFlak, // 2.2c 고유 대공
   afterTitleAirCombat, // 시나리오 5 공수 강하 요격 공중전 뒤 마무리
   unitChips: emptyAttackChips, // 3.3f 이번 턴 강하한 유닛의 빈 헥스 공격 가능 칩
+  // 3.2c A: 연합 보병 사단은 시칠리아(지도)에 닿기 전엔 분견대를 못 뗌 — 박스·배 위에서는 불가, 상륙 후 이동부터는 됨
+  breakdownBlock: (_s, u) => (u.side === 'allied' && u.transportRE !== undefined && (!u.hex || u.hex.startsWith('box:')) ? `${u.name}: 보병 사단은 시칠리아에 닿기 전엔 분견대를 뗄 수 없음 (3.2c A)` : null),
   hexActions: truckHexActions, // 1.6a 편제 트럭 되살리기 (헥스 정보 칸 버튼)
   doHexAction(prev, _ctx, id, hex) {
     const [kind, arg] = id.split(':');

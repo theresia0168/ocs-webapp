@@ -105,6 +105,8 @@ export interface Unit extends UnitDef {
   released: boolean;
   /** 연료: 'phase' = 단일 유닛 방식 이번 페이즈만, 'cleanup' = HQ·편제 방식 다음 정리까지 (12.5c) */
   fuel: 'none' | 'phase' | 'cleanup';
+  /** 수송·상륙(ALT)·해안 강습에서 셀 RE의 상한 — 타이틀이 정함 (예: Sicily II 3.2c B 연합 보병 사단은 3 RE) */
+  transportRE?: number;
   /** ALT 상륙 직후 상륙 후 이동의 시작 MP (18.5h). mpSpent가 이 값 그대로이고 moved가 아니면 아직 해안에서 움직이기 전 → 전투·이동 모드를 고를 수 있음 (18.5c, 5.4) */
   landedMp?: number;
   /** 4.7d: 이번 페이즈에 쓴 수송 수단 (철도·해상·페리·항공). 페이즈가 바뀌면 지움 */
@@ -190,10 +192,15 @@ export function currentRE(u: Unit): number {
 }
 
 /** 수송 환산 (4.7b): 이동 모드 MA 1–6 Leg면 절반 */
+/** 수송·상륙·해안 강습에서 세는 RE: 지금 RE, 타이틀이 상한을 정했으면 그 안에서 (Unit.transportRE) */
+export function cargoRE(u: Unit): number {
+  return Math.min(currentRE(u), u.transportRE ?? Infinity);
+}
+
 export function transportEquivalent(u: Unit): number {
   if (u.kind === 'transport') return u.points ?? 1;
   const mv = u.faces.move;
-  const re = currentRE(u);
+  const re = cargoRE(u);
   return mv.mobility === 'leg' && mv.ma >= 1 && mv.ma <= 6 ? re / 2 : re;
 }
 

@@ -45,7 +45,7 @@ const REG = {
   resolvePendingLanding: (c: Ctx, s: GameState, hex: HexId) => Actions.titleCmd(c, s, 'landPending', hex),
   resolvePendingDrop: (c: Ctx, s: GameState, hex: HexId) => Actions.titleCmd(c, s, 'dropPending', hex),
   resolveAllPending: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'allPending'),
-  eliminateUnit: noCtx(eliminateUnit), breakdown: noCtx(Actions.breakdown),
+  eliminateUnit: noCtx(eliminateUnit), breakdown: Actions.breakdown,
   // 전투
   attack: Actions.attack, beach: Actions.beach, defSupply: Actions.defSupply,
   attackerChoice: Actions.attackerChoice, defenderChoice: Actions.defenderChoice, advance: Actions.advance,

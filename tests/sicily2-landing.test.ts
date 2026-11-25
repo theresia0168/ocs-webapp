@@ -64,4 +64,23 @@ describe('시나리오 6 상륙정 (3.2b, 1.10b)', () => {
     s = applyCommand(ctx, s, cmd('boxToMap', [], [ship.id], '37.05'));
     expect(s.ships.find((x) => x.id === ship.id)!.hex).toBe('37.05');
   });
+
+  it('3.2c B 연합 보병 사단은 3 RE로 세고, 3.2c A 박스에서는 분견대 불가·상륙 후 이동에는 가능', () => {
+    let s = start();
+    const div = s.units.find((x) => x.hex === FF && /^US \d+ ID$/.test(x.name))!;
+    expect(div.transportRE).toBe(3);
+    expect(() => applyCommand(ctx, s, cmd('breakdown', div.id))).toThrow(/3\.2c A/);
+    const lc = s.ships.find((x) => x.hex === FF && x.nationality === 'American' && /^Landing/.test(x.name) && x.capacity === 3)!;
+    s = applyCommand(ctx, s, cmd('loadLC', lc.id, [div.id], 0)); // 4 RE 사단이 3포인트 상륙정에 들어감
+    s = applyCommand(ctx, s, cmd('boxToMap', [], [lc.id], '37.05'));
+    s = applyCommand(ctx, s, cmd('moveShip', lc.id, '37.08'));
+    s = applyCommand(ctx, s, cmd('land', lc.id, '37.08'));
+    expect(s.log.filter((l) => l.startsWith('ALT 37.08')).length).toBe(1); // 3 RE 한 묶음 = 굴림 하나
+    const d2 = s.units.find((x) => x.id === div.id)!;
+    if (d2.dead || d2.mode === 'dg') return; // ALT 결과에 따라 (시드 고정이라 보통 성공)
+    const g = applyCommand(ctx, s, cmd('breakdown', d2.id));
+    const b = g.units.find((x) => x.breakdown && x.hex === '37.08')!;
+    expect(b.ar).toBeLessThanOrEqual(d2.ar); // 20.0b
+    expect(b.mpSpent).toBe(d2.mpSpent); // 같은 상륙 후 이동
+  });
 });

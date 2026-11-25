@@ -292,11 +292,14 @@ export function createBreakdown(s: GameState, unitId: string, template: Omit<Uni
   const u = unitById(s, unitId);
   if (u.steps <= 1 || u.combatClass !== 'other') throw new RuleError('Other 등급 다단계 유닛만 (20.0)');
   if (u.steps - u.stepsLost <= 1) throw new RuleError('마지막 스텝은 분견대로 못 만듦 (20.0)');
-  if (u.mpSpent > 0) throw new RuleError('움직이기 시작할 때만 (20.0a)');
+  // ALT로 막 상륙해 상륙 후 이동을 시작하지 않은 유닛은 '움직이기 시작할 때'로 봄 (18.5h — 모드 변경과 같게)
+  const landed = u.landedMp !== undefined && u.mpSpent === u.landedMp && !u.moved;
+  if (u.mpSpent > 0 && !landed) throw new RuleError('움직이기 시작할 때만 (20.0a)');
   if (template.ar > u.ar) throw new RuleError('AR이 같거나 낮은 분견대만 (20.0b)');
   u.stepsLost += 1;
   const b = makeUnit({ ...template, id: `B${s.nextId++}`, side: u.side, breakdown: true, steps: 1, re: 1 }, u.hex, u.orientation, u.mode);
   b.internal = u.internal; b.outOfSupply = u.outOfSupply;
+  if (landed) { b.mpSpent = u.mpSpent; b.landedMp = u.landedMp; b.fuel = u.fuel; b.transportUsed = u.transportUsed; } // 같은 상륙 후 이동 (18.5h)
   s.units.push(b);
   logp(s, `${u.name}: 분견대 생성 (20.0)`);
   return b;

@@ -10,7 +10,7 @@ import { hexDistance } from '../engine/hexgrid';
 import type { MapData } from '../engine/mapdata';
 import type { GameState } from '../engine/game';
 import { newGame } from '../engine/state';
-import { isCombatUnit, onMap, type Aircraft, type Dump, type Ship, type Side, type Unit } from '../engine/units';
+import { isCombatUnit, onMap, type Aircraft, type Dump, type Ship, type Side, type Unit, type UnitDef } from '../engine/units';
 import { ISLAND_ARRIVAL_BOX } from '../rules/sicily2/boxes';
 import { BOX_OWNER } from '../rules/sicily2';
 import { SICILY2_SCENARIOS } from './sicily2-scenarios';
@@ -73,6 +73,15 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
     units.push(u);
     if (r.loadedT) dumps.push({ id: `D_${u.id}`, side: u.side, hex: null, tokens: Math.min(r.loadedT, Math.round((u.points ?? 1) * 4)), onUnitId: u.id });
   }
+  // 20.0 분견대 형판: 카운터 목록의 Brkdwn/Breakdown 카운터를 국적별로 (AR이 다른 것이 여럿 — 엔진이 부모 AR 이하에서 고름)
+  const tpls: Record<string, Array<Omit<UnitDef, 'id' | 'side'>>> = {};
+  for (const c of cf.units.filter((x) => x.breakdown)) {
+    const u = unitFromCounter(c, null);
+    (tpls[c.nationality ?? ''] ??= []).push({ name: u.name, type: u.type, kind: u.kind, nationality: u.nationality, combatClass: u.combatClass, at: u.at, ar: u.ar, re: u.re, steps: u.steps, faces: u.faces, images: u.images, breakdown: true });
+  }
+  // 3.2c B: 연합 보병 사단은 해상 수송·수송·ALT·해안 강습에서 3 RE로만 센다 (Unit.transportRE)
+  //  ⚠ 해석: '수송(transporting)'은 상륙정·항공·철도 등 수송 전반으로 봄. 대상은 이름이 'ID'로 끝나는 연합 보병 사단
+  for (const u of units) if (u.side === 'allied' && /\bID$/.test(u.name) && u.re > 3) u.transportRE = 3;
   // 6.0 b): 편제 트럭과 노새는 언제나 가득 실은 채로 배치 (추가 보급). VASSAL 기록에 짐이 없거나 모자라면 채움 (증원·죽은 유닛 제외)
   {
     let filled = 0;
@@ -154,7 +163,7 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
 
   const s = newGame({
     scenarioId: sc.id, rulesId: 'sicily2', firstPlayer: rules?.firstPlayer ?? 'allied', turn: sc.startTurn, lastTurn: rules?.lastTurn ?? sc.lastTurn, seed: o.seed,
-    units, aircraft, ships, dumps, airbases: sc.airbases.map((b) => ({ ...b })), control, ports,
+    units, aircraft, ships, dumps, airbases: sc.airbases.map((b) => ({ ...b })), control, ports, breakdownTemplates: tpls,
   });
   if (rules) s.scenario = rules;
   if (rules?.reserveMarkers) {

@@ -14,7 +14,7 @@ import { accessibleDumps, ensureFuel, payTokens, railNetwork, traceSources, inTr
 import { DUMP_BLOW } from '../rules/ocs43-charts';
 import {
   currentRE, effectiveMA, engineerCapable, face, isCombatUnit, isDukw, onMap, otherSide, transportEquivalent,
-  type Ship, type Side, type Unit, landedTransportBlock,
+  type Ship, type Side, type Unit, landedTransportBlock, cargoRE,
 } from './units';
 
 function needStep(s: GameState, ids: string[], msg: string): void {
@@ -413,7 +413,7 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
   // 3 RE 묶음마다 굴림 (18.5f B)
   const groups: Unit[][] = [];
   let cur: Unit[] = [], re = 0;
-  for (const u of cargo) { if (re + currentRE(u) > 3 && cur.length) { groups.push(cur); cur = []; re = 0; } cur.push(u); re += currentRE(u); }
+  for (const u of cargo) { if (re + cargoRE(u) > 3 && cur.length) { groups.push(cur); cur = []; re = 0; } cur.push(u); re += cargoRE(u); }
   if (cur.length) groups.push(cur);
   if (!groups.length) groups.push([]);
   let bad = 0;

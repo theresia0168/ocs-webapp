@@ -17,7 +17,7 @@ import {
 } from '../rules/ocs43-charts';
 import {
   canAttack, currentRE, effectiveAR, effectiveMA, face, isCombatUnit, onMap, otherSide, stepsLeft,
-  type AtLevel, type Side, type Unit,
+  type AtLevel, type Side, type Unit, cargoRE,
 } from './units';
 
 // ---------------- 지형 배수 (9.3, 9.4) ----------------
@@ -607,7 +607,7 @@ export function beachAssault(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o
     notify(s, `해안 강습을 ALT로 해결 — ${hex}`, ['포격으로 방어 유닛이 모두 없어짐 (18.6a H): ALT 굴림으로 상륙정·화물 손실만 판정, 상륙 후 이동 없음'], 'roll');
     return;
   }
-  const re = cargo.reduce((a, u) => a + Math.min(3, currentRE(u)), 0);
+  const re = cargo.reduce((a, u) => a + cargoRE(u), 0);
   if (re > 3) throw new RuleError(`해안 강습은 3 RE 이하 (18.6a A) — 지금 ${re} RE`);
   for (const u of cargo) {
     if (!isCombatUnit(u) || !face(u).attackCapable) throw new RuleError(`${u.name}: 공격 가능 전투 유닛만`);
