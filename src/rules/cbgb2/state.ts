@@ -9,7 +9,7 @@ import { d6 } from '../../engine/rng';
 export type CbMapSet = 'GBII' | 'EatG' | 'CB';
 
 /** 시나리오가 쓰는 지도 범위 (규칙서 'Map Area'). zones = 인쇄 지도 구역('GB C' 등), boards = VASSAL 보드 */
-export interface CbArea { zones?: string[]; boards?: string[] }
+export interface CbArea { zones?: string[]; boards?: string[]; /** 구역에 더 넣을 헥스 (지도 이음매에서 옆 지도의 번호를 받은 가장자리 헥스 등) */ hexes?: HexId[] }
 
 /** 시나리오의 Case Blue 전용 값 (src/scenarios/cbgb2.ts의 CbScenario가 채운다) */
 export interface CbScenarioInfo {
@@ -33,6 +33,8 @@ export interface CbScenarioInfo {
   hexVictory?: { axisAll: HexId[]; city: { name: string; hexes: HexId[] } };
   /** 도시 보유로 가리는 승리 (예: 7.9): 독일이 게임 끝에 이 도시들을 모두 가지면 독일 승리, 아니면 소련 승리 */
   cityVictory?: { axisAll: Array<{ name: string; hexes: HexId[] }> };
+  /** 평소 보급원에 더하는 헥스 (시나리오 책의 'Supply Sources: Normal plus …') */
+  extraSources?: Partial<Record<Side, HexId[]>>;
   /** 이 시나리오에는 주공(Schwerpunkt)이 없다 — 보급 상태 +2·철도 보너스 없음 (예: 7.9) */
   noMainEffort?: boolean;
   area?: CbArea;

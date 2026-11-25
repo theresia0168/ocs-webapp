@@ -55,6 +55,7 @@ function computeArea(map: MapData, area: CbArea | undefined, key: string): void 
   for (const [id, h] of map.hexes) {
     if (zones.has(h.zone ?? '') || rects.some((r) => h.px.x >= r.x && h.px.x < r.x + r.w && h.px.y >= r.y && h.px.y < r.y + r.h)) hexes.add(id);
   }
+  for (const h of area.hexes ?? []) if (map.hex(h)) hexes.add(h);
   areaCache.set(key, { hexes, sources: edgeSourcesOf(map, hexes) });
 }
 
@@ -116,6 +117,10 @@ export function cbBaseSupplySources(s: GameState, map: MapData, side: Side): Hex
     const inArea = (h: HexId) => !!map.hex(h) && (!playArea || playArea.hexes.has(h));
     if (side === 'allied') for (const h of [SALSK, ELISTA, FROLOVO]) if (inArea(h) && !axisAt(h)) out.add(h);
     if (side === 'axis' && inArea(ELISTA) && axisAt(ELISTA)) out.add(ELISTA);
+  }
+  // 시나리오가 더한 보급원 (적 전투 유닛이 차지하고 있으면 못 쓴다)
+  for (const h of cbScenario(s)?.extraSources?.[side] ?? []) {
+    if (map.hex(h) && !s.units.some((u) => u.side !== side && u.hex === h && !u.dead && u.kind === 'combat')) out.add(h);
   }
   // 1.7 항구 (1 SP 이상, 점유 측)
   if (s.scenario?.portsAreSources?.[side] !== false) {

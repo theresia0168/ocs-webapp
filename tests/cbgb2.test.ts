@@ -475,6 +475,20 @@ describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
     updateControl(s);
     expect(CBGB2_RULES.victory!.evaluate(s, ctx).verdict).toBe('독일 승리');
   }, 60000);
+  it('시나리오 책의 보급원: 6.1 추축은 K1.24·K15.35뿐, 7.9 추축은 북쪽 가장자리 세 헥스를 더함', () => {
+    const a = build('cbgb2-cb-6-1');
+    expect(CBGB2_RULES.supplySources(a, map, 'axis').sort()).toEqual(['CB H15.01', 'CB K1.24']);
+    expect(CBGB2_RULES.forbiddenHex!('axis', 'CB H15.01', a)).toBe(false); // 이음매 헥스도 구역 안
+    expect(CBGB2_RULES.supplySources(a, map, 'allied')).toContain('CB H45.01');
+    const b = build('cbgb2-cb-7-9');
+    const src = CBGB2_RULES.supplySources(b, map, 'axis');
+    for (const h of ['CB G21.35', 'CB G40.34', 'CB G45.35']) expect(src, h).toContain(h);
+    expect(CBGB2_RULES.supplySources(b, map, 'allied')).not.toContain('CB G21.35');
+    // 적 전투 유닛이 차지한 추가 보급원은 못 쓴다
+    const sv = b.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat')!;
+    sv.hex = 'CB G21.35';
+    expect(CBGB2_RULES.supplySources(b, map, 'axis')).not.toContain('CB G21.35');
+  });
   it('책으로 확인한 시나리오에는 가정 표시가 없고, 확인 못 한 것(Crimea·연습·변형)에는 남아 있다', () => {
     for (const id of ['cbgb2-cb-6-1', 'cbgb2-cb-6-2', 'cbgb2-cb-7-9', 'cbgb2-cb-7-1-7-2', 'cbgb2-cb-7-3-7-4', 'cbgb2-cb-7-5-7-6', 'cbgb2-cb-7-7-7-8', 'cbgb2-cb-7-10-7-11-7-12', 'cbgb2-cb-7-13-7-14-7-15']) {
       expect(sc(id).special!.some((x) => /가정값/.test(x)), id).toBe(false);
@@ -541,7 +555,7 @@ describe('플레이 구역은 게임 상태로 판정한다', () => {
     expect(CBGB2_RULES.playArea!(g, map)!.has(inK)).toBe(false);
     // 모스크바가 판에 있는가도 그 판 기준
     expect(moscowFallen(k)).toBe(false);
-    expect(CBGB2_RULES.supplySources(k, map, 'axis').every((h) => h.startsWith('CB K'))).toBe(true);
+    expect(CBGB2_RULES.supplySources(k, map, 'axis').every((h) => h.startsWith('CB K') || h === 'CB H15.01')).toBe(true); // H15.01 = 이음매의 K15.35
     expect(CBGB2_RULES.supplySources(g, map, 'axis').every((h) => h.startsWith('GB '))).toBe(true);
   });
 });
