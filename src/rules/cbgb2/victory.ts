@@ -7,7 +7,7 @@
 import type { GameRules, GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
-import { inTraceSupply } from '../../engine/supply';
+import { inTraceSupply, supplyCoverage } from '../../engine/supply';
 import type { Side } from '../../engine/units';
 import { axisVpCities, holder, updateControl } from './control';
 import { cbScenario } from './state';
@@ -66,6 +66,29 @@ function cityVictory(s: GameState): { lines: string[]; verdict: string; winner: 
   };
 }
 
+/** 차지한 곳으로 세는 승리 점수 (시나리오의 placeVp) — 자동으로 셀 수 있는 부분만 */
+export function placeVpCount(s: GameState, ctx: { map: MapData; rules: GameRules }): { vp: Record<Side, number>; lines: string[] } {
+  const pv = cbScenario(s)!.placeVp!;
+  const vp: Record<Side, number> = { axis: 0, allied: 0 };
+  const lines: string[] = [];
+  for (const side of ['allied', 'axis'] as const) {
+    const cov = supplyCoverage(s, ctx, side);
+    const got: string[] = [];
+    for (const p of pv.sides[side]) {
+      let n = 0;
+      for (const h of p.hexes) {
+        const here = s.units.filter((u) => u.side === side && u.hex === h && !u.dead && (u.kind === 'combat' || u.kind === 'artillery' || u.kind === 'hq'));
+        if (!here.length) continue;
+        n += here.some((u) => inTraceSupply(s, ctx, u, cov)) ? p.vp : p.noTrace ?? 0;
+      }
+      if (n) { vp[side] += n; got.push(`${p.name} ${n}`); }
+    }
+    lines.push(`${side === 'axis' ? '독일' : '소련'} ${vp[side]} VP (차지한 곳만 센 부분 합계): ${got.join(', ') || '없음'}`);
+  }
+  lines.push('자동으로 세지 않는 것 — 직접 더하거나 빼세요:', ...pv.manual.map((m) => `· ${m}`));
+  return { vp, lines };
+}
+
 /** 합본 시나리오의 구역별 독립 승리 조건을 지금 상태로 (시나리오의 areaVictory). 줄만 돌려준다 — 승패는 바꾸지 않는다 */
 export function areaVictoryLines(s: GameState): string[] {
   const av = cbScenario(s)?.areaVictory;
@@ -86,6 +109,7 @@ export const cbVictory: NonNullable<GameRules['victory']> = {
   evaluate(s, ctx) {
     if (cbScenario(s)?.hexVictory) return hexVictory(s, ctx);
     if (cbScenario(s)?.cityVictory) return cityVictory(s);
+    if (cbScenario(s)?.placeVp) { const c = placeVpCount(s, ctx); return { lines: c.lines, verdict: `부분 합계 — 독일 ${c.vp.axis} : 소련 ${c.vp.allied} VP (나머지 항목은 직접)` }; }
     if (usesStrategic(s)) {
       // 5.0 전략 승리: 2점 이상 앞서야 승리
       const t = strategicTotals(s);

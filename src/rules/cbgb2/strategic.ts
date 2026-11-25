@@ -35,7 +35,7 @@ const O = {
 /** 이 판이 5.0으로 승패를 가리는가: EatG나 Case Blue 지도를 쓰고, 시나리오 고유 판정이 없을 때 */
 export function usesStrategic(s: GameState): boolean {
   const sc = cbScenario(s);
-  return !!sc?.mapSets?.some((m) => m === 'EatG' || m === 'CB') && !sc.hexVictory && !sc.cityVictory;
+  return !!sc?.mapSets?.some((m) => m === 'EatG' || m === 'CB') && !sc.hexVictory && !sc.cityVictory && !sc.placeVp;
 }
 
 /** 그 시기의 목표 (독일의 선택에 따라) */

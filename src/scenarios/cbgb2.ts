@@ -32,7 +32,7 @@ export function cbTurn(y: number, m: number, d: number): number {
   throw new Error(`턴 날짜가 아님: ${y}-${m}-${d}`);
 }
 
-export interface CbScenario extends ScenarioRules, Pick<CbScenarioInfo, 'areaVictory' | 'extraSources' | 'hexVictory' | 'cityVictory' | 'supplyStatus' | 'replMod' | 'replDirect' | 'noTruckAttrition' | 'noMainEffort'> {
+export interface CbScenario extends ScenarioRules, Pick<CbScenarioInfo, 'placeVp' | 'areaVictory' | 'extraSources' | 'hexVictory' | 'cityVictory' | 'supplyStatus' | 'replMod' | 'replDirect' | 'noTruckAttrition' | 'noMainEffort'> {
   lastTurn: number;
   railCap?: Partial<Record<Side, number>>;
   /** 매 턴 받는 SP (작은 시나리오) */
@@ -72,6 +72,31 @@ function cb(game: CbScenario['game'], name: string, start: [number, number, numb
 /** 7.10·7.13의 GBII 구역 조건: 세 도시를 모두 가진 쪽이 승리 */
 const GB_TRIO = { area: 'GBII', rule: 'holdAll' as const, places: [{ name: '르제프', hexes: ['GB A38.05'] }, { name: '뱌지마', hexes: ['GB B34.25'] }, { name: '벨리키예 루키', hexes: ['GB A4.11'] }] };
 const KH_RO = [{ name: '하리코프', hexes: [...KHARKOV] }, { name: '로스토프', hexes: [...ROSTOV] }];
+/** 6.2 Kharkov 1942의 승리 점수 가운데 게임 끝에 차지한 곳으로 세는 부분 (EatG 지도 A) */
+const E = (h: string) => `EatG ${h}`;
+const KHARKOV_42_VP = {
+  sides: {
+    allied: [
+      { name: '벨고로드', hexes: [E('A34.30')], vp: 2, noTrace: 1 }, { name: '데르가치', hexes: [E('A28.24')], vp: 2, noTrace: 1 },
+      { name: '하리코프', hexes: [...KHARKOV], vp: 2, noTrace: 1 }, { name: '추구예프', hexes: [E('A33.20')], vp: 2, noTrace: 1 },
+      { name: '즈미예프', hexes: [E('A30.18')], vp: 2, noTrace: 1 }, { name: 'A27.20', hexes: [E('A27.20')], vp: 2, noTrace: 1 },
+      { name: '발레칼레야', hexes: [E('A34.14')], vp: 2, noTrace: 1 }, { name: '크라스노그라드', hexes: [E('A20.14')], vp: 2, noTrace: 1 },
+      { name: '로조바야', hexes: [E('A28.07')], vp: 2, noTrace: 1 }, { name: '바르벤코보', hexes: [E('A35.07')], vp: 2, noTrace: 1 },
+    ],
+    axis: [
+      { name: '하리코프', hexes: [...KHARKOV], vp: 1 }, { name: '로조바야', hexes: [E('A28.07')], vp: 2 },
+      { name: '바르벤코보', hexes: [E('A35.07')], vp: 2 }, { name: '이쥼', hexes: [E('A38.10')], vp: 5, noTrace: 2 },
+    ],
+  },
+  manual: [
+    '소련: 폴타바·드네프로페트롭스크·하리코프의 헥스를 점령할 때마다 +1 (끝까지 지킬 필요 없음)',
+    '소련: 위 목표를 차지하지 못했어도 보급선 있는 소련 유닛과 ZOC로 둘러싸면 1 VP. 보급선 없이 차지한 곳의 1 VP는 "보급은 받은" 유닛일 때만',
+    '독일: 도네츠 남쪽·A40.xx 서쪽에 보급선 있는 소련 유닛이 없으면 +10',
+    '독일: 공격하다 잃은 추축 3 RE마다 −1',
+    '소련: 24 전차군단을 증원 페이즈에 들여왔으면 −2',
+    '자동 승리: 소련이 보급선 있는 유닛으로 하리코프에서 나가는 철도를 모두 차지하거나 하리코프를 점령',
+  ],
+};
 const TYPHOON = ['1941년 10월 1일은 비행 굴림 없이 항상 비행 가능', '4.1 시작 날짜 (자동, 10월 1일 턴만): 지도 C에서 시작하는 독일 유닛은 MA 133%, 지도 A·B의 독일 예비 모드 유닛은 이동 페이즈에 ¼ MA 이동 불가', '소련 예비 마커 없음'];
 export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
   // ---- Guderian's Blitzkrieg II
@@ -108,7 +133,7 @@ export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
     ['양쪽이 승리 점수를 센다. 소련이 게임 끝에 보급선 있는 유닛으로 하리코프에서 나가는 철도를 모두 차지하거나 하리코프를 점령하면 자동 승리, 아니면 점수가 높은 쪽',
      '소련: 폴타바·드네프로페트롭스크·하리코프의 헥스를 점령할 때마다 1 VP(끝까지 지킬 필요 없음). 게임 끝에 벨고로드(A34.30)·데르가치(A28.24)·하리코프(헥스마다)·추구예프(A33.20)·즈미예프(A30.18)·(A27.20)·발레칼레야(A34.14)·크라스노그라드(A20.14)·로조바야(A28.07)·바르벤코보(A35.07)마다 보급선 있는 유닛이 차지하면 2 VP, 보급은 있으나 보급선이 없거나 보급선 있는 소련 유닛·ZOC로 둘러싸면 1 VP',
      '독일: 게임 끝에 보급선 있는 유닛이 차지한 하리코프 헥스마다 1 VP, 로조바야 2 VP, 바르벤코보 2 VP, 이쥼(A38.10) 5 VP(보급선 없으면 2 VP). 도네츠 남쪽·A40.xx 서쪽에 보급선 있는 소련 유닛이 없으면 10 VP. 공격하다 잃은 추축 3 RE마다 −1 VP'],
-    { area: { zones: ['EatG A'] }, spPerTurn: { allied: 4, axis: 3 }, railCap: { allied: 4, axis: 3 }, reserveMarkers: { allied: 2, axis: 4 }, noRepl: true }),
+    { area: { zones: ['EatG A'] }, spPerTurn: { allied: 4, axis: 3 }, railCap: { allied: 4, axis: 3 }, reserveMarkers: { allied: 2, axis: 4 }, noRepl: true, placeVp: KHARKOV_42_VP }),
   'cbgb2-cb-training-chir-river-battles': cb('cb', 'Case Blue 연습: Chir River Battles', [1942, 12, 8], [1942, 12, 15], 'allied', ['턴 마커가 없어 시작 날짜도 가정 (1942년 12월 8일)', '플레이 구역: 보드 CB NE — 가정'], ['CB NE']),
   'cbgb2-cb-training-stalingrad-relief-operation': cb('cb', 'Case Blue 연습: Stalingrad Relief Operation', [1942, 12, 12], [1942, 12, 26], 'axis', ['턴 마커가 없어 시작 날짜도 가정 (1942년 12월 12일)', '플레이 구역: 보드 CB NE — 가정'], ['CB NE']),
   'cbgb2-cb-7-9': book(cb('cb', 'Case Blue 7.9 Change of Course: Drive for Oil (1942년 7월 26일)', [1942, 7, 26], [1942, 10, 19], 'axis', ['이 시나리오에는 양쪽 모두 주공(Schwerpunkt)이 없음 (보급표·철도 수송량에 자동 반영)', '추축 보급원: 평소 것에 더해 G21.35·G40.35·G45.35 (자동 — G40.35는 지도 가장자리의 반쪽 헥스라 G40.34로 대신함). 새 SP와 유닛이 여기로 올 수 있음', '추축 예비 마커 10', '북쪽 지도 가장자리에서 EatG 지도로 나가는 철도는 막힌 것으로 침 (보급원·증원 진입 불가)', '소련: 예비 마커 4, 대규모 공세 없음, 해상 강습 1', '지도 F는 대부분 빼도 됨 (케르치 해협 둘레의 기지는 포함 가능)']), ['axis', 'allied'],

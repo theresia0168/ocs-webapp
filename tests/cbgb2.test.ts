@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { effectiveMA, onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -647,7 +647,7 @@ describe('스탈린의 후퇴 금지 (4.2)', () => {
   it('독일 전투 유닛이 지도 A·B의 41열 동쪽에 들어가면 풀리고, 그 뒤로는 계속 풀린 채', () => {
     const s = build('cbgb2-gbii-7-1');
     const atk = s.units.find((u) => u.side === 'allied' && u.kind === 'combat' && u.faces.combat?.attackCapable)!;
-    const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!;
+    const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat' && !KHARKOV.includes(u.hex!) && !['EatG A28.07', 'EatG A35.07'].includes(u.hex!))!;
     const old = ge.hex;
     ge.hex = 'GB C45.20'; // 지도 C는 세지 않는다
     expect(noRetreatLifted(s)).toBe(false);
@@ -664,6 +664,33 @@ describe('스탈린의 후퇴 금지 (4.2)', () => {
     expect(noRetreatLifted(s)).toBe(false);
     s.pos.turn = cbTurn(1941, 11, 1);
     expect(noRetreatLifted(s)).toBe(true);
+  });
+});
+
+describe('6.2 Kharkov 1942의 승리 점수 (차지한 곳 부분 합계)', () => {
+  it('보급선 있는 유닛이 차지하면 전액, 보급선 없이 차지하면 낮은 점수, 못 세는 항목은 글로', () => {
+    const s = build('cbgb2-cb-6-2');
+    const r0 = CBGB2_RULES.victory!.evaluate(s, ctx);
+    expect(r0.verdict).toMatch(/부분 합계/);
+    expect(r0.winner).toBeUndefined();
+    expect(r0.lines.join(' / ')).toMatch(/공격하다 잃은 추축 3 RE마다 −1/);
+    expect(usesStrategic(s)).toBe(false);
+    // 독일 유닛을 이쥼에: 보급선이 있으면 5, 없으면 2
+    const before = placeVpCount(s, ctx).vp.axis;
+    for (const u of s.units) if (u.hex === 'EatG A38.10') u.hex = null;
+    const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!;
+    ge.hex = 'EatG A38.10';
+    const gain = placeVpCount(s, ctx).vp.axis - before;
+    expect(gain).toBe(inTraceSupply(s, ctx, ge) ? 5 : 2);
+    // 소련 유닛을 로조바야에: 2 또는 1
+    const vpHexes = new Set(['EatG A34.30', 'EatG A28.24', 'EatG A33.20', 'EatG A30.18', 'EatG A27.20', 'EatG A34.14', 'EatG A20.14', 'EatG A28.07', 'EatG A35.07', ...KHARKOV]);
+    const b2 = placeVpCount(s, ctx).vp.allied;
+    for (const u of s.units) if (u.hex === 'EatG A28.07') u.hex = null;
+    const b3 = placeVpCount(s, ctx).vp.allied;
+    const sv = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat' && !vpHexes.has(u.hex!))!;
+    sv.hex = 'EatG A28.07';
+    expect(placeVpCount(s, ctx).vp.allied - b3).toBe(inTraceSupply(s, ctx, sv) ? 2 : 1);
+    expect(b2).toBeGreaterThanOrEqual(b3);
   });
 });
 

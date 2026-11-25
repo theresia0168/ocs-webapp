@@ -53,6 +53,7 @@ import { strategicFeature } from './strategic';
 import { cbRailCapOf, cbSeaCapOf, supplyTableFeature } from './supplyTable';
 import { tankCorpsFeature } from './tankCorps';
 import { cbVictory } from './victory';
+export { placeVpCount } from './victory';
 import { cbWeatherParse, rollCbWeather } from './weather';
 import { winter41Feature } from './winter41';
 
