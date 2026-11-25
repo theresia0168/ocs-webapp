@@ -7,7 +7,7 @@ import {
   airbaseAt, combatUnitsAt, dumpHex, hedgehogAt, logp, notify, RuleError, unitById, unitsAt,
   type GameState, type NoticeStep, type PendingCombat,
 } from './game';
-import { canEnterForCombat, enemyZoc, stepCost } from './movement';
+import { ALL, canEnterForCombat, enemyZoc, stepCost, trainbustCost } from './movement';
 import { amphibiousLanding } from './logistics';
 import { captureDisplaceOptions } from './air';
 import { d6, roll2d6 } from './rng';
@@ -173,6 +173,12 @@ function validateAttack(s: GameState, ctx: Ctx, attackers: Unit[], hex: HexId, o
     if (!canAttack(u)) throw new RuleError(`${u.name}: 공격 불가 (4.4, 9.1e)`);
     if (hexDistance(u.hex!, hex) !== 1) throw new RuleError(`${u.name}: 인접하지 않음`);
     if (!canEnterForCombat(map, u.hex!, hex, face(u).mobility, overrun)) throw new RuleError(`${u.name}: 이동으로 들어갈 수 없는 헥스는 공격 불가 (9.1f${overrun ? ', 8.1b·c' : ''})`);
+    if (overrun) {
+      // 8.1b: 들어가는 비용은 지형·헥스변에 항공 저지(14.8c)까지 합쳐 3 MP 이하
+      const sc = stepCost(map, u.hex!, hex, face(u).mobility, { noRoad: true });
+      const tb = trainbustCost(s, map, side, hex, face(u).mobility);
+      if (sc && sc.cost !== ALL && tb && sc.cost + tb > 3) throw new RuleError(`${u.name}: 항공 저지 구역이라 들어가는 비용이 ${sc.cost + tb} MP — 3 MP를 넘으면 오버런 불가 (8.1b, 14.8c)`);
+    }
     if (!overrun && u.attacked) throw new RuleError(`${u.name}: 이번 전투 단계에 이미 공격함 (9.1c)`);
   }
   return defenders;

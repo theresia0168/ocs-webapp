@@ -9,7 +9,7 @@ import { Actions, advanceStep, beginGame, changeMode, eliminateUnit, moveUnits, 
 import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
 import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, railRoute, type Ctx } from '../src/engine/supply';
-import { oddsColumn, retreatOptions, specializedCombat } from '../src/engine/combat';
+import { oddsColumn, previewAttack, retreatOptions, specializedCombat } from '../src/engine/combat';
 import { enemyZoc } from '../src/engine/movement';
 import { loyaltyTests } from '../src/rules/sicily2/loyalty';
 import { COMBAT_TABLE, COMBAT_COLUMNS, parseCombatResult, attritionLoss } from '../src/rules/ocs43-charts';
@@ -2419,5 +2419,19 @@ describe('후퇴 따라붙기 (9.12d)', () => {
     const ah = s.units.find((u) => u.id === 'a')!.hex;
     expect(ah).not.toBe('5.05');
     expect(s.units.find((u) => u.id === 'tr')!.hex).toBe(ah);
+  });
+});
+
+describe('오버런 비용에 항공 저지 포함 (8.1b, 14.8c)', () => {
+  it('3 MP 지형은 오버런 가능, 같은 헥스가 항공 저지 구역이면 4 MP라 불가', () => {
+    const m = synth({ '5.06': ['rough'] });
+    const ctx = ctxOf(m, ['5.05']);
+    const a = makeUnit(def('a', 'allied', 'track', 12), '5.05');
+    const d = makeUnit(def('d', 'axis', 'leg', 4), '5.06');
+    const s = mkState([a, d]);
+    expect(() => previewAttack(s, ctx, ['a'], '5.06', true)).not.toThrow(/8\.1b/);
+    s.trainbusting.push({ hex: '5.06', bySide: 'axis' } as never);
+    expect(() => previewAttack(s, ctx, ['a'], '5.06', true)).toThrow(/8\.1b/);
+    expect(() => previewAttack(s, ctx, ['a'], '5.06', false)).not.toThrow(/8\.1b/); // 일반 공격은 상관없음
   });
 });
