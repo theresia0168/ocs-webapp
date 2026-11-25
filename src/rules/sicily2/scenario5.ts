@@ -206,24 +206,20 @@ export const scenario5Todos: NonNullable<GameRules['titleTodos']> = (s, ctx) => 
   const basesOf = (l: { base?: string | null }[]) => [...new Set(l.map((a) => a.base).filter(Boolean))].join('·');
   const threatLine = threats.map(({ p, cand }) => `${p.hex}: ${cand.length ? `요격 가능 추축 전투기 ${cand.length}기 (기지 ${basesOf(cand)})` : '요격 가능 전투기 없음'}`).join(' / ');
   const dropWarn = (n: number) => (n ? ` — ⚠ 요격 가능 ${n}기 남음` : '');
-  const no = (k: number) => '①②③'[k]!;
-  const out: TitleTodo[] = [{
-    text: `▶ 시나리오 5: 상륙정과 공수 수송기는 이미 도착해 있지만 바로 판정하지 말고 아래 순서대로 하세요 (규칙서 6.0). ${no(0)} 제공권: 항공 패널에서 추축 전투기 기지로 전투기 소탕(14.6) — 공중전에서 지거나 격추된 추축 전투기는 강하를 요격하지 못함. 다른 함선 이동도 이때`,
-    note: ds.length ? `지금 ${threatLine} — 지도에 강조` : undefined,
-    buttons: [],
-    // 지도에 강하 목표와 요격 가능한 추축 전투기의 기지·경계 영공 강조 (소탕할 곳)
-    intercept: allCand.length ? { target: threats.find((x) => x.cand.length)!.p.hex, candidates: allCand } : undefined,
-  }];
+  const out: TitleTodo[] = [];
   if (ls.length) out.push({
-    text: `▶ ${no(1)} ALT 상륙 ${ls.length}곳 판정 (소탕·함선 이동을 마친 뒤, 18.5)`,
+    text: `▶ 시나리오 5: 상륙정은 이미 이동을 마쳤습니다. ALT 상륙 ${ls.length}곳 판정 (18.5)`,
+    note: '규칙서 6.0: 전투기 소탕과 다른 함선 이동을 마친 뒤에 ALT 굴림과 상륙 후 이동을 합니다',
     buttons: [{ label: `ALT 상륙 ${ls.length}곳 판정 ▶`, title: '3 RE마다 2d6. 한 곳씩 화면을 옮기며 보여 줍니다', cmd: 'landAll', args: [] }],
     more: ls.length > 1 ? { label: '한 곳씩', buttons: ls.map((p) => ({ label: `${p.hex} (${p.unitIds.length}유닛${p.tokens ? `, ${fmtTokens(p.tokens)}` : ''})`, cmd: 'landPending', args: [p.hex] })) } : undefined,
   });
   if (ds.length) out.push({
-    text: `▶ ${no(ls.length ? 2 : 1)} 공수 강하 ${ds.length}곳 판정: 요격(14.5) → 대공(14.4) → 산개·성공 굴림(3.3e). 요격기가 남아 있으면 수송기가 공중전에서 격추될 수 있음`,
+    text: `▶ 시나리오 5: 공수 강하 임무 ${ds.length}곳이 화물과 함께 이미 놓여 있습니다. 판정: 요격(14.5) → 대공(14.4) → 산개·성공 굴림(3.3e)`,
     buttons: [{ label: `공수 강하 ${ds.length}곳 판정 ▶${dropWarn(allCand.length)}`, cmd: 'dropAll', args: [] }],
     more: ds.length > 1 ? { label: '한 곳씩', buttons: threats.map(({ p, cand }) => ({ label: `${p.hex} (${p.unitIds.length}유닛)${dropWarn(cand.length)}`, cmd: 'dropPending', args: [p.hex] })) } : undefined,
-    note: '이동 페이즈를 마치기 전에 모두 판정해야 합니다 (판정하지 않으면 그 유닛과 SP가 지도에 올라오지 못함)',
+    note: `규칙서 6.0: 이 강하를 판정하기 전에 추축 F형 전투기를 소탕해 둘 필요가 있다고 적혀 있습니다 (전투기 소탕 14.6, 하든 안 하든 플레이어 선택). 지금 ${threatLine}${allCand.length ? ' — 지도에 강조' : ''}. 이동 페이즈를 마치기 전에 판정해야 합니다`,
+    // 지도에 강하 목표와 요격 가능한 추축 전투기의 기지·경계 영공 강조
+    intercept: allCand.length ? { target: threats.find((x) => x.cand.length)!.p.hex, candidates: allCand } : undefined,
   });
   return out;
 };

@@ -16,17 +16,17 @@ describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
   const ctx: Ctx = { map, rules: SICILY2_RULES };
   const start = () => autoSetupAll(ctx, beginGame(ctx, buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-5b.json'), read('data/sicily2/counters.json'), map, { seed: 11 })));
 
-  it('① 소탕 안내(요격기 강조) → ② 상륙 → ③ 공수로 나뉘고, 상륙만 따로 판정할 수 있다', () => {
+  it('상륙·공수가 따로 나뉘고, 공수에는 규칙서의 소탕 안내와 요격기 강조, 상륙만 따로 판정할 수 있다', () => {
     let s = start();
     const todos = SICILY2_RULES.titleTodos!(s, ctx);
     const texts = todos.map((t) => t.text).join('\n');
-    expect(texts).toContain('전투기 소탕');
-    expect(todos[0]!.buttons).toHaveLength(0);
+    expect(todos.map((t) => t.note).join(' ')).toContain('전투기 소탕'); // 디자이너 안내는 메모로만 (필수 단계 아님)
+    expect(todos.every((t) => t.buttons.length > 0)).toBe(true);
     expect(todos.some((t) => t.buttons.some((b) => b.cmd === 'landAll'))).toBe(true);
     const drop = todos.find((t) => t.buttons.some((b) => b.cmd === 'dropAll'))!;
     // 이 시드에서는 추축 활성 전투기가 강하 목표를 요격할 수 있음 → 경고와 지도 강조
     expect(drop.buttons[0]!.label).toContain('요격 가능');
-    expect(todos[0]!.intercept?.candidates.length).toBeGreaterThan(0);
+    expect(drop.intercept?.candidates.length).toBeGreaterThan(0);
     const nd = pendD(s).length;
     s = applyCommand(ctx, s, cmd('titleCmd', 'landAll'));
     expect(pendL(s)).toHaveLength(0);
