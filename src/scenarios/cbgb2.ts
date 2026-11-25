@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -32,7 +32,7 @@ export function cbTurn(y: number, m: number, d: number): number {
   throw new Error(`턴 날짜가 아님: ${y}-${m}-${d}`);
 }
 
-export interface CbScenario extends ScenarioRules, Pick<CbScenarioInfo, 'extraSources' | 'hexVictory' | 'cityVictory' | 'supplyStatus' | 'replMod' | 'replDirect' | 'noTruckAttrition' | 'noMainEffort'> {
+export interface CbScenario extends ScenarioRules, Pick<CbScenarioInfo, 'areaVictory' | 'extraSources' | 'hexVictory' | 'cityVictory' | 'supplyStatus' | 'replMod' | 'replDirect' | 'noTruckAttrition' | 'noMainEffort'> {
   lastTurn: number;
   railCap?: Partial<Record<Side, number>>;
   /** 매 턴 받는 SP (작은 시나리오) */
@@ -69,6 +69,9 @@ function cb(game: CbScenario['game'], name: string, start: [number, number, numb
   return { game, ...(boards ? { area: { boards } } : {}), ...(game === 'combined' ? { mapSets: ['GBII', 'EatG', 'CB'] as CbMapSet[] } : {}), name, startTurn: cbTurn(...start), lastTurn: cbTurn(...last), firstPlayer: first, setupOrder: ['allied', 'axis'], victory: ['승리 조건: 시나리오 책 확인 필요 (자료 없음)'], special: [ASSUMED, ...special] };
 }
 
+/** 7.10·7.13의 GBII 구역 조건: 세 도시를 모두 가진 쪽이 승리 */
+const GB_TRIO = { area: 'GBII', rule: 'holdAll' as const, places: [{ name: '르제프', hexes: ['GB A38.05'] }, { name: '뱌지마', hexes: ['GB B34.25'] }, { name: '벨리키예 루키', hexes: ['GB A4.11'] }] };
+const KH_RO = [{ name: '하리코프', hexes: [...KHARKOV] }, { name: '로스토프', hexes: [...ROSTOV] }];
 const TYPHOON = ['1941년 10월 1일은 비행 굴림 없이 항상 비행 가능', '4.1 시작 날짜 (자동, 10월 1일 턴만): 지도 C에서 시작하는 독일 유닛은 MA 133%, 지도 A·B의 독일 예비 모드 유닛은 이동 페이즈에 ¼ MA 이동 불가', '소련 예비 마커 없음'];
 export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
   // ---- Guderian's Blitzkrieg II
@@ -122,18 +125,18 @@ export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
   'cbgb2-cb-7-5-7-6': book(cb('combined', '합본 7.5 + 7.6 Blau I (1942년 6월 29일 — 청색 작전)', [1942, 6, 29], [1943, 5, 29], 'axis', ['시나리오 책의 7.5 머리말은 6월 5일(7.3과 같은 글)로 적혀 있으나 VASSAL 배치와 7.6은 6월 29일 — 7.6의 값(배치 독일→소련, 선공 독일)을 씀', '예비 마커: 구역별 수의 합 (7.5 소련 7·추축 24, 7.6 소련 9·추축 24)']), ['axis', 'allied'], SV, { reserveMarkers: { allied: 16, axis: 48 } }),
   'cbgb2-cb-7-7-7-8': book(cb('combined', '합본 7.7 + 7.8 The German Summer Offensive (1942년 7월 8일)', [1942, 7, 8], [1943, 5, 29], 'axis', ['예비 마커: 구역별 수의 합 (7.7 소련 7·추축 24, 7.8 소련 9·추축 24)']), ['axis', 'allied'], SV, { reserveMarkers: { allied: 16, axis: 48 } }),
   'cbgb2-cb-7-10-7-11-7-12': book(cb('combined', '합본 7.10 + 7.11 + 7.12 Uranus & Mars (1942년 11월 19일 — 천왕성 작전)', [1942, 11, 19], [1943, 3, 22], 'allied'), ['axis', 'allied'],
-    ['지도 구역별 독립 승리 조건 (합본으로 하면 아래 조합 규칙을 따름 — 자동 판정 없음)',
+    ['지도 구역별 독립 승리 조건 (합본의 승패는 5.0 전략 승리 — 7.10·7.11의 도시 보유 상태는 승리 창에 지금 상태로 보임)',
      '7.10 GBII: 르제프(A38.05)·뱌지마(B34.25)·벨리키예 루키(A4.11)를 모두 가진 쪽이 승리, 아무도 셋을 다 못 가지면 무승부',
      '7.11 EatG: 소련은 게임 끝까지 하리코프와 로스토프를 모두 차지·유지하고 독일이 자기 조건에 실패해야 승리. 독일 조건: 1943년 2월 15일까지 스탈린그라드 전 헥스·굼락(D51.35)·피톰니크(D48.34) 유지 — 1942년 12월 12일 뒤 요새에 보급선을 다시 이으면 구원 성공으로 침',
      '7.12 Case Blue: 독일은 기동 기갑·차량화 편제(대대 이상)를 모두 로스토프를 거쳐 북쪽 지도 가장자리로 빼내야 승리 — 조건: J·K 지도의 기동 편제는 1943년 1월 1일까지 소련 유닛과 접촉 유지 / 마이코프(K31.30)를 1월 12일까지, 아르마비르(J43.35)를 1월 26일까지 보급선과 함께 유지 / 1월 26일까지 지도 G 진입 금지. 못 지키면 소련 승리',
      'Case Blue + EatG 합본: 독일이 시작 전에 "히틀러 지령" 또는 "히틀러 없음"을 고름 (시나리오 책 참조)'],
-    { reserveMarkers: { allied: 28, axis: 54 } }),
+    { reserveMarkers: { allied: 28, axis: 54 }, areaVictory: [GB_TRIO, { area: 'EatG (7.11)', rule: 'info', places: KH_RO, note: '소련은 둘 다 가지고 독일이 자기 조건(스탈린그라드·굼락·피톰니크를 1943년 2월 15일까지, 또는 구원 성공)에 실패해야 승리 — 독일 조건은 직접 확인' }] }),
   'cbgb2-cb-7-13-7-14-7-15': book(cb('combined', '합본 7.13 + 7.14 + 7.15 The Back Hand Blow (1943년 1월 29일)', [1943, 1, 29], [1943, 5, 29], 'allied', ['7.14: 엘리스타(D48.01)·살스크(D19.03)는 보급원·증원 진입 헥스가 아님 (시나리오 책 특별 규칙 — 그 밖의 특별 규칙도 책 참조)', '7.15: 플레이는 xx.25 남쪽으로 제한']), ['axis', 'allied'],
-    ['지도 구역별 독립 승리 조건 (합본 자동 판정 없음)',
+    ['지도 구역별 독립 승리 조건 (합본의 승패는 5.0 전략 승리 — 7.13·7.14의 도시 보유 상태는 승리 창에 지금 상태로 보임)',
      '7.13 GBII: 르제프(A38.05)·뱌지마(B34.25)·벨리키예 루키(A4.11)를 모두 가진 쪽이 승리, 아니면 무승부',
      '7.14 EatG: 소련이 게임 끝에 보급선 있는 유닛으로 하리코프와 로스토프를 모두 차지·유지하면 소련 승리, 아니면 독일 승리. 도시에 붙은 대·소도시 헥스를 모두 가져야 함',
      '7.15 Case Blue: 독일이 게임 끝까지 케르치 해협 양쪽을 유지하면 승리'],
-    { reserveMarkers: { allied: 28, axis: 54 } }),
+    { reserveMarkers: { allied: 28, axis: 54 }, areaVictory: [GB_TRIO, { area: 'EatG (7.14)', rule: 'sovietAll', places: KH_RO, note: '게임 끝에 보급선 있는 유닛으로 가져야 함 — 보급 여부는 직접 확인' }] }),
   'cbgb2-42-full-on-moscow-variant-20230911': cb('combined', "합본 변형: '42 Full on Moscow (1942년 6월 5일)", [1942, 6, 5], [1943, 5, 29], 'allied', ['모듈에 든 변형(FoM) 배치 — 전용 도착표·보조표는 미구현', '선공은 같은 날짜의 7.3·7.4(소련)를 따름 — 변형 자체의 값은 확인 못 함']),
 };
 void END;

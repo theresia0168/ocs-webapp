@@ -543,6 +543,33 @@ describe('스탈린과 정부 (4.5)', () => {
   }, 60000);
 });
 
+describe('합본 시나리오의 구역별 승리 조건 (7.10–7.14)', () => {
+  it('7.13–7.15: GBII 세 도시와 EatG 하리코프·로스토프의 주인을 지금 상태로 보인다', () => {
+    const s = build('cbgb2-cb-7-13-7-14-7-15');
+    updateControl(s);
+    const c = cbMarkers(s).control!;
+    for (const h of ['GB A38.05', 'GB B34.25', 'GB A4.11']) c[h] = 'axis';
+    for (const h of [...KHARKOV, ...ROSTOV]) c[h] = 'allied';
+    let lines = CBGB2_RULES.victory!.evaluate(s, { map, rules: CBGB2_RULES }).lines.join('\n');
+    expect(lines).toMatch(/GBII: 르제프 독일, 뱌지마 독일, 벨리키예 루키 독일 → 독일 승리/);
+    expect(lines).toMatch(/EatG \(7\.14\): 하리코프 소련, 로스토프 소련 → 소련 승리/);
+    c['GB A4.11'] = 'allied'; c[ROSTOV[0]!] = 'axis';
+    lines = CBGB2_RULES.victory!.evaluate(s, { map, rules: CBGB2_RULES }).lines.join('\n');
+    expect(lines).toMatch(/벨리키예 루키 소련 → 무승부/);
+    expect(lines).toMatch(/로스토프 나뉨 → 독일 승리/);
+  });
+  it('7.10–7.12: EatG는 주인만 보이고(독일 조건은 직접), 구역 조건이 없는 판에는 줄이 없다', () => {
+    const s = build('cbgb2-cb-7-10-7-11-7-12');
+    updateControl(s);
+    expect(cbMarkers(s).control!['GB A4.11']).toBeDefined(); // 승리 점수 도시가 아닌 목표도 추적
+    const lines = CBGB2_RULES.victory!.evaluate(s, { map, rules: CBGB2_RULES }).lines.join('\n');
+    expect(lines).toMatch(/EatG \(7\.11\): 하리코프 (독일|소련|나뉨), 로스토프 (독일|소련|나뉨) \(/);
+    expect(lines).toMatch(/GBII: .*→ (독일 승리|소련 승리|무승부)/);
+    const t = build('cbgb2-cb-7-3-7-4');
+    expect(CBGB2_RULES.victory!.evaluate(t, { map, rules: CBGB2_RULES }).lines.join('\n')).not.toMatch(/구역별/);
+  });
+});
+
 describe('소련 포병 (3.5e)', () => {
   it('서로 다른 헥스의 소련 포병은 한 포격에 합칠 수 없고, 같은 헥스·독일 포병은 된다', () => {
     const s = build('cbgb2-gbii-7-1');

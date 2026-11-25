@@ -66,6 +66,22 @@ function cityVictory(s: GameState): { lines: string[]; verdict: string; winner: 
   };
 }
 
+/** 합본 시나리오의 구역별 독립 승리 조건을 지금 상태로 (시나리오의 areaVictory). 줄만 돌려준다 — 승패는 바꾸지 않는다 */
+export function areaVictoryLines(s: GameState): string[] {
+  const av = cbScenario(s)?.areaVictory;
+  if (!av?.length) return [];
+  const ko = (x: Side) => (x === 'axis' ? '독일' : '소련');
+  const out = ['구역별 독립 승리 조건 (지금 세면 — 합본의 승패는 위의 전략 승리):'];
+  for (const a of av) {
+    const who = a.places.map((p) => { const h = new Set(p.hexes.map((x) => holder(s, x))); return { name: p.name, side: h.size === 1 ? [...h][0]! : null }; });
+    const all = (x: Side) => who.every((w) => w.side === x);
+    const verdict = a.rule === 'holdAll' ? (all('axis') ? '독일 승리' : all('allied') ? '소련 승리' : '무승부')
+      : a.rule === 'sovietAll' ? (all('allied') ? '소련 승리' : '독일 승리') : null;
+    out.push(`· ${a.area}: ${who.map((w) => `${w.name} ${w.side ? ko(w.side) : '나뉨'}`).join(', ')}${verdict ? ` → ${verdict}` : ''}${a.note ? ` (${a.note})` : ''}`);
+  }
+  return out;
+}
+
 export const cbVictory: NonNullable<GameRules['victory']> = {
   evaluate(s, ctx) {
     if (cbScenario(s)?.hexVictory) return hexVictory(s, ctx);
@@ -76,7 +92,7 @@ export const cbVictory: NonNullable<GameRules['victory']> = {
       const diff = t.axis - t.allied;
       const winner = diff >= 2 ? 'axis' as const : diff <= -2 ? 'allied' as const : 'draw' as const;
       return {
-        lines: [...t.lines, '목표의 모든 헥스를 가진 쪽이 1 SVP, 상대보다 2점 이상 많아야 승리 (5.0). 주인은 턴 시작·증원 페이즈·턴 끝에 확인한 것'],
+        lines: [...t.lines, '목표의 모든 헥스를 가진 쪽이 1 SVP, 상대보다 2점 이상 많아야 승리 (5.0). 주인은 턴 시작·증원 페이즈·턴 끝에 확인한 것', ...areaVictoryLines(s)],
         verdict: `${winner === 'axis' ? '독일 승리' : winner === 'allied' ? '소련 승리' : '무승부'} (독일 ${t.axis} : 소련 ${t.allied} SVP)`, winner,
       };
     }

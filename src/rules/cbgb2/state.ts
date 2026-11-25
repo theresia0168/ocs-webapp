@@ -33,6 +33,13 @@ export interface CbScenarioInfo {
   hexVictory?: { axisAll: HexId[]; city: { name: string; hexes: HexId[] } };
   /** 도시 보유로 가리는 승리 (예: 7.9): 독일이 게임 끝에 이 도시들을 모두 가지면 독일 승리, 아니면 소련 승리 */
   cityVictory?: { axisAll: Array<{ name: string; hexes: HexId[] }> };
+  /**
+   * 합본 시나리오의 구역별 독립 승리 조건 (예: 7.10–7.15). 승리 창에 지금 상태로 보여 주기만 한다 — 합본의 승패는 5.0 전략 승리.
+   *   holdAll   = 장소를 모두 가진 쪽이 승리, 아무도 다 못 가지면 무승부
+   *   sovietAll = 소련이 모두 가지면 소련 승리, 아니면 독일 승리
+   *   info      = 누가 가졌는지만 보임 (나머지 조건은 note대로 직접 확인)
+   */
+  areaVictory?: Array<{ area: string; rule: 'holdAll' | 'sovietAll' | 'info'; places: Array<{ name: string; hexes: HexId[] }>; note?: string }>;
   /** 평소 보급원에 더하는 헥스 (시나리오 책의 'Supply Sources: Normal plus …') */
   extraSources?: Partial<Record<Side, HexId[]>>;
   /** 이 시나리오에는 주공(Schwerpunkt)이 없다 — 보급 상태 +2·철도 보너스 없음 (예: 7.9) */
