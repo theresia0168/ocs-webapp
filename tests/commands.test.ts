@@ -126,3 +126,14 @@ describe('저장 압축 (큰 판)', () => {
     expect(await unpackSave('{"a":1}')).toBe('{"a":1}');
   });
 });
+
+describe('온라인: 상대 진영의 공수 강하 계획은 보내지 않음 (14.10b)', () => {
+  it('stripState는 받는 진영의 계획만 남기고 시드를 지움', async () => {
+    const { stripState } = await import('../src/net/room');
+    const g = { rng: { seed: 7 }, notices: [], units: [{ id: 'a', side: 'allied' }, { id: 'x', side: 'axis' }], dropPlans: [{ unitId: 'a', hex: '5.05', turn: 3 }, { unitId: 'x', hex: '6.06', turn: 4 }] } as unknown as Parameters<typeof stripState>[0];
+    expect(stripState(g, 'allied').dropPlans.map((p) => p.unitId)).toEqual(['a']);
+    expect(stripState(g, 'axis').dropPlans.map((p) => p.unitId)).toEqual(['x']);
+    expect(stripState(g, 'watch').dropPlans.length).toBe(2);
+    expect(stripState(g, 'allied').rng.seed).toBe(0);
+  });
+});

@@ -54,8 +54,15 @@ export type ToGuest =
 
 export interface SeatInfo { seat: Seat; host?: boolean; connected: boolean }
 
-/** 상대에게 보내는 상태: 주사위 시드를 뺀다 */
-export const stripState = (g: GameState): GameState => ({ ...g, rng: { seed: 0 }, notices: [] });
+/**
+ * 상대에게 보내는 상태: 주사위 시드를 빼고, 상대 진영의 비밀 정보(공수 강하 계획 — 14.10b 비밀로 적어 두는 기록)를 뺀다.
+ * seat가 없거나 관전이면 계획은 그대로 (관전은 양쪽을 다 봄)
+ */
+export const stripState = (g: GameState, seat?: Seat | null): GameState => {
+  const side = seat === 'allied' || seat === 'axis' ? seat : null;
+  const dropPlans = side ? g.dropPlans.filter((p) => g.units.find((u) => u.id === p.unitId)?.side === side) : g.dropPlans;
+  return { ...g, rng: { seed: 0 }, notices: [], dropPlans };
+};
 
 // ---------------- 방장 ----------------
 
@@ -125,7 +132,7 @@ export class HostRoom {
       }
       g.seat = this.opponentTaken() ? 'watch' : this.side === 'allied' ? 'axis' : 'allied';
       const { ver, game, gate, chat } = this.hooks.current();
-      void g.link.send({ k: 'welcome', app: APP_VERSION, seat: g.seat, info: this.hooks.info(), ver, game: stripState(game), gate, chat } satisfies ToGuest);
+      void g.link.send({ k: 'welcome', app: APP_VERSION, seat: g.seat, info: this.hooks.info(), ver, game: stripState(game, g.seat), gate, chat } satisfies ToGuest);
       this.hooks.onChange(g.seat === 'watch' ? '관전자가 들어왔습니다' : '상대가 들어왔습니다');
       this.sendSeats();
       return;
@@ -140,8 +147,7 @@ export class HostRoom {
 
   /** 상태가 바뀔 때마다 모든 참가자에게 */
   broadcast(ver: number, game: GameState, notices: Notice[], undo = false): void {
-    const msg: ToGuest = { k: 'state', ver, game: stripState(game), notices, undo };
-    for (const g of this.guests) if (g.seat) void g.link.send(msg);
+    for (const g of this.guests) if (g.seat) void g.link.send({ k: 'state', ver, game: stripState(game, g.seat), notices, undo } satisfies ToGuest);
   }
 
   /** 채팅 한 줄을 모든 참가자에게 */

@@ -610,7 +610,8 @@ export function planDrop(s: GameState, unitId: string, hex: HexId, turn: number)
   if (turn > s.lastTurn) throw new RuleError(`마지막 턴(${s.lastTurn}) 뒤로는 계획할 수 없음`);
   if (s.dropPlans.some((p) => p.unitId === unitId)) throw new RuleError('이미 다른 공수 강하 계획에 있음 (14.10b)');
   s.dropPlans.push({ unitId, hex, turn });
-  logp(s, `공수 강하 계획: ${u.name} → ${hex}, ${turn}턴 (14.10b)`);
+  // 계획 내용은 비밀 (14.10b) — 기록은 양쪽이 보므로 세웠다는 것만. 자기 계획은 정비 페이즈 패널에서 봄
+  logp(s, `${u.side === 'axis' ? '추축' : '연합'}: 공수 강하 계획을 세움 (14.10b — 내용은 비공개)`);
 }
 
 /** 공수 강하 계획의 지연·취소 (14.10c): 항공 유닛 정비 페이즈에. 지연 = 같은 강하를 다음 턴으로, 취소 = 계획이 없어짐 */
@@ -622,11 +623,11 @@ export function changeDropPlan(s: GameState, unitId: string, how: 'delay' | 'can
   if (u.side !== actingSide(s.pos)) throw new RuleError('자기 진영의 계획만');
   if (how === 'cancel') {
     s.dropPlans = s.dropPlans.filter((x) => x !== p);
-    logp(s, `공수 강하 계획 취소: ${u.name} → ${p.hex} (14.10c — 다시 하려면 처음부터 2턴 앞서 계획)`);
+    logp(s, `${u.side === 'axis' ? '추축' : '연합'}: 공수 강하 계획 하나를 취소 (14.10c — 내용은 비공개)`);
   } else {
     if (p.turn + 1 > s.lastTurn) throw new RuleError(`마지막 턴(${s.lastTurn}) 뒤로는 미룰 수 없음`);
     p.turn += 1;
-    logp(s, `공수 강하 계획 지연: ${u.name} → ${p.hex}, ${p.turn}턴으로 (14.10c)`);
+    logp(s, `${u.side === 'axis' ? '추축' : '연합'}: 공수 강하 계획 하나를 한 턴 미룸 (14.10c — 내용은 비공개)`);
   }
 }
 
