@@ -48,7 +48,7 @@ export const KHARKOV: readonly HexId[] = [...KHARKOV_MAJOR, 'EatG A28.21', 'EatG
 export const SEVASTOPOL: readonly HexId[] = ['CB F17.04', 'CB F18.04'];
 /**
  * 지도 K 남쪽 가장자리의 별 표시 헥스 (지도 밖 이동 연결 — 'Ground (only) Movement Connection' / 'Air & Ground …').
- * 지도 그림에서 붉은 별을 찾아 정함. 시나리오 6.1의 소련 보급원이고, 선택 규칙의 목표 헥스(K11.01·K38.01)도 여기 있다
+ * 지도 그림에서 붉은 별을 찾아 정하고, 맨 아랫줄(K1.01–K62.01)을 통째로 잘라 보아 이 여섯이 전부임을 확인. 시나리오 6.1의 소련 보급원이고, 선택 규칙의 목표 헥스(K11.01·K38.01)도 여기 있다
  */
 export const SOUTH_EDGE_STARS_K: readonly HexId[] = ['CB K11.01', 'CB K20.01', 'CB K31.01', 'CB K38.01', 'CB K50.01', 'CB K55.01'];
 /** 스몰렌스크 (GBII 지도 점수 도시와 같은 헥스) */
