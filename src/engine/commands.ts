@@ -111,8 +111,28 @@ export const isCommand = (x: unknown): x is Command =>
 export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   if (!isCommand(c)) throw new RuleError('알 수 없는 명령');
   const f = REG[c.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
-  return autoResolveTrivial(ctx, f(ctx, s, ...(c.a as unknown[])));
+  const actor = actorOf(s, c);
+  const n0 = s.log.length;
+  const r = autoResolveTrivial(ctx, f(ctx, s, ...(c.a as unknown[])));
+  // 4.9: 비공개 행동이 남긴 기록 줄에 진영 표시 (화면이 상대에게는 요약만 보여 줌). 결과 상태는 새 객체라 여기서 바꿔도 됨
+  const inner = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;
+  if (actor !== 'either' && PRIVATE_CMDS.has(inner) && r.log.length > n0 && r !== s) {
+    const tags: Record<number, Side> = { ...(r.logPriv ?? {}) };
+    for (let i = n0; i < r.log.length; i++) tags[i] = actor;
+    r.logPriv = tags;
+  }
+  return r;
 }
+
+/** 상대에게 자세히 보이지 않는 행동 (4.9a: 스택 속·이동 경로·모드·보급 처리는 모름). 전투·포격·항공 임무·단계 진행·굴림 결과는 공개 */
+const PRIVATE_CMDS = new Set<string>([
+  'assignSetupBase', 'autoAssignSetup', 'finishSetupSide', 'setStartActive', 'autoStartActive', 'confirmStartActive',
+  'moveUnits', 'endMove', 'changeMode', 'releaseReserve', 'modeBatch', 'placeFromBox', 'boxToMap', 'mapToBox', 'breakdown',
+  'refit', 'rebuildAir', 'consolidate', 'consolidateAir', 'swapFormation', 'planDrop', 'changeDropPlan',
+  'fuelHq', 'fuelFormation', 'toggleSupplySkip', 'toggleSupplyPrefer', 'rail', 'sea', 'ferry',
+  'loadTruck', 'unloadTruck', 'makeExtender', 'collapseExtender', 'moveShip', 'loadLC', 'mergeLC', 'splitLC', 'dukwToSea',
+  'rebuild', 'chooseReturn',
+]);
 
 /** 그 명령을 낼 수 있는 진영. 'either' = 누구나 (턴 준비 단계, 지도 트랙 직접 조정 등) */
 export type Actor = Side | 'either';

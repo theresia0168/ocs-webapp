@@ -325,6 +325,8 @@ export interface GameState {
   /** 시작 전 배치 대기 중인 항공기 묶음 (시나리오 배치표의 'Based Off-Map' 등) */
   setupGroups?: Record<string, SetupGroup>;
   log: string[];
+  /** 전장의 안개 (4.9): 기록 줄(절대 번호) → 그 줄을 쓴 비공개 행동의 진영. 상대 화면에서는 요약 한 줄로 (배치·이동·모드·수송·보급 처리 등) */
+  logPriv?: Record<number, Side>;
   nextId: number;
   /** 첫 플레이어 결정 결과 대기 */
   firstPlayerRolls?: Record<Side, number>;

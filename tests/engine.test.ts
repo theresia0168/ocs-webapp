@@ -1300,6 +1300,27 @@ describe('보급 지출 저장소 고르기 (6차 3번)', () => {
   });
 });
 
+describe('전장의 안개: 기록 줄의 비공개 표시 (4.9)', () => {
+  it('이동 명령의 기록은 그 진영의 비공개 줄, 공격 기록은 공개', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '5.06', '4.05']);
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '4.05');
+    const d = makeUnit(def('d', 'axis', 'leg', 4), '5.07');
+    let s = mkState([a, d], { dumps: [{ id: 'da', side: 'allied', hex: '5.06', tokens: 8 }] });
+    s = goto(ctx, s, 'mv.move');
+    const n0 = s.log.length;
+    s = applyCommand(ctx, s, cmd('moveUnits', ['a'], '5.06'));
+    const moved = Object.entries(s.logPriv ?? {}).filter(([i]) => Number(i) >= n0);
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.every(([, side]) => side === 'allied')).toBe(true);
+    s = goto(ctx, s, 'cb.combat');
+    const n1 = s.log.length;
+    s = applyCommand(ctx, s, cmd('attack', ['a'], '5.07', { askDefender: true }));
+    expect(s.log.length).toBeGreaterThan(n1);
+    expect(Object.keys(s.logPriv ?? {}).some((i) => Number(i) >= n1)).toBe(false);
+  });
+});
+
 describe('전투 보급 저장소 지정 (12.4: 어느 저장소에서 낼지는 플레이어가)', () => {
   const setup = () => {
     const m = synth();

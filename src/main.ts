@@ -152,7 +152,8 @@ function takeNotices(next: GameState, prevLogLen: number | null): void {
   noticeQ.push(...own);
   if (own.length || prevLogLen === null || next.pending) return;
   if (!replay && game?.pending && next.lastCombat?.id === game.pending.id) return; // 방금 끝난 전투: 전투 창에 결과
-  const fresh = next.log.slice(prevLogLen).filter((l) => /굴림|주사위|ALT|성공|실패|격추|명중|대공|손실|전멸|공수/.test(l));
+  const fv = replay ? null : viewerSide();
+  const fresh = next.log.slice(prevLogLen).filter((l, j) => { const o = next.logPriv?.[prevLogLen + j]; return !(fv && o && o !== fv); }).filter((l) => /굴림|주사위|ALT|성공|실패|격추|명중|대공|손실|전멸|공수/.test(l));
   if (fresh.length) noticeQ.push({ title: '결과', lines: fresh.length > 14 ? [...fresh.slice(0, 14), `… 외 ${fresh.length - 14}건 (기록 참고)`] : fresh, tone: 'roll' });
 }
 
@@ -1133,16 +1134,32 @@ function renderLog(): void {
   }
   const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 30;
   const lines = game.log.slice(-400);
-  // 분류별 개수 (단계 구분선 제외)
+  const base = game.log.length - lines.length;
+  const fogVs = replay ? null : viewerSide();
+  // 4.9: 상대 진영의 비공개 행동(배치·이동·모드·수송 등)이 남긴 줄 — 요약 한 줄로만
+  const hiddenOwner = (i: number): Side | null => { const o = game.logPriv?.[base + i]; return fogVs && o && o !== fogVs ? o : null; };
+  // 분류별 개수 (단계 구분선·상대 비공개 줄 제외)
   const counts: Record<string, number> = {};
-  for (const l of lines) if (!l.startsWith('→')) for (const [k, , re] of LOG_CATS) if (!re || re.test(l)) counts[k] = (counts[k] ?? 0) + 1;
+  lines.forEach((l, i) => { if (!l.startsWith('→') && !hiddenOwner(i)) for (const [k, , re] of LOG_CATS) if (!re || re.test(l)) counts[k] = (counts[k] ?? 0) + 1; });
   $('logtabs').innerHTML = LOG_CATS.map(([k, label]) => `<button data-logtab="${k}" class="${logTab === k ? 'on' : ''}">${label}<b>${counts[k] ?? 0}</b></button>`).join('') + chatBtn;
   const re = LOG_CATS.find(([k]) => k === logTab)?.[2] ?? null;
-  const fogVs = replay ? null : viewerSide();
   // 분류 탭에서는 해당 줄이 있는 단계의 구분선만 남김
   const out: string[] = [];
   let pendingHead: string | null = null;
-  for (const l of lines) {
+  let lastHid: { side: Side; cat: string; n: number; at: number } | null = null;
+  const hidCat = (l: string) => (/배치/.test(l) ? '배치' : /모드/.test(l) ? '모드 변경' : /철도|해상|페리|상륙정|트럭|DUKW|적재|하역/.test(l) ? '수송' : /정비|재건|기지 이동|귀환|공수 강하 계획/.test(l) ? '항공·재건' : /→/.test(l) ? '이동' : '행동');
+  for (const [i, l] of lines.entries()) {
+    const ho = l.startsWith('→') ? null : hiddenOwner(i);
+    if (ho) {
+      if (re && !re.test(l)) continue;
+      if (pendingHead) { out.push(pendingHead); pendingHead = null; }
+      const cat = hidCat(l);
+      if (lastHid && lastHid.side === ho && lastHid.cat === cat) lastHid.n++;
+      else { lastHid = { side: ho, cat, n: 1, at: out.length }; out.push(''); }
+      out[lastHid.at] = `<div class="lline lhid" title="전장의 안개 (4.9): 상대 진영의 자세한 행동은 비공개">${SIDE_KO[ho]} ${cat}${lastHid.n > 1 ? ` ${lastHid.n}건` : ''} — 비공개</div>`;
+      continue;
+    }
+    lastHid = null; // 공개 줄·단계 구분선이 끼면 요약을 새로
     if (l.startsWith('→')) {
       const sd = /연합 턴/.test(l) ? 'allied' : /추축 턴/.test(l) ? 'axis' : '';
       const head = `<div class="lstep ${sd}">${esc(locText(l.slice(1).trim()))}</div>`;
