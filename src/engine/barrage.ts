@@ -23,9 +23,15 @@ export function barrageCost(strength: number): number {
   return BARRAGE_COLUMNS[colIndex(BARRAGE_COLUMNS, strength)]!.costT;
 }
 
-/** 올바른 관측자 (10.0b): 목표에 인접한 아군 전투 유닛 */
-export function hasSpotter(s: GameState, map: MapData, hex: HexId, side: Side): boolean {
-  return map.neighbors(hex).some((n) => combatUnitsAt(s, n, side).length > 0);
+/** 올바른 관측자 (10.0b): 목표에 인접한 아군 전투 유닛. faction이 있으면 그 진영 유닛만 (예: Sicily II 1.8a — 쏘는 쪽과 같은 진영) */
+export function hasSpotter(s: GameState, map: MapData, hex: HexId, side: Side, faction?: { of: (nationality: string | undefined) => string; is: string }): boolean {
+  return map.neighbors(hex).some((n) => combatUnitsAt(s, n, side).some((u) => !faction || faction.of(u.nationality) === faction.is));
+}
+
+/** 게임 규칙에 진영(faction) 구분이 있으면 쏘는 쪽의 진영 (관측자도 같은 진영이어야 함, Sicily II 1.8a) */
+export function spotterFaction(ctx: Ctx, nationality: string | undefined): { of: (n: string | undefined) => string; is: string } | undefined {
+  const of = ctx.rules.factionOf;
+  return of ? { of, is: of(nationality) } : undefined;
 }
 
 /** 밀도용 RE: 사단(다단계)·편제는 3 RE까지 (10.0a) */
@@ -161,7 +167,7 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
   logp(s, payBarrageSupply(s, ctx, firers, cost));
   for (const u of firers) u.fired = true;
   s.barragedHexes.push(hex);
-  if (target === 'units') resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: hasSpotter(s, ctx.map, hex, side) });
+  if (target === 'units') resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)) });
   else resolveFacilityBarrage(s, ctx, hex, strength, target, side);
 }
 
@@ -192,7 +198,7 @@ export function navalBarrage(s: GameState, ctx: Ctx, shipIds: string[], hex: Hex
   if (target === 'units') {
     if (s.barragedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
     s.barragedHexes.push(hex);
-    resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'naval', spotted: hasSpotter(s, ctx.map, hex, side) });
+    resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'naval', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, ships[0]!.nationality)) });
   } else {
     if (s.barragedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
     s.barragedHexes.push(hex);

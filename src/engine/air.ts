@@ -7,7 +7,7 @@ import { enemyZoc, negatedHexes } from './movement';
 import { d6, roll2d6 } from './rng';
 import { actingSide, currentStep } from './sequence';
 import { accessibleDumps, payTokens, type Ctx } from './supply';
-import { hasSpotter, resolveFacilityBarrage, resolveUnitBarrage, antiShip } from './barrage';
+import { hasSpotter, resolveFacilityBarrage, resolveUnitBarrage, antiShip, spotterFaction } from './barrage';
 import {
   AIR_DROP_SUCCESS, AIR_LOSS_DIE, airCombatResult, FLAK_KILL, MISSION_LOSS,
 } from '../rules/ocs43-charts';
@@ -385,7 +385,7 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   if (o.type === 'hipshoot') {
     if (planes.length !== 1) throw new RuleError('힙 샷는 1기만 (14.7d B)');
     if (!ctx.rules.hipShootNationalities.includes(planes[0]!.nationality ?? '')) throw new RuleError('이 국적은 힙 샷 불가 (14.7d B)');
-    if (!hasSpotter(s, ctx.map, target, side)) throw new RuleError('힙 샷는 관측자 필요 (10.0b)');
+    if (!hasSpotter(s, ctx.map, target, side, spotterFaction(ctx, planes[0]!.nationality))) throw new RuleError(`힙 샷는 관측자 필요 (10.0b${ctx.rules.factionOf ? ', 같은 진영 — Sicily II 1.8a' : ''})`);
   }
   if ((o.type === 'barrage' || o.type === 'facility') && s.barragedHexes.includes(target)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
   if (o.type === 'antiship' && !s.ships.some((x) => x.id === o.shipId && x.hex === target && x.side !== side && !x.dead)) throw new RuleError('목표 함선 없음');
@@ -555,7 +555,7 @@ function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, p
     case 'barrage':
     case 'hipshoot':
       if (o.type === 'barrage') s.barragedHexes.push(target);
-      resolveUnitBarrage(s, ctx.map, target, en, bp, { fireType: 'air', spotted: hasSpotter(s, ctx.map, target, side), shortRange: allShort, strat });
+      resolveUnitBarrage(s, ctx.map, target, en, bp, { fireType: 'air', spotted: hasSpotter(s, ctx.map, target, side, spotterFaction(ctx, mission.find((a) => !isTransport(a))?.nationality ?? mission[0]?.nationality)), shortRange: allShort, strat });
       break;
     case 'facility':
       s.barragedHexes.push(target);

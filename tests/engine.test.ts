@@ -1049,6 +1049,28 @@ describe('Sicily II 시나리오 6: 7월 10일 전투 함선 NRP 두 곳', () =>
   });
 });
 
+describe('Sicily II 1.8a 관측자는 같은 진영', () => {
+  it('미군만 인접하면 영연방 포격은 관측 없음, 미군 포격은 관측 있음; 진영 구분 없는 규칙에선 그대로', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const { hasSpotter, spotterFaction } = await import('../src/engine/barrage');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-4a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+    const fo = SICILY2_RULES.factionOf!;
+    const us = s.units.find((u) => u.side === 'allied' && u.kind === 'combat' && !u.dead && fo(u.nationality) === 'American')!;
+    const cw = s.units.find((u) => u.side === 'allied' && u.kind === 'combat' && !u.dead && fo(u.nationality) !== fo(us.nationality))!;
+    expect(cw).toBeTruthy();
+    // 목표 헥스 주변을 비우고 미군 하나만 인접
+    const target = '40.10';
+    for (const u of s.units) if (u.hex && !u.hex.startsWith('box:') && map.neighbors(target).includes(u.hex)) u.hex = 'box:Tunisia';
+    us.hex = map.neighbors(target)[0]!;
+    expect(hasSpotter(s, map, target, 'allied')).toBe(true);
+    expect(hasSpotter(s, map, target, 'allied', spotterFaction(ctx, us.nationality))).toBe(true);
+    expect(hasSpotter(s, map, target, 'allied', spotterFaction(ctx, cw.nationality))).toBe(false);
+    expect(spotterFaction({ map, rules: { ...SICILY2_RULES, factionOf: undefined } }, cw.nationality)).toBeUndefined();
+  });
+});
+
 describe('Sicily II 도착표 이벤트·LST 복귀', () => {
   it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');

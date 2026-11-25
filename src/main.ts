@@ -1359,11 +1359,13 @@ function barragePanel(t: BarrageTarget, side: Side): string {
   const sRows = t.ships.map((x) => row(selShip.has(x.id), `data-selship="${x.id}"`, x.images?.[x.damaged ? 1 : 0], x.name + (ctx.rules.factionOf ? fl(x.nationality) : ''), `포격 ${x.damaged ? x.barrageDamaged : x.barrage} · 사거리 ${x.range}`)).join('');
   const aStr = arts.reduce((a, u) => a + (face(u).barrage ?? 0) / (u.mode === 'dg' ? 2 : 1), 0);
   const sStr = ships.reduce((a, x) => a + (x.damaged ? x.barrageDamaged : x.barrage), 0);
-  const spot = hasSpotter(game, map, t.hex, side);
+  // 1.8a (Sicily II): 관측자는 쏘는 쪽과 같은 진영 — 고른 포병(없으면 함선)의 진영으로 본다
+  const shooter = arts[0]?.nationality ?? ships[0]?.nationality;
+  const spot = hasSpotter(game, map, t.hex, side, ctx.rules.factionOf && shooter ? { of: ctx.rules.factionOf, is: ctx.rules.factionOf(shooter) } : undefined);
   const fog = !!viewerSide();
   const top = fog ? visibleTop(combatUnitsAt(game, t.hex, otherSide(side))) : null;
   const enemyShips = game.ships.filter((x) => x.hex === t.hex && x.side !== side && !x.dead);
-  return `<div><b>포격 목표 ${t.hex}</b>${top ? ` · 보이는 유닛 ${esc(top.name)}` : ''} · 관측자 ${spot ? '있음' : '<span class="bad">없음</span> (인접 아군 전투 유닛 없음, 10.0b)'}</div>`
+  return `<div><b>포격 목표 ${t.hex}</b>${top ? ` · 보이는 유닛 ${esc(top.name)}` : ''} · 관측자 ${spot ? '있음' : `<span class="bad">없음</span> (인접 아군 전투 유닛 없음, 10.0b${ctx.rules.factionOf && shooter ? `, 같은 진영 ${FKO[fo(shooter)] ?? fo(shooter)} — 1.8a` : ''})`}</div>`
     + (aRows ? `<div class="muted">포병 (같은 진영만 한 번에, 1.8a)</div>${aRows}` : '')
     + (arts.length ? `<div>포병 포격력 <b>${aStr}</b> · 보급 ${fmtTokens(barrageCost(aStr))} (저장소 하나 또는 사령부 하나에서, 10.1b)</div><div class="btns">${btn(`${t.hex} 포병 포격 (${arts.length})`, 'art:units')}${btn('항구 포격', 'art:port')}${btn('항공 기지 포격', 'art:airbase')}</div>` : '')
     + (mixA || mixS ? '<div class="bad">진영이 섞여 있음 — 한 포격에는 같은 진영만 (Sicily II 1.8a). 한쪽 체크를 푸세요</div>' : '')
