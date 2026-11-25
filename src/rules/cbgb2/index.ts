@@ -57,7 +57,7 @@ export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
 export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicTotals, usesStrategic, type StrategicChoice } from './strategic';
 export { evacuateProblem, STALIN_RAIL_COST, syncStalinMarker } from './stalin';
-export { GB_VP_CITIES, GROZNY, KHARKOV, KRASNODAR, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SEVASTOPOL, SMOLENSK, STALINGRAD, TUAPSE, KREMLIN, MOSCOW, isMoscow, type VpCity } from './places';
+export { SOUTH_EDGE_STARS_K, GB_VP_CITIES, GROZNY, KHARKOV, KRASNODAR, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SEVASTOPOL, SMOLENSK, STALINGRAD, TUAPSE, KREMLIN, MOSCOW, isMoscow, type VpCity } from './places';
 export { axisVpCities, holder, moscowAxisHexes, moscowFallen, updateControl } from './control';
 export { winter41Initial, type Winter41 } from './winter41';
 export { bindCbMap } from './area';
