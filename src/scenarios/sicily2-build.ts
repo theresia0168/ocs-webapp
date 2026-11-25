@@ -73,6 +73,17 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
     units.push(u);
     if (r.loadedT) dumps.push({ id: `D_${u.id}`, side: u.side, hex: null, tokens: Math.min(r.loadedT, Math.round((u.points ?? 1) * 4)), onUnitId: u.id });
   }
+  // 6.0 b): 편제 트럭과 노새는 언제나 가득 실은 채로 배치 (추가 보급). VASSAL 기록에 짐이 없거나 모자라면 채움 (증원·죽은 유닛 제외)
+  {
+    let filled = 0;
+    for (const u of units) {
+      if (u.kind !== 'transport' || u.dead || u.arrivesTurn !== undefined || !(u.organic || /Mule/.test(u.name))) continue;
+      const cap = Math.round((u.points ?? 1) * 4);
+      const have = dumps.filter((d) => d.onUnitId === u.id).reduce((a, d) => a + d.tokens, 0);
+      if (have < cap) { dumps.push({ id: `D_full_${u.id}`, side: u.side, hex: null, tokens: cap - have, onUnitId: u.id }); filled++; }
+    }
+    if (filled) notes.push(`6.0 b) 편제 트럭·노새 ${filled}개를 가득 채워 배치 (VASSAL 기록에 짐이 모자람)`);
+  }
   // 시나리오 고유 증원 (예: 시나리오 3 — 7월 14일 끝에 Gldr BG 1개가 적 ZOC 밖 사용 가능 항구에, 1.2c): 다음 턴 증원 페이즈의 '섬 도착'
   for (const x of rules?.extraArrivals ?? []) {
     const c = cf.units.find((k) => k.name === x.name);
