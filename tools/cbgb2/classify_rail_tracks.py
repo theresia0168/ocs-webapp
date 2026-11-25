@@ -157,5 +157,54 @@ def apply_text(text, multi_ids):
     return '\n'.join(out), n
 
 
+def audit(img_dir):
+    """철도 헥스변 자체의 검수 보조 (데이터는 고치지 않는다): 지도 그림에는 선로가 지나는데 railroad가 아닌 헥스변(missing)과,
+    railroad인데 그림에 선로가 안 보이는 헥스변(suspect)을 tools/cbgb2/rail_audit.json에 적는다.
+    선로가 헥스변을 가로지르면 일곱 줄 대부분이 단선(S)이나 복선(D) 꼴로 나온다 — 여섯 줄 이상이면 후보로 친다
+    (헥스 꼭짓점 근처를 지나는 선로는 이웃 헥스변에도 걸릴 수 있어, 후보는 지도와 대조해 확인할 것)."""
+    hexes = {h['id']: h for h in json.load(open(os.path.join(D, 'hexes.json'), encoding='utf-8'))}
+    hs = json.load(open(os.path.join(D, 'hexsides.json'), encoding='utf-8'))
+    meta = json.load(open(os.path.join(D, 'map_meta.json'), encoding='utf-8'))
+    rail_ids = {s['id'] for s in hs['hexsides'] if s.get('railroad')}
+    pairs = {}
+    for h in hexes.values():
+        for n in h['neighbors']:
+            if n in hexes:
+                pairs['~'.join(sorted((h['id'], n)))] = (h['id'], n)
+    known = {'~'.join(sorted(s['hexes'])): s['id'] for s in hs['hexsides']}
+    rows = {}
+    for b in meta['tiles']['boards']:
+        im = np.asarray(Image.open(os.path.join(img_dir, BOARD_IMG[b['name']])).convert('RGB'))
+        mask = red_mask(im)
+        for key, (ha, hb) in pairs.items():
+            if key in rows:
+                continue
+            a, c = hexes[ha], hexes[hb]
+            if not (b['x'] - 100 <= a['px']['x'] <= b['x'] + b['w'] + 100 and b['y'] - 100 <= a['px']['y'] <= b['y'] + b['h'] + 100):
+                continue
+            m = measure(mask, a['px']['x'] - b['x'], a['px']['y'] - b['y'], c['px']['x'] - b['x'], c['px']['y'] - b['y'])
+            if m is not None:
+                rows[key] = ''.join(m)
+        print(b['name'], len(rows), flush=True)
+        del im, mask
+    missing, suspect = [], []
+    for key, r in rows.items():
+        sid = known.get(key, key)
+        is_rail = sid in rail_ids
+        nS, nD = r.count('S'), r.count('D')
+        if not is_rail and nS + nD >= 6 and max(nS, nD) >= 5:
+            missing.append({'id': sid, 'rows': r, 'multi': nD > nS})
+        elif is_rail and nS + nD <= 1:
+            suspect.append({'id': sid, 'rows': r})
+    json.dump({'note': '철도 헥스변 검수 후보 (classify_rail_tracks.py --audit). missing = 그림에 선로가 지나는데 railroad가 아님 (multi = 복선으로 보임), '
+                       'suspect = railroad인데 그림에 선로가 안 보임. rows = 줄마다의 꼴 (S 단선, D 복선, N 없음, ? 모름). 게임은 이 파일을 읽지 않는다',
+               'missing': missing, 'suspect': suspect},
+              open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rail_audit.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+    print('hexsides measured', len(rows), '| rail now', len(rail_ids), '| missing candidates', len(missing), '(multi', sum(1 for x in missing if x['multi']), ') | suspect rail', len(suspect))
+
+
 if __name__ == '__main__':
-    main()
+    if '--audit' in sys.argv:
+        audit(sys.argv[1])
+    else:
+        main()
