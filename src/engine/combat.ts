@@ -489,6 +489,7 @@ function grantExploit(s: GameState, p: PendingCombat, e: number): void {
   for (const id of p.attackerIds) {
     const u = unitById(s, id);
     if (u.dead || u.mode === 'dg') continue; // 9.13b A
+    if (!face(u).attackCapable) continue; // 9.13: 실제로 공격에 참여한 공격 가능 유닛만
     if (effectiveAR(u) >= e) { u.mode = 'exploit'; u.exploitAr = e; logp(s, `  ${u.name}: 돌파 마커 (e${e})`); }
   }
 }

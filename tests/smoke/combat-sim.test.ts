@@ -11,7 +11,7 @@ import { SICILY2_RULES } from '../../src/rules/sicily2';
 import { hexDistance } from '../../src/engine/hexgrid';
 import { combatUnitsAt } from '../../src/engine/game';
 import type { Side } from '../../src/engine/units';
-import { effectiveAR, isCombatUnit, stepsLeft } from '../../src/engine/units';
+import { effectiveAR, face, isCombatUnit, stepsLeft } from '../../src/engine/units';
 import { COMBAT_COLUMNS, COMBAT_TABLE, SURPRISE } from '../../src/rules/ocs43-charts';
 import { attackSupplyNeed, oddsColumn, retreatOptions } from '../../src/engine/combat';
 
@@ -188,7 +188,7 @@ it('실제 유닛으로 가상 전투 100회: 판정·손실 분배·후퇴·전
       if (elig !== p.exploitEligible) err(`돌파 자격 ${p.exploitEligible} ≠ ${elig} (공격 헥스 ${p.attackHexes.join(',')}, 9.13b C)`);
       for (const i of p.attackerIds) {
         const u = U(st, i), was = U(aBefore, i);
-        const should = !!r.attacker.exploit && elig && !q.attackerRetreated && asA === oA && !u.dead && was.mode !== 'dg' && effectiveAR(was) >= r.attacker.exploit;
+        const should = !!r.attacker.exploit && elig && !q.attackerRetreated && asA === oA && !u.dead && was.mode !== 'dg' && face(was).attackCapable && effectiveAR(was) >= r.attacker.exploit;
         if (should !== (u.mode === 'exploit')) err(`${u.name}: 돌파 마커 ${u.mode === 'exploit'} (기대 ${should}, e${r.attacker.exploit ?? 0}, AR ${effectiveAR(was)}, 9.13)`);
         if (u.mode === 'exploit') stats.exploit++;
       }

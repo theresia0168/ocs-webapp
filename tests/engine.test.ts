@@ -2302,3 +2302,21 @@ describe('4.7d: 한 페이즈에 수송 수단 하나', () => {
     expect(s.units[0]!.transportUsed).toBeUndefined();
   });
 });
+
+describe('돌파 마커는 공격 가능 유닛만 (9.13)', () => {
+  it('같은 공격의 공격 불가 유닛은 AR이 넘어도 돌파 마커를 받지 않음', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05']);
+    const a = makeUnit(def('a', 'allied', 'leg', 4, { ar: 4 }), '5.05'); a.orientation = 'combat';
+    const h = makeUnit(def('h', 'allied', 'leg', 4, { ar: 4 }), '5.05'); h.orientation = 'combat';
+    h.faces = { ...h.faces, combat: { ...h.faces.combat!, attackCapable: false } };
+    const d = makeUnit(def('d', 'axis', 'leg', 4), '5.06');
+    let s = mkState([a, h, d]);
+    s.pos = { ...s.pos, playerTurn: 1, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.combat') };
+    s.pending = { kind: 'combat', id: 1, overrun: false, attackerSide: 'allied', defenderHex: '5.06', attackerIds: ['a', 'h'], defenderIds: ['d'], enemyHexesAtStart: ['5.06'], attackHexes: ['5.05'], arAttacker: 'a', arDefender: 'd',
+      result: { attacker: { loss: 0, option: 0, exploit: 3 }, defender: { loss: 0, option: 0 }, text: 'Ae3 D' }, stage: 'attacker', attackerRetreated: false, suppliedAttackers: ['a', 'h'], exploitEligible: true, summary: [] };
+    s = Actions.attackerChoice(ctx, s, {});
+    expect(s.units.find((u) => u.id === 'a')!.mode).toBe('exploit');
+    expect(s.units.find((u) => u.id === 'h')!.mode).toBeNull();
+  });
+});
