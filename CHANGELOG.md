@@ -10,6 +10,7 @@
 ## [Unreleased]
 
 ### 바뀜
+- 스모크 테스트 추가 (`tests/smoke/optionals.test.ts`): Sicily II 선택 규칙을 모두 켜고 시나리오 5·6을 10턴(8월 10일)까지 단계 진행 — 규칙(4.5 수비대·3.3d·시나리오 5 대기·요격 결정 등)이 진행을 막아 멈추지 않는지
 - Case Blue + GBII 플레이 구역을 게임 상태로 판정: '지금 게임'의 구역을 모듈 변수 하나로 들고 있던 것을 시나리오별로 계산해 두고 상태로 찾게 함 — 서로 다른 시나리오의 판을 번갈아 다뤄도(리플레이·불러오기·온라인) 구역·보급원·금지 헥스가 섞이지 않음. 동작은 그대로
 - Sicily II 시작 배치 범위(6.0 배치표의 섬·섬 또는 이탈리아 끝·이탈리아 끝 또는 오프맵)와 Floating Forces 박스 해상 수송 금지(3.2d)도 코어에서 Sicily II 모듈로. 엔진엔 `GameRules.setupBases`·`noSeaTransportBoxes` 훅. 동작은 그대로
 - Sicily II의 박스 ↔ 지도 규칙(1.2d 이탈리아 끝 박스, 1.5b Floating Forces ↔ NRP, 2.1b 섬 도착 증원)과 박스 이름·설명을 코어(state.ts·main.ts)에서 Sicily II 모듈로 (`src/rules/sicily2/boxes.ts`). 엔진엔 범용 `GameRules.boxes`(exitTargets·exit·entryBoxes·enter)·`placeNames`·`placeHelp` 훅만, '섬 도착' 대기 칸·안내는 `titleTrays`·`titleTodos`로. 동작은 그대로, 박스 이동 테스트 추가
