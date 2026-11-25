@@ -524,11 +524,11 @@ export const Actions = {
     return act(p, (s) => ctx.rules.titleCommand!(s, ctx, id, args), true);
   },
   defSupply: (ctx: Ctx, p: GameState, pay: boolean, arDefender?: string, plan?: Record<string, number>) => act(p, (s) => C.defenderSupplyChoice(s, ctx, pay, arDefender, plan)),
-  overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false) => act(p, (s) => {
+  overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false, plan?: Record<string, number>) => act(p, (s) => {
     const mc = moveContext(s); if (!mc) throw new RuleError('오버런은 이동 단계에만 (9.1a)');
     for (const id of ids) { const c = canMove(s, unitById(s, id)); if (!c.ok) throw new RuleError(c.reason); }
     if (s.activeIds.length && !ids.every((id) => s.activeIds.includes(id))) finishActive(s);
-    C.overrun(s, ctx, ids, hex, mc.phase, askDefender);
+    C.overrun(s, ctx, ids, hex, mc.phase, askDefender, plan);
   }),
   attackerChoice: (ctx: Ctx, p: GameState, ch: C.SideChoice) => act(p, (s) => C.attackerChoice(s, ctx, ch)),
   defenderChoice: (ctx: Ctx, p: GameState, ch: C.SideChoice) => act(p, (s) => C.defenderChoice(s, ctx, ch)),

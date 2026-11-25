@@ -1308,7 +1308,27 @@ describe('전투 보급 저장소 지정 (12.4: 어느 저장소에서 낼지는
     expect(() => Actions.attack(ctx, s, ['a'], '5.06', { askDefender: true, supplyPlan: { sp: 3 } })).toThrow(RuleError);
     expect(() => Actions.attack(ctx, s, ['a'], '5.06', { askDefender: true, supplyPlan: { t1: 2 } })).toThrow(RuleError);
   });
-  it('방어측도 저장소를 지정 (합 = 2T), 아니면 거부', () => {
+  it('오버런 (8.0): 3 MP, 방어측 결정 대기, 보급은 기본(작은 것부터) 또는 지정한 저장소에서', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '5.06']);
+    const mk = () => {
+      const a = makeUnit(def('a', 'allied', 'leg', 4, { steps: 2, re: 2 }), '5.05');
+      const d = makeUnit(def('d', 'axis', 'leg', 4), '5.06');
+      let g = mkState([a, d], { dumps: [{ id: 't1', side: 'allied', hex: '5.04', tokens: 1 }, { id: 't2', side: 'allied', hex: '4.05', tokens: 1 }, { id: 'sp', side: 'allied', hex: '5.05', tokens: 4 }] });
+      g = goto(ctx, g, 'mv.move');
+      for (const u of g.units) { u.outOfSupply = false; u.mode = null; u.phaseStartHex = u.hex; }
+      return g;
+    };
+    const g1 = Actions.overrun(ctx, mk(), ['a'], '5.06', true);
+    expect(g1.pending?.stage).toBe('defSupply');
+    expect(g1.pending?.overrun).toBe(true);
+    expect(g1.units.find((u) => u.id === 'a')!.mpSpent).toBe(3);
+    expect([tok(g1, 't1'), tok(g1, 't2'), tok(g1, 'sp')]).toEqual([0, 0, 4]);
+    const g2 = Actions.overrun(ctx, mk(), ['a'], '5.06', true, { sp: 2 });
+    expect([tok(g2, 't1'), tok(g2, 't2'), tok(g2, 'sp')]).toEqual([1, 1, 2]);
+    expect(() => Actions.overrun(ctx, mk(), ['a'], '5.06', true, { sp: 1 })).toThrow(RuleError);
+  });
+    it('방어측도 저장소를 지정 (합 = 2T), 아니면 거부', () => {
     const { ctx, s } = setup();
     const s2 = Actions.attack(ctx, s, ['a'], '5.06', { askDefender: true });
     expect(() => Actions.defSupply(ctx, s2, true, undefined, { x1: 1 })).toThrow(RuleError);

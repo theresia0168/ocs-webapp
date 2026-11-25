@@ -14,7 +14,7 @@ import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue,
 import { airCombatWaiting, airDistance, consolidateAirIssue, isOffMap, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
-import { defaultAttackPlan, type SupplyPlan, accessibleDumps, totalTokens } from './engine/supply';
+import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens } from './engine/supply';
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit,
@@ -711,8 +711,9 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
       return;
     }
     if (combatUnitsAt(game, hex, otherSide(units[0]!.side)).length && hexDistance(units[0]!.hex!, hex) === 1) {
-      const ids = [...sel];
-      void askYes(`${hex}에 오버런할까요?`, '오버런은 3 MP를 씁니다 (8.0)', '오버런').then(async (ok) => { if (ok && await confirmFuel(ids)) { run(cmd('overrun', ids, hex, true)); selHex = hex; render(); } });
+      // 오버런 선언: 전투 창에서 보급원을 고르고 확정 (8.0)
+      ovDecl = { ids: [...sel], hex }; cbFoldKey = null;
+      render();
       return;
     }
     if (m.right) { flash('선택한 유닛이 갈 수 없는 헥스'); return; }
@@ -1772,12 +1773,12 @@ let supKey = '';
 let supPlan: SupplyPlan | null = null;
 let supView: { def: SupplyPlan; max: Record<string, number> } | null = null;
 type SupRow = { id: string; hex: string; tokens: number; direct: boolean; via: string[] };
-function supplyRows(side: Side, units: Unit[]): SupRow[] {
+function supplyRows(side: Side, units: Unit[], g: GameState = game): SupRow[] {
   const m = new Map<string, SupRow>();
-  for (const u of units) for (const a of accessibleDumps(game, ctx, side, u.hex!, u)) {
-    const r = m.get(a.dump.id) ?? m.set(a.dump.id, { id: a.dump.id, hex: dumpHex(game, a.dump) ?? '?', tokens: a.dump.unlimited ? 999 : a.dump.tokens, direct: false, via: [] }).get(a.dump.id)!;
+  for (const u of units) for (const a of accessibleDumps(g, ctx, side, u.hex!, u)) {
+    const r = m.get(a.dump.id) ?? m.set(a.dump.id, { id: a.dump.id, hex: dumpHex(g, a.dump) ?? '?', tokens: a.dump.unlimited ? 999 : a.dump.tokens, direct: false, via: [] }).get(a.dump.id)!;
     if (!a.via) r.direct = true;
-    else { const hq = game.units.find((x) => x.id === a.via); if (hq?.hex && !r.via.includes(hq.hex)) r.via.push(hq.hex); }
+    else { const hq = g.units.find((x) => x.id === a.via); if (hq?.hex && !r.via.includes(hq.hex)) r.via.push(hq.hex); }
   }
   return [...m.values()].sort((a, b) => a.tokens - b.tokens);
 }
@@ -1823,12 +1824,21 @@ function ensureLoss(ids: string[], arId: string): void {
   if (lossFor !== key) { lossFor = key; lossOrder = ids.filter((id) => id !== arId); lossBase = [...lossOrder]; lossPicked = []; }
 }
 
-/** 전투 창에 띄울 것: 처리 중인 전투, 공격 선언(목표를 고름), 방금 끝난 전투 */
+/** 오버런 선언 (8.0): 이동 중인 스택으로 적 헥스를 누르면 전투 창에서 보급원을 고르고 확정 */
+let ovDecl: { ids: string[]; hex: HexId } | null = null;
+
+/** 전투 창에 띄울 것: 처리 중인 전투, 공격 선언(목표를 고름), 오버런 선언, 방금 끝난 전투 */
 type PendingCombat = NonNullable<GameState['pending']>;
-function combatFightState(): { mode: 'decl'; t: AttackTarget } | { mode: 'live'; p: PendingCombat } | { mode: 'done'; p: PendingCombat } | null {
+function combatFightState(): { mode: 'decl'; t: AttackTarget } | { mode: 'ovr'; ids: string[]; hex: HexId } | { mode: 'live'; p: PendingCombat } | { mode: 'done'; p: PendingCombat } | null {
   if (replay) return null;
   if (game.pending) return { mode: 'live', p: game.pending };
   const st = step();
+  if (ovDecl) {
+    // 이동 단계가 끝났거나 유닛이 움직였으면 취소
+    const us = ovDecl.ids.map(U).filter((u) => u && onMap(u));
+    if (!st.groundMove || us.length !== ovDecl.ids.length || us.some((u) => u.hex !== us[0]!.hex || hexDistance(u.hex!, ovDecl!.hex) !== 1) || !combatUnitsAt(game, ovDecl.hex, otherSide(us[0]!.side)).length) ovDecl = null;
+    else return { mode: 'ovr', ids: ovDecl.ids, hex: ovDecl.hex };
+  }
   if ((st.id === 'cb.combat' || st.id === 'ex.combat') && selHex && !game.pendingIntercept && !game.airCombat) {
     const t = combatTargets().get(selHex);
     if (t) return { mode: 'decl', t };
@@ -1874,6 +1884,34 @@ function renderCombatFight(): void {
   };
 
   // ── 공격 선언: 목표를 고름 → 카운터를 눌러 공격에 넣고 빼기
+  if (cs.mode === 'ovr') {
+    const us = cs.ids.map(U);
+    const aside = us[0]!.side, dside = otherSide(aside);
+    const mine = isMine(aside);
+    const left = side('left', aside, '오버런 스택', us.map((u) => card(u)).join(''));
+    const defs = combatUnitsAt(game, cs.hex, dside);
+    const right = side('right', dside, '방어측', hideSide(dside) ? fogStack(dside, [cs.hex]) : defs.map((u) => card(u, { tag: `방어 ${face(u).strength} · AR${effectiveAR(u)}` })).join(''));
+    // 연료(12.5b)를 먼저 내므로 그 뒤의 저장소로 보급원 표를 만든다 (모의 상태)
+    const sim = JSON.parse(JSON.stringify(game)) as GameState;
+    for (const u of us) { try { ensureFuel(sim, ctx, sim.units.find((x) => x.id === u.id)!); } catch { /* 연료 없음 — 확정 때 알림 */ } }
+    const simUs = us.map((u) => sim.units.find((x) => x.id === u.id)!);
+    const dp = defaultAttackPlan(sim, ctx, simUs);
+    const raw = us.reduce((x, u) => x + face(u).strength, 0);
+    const ar = [...us].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0]!;
+    const total = us.reduce((x, u) => x + Math.max(1, stepsLeft(u)), 0);
+    const zone = `<div class="aflbl">오버런 스택 표시 전투력 합</div><div class="afcalc">${raw} : ?</div>`
+      + `<div class="afnote">3 MP를 쓰고 (8.1a) 이동 중 전투 · 기습은 9 이상/6 이하 (오버런) · AR 유닛 ${esc(ar.name)} (AR ${effectiveAR(ar)})</div>`
+      + `<div class="afnote">공격 보급 ${fmtTokens(total)} (스텝당 1T, 12.4)${dp.internal.length ? ` · 닿는 보급이 모자라 내부 비축 사용: ${esc(dp.internal.join(', '))}` : ''}${us.some((u) => needsFuel(u) && !hasFuel(game, ctx, u)) ? ' · 연료(12.5)를 먼저 냄' : ''}</div>`
+      + `<div class="afnote">최종 전투력과 방어측 전투력·AR·승산은 판정 때 공개 (4.9b)</div>`;
+    let supHtml = '', supOk = true, btns = '';
+    if (mine) {
+      const st2 = supplyTable(`O|${cs.hex}|${cs.ids.join(',')}`, supplyRows(aside, simUs, sim), dp.plan, dp.need, true, '공격 보급원');
+      supHtml = st2.html; supOk = st2.ok;
+      btns = btn('취소', 'ovcancel') + (supOk ? btn(`⚔ ${cs.hex} 오버런 (3 MP)`, 'ovgo', '연료를 내고 3 MP를 쓴 뒤 방어측이 보급을 낼지 정합니다') : `<button disabled title="보급원에서 낼 양의 합을 맞추세요">⚔ 보급 합을 맞추세요</button>`);
+    }
+    frame(`오버런 선언 → ${hexLink(cs.hex)}`, '8.0', mine ? '보급원을 확인하고 오버런을 확정하세요' : `${SIDE_KO[aside]} 플레이어가 오버런을 준비하는 중…`, left, zone, right, supHtml, btns, `O|${cs.hex}`);
+    return;
+  }
   if (cs.mode === 'decl') {
     const t = cs.t;
     const aside = t.eligible[0]!.side, dside = otherSide(aside);
@@ -2465,7 +2503,7 @@ async function spDrop(from: string, toId: string | null, toHex: HexId | null, cx
 async function confirmFuel(ids: string[]): Promise<boolean> {
   const need = ids.map(U).filter((u) => u && needsFuel(u) && !hasFuel(game, ctx, u));
   if (!need.length) return true;
-  const src = (u: Unit) => { const a = [...accessibleDumps(game, ctx, u.side, u.hex!, u)].sort((x, y) => Number(!!y.preferred) - Number(!!x.preferred) || y.dump.tokens - x.dump.tokens)[0]; /* payTokens와 같은 순서 */ if (!a) return null; const h = dumpHex(game, a.dump); return `${h}${a.via ? ` (${U(a.via)?.name ?? '사령부'} 경유)` : ''}${a.preferred ? ' ★' : ''}`; };
+  const src = (u: Unit) => { const a = [...accessibleDumps(game, ctx, u.side, u.hex!, u)].sort((x, y) => Number(!!y.preferred) - Number(!!x.preferred) || x.dump.tokens - y.dump.tokens)[0]; /* payTokens와 같은 순서: ★ → 작은 저장소부터 */ if (!a) return null; const h = dumpHex(game, a.dump); return `${h}${a.via ? ` (${U(a.via)?.name ?? '사령부'} 경유)` : ''}${a.preferred ? ' ★' : ''}`; };
   const where = [...new Set(need.map(src).map((x) => x ?? '없음'))];
   if (where.includes('없음') && where.length === 1) { flash(`연료를 낼 보급 저장소 없음 (12.5a) — ${need.map((u) => u.name).join(', ')} 이동 불가`); return false; }
   const forms = [...new Set(need.filter((u) => u.formation).map((u) => u.formation!))];
@@ -2625,6 +2663,14 @@ async function onAct(a: string): Promise<void> {
       break;
     }
     case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined, x === 'pay' && supKey.startsWith('D|') && supPlan ? supPlan : undefined)); defAr = null; supPlan = null; break;
+    case 'ovcancel': ovDecl = null; render(); break;
+    case 'ovgo': {
+      const d = ovDecl; if (!d) return;
+      if (!(await confirmFuel(d.ids))) return;
+      const plan = supPlan && supKey === `O|${d.hex}|${d.ids.join(',')}` ? supPlan : undefined;
+      if (run(cmd('overrun', d.ids, d.hex, true, plan))) { ovDecl = null; supPlan = null; selHex = d.hex; }
+      render(); break;
+    }
     case 'sup': {
       if (!supView) return;
       if (x === 'reset') { supPlan = null; render(); break; }
@@ -2638,7 +2684,7 @@ async function onAct(a: string): Promise<void> {
     case 'hexgo': {
       // 헥스 번호 링크: 열린 전투·공중전 창을 접고 그 헥스로, 3초 강조
       const cs = combatFightState();
-      if (cs) cbFoldKey = cs.mode === 'decl' ? `D|${cs.t.hex}` : `${cs.mode === 'live' ? 'L' : 'D'}|${cs.p.id}|${cs.p.stage}`;
+      if (cs) cbFoldKey = cs.mode === 'decl' ? `D|${cs.t.hex}` : cs.mode === 'ovr' ? `O|${cs.hex}` : `${cs.mode === 'live' ? 'L' : 'D'}|${cs.p.id}|${cs.p.stage}`;
       const ac = game.airCombat ?? game.lastAirCombat;
       if (ac && !document.getElementById('airfight')?.hidden) airFoldKey = `${game.airCombat ? 'L' : 'D'}|${ac.mission.target}|${ac.initIds.join(',')}`;
       const h = [x, y].filter(Boolean).join(':') as HexId;
@@ -2678,7 +2724,7 @@ async function onAct(a: string): Promise<void> {
     case 'cblossreset': lossFor = ''; render(); break;
     case 'cbfold': {
       const cs = combatFightState();
-      cbFoldKey = x === 'close' && cs ? (cs.mode === 'decl' ? `D|${cs.t.hex}` : `${cs.mode === 'live' ? 'L' : 'D'}|${cs.p.id}|${cs.p.stage}`) : null;
+      cbFoldKey = x === 'close' && cs ? (cs.mode === 'decl' ? `D|${cs.t.hex}` : cs.mode === 'ovr' ? `O|${cs.hex}` : `${cs.mode === 'live' ? 'L' : 'D'}|${cs.p.id}|${cs.p.stage}`) : null;
       render(); break;
     }
     case 'cbclose': if (game.lastCombat) cbClosed = game.lastCombat.id; render(); break;
