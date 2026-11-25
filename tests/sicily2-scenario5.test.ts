@@ -1,0 +1,36 @@
+// Sicily II 시나리오 5: 상륙·공수 대기는 시작하자마자가 아니라 전투기 소탕·함선 이동 뒤에 단계별로 판정 (규칙서 6.0)
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { MapData } from '../src/engine/mapdata';
+import { autoSetupAll, beginGame } from '../src/engine/state';
+import { applyCommand, cmd } from '../src/engine/commands';
+import { SICILY2_RULES } from '../src/rules/sicily2';
+import type { Ctx } from '../src/engine/supply';
+import { buildSicily2Scenario } from '../src/scenarios/sicily2-build';
+import { pendD, pendL } from './sicily2-helpers';
+
+const read = (p: string) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf-8'));
+
+describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
+  const map = new MapData(read('data/sicily2/hexes.json'), read('data/sicily2/hexsides.json'), read('data/sicily2/terrain_types.json'), read('data/sicily2/map_meta.json'));
+  const ctx: Ctx = { map, rules: SICILY2_RULES };
+  const start = () => autoSetupAll(ctx, beginGame(ctx, buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-5b.json'), read('data/sicily2/counters.json'), map, { seed: 11 })));
+
+  it('① 소탕 안내(요격기 강조) → ② 상륙 → ③ 공수로 나뉘고, 상륙만 따로 판정할 수 있다', () => {
+    let s = start();
+    const todos = SICILY2_RULES.titleTodos!(s, ctx);
+    const texts = todos.map((t) => t.text).join('\n');
+    expect(texts).toContain('전투기 소탕');
+    expect(todos[0]!.buttons).toHaveLength(0);
+    expect(todos.some((t) => t.buttons.some((b) => b.cmd === 'landAll'))).toBe(true);
+    const drop = todos.find((t) => t.buttons.some((b) => b.cmd === 'dropAll'))!;
+    // 이 시드에서는 추축 활성 전투기가 강하 목표를 요격할 수 있음 → 경고와 지도 강조
+    expect(drop.buttons[0]!.label).toContain('요격 가능');
+    expect(todos[0]!.intercept?.candidates.length).toBeGreaterThan(0);
+    const nd = pendD(s).length;
+    s = applyCommand(ctx, s, cmd('titleCmd', 'landAll'));
+    expect(pendL(s)).toHaveLength(0);
+    expect(pendD(s)).toHaveLength(nd); // 공수는 그대로 기다림
+    expect(SICILY2_RULES.titleTodos!(s, ctx).some((t) => t.buttons.some((b) => b.cmd === 'landAll'))).toBe(false);
+  });
+});

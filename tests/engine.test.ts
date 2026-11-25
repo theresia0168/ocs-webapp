@@ -1325,8 +1325,9 @@ describe('시나리오 5 시작 상태 (규칙서 6.0)', () => {
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     let s = autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 9 })));
     expect(() => advanceStep(ctx, s)).toThrow(/시나리오 5/);
-    const todo = SICILY2_RULES.titleTodos!(s, ctx).find((x) => x.buttons[0]?.cmd === 'allPending')!;
-    expect(todo.more!.buttons.length).toBe(pendL(s).length + pendD(s).length);
+    const todos = SICILY2_RULES.titleTodos!(s, ctx);
+    const nMore = todos.reduce((n, x) => n + (x.more?.buttons.length ?? (x.buttons[0]?.cmd === 'landAll' || x.buttons[0]?.cmd === 'dropAll' ? 1 : 0)), 0);
+    expect(nMore).toBe(pendL(s).length + pendD(s).length);
     const trays = SICILY2_RULES.titleTrays!(s, 'axis');
     expect(trays.some((x) => x.place === 'pland:41.07' && !/SP|T$/.test(x.title))).toBe(true); // 적의 SP 양은 숨김
     // 옛 저장 꼴: 맨 위 칸

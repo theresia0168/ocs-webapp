@@ -1,7 +1,7 @@
 // Sicily II 시나리오 5 (규칙서 6.0): 상륙정과 공수 수송기가 이미 도착한 채로 시작한다.
 // 시나리오 생성(scenarios/sicily2-build.ts)이 '상륙 대기'·'공수 강하 대기'를 s.sicily에 남기고,
-// 첫 이동 페이즈에 ALT 상륙(18.5)과 공수 강하(요격 14.5·대공 14.4 → 3.3e 산개·성공 굴림)로 판정한다.
-// 엔진 훅으로 꽂힌다: titleCommand('landPending'·'dropPending'·'allPending'), titleTodos(할 일 패널), titleTrays(대기 칸), blockAdvance(판정 전 진행 금지).
+// 첫 이동 페이즈에 전투기 소탕·함선 이동을 마친 뒤 ALT 상륙(18.5)과 공수 강하(요격 14.5·대공 14.4 → 3.3e 산개·성공 굴림)로 판정한다.
+// 엔진 훅으로 꽂힌다: titleCommand('landPending'·'dropPending'·'landAll'·'dropAll'·'allPending'), titleTodos(할 일 패널), titleTrays(대기 칸), blockAdvance(판정 전 진행 금지).
 
 import * as A from '../../engine/air';
 import { logp, notify, RuleError, unitById, type GameRules, type GameState, type NoticeStep, type TitleTodo } from '../../engine/game';
@@ -152,16 +152,16 @@ export function chooseDropIntercept(s: GameState, ctx: Ctx, fighterId: string | 
 }
 
 /** 남은 상륙·공수 대기를 모두 차례로 판정하고, 알림을 하나로 묶는다 (시작 항구 피해처럼 한 곳씩 보여 줌) */
-export function resolveAll(s: GameState, ctx: Ctx): void {
+export function resolveAll(s: GameState, ctx: Ctx, only?: 'land' | 'drop'): void {
   const n0 = s.notices?.length ?? 0;
-  const ls = pendingL(s).map((p) => p.hex), ds = pendingD(s).map((p) => p.hex);
-  if (!ls.length && !ds.length) throw new RuleError('판정할 상륙·공수 대기가 없음');
+  const ls = only === 'drop' ? [] : pendingL(s).map((p) => p.hex), ds = only === 'land' ? [] : pendingD(s).map((p) => p.hex);
+  if (!ls.length && !ds.length) throw new RuleError(only === 'land' ? '판정할 상륙 대기가 없음' : only === 'drop' ? '판정할 공수 강하 대기가 없음' : '판정할 상륙·공수 대기가 없음');
   for (const h of ls) resolveLanding(s, ctx, h);
   for (const h of ds) if (!resolveDrop(s, ctx, h)) break; // 방어측 요격 결정이 필요하면 거기서 멈춤
   const added = (s.notices ?? []).slice(n0);
   if (added.length > 1) {
     s.notices = [...(s.notices ?? []).slice(0, n0), {
-      title: `상륙·공수 판정 (규칙서 6.0, 18.5, 3.3e)`, tone: 'roll',
+      title: only === 'land' ? 'ALT 상륙 판정 (규칙서 6.0, 18.5)' : only === 'drop' ? '공수 강하 판정 (규칙서 6.0, 3.3e)' : `상륙·공수 판정 (규칙서 6.0, 18.5, 3.3e)`, tone: 'roll',
       lines: added.flatMap((x) => [`— ${x.title}`, ...x.lines]),
       steps: added.flatMap((x) => x.steps ?? []),
     }];
@@ -173,6 +173,8 @@ export const scenario5Commands: Record<string, (s: GameState, ctx: Ctx, args: un
   dropPending: (s, ctx, [hex]) => { resolveDrop(s, ctx, String(hex)); },
   dropIntercept: (s, ctx, [fighterId]) => chooseDropIntercept(s, ctx, fighterId ? String(fighterId) : null),
   allPending: (s, ctx) => resolveAll(s, ctx),
+  landAll: (s, ctx) => resolveAll(s, ctx, 'land'),
+  dropAll: (s, ctx) => resolveAll(s, ctx, 'drop'),
 };
 
 /** 판정하지 않으면 그 유닛과 SP가 지도에 올라오지 못하므로 다음 단계로 못 넘어감 */
@@ -182,7 +184,7 @@ export const scenario5Block: NonNullable<GameRules['blockAdvance']> = (s) => {
   return `시나리오 5: 상륙 대기 ${nl}곳·공수 강하 대기 ${nd}곳을 먼저 판정하세요 (왼쪽 패널 — 판정하지 않으면 그 유닛과 SP가 지도에 올라오지 못함)`;
 };
 
-export const scenario5Todos: NonNullable<GameRules['titleTodos']> = (s) => {
+export const scenario5Todos: NonNullable<GameRules['titleTodos']> = (s, ctx) => {
   const w = sicilyPeek(s).dropIntercept;
   if (w && s.titleWait) {
     const fighters = w.candidates.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a && !a.dead && a.active);
@@ -198,19 +200,32 @@ export const scenario5Todos: NonNullable<GameRules['titleTodos']> = (s) => {
   }
   const ls = pendingL(s), ds = pendingD(s);
   if ((!ls.length && !ds.length) || currentStep(s.pos).id !== 'mv.move' || s.setupPhase) return [];
-  const todo: TitleTodo = {
-    text: '▶ 시나리오 5: 상륙정과 공수 수송기는 이미 도착했습니다. 전투기 초계·함선 이동을 먼저 한 뒤, 상륙(ALT)과 공수 강하를 판정하세요 (규칙서 6.0)',
-    buttons: [{ label: `상륙 ${ls.length}곳 · 공수 강하 ${ds.length}곳 차례로 판정 ▶`, title: '시작 항구 피해처럼 한 곳씩 화면을 옮기며 보여 줍니다', cmd: 'allPending', args: [] }],
-    more: {
-      label: '한 곳씩 따로 판정',
-      buttons: [
-        ...ls.map((p) => ({ label: `ALT 상륙 ${p.hex} (${p.unitIds.length}유닛${p.tokens ? `, ${fmtTokens(p.tokens)}` : ''})`, title: '18.5 ALT: 3 RE마다 2d6', cmd: 'landPending', args: [p.hex] })),
-        ...ds.map((p) => ({ label: `공수 강하 ${p.hex} (${p.unitIds.length}유닛)`, title: '요격(14.5)·대공(14.4) 뒤 3.3e 산개·성공 굴림 — 적 전투기는 초계로 먼저 치우세요', cmd: 'dropPending', args: [p.hex] })),
-      ],
-    },
-    note: '모두 판정해야 다음 단계로 넘어갈 수 있습니다',
-  };
-  return [todo];
+  // 규칙서 6.0 시나리오 5: 전투기 소탕·다른 함선 이동을 마친 뒤 ALT 상륙, 추축 F형 전투기를 소탕한 뒤 공수 강하 — 시작하자마자 판정할 필요는 없음
+  const threats = ds.map((p) => ({ p, cand: A.interceptCandidates(s, ctx, p.side, p.hex, 'drop') }));
+  const allCand = [...new Set(threats.flatMap((x) => x.cand.map((a) => a.id)))];
+  const basesOf = (l: { base?: string | null }[]) => [...new Set(l.map((a) => a.base).filter(Boolean))].join('·');
+  const threatLine = threats.map(({ p, cand }) => `${p.hex}: ${cand.length ? `요격 가능 추축 전투기 ${cand.length}기 (기지 ${basesOf(cand)})` : '요격 가능 전투기 없음'}`).join(' / ');
+  const dropWarn = (n: number) => (n ? ` — ⚠ 요격 가능 ${n}기 남음` : '');
+  const no = (k: number) => '①②③'[k]!;
+  const out: TitleTodo[] = [{
+    text: `▶ 시나리오 5: 상륙정과 공수 수송기는 이미 도착해 있지만 바로 판정하지 말고 아래 순서대로 하세요 (규칙서 6.0). ${no(0)} 제공권: 항공 패널에서 추축 전투기 기지로 전투기 소탕(14.6) — 공중전에서 지거나 격추된 추축 전투기는 강하를 요격하지 못함. 다른 함선 이동도 이때`,
+    note: ds.length ? `지금 ${threatLine} — 지도에 강조` : undefined,
+    buttons: [],
+    // 지도에 강하 목표와 요격 가능한 추축 전투기의 기지·경계 영공 강조 (소탕할 곳)
+    intercept: allCand.length ? { target: threats.find((x) => x.cand.length)!.p.hex, candidates: allCand } : undefined,
+  }];
+  if (ls.length) out.push({
+    text: `▶ ${no(1)} ALT 상륙 ${ls.length}곳 판정 (소탕·함선 이동을 마친 뒤, 18.5)`,
+    buttons: [{ label: `ALT 상륙 ${ls.length}곳 판정 ▶`, title: '3 RE마다 2d6. 한 곳씩 화면을 옮기며 보여 줍니다', cmd: 'landAll', args: [] }],
+    more: ls.length > 1 ? { label: '한 곳씩', buttons: ls.map((p) => ({ label: `${p.hex} (${p.unitIds.length}유닛${p.tokens ? `, ${fmtTokens(p.tokens)}` : ''})`, cmd: 'landPending', args: [p.hex] })) } : undefined,
+  });
+  if (ds.length) out.push({
+    text: `▶ ${no(ls.length ? 2 : 1)} 공수 강하 ${ds.length}곳 판정: 요격(14.5) → 대공(14.4) → 산개·성공 굴림(3.3e). 요격기가 남아 있으면 수송기가 공중전에서 격추될 수 있음`,
+    buttons: [{ label: `공수 강하 ${ds.length}곳 판정 ▶${dropWarn(allCand.length)}`, cmd: 'dropAll', args: [] }],
+    more: ds.length > 1 ? { label: '한 곳씩', buttons: threats.map(({ p, cand }) => ({ label: `${p.hex} (${p.unitIds.length}유닛)${dropWarn(cand.length)}`, cmd: 'dropPending', args: [p.hex] })) } : undefined,
+    note: '이동 페이즈를 마치기 전에 모두 판정해야 합니다 (판정하지 않으면 그 유닛과 SP가 지도에 올라오지 못함)',
+  });
+  return out;
 };
 
 /** 지도 아래 대기 칸: 판정 전의 상륙 화물·공수 유닛 (SP 양은 그 진영에게만) */
