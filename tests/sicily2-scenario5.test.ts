@@ -49,4 +49,11 @@ describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
     const moved = structuredClone(s); moved.units.find((x) => x.id === u.id)!.mpSpent += 1;
     expect(() => changeMode(ctx, moved, u.id, u.orientation, null)).toThrow(/5\.4/);
   });
+
+  it('상륙정으로 들어온 페이즈에는 철도 수송을 못 씀 (4.7d)', () => {
+    let s = applyCommand(ctx, start(), cmd('titleCmd', 'landAll'));
+    const u = s.units.find((x) => x.landedMp !== undefined && !x.dead && x.faces.combat && x.mode === null && x.kind !== 'transport')!;
+    if (u.orientation !== 'move') s = changeMode(ctx, s, u.id, 'move', null);
+    expect(() => applyCommand(ctx, s, cmd('rail', [u.id], 0, u.hex!, u.hex!))).toThrow(/4\.7d/);
+  });
 });

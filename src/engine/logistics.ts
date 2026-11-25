@@ -14,7 +14,7 @@ import { accessibleDumps, ensureFuel, payTokens, railNetwork, traceSources, inTr
 import { DUMP_BLOW } from '../rules/ocs43-charts';
 import {
   currentRE, effectiveMA, engineerCapable, face, isCombatUnit, isDukw, onMap, otherSide, transportEquivalent,
-  type Ship, type Side, type Unit,
+  type Ship, type Side, type Unit, landedTransportBlock,
 } from './units';
 
 function needStep(s: GameState, ids: string[], msg: string): void {
@@ -29,6 +29,7 @@ function inEnemyZoc(s: GameState, map: MapData, side: Side, hex: HexId): boolean
 
 export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: number, from: HexId, to: HexId): void {
   needStep(s, ['mv.move'], '철도 수송은 이동 페이즈에만 (13.3b)');
+  for (const id of unitIds) { const why = landedTransportBlock(unitById(s, id)); if (why) throw new RuleError(why); }
   const side = phasingSide(s.pos)!;
   const net = railNetwork(s, ctx, side, [from], false);
   if (!net.detrainable.has(from) && !unitIds.some((id) => unitById(s, id).railRepair)) throw new RuleError('출발 헥스가 하차 가능 헥스가 아님 (13.3c)');
@@ -83,6 +84,7 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
   let load = tokens;
   for (const u of units) {
     if (u.hex !== from) throw new RuleError(`${u.name}: 출발 항구에 없음`);
+    { const why = landedTransportBlock(u); if (why) throw new RuleError(why); }
     if (u.orientation !== 'move' || u.mode !== null) throw new RuleError(`${u.name}: 이동 모드만 (19.0f A)`);
     if (u.mpSpent > 0 || u.moved) throw new RuleError(`${u.name}: 해상 수송 전후로 이동 불가 (19.0f C)`);
     load += transportEquivalent(u) * 4;
@@ -638,6 +640,7 @@ export function ferryCross(s: GameState, ctx: Ctx, unitId: string, i: number): v
   if (!isCombatUnit(u) || u.kind === 'transport' || u.kind === 'extender') throw new RuleError('페리는 전투 유닛만 (SP·수송 포인트 불가, 2.2b)');
   if (u.mode !== null) throw new RuleError('전투 모드나 이동 모드인 유닛만 (2.2b)');
   if (u.moved) throw new RuleError('이미 이동을 마친 유닛');
+  { const why = landedTransportBlock(u); if (why) throw new RuleError(why); }
   const st = ferryStatus(s, ctx, i);
   if (st.blocked) throw new RuleError(`이 노선은 막힘: ${st.blocked} (2.2b)`);
   const { route } = st;

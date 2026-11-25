@@ -17,7 +17,7 @@ import type { Ctx } from './engine/supply';
 import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens } from './engine/supply';
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
-  type Aircraft, type Side, type Unit,
+  type Aircraft, type Side, type Unit, landedTransportBlock,
 } from './engine/units';
 import { loadCounters } from './scenarios/counters';
 import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView';
@@ -1649,7 +1649,10 @@ function selectionActions(): string {
       if (st.groundMove === 'movement') {
         if (u.kind === 'transport') b.push(btn('적재', `load:${u.id}`), btn('하역', `unload:${u.id}`), btn('확장기지로 변환', `extender:${u.id}`));
         if (u.kind === 'extender') b.push(btn('수송 유닛으로 복귀', `collapse:${u.id}`));
-        if (u.orientation === 'move' && u.mode === null) b.push(btn('철도 수송', `rail:${u.id}`), btn('항구 → 항구 해상 수송', `sea:${u.id}`));
+        if (u.orientation === 'move' && u.mode === null) {
+          const lb = landedTransportBlock(u); // 4.7d: 상륙정으로 들어온 페이즈엔 다른 수송 불가
+          b.push(lb ? `<button disabled title="${esc(lb)}">철도 수송</button><button disabled title="${esc(lb)}">항구 → 항구 해상 수송</button>` : btn('철도 수송', `rail:${u.id}`) + btn('항구 → 항구 해상 수송', `sea:${u.id}`));
+        }
         if (u.steps > 1 && u.combatClass === 'other') b.push(btn('분견대 분할', `breakdown:${u.id}`));
       }
       if (st.id === 'mv.move') for (const i of ferryRoutesFor(game, ctx, u)) {

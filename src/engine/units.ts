@@ -308,6 +308,11 @@ export interface Aircraft {
   images?: [string, string | null];
 }
 export function airFace(a: Aircraft): AirFace { return a.stepsLost ? a.reduced : a.full; }
+/** 4.7d: 이번 페이즈에 상륙정(ALT)으로 들어온 유닛은 같은 페이즈에 다른 수송 수단(철도·해상·항공·페리)을 못 씀. 없으면 null */
+export function landedTransportBlock(u: Unit): string | null {
+  return u.landedMp !== undefined ? `${u.name}: 이번 페이즈에 상륙정으로 들어와 다른 수송 수단은 못 씀 (4.7d)` : null;
+}
+
 export function isFighter(a: Aircraft): boolean { return a.airType === 'F' || a.airType === 'F/T'; }
 export function isTransport(a: Aircraft): boolean { return a.airType === 'Tpt' || a.airType === 'T/Tpt'; }
 

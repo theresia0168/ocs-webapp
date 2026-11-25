@@ -13,7 +13,7 @@ import {
 } from '../rules/ocs43-charts';
 import {
   airFace, effectiveMA, isCombatUnit, isFighter, isTransport, onMap, otherSide, transportEquivalent, type Unit,
-  type Aircraft, type Ship, type Side,
+  type Aircraft, type Ship, type Side, landedTransportBlock,
 } from './units';
 
 export function isOffMap(base: string | null): boolean { return !!base && base.startsWith('off:'); }
@@ -782,6 +782,7 @@ function airTransport(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId
   for (const u of units) {
     if (u.hex !== origin && u.hex !== ctx.rules.airBaseBox?.[origin]) throw new RuleError(`${u.name}: 출발 기지(또는 같은 오프맵 박스)에 있어야 함`);
     if (!isCombatUnit(u)) throw new RuleError(`${u.name}: 항공 수송은 SP와 전투 유닛만 (14.9c)`);
+    { const why = landedTransportBlock(u); if (why) throw new RuleError(why); }
     if (u.orientation !== 'move' || u.faces.move.mobility !== 'leg' || u.faces.move.ma > 10) throw new RuleError(`${u.name}: 이동 모드, Leg MA 10 이하만 (14.9c)`);
     // 14.9d: 그 페이즈에 수송 전후 합쳐 MA의 1/2까지만 움직임 — 이미 1/2 넘게 움직였으면 실을 수 없음
     if (u.mpSpent > halfMA(s, u) + 1e-9) throw new RuleError(`${u.name}: 이번 페이즈에 이미 이동력의 1/2(${+halfMA(s, u).toFixed(2)})보다 많이 움직임 (14.9d)`);
@@ -840,6 +841,7 @@ function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: 
   if (units.length && dr?.spOnly?.(s, side)) throw new RuleError(side === 'axis' ? '추축 공수는 SP만 — 전투 유닛은 항공 수송으로 (2.3b)' : '7월 14일 턴 뒤로 연합 공수는 SP만 (3.3c)');
   for (const u of units) {
     if (!u.para && !o.glider) throw new RuleError(`${u.name}: 공수 표시 유닛만 (14.10a)`);
+    { const why = landedTransportBlock(u); if (why) throw new RuleError(why); }
     if (u.hex !== origin && u.hex !== ctx.rules.airBaseBox?.[origin]) throw new RuleError(`${u.name}: 수송기 기지(또는 같은 오프맵 박스)에 있어야 함`);
     if (step.id !== 'mv.move') throw new RuleError('유닛 공수는 이동 페이즈에만 (14.10b)');
     if (!dr?.noPlanning?.includes(side) && !s.dropPlans.some((p) => p.unitId === u.id && p.hex === target && p.turn === s.pos.turn)) throw new RuleError(`${u.name}: 공수 강하 계획 없음 (14.10b)`);
