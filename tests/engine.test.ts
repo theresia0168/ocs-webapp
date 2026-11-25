@@ -8,7 +8,7 @@ import { syncDukws } from '../src/engine/logistics';
 import { Actions, advanceStep, beginGame, changeMode, eliminateUnit, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
 import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
-import { accessibleDumps, inTraceSupply, type Ctx } from '../src/engine/supply';
+import { accessibleDumps, inTraceSupply, railRoute, type Ctx } from '../src/engine/supply';
 import { oddsColumn, retreatOptions, specializedCombat } from '../src/engine/combat';
 import { enemyZoc } from '../src/engine/movement';
 import { loyaltyTests } from '../src/rules/sicily2/loyalty';
@@ -2368,5 +2368,38 @@ describe('항공 기지 노획 (9.14f)', () => {
     expect(f.base).toBe('5.09');
     expect(f.active).toBe(false);
     expect(s.airbases[0]!.side).toBe('allied');
+  });
+});
+
+describe('철도 수송량: 복선 1/2·항공 저지 2배는 실제 경로로 (13.3a, 14.8b)', () => {
+  const line = (multi: boolean[]) => {
+    const hs = ['2.02', '2.03', '2.04', '2.05', '2.06'];
+    const m = synth({}, hs.slice(0, -1).map((h, i) => ({ hexes: [h, hs[i + 1]!] as [string, string], railroad: true, ...(multi[i] ? { multiTrack: true } : {}) })));
+    for (const h of ['2.02', '2.06']) m.hex(h)!.features.settlement = 'village' as never;
+    const ctx: Ctx = { map: m, rules: { ...SICILY2_RULES, supplySources: () => [], railCap: () => 10 } };
+    return { m, ctx };
+  };
+  it('전부 복선이면 1/2, 한 구간이라도 단선이면 1, 경로에 항공 저지 구역이 있으면 2배, 멀리 있는 저지 마커는 영향 없음', () => {
+    let { ctx } = line([true, true, true, true]);
+    let s = mkState([]);
+    expect(railRoute(s, ctx, 'allied', '2.02', '2.06')).toMatchObject({ factor: 0.5, multi: true, tz: false });
+    s.trainbusting.push({ hex: '2.04', bySide: 'axis' } as never);
+    expect(railRoute(s, ctx, 'allied', '2.02', '2.06')).toMatchObject({ factor: 1, tz: true });
+    s.trainbusting = [{ hex: '10.10', bySide: 'axis' } as never];
+    expect(railRoute(s, ctx, 'allied', '2.02', '2.06')!.factor).toBe(0.5);
+    ({ ctx } = line([true, false, true, true]));
+    s = mkState([]);
+    expect(railRoute(s, ctx, 'allied', '2.02', '2.06')!.factor).toBe(1);
+    s.trainbusting.push({ hex: '2.04', bySide: 'axis' } as never);
+    expect(railRoute(s, ctx, 'allied', '2.02', '2.06')!.factor).toBe(2);
+  });
+  it('철도 수송이 경로 배율대로 수송량을 씀', () => {
+    const { ctx } = line([true, true, true, true]);
+    const u = makeUnit(def('t', 'allied', 'truck', 10), '2.02'); u.orientation = 'move';
+    let s = goto(ctx, mkState([u]), 'mv.move');
+    const used0 = s.railCapUsed.allied;
+    s = Actions.rail(ctx, s, ['t'], 0, '2.02', '2.06');
+    expect(s.units[0]!.hex).toBe('2.06');
+    expect(s.railCapUsed.allied - used0).toBeCloseTo(0.5); // 1 RE × 1/2
   });
 });

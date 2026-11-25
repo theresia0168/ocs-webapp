@@ -433,6 +433,47 @@ export function ensureFuel(s: GameState, ctx: Ctx, u: Unit): string | null {
 
 // ---------------- 일반 보급 (12.6, 12.7, 13.3c) ----------------
 
+/** 적의 항공 저지 구역 (14.8b): 마커 헥스 + 인접 6헥스 — 철도 수송에 쓰는 구역 (도보 이동만 마커 헥스) */
+export function trainbustingZone(s: GameState, ctx: Ctx, side: Side): Set<HexId> {
+  const z = new Set<HexId>();
+  for (const t of s.trainbusting) if (t.bySide !== side) { z.add(t.hex); for (const n of ctx.map.neighbors(t.hex)) z.add(n); }
+  return z;
+}
+
+/**
+ * 13.3a 철도 수송 경로의 수송량 배율: 갈 수 있는 경로 가운데 가장 싼 것.
+ * - 경로 전체가 복선(헥스변 multiTrack)이면 ×1/2
+ * - 경로가 항공 저지 구역(14.8b)을 하나라도 지나면 ×2 (출발·도착 헥스 포함)
+ * 경로는 적 유닛·ZOC가 없는 이어진 철도 (13.3e). 갈 수 없으면 null
+ */
+export function railRoute(s: GameState, ctx: Ctx, side: Side, from: HexId, to: HexId): { factor: number; multi: boolean; tz: boolean } | null {
+  const { map } = ctx;
+  const zoc = enemyZoc(s, map, side);
+  const blocked = (h: HexId) => zoc.has(h) || combatUnitsAt(s, h).some((u) => u.side !== side) || s.control[h] === (side === 'axis' ? 'allied' : 'axis');
+  const tzs = trainbustingZone(s, ctx, side);
+  const reach = (multiOnly: boolean, avoidTz: boolean): boolean => {
+    if (blocked(from) || blocked(to)) return false;
+    if (avoidTz && (tzs.has(from) || tzs.has(to))) return false;
+    const seen = new Set<HexId>([from]); const q: HexId[] = [from];
+    while (q.length) {
+      const h = q.shift()!;
+      if (h === to) return true;
+      for (const n of map.neighbors(h)) {
+        const e = map.side(h, n);
+        if (seen.has(n) || !e?.railroad || (multiOnly && !e.multiTrack) || blocked(n) || (avoidTz && tzs.has(n))) continue;
+        seen.add(n); q.push(n);
+      }
+    }
+    return false;
+  };
+  if (from === to) return { factor: tzs.has(from) ? 2 : 1, multi: false, tz: tzs.has(from) };
+  if (reach(true, true)) return { factor: 0.5, multi: true, tz: false };
+  if (reach(false, true)) return { factor: 1, multi: false, tz: false };
+  if (reach(true, false)) return { factor: 1, multi: true, tz: true };
+  if (reach(false, false)) return { factor: 2, multi: false, tz: true };
+  return null;
+}
+
 /** 철도로 이어진 하차 가능 헥스 (13.3c). negate=true면 일반 보급용(ZOC 무효화 허용) */
 export function railNetwork(s: GameState, ctx: Ctx, side: Side, starts: HexId[], negate: boolean): { reached: Set<HexId>; detrainable: Set<HexId> } {
   const { map } = ctx;

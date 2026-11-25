@@ -10,7 +10,7 @@ import {
 import { enemyZoc } from './movement';
 import { d6, roll2d6 } from './rng';
 import { actingSide, currentStep, phasingSide } from './sequence';
-import { accessibleDumps, ensureFuel, payTokens, railNetwork, traceSources, inTraceSupply, type Ctx } from './supply';
+import { accessibleDumps, ensureFuel, payTokens, railNetwork, railRoute, traceSources, inTraceSupply, type Ctx } from './supply';
 import { DUMP_BLOW } from '../rules/ocs43-charts';
 import {
   currentRE, effectiveMA, engineerCapable, face, isCombatUnit, isDukw, onMap, otherSide, transportEquivalent,
@@ -47,9 +47,11 @@ export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: numb
   }
   const blocked = ctx.rules.railBlocked?.(s, { map: ctx.map, side, units, from, to });
   if (blocked) throw new RuleError(blocked);
-  // 항공 저지 지대 통과 시 2배 (13.3a)
-  const tz = s.trainbusting.some((t) => t.bySide !== side && (net.reached.has(t.hex)));
-  if (tz) cost *= 2;
+  // 13.3a: 실제 경로 — 전부 복선이면 1/2, 항공 저지 구역(14.8b)을 지나면 2배. 갈 수 있는 가장 싼 경로로
+  const route = railRoute(s, ctx, side, from, to);
+  if (!route) throw new RuleError('적 유닛·ZOC 없이 이어진 철도 경로 없음 (13.3e)');
+  cost *= route.factor;
+  const tz = route.tz;
   const cap = ctx.rules.railCap(s, side) - s.railCapUsed[side];
   if (cost > cap + 1e-9) throw new RuleError(`철도 용량 부족: 필요 ${cost}, 남음 ${cap}`);
   if (tokens > 0) {
@@ -59,7 +61,7 @@ export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: numb
   }
   s.railCapUsed[side] += cost;
   for (const u of units) { u.hex = to; if (!u.railRepair) { u.moved = true; u.transportUsed = 'rail'; } }
-  logp(s, `철도: ${[...units.map((u) => u.name), tokens ? `${tokens}T` : ''].filter(Boolean).join(', ')} ${from} → ${to} (용량 ${cost}${tz ? ', 항공 저지 2배' : ''})`);
+  logp(s, `철도: ${[...units.map((u) => u.name), tokens ? `${tokens}T` : ''].filter(Boolean).join(', ')} ${from} → ${to} (용량 ${cost}${route.multi && !tz ? ', 복선 경로 1/2' : ''}${tz && !route.multi ? ', 항공 저지 2배' : ''}${tz && route.multi ? ', 복선 1/2 × 항공 저지 2배' : ''} — 13.3a)`);
 }
 
 // ---------------- 해상 수송 (19.0f) ----------------

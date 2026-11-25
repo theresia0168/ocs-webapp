@@ -14,7 +14,7 @@ import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue,
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
-import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan } from './engine/supply';
+import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork } from './engine/supply';
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit, landedTransportBlock,
@@ -661,6 +661,13 @@ const selUnits = () => [...sel].map(U).filter(Boolean);
 const step = () => currentStep(game.pos);
 /** 지금 행동하는 진영 — 게임 전 배치 중이면 배치하는 진영 (시나리오 배치 순서) */
 const acting = () => (game.setupPhase ? setupSide(game) : actingSide(game.pos));
+
+/** 철도 도착 헥스 후보: 출발지에서 적 유닛·ZOC 없이 철도로 이어진 하차 가능 헥스 (13.3c·e) */
+function railTargets(from: HexId, side: Side): HexId[] {
+  const net = railNetwork(game, ctx, side, [from], false);
+  return [...net.detrainable].filter((h) => h !== from);
+}
+const RAIL_PICK = '철도 도착 헥스 — 경로가 전부 복선이면 수송량 1/2, 항공 저지 구역을 지나면 2배 (13.3a)';
 
 function startPick(label: string, targets: Iterable<HexId>, onPick: (h: HexId) => void): void {
   pick = { label, targets: new Set(targets), onPick };
@@ -3003,9 +3010,9 @@ async function onAct(a: string): Promise<void> {
       const hex = a.slice(k.length + 1) as HexId;
       const t = await askTokens(`${hex}에서 ${k === 'sprail' ? '철도' : '해상'} 수송할 보급`, groundTokens(hex, side), 4); if (!t) return;
       const cands = k === 'sprail'
-        ? [...map.hexes.keys()].filter((h) => h !== hex && map.hex(h)!.neighbors.some((n) => map.side(h, n)?.railroad) && (map.hex(h)!.features.settlement || map.hex(h)!.features.port))
+        ? railTargets(hex, side)
         : [...map.hexes.keys()].filter((h) => h !== hex && map.hex(h)!.features.port && game.ports[h]?.owner === side);
-      startPick(k === 'sprail' ? '철도 도착 헥스' : '도착 항구', cands, (h) => run(cmd(k === 'sprail' ? 'rail' : 'sea', [], t, hex, h)));
+      startPick(k === 'sprail' ? RAIL_PICK : '도착 항구', cands, (h) => run(cmd(k === 'sprail' ? 'rail' : 'sea', [], t, hex, h)));
       break;
     }
     case 'extender': run(cmd('makeExtender', x!)); break;
@@ -3014,9 +3021,9 @@ async function onAct(a: string): Promise<void> {
       const u = U(x!); const ids = selUnits().filter((v) => v.hex === u.hex).map((v) => v.id);
       const t = await askTokens('같이 보낼 보급', groundTokens(u.hex!, u.side), 0); if (t === null) return;
       const cands = k === 'rail'
-        ? [...map.hexes.keys()].filter((h) => map.hex(h)!.neighbors.some((n) => map.side(h, n)?.railroad) && (map.hex(h)!.features.settlement || map.hex(h)!.features.port))
+        ? railTargets(u.hex!, u.side)
         : [...map.hexes.keys()].filter((h) => map.hex(h)!.features.port && game.ports[h]?.owner === u.side);
-      startPick(k === 'rail' ? '철도 도착 헥스' : '도착 항구', cands, (h) => run(cmd(k === 'rail' ? 'rail' : 'sea', ids.length ? ids : [u.id], t, u.hex!, h)));
+      startPick(k === 'rail' ? RAIL_PICK : '도착 항구', cands, (h) => run(cmd(k === 'rail' ? 'rail' : 'sea', ids.length ? ids : [u.id], t, u.hex!, h)));
       break;
     }
     case 'breakdown': run(cmd('breakdown', x!)); break;
