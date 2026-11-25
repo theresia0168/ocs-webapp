@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { effectiveMA, onMap } from '../src/engine/units';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -20,6 +20,43 @@ const counters = read<any>(D + 'counters.json');
 const index = read<Array<{ id: string; startTurn: number; startDate: string }>>(D + 'scenarios/index.json');
 const ctx: Ctx = { map, rules: CBGB2_RULES };
 afterAll(() => setAxialCoords(null)); // 다른 테스트 파일(Sicily II 열.행 산술)에 영향이 없게
+
+describe('증원 진입 도시의 복선 연결 (1.8a·b)', () => {
+  // 지도의 철도 헥스변이 군데군데 빠져 있어, 실제 지도 대신 작은 구간에서 판정을 확인한다
+  it('복선만으로 이어졌는가: 복선 구간은 통과, 단선이 끼면 복선 연결이 아님, 적이 길을 막으면 끊김', () => {
+    const s = build('cbgb2-gbii-7-1');
+    updateControl(s);
+    // B1.25 → B2.24 → B3.25 → B4.24 는 복선 (판별 결과)
+    expect(railLinked(s, map, 'axis', ['GB B4.24'], ['GB B1.25'], true)).toBe(true);
+    expect(railLinked(s, map, 'axis', ['GB B4.24'], ['GB B1.25'], false)).toBe(true);
+    // A1.09 ~ A2.09 는 단선: 철도로는 이어지지만 복선으로는 아님
+    expect(railLinked(s, map, 'axis', ['GB A2.09'], ['GB A1.09'], false)).toBe(true);
+    expect(railLinked(s, map, 'axis', ['GB A2.09'], ['GB A1.09'], true)).toBe(false);
+    // 적 전투 유닛이 길 위에 있으면 끊긴다
+    const sv = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat')!;
+    sv.hex = 'GB B2.24';
+    expect(railLinked(s, map, 'axis', ['GB B4.24'], ['GB B1.25'], true)).toBe(false);
+  });
+  it('진입 도시 목록: 판에 있는 도시만, 가진 쪽만 열릴 수 있고 이유가 붙는다', () => {
+    const s = build('cbgb2-gbii-7-1');
+    updateControl(s);
+    const ax = cbEntryPoints(s, map, 'axis');
+    expect(ax.map((p) => p.name)).toEqual(['스몰렌스크', '코노토프', '쿠르스크', '벨리키예 루키']); // 하리코프·로스토프는 GBII 판에 없음
+    for (const p of ax) expect(p.why.length).toBeGreaterThan(0);
+    // 소련이 가진 도시는 독일에게 닫힘
+    cbMarkers(s).control!['GB C40.10'] = 'allied';
+    expect(cbEntryPoints(s, map, 'axis').find((p) => p.name === '쿠르스크')).toMatchObject({ open: false, why: '독일이 가지고 있지 않음' });
+    const sv = cbEntryPoints(s, map, 'allied');
+    expect(sv.map((p) => p.name)).toEqual(['보로네시']);
+    expect(eastEdgeRail(map, 'GB').every((h) => /^GB [DEF]26\./.test(h))).toBe(true);
+    expect(eastEdgeRail(map, 'GB').length).toBeGreaterThan(3);
+    // 합본에는 하리코프·로스토프도 나온다
+    const c = build('cbgb2-cb-7-3-7-4');
+    updateControl(c);
+    expect(cbEntryPoints(c, map, 'axis').map((p) => p.name)).toContain('하리코프');
+    expect(cbEntryPoints(c, map, 'allied').map((p) => p.name)).toEqual(['하리코프', '보로네시']);
+  });
+});
 
 describe('철도의 단선·복선 (13.3)', () => {
   it('복선 헥스변에는 multiTrack이 붙는다: 스몰렌스크·코노토프로 나가는 복선(1.8a)은 복선, 벨리키예 루키 쪽 A1.09는 단선', () => {

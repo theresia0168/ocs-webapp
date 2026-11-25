@@ -51,6 +51,11 @@ export const SEVASTOPOL: readonly HexId[] = ['CB F17.04', 'CB F18.04'];
  * 지도 그림에서 붉은 별을 찾아 정하고, 맨 아랫줄(K1.01–K62.01)을 통째로 잘라 보아 이 여섯이 전부임을 확인. 시나리오 6.1의 소련 보급원이고, 선택 규칙의 목표 헥스(K11.01·K38.01)도 여기 있다
  */
 export const SOUTH_EDGE_STARS_K: readonly HexId[] = ['CB K11.01', 'CB K20.01', 'CB K31.01', 'CB K38.01', 'CB K50.01', 'CB K55.01'];
+/** 1.8 증원 진입 도시 (지도 그림에서 마을 기호의 헥스를 읽음): 코노토프·쿠르스크는 C1.11로 나가는 복선 위, 벨리키예 루키·보로네시는 지도 점수 도시와 같은 헥스 */
+export const KONOTOP: readonly HexId[] = ['GB C10.08'];
+export const KURSK: readonly HexId[] = ['GB C40.10'];
+export const VELIKIYE_LUKI: readonly HexId[] = ['GB A4.11'];
+export const VORONEZH: readonly HexId[] = ['GB F6.05', 'GB F7.05'];
 /** 스몰렌스크 (GBII 지도 점수 도시와 같은 헥스) */
 export const SMOLENSK: readonly HexId[] = ['GB B12.23', 'GB B12.22'];
 /** 로스토프: 붉은 시가지 두 헥스 (지도의 [10] 표시) */

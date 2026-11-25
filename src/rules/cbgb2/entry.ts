@@ -1,0 +1,91 @@
+// Case Blue + GBII 1.8 Reinforcement Entry — 철도 연결(특히 복선)로 열리는 증원 진입 도시의 판정.
+//   1.8a 독일: 1) 스몰렌스크 — (GBII) B1.25로 나가는 복선으로  2) 코노토프 — C1.11로 나가는 복선으로
+//              3) 쿠르스크 — C1.11로 나가는 복선으로  4) 벨리키예 루키 — A1.09나 A1.12의 철도로
+//              5) 하리코프 — 쿠르스크·코노토프를 거쳐 C1.11로 가는 복선으로 (GBII가 없으면 EatG A35.35로 북쪽으로 나가는 철도면 됨)
+//              7) 로스토프 — 하리코프까지 철도로 이어지고 하리코프도 열려 있을 때
+//   1.8b 소련: 4) 하리코프 — 동쪽 지도 가장자리와 아무 철도로  5) 보로네시 — 동쪽 지도 가장자리와 복선으로
+//   도시는 그 진영이 가지고 있어야 하고, 철도 연결은 철도 수송을 쓸 수 있는 길이어야 한다 (적 ZOC·적 유닛·적이 가진 헥스를 지나지 못함).
+// 여기서는 '지금 열려 있는가'만 답한다 (순수 판정) — 증원을 실제로 어디에 놓는지는 아직 플레이어가 지킨다.
+// 아직 안 넣은 것: 1.8a 6) 폴타바(EatG A1.25), 8)·9) 지도 가장자리, 1.8b 1)–3)·6)–12), 1.8c 제한 배치.
+// 가정: '동쪽 지도 가장자리'는 그 지도 세트에서 열 번호가 가장 큰 줄(GBII는 지도 D·E·F의 26열, EatG는 지도 E의 26열)의 철도 헥스.
+//       하리코프의 5)는 C1.11까지 복선으로 이어지는지만 본다 (그 길이 쿠르스크·코노토프를 지나는지는 따로 보지 않음 — 복선이 그 길뿐이라).
+
+import type { GameState } from '../../engine/game';
+import { combatUnitsAt } from '../../engine/game';
+import type { HexId } from '../../engine/hexgrid';
+import type { MapData } from '../../engine/mapdata';
+import { enemyZoc } from '../../engine/movement';
+import type { Side } from '../../engine/units';
+import { cbOutsideArea } from './area';
+import { holder } from './control';
+import { KHARKOV, KONOTOP, KURSK, ROSTOV, SMOLENSK, VELIKIYE_LUKI, VORONEZH } from './places';
+import { cbScenario } from './state';
+
+/** 철도로 이어져 있는가 (철도 수송을 쓸 수 있는 길로). doubleOnly면 복선 헥스변만 탄다 */
+export function railLinked(s: GameState, map: MapData, side: Side, from: readonly HexId[], to: readonly HexId[], doubleOnly: boolean): boolean {
+  const zoc = enemyZoc(s, map, side);
+  const enemy: Side = side === 'axis' ? 'allied' : 'axis';
+  const blocked = (h: HexId) => zoc.has(h) || s.control[h] === enemy || combatUnitsAt(s, h).some((u) => u.side !== side);
+  const goal = new Set(to.filter((h) => map.hex(h)));
+  const seen = new Set<HexId>(), q: HexId[] = [];
+  for (const h of from) if (map.hex(h) && !blocked(h)) { seen.add(h); q.push(h); }
+  while (q.length) {
+    const h = q.shift()!;
+    if (goal.has(h)) return true;
+    for (const n of map.neighbors(h)) {
+      const e = map.side(h, n);
+      if (seen.has(n) || !e?.railroad || (doubleOnly && !e.multiTrack) || blocked(n)) continue;
+      seen.add(n); q.push(n);
+    }
+  }
+  return false;
+}
+
+/** 그 지도 세트의 동쪽 가장자리 철도 헥스 (열 번호가 가장 큰 줄) */
+export function eastEdgeRail(map: MapData, set: 'GB' | 'EatG'): HexId[] {
+  const boards = set === 'GB' ? 'DEF' : 'E';
+  const out: HexId[] = [];
+  for (const [id] of map.hexes) {
+    const m = /^(GB|EatG) ([A-Z])(\d+)\./.exec(id);
+    if (!m || m[1] !== set || !boards.includes(m[2]!) || Number(m[3]) !== 26) continue;
+    if (map.neighbors(id).some((n) => map.side(id, n)?.railroad)) out.push(id);
+  }
+  return out;
+}
+
+export interface EntryPoint { rule: string; name: string; side: Side; open: boolean; why: string }
+
+/** 1.8a·b 가운데 철도 연결로 열리는 진입 도시의 지금 상태. 판에 없는 도시는 빼고 돌려준다 */
+export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoint[] {
+  const inPlay = (hs: readonly HexId[]) => hs.every((h) => !!map.hex(h) && !cbOutsideArea(h, s));
+  const held = (hs: readonly HexId[]) => hs.every((h) => holder(s, h) === side);
+  const sets = cbScenario(s)?.mapSets;
+  const gb = !sets || sets.includes('GBII');
+  const out: EntryPoint[] = [];
+  const add = (rule: string, name: string, city: readonly HexId[], linked: () => boolean, need: string) => {
+    if (!inPlay(city)) return;
+    const own = held(city);
+    const ok = own && linked();
+    out.push({ rule, name, side, open: ok, why: ok ? need : own ? `${need} — 이어져 있지 않음` : `${side === 'axis' ? '독일' : '소련'}이 가지고 있지 않음` });
+  };
+  if (side === 'axis') {
+    add('1.8a 1', '스몰렌스크', SMOLENSK, () => railLinked(s, map, side, SMOLENSK, ['GB B1.25'], true), 'B1.25로 나가는 복선');
+    add('1.8a 2', '코노토프', KONOTOP, () => railLinked(s, map, side, KONOTOP, ['GB C1.11'], true), 'C1.11로 나가는 복선');
+    add('1.8a 3', '쿠르스크', KURSK, () => railLinked(s, map, side, KURSK, ['GB C1.11'], true), 'C1.11로 나가는 복선');
+    add('1.8a 4', '벨리키예 루키', VELIKIYE_LUKI, () => railLinked(s, map, side, VELIKIYE_LUKI, ['GB A1.09', 'GB A1.12'], false), 'A1.09·A1.12의 철도');
+    const kharkov = () => (gb ? railLinked(s, map, side, KHARKOV, ['GB C1.11'], true) : railLinked(s, map, side, KHARKOV, ['EatG A35.35'], false));
+    add('1.8a 5', '하리코프', KHARKOV, kharkov, gb ? '쿠르스크·코노토프를 거쳐 C1.11로 가는 복선' : 'EatG A35.35로 북쪽으로 나가는 철도');
+    add('1.8a 7', '로스토프', ROSTOV, () => held(KHARKOV) && kharkov() && railLinked(s, map, side, ROSTOV, KHARKOV, false), '하리코프까지 철도 + 하리코프가 열려 있음');
+  } else {
+    add('1.8b 4', '하리코프', KHARKOV, () => railLinked(s, map, side, KHARKOV, eastEdgeRail(map, 'EatG'), false), '동쪽 지도 가장자리와 철도');
+    add('1.8b 5', '보로네시', VORONEZH, () => railLinked(s, map, side, VORONEZH, eastEdgeRail(map, 'GB'), true), '동쪽 지도 가장자리와 복선');
+  }
+  return out;
+}
+
+/** 증원 페이즈 알림에 붙일 한 줄 (해당 도시가 판에 없으면 빈 배열) */
+export function entryLines(s: GameState, map: MapData, side: Side): string[] {
+  const pts = cbEntryPoints(s, map, side);
+  if (!pts.length) return [];
+  return [`증원 진입 도시 (1.8${side === 'axis' ? 'a' : 'b'}, 철도 연결로 열리는 곳): ${pts.map((p) => `${p.name} ${p.open ? '열림' : `닫힘(${p.why})`}`).join(' · ')}`];
+}
