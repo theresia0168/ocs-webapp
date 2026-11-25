@@ -1859,6 +1859,21 @@ describe('기지 활성 항공기 한도 (14.2a: 4 + 레벨)', () => {
   });
 });
 
+describe('임무 미리 판정 (missionPrecheck: 날씨·타이틀 훅)', () => {
+  const plane = (id: string, base: string) => ({ id, side: 'allied' as const, name: id, airType: 'F' as const, range: 30, full: { airCombat: 4, airCombatParen: false, barrage: 2 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: 0 as const, active: true, base, flown: false, dead: false });
+  it('훅이 막으면 이유, 목표가 없으면 거리 제한은 보지 않음, 훅이 없으면 null', async () => {
+    const { missionPrecheck } = await import('../src/engine/air');
+    const m = synth();
+    const hooked: Ctx = { map: m, rules: { ...SICILY2_RULES, missionBlocked: (_s, x) => (x.type === 'sweep' && x.dist.some((d) => d > 3) ? '멀다' : x.phase === 'reaction' ? '반응 불가' : null) } };
+    let s = mkState([], { aircraft: [plane('p', '5.01')] } as Partial<GameState>);
+    s = goto(hooked, s, 'mv.move');
+    expect(missionPrecheck(s, hooked, 'sweep', ['p'], '5.09')).toBe('멀다');
+    expect(missionPrecheck(s, hooked, 'sweep', ['p'], '5.03')).toBeNull();
+    expect(missionPrecheck(s, hooked, 'sweep', ['p'], null)).toBeNull();
+    expect(missionPrecheck(s, ctxOf(m), 'sweep', ['p'], '5.09')).toBeNull();
+  });
+});
+
 describe('항공 증원 도착 (13.6·13.6a)', () => {
   const plane = (id: string, base: string, active = true) => ({ id, side: 'allied' as const, name: id, airType: 'F' as const, range: 30, full: { airCombat: 4, airCombatParen: false, barrage: 2 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: 0 as const, active, base, flown: false, dead: false });
   it('적힌 기지가 활성 한도로 차 있으면 자리가 남은 가장 가까운 아군 기지에 활성으로', async () => {

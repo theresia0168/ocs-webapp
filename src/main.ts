@@ -11,7 +11,7 @@ import {
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
-import { airCombatWaiting, airDistance, consolidateAirIssue, isOffMap, returnOptions, type AirCombatState, type MissionType } from './engine/air';
+import { airCombatWaiting, airDistance, consolidateAirIssue, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
 import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens } from './engine/supply';
@@ -1311,7 +1311,17 @@ function renderActions(): void {
       const [a, b] = [...selAir].map((id) => game.aircraft.find((x) => x.id === id)!);
       if (a && b && !consolidateAirIssue(a, b)) parts.push(`<div class="btns">${btn(`항공기 통합: ${a.name} + ${b.name} → 완편 1기`, `consolAir:${a.id}:${b.id}`, '13.9 (4): 같은 종류·수치·상태의 감소한 항공기 둘이 같은 기지에 있으면 어느 페이즈든 완편 하나로 (다른 하나는 죽은 유닛 더미로)')}</div>`);
     }
-    parts.push(`<div>항공 임무 (${selAir.size}기) → 목표 ${selHex ?? (selBox?.startsWith('off:') ? esc(placeName(selBox)) + (ctx.rules.airBaseBox?.[selBox] ? ' (기지 이동·항공 수송)' : ' (기지 이동만)') : '헥스 또는 오프맵 기지 박스 선택')}</div><div class="btns">${opts.map(([k, l]) => btn(l, `air:${k}`)).join('')}</div>`);
+    // 날씨(14.1f)·타이틀 제한(예: Case Blue 3.4b)으로 안 되는 임무는 버튼을 미리 끄고 이유를 보여 줌
+    const tgt0 = selHex ?? (selBox?.startsWith('off:') ? selBox : null);
+    const whys = new Map<string, string>();
+    const airBtns = opts.map(([k, l]) => {
+      const why = missionPrecheck(game, ctx, k, [...selAir], tgt0);
+      if (!why) return btn(l, `air:${k}`);
+      whys.set(why, [whys.get(why), l].filter(Boolean).join('·'));
+      return `<button disabled title="${esc(why)}">${esc(l)}</button>`;
+    }).join('');
+    const airWhy = [...whys].map(([w, ls]) => `<div class="muted">${esc(ls)}: ${esc(w)}</div>`).join('');
+    parts.push(`<div>항공 임무 (${selAir.size}기) → 목표 ${selHex ?? (selBox?.startsWith('off:') ? esc(placeName(selBox)) + (ctx.rules.airBaseBox?.[selBox] ? ' (기지 이동·항공 수송)' : ' (기지 이동만)') : '헥스 또는 오프맵 기지 박스 선택')}</div><div class="btns">${airBtns}</div>${airWhy}`);
   }
   // 함선 선택
   if (selShip.size === 1) {

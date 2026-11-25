@@ -349,6 +349,22 @@ export interface MissionOpts {
 const MOVE_SEG = ['mv.move', 're.move', 'ex.move'];
 const BARRAGE_SEG = ['mv.barrage', 're.barrage', 'ex.barrage'];
 
+/**
+ * 화면이 임무 버튼을 미리 끌 때 쓰는 판정: 날씨(14.1f)와 타이틀 훅 missionBlocked (예: Case Blue 3.4b).
+ * flyMission과 같은 페이즈·거리 계산. 목표를 아직 안 골랐으면 거리 제한은 보지 않음
+ */
+export function missionPrecheck(s: GameState, ctx: Ctx, type: MissionType, aircraftIds: string[], target: string | null): string | null {
+  const step = currentStep(s.pos);
+  const side = actingSide(s.pos);
+  if (!side) return null;
+  const phase = step.groundMove ?? (step.id.startsWith('mv') ? 'movement' : step.id.startsWith('re') ? 'reaction' : 'exploitation');
+  if (ctx.rules.flightAllowed && !ctx.rules.flightAllowed(s.weather, phase)) return `날씨(${s.weather})로 비행 불가 (14.1f)`;
+  if (!ctx.rules.missionBlocked) return null;
+  const planes = aircraftIds.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a);
+  const onMapTarget = !!target && !isOffMap(target);
+  return ctx.rules.missionBlocked(s, { side, phase, type, dist: planes.map((a) => (onMapTarget && a.base && !isOffMap(a.base) ? airDistance(ctx, a.base, target as HexId) : 0)) });
+}
+
 export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   const step = currentStep(s.pos);
   const side = actingSide(s.pos);
