@@ -830,6 +830,7 @@ function afterAirTransport(s: GameState, u: Unit): void {
   const id = currentStep(s.pos).id;
   const phase = id.startsWith('re') ? 'reaction' : id.startsWith('ex') ? 'exploitation' : 'movement';
   u.mpSpent = Math.min(effectiveMA(u, phase), u.mpSpent + effectiveMA(u, phase) / 2);
+  u.transportUsed = 'air'; // 4.7d
 }
 
 function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: MissionOpts): void {
@@ -897,7 +898,7 @@ export function dropUnitsAt(s: GameState, ctx: Ctx, side: Side, target: HexId, u
     const enemyHere = combatUnitsAt(s, land!, otherSide(side)).length > 0;
     const mods = [glider(u) && `글라이더 +${AIR_DROP_SUCCESS.gliderDRM}`, sideDrm && `진영 ${sideDrm}`, lucky && '제자리 +1 (3.3e)'].filter(Boolean).join(', ');
     if (enemyHere || r < needHere) { u.dead = true; u.hex = null; logp(s, `  ${u.name} 공수 실패 (${r} < ${needHere})`); }
-    else { u.hex = land!; u.moved = true; logp(s, `  ${u.name} 공수 성공 → ${land} (${r})`); }
+    else { u.hex = land!; u.moved = true; u.transportUsed = 'air'; logp(s, `  ${u.name} 공수 성공 → ${land} (${r})`); }
     steps.push({ hex: land!, place: `${u.name}${scatterDice.length ? ` 산개 ${scatterDice.join('·')} → ${land}` : ` → ${land}`}`, dice: roll.dice, mod: `성공 ${needHere} 이상${mods ? ' · ' + mods : ''}`, result: u.dead ? '실패 → 제거' : '착지 성공', severity: u.dead ? 3 : 0 });
     ctx.rules.onAirDrop?.(s, u);
   }

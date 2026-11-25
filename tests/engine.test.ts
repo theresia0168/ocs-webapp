@@ -7,7 +7,7 @@ import { autoSetupAll, finishSetupSide, autoResolveTrivial, advanceSkippingIdle 
 import { syncDukws } from '../src/engine/logistics';
 import { Actions, advanceStep, beginGame, changeMode, eliminateUnit, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
-import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, type Unit, type UnitDef } from '../src/engine/units';
+import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, type Ctx } from '../src/engine/supply';
 import { oddsColumn, retreatOptions, specializedCombat } from '../src/engine/combat';
 import { enemyZoc } from '../src/engine/movement';
@@ -2277,5 +2277,20 @@ describe('연료를 고른 저장소에서 (12.5c C)', () => {
     s = applyCommand(ctx, s, cmd('moveUnits', ['a', 'b'], '2.03'));
     expect(s.dumps.reduce((x, d) => x + d.tokens, 0)).toBe(8);
     expect(() => applyCommand(ctx, goto(ctx, mkState([makeUnit(def('c', 'allied', 'track', 6), '2.02')], { dumps: [{ id: 'far', side: 'allied', hex: '9.09', tokens: 4 }] }), 'mv.move'), cmd('fuelUnits', ['c'], 'far'))).toThrow(/닿지 않음/);
+  });
+});
+
+describe('4.7d: 한 페이즈에 수송 수단 하나', () => {
+  it('철도·해상·페리·항공 중 하나를 쓰면 같은 페이즈에 다른 수송은 막히고, 페이즈가 바뀌면 풀림', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['2.02']);
+    let s = mkState([makeUnit(def('a', 'allied', 'leg', 6), '2.02')]);
+    s = goto(ctx, s, 'mv.move');
+    expect(landedTransportBlock(s.units[0]!)).toBeNull();
+    s.units[0]!.transportUsed = 'sea';
+    expect(landedTransportBlock(s.units[0]!)).toMatch(/해상 수송.*4\.7d/);
+    expect(() => Actions.rail(ctx, s, ['a'], 0, '2.02', '2.03')).toThrow(/4\.7d/);
+    s = goto(ctx, s, 'cb.barrage');
+    expect(s.units[0]!.transportUsed).toBeUndefined();
   });
 });

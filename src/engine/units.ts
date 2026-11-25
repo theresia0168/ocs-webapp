@@ -107,6 +107,8 @@ export interface Unit extends UnitDef {
   fuel: 'none' | 'phase' | 'cleanup';
   /** ALT 상륙 직후 상륙 후 이동의 시작 MP (18.5h). mpSpent가 이 값 그대로이고 moved가 아니면 아직 해안에서 움직이기 전 → 전투·이동 모드를 고를 수 있음 (18.5c, 5.4) */
   landedMp?: number;
+  /** 4.7d: 이번 페이즈에 쓴 수송 수단 (철도·해상·페리·항공). 페이즈가 바뀌면 지움 */
+  transportUsed?: 'rail' | 'sea' | 'ferry' | 'air';
   /** 사령부 연료 마커 (12.5c B) */
   hqFuelMarker?: boolean;
   /** 이번 전투 단계에 공격했는지 (9.1c) */
@@ -313,8 +315,12 @@ export interface Aircraft {
 export function airFace(a: Aircraft): AirFace { return a.stepsLost ? a.reduced : a.full; }
 /** 4.7d: 이번 페이즈에 상륙정(ALT)으로 들어온 유닛은 같은 페이즈에 다른 수송 수단(철도·해상·항공·페리)을 못 씀. 없으면 null */
 export function landedTransportBlock(u: Unit): string | null {
-  return u.landedMp !== undefined ? `${u.name}: 이번 페이즈에 상륙정으로 들어와 다른 수송 수단은 못 씀 (4.7d)` : null;
+  if (u.landedMp !== undefined) return `${u.name}: 이번 페이즈에 상륙정으로 들어와 다른 수송 수단은 못 씀 (4.7d)`;
+  // 4.7d: 한 페이즈에 수송 수단 하나 — 철도·해상·페리·항공 수송을 이미 썼으면 다른(같은 것도 다시) 수송은 못 씀
+  if (u.transportUsed) return `${u.name}: 이번 페이즈에 이미 ${TRANSPORT_KO[u.transportUsed]}을 씀 — 한 페이즈에 수송 수단 하나 (4.7d)`;
+  return null;
 }
+const TRANSPORT_KO: Record<NonNullable<Unit['transportUsed']>, string> = { rail: '철도 수송', sea: '해상 수송', ferry: '페리', air: '항공 수송' };
 
 export function isFighter(a: Aircraft): boolean { return a.airType === 'F' || a.airType === 'F/T'; }
 export function isTransport(a: Aircraft): boolean { return a.airType === 'Tpt' || a.airType === 'T/Tpt'; }

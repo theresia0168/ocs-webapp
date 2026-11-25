@@ -58,7 +58,7 @@ export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: numb
     s.dumps.push({ id: `D${s.nextId++}`, side, hex: to, tokens, movedBy: 'rail' });
   }
   s.railCapUsed[side] += cost;
-  for (const u of units) { u.hex = to; if (!u.railRepair) u.moved = true; }
+  for (const u of units) { u.hex = to; if (!u.railRepair) { u.moved = true; u.transportUsed = 'rail'; } }
   logp(s, `철도: ${[...units.map((u) => u.name), tokens ? `${tokens}T` : ''].filter(Boolean).join(', ')} ${from} → ${to} (용량 ${cost}${tz ? ', 항공 저지 2배' : ''})`);
 }
 
@@ -111,7 +111,7 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
   }
   for (const p of [from, to]) { if (isBox(p)) continue; const ps = s.ports[p] ?? (s.ports[p] = { owner: side, hits: 0, usedT: 0 }); ps.usedT += single ? Infinity : load; }
   s.seaCapUsed[side] += load / 4;
-  for (const u of units) { u.hex = to; u.moved = true; u.phaseStartHex = to; }
+  for (const u of units) { u.hex = to; u.moved = true; u.phaseStartHex = to; u.transportUsed = 'sea'; }
   const nm = (h: string) => (isBox(h) ? `${h.slice(4)} 박스` : h);
   logp(s, `해상 수송: ${nm(from)} → ${nm(to)} (${load}T 환산${tokens ? `, 보급 ${tokens}T` : ''}) — 남은 수송량 ${ctx.rules.seaCap(s, side) * 4 - s.seaCapUsed[side] * 4}T`);
 }
@@ -659,7 +659,7 @@ export function ferryCross(s: GameState, ctx: Ctx, unitId: string, i: number): v
   if (u.mpSpent > 0) { const fuel = ensureFuel(s, ctx, u); if (fuel) logp(s, fuel); }
   (s.ferryUsed ??= {})[i] = (s.ferryUsed[i] ?? 0) + load;
   const from = u.hex;
-  u.hex = dest; u.moved = true; u.phaseStartHex = dest;
+  u.hex = dest; u.moved = true; u.phaseStartHex = dest; u.transportUsed = 'ferry';
   s.activeIds = s.activeIds.filter((x) => x !== u.id);
   logp(s, `메시나 페리: ${u.name} ${from} → ${dest} (${load}T, 노선 남은 용량 ${st.leftT - load}T, 건넌 뒤 이동 불가) (2.2b)`);
 }

@@ -83,7 +83,7 @@ function finishActive(s: GameState): void {
 
 function resetPhase(s: GameState): void {
   for (const u of s.units) {
-    u.mpSpent = 0; u.landedMp = undefined; u.moved = false; u.phaseStartHex = u.hex; u.fired = false; u.constructed = false;
+    u.mpSpent = 0; u.landedMp = undefined; u.transportUsed = undefined; u.moved = false; u.phaseStartHex = u.hex; u.fired = false; u.constructed = false;
     if (u.fuel === 'phase') u.fuel = 'none';
   }
   for (const a of s.aircraft) a.flown = false;
