@@ -64,7 +64,7 @@ const REG = {
   loadTruck: noCtx(Actions.loadTruck), unloadTruck: Actions.unloadTruck,
   makeExtender: Actions.makeExtender, collapseExtender: noCtx(Actions.collapseExtender), blowDump: noCtx(Actions.blowDump),
   moveShip: Actions.moveShip, loadLC: Actions.loadLC, land: Actions.land,
-  mergeLC: noCtx(Actions.mergeLC), splitLC: noCtx(Actions.splitLC), dukwToSea: Actions.dukwToSea, dukwToLand: Actions.dukwToLand,
+  mergeLC: Actions.mergeLC, splitLC: noCtx(Actions.splitLC), dukwToSea: Actions.dukwToSea, dukwToLand: Actions.dukwToLand,
   // 공사
   buildHedgehog: Actions.buildHedgehog, reduceHedgehog: Actions.reduceHedgehog, buildAirbase: Actions.buildAirbase,
   reduceAirbase: Actions.reduceAirbase, repairPort: Actions.repairPort, damagePort: Actions.damagePort,

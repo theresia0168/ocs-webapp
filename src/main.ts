@@ -1484,13 +1484,19 @@ function airbaseInfo(ab: NonNullable<ReturnType<typeof airbaseAt>>): string {
     + `</div></div>`;
 }
 
+/** 진영(1.8) 한국어 이름 — 타이틀에 진영이 있을 때만 (예: Sicily II 미군·영연방) */
+function factionKo(n?: string): string {
+  const f = ctx.rules.factionOf?.(n);
+  return f ? ({ American: '미군', Commonwealth: '영연방', German: '독일', Italian: '이탈리아' } as Record<string, string>)[f] ?? f : '';
+}
+
 /** 상륙정 용량·짐, 나누기·합치기 버튼 (18.4a, 18.4d) */
 function lcInfo(sh: GameState['ships'][number]): string {
   const cap = sh.capacity ?? 0, used = lcLoad(game, sh);
   const mine = sh.side === acting();
   const others = mine && splittableLC(sh) ? game.ships.filter((x) => x !== sh && x.hex === sh.hex && x.side === sh.side && splittableLC(x)) : [];
   const units = (sh.cargoUnits ?? []).map((id) => esc(U(id)?.name ?? id));
-  return `<div class="muted">${esc(sh.name)} · 용량 ${cap}포인트 · 짐 ${+used.toFixed(2)}${units.length ? ` (${units.join(', ')})` : ''}${sh.cargoTokens ? ` · 보급 ${fmtTokens(sh.cargoTokens)}` : ''}</div>`
+  return `<div class="muted">${esc(sh.name)}${factionKo(sh.nationality) ? ` (${factionKo(sh.nationality)} 몫)` : ''} · 용량 ${cap}포인트 · 짐 ${+used.toFixed(2)}${units.length ? ` (${units.join(', ')})` : ''}${sh.cargoTokens ? ` · 보급 ${fmtTokens(sh.cargoTokens)}` : ''}</div>`
     + (mine && splittableLC(sh) && (cap >= 2 || others.length) ? `<div class="btns">${cap >= 2 ? btn('상륙정 나누기', `lcsplit:${sh.id}`, '18.4d: 빈 상륙정을 떼어 냄') : ''}${others.length ? btn(`같은 헥스 상륙정 ${others.length + 1}개 합치기`, `lcmerge:${sh.id}`, '18.4d: 포인트와 짐을 하나로') : ''}</div>` : '');
 }
 
@@ -1613,7 +1619,7 @@ function renderUnits(): void {
   const pickedS = [...selShip].map((id) => game.ships.find((x) => x.id === id)!).filter(Boolean);
   const strip = [
     ...ground.map((u) => `<img src="${esc(counterUrl(faceImage(u) ?? ''))}" class="${sel.has(u.id) ? 'sel' : ''}" data-pick="u:${u.id}" title="${esc(u.name)}">`),
-    ...ships.map((x) => `<img src="${esc(counterUrl(x.images?.[x.damaged ? 1 : 0] ?? ''))}" class="${selShip.has(x.id) ? 'sel' : ''}" data-pick="s:${x.id}" title="${esc(x.name)}">`),
+    ...ships.map((x) => `<img src="${esc(counterUrl(x.images?.[x.damaged ? 1 : 0] ?? ''))}" class="${selShip.has(x.id) ? 'sel' : ''}" data-pick="s:${x.id}" title="${esc(x.name + (x.kind === 'landingCraft' && factionKo(x.nationality) ? ` (${factionKo(x.nationality)} 몫, 용량 ${x.capacity ?? 0})` : ''))}">`),
     ...air.map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`),
   ];
   const cards: string[] = [];

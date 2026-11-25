@@ -1749,10 +1749,10 @@ describe('상륙정 나누기·합치기 (18.4d)', () => {
     return { ctx, s };
   };
   it('같은 헥스 상륙정을 합치면 포인트·짐이 하나로, LST는 제외', () => {
-    let { s } = setup();
+    let { s, ctx } = setup();
     s.ships.find((x) => x.id === 'B')!.cargoTokens = 4;
-    expect(() => Actions.mergeLC(s, ['A', 'L'])).toThrow(RuleError);
-    s = Actions.mergeLC(s, ['A', 'B']);
+    expect(() => Actions.mergeLC(ctx, s, ['A', 'L'])).toThrow(RuleError);
+    s = Actions.mergeLC(ctx, s, ['A', 'B']);
     const a = s.ships.find((x) => x.id === 'A')!;
     expect(a.capacity).toBe(3);
     expect(a.cargoTokens).toBe(4);

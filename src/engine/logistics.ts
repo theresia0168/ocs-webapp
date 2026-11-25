@@ -325,7 +325,7 @@ export function lcLoad(s: GameState, lc: Ship): number {
 }
 
 /** 같은 헥스의 상륙정을 하나로 (18.4d): 포인트·짐을 합친다. 이동한 거리는 가장 많이 간 것 기준 */
-export function mergeLandingCraft(s: GameState, ids: string[]): string {
+export function mergeLandingCraft(s: GameState, ids: string[], ctx?: Ctx): string {
   const side = actingSide(s.pos);
   const list = ids.map((id) => s.ships.find((x) => x.id === id)).filter((x): x is Ship => !!x);
   if (list.length < 2) throw new RuleError('합칠 상륙정을 둘 이상 고르세요');
@@ -335,6 +335,7 @@ export function mergeLandingCraft(s: GameState, ids: string[]): string {
     if (x.side !== side) throw new RuleError('자기 상륙정만');
     if (x.hex !== keep!.hex) throw new RuleError('같은 헥스의 상륙정만 합침');
   }
+  { const why = ctx?.rules.lcCheck?.(s, 'merge', list, []); if (why) throw new RuleError(why); }
   for (const x of rest) {
     keep!.capacity = (keep!.capacity ?? 0) + (x.capacity ?? 0);
     keep!.cargoTokens = (keep!.cargoTokens ?? 0) + (x.cargoTokens ?? 0);
@@ -366,8 +367,10 @@ export function splitLandingCraft(s: GameState, id: string, points: number): str
 export function loadLandingCraft(s: GameState, ctx: Ctx, lcId: string, unitIds: string[], tokens: number): void {
   const lc = s.ships.find((x) => x.id === lcId);
   if (!lc || lc.kind !== 'landingCraft' || !lc.hex) throw new RuleError('상륙정 없음');
-  if (!ctx.map.hex(lc.hex)?.features.port) throw new RuleError('항구 헥스에서만 적재 (18.4c)');
+  const inBox = lc.hex.startsWith('box:');
+  if (inBox ? !ctx.rules.lcLoadBoxes?.includes(lc.hex) : !ctx.map.hex(lc.hex)?.features.port) throw new RuleError('항구 헥스에서만 적재 (18.4c)');
   const units = unitIds.map((id) => unitById(s, id));
+  { const why = ctx.rules.lcCheck?.(s, 'load', [lc], units); if (why) throw new RuleError(why); }
   let load = tokens / 4;
   for (const u of units) {
     if (u.hex !== lc.hex || u.mpSpent > 0 || u.moved) throw new RuleError(`${u.name}: 같은 항구에서 움직이지 않은 유닛만 (18.4c)`);

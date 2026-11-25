@@ -23,6 +23,8 @@ export interface SicilyState {
   /** 시나리오 5 상륙·공수 대기 (scenario5.ts) */
   /** 3.4c 북부 상륙 (선택 규칙): 18.28 NRP를 처음부터 쓸 수 있음 */
   northernInvasion?: boolean;
+  /** 1.10b 미군·영연방 상륙정 나눔을 지키는 턴 (시나리오 6: 7월 10일) — landing.ts */
+  lcSplitTurn?: number;
   /** 3.3f: 공수 강하로 내린 턴 (유닛 id → 턴) */
   droppedTurn?: Record<string, number>;
   /** 2.2c 연합이 들어와 영구히 없어진 고유 대공 헥스 */

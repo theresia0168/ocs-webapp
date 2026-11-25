@@ -24,6 +24,7 @@ import { emptyAttackChips, emptyAttackCommands, emptyAttackTodos, noteLanding } 
 import { buildLimit, carrierAllows, carrierRefitLimit, shipForbiddenHex, shipMoveLimit } from './construction';
 import { mapFlak, noteFlakLoss } from './flak';
 import { truckActions, truckHexActions } from './trucks';
+import { FF_BOX as LC_BOX, lcCheck } from './landing';
 
 const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands, ...emptyAttackCommands };
 const WAIT_ANSWERS = ['dropIntercept'];
@@ -267,6 +268,8 @@ export const SICILY2_RULES: GameRules = {
   titleTrays: (s, viewer) => [...scenario5Trays(s, viewer), ...islandTrays(s, viewer)], // 시나리오 5 상륙·공수 대기, 섬 도착
   boxes: sicilyBoxes, // 1.2d·1.5b·2.1b 박스 ↔ 지도
   noSeaTransportBoxes: ['box:Floating Forces'], // 3.2d
+  lcLoadBoxes: [LC_BOX], // 3.2b Floating Forces 박스에서 상륙정 적재
+  lcCheck, // 3.2b 이동 페이즈 시작에만, 1.10b 7월 10일 미군·영연방 몫
   setupBases, // 6.0 배치표의 sicily·sicilyOrToe·toeOrOffmap
   buildLimit, // 1.3 공사 제한
   shipForbiddenHex, // 3.4a 기뢰 구역

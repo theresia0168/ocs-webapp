@@ -97,6 +97,10 @@ export interface GameRules {
   /** 타이틀 전용 명령 (명령 'titleCmd'). s는 이미 복사본이라 그대로 고친다. 규칙 위반이면 RuleError. args는 JSON 값만 */
   titleCommand?(s: GameState, ctx: { map: MapData; rules: GameRules }, id: string, args: unknown[]): void;
   /** 지도 아래 대기 칸에 보일 타이틀 전용 묶음 (예: Sicily II 시나리오 5 상륙·공수 대기). viewer = 보는 진영(없으면 모두) */
+  /** 상륙정이 항구가 아니어도 적재할 수 있는 오프맵 박스 (예: Sicily II 3.2b Floating Forces) */
+  lcLoadBoxes?: string[];
+  /** 상륙정 적재·합치기의 타이틀 제한 (예: Sicily II 3.2b 박스 적재는 이동 단계에만, 1.10b 7월 10일 미군·영연방 상륙정 나눔). 이유 문자열이면 거부 */
+  lcCheck?(s: GameState, op: 'load' | 'merge', lcs: Ship[], units: Unit[]): string | null;
   /** 타이틀 고유 상태를 지도 카운터 칩으로 (예: Sicily II 3.3f '빈헥스공격'). k: 'act' = 이번 턴·페이즈에 할 수 있는 것/한 것, 'warn' = 경고. 안개로 가린 상대 유닛에는 그리지 않음 */
   unitChips?(s: GameState, u: Unit): Array<{ t: string; k: 'act' | 'warn' }>;
   titleTrays?(s: GameState, viewer: Side | null): Array<{ place: string; title: string; side: Side; unitIds: string[] }>;
