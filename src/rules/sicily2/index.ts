@@ -20,7 +20,7 @@ import { sicily, sicilyPeek } from './state';
 import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from './airborne';
 import { afterTitleAirCombat, scenario5Block, scenario5Commands, scenario5Todos, scenario5Trays } from './scenario5';
 import { garrisonBlock, garrisonCommands, garrisonTodos } from './garrison';
-import { buildLimit, shipForbiddenHex, shipMoveLimit } from './construction';
+import { buildLimit, carrierAllows, carrierRefitLimit, shipForbiddenHex, shipMoveLimit } from './construction';
 import { mapFlak, noteFlakLoss } from './flak';
 
 const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands };
@@ -258,6 +258,8 @@ export const SICILY2_RULES: GameRules = {
   buildLimit, // 1.3 공사 제한
   shipForbiddenHex, // 3.4a 기뢰 구역
   shipMoveLimit, // 시나리오 6: 7월 10일 전투 함선 NRP 두 곳
+  carrierAllows, // 3.4b 항모 이름이 적힌 기체만
+  carrierRefitLimit, // 3.4b 손상 항모 정비 0
   placeNames: PLACE_NAMES,
   placeHelp: PLACE_HELP,
   blockAdvance: (s, ctx) => scenario5Block(s, ctx) ?? garrisonBlock(s, ctx),

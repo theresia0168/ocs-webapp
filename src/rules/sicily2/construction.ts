@@ -42,3 +42,12 @@ export const shipMoveLimit: NonNullable<GameRules['shipMoveLimit']> = (s, ship, 
   used.add(to);
   return used.size > lim.max ? `7월 10일 연합 항모·순양함·구축함은 NRP ${lim.max}곳만 (시나리오 6 특별 규칙 — 지금 ${[...used].filter((h) => h !== to).join(', ')})` : null;
 };
+
+/** 3.4b 항모: 항모 이름의 약자(CV-F = Formidable, CV-I = Indomitable)가 적힌 항공 유닛만 그 항모에 탑재 */
+export const carrierAllows: NonNullable<GameRules['carrierAllows']> = (ship, a) => {
+  const m = /CV-([A-Z])/.exec(a.name);
+  return !!m && ship.name.startsWith(m[1]!);
+};
+
+/** 3.4b: 손상된 항모는 정비 0 (OCS 18.2b의 '손상 2기' 대신). 멀쩡하면 엔진 기본(탑재기 전부) */
+export const carrierRefitLimit: NonNullable<GameRules['carrierRefitLimit']> = (ship) => (ship.damaged ? 0 : Infinity);

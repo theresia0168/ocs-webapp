@@ -1093,6 +1093,35 @@ describe('Sicily II 1.7a 진영별 보충', () => {
   });
 });
 
+describe('Sicily II 3.4b 항모', () => {
+  it('CV-F 기체는 Formidable, CV-I 기체는 Indomitable에만 실리고, 손상 항모는 정비 0', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const { syncCarrierPlanes } = await import('../src/engine/air');
+    const { carrierAllows, carrierRefitLimit } = await import('../src/rules/sicily2/construction');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    const s0 = buildScenario(read<any>('data/sicily2/scenarios/sicily2-3b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+    const s = structuredClone(s0);
+    syncCarrierPlanes(ctx, s0, s);
+    const cvs = s.ships.filter((x) => x.kind === 'carrier');
+    expect(cvs.map((x) => x.name).sort()).toEqual(['Formidable', 'Indomitable']);
+    const planes = s.aircraft.filter((a) => /CV-[FI]/.test(a.name) && !a.dead);
+    expect(planes.length).toBe(4);
+    for (const a of planes) {
+      const cv = s.ships.find((x) => x.id === a.carrierId)!;
+      expect(cv, a.name).toBeTruthy();
+      expect(cv.name[0]).toBe(/CV-F/.test(a.name) ? 'F' : 'I');
+    }
+    const f = cvs.find((x) => x.name === 'Formidable')!, i = cvs.find((x) => x.name === 'Indomitable')!;
+    const cvi = planes.find((a) => /CV-I/.test(a.name))!;
+    expect(carrierAllows(f, cvi)).toBe(false);
+    expect(carrierAllows(i, cvi)).toBe(true);
+    expect(carrierAllows(f, s.aircraft.find((a) => /Spit/.test(a.name))!)).toBe(false);
+    expect(carrierRefitLimit(f)).toBe(Infinity);
+    expect(carrierRefitLimit({ ...f, damaged: true })).toBe(0);
+  });
+});
+
 describe('Sicily II 도착표 이벤트·LST 복귀', () => {
   it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
@@ -1863,6 +1892,8 @@ describe('항모 (18.2)', () => {
   const ship = (id: string, side: 'allied' | 'axis', kind: 'carrier' | 'ship', hex: string, extra: Record<string, unknown> = {}) => ({ id, side, name: id, kind, barrage: 6, barrageDamaged: 3, range: 4, flak: 1, protection: 2, slow: false, damaged: false, dg: false, hex, mpSpent: 0, firedGroundTurn: null, firedPhase: false, dead: false, ...extra });
   const plane = (id: string, base: string | null, active = false) => ({ id, side: 'allied' as const, name: id, airType: 'F' as const, range: 10, full: { airCombat: 4, airCombatParen: false, barrage: 2 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: 0 as const, active, base, flown: false, dead: false });
   const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+  // 코어 18.2만 보려고 Sicily II 3.4b 훅(항모 이름 기체만, 손상 정비 0)은 끈다
+  const ctxOf = (map: MapData): Ctx => ({ map, rules: { ...SICILY2_RULES, supplySources: () => [], carrierAllows: undefined, carrierRefitLimit: undefined } });
   it('항모 헥스에 내린 기체는 실리고(용량까지), 항모를 따라가고, 침몰하면 같이 죽은 유닛 더미로 (18.2a·c)', async () => {
     const { syncCarrierPlanes } = await import('../src/engine/air');
     const ctx = ctxOf(synth());
