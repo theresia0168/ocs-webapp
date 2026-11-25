@@ -94,11 +94,14 @@ const pendingSide = (): Side | null => {
   if (!p || p.stage === 'done') return null;
   return p.stage === 'defSupply' || p.stage === 'defender' ? otherSide(p.attackerSide) : p.attackerSide;
 };
-const viewerSide = (): Side | null => {
+/** 핫시트 차례 가림을 미루는 동안(앞 플레이어가 결과 알림을 보는 중) 화면은 앞 플레이어 시점으로 둔다 */
+let viewerHold: Side | null = null;
+const naturalViewer = (): Side | null => {
   if (replay) return null; // 리플레이: 양쪽 모두 보임
   if (net) return mySide() ?? null; // 온라인: 늘 내 진영 시점 (관전은 전체)
   return fogMode === 'off' ? null : pendingSide() ?? acting() ?? phasingSide(game.pos) ?? game.pos.firstPlayer;
 };
+const viewerSide = (): Side | null => (viewerHold && !net && !replay && fogMode === 'curtain' ? viewerHold : naturalViewer());
 
 // ---------------- 온라인 (P2P) ----------------
 
@@ -261,6 +264,20 @@ function introCard(n: Notice): string {
 }
 
 /** Enter: 다음 단계 → 요약 → 다음 알림. skip: 요약으로. all: 모두 닫기 */
+/** 차례 가림: 누구 차례인지와, 차례가 바뀐 이유(그 진영의 결정 대기)를 함께 */
+let curtainWaiting: Side | null = null;
+function showCurtain(vs: Side): void {
+  curtainWaiting = null; viewerHold = null;
+  $('curtainTitle').textContent = `${SIDE_KO[vs]} 플레이어 차례입니다`;
+  const why = game.titleWait?.side === vs ? game.titleWait.text
+    : game.pendingIntercept && otherSide(game.pendingIntercept.side) === vs ? '항공 임무: 요격할지, 어느 전투기로 할지 결정 (14.5)'
+    : game.airCombat ? '공중전: 맞설 기체 고르기 (14.3e)'
+    : game.pending && game.pending.stage !== 'done' ? '지상 전투 처리 (9.0)' : '';
+  $('curtainWhy').textContent = why;
+  $('curtainWhy').hidden = !why;
+  $('curtain').hidden = false;
+}
+
 function dismissNotice(how: 'one' | 'next' | 'skip' | 'all' = 'next'): void {
   const n = noticeQ[0];
   if (!n) return;
@@ -270,6 +287,7 @@ function dismissNotice(how: 'one' | 'next' | 'skip' | 'all' = 'next'): void {
   else if (how === 'next' && noticeStep < steps) noticeStep++;
   else { noticeQ.shift(); noticeStep = 0; }
   renderNotice();
+  if (!noticeQ.length && curtainWaiting) { const w = curtainWaiting; viewerHold = null; if (naturalViewer() === w) { showCurtain(w); lastViewer = w; } else curtainWaiting = null; render(); }
 }
 /** 고른 오프맵 박스·기지 ('box:Tunisia', 'off:Malta') */
 let selBox: string | null = null;
@@ -1221,7 +1239,7 @@ function renderActions(): void {
   }
   // 타이틀 전용 할 일 (GameRules.titleTodos — 예: Sicily II 3.3d 공수 BG 교환)
   (ctx.rules.titleTodos?.(game, ctx) ?? []).forEach((td, i) => parts.push(`<div class="pick">${esc(td.text)}</div>`
-    + (td.side && net && mySide() !== td.side ? `<div class="muted">${SIDE_KO[td.side]} 플레이어의 결정을 기다리는 중</div>` : `<div class="btns">${td.buttons.map((b, j) => btn(b.label, `ttodo:${i}:${j}`, b.title ?? '')).join('')}</div>`
+    + (td.side && (net ? mySide() !== td.side : fogMode === 'curtain' && viewerSide() !== td.side) ? `<div class="muted">${SIDE_KO[td.side]} 플레이어의 결정을 기다리는 중</div>` : `<div class="btns">${td.buttons.map((b, j) => btn(b.label, `ttodo:${i}:${j}`, b.title ?? '')).join('')}</div>`
     + (td.more ? `<details class="pendlist"><summary class="muted">${esc(td.more.label)}</summary><div class="btns">${td.more.buttons.map((b, j) => btn(b.label, `ttodo:${i}:m${j}`, b.title ?? '')).join('')}</div></details>` : '')
     + (td.note ? `<div class="muted">${esc(td.note)}</div>` : ''))));
   if (st.id === 'firstPlayer') parts.push(`<div>제1플레이어 결정 굴림: 추축 ${game.firstPlayerRolls?.axis ?? '-'}, ${SIDE_KO.allied} ${game.firstPlayerRolls?.allied ?? '-'}</div><div class="btns">${btn('추축 먼저', 'first:axis')}${btn('연합 먼저', 'first:allied')}</div>`);
@@ -2373,6 +2391,9 @@ function syncPlayArea(): void {
 }
 
 function render(): void {
+  // 핫시트 차례 가림을 미룰지 먼저 정한다 — 앞 플레이어가 결과 알림을 보는 동안은 화면 전체를 그 시점으로
+  { const nv = naturalViewer();
+    if (!viewerHold && !net && fogMode === 'curtain' && nv && lastViewer && nv !== lastViewer && !game.over && noticeQ.length) { curtainWaiting = nv; viewerHold = lastViewer; } }
   syncPlayArea();
   const ms = document.getElementById('mtabSel'); if (ms) ms.textContent = sel.size + selAir.size + selShip.size ? String(sel.size + selAir.size + selShip.size) : '';
   renderTop();
@@ -2406,11 +2427,13 @@ function render(): void {
     combatSpent: step().id === 'cb.combat' || step().id === 'ex.combat',
     combatHexes: game.pending ? { target: game.pending.defenderHex, from: game.pending.attackHexes } : null,
   };
-  const vs = viewerSide();
-  if (!net && fogMode === 'curtain' && vs && lastViewer && vs !== lastViewer && !game.over) {
-    $('curtainTitle').textContent = `${SIDE_KO[vs]} 플레이어 차례입니다`;
-    $('curtain').hidden = false;
-  }
+  const vs = naturalViewer();
+  // 가림을 미루는 중 (앞 플레이어가 결과 알림을 보는 중 — 화면은 앞 플레이어 시점 그대로). 알림을 다 보면 dismissNotice가 가림을 띄운다.
+  // 그 사이 차례가 다시 바뀌면 기다릴 진영만 바꾸고, 앞 플레이어에게 돌아오면 가림 없이 그대로
+  if (viewerHold) {
+    if (net || fogMode !== 'curtain' || !vs || vs === viewerHold || game.over) { viewerHold = null; curtainWaiting = null; lastViewer = vs; }
+    else { curtainWaiting = vs; view.draw(); return; }
+  } else if (!net && fogMode === 'curtain' && vs && lastViewer && vs !== lastViewer && !game.over) showCurtain(vs);
   lastViewer = vs;
   view.draw();
 }
@@ -3042,7 +3065,7 @@ function enterGame(g: GameState, s: typeof session, keep?: { record?: GameRecord
   record = keep && 'record' in keep ? keep.record ?? null : { app: APP_VERSION, start: cloneState(g), cmds: [] };
   chat = keep?.chat ? [...keep.chat] : []; chatUnread = 0;
   history.length = 0; histBy.length = 0; ver = 0; netWaiting = false; gate = null; noticeQ.length = 0; noticeStep = 0; sel.clear(); selAir.clear(); selShip.clear(); pick = null; selHex = null; selBox = null;
-  lastViewer = null;
+  lastViewer = null; viewerHold = null; curtainWaiting = null;
   view.state.expandedHex = null;
   $('titleName').textContent = title.name;
   document.title = `OCS ${title.name}`;
@@ -3199,7 +3222,7 @@ async function main(): Promise<void> {
   md.onchange = () => { manualDice = md.checked; try { localStorage.setItem('ocs.manualDice', manualDice ? '1' : '0'); } catch { /* 저장소 없음 */ } };
   const fogSel = $('fogMode') as HTMLSelectElement;
   fogSel.value = fogMode;
-  fogSel.onchange = () => { fogMode = fogSel.value; try { localStorage.setItem('ocs.fog', fogMode); } catch { /* 저장소 없음 */ } lastViewer = null; render(); };
+  fogSel.onchange = () => { fogMode = fogSel.value; try { localStorage.setItem('ocs.fog', fogMode); } catch { /* 저장소 없음 */ } lastViewer = null; viewerHold = null; curtainWaiting = null; render(); };
   $('curtainGo').onclick = () => { $('curtain').hidden = true; };
   $('logExport').onclick = exportLog;
   $('chatSend').onclick = sendChat;
