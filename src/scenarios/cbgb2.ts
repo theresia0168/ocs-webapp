@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -69,7 +69,7 @@ function cb(game: CbScenario['game'], name: string, start: [number, number, numb
   return { game, ...(boards ? { area: { boards } } : {}), ...(game === 'combined' ? { mapSets: ['GBII', 'EatG', 'CB'] as CbMapSet[] } : {}), name, startTurn: cbTurn(...start), lastTurn: cbTurn(...last), firstPlayer: first, setupOrder: ['allied', 'axis'], victory: ['승리 조건: 시나리오 책 확인 필요 (자료 없음)'], special: [ASSUMED, ...special] };
 }
 
-const TYPHOON = ['1941년 10월 1일은 비행 굴림 없이 항상 비행 가능', '소련 예비 마커 없음'];
+const TYPHOON = ['1941년 10월 1일은 비행 굴림 없이 항상 비행 가능', '4.1 시작 날짜 (자동, 10월 1일 턴만): 지도 C에서 시작하는 독일 유닛은 MA 133%, 지도 A·B의 독일 예비 모드 유닛은 이동 페이즈에 ¼ MA 이동 불가', '소련 예비 마커 없음'];
 export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
   // ---- Guderian's Blitzkrieg II
   'cbgb2-gbii-5-1': gb('GBII 5.1 Drive on Bryansk', [1941, 10, 1], [1941, 10, 8], 'axis', ['allied', 'axis'],
@@ -297,6 +297,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   if (d) cb.winter41 = winter41Initial(d[0], d[1]); // 2.3: 시작 날짜까지 이미 일어난 겨울 사건
   const atStart = !!d && d[0] === 1942 && d[1] === 11 && d[2] === 19;
   cb.massive = { turns: atStart ? [start] : [], alertRolls: atStart ? 2 : 0, left: sc.pools?.['Soviet Massive Assault'] ?? 0, ...(atStart ? { atStart } : {}) };
+  startDatesInit(s); // 4.1: 10월 1일에 시작하는 판의 첫 턴 이동력
   s.setupGroups = setupGroups;
   s.trainbusting = [];
   s.scenarioTitle = `${rules?.name ?? sc.title} (${sc.turnNames[start - 1] ?? ''} 시작)`;

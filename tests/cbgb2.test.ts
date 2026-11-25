@@ -6,9 +6,9 @@ import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata
 import { reachable, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
-import { onMap } from '../src/engine/units';
+import { effectiveMA, onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -541,6 +541,48 @@ describe('스탈린과 정부 (4.5)', () => {
     expect(s.mapMarkers!.some((m) => m.label === 'Stalin')).toBe(false);
     expect(feat.beforeArrivals!(s, 'axis')).toEqual([]);
   }, 60000);
+});
+
+describe('시작 날짜 (4.1)', () => {
+  const printed = (u: GameState['units'][number]) => (u.orientation === 'combat' && u.faces.combat ? u.faces.combat : u.faces.move).ma;
+  it('10월 1일 턴: 지도 C에서 시작한 독일 유닛은 MA 133%, 증원과 소련은 그대로', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const c = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.hex!.startsWith('GB C') && printed(u) > 0 && !u.mode);
+    expect(c.length).toBeGreaterThan(10);
+    for (const u of c) {
+      expect(u.maRule?.mult, u.name).toBe(GUDERIAN_MULT);
+      if (u.kind !== 'transport') expect(effectiveMA(u, 'movement'), u.name).toBe(Math.round(printed(u) * 4 / 3));
+    }
+    const six = c.find((u) => printed(u) === 6 && u.kind !== 'transport');
+    if (six) { six.released = true; expect(effectiveMA(six, 'exploitation')).toBe(8); expect(effectiveMA(six, 'reaction')).toBe(4); }
+    expect(s.units.some((u) => u.side === 'allied' && u.maRule)).toBe(false);
+    expect(s.units.some((u) => u.arrivesTurn !== undefined && u.maRule?.mult)).toBe(false);
+    expect(s.units.some((u) => u.side === 'axis' && onMap(u) && !u.hex!.startsWith('GB C') && u.maRule?.mult)).toBe(false);
+  });
+  it('10월 1일 턴: 지도 A·B의 독일 예비 모드 유닛은 이동 페이즈에 못 움직이고, 반응·돌파는 평소대로', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const ab = s.units.find((u) => u.side === 'axis' && onMap(u) && /^GB [AB]/.test(u.hex!) && u.kind === 'combat' && printed(u) > 0)!;
+    ab.mode = 'reserve';
+    expect(effectiveMA(ab, 'movement')).toBe(0);
+    ab.released = true;
+    expect(effectiveMA(ab, 'exploitation')).toBe(printed(ab));
+    ab.released = false; ab.mode = null;
+    expect(effectiveMA(ab, 'movement')).toBe(printed(ab));
+    // 지도 C의 예비 모드는 ¼ (133%에서)
+    const c = s.units.find((u) => u.side === 'axis' && onMap(u) && u.hex!.startsWith('GB C') && u.kind === 'combat' && printed(u) > 0)!;
+    c.mode = 'reserve';
+    expect(effectiveMA(c, 'movement')).toBe(Math.round(printed(c) * 4 / 3) / 4);
+  });
+  it('턴이 바뀌면 조정이 걷히고, 10월 1일에 시작하지 않는 판에는 없다', () => {
+    const s = build('cbgb2-gbii-7-1');
+    s.pos = { ...s.pos, turn: s.pos.turn + 1 };
+    CBGB2_RULES.skipStep!(s);
+    expect(s.units.some((u) => u.maRule)).toBe(false);
+    expect(cbMarkers(s).startDates?.done).toBe(true);
+    const k = build('cbgb2-cb-6-1');
+    expect(k.units.some((u) => u.maRule)).toBe(false);
+    expect(cbMarkers(k).startDates).toBeUndefined();
+  });
 });
 
 describe('스탈린의 후퇴 금지 (4.2)', () => {

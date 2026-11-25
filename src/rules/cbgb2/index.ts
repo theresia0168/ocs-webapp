@@ -45,6 +45,7 @@ import { cbRebuild } from './rebuild';
 import { redAirBlocked } from './redAirForce';
 import { replsFeature } from './repls';
 import { stalinFeature } from './stalin';
+import { startDatesFeature } from './startDates';
 import { strategicFeature } from './strategic';
 import { cbRailCapOf, cbSeaCapOf, supplyTableFeature } from './supplyTable';
 import { tankCorpsFeature } from './tankCorps';
@@ -61,6 +62,7 @@ export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, type CbRepl } 
 export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
 export { noRetreatBlocks, noRetreatLifted } from './noRetreat';
+export { GUDERIAN_MULT, startDatesInit } from './startDates';
 export { RED_AIR_RANGE, redAirBlocked } from './redAirForce';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
 export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicTotals, usesStrategic, type StrategicChoice } from './strategic';
@@ -72,7 +74,7 @@ export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature];
+export const CB_FEATURES: CbFeature[] = [moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }

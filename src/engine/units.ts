@@ -121,6 +121,8 @@ export interface Unit extends UnitDef {
   onShip?: string;
   /** 적의 행동이 아닌 이유로 없어짐 (소유자 제거·소모 등) — 13.5e: 이런 트럭은 재건 불가 */
   selfLost?: boolean;
+  /** 게임 규칙이 건 이동력 조정 (예: Case Blue 4.1 시작 날짜). mult = 인쇄 MA에 곱함 (가장 가까운 정수로), noReserveMove = 이동 페이즈의 예비 모드 ¼ 이동 불가 */
+  maRule?: { mult?: number; noReserveMove?: boolean };
 }
 
 export function makeUnit(def: Partial<UnitDef> & Pick<UnitDef, 'id' | 'side' | 'name' | 'faces'>, hex: HexId | null, orientation: Orientation = 'combat', mode: ModeMarker = null): Unit {
@@ -236,13 +238,14 @@ export type MovePhase = 'movement' | 'reaction' | 'exploitation';
 export const isDukw = (u: Pick<Unit, 'type' | 'name'>): boolean => u.type === 'dukw' || /DUKW/.test(u.name);
 
 export function effectiveMA(u: Unit, phase: MovePhase): number {
-  const base = face(u).ma;
-  if (base <= 0) return 0;
+  const printed = face(u).ma;
+  if (printed <= 0) return 0;
+  const base = u.maRule?.mult ? Math.round(printed * u.maRule.mult) : printed;
   // 18.4e: DUKW는 수송 포인트로 움직일 때 MA 3배 (카운터의 8은 상륙정 이동력)
   if (u.kind === 'transport') return phase === 'movement' ? (isDukw(u) ? base * 3 : base) : 0; // 13.2c 수송은 이동 페이즈 (Organic Reserve는 아래)
   switch (phase) {
     case 'movement':
-      if (u.mode === 'reserve') return base / 4;
+      if (u.mode === 'reserve') return u.maRule?.noReserveMove ? 0 : base / 4;
       if (u.mode === 'strat') return base * 2;
       if (u.mode === 'dg') return base / 2;
       if (u.mode === 'exploit') return 0;
