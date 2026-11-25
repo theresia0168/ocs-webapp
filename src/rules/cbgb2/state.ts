@@ -56,6 +56,8 @@ export interface CbMarkers {
   stalin?: { hex: HexId; captured?: boolean; evacuations?: number };
   /** 2.5 독일의 전략 선택, 5.0 연말 전략 승리 점수 기록 (strategic.ts) */
   strategic?: { choice?: 'stalingrad' | 'oil' | 'moscow'; record?: Partial<Record<1941 | 1942, { axis: number; allied: number }>> };
+  /** 4.2 스탈린의 후퇴 금지가 풀렸음 (noRetreat.ts) */
+  noRetreatLifted?: boolean;
   /** 3.5c 흩어져서 DG인 전차 군단 편제 (tankCorps.ts) */
   tankDg?: string[];
   /** 3.5c 규칙이 DG로 만든 유닛 id (다시 모이면 이 유닛들의 DG만 푼다 — 그 전부터 DG였던 유닛은 건드리지 않는다) */

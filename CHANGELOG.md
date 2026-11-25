@@ -38,6 +38,7 @@
 - Sicily II의 박스 ↔ 지도 규칙(1.2d 이탈리아 끝 박스, 1.5b Floating Forces ↔ NRP, 2.1b 섬 도착 증원)과 박스 이름·설명을 코어(state.ts·main.ts)에서 Sicily II 모듈로 (`src/rules/sicily2/boxes.ts`). 엔진엔 범용 `GameRules.boxes`(exitTargets·exit·entryBoxes·enter)·`placeNames`·`placeHelp` 훅만, '섬 도착' 대기 칸·안내는 `titleTrays`·`titleTodos`로. 동작은 그대로, 박스 이동 테스트 추가
 
 ### 추가
+- GBII 스탈린의 후퇴 금지 (4.2): 1941년 11월 1일 전에는 소련이 공격 가능 전투 유닛을 철도로 탄 곳보다 동쪽에 내릴 수 없음 (공격 불가 유닛과 SP는 자유). 독일 전투 유닛이 지도 A·B의 41열 동쪽에 들어가면 그때부터 풀림. 엔진: 게임 규칙이 철도 수송을 막는 훅 `railBlocked`
 - Sicily II 3.4b 항모: 항모 이름의 약자가 적힌 기체만 탑재 (CV-F → Formidable, CV-I → Indomitable — 전에는 CV-I 기체도 Formidable에 실렸음), 손상된 항모는 정비 0 (OCS 18.2b의 2기 대신). 코어 18.2 항모 위에 `carrierAllows`·`carrierRefitLimit` 훅으로
 - Case Blue + GBII 소련 공군의 제한 (3.4b): 소련 항공기는 반응 페이즈에 임무 불가, 1942년 5월 1일 전에는 이동 페이즈에만(돌파 페이즈 불가), 전투기 소탕·포격·철도 차단은 기지에서 20헥스 안에서만 — 어기면 임무가 거부되고 이유가 표시됨. 엔진: 게임 규칙이 항공 임무를 막는 훅 `missionBlocked`
 - Case Blue + GBII 소련 전차 군단 밀집 (3.5c): 소련 이동 페이즈가 끝날 때 지도 위의 전차 군단 유닛이 서로 모두 인접(또는 같은 헥스)해 있지 않으면 군단 전체와 함께 쌓인 유닛이 DG — 알림. 이 DG는 정리 페이즈에 풀리지 않고, 다시 모인 소련 이동 페이즈 끝에 풀림. 기병·기계화·공수 군단은 해당 없음

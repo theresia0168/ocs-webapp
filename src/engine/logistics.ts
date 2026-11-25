@@ -44,6 +44,8 @@ export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: numb
     if (u.mpSpent > u.faces.move.ma / 2) throw new RuleError(`${u.name}: 승차 전 MA 절반 초과 사용 (13.3e)`);
     cost += transportEquivalent(u);
   }
+  const blocked = ctx.rules.railBlocked?.(s, { map: ctx.map, side, units, from, to });
+  if (blocked) throw new RuleError(blocked);
   // 항공 저지 지대 통과 시 2배 (13.3a)
   const tz = s.trainbusting.some((t) => t.bySide !== side && (net.reached.has(t.hex)));
   if (tz) cost *= 2;

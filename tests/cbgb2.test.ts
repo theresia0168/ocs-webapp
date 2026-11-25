@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -541,6 +541,44 @@ describe('스탈린과 정부 (4.5)', () => {
     expect(s.mapMarkers!.some((m) => m.label === 'Stalin')).toBe(false);
     expect(feat.beforeArrivals!(s, 'axis')).toEqual([]);
   }, 60000);
+});
+
+describe('스탈린의 후퇴 금지 (4.2)', () => {
+  const west = 'GB B50.20', east = 'GB B56.20';
+  it('1941년 10월: 소련 공격 가능 유닛은 철도로 동쪽에 못 내린다 — 서쪽·공격 불가 유닛·SP는 괜찮다', () => {
+    const s = build('cbgb2-gbii-7-1');
+    expect(map.hex(east)!.px.x).toBeGreaterThan(map.hex(west)!.px.x);
+    expect(noRetreatLifted(s)).toBe(false);
+    const atk = s.units.find((u) => u.side === 'allied' && u.kind === 'combat' && u.faces.combat?.attackCapable)!;
+    const def = s.units.find((u) => u.side === 'allied' && u.kind === 'combat' && u.faces.combat && !u.faces.combat.attackCapable)!;
+    const q = (units: any[], from: string, to: string, side: 'axis' | 'allied' = 'allied') => CBGB2_RULES.railBlocked!(s, { map, side, units, from, to });
+    expect(q([atk], west, east)).toMatch(/후퇴 금지 \(4\.2\)/);
+    expect(q([atk], east, west)).toBeNull();
+    expect(q([def], west, east)).toBeNull();
+    expect(q([], west, east)).toBeNull(); // SP만
+    expect(q([atk], west, east, 'axis')).toBeNull();
+  });
+  it('독일 전투 유닛이 지도 A·B의 41열 동쪽에 들어가면 풀리고, 그 뒤로는 계속 풀린 채', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const atk = s.units.find((u) => u.side === 'allied' && u.kind === 'combat' && u.faces.combat?.attackCapable)!;
+    const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!;
+    const old = ge.hex;
+    ge.hex = 'GB C45.20'; // 지도 C는 세지 않는다
+    expect(noRetreatLifted(s)).toBe(false);
+    ge.hex = 'GB B41.20';
+    expect(noRetreatLifted(s)).toBe(true);
+    ge.hex = old;
+    expect(noRetreatLifted(s)).toBe(true);
+    expect(CBGB2_RULES.railBlocked!(s, { map, side: 'allied', units: [atk], from: west, to: east })).toBeNull();
+  });
+  it('1941년 11월 1일부터는 없다', () => {
+    expect(noRetreatLifted(build('cbgb2-gbii-7-2'))).toBe(true); // 11월 15일 시작
+    const s = build('cbgb2-gbii-7-1');
+    s.pos.turn = cbTurn(1941, 10, 29);
+    expect(noRetreatLifted(s)).toBe(false);
+    s.pos.turn = cbTurn(1941, 11, 1);
+    expect(noRetreatLifted(s)).toBe(true);
+  });
 });
 
 describe('소련 공군의 제한 (3.4b)', () => {

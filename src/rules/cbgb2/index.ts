@@ -27,6 +27,7 @@
 //   places    이름 있는 곳          control   점유 추적 ('가졌다')
 //   moscow    4.7 모스크바 함락 효과  stalin    4.5 스탈린과 정부
 //   tankCorps 3.5c 전차 군단 밀집   redAirForce 3.4b 소련 공군 제한
+//   noRetreat 4.2 스탈린의 후퇴 금지
 //   victory   4.6 GBII 승리 점수    strategic 5.0 전략 승리·2.5 독일의 전략 선택
 //   feature   기능 하나의 꼴
 // 새 규칙은 기능(CbFeature) 하나로 만들어 아래 FEATURES에 넣는다 — 다른 기능이나 엔진을 고치지 않는다.
@@ -39,6 +40,7 @@ import type { CbFeature } from './feature';
 import { markersFeature } from './markers';
 import { massiveChoosesFlight, massiveFeature } from './massive';
 import { moscowFeature } from './moscow';
+import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
 import { redAirBlocked } from './redAirForce';
 import { replsFeature } from './repls';
@@ -58,6 +60,7 @@ export { cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus } from './supplyT
 export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
+export { noRetreatBlocks, noRetreatLifted } from './noRetreat';
 export { RED_AIR_RANGE, redAirBlocked } from './redAirForce';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
 export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicTotals, usesStrategic, type StrategicChoice } from './strategic';
@@ -119,6 +122,8 @@ export const CBGB2_RULES: GameRules = {
   // 3.4b 소련 공군: 반응 페이즈 불가, 1942년 5월 전에는 이동 페이즈만, 소탕·포격·철도 차단은 20헥스 안
   missionBlocked: redAirBlocked,
   railCap: cbRailCapOf,
+  // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다
+  railBlocked: noRetreatBlocks,
   seaCap: cbSeaCapOf,
   hipShootNationalities: ['German'], // 2.1 독일만. 3.4a 소련 공군은 불가
   // 지도 일부만 쓰는 시나리오: 구역 밖으로는 못 나간다 (1.4b: 지도 밖으로 밀려난 유닛은 제거 — 여기서는 진입 자체를 막음)
