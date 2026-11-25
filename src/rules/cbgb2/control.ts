@@ -42,7 +42,7 @@ export function updateControl(s: GameState): void {
   // 시나리오 승리 조건이 '가졌는가'를 묻는 도시도 함께 추적
   const sc = cbScenario(s);
   for (const h of [...TRACKED, ...(sc?.hexVictory?.city.hexes ?? []), ...(sc?.cityVictory?.axisAll.flatMap((c) => c.hexes) ?? [])]) {
-    if (cbOutsideArea(h)) continue;
+    if (cbOutsideArea(h, s)) continue;
     const o = occupier(s, h);
     if (o) c[h] = o;
     else if (first || !c[h]) c[h] = nearestSide(s, h);
@@ -53,18 +53,18 @@ export function updateControl(s: GameState): void {
 export const holder = (s: GameState, hex: HexId): Side => cbPeek(s)?.control?.[hex] ?? occupier(s, hex) ?? 'allied';
 
 /** 모스크바가 이 판에 있는가 (지도 일부만 쓰는 시나리오) */
-export const moscowInPlay = (): boolean => !cbOutsideArea(MOSCOW[0]!);
+export const moscowInPlay = (s: GameState): boolean => !cbOutsideArea(MOSCOW[0]!, s);
 
 /** 추축이 가진 모스크바 대도시 헥스 수 (0–7) */
 export const moscowAxisHexes = (s: GameState): number => MOSCOW.filter((h) => holder(s, h) === 'axis').length;
 
 /** 4.7: 독일이 모스크바의 절반 넘게(7개 가운데 4개) 가졌는가 — 효과는 헥스 주인이 바뀌는 대로 켜지고 꺼진다 */
-export const moscowFallen = (s: GameState): boolean => moscowInPlay() && moscowAxisHexes(s) >= 4;
+export const moscowFallen = (s: GameState): boolean => moscowInPlay(s) && moscowAxisHexes(s) >= 4;
 
 /** 4.7a: 반으로 (보통 반올림, 나머지는 잃음) */
 export const halve = (n: number): number => Math.round(n / 2);
 
 /** 4.6: 추축이 가진 승리 점수 도시 (도시의 모든 헥스를 가져야 한다) */
 export function axisVpCities(s: GameState): Array<{ name: string; vp: number }> {
-  return GB_VP_CITIES.filter((c) => c.hexes.every((h) => !cbOutsideArea(h) && holder(s, h) === 'axis')).map((c) => ({ name: c.name, vp: c.vp }));
+  return GB_VP_CITIES.filter((c) => c.hexes.every((h) => !cbOutsideArea(h, s) && holder(s, h) === 'axis')).map((c) => ({ name: c.name, vp: c.vp }));
 }

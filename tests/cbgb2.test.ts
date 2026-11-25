@@ -528,6 +528,24 @@ describe('스탈린과 정부 (4.5)', () => {
   }, 60000);
 });
 
+describe('플레이 구역은 게임 상태로 판정한다', () => {
+  it('서로 다른 시나리오의 두 판을 번갈아 다뤄도 구역이 섞이지 않는다', () => {
+    const k = build('cbgb2-cb-6-1');      // Case Blue 지도 K만
+    const g = build('cbgb2-gbii-7-1');    // GBII 지도 전체 (나중에 만든 판이 '지금 구역')
+    const inK = hexes.find((h) => h.zone === 'CB K')!.id, inGB = hexes.find((h) => h.zone === 'GB B')!.id;
+    expect(CBGB2_RULES.forbiddenHex!('axis', inK, k)).toBe(false);
+    expect(CBGB2_RULES.forbiddenHex!('axis', inGB, k)).toBe(true);
+    expect(CBGB2_RULES.forbiddenHex!('axis', inGB, g)).toBe(false);
+    expect(CBGB2_RULES.forbiddenHex!('axis', inK, g)).toBe(true);
+    expect(CBGB2_RULES.playArea!(k, map)!.has(inK)).toBe(true);
+    expect(CBGB2_RULES.playArea!(g, map)!.has(inK)).toBe(false);
+    // 모스크바가 판에 있는가도 그 판 기준
+    expect(moscowFallen(k)).toBe(false);
+    expect(CBGB2_RULES.supplySources(k, map, 'axis').every((h) => h.startsWith('CB K'))).toBe(true);
+    expect(CBGB2_RULES.supplySources(g, map, 'axis').every((h) => h.startsWith('GB '))).toBe(true);
+  });
+});
+
 describe('시작 배치 자동화', () => {
   it('모든 시나리오에서 자동 배치가 끝까지 된다 — 나중에 올 항공 증원은 기지 한도를 차지하지 않는다', () => {
     const fails: string[] = [];

@@ -23,21 +23,39 @@ const SALSK = 'CB G49.21', ELISTA = 'CB H16.19', FROLOVO = 'EatG C43.15';
 /** 1.6b 헤르손 근처 철도 진입 헥스 */
 const KHERSON_RAIL = 'CB F12.35';
 
-/** 지금 게임의 플레이 구역 헥스 (null = 지도 전체). forbiddenHex가 상태를 받지 않아 모듈에 둔다 — 시나리오를 만들 때와 보급원 계산 때 맞춘다 */
-let playArea: { key: string; hexes: Set<HexId>; sources: Record<Side, HexId[]> } | null = null;
+/**
+ * 플레이 구역 (null = 지도 전체). 시나리오마다 한 번 계산해 둔다 (열쇠 = 시나리오 id).
+ * 게임 상태를 받는 호출은 그 상태의 시나리오로 구역을 찾는다 — '지금 게임'에 기대지 않으므로 한 번에 여러 판을 다뤄도 섞이지 않는다.
+ * 상태 없이 부르는 옛 호출(시나리오를 만드는 도중)만 마지막에 맞춘 구역(current)을 쓴다
+ */
+interface PlayArea { hexes: Set<HexId>; sources: Record<Side, HexId[]> }
+const areaCache = new Map<string, PlayArea | null>();
+let current: string | null = null;
 
-export function cbPlayArea(): ReadonlySet<HexId> | null { return playArea?.hexes ?? null; }
+function areaOf(s?: GameState): PlayArea | null {
+  if (!s) return current ? areaCache.get(current) ?? null : null;
+  if (!areaCache.has(s.scenarioId) && boundMap) computeArea(boundMap, cbScenario(s)?.area, s.scenarioId);
+  return areaCache.get(s.scenarioId) ?? null;
+}
 
+export function cbPlayArea(s?: GameState): ReadonlySet<HexId> | null { return areaOf(s)?.hexes ?? null; }
+
+/** 시나리오의 구역을 계산해 두고 '지금 구역'으로 삼는다 */
 export function setCbPlayArea(map: MapData, area: CbArea | undefined, key: string): void {
-  if (!area) { playArea = null; return; }
-  if (playArea?.key === key) return;
+  computeArea(map, area, key);
+  current = key;
+}
+
+function computeArea(map: MapData, area: CbArea | undefined, key: string): void {
+  if (areaCache.has(key)) return;
+  if (!area) { areaCache.set(key, null); return; }
   const rects = (area.boards ?? []).map((b) => map.meta.tiles?.boards.find((x) => x.name === b)).filter((b): b is NonNullable<typeof b> => !!b);
   const zones = new Set(area.zones ?? []);
   const hexes = new Set<HexId>();
   for (const [id, h] of map.hexes) {
     if (zones.has(h.zone ?? '') || rects.some((r) => h.px.x >= r.x && h.px.x < r.x + r.w && h.px.y >= r.y && h.px.y < r.y + r.h)) hexes.add(id);
   }
-  playArea = { key, hexes, sources: edgeSourcesOf(map, hexes) };
+  areaCache.set(key, { hexes, sources: edgeSourcesOf(map, hexes) });
 }
 
 /** 구역의 서쪽·동쪽 가장자리 보급원 (1.6a·b: 가장자리는 '쓰는 지도' 기준) */
@@ -61,8 +79,9 @@ function edgeSourcesOf(map: MapData, area: ReadonlySet<HexId> | null): Record<Si
   return out;
 }
 
-function edgeSources(map: MapData): Record<Side, HexId[]> {
-  if (playArea) return playArea.sources;
+function edgeSources(map: MapData, s?: GameState): Record<Side, HexId[]> {
+  const a = areaOf(s);
+  if (a) return a.sources;
   const hit = edgeCache.get(map);
   if (hit) return hit;
   const o = edgeSourcesOf(map, null);
@@ -73,12 +92,11 @@ export const cbEdgeSources = edgeSources;
 /** 이 게임의 플레이 구역 (GameRules.playArea 훅 — 지도 화면이 구역 밖을 어둡게 그림). 불러온 판도 시나리오에 맞춰 구역을 다시 정한다 */
 export function cbPlayAreaOf(s: GameState, map: MapData): ReadonlySet<HexId> | null {
   bindCbMap(map);
-  setCbPlayArea(map, cbScenario(s)?.area, s.scenarioId);
-  return cbPlayArea();
+  return cbPlayArea(s);
 }
 
 /** 구역 밖 헥스인가 (지도 일부만 쓰는 시나리오) */
-export const cbOutsideArea = (hex: HexId): boolean => !!playArea && !playArea.hexes.has(hex);
+export const cbOutsideArea = (hex: HexId, s?: GameState): boolean => { const a = areaOf(s); return !!a && !a.hexes.has(hex); };
 
 /** 항구 용량(T). 지도에 인쇄돼 있으나 헥스 데이터에 아직 없다 → features.port.capacity가 있으면 쓰고 없으면 0 */
 export function cbPortCapacityT(map: MapData, hex: HexId, hits: number): number {
@@ -90,10 +108,9 @@ export function cbPortCapacityT(map: MapData, hex: HexId, hits: number): number 
 /** 1.6a·b, 1.7 보급원 (마커 같은 기능별 보급원은 index.ts가 더한다) */
 export function cbBaseSupplySources(s: GameState, map: MapData, side: Side): HexId[] {
   bindCbMap(map);
-  // 저장한 게임을 불러온 경우에도 플레이 구역이 맞도록
-  setCbPlayArea(map, cbScenario(s)?.area, s.scenarioId);
+  const playArea = areaOf(s); // 불러온 판도 그 판의 시나리오로 구역을 찾는다
   const sc = s.scenario?.supplySources?.[side];
-  const out = new Set<HexId>(sc ?? edgeSources(map)[side]);
+  const out = new Set<HexId>(sc ?? edgeSources(map, s)[side]);
   if (!sc) {
     const axisAt = (h: HexId) => s.units.some((u) => u.side === 'axis' && u.hex === h && !u.dead);
     const inArea = (h: HexId) => !!map.hex(h) && (!playArea || playArea.hexes.has(h));

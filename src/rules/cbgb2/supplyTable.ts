@@ -77,7 +77,7 @@ export function cbRailCap(side: Side, sets: CbMapSet[], y: number, m: number, no
 
 /** 새 SP가 놓일 곳: 1.8의 '지도 가장자리 철도·도로 헥스' 가운데 아군 사령부에 가장 가깝고 적이 없는 곳 (도시 진입 헥스 선택은 수동) */
 function supplyEntryHex(s: GameState, map: MapData, side: Side): HexId | null {
-  const src = cbEdgeSources(map)[side].filter((h) => !s.units.some((u) => u.side !== side && u.hex === h && !u.dead));
+  const src = cbEdgeSources(map, s)[side].filter((h) => !s.units.some((u) => u.side !== side && u.hex === h && !u.dead));
   if (!src.length) return null;
   const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && u.hex && !u.dead && map.hex(u.hex));
   if (!hqs.length) return src[0]!;

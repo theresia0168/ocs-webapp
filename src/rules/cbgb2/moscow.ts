@@ -9,7 +9,7 @@ import { cbMarkers } from './state';
 import type { CbFeature } from './feature';
 
 function check(s: GameState): string[] {
-  if (!moscowInPlay()) return [];
+  if (!moscowInPlay(s)) return [];
   updateControl(s);
   const cb = cbMarkers(s);
   const now = moscowFallen(s), was = !!cb.moscowFallen;

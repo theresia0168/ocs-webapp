@@ -51,7 +51,7 @@ export function objectiveHolder(s: GameState, o: Objective): Side | null {
   // 목표가 있는 지도 세트가 판에 없거나(5.0) 플레이 구역 밖이면 아무도 못 얻는다
   const sets = cbScenario(s)?.mapSets;
   const setOf = (h: HexId) => (h.startsWith('GB ') ? 'GBII' : h.startsWith('EatG ') ? 'EatG' : 'CB');
-  if (o.hexes.some((h) => cbOutsideArea(h) || (sets && !sets.includes(setOf(h))))) return null;
+  if (o.hexes.some((h) => cbOutsideArea(h, s) || (sets && !sets.includes(setOf(h))))) return null;
   const first = holder(s, o.hexes[0]!);
   return o.hexes.every((h) => holder(s, h) === first) ? first : null;
 }

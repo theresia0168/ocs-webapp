@@ -110,4 +110,6 @@ Case Blue · GBII 전용 규칙은 모두 `src/rules/cbgb2/`에, 시나리오 �
 | `feature` | 기능 하나의 꼴 (`CbFeature`) |
 | `index` | 기능 목록 `CB_FEATURES` → `CBGB2_RULES` |
 
+모듈 안에 남은 전역 상태는 '지금 쓰는 지도'(`area.ts`의 boundMap — 보급표가 진입 헥스를 찾을 때) 하나다. 플레이 구역은 시나리오 id로 계산해 두고 게임 상태로 찾는다.
+
 새 규칙을 넣을 때: 기능 모듈 하나를 만들어 `CbFeature`(헥스 버튼·실행, 증원 페이즈 굴림, 보급원, 단계 건너뛰기 등)를 내보내고 `index.ts`의 `CB_FEATURES`에 넣는다. 기능끼리는 서로를 가져오지 않고 바닥 모듈(`calendar`·`state`·`area`·`weather`·`rebuild`)만 본다. 엔진에 없는 접점이 필요하면 타이틀 이름이 없는 일반 훅을 `GameRules`에 선택 항목으로 더한다.

@@ -111,7 +111,7 @@ export const CBGB2_RULES: GameRules = {
   seaCap: cbSeaCapOf,
   hipShootNationalities: ['German'], // 2.1 독일만. 3.4a 소련 공군은 불가
   // 지도 일부만 쓰는 시나리오: 구역 밖으로는 못 나간다 (1.4b: 지도 밖으로 밀려난 유닛은 제거 — 여기서는 진입 자체를 막음)
-  forbiddenHex: (_side, hex) => cbOutsideArea(hex),
+  forbiddenHex: (_side, hex, s) => cbOutsideArea(hex, s),
   // 상륙표: 이 게임은 소련 해상 강습(3.2)만 있고 표가 다르다 — 미구현. 엔진 기본 형식만 채움 (가정)
   alt: { open: [2, 4] },
   altModifiers: () => [],
