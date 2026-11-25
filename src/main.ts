@@ -1322,7 +1322,7 @@ function attackPanel(t: AttackTarget): string {
   const byHex = new Map<HexId, Unit[]>();
   for (const u of t.eligible) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
   const fogged = !!viewerSide();
-  const top = fogged ? visibleTop(combatUnitsAt(game, t.hex, otherSide(t.eligible[0]!.side))) : null;
+  const top = visibleTop(combatUnitsAt(game, t.hex, otherSide(t.eligible[0]!.side))); // 4.9a: 맨 위 유닛은 늘 보임
   const rows = [...byHex].map(([h, list]) => `<div class="muted">${h}에서</div>` + list.map((u) => {
     const f = face(u);
     return `<div class="uhead atkrow"><label><input type="checkbox" data-sel="${u.id}" ${sel.has(u.id) ? 'checked' : ''}> ${thumb(faceImage(u))} <span class="uname ${u.side}">${esc(u.name)}</span></label> <span class="muted">공격 ${f.strength} · AR ${effectiveAR(u)} · ${stepsLeft(u)}스텝${u.internal !== 'ok' ? ` · ${u.internal === 'low' ? '탄약 부족' : '탄약 고갈'}` : ''}</span>`
@@ -1336,15 +1336,9 @@ function attackPanel(t: AttackTarget): string {
       const p = previewAttack(game, ctx, chosen.map((u) => u.id), t.hex);
       const need = attackSupplyNeed(game, ctx, chosen);
       const sup = `공격 보급 ${fmtTokens(need.tokens)} (스텝당 1T, 12.4)${need.internal.length ? ` · 보급이 모자라 내부 비축 사용: ${esc(need.internal.join(', '))}` : ''}`;
-      if (fogged) pv = `<div>공격 전투력 <b>${+p.att.toFixed(2)}</b> · 방어 지형 ${CAT_KO[p.cat]}${top ? ` · 보이는 방어 유닛 ${esc(top.name)}` : ''}</div><div class="muted">방어측 전투력·승산은 판정 때 공개 (전장의 안개 4.9b)</div><div>${sup}</div><div class="btns">${btn('전투 결과표에서 보기', `chart:crt:${+p.att.toFixed(2)}::${p.cat}::${p.hedgehog}`, '방어 전투력은 직접 넣어 계산')}</div>`;
-      else {
-        const dAr = Math.max(...p.defenders.map((u) => effectiveAR(u)));
-        const drm = (ar ? effectiveAR(ar) : 0) - dAr;
-        const fc = combatForecast(p.cat, p.col, drm, p.hedgehog);
-        pv = `<div>예상 <b>${+p.att.toFixed(2)} : ${+p.def.toFixed(2)} → ${p.oddsLabel}</b> (${CAT_KO[p.cat]}, 방어 지형 ${esc(p.defTerrain.label)}${p.hedgehog ? `, 진지 ${p.hedgehog}` : ''}) · AR ${ar ? effectiveAR(ar) : '-'} − 방어 최고 ${dAr} = DRM ${drm >= 0 ? '+' : ''}${drm}</div>`
-          + `<div class="btns">${btn('전투 결과표에서 보기', `chart:crt:${+p.att.toFixed(2)}:${+p.def.toFixed(2)}:${p.cat}:${drm}:${p.hedgehog}`, '이 공격의 열과 판정 행을 표에 표시')}</div>`
-          + `<div class="muted">방어측이 보급을 내는 경우 · 기습: 공격측 ${pct(fc.atkSurprise)} / 방어측 ${pct(fc.defSurprise)} · 방어측 손실·옵션 ${pct(fc.defHit)} · 공격측 손실 ${pct(fc.atkHit)} · 돌파 ${pct(fc.exploit)}</div><div>${sup}</div>`;
-      }
+      // 4.9b: 방어측 전투력·AR·승산은 판정 때만 (최종 합) — 선언 때는 내 쪽 표시 전투력과 공개 정보(지형·진지·보이는 맨 위 유닛)만
+      const raw = chosen.reduce((x, u) => x + face(u).strength, 0);
+      pv = `<div>공격 유닛 표시 전투력 합 <b>${raw}</b> · 방어 헥스 지형 ${CAT_KO[p.cat]}${p.hedgehog ? ` · 진지 ${p.hedgehog}` : ''}${top ? ` · 보이는 방어 유닛 ${esc(top.name)}` : ''}</div><div class="muted">지형·대전차 효과를 넣은 최종 전투력과 방어측 전투력·AR·승산은 판정 때 공개 (4.9b)</div><div>${sup}</div><div class="btns">${btn('전투 결과표 열기', `chart:crt:${raw}::${p.cat}::${p.hedgehog}`, '방어 전투력은 알 수 없음')}</div>`;
     } catch (e) { pv = `<div class="bad">${esc((e as Error).message)}</div>`; }
   }
   return `<div><b>목표 ${t.hex}</b> — 공격할 유닛 (출발 헥스 ${byHex.size}곳)</div>${rows}${blocked}${pv}`
@@ -1845,19 +1839,13 @@ function renderCombatFight(): void {
       try {
         const pv = previewAttack(game, ctx, chosen.map((u) => u.id), t.hex);
         const need = attackSupplyNeed(game, ctx, chosen);
-        const dAr = Math.max(...pv.defenders.map((u) => effectiveAR(u)));
-        const drm = (ar ? effectiveAR(ar) : 0) - dAr;
         const sup = `<div class="afnote">공격 보급 ${fmtTokens(need.tokens)} (스텝당 1T, 12.4)${need.internal.length ? ` · 모자라 내부 비축 사용: ${esc(need.internal.join(', '))}` : ''}</div>`;
-        if (fogged) zone = `<div class="aflbl">공격 전투력</div><div class="afcalc">${+pv.att.toFixed(2)} : ?</div><div class="afnote">방어 지형 ${CAT_KO[pv.cat]} · 방어 전투력·승산은 판정 때 공개 (4.9b)</div>${sup}`;
-        else {
-          const fc = combatForecast(pv.cat, pv.col, drm, pv.hedgehog);
-          zone = `<div class="aflbl">예상 전투비</div><div class="afcalc">${+pv.att.toFixed(2)} : ${+pv.def.toFixed(2)} → ${pv.oddsLabel}</div>`
-            + `<div class="afnote">${CAT_KO[pv.cat]} · 방어 지형 ${esc(pv.defTerrain.label)}${pv.hedgehog ? ` · 진지 ${pv.hedgehog}` : ''}</div>`
-            + `<div class="afnote">AR ${ar ? `${esc(ar.name)} ${effectiveAR(ar)}` : '-'} − 방어 최고 ${dAr} = DRM ${drm >= 0 ? '+' : ''}${drm}</div>`
-            + `<div class="afres"><span class="chip ok">공격측 기습 ${pct(fc.atkSurprise)}</span><span class="chip ab">방어측 기습 ${pct(fc.defSurprise)}</span><span class="chip ok">방어측 손실·옵션 ${pct(fc.defHit)}</span><span class="chip hit">공격측 손실 ${pct(fc.atkHit)}</span>${fc.exploit ? `<span class="chip ok">돌파 ${pct(fc.exploit)}</span>` : ''}</div>`
-            + `<div class="afnote">방어측이 보급을 낸다고 볼 때</div>${sup}`;
-          btns += btn('전투 결과표', `chart:crt:${+pv.att.toFixed(2)}:${+pv.def.toFixed(2)}:${pv.cat}:${drm}:${pv.hedgehog}`, '이 공격의 열과 판정 행을 표에 표시');
-        }
+        // 4.9b: 방어측 전투력·AR·대전차 효과와 승산은 판정 때 서로 '최종 합'만 공개 — 선언 때는 내 쪽 정보와 공개 정보(지형·진지)만
+        const raw = chosen.reduce((x, u) => x + face(u).strength, 0);
+        zone = `<div class="aflbl">공격 유닛 표시 전투력 합</div><div class="afcalc">${raw} : ?</div>`
+          + `<div class="afnote">방어 헥스 지형 ${CAT_KO[pv.cat]} (${esc(pv.defTerrain.label)})${pv.hedgehog ? ` · 진지 ${pv.hedgehog}` : ''} · AR 유닛 ${ar ? `${esc(ar.name)} (AR ${effectiveAR(ar)})` : '-'}</div>`
+          + `<div class="afnote">지형·강 헥스변·대전차 효과를 넣은 최종 전투력과 방어측 전투력·AR·승산은 판정 때 공개됩니다 (4.9b)</div>${sup}`;
+        btns += btn('전투 결과표', `chart:crt:${raw}::${pv.cat}::${pv.hedgehog}`, '전투 결과표 열기 (방어 전투력은 알 수 없음)');
       } catch (e) { zone = `<div class="bad">${esc((e as Error).message)}</div>`; }
     }
     const fs = ctx.rules.factionOf ? new Set(chosen.map((u) => ctx.rules.factionOf!(u.nationality))) : null;
@@ -1939,7 +1927,14 @@ function renderCombatFight(): void {
         : `<div class="afcalc">${fmtTokens(pre.defCost)}</div>`
           + `<div class="afnote">방어 RE 1 이하면 1T · 쓸 수 있는 SP ${pre.defAvailT >= 999 ? '무제한' : fmtTokens(pre.defAvailT)}${!can && pre.defInternal.length ? ` · 모자라면 내부 비축 (${esc(pre.defInternal.join(', '))})` : ''}</div>`
           + `<div class="afnote">내지 않으면 방어력이 절반 (9.5 B)</div>`
-          + (defsAlive.length > 1 ? `<div class="afnote">방어측 AR 유닛 (9.6): 오른쪽 카운터를 눌러 고름 — 첫 스텝 손실을 입음 (9.11c)</div>` : ''))
+          + (() => {
+            // 9.6: 공격측이 AR을 먼저 밝히고 방어측이 고른다 (4.9b: AR 값은 공개). AR 유닛은 첫 스텝 손실을 입으므로 낮은 AR을 고를 수도 있음
+            const atkAr = pre.arAttacker ? effectiveAR(U(pre.arAttacker)) : Math.max(...p.attackerIds.map((i) => effectiveAR(U(i))));
+            const cur = defsAlive.find((u) => u.id === curDar);
+            const d = cur ? atkAr - effectiveAR(cur) : null;
+            return `<div class="afnote">공격측이 밝힌 AR <b>${atkAr}</b> (9.6)${cur ? ` · 방어 AR 유닛 ${esc(cur.name)} AR ${effectiveAR(cur)} → DRM ${d! >= 0 ? '+' : ''}${d}` : ''}</div>`
+              + (defsAlive.length > 1 ? `<div class="afnote">방어측 AR 유닛 (9.6): 오른쪽 카운터를 눌러 고름 — 기본은 가장 높은 AR. AR 유닛이 첫 스텝 손실을 입음 (9.11c)</div>` : '');
+          })())
       + p.summary.map((l) => `<div class="afnote">${esc(redact(l))}</div>`).join('');
   } else zone = p.summary.map((l) => `<div class="afnote">${esc(redact(l))}</div>`).join('');
 
@@ -1953,7 +1948,7 @@ function renderCombatFight(): void {
     status = `${kindKo} 끝 — ${esc(r.text)}`;
     btns = btn('닫기', 'cbclose');
   } else if (p.stage === 'defSupply') {
-    status = mine ? `${SIDE_KO[dside]}: 방어 보급을 낼지 고르세요 (9.5)` : wait(dside);
+    status = mine ? `${SIDE_KO[dside]}: 방어 보급을 낼지 고르세요 (9.5)${defsAlive.length > 1 ? ' — AR 유닛은 오른쪽 카운터를 눌러 바꿀 수 있음 (9.6)' : ''}` : wait(dside);
     if (mine && p.pre) {
       const can = p.pre.defAvailT >= p.pre.defCost;
       btns = btn('보급 안 냄 (방어력 ½)', 'dsup:hold') + btn(can ? `보급 ${fmtTokens(p.pre.defCost)} 내고 방어` : p.pre.defInternal.length ? '내부 비축으로 방어' : '보급 없음 — 그대로 진행', 'dsup:pay');
