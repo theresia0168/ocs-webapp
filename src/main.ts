@@ -1239,7 +1239,8 @@ function renderActions(): void {
   }
   // 타이틀 전용 할 일 (GameRules.titleTodos — 예: Sicily II 3.3d 공수 BG 교환)
   (ctx.rules.titleTodos?.(game, ctx) ?? []).forEach((td, i) => parts.push(`<div class="pick">${esc(td.text)}</div>`
-    + (td.side && (net ? mySide() !== td.side : fogMode === 'curtain' && viewerSide() !== td.side) ? `<div class="muted">${SIDE_KO[td.side]} 플레이어의 결정을 기다리는 중</div>` : `<div class="btns">${td.buttons.map((b, j) => btn(b.label, `ttodo:${i}:${j}`, b.title ?? '')).join('')}</div>`
+    + (td.side && (net ? mySide() !== td.side : fogMode === 'curtain' && viewerSide() !== td.side) ? `<div class="muted">${SIDE_KO[td.side]} 플레이어의 결정을 기다리는 중</div>` : (td.buttons.some((b) => b.aircraft) ? `<div class="aircards">${td.buttons.filter((b) => b.aircraft).map((b) => interceptCard(b.aircraft!, `ttodo:${i}:${td.buttons.indexOf(b)}`, td.intercept?.target)).join('')}</div>` : '')
+      + `<div class="btns">${td.buttons.map((b, j) => (b.aircraft ? '' : btn(b.label, `ttodo:${i}:${j}`, b.title ?? ''))).join('')}</div>`
     + (td.more ? `<details class="pendlist"><summary class="muted">${esc(td.more.label)}</summary><div class="btns">${td.more.buttons.map((b, j) => btn(b.label, `ttodo:${i}:m${j}`, b.title ?? '')).join('')}</div></details>` : '')
     + (td.note ? `<div class="muted">${esc(td.note)}</div>` : ''))));
   if (st.id === 'firstPlayer') parts.push(`<div>제1플레이어 결정 굴림: 추축 ${game.firstPlayerRolls?.axis ?? '-'}, ${SIDE_KO.allied} ${game.firstPlayerRolls?.allied ?? '-'}</div><div class="btns">${btn('추축 먼저', 'first:axis')}${btn('연합 먼저', 'first:allied')}</div>`);
@@ -2199,11 +2200,9 @@ function renderPendingInner(): void {
     const dside = otherSide(pi.side);
     const ms = pi.missionIds.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead);
     const mine = !net || mySide() === dside;
-    const rows = pi.candidates.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead && a.active).map((a) => {
-      const f = airFace(a!);
-      return `<div class="icpt">${btn(`${a!.name} (공중전 ${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}) · ${a!.base} 기지`, `icpt:${a!.id}`)}</div>`;
-    });
-    el.innerHTML = `<h3>항공 임무 → ${pi.target}: 방어측(${SIDE_KO[dside]}) 요격 결정 (14.5)</h3>`
+    const rows = [`<div class="aircards">${pi.candidates.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead && a.active).map((a) => interceptCard(a!.id, `icpt:${a!.id}`, pi.target)).join('')}</div>`,
+      `<div class="muted">카운터를 누르면 그 전투기로 요격 · 지도: 파란 테두리 = 출격 기지, 옅은 파랑 = 경계 영공(기지에서 10헥스, 14.4c), 빨간 점선 = 임무 목표</div>`];
+    el.innerHTML = `<h3>항공 임무 → ${hexLink(pi.target)}: 방어측(${SIDE_KO[dside]}) 요격 결정 (14.5)</h3>`
       + `<div>임무: ${esc(TYPE_KO_AIR[pi.opts.type] ?? pi.opts.type)} — ${ms.map((a) => esc(a!.name)).join(', ')}</div>`
       + `<div class="muted">목표가 경계 영공 안이라 활성 전투기 하나로 가로챌 수 있습니다. 요격은 방어측의 선택이고, 한 임무에 한 번만. 진 요격기는 비활성, 이긴 요격기는 활성으로 남습니다. 요격하지 않아도 대공 사격은 그대로입니다.</div>`
       + (mine ? rows.join('') + `<div class="btns">${btn('요격하지 않음', 'icpt:none')}</div>` : `<div class="muted">${SIDE_KO[dside]} 플레이어가 고르는 중…</div>`);
@@ -2426,6 +2425,7 @@ function render(): void {
     attackedHexes: step().id === 'cb.combat' || step().id === 'ex.combat' ? new Set(game.attackedHexes) : step().id.endsWith('barrage') ? new Set(game.barragedHexes) : null,
     combatSpent: step().id === 'cb.combat' || step().id === 'ex.combat',
     combatHexes: game.pending ? { target: game.pending.defenderHex, from: game.pending.attackHexes } : null,
+    patrol: patrolOverlay(),
   };
   const vs = naturalViewer();
   // 가림을 미루는 중 (앞 플레이어가 결과 알림을 보는 중 — 화면은 앞 플레이어 시점 그대로). 알림을 다 보면 dismissNotice가 가림을 띄운다.
@@ -2593,6 +2593,38 @@ function showCharts(tab?: ChartTab, crt?: CrtPreset): void {
   const h = selHex ? map.hex(selHex) : undefined;
   const hexTerrains = h ? [...h.terrains, ...(h.features.settlement ? [h.features.settlement] : [])] : [];
   openCharts({ terrain: map.terrain, ruleTip, tab, crt, hexTerrains });
+}
+
+/** 요격기 카드 (14.5): 카운터 그림·공중전 수치·출격 기지(헥스 링크)·목표까지 거리. 누르면 act */
+function interceptCard(id: string, act: string, target?: HexId): string {
+  const a = game.aircraft.find((x) => x.id === id);
+  if (!a) return '';
+  const f = airFace(a);
+  const im = a.images?.[a.stepsLost && a.images[1] ? 1 : 0];
+  const dist = target && a.base ? airDistance(ctx, a.base, target) : null;
+  return `<div class="aircard" data-act="${esc(act)}" role="button" tabindex="0" title="${esc(a.name)} · 공중전 ${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}${a.base ? ` · ${placeName(a.base)} 기지` : ''}">`
+    + (im ? `<img src="${esc(counterUrl(im))}" alt="">` : `<span class="nm">${esc(a.name)}</span>`)
+    + `<span class="ac">${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}</span>`
+    + `<span class="bs">${a.base ? (map.hex(a.base) ? hexLink(a.base) : esc(placeName(a.base))) : ''}${dist !== null && Number.isFinite(dist) ? ` · ${dist}헥스` : ''}</span></div>`;
+}
+
+/** 요격 고르기 중이면 지도에 후보의 경계 영공·출격 기지·목표 (방어측 화면에서만 — 4.9) */
+let patrolCache: { key: string; v: MapView['state']['patrol'] } = { key: '', v: null };
+function patrolOverlay(): MapView['state']['patrol'] {
+  const pi = game.pendingIntercept;
+  let target: HexId | null = null, ids: string[] = [], side: Side | null = null;
+  if (pi && pi.stage !== 'base') { target = pi.target; ids = pi.candidates; side = otherSide(pi.side); }
+  else for (const td of ctx.rules.titleTodos?.(game, ctx) ?? []) if (td.intercept) { target = td.intercept.target; ids = td.intercept.candidates; side = td.side ?? null; break; }
+  if (!target || !ids.length) return null;
+  const vs = viewerSide();
+  if (vs && side && vs !== side) return null;
+  const bases = [...new Set(ids.map((id) => game.aircraft.find((a) => a.id === id)?.base).filter((b): b is string => !!b && !!map.hex(b)))];
+  const key = `${target}|${bases.join(',')}`;
+  if (patrolCache.key === key) return patrolCache.v;
+  const zone = new Set<HexId>();
+  for (const h of map.hexes.keys()) if (bases.some((b) => hexDistance(b, h) <= 10)) zone.add(h);
+  patrolCache = { key, v: { target, bases, zone } };
+  return patrolCache.v;
 }
 
 /** 18.2: 이 기체가 실린(또는 다음 명령에서 실릴) 항모 id — 이전 저장처럼 아직 안 묶였으면 엔진과 같은 규칙으로 */

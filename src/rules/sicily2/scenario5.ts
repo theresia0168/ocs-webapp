@@ -189,8 +189,9 @@ export const scenario5Todos: NonNullable<GameRules['titleTodos']> = (s) => {
     return [{
       side: s.titleWait.side,
       text: `▶ ${s.titleWait.side === 'axis' ? '추축' : '연합'} 결정: 공수 강하 ${w.hex}를 요격할 전투기를 고르세요 (14.5). 요격 뒤 대공(14.4)·산개·성공 굴림`,
+      intercept: { target: w.hex, candidates: fighters.map((a) => a.id) },
       buttons: [
-        ...fighters.map((a) => ({ label: `${a.name} (공중전 ${airFace(a).airCombat})로 요격`, cmd: 'dropIntercept', args: [a.id] })),
+        ...fighters.map((a) => ({ label: `${a.name} (공중전 ${airFace(a).airCombat})로 요격`, cmd: 'dropIntercept', args: [a.id], aircraft: a.id })),
         { label: '요격 안 함', cmd: 'dropIntercept', args: [''] },
       ],
     }];

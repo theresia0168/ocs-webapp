@@ -208,6 +208,12 @@
   #cbfight .afbtns { flex-wrap:wrap; }
   :is(#airfight, #cbfight) .afh b .hexgo { font-size:inherit; }
   #log .lhid { color:var(--muted); font-style:italic; }
+  .aircards { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
+  .aircard { position:relative; width:74px; padding:4px 4px 2px; border-radius:6px; background:#2a3442; border:1px solid #3d4a5c; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; box-shadow:0 0 0 2px rgba(255,222,59,.55); }
+  .aircard:hover { transform:translateY(-3px); box-shadow:0 0 0 2px #ffde3b, 0 0 12px rgba(255,222,59,.6); transition:transform .12s; }
+  .aircard img { width:62px; height:62px; object-fit:contain; } .aircard .nm { font-size:11px; text-align:center; min-height:62px; display:flex; align-items:center; }
+  .aircard .ac { position:absolute; top:3px; right:3px; background:#ffde3b; color:#1a1208; font-weight:800; font-size:11px; border-radius:8px; padding:0 5px; }
+  .aircard .bs { font-size:11px; color:#b8c4d4; white-space:nowrap; }
   .hexgo { color:#ffde7a; text-decoration:underline dotted; cursor:pointer; font-weight:600; } .hexgo:hover { color:#fff1b8; }
   #cbfight .supbox { border:1px solid rgba(201,138,39,.35); border-radius:8px; padding:6px 10px; background:rgba(0,0,0,.18); display:flex; flex-direction:column; gap:3px; }
   #cbfight .suph { font-size:13px; } #cbfight .suph .bad { color:#ff8a80; }

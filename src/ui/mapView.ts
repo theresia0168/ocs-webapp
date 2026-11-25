@@ -41,6 +41,8 @@ export interface MapViewState {
   combatSpent?: boolean;
   /** 처리 중인 전투: 목표 헥스와 공격 출발 헥스 */
   combatHexes?: { target: HexId; from: HexId[] } | null;
+  /** 요격 고르기 (14.5): 후보 요격기의 경계 영공(기지에서 10헥스, 14.4c), 출격 기지, 임무 목표 */
+  patrol?: { target: HexId; bases: HexId[]; zone: Set<HexId> } | null;
 }
 
 /** 지도 아래 받침(트레이)에 그리는 임시 칸: 시작 배치 대기 항공기, 섬 도착 증원 */
@@ -655,6 +657,11 @@ export class MapView {
     if (s.combatHexes) {
       for (const h of s.combatHexes.from) { if (!this.map.hex(h)) continue; this.path(h); c.strokeStyle = 'rgba(255,150,30,0.9)'; c.lineWidth = 4; c.setLineDash([10, 6]); c.stroke(); c.setLineDash([]); }
       if (this.map.hex(s.combatHexes.target)) { this.path(s.combatHexes.target); c.fillStyle = 'rgba(230,40,40,0.22)'; c.fill(); c.strokeStyle = '#ff3b30'; c.lineWidth = 6; c.stroke(); }
+    }
+    if (s.patrol) {
+      this.fill(s.patrol.zone, 'rgba(40,130,255,0.26)');
+      for (const h of s.patrol.bases) { if (!this.map.hex(h)) continue; this.path(h); c.fillStyle = 'rgba(80,170,255,0.45)'; c.fill(); c.strokeStyle = '#4fb0ff'; c.lineWidth = 7; c.stroke(); }
+      if (this.map.hex(s.patrol.target)) { this.path(s.patrol.target); c.fillStyle = 'rgba(230,40,40,0.2)'; c.fill(); c.strokeStyle = '#ff3b30'; c.lineWidth = 6; c.setLineDash([12, 6]); c.stroke(); c.setLineDash([]); }
     }
     if (s.selectedHex && this.map.hex(s.selectedHex)) { this.path(s.selectedHex); c.strokeStyle = '#ffde3b'; c.lineWidth = 6; c.stroke(); }
     if (s.game) { this.hits = []; this.drawBoxes(s.game); this.drawFacilities(s.game); this.drawUnits(s.game); this.drawGroundBoxes(s.game); this.drawTray(s.game); this.drawSupplySources(); }
