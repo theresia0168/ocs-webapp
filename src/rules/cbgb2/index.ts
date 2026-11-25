@@ -57,6 +57,7 @@ import { cbVictory } from './victory';
 export { placeVpCount } from './victory';
 import { cbWeatherParse, rollCbWeather } from './weather';
 import { winter41Feature } from './winter41';
+import { workersFeature } from './workers';
 
 export { cbDate } from './calendar';
 export { cbMarkers, type CbArea, type CbMapSet, type CbMarkers, type CbScenarioInfo } from './state';
@@ -72,6 +73,7 @@ export { GUDERIAN_MULT, startDatesInit } from './startDates';
 export { RED_AIR_RANGE, redAirBlocked } from './redAirForce';
 export { inMmdArea, isMmd, mmdBlocked, MMD_RANGE } from './mmd';
 export { hedgehogLimit } from './hedgehogLimit';
+export { WORKER_LIMIT, workerHexOk, workerProblem } from './workers';
 export { moscowRebuildBlocked, withholdArrivals } from './moscow';
 export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
@@ -84,7 +86,7 @@ export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature];
+export const CB_FEATURES: CbFeature[] = [moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }

@@ -1,0 +1,84 @@
+// Case Blue + GBII 3.5f Worker Alert Units.
+//   1941년에만 만들 수 있다. 소련은 자기 반응 페이즈에 노동자 경보 부대를 원하는 만큼 내놓는다 —
+//   GBII 48.xx 동쪽(포함)·EatG A25.xx 동쪽(포함)의 도시·마을 헥스, 또는 Case Blue 지도의 도시 헥스.
+//   독일 전투 유닛과 인접한 헥스는 안 되고, 한 헥스에 한 턴 하나만. 동시에 지도 위에 6개까지 (지도 세트 수와 무관).
+//   없어진 부대는 나중 턴에 다시 나올 수 있다. 1942년 1월 1일 소련 증원 페이즈에 모두 제거.
+// 시나리오를 만들 때 카운터 하나를 본(template)으로 상태에 넣어 두고, 여기서는 그 본을 복사해 놓는다 — 카운터 파일을 모른다.
+// 아직 안 넣은 것: 레벨 1을 넘는 진지 공사 금지·항공 기지 공사 가능, 3.5g 스탈린그라드 노동자 경보 부대.
+// 가정: 'GBII 48.xx 동쪽'은 서쪽 지도 A·B·C의 48열부터와 동쪽 지도 D·E·F 전체, 'EatG A25.xx 동쪽'은 지도 A의 25열부터와 나머지 EatG 지도 전체.
+
+import type { GameState } from '../../engine/game';
+import { logp, RuleError } from '../../engine/game';
+import type { HexId } from '../../engine/hexgrid';
+import type { MapData } from '../../engine/mapdata';
+import { actingSide, currentStep, phasingSide } from '../../engine/sequence';
+import type { Unit } from '../../engine/units';
+import { cbDate } from './calendar';
+import { cbMarkers, cbPeek } from './state';
+import type { CbFeature } from './feature';
+
+export const WORKER_LIMIT = 6;
+const isWorker = (u: Unit): boolean => u.id.startsWith('worker-');
+const onMapWorkers = (s: GameState): Unit[] => s.units.filter((u) => isWorker(u) && !u.dead && !!u.hex);
+
+/** 이 헥스가 3.5f의 배치 구역인가 (정착지 종류까지) */
+export function workerHexOk(map: MapData, hex: HexId): boolean {
+  const st = map.hex(hex)?.features.settlement;
+  if (!st) return false;
+  const m = /^(GB|EatG|CB) ([A-Z])(\d+)\./.exec(hex);
+  if (!m) return false;
+  const [, set, board, col] = m;
+  if (set === 'CB') return st !== 'village';
+  if (set === 'GB') return 'DEF'.includes(board!) || Number(col) >= 48;
+  return board !== 'A' || Number(col) >= 25;
+}
+
+/** 지금 이 헥스에 노동자 경보 부대를 못 놓는 이유 (null = 가능) */
+export function workerProblem(s: GameState, map: MapData, hex: HexId): string | null {
+  const w = cbPeek(s)?.workers;
+  if (!w?.template || w.done) return '이 판에는 노동자 경보 부대가 없음 (3.5f — 1941년에 시작하는 판만)';
+  const d = cbDate(s.pos.turn);
+  if (!d || d[0] !== 1941) return '노동자 경보 부대는 1941년에만 만들 수 있음 (3.5f)';
+  if (actingSide(s.pos) !== 'allied' || !currentStep(s.pos).id.startsWith('re.')) return '소련 반응 페이즈에만 (3.5f)';
+  if (!workerHexOk(map, hex)) return 'GBII 48.xx·EatG A25.xx 동쪽의 도시·마을, 또는 Case Blue 지도의 도시 헥스에만 (3.5f)';
+  if (onMapWorkers(s).length >= WORKER_LIMIT) return `노동자 경보 부대는 동시에 ${WORKER_LIMIT}개까지 (3.5f)`;
+  if (w.turn === s.pos.turn && w.hexes?.includes(hex)) return '한 헥스에는 한 턴에 하나만 (3.5f)';
+  if (s.units.some((u) => u.side === 'axis' && u.hex === hex && !u.dead)) return '추축 유닛이 있는 헥스';
+  const near = new Set(map.neighbors(hex));
+  if (s.units.some((u) => u.side === 'axis' && !u.dead && u.kind === 'combat' && !!u.hex && near.has(u.hex))) return '독일 전투 유닛과 인접한 헥스에는 놓을 수 없음 (3.5f)';
+  return null;
+}
+
+function onStepEnter(s: GameState): void {
+  const w = cbPeek(s)?.workers;
+  if (!w?.template || w.done) return;
+  const d = cbDate(s.pos.turn);
+  // 1942년 1월 1일(또는 그 뒤 첫) 소련 증원 페이즈에 모두 제거
+  if (!d || d[0] < 1942 || phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'reinforcement') return;
+  const live = onMapWorkers(s);
+  for (const u of live) { u.dead = true; u.hex = null; }
+  cbMarkers(s).workers!.done = true;
+  logp(s, `3.5f 노동자 경보 부대: 1942년 1월 1일 소련 증원 페이즈 — 남은 ${live.length}개 모두 제거, 더는 만들 수 없음`);
+}
+
+export const workersFeature: CbFeature = {
+  name: '3.5f 노동자 경보 부대',
+  onStepEnter,
+  hexActions(s, map, hex) {
+    const bad = workerProblem(s, map, hex);
+    if (bad && !/동시에|한 턴에 하나|인접한/.test(bad)) return []; // 때·장소가 아니면 버튼을 숨긴다
+    return [{ id: 'worker-alert', label: `노동자 경보 부대 배치 (지도 위 ${onMapWorkers(s).length}/${WORKER_LIMIT})`, title: '소련 반응 페이즈에 이 도시·마을 헥스에 노동자 경보 여단 하나를 놓는다. 독일 전투 유닛과 인접한 헥스 불가, 한 헥스에 한 턴 하나, 동시에 6개까지. 1942년 1월 1일에 모두 제거 (3.5f)', ...(bad ? { disabled: bad } : {}) }];
+  },
+  actions: {
+    'worker-alert'(s, ctx, hex) {
+      const bad = workerProblem(s, ctx.map, hex);
+      if (bad) throw new RuleError(bad);
+      const w = cbMarkers(s).workers!;
+      const u: Unit = { ...structuredClone(w.template!), id: `worker-${s.nextId++}`, hex, dead: false };
+      s.units.push(u);
+      if (w.turn !== s.pos.turn) { w.turn = s.pos.turn; w.hexes = []; }
+      (w.hexes ??= []).push(hex);
+      logp(s, `소련: 노동자 경보 부대를 ${hex}에 배치 (3.5f — 지도 위 ${onMapWorkers(s).length}/${WORKER_LIMIT})`);
+    },
+  },
+};

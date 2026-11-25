@@ -7,8 +7,8 @@ import { reachable, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { effectiveMA, onMap } from '../src/engine/units';
-import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
+import { CBGB2_RULES, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -987,6 +987,61 @@ describe('GBII 승리 점수 (4.6)', () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles')));
     expect(CBGB2_RULES.victory!.evaluate(s, ctx).verdict).toBe('판정 없음');
   }, 60000);
+});
+
+describe('노동자 경보 부대 (3.5f)', () => {
+  const toSovietReaction = (s0: GameState): GameState => {
+    let s = autoSetupAll(ctx, beginGame(ctx, s0));
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'axis' && currentStep(s.pos).id === 're.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    return s;
+  };
+  it('배치 구역: GBII 48열 동쪽·EatG A25열 동쪽의 도시·마을, Case Blue는 도시만', () => {
+    const st = (pre: string, f: (h: HexRecord) => boolean) => hexes.find((h) => h.id.startsWith(pre) && !!h.features.settlement && f(h))!;
+    const col = (h: HexRecord) => Number(/[A-Z](\d+)\./.exec(h.id.split(' ')[1]!)![1]);
+    expect(workerHexOk(map, st('GB A', (h) => col(h) >= 48).id)).toBe(true);
+    expect(workerHexOk(map, st('GB A', (h) => col(h) < 48).id)).toBe(false);
+    expect(workerHexOk(map, st('GB E', () => true).id)).toBe(true);
+    expect(workerHexOk(map, st('EatG A', (h) => col(h) < 25).id)).toBe(false);
+    expect(workerHexOk(map, st('EatG A', (h) => col(h) >= 25).id)).toBe(true);
+    expect(workerHexOk(map, st('CB ', (h) => h.features.settlement === 'village').id)).toBe(false);
+    expect(workerHexOk(map, st('CB ', (h) => h.features.settlement !== 'village').id)).toBe(true);
+    expect(workerHexOk(map, hexes.find((h) => h.id.startsWith('GB E') && !h.features.settlement)!.id)).toBe(false);
+  });
+  it('소련 반응 페이즈에 놓는다: 한 헥스 한 턴 하나, 동시에 6개, 독일 인접 불가, 1942년 1월 1일 제거', () => {
+    const s = toSovietReaction(build('cbgb2-gbii-7-1'));
+    expect(currentStep(s.pos).id).toBe('re.move');
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('3.5f'))!;
+    const free = (h: HexRecord) => !s.units.some((u) => u.side === 'axis' && !u.dead && !!u.hex && (u.hex === h.id || h.neighbors.includes(u.hex)));
+    const spots = hexes.filter((h) => workerHexOk(map, h.id) && free(h)).slice(0, 8).map((h) => h.id);
+    expect(spots.length).toBe(8);
+    expect(workerProblem(s, map, spots[0]!)).toBeNull();
+    expect(feat.hexActions!(s, map, spots[0]!).map((a) => a.id)).toEqual(['worker-alert']);
+    feat.actions!['worker-alert']!(s, ctx, spots[0]!);
+    const w = s.units.filter((u) => u.id.startsWith('worker-') && !u.dead);
+    expect(w.length).toBe(1);
+    expect(w[0]!.hex).toBe(spots[0]);
+    expect(w[0]!.side).toBe('allied');
+    expect(workerProblem(s, map, spots[0]!)).toMatch(/한 턴에 하나/);
+    for (const h of spots.slice(1, WORKER_LIMIT)) feat.actions!['worker-alert']!(s, ctx, h);
+    expect(workerProblem(s, map, spots[6]!)).toMatch(/동시에 6개/);
+    // 독일 전투 유닛 옆은 불가
+    w[0]!.dead = true; w[0]!.hex = null; // 하나 없어지면 다시 만들 수 있다
+    const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!;
+    ge.hex = map.neighbors(spots[7]!)[0]!;
+    expect(workerProblem(s, map, spots[7]!)).toMatch(/인접한/);
+    expect(workerProblem(s, map, spots[6]!)).toBeNull();
+    // 독일 차례의 다른 단계·1942년에는 불가
+    const t = structuredClone(s);
+    t.pos = { ...t.pos, turn: cbTurn(1942, 1, 1) };
+    expect(workerProblem(t, map, spots[6]!)).toMatch(/1941년에만/);
+    // 1942년 소련 증원 페이즈에 모두 제거
+    for (let n = 0; n < 80 && !(phasingSide(t.pos) === 'allied' && currentStep(t.pos).id === 'reinforcement'); n++) t.pos = nextPos(t.pos);
+    CBGB2_RULES.skipStep!(t);
+    expect(t.units.some((u) => u.id.startsWith('worker-') && !u.dead)).toBe(false);
+    expect(cbMarkers(t).workers!.done).toBe(true);
+    // 1942년에 시작하는 판에는 없다
+    expect(cbMarkers(build('cbgb2-cb-6-1')).workers).toBeUndefined();
+  });
 });
 
 describe('소련 진지 레벨 제한 (3.5k)', () => {

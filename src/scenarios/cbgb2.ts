@@ -328,6 +328,11 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   if (d) cb.winter41 = winter41Initial(d[0], d[1]); // 2.3: 시작 날짜까지 이미 일어난 겨울 사건
   const atStart = !!d && d[0] === 1942 && d[1] === 11 && d[2] === 19;
   cb.massive = { turns: atStart ? [start] : [], alertRolls: atStart ? 2 : 0, left: sc.pools?.['Soviet Massive Assault'] ?? 0, ...(atStart ? { atStart } : {}) };
+  // 3.5f 노동자 경보 부대: 1941년에 시작하는 판이면 카운터 하나를 본으로 넣어 둔다 (규칙 모듈이 복사해 놓는다)
+  if (d && d[0] === 1941) {
+    const wc = cf.units.find((c) => c.name === 'Sv Workers Alert Bde');
+    if (wc) cb.workers = { template: { ...unitFromCb(wc, null), noRebuild: true } };
+  }
   startDatesInit(s); // 4.1: 10월 1일에 시작하는 판의 첫 턴 이동력
   s.setupGroups = setupGroups;
   s.trainbusting = [];
