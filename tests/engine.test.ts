@@ -1122,6 +1122,33 @@ describe('Sicily II 3.4b 항모', () => {
   });
 });
 
+describe('Sicily II 3.3f 공수 유닛의 빈 헥스 공격', () => {
+  it('공수 강하한 턴의 전투 단계에 인접 빈 헥스로 보급 없이 전진, 한 번만, 다른 유닛·다른 턴은 불가', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const { applyCommand, cmd } = await import('../src/engine/commands');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    let s = autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 2 })));
+    for (const p of [...pendL(s)]) s = resolvePendingLanding(ctx, s, p.hex);
+    for (const p of [...pendD(s)]) s = resolvePendingDrop(ctx, s, p.hex);
+    const landed = Object.keys((s as any).sicily.droppedTurn ?? {});
+    expect(landed.length).toBeGreaterThan(0);
+    for (let i = 0; i < 20 && currentStep(s.pos).id !== 'cb.combat'; i++) s = advanceStep(ctx, s);
+    expect(currentStep(s.pos).id).toBe('cb.combat');
+    const todo = SICILY2_RULES.titleTodos!(s, ctx).find((x) => /3\.3f/.test(x.text));
+    expect(todo).toBeTruthy();
+    const b = todo!.buttons[0]!;
+    const uid = b.args[0] as string, hex = (b.args[1] as any).hexes[0] as string;
+    const dumps0 = JSON.stringify(s.dumps);
+    const g = applyCommand(ctx, s, cmd('titleCmd', 'emptyAttack', uid, hex));
+    expect(g.units.find((u) => u.id === uid)!.hex).toBe(hex);
+    expect(JSON.stringify(g.dumps)).toBe(dumps0); // 보급 비용 없음
+    expect(() => applyCommand(ctx, g, cmd('titleCmd', 'emptyAttack', uid, map.neighbors(hex)[0]!))).toThrow(RuleError); // 한 번만
+    const other = s.units.find((u) => u.side === 'allied' && u.kind === 'combat' && u.hex && !u.hex.startsWith('box:') && !landed.includes(u.id))!;
+    expect(() => applyCommand(ctx, s, cmd('titleCmd', 'emptyAttack', other.id, map.neighbors(other.hex!)[0]!))).toThrow(/3\.3f/);
+  });
+});
+
 describe('Sicily II 도착표 이벤트·LST 복귀', () => {
   it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');

@@ -20,10 +20,11 @@ import { sicily, sicilyPeek } from './state';
 import { airborneCommands, airborneTodos, checkUseItOrLoseIt, countDrop } from './airborne';
 import { afterTitleAirCombat, scenario5Block, scenario5Commands, scenario5Todos, scenario5Trays } from './scenario5';
 import { garrisonBlock, garrisonCommands, garrisonTodos } from './garrison';
+import { emptyAttackCommands, emptyAttackTodos, noteLanding } from './emptyattack';
 import { buildLimit, carrierAllows, carrierRefitLimit, shipForbiddenHex, shipMoveLimit } from './construction';
 import { mapFlak, noteFlakLoss } from './flak';
 
-const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands };
+const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands, ...emptyAttackCommands };
 const WAIT_ANSWERS = ['dropIntercept'];
 import { PORT_DAMAGE_PCT } from '../ocs43-charts';
 import type { Side, Unit } from '../../engine/units';
@@ -239,7 +240,7 @@ export const SICILY2_RULES: GameRules = {
   airBaseBox: { 'off:Tunisia': 'box:Tunisia', 'off:Central': 'box:Central Italy' },
   onCombatDeclared, // 2.6b
   // 3.3d: 첫 두 턴(7월 10·14일)에 각 공수 사단에서 BG 5개(선택 규칙 4.3이면 6개) 강하 — airborne.ts
-  onAirDrop: (s, u) => countDrop(s, u),
+  onAirDrop: (s, u) => { countDrop(s, u); noteLanding(s, u); }, // 3.3f 빈 헥스 공격용 기록
   onTurnStart: (s, ctx) => { checkUseItOrLoseIt(s); noteFlakLoss(s, ctx.map); },
   mapFlak, // 2.2c 고유 대공
   afterTitleAirCombat, // 시나리오 5 공수 강하 요격 공중전 뒤 마무리
@@ -250,7 +251,7 @@ export const SICILY2_RULES: GameRules = {
     if (s.titleWait && !WAIT_ANSWERS.includes(id)) throw new RuleError(s.titleWait.text);
     f(s, ctx, args);
   },
-  titleTodos: (s, ctx) => [...airborneTodos(s, ctx), ...scenario5Todos(s, ctx), ...islandTodos(s, ctx), ...garrisonTodos(s, ctx)],
+  titleTodos: (s, ctx) => [...airborneTodos(s, ctx), ...scenario5Todos(s, ctx), ...islandTodos(s, ctx), ...garrisonTodos(s, ctx), ...emptyAttackTodos(s, ctx)],
   titleTrays: (s, viewer) => [...scenario5Trays(s, viewer), ...islandTrays(s, viewer)], // 시나리오 5 상륙·공수 대기, 섬 도착
   boxes: sicilyBoxes, // 1.2d·1.5b·2.1b 박스 ↔ 지도
   noSeaTransportBoxes: ['box:Floating Forces'], // 3.2d
