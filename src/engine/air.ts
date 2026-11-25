@@ -392,6 +392,7 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   const en = otherSide(side);
   logp(s, `항공 임무 (${o.type}) → ${target}: ${planes.map((a) => a.name).join(', ')}`);
   for (const a of planes) a.flown = true;
+  s.returnLog = [];
   const mission = [...planes];
 
   // C) 공중전: 목표 헥스에 적 활성기가 있으면 (적 기지)
@@ -491,8 +492,38 @@ export function interceptCandidates(s: GameState, ctx: Ctx, side: Side, target: 
     .sort((x, y) => airFace(y).airCombat - airFace(x).airCombat);
 }
 
-/** 항공 임무의 나머지: 요격·대공(14.2f D·E), 임무 실행, 귀환(G) */
+/** 항공 임무의 나머지 + 귀환 기지 고르기 (14.1c) */
 function finishMission(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, planes: Aircraft[], target: HexId, hadEnemy: boolean, interceptor: Aircraft | null | 'auto'): void {
+  finishMissionCore(s, ctx, side, o, planes, target, hadEnemy, interceptor);
+  // 14.1c: 돌아간 기체는 항속 안의 아군 기지 아무 곳으로 — 고를 곳이 둘 이상인 기체가 있으면 임무측이 고를 때까지 멈춤 (기본값 = 원래 기지·가장 가까운 기지)
+  const ids = [...new Set(s.returnLog ?? [])].filter((id) => { const a = s.aircraft.find((x) => x.id === id); return !!a && !a.dead && a.side === side && !!a.base; });
+  s.returnLog = undefined;
+  if (o.autoIntercept || isOffMap(target)) return;
+  const choose = ids.filter((id) => returnOptions(s, ctx, air(s, id), target).length >= 2);
+  if (!choose.length) return;
+  s.pendingReturn = { side, from: target, ids: choose };
+  logp(s, `  귀환 기지 고르기 대기: ${choose.length}기 (14.1c — 항속 안의 아군 기지 아무 곳)`);
+}
+
+/** 귀환 기지 고르기 (14.1c): choices = 항공기 id → 기지 (없으면 지금 기지 그대로) */
+export function chooseReturn(s: GameState, ctx: Ctx, choices: Record<string, string>): void {
+  const p = s.pendingReturn;
+  if (!p) throw new RuleError('귀환 기지를 고를 항공기가 없음');
+  const moved: string[] = [];
+  for (const id of p.ids) {
+    const a = air(s, id);
+    const want = choices[id] ?? a.base!;
+    if (want === a.base) continue;
+    if (!returnOptions(s, ctx, a, p.from).includes(want)) throw new RuleError(`${a.name}: 항속(${a.range}) 안의 아군 기지만 (14.1c)`);
+    a.base = want; a.active = false;
+    moved.push(`${a.name} → ${want}`);
+  }
+  s.pendingReturn = null;
+  logp(s, moved.length ? `  귀환 기지 (14.1c): ${moved.join(', ')}` : '  귀환 기지 (14.1c): 그대로');
+}
+
+/** 항공 임무의 나머지: 요격·대공(14.2f D·E), 임무 실행, 귀환(G) */
+function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, planes: Aircraft[], target: HexId, hadEnemy: boolean, interceptor: Aircraft | null | 'auto'): void {
   const en = otherSide(side);
   let mission = [...planes];
   const abort = (a: Aircraft) => { returnToBase(s, ctx, a, target, false); mission = mission.filter((x) => x !== a); };
@@ -600,8 +631,14 @@ export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircra
 }
 
 /** 범위 안 아군 기지로 귀환해 비활성화. 없으면 격파 */
+/** 돌아갈 수 있는 기지 (14.1c): 임무 헥스에서 항속 안의 아군 기지 (오프맵 기지 포함), 가까운 순 */
+export function returnOptions(s: GameState, ctx: Ctx, a: Aircraft, from: HexId): string[] {
+  return friendlyBases(s, ctx, a.side).filter((b) => airDistance(ctx, b, from) <= a.range).sort((x, y) => airDistance(ctx, x, from) - airDistance(ctx, y, from));
+}
+
 function returnToBase(s: GameState, ctx: Ctx, a: Aircraft, from: HexId, keepActive: boolean): void {
   if (a.dead) return;
+  s.returnLog?.push(a.id);
   const bases = friendlyBases(s, ctx, a.side);
   const ok = bases.filter((b) => airDistance(ctx, b, from) <= a.range);
   const pick = (a.base && ok.includes(a.base)) ? a.base : ok.sort((x, y) => airDistance(ctx, x, from) - airDistance(ctx, y, from))[0];

@@ -1822,3 +1822,20 @@ describe('공중전 라운드마다 고르기 (14.3e)', () => {
     expect(s.lastAirCombat?.rounds.length).toBeGreaterThan(0);
   });
 });
+
+describe('귀환 기지 고르기 (14.1c)', () => {
+  it('임무 뒤 돌아갈 곳이 둘 이상이면 멈추고, 항속 안의 아군 기지 아무 곳으로', () => {
+    const ctx = ctxOf(synth());
+    const b = { id: 'b', side: 'allied' as const, name: 'bomber', airType: 'T' as const, range: 20, full: { airCombat: 0, airCombatParen: true, barrage: 6 }, reduced: { airCombat: 0, airCombatParen: true, barrage: 3 }, stepsLost: 0 as const, active: true, base: '5.01', flown: false, dead: false };
+    const e = makeUnit(def('e', 'axis', 'leg', 4), '5.08');
+    const g = goto(ctx, mkState([e], { aircraft: [b], airbases: [{ hex: '5.01', side: 'allied', level: 1 }, { hex: '5.03', side: 'allied', level: 1 }] } as Partial<GameState>), 'mv.barrage');
+    const g1 = Actions.mission(ctx, g, { type: 'barrage', aircraftIds: ['b'], target: '5.08' });
+    expect(g1.pendingReturn?.ids).toEqual(['b']);
+    expect(g1.aircraft[0]!.base).toBe('5.01'); // 기본 = 원래 기지
+    expect(() => advanceStep(ctx, g1)).toThrow(/14\.1c/);
+    expect(() => Actions.chooseReturn(ctx, g1, { b: '9.09' })).toThrow(/14\.1c/);
+    const g2 = Actions.chooseReturn(ctx, g1, { b: '5.03' });
+    expect(g2.pendingReturn).toBeFalsy();
+    expect(g2.aircraft[0]).toMatchObject({ base: '5.03', active: false });
+  });
+});

@@ -253,6 +253,10 @@ export interface GameState {
   pendingIntercept?: PendingIntercept | null;
   /** 진행 중인 공중전 (14.3e): 라운드마다 양쪽이 기체를 고른다 */
   airCombat?: import('./air').AirCombatState | null;
+  /** 귀환 기지 고르기 대기 (14.1c): 임무를 마치거나 이탈한 항공기를 항속 안의 아군 기지 아무 곳으로 */
+  pendingReturn?: { side: Side; from: HexId; ids: string[] } | null;
+  /** 이번 임무에서 기지로 돌아간 항공기 (임무 하나 동안만) */
+  returnLog?: string[];
   /** 방금 끝난 공중전 (화면이 결과를 보여 주는 데만 씀) */
   lastAirCombat?: import('./air').AirCombatState | null;
   /** 타이틀 규칙이 한 진영의 결정을 기다리는 중 (예: Sicily II 시나리오 5 공수 강하의 방어측 요격 선택). 그동안 그 진영의 titleCmd만 받는다 */

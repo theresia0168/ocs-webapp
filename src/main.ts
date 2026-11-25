@@ -11,7 +11,7 @@ import {
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
-import { airCombatWaiting, consolidateAirIssue, isOffMap, type AirCombatState, type MissionType } from './engine/air';
+import { airCombatWaiting, airDistance, consolidateAirIssue, isOffMap, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
 import { accessibleDumps, totalTokens } from './engine/supply';
@@ -474,7 +474,7 @@ try { manualDice = localStorage.getItem('ocs.manualDice') !== '0'; } catch { /* 
 const randSalt = (): number => { try { return crypto.getRandomValues(new Uint32Array(1))[0]! | 0; } catch { return (Math.random() * 2 ** 32) | 0; } };
 
 const CMD_KO: Partial<Record<Command['t'], string>> = {
-  airPick: '공중전 굴림', airAuto: '공중전 굴림', attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정', chooseBaseDefense: '공중전 준비',
+  airPick: '공중전 굴림', airAuto: '공중전 굴림', chooseReturn: '귀환 기지', attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정', chooseBaseDefense: '공중전 준비',
   rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
 };
@@ -1742,6 +1742,21 @@ const TYPE_KO_AIR: Record<string, string> = { barrage: '포격/폭격', facility
 
 function renderPending(): void {
   const el = $('pending');
+  const pr = game.pendingReturn;
+  if (pr) {
+    // 14.1c: 임무를 마치거나 이탈한 항공기는 항속 안의 아군 기지 아무 곳으로 — 기본은 원래 기지(안 되면 가장 가까운 곳)
+    el.style.display = 'block';
+    const mine = !net || mySide() === pr.side;
+    const rows = pr.ids.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead).map((a) => {
+      const opts = returnOptions(game, ctx, a!, pr.from);
+      return `<div class="retrow">${thumb(a!.images?.[a!.stepsLost && a!.images[1] ? 1 : 0])} <b>${esc(a!.name)}</b> <select data-ret="${a!.id}" ${mine ? '' : 'disabled'}>${opts.map((b) => `<option value="${esc(b)}" ${b === a!.base ? 'selected' : ''}>${esc(placeName(b))} · ${airDistance(ctx, b, pr.from)}헥스</option>`).join('')}</select></div>`;
+    });
+    el.innerHTML = `<h3>항공 임무 → ${esc(placeName(pr.from))}: 돌아갈 기지 (14.1c)</h3>`
+      + `<div class="muted">임무를 마쳤거나 이탈한 항공기는 항속 안의 아군 기지 아무 곳으로 돌아가 비활성이 됩니다. 기본은 원래 기지(안 되면 가장 가까운 곳)입니다.</div>`
+      + rows.join('')
+      + (mine ? `<div class="btns">${btn('이대로 귀환', 'ret:go')}</div>` : `<div class="muted">${SIDE_KO[pr.side]} 플레이어가 고르는 중…</div>`);
+    return;
+  }
   const pi = game.pendingIntercept;
   if (pi?.stage === 'base') {
     // 14.3d A: 공중전 전에 기지의 방어측 활성기 중 일부를 빼서(비활성) 지킬 수 있음 — 적어도 하나는 남아 싸움
@@ -2280,6 +2295,11 @@ async function onAct(a: string): Promise<void> {
       if (x === 'both') { if (run(cmd('airAuto', ac.initSide)) && game.airCombat) run(cmd('airAuto', otherSide(ac.initSide))); }
       else run(cmd('airAuto', x as Side));
       break;
+    }
+    case 'ret': {
+      const choices: Record<string, string> = {};
+      document.querySelectorAll<HTMLSelectElement>('#pending select[data-ret]').forEach((sel2) => { choices[sel2.dataset.ret!] = sel2.value; });
+      run(cmd('chooseReturn', choices)); break;
     }
     case 'airclose': if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); render(); break;
     case 'bdef': {
