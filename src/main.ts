@@ -1521,8 +1521,14 @@ function unitCard(u: Unit): string {
     `<label class="uhead"><input type="checkbox" data-sel="${u.id}" ${sel.has(u.id) ? 'checked' : ''}>${thumb(faceImage(u))} <span class="uname ${u.side}">${esc(u.name)}</span>${u.hex?.startsWith('box:') ? ` <span class="muted">${esc(u.hex.slice(4))}</span>` : ''}</label>`,
     `<div>${SIDE_KO[u.side]} · ${u.kind === 'hq' ? '사령부' : u.kind === 'artillery' ? '포병' : u.kind === 'transport' ? '수송 유닛' : u.kind === 'extender' ? '확장기지' : CLASS_KO[u.combatClass]}${u.formation ? ' · ' + esc(u.formation) : ''} · 부대 등급 ${u.ar} · RE ${u.re}${u.steps > 1 ? (fogU ? ` · ${u.steps}스텝 유닛` : ` · 스텝 ${stepsLeft(u)}/${u.steps}`) : ''}</div>`,
     `<div><b>${!u.faces.combat ? '단면' : u.orientation === 'combat' ? '전투 모드면' : '이동 모드면'}</b>: 전투력 ${f.attackCapable ? f.strength : `(${f.strength})`}, 이동력 ${f.ma} ${MOB_KO[f.mobility] ?? f.mobility}${f.barrage ? `, 포격력 ${f.barrage} 사거리 ${u.range}` : ''}${f.throwRange ? `, 보급 범위 ${f.throwRange}` : ''}</div>`,
-    `<div>${MODE_KO[modeName(u)] ?? modeName(u)}${u.outOfSupply ? ' · 보급 부족' : ''}${u.coastal && !fogU ? (u.loyalty ? ' · 충성도 통과' : ' · 충성도 미검사 (2.6b)') : ''}${u.internal !== 'ok' && !fogU ? ` · ${INTERNAL_KO[u.internal]}` : ''}${(u.fuel !== 'none' || u.hqFuelMarker) && !fogU ? ' · 연료' : ''}${fogU ? ` · <span class="muted">스텝·비축은 비공개 ${ruleTip(['4.9a'])}</span>` : ''}${mc ? ` · 이번 페이즈 이동력 ${+ma.toFixed(2)}, 사용 ${+u.mpSpent.toFixed(2)}` : ''}</div>`,
+    `<div>${MODE_KO[modeName(u)] ?? modeName(u)}${u.outOfSupply && !fogU ? ' · 보급 부족' : ''}${u.mode === 'exploit' && u.exploitAr !== undefined ? ` · 돌파 최소 AR ${u.exploitAr}` : ''}${u.coastal && !fogU ? (u.loyalty ? ' · 충성도 통과' : ' · 충성도 미검사 (2.6b)') : ''}${u.internal !== 'ok' && !fogU ? ` · ${INTERNAL_KO[u.internal]}` : ''}${(u.fuel !== 'none' || u.hqFuelMarker) && !fogU ? ' · 연료' : ''}${fogU ? ` · <span class="muted">스텝·비축은 비공개 ${ruleTip(['4.9a'])}</span>` : ''}${mc ? ` · 이번 페이즈 이동력 ${+ma.toFixed(2)}, 사용 ${+u.mpSpent.toFixed(2)}` : ''}</div>`,
   ];
+  if (!fogU) {
+    // 이번 페이즈에 한 일 (이동 완료·상륙·공격·포격·공사) — 수송 수단 제한(4.7d) 같은 이유를 미리 알 수 있게
+    const did = [u.landedMp !== undefined ? '상륙함 (철도·해상·항공 수송 불가, 4.7d)' : '', u.moved ? '이동 끝 (6.1g)' : u.mpSpent > 0 && Number.isFinite(u.mpSpent) ? `이동 중 (남은 MP ${+Math.max(0, ma - u.mpSpent).toFixed(2)})` : '',
+      u.attacked ? '공격함' : '', u.fired ? '포격함' : '', u.constructed ? '공사함' : ''].filter(Boolean);
+    if (did.length) out.push(`<div class="muted">이번 페이즈: ${did.join(' · ')}</div>`);
+  }
   if (mc && !cm.ok && mine) out.push(`<div class="muted">${esc(cm.reason ?? '')}</div>`);
   return out.join('');
 }
@@ -2435,6 +2441,7 @@ function render(): void {
     attackedHexes: step().id === 'cb.combat' || step().id === 'ex.combat' ? new Set(game.attackedHexes) : step().id.endsWith('barrage') ? new Set(game.barragedHexes) : null,
     combatSpent: step().id === 'cb.combat' || step().id === 'ex.combat',
     fueledIds: fueledUnitIds(),
+    mpLeft: mpLeftMap(),
     combatHexes: game.pending ? { target: game.pending.defenderHex, from: game.pending.attackHexes } : null,
     patrol: patrolOverlay(),
   };
@@ -2620,6 +2627,15 @@ function interceptCard(id: string, act: string, target?: HexId): string {
 }
 
 /** 지도에 '연료' 표시를 붙일 유닛: 연료가 필요한데 이미 있는 유닛(단일 유닛 1T·편제·사령부 방식, 12.5c)과 연료 마커를 놓은 HQ */
+/** 움직이기 시작했고 아직 이동을 마치지 않은 유닛의 남은 MP (지도 카운터 'MP n') — 안개면 상대 유닛은 지도가 숨김 */
+function mpLeftMap(): Map<string, number> | null {
+  const mc = moveContext(game);
+  if (!mc) return null;
+  const out = new Map<string, number>();
+  for (const u of game.units) if (onMap(u) && u.side === mc.side && !u.moved && u.mpSpent > 0 && Number.isFinite(u.mpSpent)) out.set(u.id, Math.max(0, effectiveMA(u, mc.phase) - u.mpSpent));
+  return out;
+}
+
 function fueledUnitIds(): Set<string> {
   const out = new Set<string>();
   for (const u of game.units) {

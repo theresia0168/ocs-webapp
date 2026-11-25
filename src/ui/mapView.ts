@@ -41,6 +41,8 @@ export interface MapViewState {
   fueledIds?: Set<string> | null;
   /** 전투 단계: 이미 공격한 유닛을 흐리게 */
   combatSpent?: boolean;
+  /** 이동 중(움직이기 시작했고 아직 끝나지 않은) 아군 유닛의 남은 MP — 카운터 왼쪽 아래 'MP n' */
+  mpLeft?: Map<string, number> | null;
   /** 처리 중인 전투: 목표 헥스와 공격 출발 헥스 */
   combatHexes?: { target: HexId; from: HexId[] } | null;
   /** 요격 고르기 (14.5): 후보 요격기의 경계 영공(기지에서 10헥스, 14.4c), 출격 기지, 임무 목표 */
@@ -87,6 +89,21 @@ const SIDE_COLOR = { allied: '#c9b27a', axis: '#8fa3b8' } as const;
 const SIDE_INK = { allied: '#3b2f12', axis: '#16222f' } as const;
 /** 카운터 위에 겹치는 모드 표시 (전투 모드는 표시 없음). 룰북 한글판 용어 */
 const MODE_LABEL: Record<string, string> = { combat: '', move: '', reserve: '예비', strat: '전략이동', dg: '혼란', exploit: '돌파' };
+type ChipKind = 'mode' | 'warn' | 'act' | 'info';
+const CHIP_BG: Record<ChipKind, string> = { mode: 'rgba(30,80,160,0.95)', warn: 'rgba(176,0,32,0.95)', act: 'rgba(80,80,80,0.95)', info: 'rgba(40,40,40,0.85)' };
+/** 아군(또는 안개 없음) 카운터의 상태 칩 — 모드 칩은 호출하는 쪽이 앞에 붙임 */
+function unitChips(u: Unit): { t: string; k: ChipKind }[] {
+  const out: { t: string; k: ChipKind }[] = [];
+  if (u.exploitAr !== undefined && u.mode === 'exploit') out.push({ t: `AR≥${u.exploitAr}`, k: 'mode' });
+  if (u.outOfSupply) out.push({ t: '보급부족', k: 'warn' });
+  if (u.internal !== 'ok') out.push({ t: u.internal === 'low' ? '탄약부족' : '탄약고갈', k: 'warn' });
+  if (u.coastal && !u.loyalty) out.push({ t: '충성?', k: 'warn' });
+  if (u.landedMp !== undefined) out.push({ t: '상륙', k: 'act' });
+  if (u.fired) out.push({ t: '포격함', k: 'act' });
+  if (u.constructed) out.push({ t: '공사함', k: 'act' });
+  if (u.steps > 1) out.push({ t: `${stepsLeft(u)}/${u.steps}`, k: 'info' });
+  return out;
+}
 
 export class MapView {
   private ctx: CanvasRenderingContext2D;
@@ -924,18 +941,20 @@ export class MapView {
       c.fillText(`${top}-${f.ma}`, x + S / 2, y + S - 13);
     }
     c.strokeStyle = sel ? '#ffde3b' : '#111'; c.lineWidth = sel ? 5 : 1.5; c.strokeRect(x, y, S, S);
-    const marks: string[] = [];
-    const ml = MODE_LABEL[modeName(u)]; if (ml && u.kind !== 'transport' && u.kind !== 'extender') marks.push(ml);
-    if (u.coastal && !u.loyalty && !fogged) marks.push('충성?');
-    if (u.outOfSupply) marks.push('보급부족');
-    // 4.9a: 적의 내부 비축·스텝 손실은 알 수 없다
-    if (u.internal !== 'ok' && !fogged) marks.push(u.internal === 'low' ? '탄약부족' : '탄약고갈');
-    if (u.steps > 1 && !fogged) marks.push(`${stepsLeft(u)}/${u.steps}`);
-    if (marks.length) {
-      c.font = 'bold 11px system-ui, sans-serif';
-      const txt = marks.join(' '), w = c.measureText(txt).width + 6;
-      c.fillStyle = 'rgba(176,0,32,0.92)'; c.fillRect(x + S - w, y, w, 15);
-      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x + S - w / 2, y + 8);
+    // 상태 칩: 종류별 색 (모드 = 파랑, 경고 = 빨강, 이번 페이즈 행동 = 회색, 스텝 = 어두운 회색). 폭을 넘으면 다음 줄
+    const chips = fogged ? [] : unitChips(u);
+    if (!fogged) { const ml = MODE_LABEL[modeName(u)]; if (ml && u.kind !== 'transport' && u.kind !== 'extender') chips.unshift({ t: ml, k: modeName(u) === 'dg' ? 'warn' : 'mode' }); }
+    else if (modeName(u) === 'dg' || modeName(u) === 'reserve' || modeName(u) === 'strat' || modeName(u) === 'exploit') chips.push({ t: MODE_LABEL[modeName(u)]!, k: modeName(u) === 'dg' ? 'warn' : 'mode' }); // 모드 마커는 맨 위 카운터에 보임
+    if (chips.length) {
+      c.font = 'bold 11px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      let row = 0, cx = x + S;
+      for (const ch of chips) {
+        const w = c.measureText(ch.t).width + 6;
+        if (cx - w < x - 2 && cx < x + S) { row++; cx = x + S; }
+        c.fillStyle = CHIP_BG[ch.k]; c.fillRect(cx - w, y + row * 15, w, 15);
+        c.fillStyle = '#fff'; c.fillText(ch.t, cx - w / 2, y + row * 15 + 8);
+        cx -= w + 1;
+      }
     }
     if (u.moved) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x, y, S, S); }
     // 연료 (12.5c): 이번 페이즈(단일 유닛) 또는 다음 정리까지(편제·사령부) 연료가 있음 — 상대 유닛은 안개(4.9)면 숨김
@@ -946,6 +965,13 @@ export class MapView {
       c.fillStyle = '#17803d'; c.fillRect(x + S - w, y + S - 17, w, 17);
       c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(x + S - w, y + S - 17, w, 17);
       c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x + S - w / 2, y + S - 8);
+    }
+    const left = !fogged ? this.state.mpLeft?.get(u.id) : undefined;
+    if (left !== undefined) {
+      c.font = 'bold 12px system-ui, sans-serif';
+      const txt = `MP ${+left.toFixed(1)}`, w = c.measureText(txt).width + 8;
+      c.fillStyle = 'rgba(20,90,170,0.95)'; c.fillRect(x, y + S - 17, w, 17);
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x + w / 2, y + S - 8);
     }
     if (this.state.combatSpent && u.attacked) {
       c.fillStyle = 'rgba(30,30,30,0.5)'; c.fillRect(x, y, S, S);
@@ -1178,6 +1204,11 @@ export class MapView {
         if (carried > 0) this.drawCarried(x0 - 9, y0 + S + 9, carried, S);
       }
       if (list.length > 1) this.badge(x0 + S - 2, y0 + 2, `${list.length}`, '#111', '#ffde3b', 12);
+      // 스택 아래 유닛의 경고 상태 요약 (펼치지 않아도) — 적 스택은 안개(4.9a)면 숨김
+      if (list.length > 1 && !fogged) {
+        const warn = list.slice(0, -1).filter((u) => u.mode === 'dg' || u.outOfSupply || u.internal !== 'ok').length;
+        if (warn) this.badge(x0 + 2, y0 + 2, `⚠${warn}`, '#b00020', '#fff', 12);
+      }
     }
     if (this.state.expandedHex) this.drawExpanded(g, this.state.expandedHex);
   }

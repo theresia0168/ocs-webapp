@@ -2215,3 +2215,23 @@ describe('귀환 기지 고르기 (14.1c)', () => {
     expect(g2.aircraft[0]).toMatchObject({ base: '5.03', active: false });
   });
 });
+
+describe('6.1g: 다른 유닛이 움직이기 시작하면 앞 유닛 이동 끝', () => {
+  it('MP가 남아도 다른 스택이 움직이면 앞 스택은 이동 완료, 떨어져 나간 유닛도 끝', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['2.02']);
+    const a = makeUnit(def('a', 'allied', 'leg', 6), '2.02');
+    const b = makeUnit(def('b', 'allied', 'leg', 6), '2.02');
+    const c = makeUnit(def('c', 'allied', 'leg', 6), '8.08');
+    let s = mkState([a, b, c]);
+    s = goto(ctx, s, 'mv.move');
+    s = applyCommand(ctx, s, cmd('moveUnits', ['a', 'b'], '2.03'));
+    expect(s.activeIds).toEqual(['a', 'b']);
+    s = applyCommand(ctx, s, cmd('moveUnits', ['a'], '2.04')); // b는 떨어져 나감
+    expect(s.units.find((u) => u.id === 'b')!.moved).toBe(true);
+    expect(s.units.find((u) => u.id === 'a')!.moved).toBe(false);
+    s = applyCommand(ctx, s, cmd('moveUnits', ['c'], '8.07'));
+    expect(s.units.find((u) => u.id === 'a')!.moved).toBe(true);
+    expect(() => applyCommand(ctx, s, cmd('moveUnits', ['a'], '2.05'))).toThrow();
+  });
+});

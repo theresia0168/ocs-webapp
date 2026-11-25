@@ -117,6 +117,7 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   const n0 = s.log.length;
   const r = autoResolveTrivial(ctx, f(ctx, s, ...(c.a as unknown[])));
   if (r !== s) syncCarrierPlanes(ctx, s, r); // 18.2c: 항모 탑재기는 항모를 따라감
+  if (r !== s) finishInterrupted(s, r); // 6.1g: 다른 유닛이 움직이기 시작하면 앞 유닛의 이동은 끝
   // 4.9: 비공개 행동이 남긴 기록 줄에 진영 표시 (화면이 상대에게는 요약만 보여 줌). 결과 상태는 새 객체라 여기서 바꿔도 됨
   const inner = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;
   if (actor !== 'either' && PRIVATE_CMDS.has(inner) && r.log.length > n0 && r !== s) {
@@ -125,6 +126,32 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
     r.logPriv = tags;
   }
   return r;
+}
+
+/**
+ * 6.1g: 유닛·스택은 한 번에 하나씩 이동을 마친다. 이동 중이던 스택(activeIds) 밖의 아군 유닛이
+ * 이 명령에서 움직였으면(헥스·MP·이동 완료가 바뀜 — 철도·해상·나루·오버런 등 모든 수단) 앞 스택은 MP가 남아도 이동 끝.
+ * 이동 중 스택에서 떨어져 나간 유닛(남은 유닛만 계속 이동)도 거기서 끝.
+ */
+function finishInterrupted(prev: GameState, r: GameState): void {
+  if (!prev.activeIds.length) return;
+  const act = new Set(prev.activeIds);
+  const side = prev.units.find((u) => act.has(u.id))?.side;
+  const before = new Map(prev.units.map((u) => [u.id, u]));
+  const others = r.units.some((u) => {
+    if (act.has(u.id) || u.side !== side) return false;
+    const p = before.get(u.id);
+    return !!p && (p.hex !== u.hex || p.mpSpent !== u.mpSpent || (!p.moved && u.moved));
+  });
+  const still = new Set(r.activeIds);
+  const split = r.activeIds.length > 0 && r.activeIds.every((id) => act.has(id)) && prev.activeIds.some((id) => !still.has(id));
+  if (!others && !split) return;
+  for (const id of prev.activeIds) {
+    if (!others && still.has(id)) continue;
+    const u = r.units.find((x) => x.id === id);
+    if (u && u.mpSpent > 0) u.moved = true;
+  }
+  if (others) r.activeIds = r.activeIds.filter((id) => !act.has(id));
 }
 
 /** 상대에게 자세히 보이지 않는 행동 (4.9a: 스택 속·이동 경로·모드·보급 처리는 모름). 전투·포격·항공 임무·단계 진행·굴림 결과는 공개 */
