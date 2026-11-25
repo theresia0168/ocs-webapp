@@ -46,4 +46,22 @@ describe('시나리오 6 상륙정 (3.2b, 1.10b)', () => {
     expect(g.ships.find((x) => x.id === usLC.id)!.cargoUnits).toContain(usU.id);
     expect(() => applyCommand(ctx, s, cmd('mergeLC', [usLC.id, cwLC.id]))).toThrow(/1\.10b/);
   });
+
+  it('박스의 상륙정으로 NRP → 해안 → ALT 상륙, 박스의 DUKW도 상륙정이 되어 나감', () => {
+    let s = start();
+    const lc = s.ships.find((x) => x.hex === FF && x.nationality === 'American' && /^Landing/.test(x.name) && x.capacity === 3)!;
+    const u = s.units.find((x) => x.hex === FF && x.nationality === 'American' && x.re <= 1 && x.kind !== 'transport')!;
+    s = applyCommand(ctx, s, cmd('loadLC', lc.id, [u.id], 0));
+    s = applyCommand(ctx, s, cmd('boxToMap', [], [lc.id], '37.05'));
+    s = applyCommand(ctx, s, cmd('moveShip', lc.id, '37.08'));
+    s = applyCommand(ctx, s, cmd('land', lc.id, '37.08'));
+    expect(s.log.some((l) => l.startsWith('ALT 37.08'))).toBe(true);
+    const dk = s.units.find((x) => /DUKW/.test(x.name) && x.hex === FF)!;
+    s = applyCommand(ctx, s, cmd('dukwToSea', dk.id));
+    const ship = s.ships.find((x) => x.dukwUnitId === dk.id)!;
+    expect(ship.hex).toBe(FF);
+    expect(ship.nationality).toBe(dk.nationality);
+    s = applyCommand(ctx, s, cmd('boxToMap', [], [ship.id], '37.05'));
+    expect(s.ships.find((x) => x.id === ship.id)!.hex).toBe('37.05');
+  });
 });

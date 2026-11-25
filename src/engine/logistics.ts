@@ -238,8 +238,10 @@ export function dukwToSea(s: GameState, ctx: Ctx, unitId: string): string {
   needStep(s, ['mv.move'], 'DUKW 전환은 이동 페이즈에만 (18.4e)');
   const side = phasingSide(s.pos)!;
   const u = unitById(s, unitId);
-  if (!isDukw(u) || u.side !== side || !onMap(u) || u.dead) throw new RuleError('움직일 수 있는 아군 DUKW가 아님');
-  if (!ctx.map.hex(u.hex!)?.coastal) throw new RuleError('해안 헥스에서만 바다로 나갈 수 있음 (18.1c)');
+  // 타이틀이 상륙정 적재를 허용한 오프맵 박스(예: Sicily II 3.2b Floating Forces)는 바다로 본다 — 거기서 상륙정이 되어 함선처럼 지도로
+  const inBox = !!u.hex && !!ctx.rules.lcLoadBoxes?.includes(u.hex);
+  if (!isDukw(u) || u.side !== side || (!onMap(u) && !inBox) || u.dead) throw new RuleError('움직일 수 있는 아군 DUKW가 아님');
+  if (!inBox && !ctx.map.hex(u.hex!)?.coastal) throw new RuleError('해안 헥스에서만 바다로 나갈 수 있음 (18.1c)');
   const ma = effectiveMA(u, 'movement');
   const left = Math.max(0, ma - u.mpSpent);
   if (left <= 0) throw new RuleError('남은 이동력이 없음');

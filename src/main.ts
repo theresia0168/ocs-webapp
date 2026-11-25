@@ -1688,6 +1688,9 @@ function selectionActions(): string {
       if (st.id === 'mv.breakout') b.push(btn('탈출 시도', `breakout:${u.id}`, '12.8e'));
       if (game.activeIds.includes(u.id)) b.push(btn('이동 끝', 'endmove'));
       b.push(btn('제거', `kill:${u.id}`, '스택 초과 해소용 (4.8a)'));
+    } else if (isDukw(u) && u.side === acting() && u.hex && ctx.rules.lcLoadBoxes?.includes(u.hex) && st.id === 'mv.move') {
+      // 상륙정 적재 박스(예: Sicily II Floating Forces)의 DUKW는 거기서 상륙정이 되어 함선처럼 지도로 (18.4e)
+      b.push(btn('DUKW → 상륙정으로 (박스에서)', `dukwsea:${u.id}`, '18.4e: 상륙정이 되어 짐을 싣고 NRP로 나감'));
     }
   }
   if (boxUnits.length) b.push(btn('수동 배치 (규칙 무시)', 'boxplace', '규칙 확인 없이 선택 헥스에 놓기 — 바로잡기용'));
