@@ -138,6 +138,15 @@ VASSAL 모듈(`buildFile.xml`)의 HexGrid 정의를 그대로 사용했으므로
 - 'N·P로 돌아볼 목록'을 바꾸면 **이름 없는 정착지**(근처 글자가 없으면 잘못 잡힌 마을일 가능성 — '없음'으로) 또는 **정착지 없는 지명**(빠진 마을·도시. 자동 판정이 도시 시가지를 늪으로 읽은 곳이 많다)을 하나씩 돈다
 - **주의**: 한 번 저장한 뒤에 `classify_map.py`를 다시 돌리면 손으로 고친 값이 덮어써진다 (그래서 그 스크립트는 `--force` 없이는 기존 파일을 덮어쓰지 않는다)
 
+#### 아티팩트판 (claude.ai 비공개 아티팩트 · 다른 기기에서 검수)
+
+- 주소: https://claude.ai/artifact/PBKsKs6TYHpvrxL9tiAAXs (비공개, MMP 지도가 들어 있으므로 공유하지 않는다)
+- 만들기: `python tools/hex-editor/build_artifact.py <출력 폴더> --gen N` → 페이지·데이터·지명 후보·지도 타일(z0은 2048px로 묶음)을 Artifact 도구로 올림 (파일 수 한도 때문에 z1–z3·데이터 한 번, z0 한 번)
+- 수정은 1초 뒤 아티팩트 저장소(db)의 `hexEdits`·`sideEdits`에 헥스·헥스변 하나당 문서 하나로 저장된다 (`{id, gen, t, hex|side}`). 다른 기기에서 고친 것도 실시간으로 보인다
+- 로컬 반영: Claude가 `ArtifactData list`(out_dir)로 두 컬렉션을 내려받고 `python tools/hex-editor/apply_edits.py <폴더> --gen N` → `data/cbgb2`에 같은 형식으로 씀 → 차이 확인 뒤 커밋. 그다음 `--gen N+1`로 기준 데이터를 다시 올리면 반영된 옛 문서는 무시된다
+- 아티팩트판으로 작업하는 동안 로컬 편집기(8000)에서 같은 데이터를 고치지 않는다 (두 쪽이 엇갈림)
+- 휴대폰: 지도 아래로 패널이 내려오고 두 손가락으로 확대·축소
+
 ## 재생성
 
 ```

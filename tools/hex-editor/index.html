@@ -13,7 +13,7 @@
   header { grid-column:1 / -1; display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
   header h1 { font-size:15px; margin:0 6px 0 0; }
   header .spacer { flex:1; }
-  #view { position:relative; min-width:0; min-height:0; overflow:hidden; cursor:crosshair; }
+  #view { position:relative; min-width:0; min-height:0; overflow:hidden; cursor:crosshair; touch-action:none; }
   #view.drag { cursor:grabbing; }
   #cv { position:absolute; inset:0; width:100%; height:100%; display:block; }
   #tip { position:absolute; pointer-events:none; background:#000c; color:#fff; padding:2px 7px; border-radius:4px; font-size:12px; display:none; white-space:nowrap; }
@@ -22,6 +22,8 @@
   aside > .col { min-width:0; }
   aside > .col > h2:first-child { border-top:0; padding-top:0; margin-top:0; }
   @media (max-width:1100px) { body { grid-template-columns:minmax(0,1fr) 370px; } aside { grid-template-columns:minmax(0,1fr); } aside > .col > h2:first-child { border-top:1px solid var(--line); padding-top:12px; margin-top:16px; } }
+  @media (max-width:700px) { html, body { height:auto; } body { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 58vh auto; overflow:visible; }
+    aside { border-left:0; border-top:1px solid var(--line); } header { gap:5px; padding:6px max(8px, env(safe-area-inset-left, 0px)); } }
   h2 { font-size:12px; letter-spacing:.05em; color:var(--muted); margin:16px 0 6px; font-weight:600; border-top:1px solid var(--line); padding-top:12px; }
   button, label.btn { background:#33373c; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 9px; cursor:pointer; font:inherit; white-space:nowrap; }
   button:hover, label.btn:hover { border-color:var(--accent); }
@@ -91,7 +93,7 @@
   <button id="numBtn">번호</button>
   <span class="hint" id="zoomTxt"></span>
   <button id="fitBtn">전체 보기</button>
-  <a href="review.html" title="지도 분류기 예측 검수 (python tools/map-classifier/server.py 필요)" style="color:inherit">🔎 분류기 검수</a>
+  <a id="revLink" href="review.html" title="지도 분류기 예측 검수 (python tools/map-classifier/server.py 필요)" style="color:inherit">🔎 분류기 검수</a>
 </header>
 
 <div id="view"><canvas id="cv"></canvas><div id="tip"></div>
@@ -108,7 +110,7 @@
     <li><b>헥스 클릭</b> (드래그 이동 · 휠 확대)</li>
     <li>지형 · 특징 · 헥스변을 확인하고 틀린 곳을 고침</li>
     <li><b>Enter</b> 검수 완료 → <b>N</b> 다음 검수 대상</li>
-    <li>상단 <b>💾 저장</b> (<kbd>Ctrl+S</kbd>)</li>
+    <li id="saveStep">상단 <b>💾 저장</b> (<kbd>Ctrl+S</kbd>)</li>
   </ol>
   <div class="row" style="margin-top:8px">
     <button id="prevBtn">◀ 이전 <kbd>P</kbd></button>
@@ -177,10 +179,15 @@ const TITLES = {
     multiTrack: true, // 철도 단선·복선 구분 (hexsides의 multiTrack)
   },
 };
-const TITLE_KEY = TITLES[new URLSearchParams(location.search).get('title')] ? new URLSearchParams(location.search).get('title') : 'sicily2';
+// 아티팩트판(build_artifact.py가 window.HEX_ART를 넣음): 수정은 아티팩트 저장소(db)에 헥스·헥스변 단위로 저장
+const ART = window.HEX_ART || null;
+const TITLE_KEY = ART ? ART.title : TITLES[new URLSearchParams(location.search).get('title')] ? new URLSearchParams(location.search).get('title') : 'sicily2';
 const TT = TITLES[TITLE_KEY];
+if (ART){ TT.tiles = ART.tiles; TT.tileSize = ART.tileSize; }
+const DATA_DIR = ART ? 'data' : `../../data/${TITLE_KEY}`;
+const NAMES_JSON = `names/${TITLE_KEY}.json`;
 const MAP_IMG = TT.img;
-const HEX_JSON = `../../data/${TITLE_KEY}/hexes.json`, SIDE_JSON = `../../data/${TITLE_KEY}/hexsides.json`;
+const HEX_JSON = `${DATA_DIR}/hexes.json`, SIDE_JSON = `${DATA_DIR}/hexsides.json`;
 const R = TT.R, DY = TT.DY;
 const TERR = TT.terr;
 const ORDER = TERR.map(t => t[0]);
@@ -219,6 +226,7 @@ function tile(b, z, tx, ty){
   if (!im){ im = new Image(); im.onload = queueDraw; im.onerror = () => { im.bad = true; }; im.src = `${TT.tiles}${b.key}/z${z}/${tx}_${ty}.jpg`; tileCache.set(k, im); }
   return im;
 }
+const TS = z => (TT.tileSize && TT.tileSize[z]) || 1024;   // 단계별 타일 한 장의 픽셀 크기 (아티팩트판은 z0을 2048로 묶음)
 // 월드 좌표 사각형 [x0,y0,x1,y1]을 화면 배율 s로 그림 (c의 변환은 이미 월드 좌표)
 function drawMap(c, x0, y0, x1, y1, s){
   if (!TT.tiles){ if (img.complete && img.naturalWidth) c.drawImage(img, 0, 0); return; }
@@ -226,13 +234,13 @@ function drawMap(c, x0, y0, x1, y1, s){
   for (const b of BOARDS){
     const bx0 = Math.max(x0, b.x), by0 = Math.max(y0, b.y), bx1 = Math.min(x1, b.x + b.w), by1 = Math.min(y1, b.y + b.h);
     if (bx1 <= bx0 || by1 <= by0) continue;
-    const span = 1024 * 2 ** want;
+    const span = TS(want) * 2 ** want;
     for (let ty = Math.floor((by0 - b.y) / span); ty * span < by1 - b.y; ty++)
       for (let tx = Math.floor((bx0 - b.x) / span); tx * span < bx1 - b.x; tx++){
         // 원하는 단계가 아직 안 왔으면 거친 단계 타일로 대신 채움
         let drawn = false;
         for (let z = want; z <= 3 && !drawn; z++){
-          const sp = 1024 * 2 ** z, ttx = Math.floor(tx * span / sp), tty = Math.floor(ty * span / sp);
+          const sp = TS(z) * 2 ** z, ttx = Math.floor(tx * span / sp), tty = Math.floor(ty * span / sp);
           const im = tile(b, z, ttx, tty);
           if (im.complete && im.naturalWidth){
             const k = 2 ** z, sx = (tx * span - ttx * sp) / k, sy = (ty * span - tty * sp) / k, sw = Math.min(span / k, im.naturalWidth - sx), sh = Math.min(span / k, im.naturalHeight - sy);
@@ -316,12 +324,69 @@ function storeNow(){
   if (!TT.compact){ try { localStorage.setItem(LS_KEY, JSON.stringify(snap)); } catch(e){} return Promise.resolve(); }
   return idbDo('readwrite', s => s.put(snap, LS_KEY)).catch(e => console.warn('임시저장 실패', e));
 }
-function store(){ clearTimeout(storeT); storeT = setTimeout(storeNow, 1000); }
+function store(){ clearTimeout(storeT); storeT = setTimeout(ART ? cloudFlush : storeNow, 1000); }
+
+// ---------- 아티팩트판 저장: 바뀐 헥스·헥스변을 문서 하나씩 (hexEdits / sideEdits) ----------
+// gen = 이 판의 기준 데이터 세대. 로컬에 반영(apply_edits.py)한 뒤 기준 데이터를 새로 올리면 gen이 올라가고, 그 전 세대 문서는 무시된다.
+let cloud = null, cloudBusy = false, cloudErr = '';
+const touchedHex = new Set(), touchedSide = new Set();
+const docKey = id => id.replace(/ /g, '_');
+function touchHex(id){ if (ART) touchedHex.add(id); }
+function touchSide(id){ if (ART) touchedSide.add(id); }
+function cloudStatus(t){ document.getElementById('dirty').textContent = t; }
+async function cloudFlush(){
+  clearTimeout(storeT); storeT = null;
+  if (!cloud || cloudBusy) { if (cloudBusy) store(); return; }
+  cloudBusy = true;
+  try {
+    while (touchedHex.size || touchedSide.size){
+      cloudStatus(`☁ 저장 중… (${touchedHex.size + touchedSide.size})`);
+      for (const id of [...touchedHex]){ touchedHex.delete(id); const h = byId[id]; if (!h) continue;
+        const o = {...h}; delete o._edited; if (o.review && !o.review.length) delete o.review;
+        await cloud.collection('hexEdits').doc(docKey(id)).set({ id, gen: ART.gen, t: Date.now(), hex: o }); }
+      for (const id of [...touchedSide]){ touchedSide.delete(id); const s = sideMap.get(id);
+        await cloud.collection('sideEdits').doc(docKey(id)).set({ id, gen: ART.gen, t: Date.now(), side: s ? {...s} : null }); }
+    }
+    cloudErr = ''; setDirty(false); cloudStatus('☁ 저장됨 ' + new Date().toTimeString().slice(0, 5));
+  } catch (e){
+    cloudErr = e && e.code || 'error'; cloudStatus(`⚠ 저장 실패 (${cloudErr}) — 잠시 뒤 다시 시도`); console.warn(e);
+    if (cloudErr !== 'invalid_argument' && cloudErr !== 'quota_exceeded') setTimeout(cloudFlush, 5000);
+  } finally { cloudBusy = false; }
+}
+// 저장소의 수정본을 기준 데이터 위에 덮어씀 (처음 한 번 + 다른 기기에서 고친 것도 실시간으로)
+function applyHexDoc(d){
+  if (!d || d.gen !== ART.gen || touchedHex.has(d.id)) return false;
+  const h = byId[d.id]; if (!h || !d.hex) return false;
+  for (const k of Object.keys(h)) if (!(k in d.hex)) delete h[k];
+  Object.assign(h, JSON.parse(JSON.stringify(d.hex))); h._edited = true; return true;
+}
+function applySideDoc(d){
+  if (!d || d.gen !== ART.gen || touchedSide.has(d.id)) return false;
+  const cur = sideMap.get(d.id);
+  if (!d.side){ if (cur){ sideMap.delete(d.id); sideDoc.hexsides = sideDoc.hexsides.filter(x => x !== cur); } return true; }
+  const s = JSON.parse(JSON.stringify(d.side));
+  if (cur){ for (const k of Object.keys(cur)) delete cur[k]; Object.assign(cur, s); } else { sideMap.set(d.id, s); sideDoc.hexsides.push(s); }
+  return true;
+}
+async function cloudStart(){
+  cloudStatus('☁ 저장소 연결 중…');
+  const db = window.claude && window.claude.use ? await window.claude.use('db') : null;
+  if (!db){ cloudStatus('⚠ 저장소를 쓸 수 없음 — 이 화면에서 고친 것은 저장되지 않습니다'); return; }
+  cloud = db; let first = { h: true, s: true };
+  const timer = setTimeout(() => cloudStatus('⚠ 저장소 응답 없음 — 수정본이 아직 안 보일 수 있음'), 10000);
+  const sub = (col, apply, key) => db.collection(col).onSnapshot(snap => {
+    let n = 0; for (const c of snap.docChanges()) if (c.type !== 'removed' && apply(c.doc.data())) n++;
+    if (!snap.metadata.fromCache){ clearTimeout(timer); if (first[key]){ first[key] = false; if (!first.h && !first.s) cloudStatus(`☁ 저장소 연결됨 · 수정본 헥스 ${hexes.filter(h => h._edited).length}개`); } }
+    if (n){ terrCache = null; buildNet(); updateReview(); if (sel) select(sel); else draw(); }
+  }, e => { clearTimeout(timer); cloudStatus(`⚠ 저장소 오류 (${e.code})`); });
+  sub('hexEdits', applyHexDoc, 'h'); sub('sideEdits', applySideDoc, 's');
+}
 async function restore(){
+  if (ART) return null;
   if (!TT.compact){ try { const s = localStorage.getItem(LS_KEY); return s ? JSON.parse(s) : null; } catch(e){ return null; } }
   try { return await idbDo('readonly', s => s.get(LS_KEY)) || null; } catch(e){ return null; }
 }
-function setDirty(v){ dirty = v; document.getElementById('dirty').textContent = v ? '● 저장 안 된 변경 있음' : ''; }
+function setDirty(v){ dirty = v; if (ART){ if (v) cloudStatus('☁ 저장 대기…'); return; } document.getElementById('dirty').textContent = v ? '● 저장 안 된 변경 있음' : ''; }
 function msg(t){ const m = document.getElementById('msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 5000); }
 
 function setData(hx, sd, note){
@@ -383,7 +448,7 @@ function pendingLabels(){
 }
 function loadLabels(){
   if (!TT.compact) return;
-  fetch(`names/${TITLE_KEY}.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+  fetch(NAMES_JSON, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
     if (!j) return; LABELS = j.labels;
     document.getElementById('revMode').style.display = '';
     updateReview(); if (sel) select(sel); else draw();
@@ -644,7 +709,7 @@ function renderSides(){
   });
   box.innerHTML = `<table class="sides">${rows.join('')}</table><div class="hint" style="margin-top:4px">${TT.compact ? '도로·소로·철도 = 두 헥스가 그 선으로 연결됨 · 철도는 누를 때마다 단선 → 복선 → 없음 · 하천은 누를 때마다 소하천 → 대하천 → 볼가급 → 없음 · 호수·바다 = 헥스변이 넓은 물(짙은 남색 띠)' : '도로·소로·철도 = 두 헥스가 그 선으로 연결됨 · 하천 = 헥스변을 넘을 때 +비용 · 바다 = 헥스변 전체가 바다(통행 불가)'}</div>`;
   box.querySelectorAll('[data-side]').forEach(b => b.onclick = () => toggleSide(b.dataset.side, b.dataset.k));
-  box.querySelectorAll('[data-sok]').forEach(b => b.onclick = () => { const s = sideMap.get(b.dataset.sok); delete s.review; markSide(); });
+  box.querySelectorAll('[data-sok]').forEach(b => b.onclick = () => { const s = sideMap.get(b.dataset.sok); delete s.review; touchSide(s.id); markSide(); });
 }
 function getSide(id, create){
   let s = sideMap.get(id);
@@ -660,12 +725,12 @@ function toggleSide(id, k){
   if (!s.railroad) delete s.multiTrack;
   if ((k === 'seaBlocked' || k === 'lakeSide') && s[k]) delete s.river;
   if (k === 'river' && s[k]){ delete s.seaBlocked; delete s.lakeSide; }
-  delete s.review;
+  delete s.review; touchSide(id);
   if (Object.keys(s).length <= 2){ sideMap.delete(id); sideDoc.hexsides = sideDoc.hexsides.filter(x => x !== s); }
   markSide();
 }
 function markSide(){ buildNet(); store(); setDirty(true); updateReview(); select(sel); }
-function edit(fn){ if (!sel) return; fn(sel); terrCache = null; sel._edited = true; store(); setDirty(true); updateReview(); select(sel); }
+function edit(fn){ if (!sel) return; fn(sel); touchHex(sel.id); terrCache = null; sel._edited = true; store(); setDirty(true); updateReview(); select(sel); }
 function toggleTerrain(t){
   edit(h => {
     if (TT.water.includes(t)){ h.terrains = [t]; delete h.coastal; return; }
@@ -679,8 +744,8 @@ function toggleTerrain(t){
 function approve(){
   if (!sel) return;
   delete sel.review;
-  for (const n of sel.neighbors){ const s = sideMap.get(sideId(sel.id, n)); if (s) delete s.review; }
-  sel._edited = true; markSide();
+  for (const n of sel.neighbors){ const s = sideMap.get(sideId(sel.id, n)); if (s && s.review){ delete s.review; touchSide(s.id); } }
+  touchHex(sel.id); sel._edited = true; markSide();
 }
 function jumpReview(dir){
   const list = reviewList(); if (!list.length){ msg('검수 대상이 없습니다'); return; }
@@ -696,6 +761,7 @@ function jumpReview(dir){
 // ---------- 열기/저장 ----------
 async function writeFile(dir, name, text){ const fh = await dir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(text); await w.close(); }
 async function save(){
+  if (ART) return cloudFlush();
   const ht = dumpHexes(cleanHexes()), st = dumpSides(sideDoc);
   try {
     if (window.showDirectoryPicker){
@@ -760,12 +826,20 @@ window.addEventListener('keydown', e => {
   else if (k === 'p') jumpReview(-1);
   else if (k === 'e') nextEnd();
 });
-window.addEventListener('beforeunload', e => { if (storeT) storeNow(); if (dirty){ e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (storeT) (ART ? cloudFlush : storeNow)(); if (dirty){ e.preventDefault(); e.returnValue = ''; } });
 
 let drag = null;
-view.addEventListener('pointerdown', e => { view.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, ox, oy, moved: false }; });
+// 두 손가락: 확대·축소 (휴대폰)
+const pts = new Map(); let pinch = null;
+const pinchInfo = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; };
+view.addEventListener('pointerdown', e => { view.setPointerCapture(e.pointerId); const [px, py] = evPos(e); pts.set(e.pointerId, { x: px, y: py });
+  if (pts.size === 2){ pinch = { ...pinchInfo(), scale, ox, oy }; drag = null; return; }
+  drag = { x: e.clientX, y: e.clientY, ox, oy, moved: false }; });
 view.addEventListener('pointermove', e => {
   const [px, py] = evPos(e);
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: px, y: py });
+  if (pinch && pts.size === 2){ const p = pinchInfo(), ns = Math.min(3, Math.max(0.08, pinch.scale * p.d / Math.max(pinch.d, 1)));
+    ox = p.mx - (pinch.mx - pinch.ox) * ns / pinch.scale; oy = p.my - (pinch.my - pinch.oy) * ns / pinch.scale; scale = ns; queueDraw(); return; }
   if (drag){
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 4){ drag.moved = true; view.classList.add('drag'); }
@@ -777,7 +851,9 @@ view.addEventListener('pointermove', e => {
     tip.style.display = 'block'; tip.textContent = `${h.id}${nm} · ${h.terrains.map(t => KO[t]).join(', ')}`; tip.style.left = (px + 14) + 'px'; tip.style.top = (py + 14) + 'px'; }
   else tip.style.display = 'none';
 });
-view.addEventListener('pointerup', e => { if (drag && !drag.moved){ const [px, py] = evPos(e); select(pick(px, py)); } drag = null; view.classList.remove('drag'); });
+const ptEnd = e => { pts.delete(e.pointerId); if (pinch && pts.size < 2){ pinch = null; drag = null; } };
+view.addEventListener('pointercancel', e => { ptEnd(e); drag = null; });
+view.addEventListener('pointerup', e => { const wasPinch = !!pinch; ptEnd(e); if (!wasPinch && drag && !drag.moved){ const [px, py] = evPos(e); select(pick(px, py)); } drag = null; view.classList.remove('drag'); });
 view.addEventListener('pointerleave', () => { hover = null; tip.style.display = 'none'; draw(); });
 view.addEventListener('wheel', e => {
   e.preventDefault(); const [mx, my] = evPos(e);
@@ -795,13 +871,17 @@ document.title = `${TT.name} 지도 데이터 검수기`;
 document.getElementById('h1').textContent = `${TT.name} 지도 데이터 검수기`;
 document.querySelectorAll('.tkey').forEach(e => e.textContent = TITLE_KEY);
 document.querySelectorAll(TT.compact ? '.sic' : '.cb').forEach(e => e.style.display = 'none');
+if (ART){
+  for (const id of ['openBtn', 'saveBtn', 'titleSel', 'revLink']) document.getElementById(id).style.display = 'none';
+  document.getElementById('saveStep').innerHTML = '수정은 1초 뒤 자동 저장 (<b>☁</b> 표시). 로컬 반영은 Claude에게 "반영해줘"';
+}
 document.getElementById('terrMaxKey').textContent = TERR.length >= 10 ? '0' : TERR.length;
 const tsel = document.getElementById('titleSel'); tsel.value = TITLE_KEY;
 tsel.onchange = async () => { if (storeT) await storeNow(); location.search = '?title=' + tsel.value; };
 if (TT.tiles){
-  fetch(`../../data/${TITLE_KEY}/map_meta.json`).then(r => r.json()).then(m => {
+  fetch(`${DATA_DIR}/map_meta.json`).then(r => r.json()).then(m => {
     BOARDS = m.tiles.boards; MAP_W = m.image.width; MAP_H = m.image.height;
-    for (const b of BOARDS) for (let tx = 0; tx * 8192 < b.w; tx++) for (let ty = 0; ty * 8192 < b.h; ty++) tile(b, 3, tx, ty);   // 전체 보기용 1/8 타일 미리 받기
+    for (const b of BOARDS) for (let tx = 0; tx * TS(3) * 8 < b.w; tx++) for (let ty = 0; ty * TS(3) * 8 < b.h; ty++) tile(b, 3, tx, ty);   // 전체 보기용 1/8 타일 미리 받기
     fit();
   }).catch(() => alert('map_meta.json을 읽지 못했습니다'));
 } else {
@@ -826,7 +906,8 @@ Promise.all([restore(), Promise.all([HEX_JSON, SIDE_JSON].map(u => fetch(u, { ca
       return useSaved();
     }
     if (!ht || !st){ document.getElementById('loader').style.display = 'flex'; return; }
-    setData(JSON.parse(ht), JSON.parse(st)); baseStamp = fileStamp; storeNow();
+    setData(JSON.parse(ht), JSON.parse(st)); baseStamp = fileStamp;
+    if (ART) cloudStart(); else storeNow();
   });
 </script>
 </body>
