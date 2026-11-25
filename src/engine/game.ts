@@ -162,7 +162,7 @@ export interface GameRules {
   /** 날씨가 비행을 막는지 */
   flightAllowed?(weather: string, phase: 'movement' | 'reaction' | 'exploitation'): boolean;
   /** 게임 규칙이 이 항공 임무를 막는 이유 (없으면 null). 예: Case Blue 3.4b 소련 공군의 페이즈·거리 제한. dist = 기체마다 기지에서 목표까지 헥스 수 */
-  missionBlocked?(s: GameState, m: { side: Side; phase: 'movement' | 'reaction' | 'exploitation'; type: string; dist: number[] }): string | null;
+  missionBlocked?(s: GameState, m: { side: Side; phase: 'movement' | 'reaction' | 'exploitation'; type: string; dist: number[]; /** 임무기와 목표 (목표를 아직 안 골랐으면 null) */ aircraft?: Aircraft[]; target?: string | null }): string | null;
   /** 18.2a: 이 항모가 이 항공기를 실을 수 있는가 (예: 항모 이름이 적힌 기체만). 없으면 용량(Ship.capacity)만 봄 */
   carrierAllows?(ship: import('./units').Ship, a: import('./units').Aircraft): boolean;
   /** 18.2b: 이 항모가 정비 페이즈에 정비할 수 있는 기체 수 (기본: 전부, 손상이면 2) */

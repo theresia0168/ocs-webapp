@@ -441,7 +441,7 @@ export function missionPrecheck(s: GameState, ctx: Ctx, type: MissionType, aircr
   if (!ctx.rules.missionBlocked) return null;
   const planes = aircraftIds.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a);
   const onMapTarget = !!target && !isOffMap(target);
-  return ctx.rules.missionBlocked(s, { side, phase, type, dist: planes.map((a) => (onMapTarget && a.base && !isOffMap(a.base) ? airDistance(ctx, a.base, target as HexId) : 0)) });
+  return ctx.rules.missionBlocked(s, { side, phase, type, dist: planes.map((a) => (onMapTarget && a.base && !isOffMap(a.base) ? airDistance(ctx, a.base, target as HexId) : 0)), aircraft: planes, target });
 }
 
 export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
@@ -457,7 +457,7 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   const planes = o.aircraftIds.map((id) => air(s, id));
   if (!planes.length || planes.length > 4) throw new RuleError('임무 기체는 1–4기 (14.2a)');
   if (ctx.rules.missionBlocked) {
-    const why = ctx.rules.missionBlocked(s, { side, phase, type: o.type, dist: planes.map((a) => (a.base ? airDistance(ctx, a.base, o.target as HexId) : Infinity)) });
+    const why = ctx.rules.missionBlocked(s, { side, phase, type: o.type, dist: planes.map((a) => (a.base ? airDistance(ctx, a.base, o.target as HexId) : Infinity)), aircraft: planes, target: o.target });
     if (why) throw new RuleError(why);
   }
   const target = o.target;

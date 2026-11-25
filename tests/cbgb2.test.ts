@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { effectiveMA, onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -664,6 +664,38 @@ describe('스탈린의 후퇴 금지 (4.2)', () => {
     expect(noRetreatLifted(s)).toBe(false);
     s.pos.turn = cbTurn(1941, 11, 1);
     expect(noRetreatLifted(s)).toBe(true);
+  });
+});
+
+describe('모스크바 군관구 항공기 (3.4c·d)', () => {
+  const q = (s: GameState, aircraft: GameState['aircraft'], type: string, target: string | null) =>
+    CBGB2_RULES.missionBlocked!(s, { side: 'allied', phase: 'movement', type, dist: aircraft.map(() => 1), aircraft, target });
+  it('MMD 항공기는 모스크바에서 5헥스 안에서만 임무·기지 이동', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const mmd = s.aircraft.filter((a) => isMmd(a.name));
+    expect(mmd.length).toBeGreaterThan(0);
+    expect(s.aircraft.some((a) => a.side === 'axis' && isMmd(a.name))).toBe(false);
+    const a = mmd[0]!;
+    const near = hexes.find((h) => h.id.startsWith("GB ") && hexDistance(h.id, KREMLIN) === 5)!.id;
+    const far = hexes.find((h) => h.id.startsWith("GB ") && MOSCOW.every((m) => hexDistance(h.id, m) === 6 || hexDistance(h.id, m) > 6) && hexDistance(h.id, KREMLIN) < 12)!.id;
+    expect(inMmdArea(near)).toBe(true);
+    expect(inMmdArea(far)).toBe(false);
+    expect(q(s, [a], 'sweep', near)).toBeNull();
+    expect(q(s, [a], 'sweep', far)).toMatch(/3\.4c/);
+    expect(q(s, [a], 'transfer', far)).toMatch(/기지에만.*3\.4c/);
+    expect(q(s, [a], 'sweep', null)).toBeNull(); // 목표를 고르기 전
+  });
+  it('구역 안 기지의 다른 소련 항공기도 같은 제한 (3.4d) — 구역 밖으로 기지 이동은 가능, 구역 밖 기지의 항공기와 독일은 무관', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const other = s.aircraft.find((a) => a.side === 'allied' && !isMmd(a.name))!;
+    const far = hexes.find((h) => h.id.startsWith("GB ") && !inMmdArea(h.id) && hexDistance(h.id, KREMLIN) < 12)!.id;
+    other.base = KREMLIN;
+    expect(q(s, [other], 'barrage', far)).toMatch(/3\.4d/);
+    expect(q(s, [other], 'transfer', far)).toBeNull();
+    other.base = far;
+    expect(q(s, [other], 'barrage', far)).toBeNull();
+    const ge = s.aircraft.find((a) => a.side === 'axis')!;
+    expect(CBGB2_RULES.missionBlocked!(s, { side: 'axis', phase: 'movement', type: 'barrage', dist: [1], aircraft: [ge], target: far })).toBeNull();
   });
 });
 

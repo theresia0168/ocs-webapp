@@ -39,6 +39,7 @@ import { cbDate } from './calendar';
 import type { CbFeature } from './feature';
 import { markersFeature } from './markers';
 import { massiveChoosesFlight, massiveFeature } from './massive';
+import { mmdBlocked } from './mmd';
 import { moscowFeature } from './moscow';
 import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
@@ -66,6 +67,7 @@ export { noRetreatBlocks, noRetreatLifted } from './noRetreat';
 export { sovietArtilleryBlocked } from './sovietArtillery';
 export { GUDERIAN_MULT, startDatesInit } from './startDates';
 export { RED_AIR_RANGE, redAirBlocked } from './redAirForce';
+export { inMmdArea, isMmd, mmdBlocked, MMD_RANGE } from './mmd';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
 export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicTotals, usesStrategic, type StrategicChoice } from './strategic';
 export { evacuateProblem, STALIN_RAIL_COST, syncStalinMarker } from './stalin';
@@ -124,7 +126,7 @@ export const CBGB2_RULES: GameRules = {
   // 날씨표 Flight Effects: 제한 비행 = 항공 작전은 자기 정규 이동 페이즈에만 (정비는 평소대로)
   flightAllowed: (weather, phase) => !/비행 제한/.test(weather) || phase === 'movement',
   // 3.4b 소련 공군: 반응 페이즈 불가, 1942년 5월 전에는 이동 페이즈만, 소탕·포격·철도 차단은 20헥스 안
-  missionBlocked: redAirBlocked,
+  missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m),
   railCap: cbRailCapOf,
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다
   railBlocked: noRetreatBlocks,
