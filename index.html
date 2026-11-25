@@ -190,6 +190,11 @@
   #airfight .afbtns { display:flex; justify-content:flex-end; gap:8px; } #airfight .afbtns button { font-size:14px; padding:6px 14px; }
   #airfight .die { width:30px; height:30px; }
   @media (max-width: 760px) { #airfight { inset:8px; padding:10px; } #airfight .afgrid { grid-template-columns:1fr; } #airfight .afside.right .afroster, #airfight .afside.right h4 { justify-content:flex-start; text-align:left; } #airfight .afc { width:60px; height:60px; } }
+  .foldbtn { float:right; font-size:12px; padding:2px 8px; margin-left:8px; }
+  #pending.folded { display:flex !important; align-items:center; gap:10px; padding:6px 10px; max-height:none; }
+  #pending.folded button, #airfight.folded button, .foldbtn { white-space:nowrap; flex:none; }
+  #pending.folded .foldt, #airfight.folded .foldt { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #airfight.folded { inset:auto auto 18px 50%; transform:translateX(-50%); flex-direction:row; align-items:center; gap:12px; padding:8px 14px; max-width:min(720px, 92vw); overflow:hidden; }
   #pending .retrow { display:flex; align-items:center; gap:8px; margin:5px 0; } #pending .retrow img { width:30px; height:30px; } #pending .retrow select { margin-left:auto; }
   #pending { display:none; position:absolute; left:12px; bottom:12px; max-width:min(560px, calc(100% - 24px)); max-height:60%; overflow:auto; background:rgba(24,26,31,.96); border:1px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:13px; }
   #pending h3 { margin:0 0 6px; font-size:14px; }

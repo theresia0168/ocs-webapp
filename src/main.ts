@@ -1728,7 +1728,10 @@ function renderAirFight(): void {
     + `<span>${r.dice.join('+')} + ${r.aRating} − ${r.dRating} = <b>${r.total}</b></span>`
     + r.losses.map((l) => `<span class="chip ${l.hit ? 'hit' : 'ab'}">${esc(l.name)} ${l.killed ? '격추' : l.hit ? '이탈·손실' : '이탈'}</span>`).join('') + `</div>`).reverse().join('');
   const autoBtn = live ? (me === undefined ? btn('나머지 모두 자동', 'airauto:both') : me ? btn('내 쪽 나머지 자동', `airauto:${me}`) : '') : '';
-  el.innerHTML = `<div class="afh"><b>✈ ${title} · ${esc(placeName(ac.mission.target))}</b><span>14.3e · 공격측이 먼저 고르고 방어측이 맞설 기체를 고름</span></div>`
+  const fk = `${live ? 'L' : 'D'}|${ac.mission.target}|${ac.initIds.join(',')}`;
+  el.classList.toggle('folded', airFoldKey === fk);
+  if (airFoldKey === fk) { el.innerHTML = `<span class="foldt">✈ ${title} · ${status}</span>${btn('펼치기', 'afold:open')}`; return; }
+  el.innerHTML = `<div class="afh"><b>✈ ${title} · ${esc(placeName(ac.mission.target))}</b><span>14.3e · 공격측이 먼저 고르고 방어측이 맞설 기체를 고름 <button class="foldbtn" data-act="afold:close" title="잠시 접어 두고 지도 보기">접기 ▾</button></span></div>`
     + `<div class="afstat">${status}</div>`
     + `<div class="afgrid"><div class="afside left ${ac.initSide}"><h4>${initKo} · ${roleKo(ac.initSide)}</h4><div class="afroster">${ac.initIds.map(card).join('')}</div></div>`
     + `<div class="afzone">${zone}</div>`
@@ -1740,7 +1743,23 @@ function renderAirFight(): void {
 /** 항공 임무 종류 이름 */
 const TYPE_KO_AIR: Record<string, string> = { barrage: '포격/폭격', facility: '시설 포격/폭격', trainbusting: '항공 저지', antiship: '대함 포격/폭격', sweep: '전투기 초계', hipshoot: '힙 샷', transport: '항공 수송', drop: '공수 강하', transfer: '기지 이동' };
 
+/** 결정 패널·공중전 창 접기: 접은 창의 열쇠 (내용이 바뀌면 = 새 결정이면 다시 펼침) */
+let pendingFoldKey: string | null = null;
+let airFoldKey: string | null = null;
+
 function renderPending(): void {
+  const el = $('pending');
+  renderPendingInner();
+  el.classList.remove('folded');
+  if (el.style.display === 'none' || !el.innerHTML) return;
+  const head = (el.querySelector('h3')?.textContent ?? '결정 대기').trim();
+  if (pendingFoldKey === head) {
+    el.classList.add('folded');
+    el.innerHTML = `<span class="foldt">▸ ${esc(head)}</span>${btn('펼치기', 'pfold:open')}`;
+  } else el.insertAdjacentHTML('afterbegin', `<button class="foldbtn" data-act="pfold:close" title="잠시 접어 두고 지도 보기">접기 ▾</button>`);
+}
+
+function renderPendingInner(): void {
   const el = $('pending');
   const pr = game.pendingReturn;
   if (pr) {
@@ -2301,6 +2320,8 @@ async function onAct(a: string): Promise<void> {
       document.querySelectorAll<HTMLSelectElement>('#pending select[data-ret]').forEach((sel2) => { choices[sel2.dataset.ret!] = sel2.value; });
       run(cmd('chooseReturn', choices)); break;
     }
+    case 'pfold': pendingFoldKey = x === 'close' ? ($('pending').querySelector('h3')?.textContent ?? '결정 대기').trim() : null; render(); break;
+    case 'afold': { const ac = game.airCombat ?? game.lastAirCombat; airFoldKey = x === 'close' && ac ? `${game.airCombat ? 'L' : 'D'}|${ac.mission.target}|${ac.initIds.join(',')}` : null; render(); break; }
     case 'airclose': if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); render(); break;
     case 'bdef': {
       const keep = [...document.querySelectorAll<HTMLInputElement>('#pending input[data-bkeep]')].filter((i) => i.checked).map((i) => i.dataset.bkeep!);
