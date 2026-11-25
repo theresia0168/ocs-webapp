@@ -6,7 +6,7 @@
 import type { HexId } from './hexgrid';
 import type { GameState } from './game';
 import type { Ctx } from './supply';
-import { airCombatWaiting, syncCarrierPlanes } from './air';
+import { airCombatWaiting, syncCarrierPlanes, unattachedCarrierPlanes } from './air';
 import { otherSide, type Side } from './units';
 import { actingSide } from './sequence';
 import {
@@ -111,6 +111,8 @@ export const isCommand = (x: unknown): x is Command =>
 export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   if (!isCommand(c)) throw new RuleError('알 수 없는 명령');
   const f = REG[c.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
+  // 18.2: 아직 항모에 안 묶인 탑재기(이전 저장·시작 배치)는 명령 전에 묶어 둠 — 첫 명령(정비 등)부터 항모 기지로
+  if (unattachedCarrierPlanes(s)) { const t = JSON.parse(JSON.stringify(s)) as GameState; syncCarrierPlanes(ctx, t, t); s = t; }
   const actor = actorOf(s, c);
   const n0 = s.log.length;
   const r = autoResolveTrivial(ctx, f(ctx, s, ...(c.a as unknown[])));

@@ -100,6 +100,12 @@ export function syncCarrierPlanes(ctx: Ctx, prev: GameState, s: GameState): void
   if (sunk.length) logp(s, `  항모와 함께 죽은 유닛 더미로 (18.2c): ${sunk.join(', ')}`);
 }
 
+/** 아직 항모에 묶이지 않은 기체가 아군 항모 헥스(항공 기지 없음)에 있는가 — 이전 버전 저장·시나리오 시작 배치 */
+export function unattachedCarrierPlanes(s: GameState): boolean {
+  if (!s.ships.some((x) => x.kind === 'carrier' && !x.dead)) return false;
+  return s.aircraft.some((a) => !a.dead && !a.carrierId && a.base && a.arrivesTurn === undefined && !isOffMap(a.base) && !airbaseAt(s, a.base) && s.ships.some((x) => x.kind === 'carrier' && !x.dead && x.side === a.side && x.hex === a.base));
+}
+
 function activeLimit(s: GameState, base: string): number {
   if (isOffMap(base)) return Infinity;
   if (!airbaseAt(s, base)) return s.ships.some((x) => x.kind === 'carrier' && !x.dead && x.hex === base) ? Infinity : 0; // 항모는 용량만 (18.2a)

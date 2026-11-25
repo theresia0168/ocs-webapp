@@ -11,7 +11,7 @@ import {
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
-import { airCombatWaiting, airDistance, consolidateAirIssue, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
+import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
 import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens } from './engine/supply';
@@ -1231,8 +1231,9 @@ function renderActions(): void {
     if (!bases.size) parts.push('<div class="muted">정비할 비활성 항공기 없음</div>');
     for (const [b, list] of bases) {
       // 18.2b: 항모 탑재기 — 항모 이름, 정비 한도(전부, 손상 2기), 보급 없음
-      const cvs = [...new Set(list.map((a) => a.carrierId).filter(Boolean))].map((id) => game.ships.find((x) => x.id === id)!).filter(Boolean);
-      const label = cvs.length ? `항모 ${cvs.map((cv) => `${esc(cv.name)}${cv.damaged ? ' (손상 — 2기까지)' : ''}`).join(', ')} · ${hexLink(b)}` : esc(isOffMap(b) ? b.slice(4) : b);
+      const cvs = [...new Set(list.map((a) => cvOf(a)).filter(Boolean))].map((id) => game.ships.find((x) => x.id === id)!).filter(Boolean);
+      const cvLim = (cv: GameState['ships'][number]) => ctx.rules.carrierRefitLimit?.(cv) ?? (cv.damaged ? 2 : Infinity);
+      const label = cvs.length ? `항모 ${cvs.map((cv) => `${esc(cv.name)}${cvLim(cv) !== Infinity ? ` (${cv.damaged ? '손상 — ' : ''}정비 ${cvLim(cv)}기까지)` : ''}`).join(', ')} · ${hexLink(b)}` : esc(isOffMap(b) ? b.slice(4) : b);
       parts.push(`<div>${label}: ${list.map((a) => esc(a.name)).join(', ')} ${btn('정비', `refit:${b}`, cvs.length ? '18.2b: 항모는 실린 기체 전부(손상이면 2기), 보급 없음' : '')}</div>`);
     }
     // 공수 강하 계획 (14.10b·c): 공수 표시 유닛을 고르면 계획, 이미 있는 계획은 지연·취소
@@ -2571,6 +2572,13 @@ function showCharts(tab?: ChartTab, crt?: CrtPreset): void {
   openCharts({ terrain: map.terrain, ruleTip, tab, crt, hexTerrains });
 }
 
+/** 18.2: 이 기체가 실린(또는 다음 명령에서 실릴) 항모 id — 이전 저장처럼 아직 안 묶였으면 엔진과 같은 규칙으로 */
+function cvOf(a: Aircraft): string | undefined {
+  if (a.carrierId) return a.carrierId;
+  if (!a.base || isOffMap(a.base) || airbaseAt(game, a.base)) return undefined;
+  return carriersAt(game, a.side, a.base).find((cv) => carrierRoom(game, ctx, cv, [a]))?.id;
+}
+
 async function onAct(a: string): Promise<void> {
   const [k, x, y, z] = a.split(':');
   const side = acting() as Side;
@@ -2583,11 +2591,11 @@ async function onAct(a: string): Promise<void> {
       const lim = isOffMap(base) ? ctx.rules.offMapRefitLimit?.[base.slice(4)] : undefined;
       if (lim !== undefined) ids = ids.slice(0, Math.max(0, lim - (game.offMapRefitUsed?.[base.slice(4)] ?? 0)));
       // 항모 탑재기는 항모별 한도까지 (18.2b), 기지 항공기와 따로
-      const onCv = ids.filter((id) => game.aircraft.find((p) => p.id === id)?.carrierId);
+      const onCv = ids.filter((id) => cvOf(game.aircraft.find((p) => p.id === id)!));
       if (onCv.length) {
         const per = new Map<string, number>();
         ids = onCv.filter((id) => {
-          const cvId = game.aircraft.find((p) => p.id === id)!.carrierId!, cv = game.ships.find((x) => x.id === cvId);
+          const cvId = cvOf(game.aircraft.find((p) => p.id === id)!)!, cv = game.ships.find((x) => x.id === cvId);
           const cap = (cv && (ctx.rules.carrierRefitLimit?.(cv) ?? (cv.damaged ? 2 : Infinity))) ?? 0;
           const n = (per.get(cvId) ?? game.carrierRefitUsed?.[cvId] ?? 0);
           if (n >= cap) return false;
