@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { effectiveMA, onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -987,6 +987,30 @@ describe('GBII 승리 점수 (4.6)', () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles')));
     expect(CBGB2_RULES.victory!.evaluate(s, ctx).verdict).toBe('판정 없음');
   }, 60000);
+});
+
+describe('소련 보충표 두 번 (1.13b)', () => {
+  it('소련 증원 페이즈에, EatG 지도 C에 추축 전투 유닛이 있을 때 턴에 한 번 더 굴린다', () => {
+    let s = build('cbgb2-cb-7-3-7-4');
+    s = autoSetupAll(ctx, beginGame(ctx, s));
+    for (let n = 0; n < 60 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    expect(currentStep(s.pos).id).toBe('reinforcement');
+    for (const u of s.units) if (u.side === 'axis' && u.hex?.startsWith('EatG C')) u.hex = null;
+    expect(secondReplProblem(s)).toMatch(/추축 전투 유닛이 없음/);
+    const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!;
+    ge.hex = 'EatG C20.20';
+    expect(secondReplProblem(s)).toBeNull();
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('1.13'))!;
+    expect(feat.hexActions!(s, map, 'EatG C20.20').some((a) => a.id === 'repl2')).toBe(true);
+    const logs = s.log.length;
+    feat.actions!.repl2!(s, ctx, 'EatG C20.20');
+    expect(s.log.slice(logs).join(' / ')).toMatch(/보충표 \(1\.13\).*두 번째 굴림 \(1\.13b/);
+    expect(secondReplProblem(s)).toMatch(/턴에 한 번/);
+    expect(() => feat.actions!.repl2!(s, ctx, 'EatG C20.20')).toThrow(/턴에 한 번/);
+    // GBII만 쓰는 판에는 없다
+    const g = build('cbgb2-gbii-7-1');
+    expect(secondReplProblem(g)).not.toBeNull();
+  });
 });
 
 describe('모스크바 함락 중의 증원·재건 (4.7c·d)', () => {

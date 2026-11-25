@@ -62,7 +62,7 @@ export { cbMarkers, type CbArea, type CbMapSet, type CbMarkers, type CbScenarioI
 export { cbPlayArea, setCbPlayArea } from './area';
 export { CB_GROUND, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain, type CbWeather } from './weather';
 export { cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus } from './supplyTable';
-export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, type CbRepl } from './repls';
+export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, secondReplProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
 export { noRetreatBlocks, noRetreatLifted } from './noRetreat';

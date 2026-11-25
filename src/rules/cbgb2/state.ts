@@ -58,6 +58,8 @@ export interface CbMarkers {
   soup: Record<Side, number>; sausages: number; placed: Array<{ kind: 'soup' | 'sausage'; side: Side; hex: HexId; turn: number; pt: number; /** 1.11a 굴림을 했음 */ rolled?: boolean }>;
   /** 1.13a 싼 소련 보병: 보충표에서 Pax를 받은 턴, 이미 쓴 턴 */
   cheap?: { paxTurn: number; usedTurn: number };
+  /** 1.13b 소련 보충표 두 번째 굴림을 한 턴 */
+  repl2Turn?: number;
   /** 2.3 1941–42년 겨울 사건의 진행 (winter41.ts) */
   winter41?: { panje: string[]; mudSeen: boolean; trucks: boolean; frost: boolean; engines: boolean };
   /** 점유 추적 (control.ts): 헥스 → 가진 쪽 */

@@ -1,4 +1,6 @@
-// Case Blue + GBII 1.13 보충표 (VASSAL 모듈 CB Axis/Soviet Repl Table.jpg)와 1.13a 싼 소련 보병.
+// Case Blue + GBII 1.13 보충표 (VASSAL 모듈 CB Axis/Soviet Repl Table.jpg)와 1.13a 싼 소련 보병, 1.13b 소련 보충 두 번.
+//   1.13b: 추축 전투 유닛이 돈 강 북쪽(EatG C7.26–C46.07 사이)에 있으면 소련은 보충표를 두 번 굴린다.
+//   '돈 강 북쪽'은 지도 데이터로 가릴 수 없어, 소련 플레이어가 조건을 확인하고 버튼으로 두 번째 굴림을 한다 (턴에 한 번, EatG 지도 C에 추축 전투 유닛이 있을 때만 버튼이 보임).
 
 import type { GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
@@ -91,7 +93,7 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   if (plum) {
     for (const k of ['fighter', 'otherAir', 'pax', 'eq'] as const) res[k] = halve(res[k]);
     if (res.truck > 0) res.truck = 0;
-    lines.push('모스크바 함락 (4.7): 보충은 절반, 트럭 증원 없음. AR 4 유닛은 재건할 수 없음 (직접 지키세요)');
+    lines.push('모스크바 함락 (4.7): 보충은 절반, 트럭 증원 없음. AR 4 유닛은 재건할 수 없음 (자동)');
   }
   const pool = s.repls[side];
   pool.pax += res.pax; pool.eq += res.eq; pool.air += res.fighter + res.otherAir;
@@ -112,17 +114,36 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   return lines;
 }
 
+/** 1.13b 두 번째 굴림을 지금 못 하는 이유 (null = 가능). 조건(돈 강 북쪽의 추축 유닛) 자체는 플레이어가 확인한다 */
+export function secondReplProblem(s: GameState): string | null {
+  if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'reinforcement') return '소련 증원 페이즈에만 (1.13b)';
+  const sc = cbScenario(s);
+  if (!sc?.mapSets?.includes('EatG') || sc.noRepl) return '이 시나리오에는 해당 없음 (EatG 지도 C의 돈 강이 판에 없음)';
+  if (cbPeek(s)?.repl2Turn === s.pos.turn) return '두 번째 굴림은 턴에 한 번 (1.13b)';
+  if (!s.units.some((u) => u.side === 'axis' && !u.dead && u.kind === 'combat' && !!u.hex && u.hex.startsWith('EatG C'))) return 'EatG 지도 C에 추축 전투 유닛이 없음 (1.13b)';
+  return null;
+}
+
 export const replsFeature: CbFeature = {
   name: '1.13 보충표',
   beforeArrivals: rollCbRepls,
   hexActions(s, map, hex) {
     if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'reinforcement') return [];
     // 1.13a: 재건할 수 있는 곳(전투 모드 HQ 2헥스 안)에서만 보인다
+    const second = secondReplProblem(s) ? [] : [{ id: 'repl2', label: '보충표 한 번 더 (1.13b)', title: '추축 전투 유닛이 돈 강 북쪽, EatG C7.26과 C46.07 사이(양 끝 포함)에 있으면 소련은 보충표를 두 번 굴린다. 조건을 직접 확인하고 누르세요 — 턴에 한 번' }];
     const bad = cheapProblem(s, map, hex);
-    if (bad && /HQ 필요|증원 페이즈|지도 헥스|Pax를 받지|소총 사단이 없음/.test(bad)) return [];
-    return [{ id: 'cheap', label: `싼 보병 사단 재건 (Pax 1, 후보 ${cheapPool(s).length}개)`, title: '데드 파일의 12-2-2·11-1-1·10-0-1 소총 사단 가운데 하나를 무작위로 골라 완편으로 이 헥스에. 턴에 한 번 (1.13a)', disabled: bad ?? undefined }];
+    if (bad && /HQ 필요|증원 페이즈|지도 헥스|Pax를 받지|소총 사단이 없음/.test(bad)) return second;
+    return [...second, { id: 'cheap', label: `싼 보병 사단 재건 (Pax 1, 후보 ${cheapPool(s).length}개)`, title: '데드 파일의 12-2-2·11-1-1·10-0-1 소총 사단 가운데 하나를 무작위로 골라 완편으로 이 헥스에. 턴에 한 번 (1.13a)', disabled: bad ?? undefined }];
   },
   actions: {
+    repl2(s) {
+      const bad = secondReplProblem(s);
+      if (bad) throw new RuleError(bad);
+      cbMarkers(s).repl2Turn = s.pos.turn;
+      const lines = rollCbRepls(s, 'allied');
+      logp(s, '소련: 보충표 두 번째 굴림 (1.13b — 추축 전투 유닛이 돈 강 북쪽에 있음)');
+      notify(s, '소련 보충표 두 번째 굴림 (1.13b)', lines, 'roll');
+    },
     cheap(s, ctx, hex) {
     const bad = cheapProblem(s, ctx.map, hex);
     if (bad) throw new RuleError(bad);
