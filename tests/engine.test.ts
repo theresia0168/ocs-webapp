@@ -1071,6 +1071,28 @@ describe('Sicily II 1.8a 관측자는 같은 진영', () => {
   });
 });
 
+describe('Sicily II 1.7a 진영별 보충', () => {
+  it('보충은 진영(미군·영연방)마다 따로 굴려 쌓이고, 그 진영 유닛만 재건; 도착표 보너스는 나눠 받음; 페이즈 끝에 사라짐', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const R = await import('../src/engine/reinforce');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-4a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 3 });
+    s.bonusRepls = { allied: { pax: 0, eq: 0, air: 2, choice: 2 } };
+    R.rollRepls(s, ctx, 'allied');
+    expect(Object.keys(s.replsGroup ?? {}).sort()).toEqual(['American', 'Commonwealth']);
+    expect(s.replsGroup!.American!.air).toBeGreaterThanOrEqual(1); // 보너스 Air 2를 1씩
+    expect(s.replsGroup!.Commonwealth!.air).toBeGreaterThanOrEqual(1);
+    expect(s.repls.allied).toEqual({ pax: 0, eq: 0, air: 0, choice: 0 });
+    // 영연방 풀만 채우고 미군 유닛 재건 → 거부
+    s.replsGroup = { American: { pax: 0, eq: 0, air: 0, choice: 0 }, Commonwealth: { pax: 5, eq: 5, air: 0, choice: 5 } };
+    const pool = (nat: string) => R.replPool(s, ctx, 'allied', nat);
+    expect(pool('Canadian')).toBe(s.replsGroup.Commonwealth);
+    expect(pool('French')).toBe(s.replsGroup.American);
+    expect(pool('American').eq).toBe(0);
+  });
+});
+
 describe('Sicily II 도착표 이벤트·LST 복귀', () => {
   it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');

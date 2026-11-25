@@ -1242,7 +1242,9 @@ function renderActions(): void {
   }
   if (st.id === 'reinforcement' && ph) {
     const p = game.repls[ph];
-    parts.push(`<div>보충: Pax ${p.pax}, Eq ${p.eq}, 선택(Pax/Eq) ${p.choice}, Air ${p.air}</div>`);
+    const line = (q: typeof p) => `Pax ${q.pax}, Eq ${q.eq}, 선택(Pax/Eq) ${q.choice}, Air ${q.air}`;
+    if (ctx.rules.replGroupOf) parts.push(ctx.rules.replGroups[ph].map((g) => { const q = game.replsGroup?.[g] ?? { pax: 0, eq: 0, air: 0, choice: 0 }; return `<div>보충 (${esc(g)}): ${line(q)}</div>`; }).join('') + '<div class="muted">보충은 받은 진영의 유닛만 재건 (Sicily II 1.7a)</div>');
+    else parts.push(`<div>보충: ${line(p)}</div>`);
     const dead = game.units.filter((u) => u.side === ph && u.dead && !u.noRebuild);
     const reduced = selHex ? unitsAt(selHex).filter((u) => u.side === ph && u.stepsLost > 0) : [];
     if (dead.length || reduced.length) parts.push(`<div class="muted">재건 위치 = 선택 헥스 ${selHex ?? '(없음)'}</div><div class="btns">${[...dead, ...reduced].map((u) => btn(`재건: ${u.name}`, `rebuild:${u.id}`)).join('')}</div>`);

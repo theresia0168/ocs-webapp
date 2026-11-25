@@ -269,9 +269,12 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
     s.supplyPlan = undefined;
   }
   if (st.id === 'reinforcement' && ctx.rules.replsExpireEndOfPhase) {
-    const p = s.repls[phasingSide(s.pos)!];
-    if (p.pax || p.eq || p.air || p.choice) logp(s, '쓰지 않은 보충 소멸 (저장 불가)');
-    s.repls[phasingSide(s.pos)!] = { pax: 0, eq: 0, air: 0, choice: 0 };
+    const side = phasingSide(s.pos)!;
+    const groups = ctx.rules.replGroupOf ? ctx.rules.replGroups[side] : [];
+    const pools = [s.repls[side], ...groups.map((g) => s.replsGroup?.[g]).filter((x): x is NonNullable<typeof x> => !!x)];
+    if (pools.some((p) => p.pax || p.eq || p.air || p.choice)) logp(s, '쓰지 않은 보충 소멸 (저장 불가)');
+    s.repls[side] = { pax: 0, eq: 0, air: 0, choice: 0 };
+    for (const g of groups) if (s.replsGroup?.[g]) s.replsGroup[g] = { pax: 0, eq: 0, air: 0, choice: 0 };
   }
   const prevKey = `${s.pos.playerTurn}:${st.phase}`;
   s.pos = nextPos(s.pos);
@@ -593,7 +596,7 @@ export const Actions = {
   // 증원·보충
   chooseFirst: (p: GameState, side: Side) => act(p, (s) => R.chooseFirstPlayer(s, side)),
   rebuild: (ctx: Ctx, p: GameState, id: string, hex: HexId, steps = 1) => act(p, (s) => R.rebuildUnit(s, ctx, id, hex, steps)),
-  rebuildAir: (p: GameState, id: string, base: string) => act(p, (s) => R.rebuildAircraft(s, id, base)),
+  rebuildAir: (ctx: Ctx, p: GameState, id: string, base: string) => act(p, (s) => R.rebuildAircraft(s, id, base, ctx)),
   /** 13.9 부대 통합: 다단계 유닛 (증원 페이즈) */
   consolidate: (p: GameState, keepId: string, otherId: string) => act(p, (s) => R.consolidateUnits(s, keepId, otherId)),
   /** 13.9 (2)·(3) 다른 편제의 죽은 같은 유닛과 맞바꾸기 (증원 페이즈) */

@@ -157,6 +157,8 @@ export interface GameRules {
   rollRepl(side: Side, group: string, roll: number): { air: number; paxOrEq: number; pax: number };
   /** 재건 비용 (Rebuild Table) */
   rebuildCost(u: Unit): { eq: number; pax: number };
+  /** 보충을 국적 그룹별로 따로 받고 그 그룹 유닛만 재건 (예: Sicily II 1.7a — 미군·영연방, 독일·이탈리아). 반환 = replGroups의 그룹 이름 */
+  replGroupOf?(nationality: string | undefined): string;
   /** 보충은 저장 불가 (Sicily II) */
   replsExpireEndOfPhase: boolean;
   /** 오프맵 항공 기지 → 진입점(AEP) 거리 조회 */
@@ -265,6 +267,8 @@ export interface GameState {
   attackedHexes: HexId[];
   /** 보충 풀 (13.5) */
   repls: Record<Side, { pax: number; eq: number; air: number; choice: number }>;
+  /** 보충을 국적 그룹별로 따로 받는 타이틀(GameRules.replGroupOf, 예: Sicily II 1.7a 진영별)의 그룹 풀. 그 그룹 유닛만 재건에 쓴다 */
+  replsGroup?: Record<string, { pax: number; eq: number; air: number; choice: number }>;
   /** 공수 강하 계획 (14.10b) */
   dropPlans: Array<{ unitId: string; hex: HexId; turn: number }>;
   /** 진지·기지 공사 기록: 헥스 → 턴 */

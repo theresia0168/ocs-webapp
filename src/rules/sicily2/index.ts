@@ -268,6 +268,8 @@ export const SICILY2_RULES: GameRules = {
   alt: ALT,
   altModifiers,
   replGroups: { allied: ['American', 'Commonwealth'], axis: ['German', 'Italian'] },
+  // 1.7a: 진영별로 굴리고, 받은 보충은 그 진영 유닛만 재건
+  replGroupOf: (n) => SICILY2_RULES.factionOf!(n),
   rollRepl(side, _group, roll) {
     if (side === 'allied') {
       if (roll <= 6) return { air: 0, paxOrEq: 0, pax: 0 };

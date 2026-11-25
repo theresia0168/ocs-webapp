@@ -115,24 +115,39 @@ export function placeArrivals(s: GameState, ctx: Ctx, side: Side, schedule: Supp
 
 // ---------------- 보충·재건 (13.5) ----------------
 
+/** 보충 풀: 국적 그룹별로 받는 타이틀이면 그 그룹 풀, 아니면 진영 풀 */
+export function replPool(s: GameState, ctx: Ctx, side: Side, nationality?: string): GameState['repls'][Side] {
+  if (!ctx.rules.replGroupOf || !nationality) return s.repls[side]; // 국적 없는 유닛(시험용 등)은 진영 풀
+  const g = ctx.rules.replGroupOf(nationality);
+  return ((s.replsGroup ??= {})[g] ??= { pax: 0, eq: 0, air: 0, choice: 0 });
+}
+
 export function rollRepls(s: GameState, ctx: Ctx, side: Side): void {
-  const pool = s.repls[side];
+  const groups = ctx.rules.replGroups[side];
+  const byGroup = !!ctx.rules.replGroupOf;
+  const poolOf = (g: string) => (byGroup ? ((s.replsGroup ??= {})[g] ??= { pax: 0, eq: 0, air: 0, choice: 0 }) : s.repls[side]);
   const lines: string[] = [];
   const bonus = s.bonusRepls?.[side];
   if (bonus) {
-    pool.pax += bonus.pax; pool.eq += bonus.eq; pool.air += bonus.air; pool.choice += bonus.choice;
-    lines.push(`도착표 보너스: Air ${bonus.air}, Pax/Eq 선택 ${bonus.choice}`);
+    // 그룹별 풀이면 그룹마다 나눠 받음 (예: Sicily II 도착표 7월 31일 — 미군·영연방이 각각 Air 1 + Pax/Eq 1)
+    const k = byGroup ? groups.length : 1;
+    groups.slice(0, k).forEach((g, i) => {
+      const part = (n: number) => Math.floor(n / k) + (i < n % k ? 1 : 0);
+      const p = poolOf(g); p.pax += part(bonus.pax); p.eq += part(bonus.eq); p.air += part(bonus.air); p.choice += part(bonus.choice);
+    });
+    lines.push(`도착표 보너스: Air ${bonus.air}, Pax/Eq 선택 ${bonus.choice}${byGroup ? ` (${groups.join('·')}에 나눔)` : ''}`);
     delete s.bonusRepls![side];
   }
-  for (const g of ctx.rules.replGroups[side]) {
+  for (const g of groups) {
     const r = roll2d6(s.rng).total;
     const res = ctx.rules.rollRepl(side, g, r);
+    const pool = poolOf(g);
     pool.air += res.air; pool.choice += res.paxOrEq; pool.pax += res.pax;
     const txt = `${g} 2d6 = ${r} → ${[res.air && `Air ${res.air}`, res.paxOrEq && `Pax/Eq 선택 ${res.paxOrEq}`, res.pax && `Pax ${res.pax}`].filter(Boolean).join(', ') || '없음'}`;
     logp(s, `보충 굴림 (${g}) ${r} → ${txt.split('→ ')[1]}`);
     lines.push(txt);
   }
-  notify(s, `${side === 'allied' ? '연합' : '추축'} 보충 굴림 (13.5)`, [...lines, '받은 보충은 이번 페이즈에만 쓸 수 있음 (저장 불가)'], 'roll');
+  notify(s, `${side === 'allied' ? '연합' : '추축'} 보충 굴림 (13.5)`, [...lines, ...(byGroup ? ['보충은 받은 진영의 유닛만 재건할 수 있음 (Sicily II 1.7a)'] : []), '받은 보충은 이번 페이즈에만 쓸 수 있음 (저장 불가)'], 'roll');
 }
 
 function spend(pool: GameState['repls'][Side], kind: 'pax' | 'eq', n: number): boolean {
@@ -168,7 +183,7 @@ export function rebuildUnit(s: GameState, ctx: Ctx, unitId: string, hex: HexId, 
   if (u.kind === 'transport' && u.dead && u.selfLost) throw new RuleError('적의 행동으로 잃은 트럭만 재건할 수 있음 — 스스로 없애거나 소모로 잃은 트럭은 불가 (13.5e)');
   if (u.kind === 'transport' && u.faces.move.ma <= 10) throw new RuleError('수송 유닛은 트럭만 재건할 수 있음 — 수레·노새 등은 불가 (13.5e)');
   const cost = u.kind === 'transport' ? { eq: 1, pax: 0 } : ctx.rules.rebuildCost(u);
-  const pool = s.repls[side];
+  const pool = replPool(s, ctx, side, u.nationality);
   if (u.dead) {
     const n = u.steps > 1 ? Math.min(steps, u.steps) : 1;
     const paid = payRebuild(pool, { eq: cost.eq * n, pax: cost.pax * n });
@@ -184,14 +199,15 @@ export function rebuildUnit(s: GameState, ctx: Ctx, unitId: string, hex: HexId, 
 }
 
 /** 항공 재건: Air 1 = 2스텝 (Sicily II Rebuild Table) */
-export function rebuildAircraft(s: GameState, aircraftId: string, base: string): void {
+export function rebuildAircraft(s: GameState, aircraftId: string, base: string, ctx?: Ctx): void {
   if (currentStep(s.pos).id !== 'reinforcement') throw new RuleError('증원 페이즈에만');
   const side = phasingSide(s.pos)!;
   const a = s.aircraft.find((x) => x.id === aircraftId);
   if (!a || a.side !== side) throw new RuleError('아군기 아님');
-  if (s.repls[side].air < 1) throw new RuleError('Air 보충 없음');
+  const pool = ctx ? replPool(s, ctx, side, a.nationality) : s.repls[side];
+  if (pool.air < 1) throw new RuleError(`Air 보충 없음${ctx?.rules.replGroupOf ? ` (${ctx.rules.replGroupOf(a.nationality)} 진영 보충만, Sicily II 1.7a)` : ''}`);
   if (!a.dead && a.stepsLost === 0) throw new RuleError('손상 없음');
-  s.repls[side].air -= 1;
+  pool.air -= 1;
   if (a.dead) {
     if (activeAirAt(s, base) + 1 > activeAirLimit(s, base)) throw new RuleError(`${base}: 활성 항공기 한도 ${activeAirLimit(s, base)}기(14.2a) — 다른 기지를 고르세요`);
     a.dead = false; a.base = base; a.active = true; a.stepsLost = 0; // 13.5f: 활성으로
