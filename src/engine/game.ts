@@ -79,6 +79,8 @@ export interface GameRules {
     spOnly?(s: GameState, side: Side): boolean;
     /** 산개 (3.3e) */
     scatter?: Side[];
+    /** 이 헥스로 유닛 공수 강하를 계획·실행할 수 없는 이유 (없으면 null). 예: Case Blue 3.4f 소련 공수는 보급 중인 HQ에서 10헥스 안 */
+    targetBlocked?(s: GameState, side: Side, hex: HexId): string | null;
     /** 공수 성공 굴림 수정치 (3.3e가 말하는 '표의 연합 −1') */
     drm?: Partial<Record<Side, number>>;
   };

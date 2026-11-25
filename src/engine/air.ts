@@ -2,7 +2,7 @@
 
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
-import { activeAirAt, activeAirLimit, airbaseAt, combatUnitsAt, dumpsAt, logp, RuleError, unitById, unitsAt, type GameState, notify, type NoticeStep } from './game';
+import { activeAirAt, activeAirLimit, airbaseAt, combatUnitsAt, dumpsAt, logp, RuleError, unitById, unitsAt, type GameRules, type GameState, notify, type NoticeStep } from './game';
 import { enemyZoc, negatedHexes } from './movement';
 import { d6, roll2d6 } from './rng';
 import { actingSide, currentStep } from './sequence';
@@ -840,6 +840,7 @@ function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: 
   const units = (o.cargoUnitIds ?? []).map((id) => unitById(s, id));
   const dr = ctx.rules.airDrop;
   if (units.length && dr?.spOnly?.(s, side)) throw new RuleError(side === 'axis' ? '추축 공수는 SP만 — 전투 유닛은 항공 수송으로 (2.3b)' : '7월 14일 턴 뒤로 연합 공수는 SP만 (3.3c)');
+  if (units.length) { const why = dr?.targetBlocked?.(s, side, target); if (why) throw new RuleError(why); }
   for (const u of units) {
     if (!u.para && !o.glider) throw new RuleError(`${u.name}: 공수 표시 유닛만 (14.10a)`);
     { const why = landedTransportBlock(u); if (why) throw new RuleError(why); }
@@ -919,7 +920,7 @@ function scatterHex(ctx: Ctx, hex: HexId, die: number): HexId | null {
 
 
 /** 공수 강하 계획 (14.10b): 항공 유닛 정비 페이즈에 2턴 이상 앞서 */
-export function planDrop(s: GameState, unitId: string, hex: HexId, turn: number): void {
+export function planDrop(s: GameState, unitId: string, hex: HexId, turn: number, rules?: GameRules): void {
   if (currentStep(s.pos).id !== 'refit') throw new RuleError('공수 강하 계획은 항공 유닛 정비 페이즈에 (14.10b)');
   s.dropPlans = s.dropPlans.filter((p) => p.turn >= s.pos.turn); // 날짜가 지난 계획은 없어짐
   const u = unitById(s, unitId);
@@ -928,6 +929,7 @@ export function planDrop(s: GameState, unitId: string, hex: HexId, turn: number)
   if (!Number.isInteger(turn) || turn < s.pos.turn + 2) throw new RuleError('적어도 2턴 앞서 계획 (14.10b)');
   if (turn > s.lastTurn) throw new RuleError(`마지막 턴(${s.lastTurn}) 뒤로는 계획할 수 없음`);
   if (s.dropPlans.some((p) => p.unitId === unitId)) throw new RuleError('이미 다른 공수 강하 계획에 있음 (14.10b)');
+  { const why = rules?.airDrop?.targetBlocked?.(s, u.side, hex); if (why) throw new RuleError(why); }
   s.dropPlans.push({ unitId, hex, turn });
   // 계획 내용은 비밀 (14.10b) — 기록은 양쪽이 보므로 세웠다는 것만. 자기 계획은 정비 페이즈 패널에서 봄
   logp(s, `${u.side === 'axis' ? '추축' : '연합'}: 공수 강하 계획을 세움 (14.10b — 내용은 비공개)`);

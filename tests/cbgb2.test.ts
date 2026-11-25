@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { effectiveMA, onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -664,6 +664,30 @@ describe('스탈린의 후퇴 금지 (4.2)', () => {
     expect(noRetreatLifted(s)).toBe(false);
     s.pos.turn = cbTurn(1941, 11, 1);
     expect(noRetreatLifted(s)).toBe(true);
+  });
+});
+
+describe('소련 공수 제한 (3.4f)', () => {
+  it('보급 중인 소련 HQ에서 10헥스 안에만 — 멀거나 HQ에 보급선이 없으면 거부, 독일은 무관', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const hqs = s.units.filter((u) => u.side === 'allied' && u.kind === 'hq' && onMap(u));
+    // 보급 중인 HQ 하나를 확실히 만든다: 소련 보급원 헥스에 놓는다
+    const hq = hqs[0]!;
+    hq.hex = CBGB2_RULES.supplySources(s, map, 'allied')[0]!;
+    expect(inTraceSupply(s, ctx, hq)).toBe(true);
+    const near = hexes.find((h) => hexDistance(h.id, hq.hex!) === 10 && hqs.every((u) => u === hq || hexDistance(h.id, u.hex!) > 10))!.id;
+    expect(sovietDropBlocked(s, ctx, 'allied', near)).toBeNull();
+    expect(CBGB2_RULES.airDrop!.targetBlocked!(s, 'allied', near)).toBeNull();
+    const far = hexes.find((h) => h.id.startsWith('GB ') && hqs.every((u) => hexDistance(h.id, u.hex!) > 10))!.id;
+    expect(sovietDropBlocked(s, ctx, 'allied', far)).toMatch(/소련 HQ가 없음 \(3\.4f\)/);
+    expect(sovietDropBlocked(s, ctx, 'axis', far)).toBeNull();
+    // 근처의 HQ가 모두 보급선 밖이면 거부: 그 HQ만 남기고 멀리 떨어진 독일 후방으로 옮긴다
+    const ge = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat');
+    const deep = hexes.find((h) => h.id.startsWith('GB A1.') && hqs.every((u) => hexDistance(h.id, u.hex!) > 12) && !ge.some((u) => u.hex === h.id));
+    if (deep) {
+      hq.hex = deep.id;
+      if (!inTraceSupply(s, ctx, hq)) expect(sovietDropBlocked(s, ctx, 'allied', deep.id)).toMatch(/보급선이 없음 \(3\.4f\)/);
+    }
   });
 });
 

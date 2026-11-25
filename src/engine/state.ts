@@ -564,7 +564,7 @@ export const Actions = {
   airAuto: (ctx: Ctx, p: GameState, side: Side) => act(p, (s) => A.airCombatAuto(s, ctx, side), true),
   /** 귀환 기지 고르기 (14.1c) */
   chooseReturn: (ctx: Ctx, p: GameState, choices: Record<string, string>) => act(p, (s) => A.chooseReturn(s, ctx, choices), true),
-  planDrop: (p: GameState, unitId: string, hex: HexId, turn: number) => act(p, (s) => A.planDrop(s, unitId, hex, turn)),
+  planDrop: (p: GameState, unitId: string, hex: HexId, turn: number) => act(p, (s) => A.planDrop(s, unitId, hex, turn, actCtx?.rules)),
   changeDropPlan: (p: GameState, unitId: string, how: 'delay' | 'cancel') => act(p, (s) => A.changeDropPlan(s, unitId, how)),
   // 보급
   fuelHq: (ctx: Ctx, p: GameState, hqId: string) => act(p, (s) => logp(s, fuelHq(s, ctx, unitById(s, hqId)))),
