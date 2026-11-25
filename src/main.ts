@@ -850,17 +850,20 @@ function onPlaceClick(place: string, m: ClickMods): void {
   render();
 }
 
-function onStackDblClick(hex: HexId, kind: 'ground' | 'air' | 'ship' = 'ground'): void {
+function onStackDblClick(hex: HexId, kind: 'ground' | 'air' | 'ship' = 'ground', hitId?: string): void {
   const vs = viewerSide();
   if (!map.hex(hex)) return; // 박스·트레이에서는 펼치지 않음
-  const sides = kind === 'air' ? game.aircraft.filter((a) => !a.dead && a.base === hex && a.arrivesTurn === undefined).map((a) => a.side)
+  // 항공기는 항모마다 별개 기지 (18.2): 누른 스택의 항모만
+  const grp = kind === 'air' ? (game.aircraft.find((a) => `air:${a.id}` === hitId)?.carrierId ?? '') : '';
+  const sides = kind === 'air' ? game.aircraft.filter((a) => !a.dead && a.base === hex && a.arrivesTurn === undefined && (a.carrierId ?? '') === grp).map((a) => a.side)
     : kind === 'ship' ? game.ships.filter((sh) => !sh.dead && sh.hex === hex && sh.arrivesTurn === undefined).map((sh) => sh.side)
     : unitsAt(hex).map((u) => u.side);
   // 4.9a: 적 지상 스택·적 기지의 항공기는 맨 위만 보임 (함선은 지금처럼 모두 보임)
   if (vs && kind !== 'ship' && sides.some((sd) => sd !== vs)) { flash(kind === 'air' ? '적 기지의 항공기는 볼 수 없습니다 (전장의 안개 4.9a)' : '적 스택 속은 볼 수 없습니다 (전장의 안개 4.9a)'); return; }
-  const same = view.state.expandedHex === hex && (view.state.expandedKind ?? 'ground') === kind;
+  const same = view.state.expandedHex === hex && (view.state.expandedKind ?? 'ground') === kind && (view.state.expandedGroup ?? '') === grp;
   view.state.expandedHex = same || sides.length < 2 ? null : hex;
   view.state.expandedKind = kind;
+  view.state.expandedGroup = grp || undefined;
   selHex = hex;
   render();
 }
@@ -1561,7 +1564,7 @@ function unitCard(u: Unit): string {
 function airCard(a: Aircraft): string {
   const af = airFace(a);
   return `<label class="uhead"><input type="checkbox" data-selair="${a.id}" ${selAir.has(a.id) ? 'checked' : ''}>${thumb(a.images?.[a.stepsLost ? 1 : 0])} <span class="uname ${a.side}">${esc(a.name)}</span></label>
-    <div>${a.airType} · 공중전 ${af.airCombatParen ? `(${af.airCombat})` : af.airCombat} · 포격 ${af.barrage}${af.capacityT ? ` · 수송 ${af.capacityT}T` : ''} · 항속 ${a.range} · ${a.active ? '활성' : '비활성'}${a.stepsLost ? ' · 손상' : ''}${a.flown ? ' · 임무 완료' : ''}</div>`;
+    <div>${a.airType} · 공중전 ${af.airCombatParen ? `(${af.airCombat})` : af.airCombat} · 포격 ${af.barrage}${af.capacityT ? ` · 수송 ${af.capacityT}T` : ''} · 항속 ${a.range} · ${a.active ? '활성' : '비활성'}${a.stepsLost ? ' · 손상' : ''}${a.flown ? ' · 임무 완료' : ''}${a.carrierId ? ` · 항모 ${esc(game.ships.find((x) => x.id === a.carrierId)?.name ?? '')} 탑재 (18.2)` : ''}</div>`;
 }
 
 const placeName = (p: string): string => {
@@ -1625,7 +1628,8 @@ function renderUnits(): void {
   const strip = [
     ...ground.map((u) => `<img src="${esc(counterUrl(faceImage(u) ?? ''))}" class="${sel.has(u.id) ? 'sel' : ''}" data-pick="u:${u.id}" title="${esc(u.name)}">`),
     ...ships.map((x) => `<img src="${esc(counterUrl(x.images?.[x.damaged ? 1 : 0] ?? ''))}" class="${selShip.has(x.id) ? 'sel' : ''}" data-pick="s:${x.id}" title="${esc(x.name + (x.kind === 'landingCraft' && factionKo(x.nationality) ? ` (${factionKo(x.nationality)} 몫, 용량 ${x.capacity ?? 0})` : ''))}">`),
-    ...air.map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`),
+    // 항모마다 별개 기지 (18.2): 항모별로 모아서, 툴팁에 항모 이름
+    ...[...air].sort((x, y) => (x.carrierId ?? '').localeCompare(y.carrierId ?? '')).map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name + (a.carrierId ? ` · 항모 ${game.ships.find((x) => x.id === a.carrierId)?.name ?? ''}` : ''))}">`),
   ];
   const cards: string[] = [];
   const MAX = 3;

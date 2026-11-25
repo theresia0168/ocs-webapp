@@ -137,3 +137,17 @@ describe('온라인: 상대 진영의 공수 강하 계획은 보내지 않음 (
     expect(stripState(g, 'allied').rng.seed).toBe(0);
   });
 });
+
+describe('항모는 항모마다 별개 기지 (18.2, Sicily II 시나리오 3)', () => {
+  it('시작부터 같은 헥스의 두 항모에 탑재기가 이름대로 따로 묶임, Ju.88만 활성 (시나리오 3 특별 규칙)', () => {
+    const s = start('sicily2-3b', 1);
+    const cvs = s.ships.filter((x) => x.kind === 'carrier');
+    expect(new Set(cvs.map((x) => x.hex)).size).toBe(1);
+    for (const a of s.aircraft.filter((x) => /CV-[IF]/.test(x.name))) {
+      const cv = cvs.find((x) => x.id === a.carrierId)!;
+      expect(cv).toBeTruthy();
+      expect(cv.name.startsWith(a.name.includes('CV-I') ? 'Indom' : 'Formid')).toBe(true);
+    }
+    expect(s.aircraft.filter((a) => a.active).every((a) => a.name.includes('Ju.88'))).toBe(true);
+  });
+});

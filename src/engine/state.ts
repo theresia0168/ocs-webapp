@@ -163,6 +163,8 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
 export function beginGame(ctx: Ctx, prev: GameState): GameState {
   actCtx = ctx;
   const s = clone(prev);
+  // 18.2: 시작 배치에서 항모 헥스에 놓인 탑재기를 처음부터 그 항모에 묶음 (같은 헥스의 항모가 여럿이면 항모마다 따로 — 화면도 항모별 기지로)
+  if (A.unattachedCarrierPlanes(s)) A.syncCarrierPlanes(ctx, s, s);
   onEnterStep(s, ctx, null);
   // 규칙서 6.0 시나리오 5: 연합 이동 페이즈 도중에서 시작 — 앞 단계는 처리하되 항공 정비·증원은 이미 끝난 것으로
   if (s.scenario?.startStep) {

@@ -22,6 +22,8 @@ export interface MapViewState {
   expandedHex: HexId | null;
   /** 펼친 스택의 종류 (없으면 지상 유닛) — 항공기·함선 스택도 더블클릭으로 펼침 */
   expandedKind?: 'ground' | 'air' | 'ship';
+  /** 항공기 스택을 펼쳤을 때 그 항모 id (같은 헥스의 항모마다 별개 기지 — 18.2). 없으면 항모에 안 실린 그 헥스 항공기 */
+  expandedGroup?: string;
   /** 선택한 항공기·함선 (지도·박스에서 테두리 표시) */
   selectedAir?: Set<string>;
   selectedShips?: Set<string>;
@@ -145,7 +147,7 @@ export class MapView {
   private imgCache = new Map<string, HTMLImageElement | null>();
   onHexClick: (id: HexId, m: ClickMods) => void = () => {};
   onCounterClick: (unitId: string, m: ClickMods) => void = () => {};
-  onStackDblClick: (hex: HexId, kind: 'ground' | 'air' | 'ship') => void = () => {};
+  onStackDblClick: (hex: HexId, kind: 'ground' | 'air' | 'ship', hitId?: string) => void = () => {};
   /** 카운터 오른쪽 클릭 (모드 메뉴 등) */
   onCounterMenu: (unitId: string, clientX: number, clientY: number) => void = () => {};
   onHover: (id: HexId | null, clientX: number, clientY: number) => void = () => {};
@@ -243,7 +245,7 @@ export class MapView {
       if (performance.now() - this.touchDblAt < 600) return; // 두 번 탭으로 이미 처리 (브라우저가 dblclick도 보내는 경우)
       const hit = this.counterAt(e.clientX, e.clientY);
       const h = hit?.hex ?? this.hexAt(e.clientX, e.clientY);
-      if (h) this.onStackDblClick(h, stackKind(hit?.id));
+      if (h) this.onStackDblClick(h, stackKind(hit?.id), hit?.id);
     });
     canvas.addEventListener('pointerleave', () => this.onHover(null, 0, 0));
     canvas.addEventListener('wheel', (e) => {
@@ -309,7 +311,7 @@ export class MapView {
         if (lt && now - lt.t < 350 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 30) {
           this.lastTap = null; this.touchDblAt = now;
           const x = e.clientX, y = e.clientY;
-          setTimeout(() => { const hit = this.counterAt(x, y); const h = hit?.hex ?? this.hexAt(x, y); if (h) this.onStackDblClick(h, stackKind(hit?.id)); }, 0);
+          setTimeout(() => { const hit = this.counterAt(x, y); const h = hit?.hex ?? this.hexAt(x, y); if (h) this.onStackDblClick(h, stackKind(hit?.id), hit?.id); }, 0);
         } else this.lastTap = { x: e.clientX, y: e.clientY, t: now };
       }
       if (this.touches.size < 2 && this.pinch) { this.pinch = null; this.drag = null; }
@@ -890,17 +892,26 @@ export class MapView {
       this.hits.push({ id: `sp:${src.hex}`, hex: src.hex, x: h.px.x - 92, y: h.px.y - 84, w: 80, h: 80 });
     }
     // 지도 위 기지의 항공기: 지상 스택처럼 맨 위 한 장 + 가장자리 두께 + 개수 (헥스를 누르면 전부 보임)
+    // 항모(18.2)는 항모마다 별개 기지: 같은 헥스에 항모가 여럿이면 항모별 스택으로 나란히, 아래에 항모 이름
     const air = new Map<string, typeof g.aircraft>();
-    for (const a of g.aircraft) if (!a.dead && a.base && !a.base.startsWith('off:') && a.arrivesTurn === undefined) (air.get(a.base) ?? air.set(a.base, []).get(a.base)!).push(a);
-    for (const [hx, list0] of air) {
+    for (const a of g.aircraft) if (!a.dead && a.base && !a.base.startsWith('off:') && a.arrivesTurn === undefined) { const k = `${a.base}|${a.carrierId ?? ''}`; (air.get(k) ?? air.set(k, []).get(k)!).push(a); }
+    const slot = new Map<string, number>(); // 헥스마다 다음 스택의 x 오프셋 (항모 이름표 폭만큼 벌림)
+    for (const [key, list0] of [...air].sort(([a], [b]) => a.localeCompare(b))) {
+      const [hx, cvId] = key.split('|') as [string, string];
       const h = this.map.hex(hx); if (!h) continue;
+      const dx = slot.get(hx) ?? 0;
       const enemy = this.hidden(list0[0]!.side);
       const sel = this.state.selectedAir;
       // 맨 위: 선택한 것 > 활동 > 비활동
       const rank = (a: (typeof list0)[number]) => (sel?.has(a.id) ? 2 : a.active ? 1 : 0);
       const top = enemy ? visibleTopAir(list0)! : [...list0].sort((a, b) => rank(a) - rank(b)).at(-1)!;
-      const S = 40, x = h.px.x + 12, y = h.px.y - 62;
-      if (this.isExpanded(hx, 'air')) { this.placeholder(x, y, S); continue; }
+      const cv = cvId ? g.ships.find((sh) => sh.id === cvId) : undefined;
+      this.ctx.font = 'bold 10px system-ui, sans-serif';
+      const lw = cv ? this.ctx.measureText(cv.name).width + 10 : 0;
+      const S = 40, step = Math.max(S + 8, lw + 4), x = h.px.x + 12 + dx + (step - S) / 2, y = h.px.y - 62;
+      slot.set(hx, dx + step);
+      if (cv) this.badge(x + S / 2, y + S + 7, cv.name, '#16324a', '#fff', 10);
+      if (this.isExpanded(hx, 'air') && (this.state.expandedGroup ?? '') === cvId) { this.placeholder(x, y, S); continue; }
       if (list0.length > 1) this.drawEdges(x, y, S, list0.length, top.side);
       const im = this.counterImage(top.images?.[top.stepsLost && top.images[1] ? 1 : 0]);
       if (im) { this.ctx.globalAlpha = top.active ? 1 : 0.55; this.ctx.drawImage(im, x, y, S, S); this.ctx.globalAlpha = 1; }
@@ -1013,7 +1024,8 @@ export class MapView {
     if (kind === 'air') {
       const sel = this.state.selectedAir;
       const rank = (a: GameState['aircraft'][number]) => (sel?.has(a.id) ? 2 : a.active ? 1 : 0);
-      list = g.aircraft.filter((a) => !a.dead && a.base === hex && a.arrivesTurn === undefined).sort((a, b) => rank(a) - rank(b))
+      const grp = this.state.expandedGroup ?? '';
+      list = g.aircraft.filter((a) => !a.dead && a.base === hex && a.arrivesTurn === undefined && (a.carrierId ?? '') === grp).sort((a, b) => rank(a) - rank(b))
         .map((a) => ({ id: `air:${a.id}`, draw: (x, y, S) => this.drawAirCounter(a, x, y, S) }));
     } else if (kind === 'ship') {
       const rank = (sh: GameState['ships'][number]) => (sh.kind === 'landingCraft' ? 0 : 1);
@@ -1023,7 +1035,8 @@ export class MapView {
     if (!list.length) return;
     const c = this.ctx;
     const S = 72, gap = 10, pad = 10;
-    const title = `${hex} · ${list.length}${kind === 'air' ? '기' : kind === 'ship' ? '척' : '유닛'}`;
+    const cvName = kind === 'air' && this.state.expandedGroup ? g.ships.find((sh) => sh.id === this.state.expandedGroup)?.name : undefined;
+    const title = `${hex}${cvName ? ` · 항모 ${cvName}` : ''} · ${list.length}${kind === 'air' ? '기' : kind === 'ship' ? '척' : '유닛'}`;
     c.font = '12px system-ui, sans-serif';
     const w = Math.max(list.length * S + (list.length - 1) * gap + pad * 2, c.measureText(title).width + pad * 2), hgt = S + pad * 2 + 18;
     const x0 = h.px.x - w / 2, y0 = h.px.y - 40 - hgt;
