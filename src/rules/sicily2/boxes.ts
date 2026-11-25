@@ -76,6 +76,7 @@ function exit(s: GameState, ctx: Ctx, unitIds: string[], shipIds: string[], hex:
     if (!h.features.nrp) throw new RuleError('Floating Forces 박스에서는 NRP 헥스로만 (1.5b)');
     const nrp = h.features.nrp as boolean | { restrictedUse?: boolean };
     if (typeof nrp === 'object' && nrp.restrictedUse && !sicilyPeek(s).northernInvasion && !(s.ports['6.19']?.owner === 'allied' && s.ports['5.15']?.owner === 'allied')) throw new RuleError('18.28 NRP는 연합이 트라파니·마르살라를 장악한 뒤에만 (1.5b, 3.4c 북부 상륙이면 처음부터)');
+    { const why = ctx.rules.shipMoveLimit?.(s, sh, hex, ctx.map); if (why) throw new RuleError(why); }
     sh.hex = hex;
     logp(s, `${sh.name}: Floating Forces → NRP ${hex} (0 MP, 1.5b)`);
   }

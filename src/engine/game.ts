@@ -110,6 +110,8 @@ export interface GameRules {
   afterTitleAirCombat?(s: GameState, ctx: { map: MapData; rules: GameRules }, title: string, data: unknown, survivors: Aircraft[], aborted: string[]): void;
   /** 이 헥스의 지도 대공 (14.4). 없으면 지도 표시값 그대로. 예: Sicily II 2.2c 추축 고유 대공 — 연합 임무에만, 연합이 들어가면 영구 제거 */
   mapFlak?(s: GameState, map: MapData, hex: HexId, missionSide: Side): number;
+  /** 이 함선을 이 헥스로 옮길 수 없는 타이틀 전용 이유 (예: Sicily II 시나리오 6 — 7월 10일 전투 함선은 NRP 두 곳만). 없으면 null */
+  shipMoveLimit?(s: GameState, ship: Ship, to: HexId, map: MapData): string | null;
   /** 함선이 들어갈 수 없는 헥스 (예: Sicily II 3.4a 기뢰 구역) */
   shipForbiddenHex?(hex: HexId, map: MapData): boolean;
   /** 공사 제한 (예: Sicily II 1.3): 지을 수 없으면 그 이유. kind = 진지·새 항공 기지·기존 기지 개량·비행장 */

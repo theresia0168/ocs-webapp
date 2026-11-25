@@ -16,6 +16,8 @@ export interface Sicily2Scenario extends ScenarioRules {
   extraArrivals?: Array<{ name: string; turn: number }>;
   /** 도착표의 턴 끝 이벤트 대신 이 시나리오 고유 이벤트만 (끝난 턴 → 영구 제거할 항공 유닛 이름 정규식 문자열 — 저장 파일에 들어가므로 문자열) */
   ownTurnEnd?: Record<number, string[]>;
+  /** 이 턴에 연합 전투 함선(항모·순양함·구축함)이 쓸 수 있는 NRP 수 (시나리오 6: 7월 10일 두 곳) */
+  warshipNrpLimit?: { turn: number; max: number };
 }
 
 const VP_RULES = [
@@ -69,7 +71,7 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
   },
   'sicily2-6b': {
     setupOrder: ['axis', 'allied'],
-    name: '시나리오 6: Triumph & Folly', reserveMarkers: { axis: 0, allied: 0 }, startTurn: 1, lastTurn: 16, firstPlayer: 'allied', gs: { axis: 2, allied: 4 }, portDamage: 'roll', axisAirActivation: true, noReplTurns: { allied: [1] },
+    name: '시나리오 6: Triumph & Folly', reserveMarkers: { axis: 0, allied: 0 }, startTurn: 1, lastTurn: 16, firstPlayer: 'allied', gs: { axis: 2, allied: 4 }, portDamage: 'roll', axisAirActivation: true, noReplTurns: { allied: [1] }, warshipNrpLimit: { turn: 1, max: 2 },
     victory: VP_RULES,
     special: ['추축 배치는 시나리오 5와 같음', '배치 뒤 주사위로 활성 독일·이탈리아 항공 유닛 수를 정함', '7월 10일에 항모·순양함·구축함은 NRP 두 곳만 사용, 상륙정은 모든 NRP', '항구 피해(1.10a)와 상륙정 분할(1.10b)', '7월 10일 연합 보충 굴림 생략'],
   },

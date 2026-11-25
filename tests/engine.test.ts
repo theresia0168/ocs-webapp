@@ -1026,6 +1026,29 @@ describe('Sicily II 2.2c 고유 대공', () => {
   });
 });
 
+describe('Sicily II 시나리오 6: 7월 10일 전투 함선 NRP 두 곳', () => {
+  it('7월 10일 연합 항모·순양함·구축함은 NRP 두 곳까지, 상륙정·다른 턴·다른 시나리오는 제한 없음', async () => {
+    const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
+    const { shipMoveLimit } = await import('../src/rules/sicily2/construction');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-6b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+    const war = s.ships.filter((x) => x.side === 'allied' && x.kind !== 'landingCraft' && x.hex === '45.01');
+    expect(war.length).toBeGreaterThan(3);
+    expect(shipMoveLimit(s, war[0]!, '37.05', map)).toBeNull(); // 두 번째 NRP
+    war[0]!.hex = '37.05';
+    expect(shipMoveLimit(s, war[1]!, '60.03', map)).toMatch(/NRP 2곳/); // 세 번째 NRP
+    expect(shipMoveLimit(s, war[1]!, '37.05', map)).toBeNull();
+    expect(shipMoveLimit(s, war[1]!, '44.01', map)).toBeNull(); // NRP가 아닌 바다
+    const lc = s.ships.find((x) => x.kind === 'landingCraft')!;
+    expect(shipMoveLimit(s, lc, '60.03', map)).toBeNull();
+    s.pos = { ...s.pos, turn: 2 };
+    expect(shipMoveLimit(s, war[1]!, '60.03', map)).toBeNull();
+    const s5 = buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
+    const w5 = s5.ships.find((x) => x.side === 'allied' && x.kind !== 'landingCraft')!;
+    expect(shipMoveLimit(s5, w5, '60.03', map)).toBeNull();
+  });
+});
+
 describe('Sicily II 도착표 이벤트·LST 복귀', () => {
   it('7월 14일 턴 끝: 글라이더·전략 폭격기 영구 제거, 상륙정 12·DUKW 4로; LST 제거 시 1–6턴 뒤 복귀', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');

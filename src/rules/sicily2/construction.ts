@@ -30,3 +30,15 @@ export const buildLimit: NonNullable<GameRules['buildLimit']> = (s, side, kind) 
 
 /** 3.4a: 지도에 인쇄된 기뢰 구역(Sea Mine) 헥스에는 함선이 들어갈 수 없다 */
 export const shipForbiddenHex: NonNullable<GameRules['shipForbiddenHex']> = (hex, map) => !!map.hex(hex)?.features.seaMines;
+
+/**
+ * 시나리오 6: 7월 10일 연합 항모·순양함·구축함은 NRP 두 곳만 쓴다 (영연방 지원 하나, 미군 하나). 상륙정은 모든 NRP.
+ * ⚠ 해석: 그 턴에 연합 전투 함선이 머무는 NRP 헥스가 두 곳을 넘게 되는 이동을 막는다 (지나가는 것은 막지 않음)
+ */
+export const shipMoveLimit: NonNullable<GameRules['shipMoveLimit']> = (s, ship, to, map) => {
+  const lim = (s.scenario as { warshipNrpLimit?: { turn: number; max: number } } | undefined)?.warshipNrpLimit;
+  if (!lim || s.pos.turn !== lim.turn || ship.side !== 'allied' || ship.kind === 'landingCraft' || !map.hex(to)?.features.nrp) return null;
+  const used = new Set(s.ships.filter((x) => x.id !== ship.id && x.side === 'allied' && x.kind !== 'landingCraft' && !x.dead && x.hex && map.hex(x.hex)?.features.nrp).map((x) => x.hex!));
+  used.add(to);
+  return used.size > lim.max ? `7월 10일 연합 항모·순양함·구축함은 NRP ${lim.max}곳만 (시나리오 6 특별 규칙 — 지금 ${[...used].filter((h) => h !== to).join(', ')})` : null;
+};

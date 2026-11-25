@@ -208,6 +208,7 @@ export function moveShip(s: GameState, ctx: Ctx, shipId: string, to: HexId): voi
     for (const n of ctx.map.neighbors(h)) if (!dist.has(n) && ok(n)) { dist.set(n, d + 1); q.push(n); }
   }
   if (!dist.has(to) || to === sh.hex) throw new RuleError(`도달 불가 (속도 ${speed})`);
+  { const why = ctx.rules.shipMoveLimit?.(s, sh, to, ctx.map); if (why) throw new RuleError(why); }
   sh.mpSpent = dist.get(to)!;
   logp(s, `${sh.name}: ${sh.hex} → ${to}`);
   sh.hex = to;
