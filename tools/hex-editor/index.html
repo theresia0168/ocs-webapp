@@ -59,6 +59,7 @@
   .tg.on.road { background:#111; border-color:#ddd; }
   .tg.on.track { background:#8a5a12; border-color:#f0a030; }
   .tg.on.railroad { background:#7a1020; border-color:#ff5060; }
+  .tg.on.railroad.multi { background:#b01830; border-color:#fff; border-style:double; border-width:3px; font-weight:bold; }
   .tg.on.river { background:#164a99; border-color:#5aa0ff; }
   .tg.on.seaBlocked { background:#333; border-color:#fff; }
   .tg.on.lakeSide { background:#0a2a80; border-color:#9fd0ff; }
@@ -129,7 +130,8 @@
   <div class="legend">
     <span class="lg" style="background:#111;border:1px solid #ddd"></span><span>도로 (헥스 사이 연결선)</span>
     <span class="lg" style="background:repeating-linear-gradient(90deg,#f0a030 0 6px,transparent 6px 10px)"></span><span>소로 (track)</span>
-    <span class="lg" style="background:#e01030"></span><span>철도</span>
+    <span class="lg" style="background:#e01030"></span><span>철도 (단선)</span>
+    <span class="lg" style="background:linear-gradient(#e01030 0 35%,#fff 35% 65%,#e01030 65%);height:11px"></span><span>철도 복선 (Case Blue + GBII — 철도 버튼을 한 번 더)</span>
     <span class="lg" style="background:#2f7bff"></span><span>소하천 (헥스변 위 굵은 선)</span>
     <span class="lg cb" style="background:#1450c8;height:11px"></span><span class="cb">대하천</span>
     <span class="lg cb" style="background:#0a2a80;height:14px"></span><span class="cb">볼가급 하천</span>
@@ -172,6 +174,7 @@ const TITLES = {
     water: ['sea', 'lake'], settle: [['', '없음'], ['village', '마을'], ['minorCity', '소도시'], ['majorCity', '대도시']],
     sides: [['road','도로'],['track','소로'],['railroad','철도'],['river','하천'],['lakeSide','호수·바다']],
     riverVals: ['minor', 'major', 'volga'],
+    multiTrack: true, // 철도 단선·복선 구분 (hexsides의 multiTrack)
   },
 };
 const TITLE_KEY = TITLES[new URLSearchParams(location.search).get('title')] ? new URLSearchParams(location.search).get('title') : 'sicily2';
@@ -445,8 +448,10 @@ function draw(){
       const off = (i - (conns.length - 1) / 2) * 9, nx = -(g.by - g.ay), ny = g.bx - g.ax, nl = Math.hypot(nx, ny);
       const sx = nx / nl * off, sy = ny / nl * off, t = 0.28;
       ctx.beginPath(); ctx.moveTo(g.mx + (g.ax - g.mx) * t * 2 + sx, g.my + (g.ay - g.my) * t * 2 + sy); ctx.lineTo(g.mx + (g.bx - g.mx) * t * 2 + sx, g.my + (g.by - g.my) * t * 2 + sy);
-      ctx.lineWidth = 6; ctx.strokeStyle = k === 'road' ? '#fff' : 'rgba(0,0,0,.5)'; ctx.setLineDash([]); ctx.stroke();
-      ctx.lineWidth = 4; ctx.strokeStyle = col; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+      const multi = k === 'railroad' && s.multiTrack; // 복선: 굵은 선 가운데에 흰 줄 (두 줄로 보이게)
+      ctx.lineWidth = multi ? 11 : 6; ctx.strokeStyle = k === 'road' ? '#fff' : 'rgba(0,0,0,.5)'; ctx.setLineDash([]); ctx.stroke();
+      ctx.lineWidth = multi ? 9 : 4; ctx.strokeStyle = col; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+      if (multi){ ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); }
     });
     if (s.review && s.review.length){ ctx.fillStyle = '#ff00ff'; ctx.fillRect(g.mx - 5, g.my - 5, 10, 10); }
   }
@@ -634,10 +639,10 @@ function renderSides(){
   const rows = sel.neighbors.map(n => byId[n]).filter(Boolean).sort((a, b) => DIRS.indexOf(dirOf(sel, a)) - DIRS.indexOf(dirOf(sel, b))).map(b => {
     const id = sideId(sel.id, b.id), s = sideMap.get(id) || {}, rv = s.review && s.review.length;
     return `<tr class="${rv ? 'rev' : ''}"><td class="dir">${dirOf(sel, b)}<br><span class="hint">${b.id}</span></td><td>
-      ${SIDEF.map(([k, ko]) => `<button class="tg ${k} ${s[k] ? 'on' : ''}" data-side="${id}" data-k="${k}">${k === 'river' && RIVER_KO[s[k]] ? RIVER_KO[s[k]] : ko}</button>`).join('')}
+      ${SIDEF.map(([k, ko]) => `<button class="tg ${k} ${s[k] ? 'on' : ''} ${k === 'railroad' && s.railroad && s.multiTrack ? 'multi' : ''}" data-side="${id}" data-k="${k}">${k === 'river' && RIVER_KO[s[k]] ? RIVER_KO[s[k]] : k === 'railroad' && TT.multiTrack && s.railroad ? (s.multiTrack ? '철도 복선' : '철도 단선') : ko}</button>`).join('')}
       ${rv ? `<div class="hint">${s.review.join(', ')} <button class="sm" data-sok="${id}">✔</button></div>` : ''}</td></tr>`;
   });
-  box.innerHTML = `<table class="sides">${rows.join('')}</table><div class="hint" style="margin-top:4px">${TT.compact ? '도로·소로·철도 = 두 헥스가 그 선으로 연결됨 · 하천은 누를 때마다 소하천 → 대하천 → 볼가급 → 없음 · 호수·바다 = 헥스변이 넓은 물(짙은 남색 띠)' : '도로·소로·철도 = 두 헥스가 그 선으로 연결됨 · 하천 = 헥스변을 넘을 때 +비용 · 바다 = 헥스변 전체가 바다(통행 불가)'}</div>`;
+  box.innerHTML = `<table class="sides">${rows.join('')}</table><div class="hint" style="margin-top:4px">${TT.compact ? '도로·소로·철도 = 두 헥스가 그 선으로 연결됨 · 철도는 누를 때마다 단선 → 복선 → 없음 · 하천은 누를 때마다 소하천 → 대하천 → 볼가급 → 없음 · 호수·바다 = 헥스변이 넓은 물(짙은 남색 띠)' : '도로·소로·철도 = 두 헥스가 그 선으로 연결됨 · 하천 = 헥스변을 넘을 때 +비용 · 바다 = 헥스변 전체가 바다(통행 불가)'}</div>`;
   box.querySelectorAll('[data-side]').forEach(b => b.onclick = () => toggleSide(b.dataset.side, b.dataset.k));
   box.querySelectorAll('[data-sok]').forEach(b => b.onclick = () => { const s = sideMap.get(b.dataset.sok); delete s.review; markSide(); });
 }
@@ -649,7 +654,10 @@ function getSide(id, create){
 function toggleSide(id, k){
   const s = getSide(id, true);
   if (k === 'river' && TT.riverVals){ const i = TT.riverVals.indexOf(s.river); if (i + 1 < TT.riverVals.length) s.river = TT.riverVals[i + 1]; else delete s.river; }
+  // 철도 (단선·복선을 가르는 타이틀): 없음 → 단선 → 복선 → 없음
+  else if (k === 'railroad' && TT.multiTrack){ if (!s.railroad) s.railroad = true; else if (!s.multiTrack) s.multiTrack = true; else { delete s.railroad; delete s.multiTrack; } }
   else if (s[k]) delete s[k]; else s[k] = true;
+  if (!s.railroad) delete s.multiTrack;
   if ((k === 'seaBlocked' || k === 'lakeSide') && s[k]) delete s.river;
   if (k === 'river' && s[k]){ delete s.seaBlocked; delete s.lakeSide; }
   delete s.review;
