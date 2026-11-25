@@ -175,6 +175,7 @@ export function rebuildUnit(s: GameState, ctx: Ctx, unitId: string, hex: HexId, 
   const u = unitById(s, unitId);
   if (u.side !== side) throw new RuleError('아군 유닛만');
   if (u.noRebuild) throw new RuleError('재건 불가 유닛 (13.5c)');
+  { const why = ctx.rules.rebuildBlocked?.(s, u); if (why) throw new RuleError(why); }
   if (enemyZoc(s, ctx.map, side).has(hex)) throw new RuleError('적 ZOC 안에서는 재건 불가 (4.5a K)');
   const hq = s.units.find((h) => h.side === side && h.kind === 'hq' && onMap(h) && hexDistance(h.hex!, hex) <= 2
     && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg') && (!ctx.rules.hqServes || ctx.rules.hqServes(h, u)));

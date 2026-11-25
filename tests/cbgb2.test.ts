@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { effectiveMA, onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -987,6 +987,36 @@ describe('GBII 승리 점수 (4.6)', () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles')));
     expect(CBGB2_RULES.victory!.evaluate(s, ctx).verdict).toBe('판정 없음');
   }, 60000);
+});
+
+describe('모스크바 함락 중의 증원·재건 (4.7c·d)', () => {
+  it('함락 중에는 AR 4 소련 증원과 트럭 증원이 도착하지 않고, AR 4 유닛은 재건 불가 — 함락 전에는 그대로', () => {
+    const s = build('cbgb2-gbii-7-1');
+    updateControl(s);
+    const due = s.units.filter((u) => u.side === 'allied' && u.arrivesTurn !== undefined);
+    const ar4 = due.find((u) => u.ar === 4 && u.kind !== 'transport')!;
+    const other = due.find((u) => u.ar !== 4 && u.kind !== 'transport')!;
+    expect(ar4 && other).toBeTruthy();
+    ar4.arrivesTurn = s.pos.turn; other.arrivesTurn = s.pos.turn;
+    // 함락 전: 아무것도 빼지 않는다
+    expect(withholdArrivals(s, 'allied')).toEqual([]);
+    expect(ar4.arrivesTurn).toBe(s.pos.turn);
+    expect(moscowRebuildBlocked(s, ar4)).toBeNull();
+    // 독일이 모스크바 헥스 4개를 가짐
+    for (const h of MOSCOW.slice(0, 4)) cbMarkers(s).control![h] = 'axis';
+    expect(moscowFallen(s)).toBe(true);
+    expect(withholdArrivals(s, 'axis')).toEqual([]);
+    const lines = withholdArrivals(s, 'allied');
+    expect(lines.join(' / ')).toMatch(/4\.7c/);
+    expect(ar4.arrivesTurn).toBeUndefined();
+    expect(ar4.dead && ar4.noRebuild).toBe(true);
+    expect(other.arrivesTurn).toBe(s.pos.turn); // AR 4가 아닌 증원은 그대로
+    // 나중에 올 AR 4 증원은 아직 건드리지 않는다
+    expect(s.units.some((u) => u.side === 'allied' && u.ar === 4 && u.arrivesTurn !== undefined && u.arrivesTurn > s.pos.turn)).toBe(true);
+    const dead4 = s.units.find((u) => u.side === 'allied' && u.ar === 4 && onMap(u))!;
+    expect(CBGB2_RULES.rebuildBlocked!(s, dead4)).toMatch(/4\.7c/);
+    expect(CBGB2_RULES.rebuildBlocked!(s, s.units.find((u) => u.side === 'axis' && u.ar === 4)!)).toBeNull();
+  });
 });
 
 describe('모스크바 함락 효과 (4.7)', () => {

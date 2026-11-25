@@ -181,6 +181,8 @@ export interface GameRules {
   /** 보충표 (13.5): 국적 그룹별로 주사위 → 결과 */
   replGroups: Record<Side, string[]>;
   rollRepl(side: Side, group: string, roll: number): { air: number; paxOrEq: number; pax: number };
+  /** 게임 규칙이 이 유닛의 재건을 막는 이유 (없으면 null). 예: Case Blue 4.7c 모스크바 함락 중 AR 4 소련 유닛 */
+  rebuildBlocked?(s: GameState, u: Unit): string | null;
   /** 재건 비용 (Rebuild Table) */
   rebuildCost(u: Unit): { eq: number; pax: number };
   /** 보충을 국적 그룹별로 따로 받고 그 그룹 유닛만 재건 (예: Sicily II 1.7a — 미군·영연방, 독일·이탈리아). 반환 = replGroups의 그룹 이름 */

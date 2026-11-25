@@ -41,7 +41,7 @@ import { markersFeature } from './markers';
 import { massiveChoosesFlight, massiveFeature } from './massive';
 import { sovietDropBlocked } from './airdrop';
 import { mmdBlocked, mmdSetupBases } from './mmd';
-import { moscowFeature } from './moscow';
+import { moscowFeature, moscowRebuildBlocked } from './moscow';
 import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
 import { redAirBlocked } from './redAirForce';
@@ -70,6 +70,7 @@ export { sovietArtilleryBlocked } from './sovietArtillery';
 export { GUDERIAN_MULT, startDatesInit } from './startDates';
 export { RED_AIR_RANGE, redAirBlocked } from './redAirForce';
 export { inMmdArea, isMmd, mmdBlocked, MMD_RANGE } from './mmd';
+export { moscowRebuildBlocked, withholdArrivals } from './moscow';
 export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
 export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicTotals, usesStrategic, type StrategicChoice } from './strategic';
@@ -131,6 +132,7 @@ export const CBGB2_RULES: GameRules = {
   // 3.4b 소련 공군: 반응 페이즈 불가, 1942년 5월 전에는 이동 페이즈만, 소탕·포격·철도 차단은 20헥스 안
   missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m),
   airDrop: { targetBlocked: (s, side, hex) => { const map = cbMap(); return map ? sovietDropBlocked(s, { map, rules: CBGB2_RULES }, side, hex) : null; } }, // 3.4f
+  rebuildBlocked: moscowRebuildBlocked, // 4.7c
   setupBases: mmdSetupBases, // 3.4c MMD 항공기의 배치·도착 기지
   railCap: cbRailCapOf,
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다
