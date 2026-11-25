@@ -206,6 +206,13 @@
   #cbfight .afsplit { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; text-align:center; }
   #cbfight .afrounds { flex-direction:row; flex-wrap:wrap; } #cbfight .afround { font-size:12px; padding:3px 10px; }
   #cbfight .afbtns { flex-wrap:wrap; }
+  :is(#airfight, #cbfight) .afh b .hexgo { font-size:inherit; }
+  .hexgo { color:#ffde7a; text-decoration:underline dotted; cursor:pointer; font-weight:600; } .hexgo:hover { color:#fff1b8; }
+  #cbfight .supbox { border:1px solid rgba(201,138,39,.35); border-radius:8px; padding:6px 10px; background:rgba(0,0,0,.18); display:flex; flex-direction:column; gap:3px; }
+  #cbfight .suph { font-size:13px; } #cbfight .suph .bad { color:#ff8a80; }
+  #cbfight .sprow { display:flex; align-items:center; gap:10px; font-size:13px; padding:2px 4px; border-radius:6px; } #cbfight .sprow.on { background:rgba(255,222,122,.08); }
+  #cbfight .sprow .spsrc { color:#b8ae9a; flex:1; } #cbfight .sprow .spamt { display:flex; align-items:center; gap:6px; } #cbfight .sprow .spamt b { min-width:42px; text-align:center; }
+  #cbfight .sprow button { padding:0 8px; font-size:14px; line-height:20px; }
   /* 주사위 굴리기를 기다리는 동안: 결정 버튼·고르는 카운터 잠금 (접기 버튼은 그대로) */
   body.gating :is(#cbfight, #airfight) :is(.afbtns, .afc[data-act], .afc[data-air-pick]), body.gating #pending .btns { pointer-events:none; opacity:.4; filter:grayscale(.6); }
   body.gating :is(#cbfight, #airfight) .afc.can { animation:none; }

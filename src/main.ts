@@ -14,7 +14,7 @@ import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue,
 import { airCombatWaiting, airDistance, consolidateAirIssue, isOffMap, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
-import { accessibleDumps, totalTokens } from './engine/supply';
+import { defaultAttackPlan, type SupplyPlan, accessibleDumps, totalTokens } from './engine/supply';
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit,
@@ -192,7 +192,7 @@ function renderNotice(): void {
   const el = $('notice');
   if (game.notices?.length) takeNotices(game, null);
   const n = noticeQ[0];
-  if (!n) { el.style.display = 'none'; view.setFocus(null); if (savedCam) { view.flyCamera(savedCam); savedCam = null; } return; }
+  if (!n) { el.style.display = 'none'; view.setFocus(gotoFocus ? { hex: gotoFocus, color: '#ffde3b' } : null); if (savedCam) { view.flyCamera(savedCam); savedCam = null; } return; }
   el.className = n.tone ?? 'info';
   el.style.display = 'block';
   const cnt = noticeQ.length > 1 ? `<span class="cnt">알림 ${noticeQ.length}개 남음</span>` : '';
@@ -1748,7 +1748,8 @@ function renderAirFight(): void {
   const fk = `${live ? 'L' : 'D'}|${ac.mission.target}|${ac.initIds.join(',')}`;
   el.classList.toggle('folded', airFoldKey === fk);
   if (airFoldKey === fk) { el.innerHTML = `<span class="foldt">✈ ${title} · ${status}</span>${btn('펼치기', 'afold:open')}`; return; }
-  el.innerHTML = `<div class="afh"><b>✈ ${title} · ${esc(placeName(ac.mission.target))}</b><span>14.3e · 공격측이 먼저 고르고 방어측이 맞설 기체를 고름 <button class="foldbtn" data-act="afold:close" title="잠시 접어 두고 지도 보기">접기 ▾</button></span></div>`
+  const tgt = ac.mission.target, tName = placeName(tgt);
+  el.innerHTML = `<div class="afh"><b>✈ ${title} · ${map.hex(tgt) ? (tName && tName !== tgt ? `${esc(tName)} (${hexLink(tgt)})` : hexLink(tgt)) : esc(tName)}</b><span>14.3e · 공격측이 먼저 고르고 방어측이 맞설 기체를 고름 <button class="foldbtn" data-act="afold:close" title="잠시 접어 두고 지도 보기">접기 ▾</button></span></div>`
     + `<div class="afstat">${status}</div>`
     + `<div class="afgrid"><div class="afside left ${ac.initSide}"><h4>${initKo} · ${roleKo(ac.initSide)}</h4><div class="afroster">${ac.initIds.map(card).join('')}</div></div>`
     + `<div class="afzone">${zone}</div>`
@@ -1758,6 +1759,56 @@ function renderAirFight(): void {
 }
 
 // ---------------- 지상 전투 창 (9.0) ----------------
+
+/** 헥스 번호 링크: 누르면 열린 창을 접고 그 헥스로 날아가 잠깐 강조 */
+let gotoFocus: HexId | null = null;
+let gotoTimer = 0;
+const hexLink = (h: string) => (map.hex(h) ? `<span class="hexgo" role="link" tabindex="0" data-act="hexgo:${esc(h)}" title="지도에서 ${esc(h)} 보기">${esc(h)}</span>` : esc(h));
+/** 이미 이스케이프한 글 속 헥스 번호(12.34)를 링크로 — 규칙 번호(9.12e·12.4)는 그대로 */
+const hexLinks = (html: string) => html.replace(/(^|[\s(·,:→])(\d{1,2}\.\d{2})(?![\d.a-z])/g, (_m, pre: string, h: string) => pre + hexLink(h));
+
+/** 전투 보급 지정 (12.4: 어느 저장소에서 낼지는 플레이어가). 열쇠(목표·유닛·전투)가 바뀌면 기본값으로 */
+let supKey = '';
+let supPlan: SupplyPlan | null = null;
+let supView: { def: SupplyPlan; max: Record<string, number> } | null = null;
+type SupRow = { id: string; hex: string; tokens: number; direct: boolean; via: string[] };
+function supplyRows(side: Side, units: Unit[]): SupRow[] {
+  const m = new Map<string, SupRow>();
+  for (const u of units) for (const a of accessibleDumps(game, ctx, side, u.hex!, u)) {
+    const r = m.get(a.dump.id) ?? m.set(a.dump.id, { id: a.dump.id, hex: dumpHex(game, a.dump) ?? '?', tokens: a.dump.unlimited ? 999 : a.dump.tokens, direct: false, via: [] }).get(a.dump.id)!;
+    if (!a.via) r.direct = true;
+    else { const hq = game.units.find((x) => x.id === a.via); if (hq?.hex && !r.via.includes(hq.hex)) r.via.push(hq.hex); }
+  }
+  return [...m.values()].sort((a, b) => a.tokens - b.tokens);
+}
+/** 방어측 기본 지불 = 엔진과 같은 순서 (방어 유닛마다 닿는 저장소에서, ★ → 작은 것부터) */
+function defaultDefPlan(side: Side, defs: Unit[], cost: number): SupplyPlan {
+  for (const u of defs) {
+    const acc = accessibleDumps(game, ctx, side, u.hex!, u);
+    const pref = new Set(acc.filter((a) => a.preferred).map((a) => a.dump.id));
+    const ds = [...new Map(acc.map((a) => [a.dump.id, a.dump])).values()].sort((a, b) => Number(pref.has(b.id)) - Number(pref.has(a.id)) || a.tokens - b.tokens);
+    if (ds.reduce((x, d) => x + (d.unlimited ? 999 : d.tokens), 0) < cost) continue;
+    const plan: SupplyPlan = {}; let k = cost;
+    for (const d of ds) { const t = Math.min(d.unlimited ? 999 : d.tokens, k); if (t) { plan[d.id] = t; k -= t; } if (!k) break; }
+    return plan;
+  }
+  return {};
+}
+/** 보급원 표: 닿는 저장소마다 헥스(링크)·남은 양·직접/사령부, 낼 양 −/+ */
+function supplyTable(key: string, rows: SupRow[], def: SupplyPlan, need: number, editable: boolean, what: string): { html: string; ok: boolean; plan: SupplyPlan | undefined } {
+  if (supKey !== key) { supKey = key; supPlan = null; }
+  const plan = supPlan ?? def;
+  supView = { def, max: Object.fromEntries(rows.map((r) => [r.id, r.tokens])) };
+  const sum = Object.values(plan).reduce((a, n) => a + n, 0);
+  const ok = sum === need;
+  const t = (n: number) => (n >= 999 ? '무제한' : n ? fmtTokens(n) : '0');
+  const html = `<div class="supbox"><div class="suph"><b>${esc(what)}</b> — 지정 <b class="${ok ? '' : 'bad'}">${t(sum)}</b> / 필요 ${t(need)}${editable && supPlan ? ` <button data-act="sup:reset">기본값으로</button>` : ''}</div>`
+    + (rows.length ? rows.map((r) => `<div class="sprow ${plan[r.id] ? 'on' : ''}">${hexLink(r.hex)}<span class="spsrc">${t(r.tokens)} · ${r.direct ? '직접' : `사령부 ${r.via.map(hexLink).join(', ')}`}</span>`
+      + `<span class="spamt">${editable ? `<button data-act="sup:-:${r.id}" ${plan[r.id] ? '' : 'disabled'}>−</button>` : ''}<b>${t(plan[r.id] ?? 0)}</b>${editable ? `<button data-act="sup:+:${r.id}" ${(plan[r.id] ?? 0) < r.tokens ? '' : 'disabled'}>+</button>` : ''}</span></div>`).join('')
+      : '<div class="afnote">닿는 저장소 없음</div>')
+    + `<div class="afnote">기본은 ★ 표시한 저장소 → 작은 저장소부터 (큰 SP를 덜 쪼갬). 헥스 번호를 누르면 지도에서 보여 줍니다</div></div>`;
+  return { html, ok, plan: supPlan ?? undefined };
+}
 
 /** 닫은 전투 결과 (같은 결과를 다시 띄우지 않게), 접은 단계 */
 let cbClosed = -1;
@@ -1833,13 +1884,18 @@ function renderCombatFight(): void {
     const defs = combatUnitsAt(game, t.hex, dside);
     const fogged = hideSide(dside);
     const right = side('right', dside, '방어측', fogged ? fogStack(dside, [t.hex]) : defs.map((u) => card(u, { tag: `방어 ${face(u).strength} · AR${effectiveAR(u)}` })).join(''));
-    let zone = '', btns = '';
+    let zone = '', btns = '', supHtml = '', supOk = true;
     if (!chosen.length) zone = `<div class="afduel"><div class="afc empty">?</div><span class="vs">VS</span><div class="afc empty">${esc(t.hex)}</div></div><div style="font-size:13px;color:#b8c4d4">공격할 유닛을 누르세요</div>`;
     else {
       try {
         const pv = previewAttack(game, ctx, chosen.map((u) => u.id), t.hex);
-        const need = attackSupplyNeed(game, ctx, chosen);
-        const sup = `<div class="afnote">공격 보급 ${fmtTokens(need.tokens)} (스텝당 1T, 12.4)${need.internal.length ? ` · 모자라 내부 비축 사용: ${esc(need.internal.join(', '))}` : ''}</div>`;
+        const dp = defaultAttackPlan(game, ctx, chosen);
+        const total = chosen.reduce((x, u) => x + Math.max(1, stepsLeft(u)), 0);
+        const sup = `<div class="afnote">공격 보급 ${fmtTokens(total)} (스텝당 1T, 12.4)${dp.internal.length ? ` · 닿는 보급이 모자라 내부 비축 사용: ${esc(dp.internal.join(', '))}` : ''}</div>`;
+        if (mine) {
+          const st2 = supplyTable(`A|${t.hex}|${chosen.map((u) => u.id).join(',')}`, supplyRows(aside, chosen), dp.plan, dp.need, true, '공격 보급원');
+          supHtml = st2.html; supOk = st2.ok;
+        }
         // 4.9b: 방어측 전투력·AR·대전차 효과와 승산은 판정 때 서로 '최종 합'만 공개 — 선언 때는 내 쪽 정보와 공개 정보(지형·진지)만
         const raw = chosen.reduce((x, u) => x + face(u).strength, 0);
         zone = `<div class="aflbl">공격 유닛 표시 전투력 합</div><div class="afcalc">${raw} : ?</div>`
@@ -1855,10 +1911,10 @@ function renderCombatFight(): void {
       if (chosen.length > 1) btns += btn('AR 유닛 바꾸기', 'cbarnext', 'AR 유닛 (9.6): 이 유닛의 AR로 기습·판정 DRM을 정하고 첫 스텝 손실을 입음 (9.11c)');
       if (chosen.length < t.eligible.length) btns += btn('전부 넣기', 'atkall');
       btns += btn('목표 취소', 'atkcancel');
-      if (chosen.length) btns += btn(`⚔ ${t.hex} 공격 (${chosen.length}유닛)`, 'attack', '공격 보급을 낸 뒤 방어측이 보급을 낼지 정합니다 (9.5)');
+      if (chosen.length) btns += supOk ? btn(`⚔ ${t.hex} 공격 (${chosen.length}유닛)`, 'attack', '공격 보급을 낸 뒤 방어측이 보급을 낼지 정합니다 (9.5)') : `<button disabled title="보급원에서 낼 양의 합을 필요한 양에 맞추세요">⚔ 보급 합을 맞추세요</button>`;
     }
     const status = mine ? `공격할 유닛을 누르세요 — 노란 테두리 = 공격에 넣음, 흐림 = 뺌 (${chosen.length}/${t.eligible.length})` : `${SIDE_KO[aside]} 플레이어가 공격을 준비하는 중…`;
-    frame(`공격 선언 → ${esc(t.hex)}`, '9.1 · 카운터를 눌러 넣고 빼기', status, left, zone, right, blocked, btns, `D|${t.hex}`);
+    frame(`공격 선언 → ${hexLink(t.hex)}`, '9.1 · 카운터를 눌러 넣고 빼기', status, left, zone, right, supHtml + blocked, btns, `D|${t.hex}`);
     return;
   }
 
@@ -1935,23 +1991,28 @@ function renderCombatFight(): void {
             return `<div class="afnote">공격측이 밝힌 AR <b>${atkAr}</b> (9.6)${cur ? ` · 방어 AR 유닛 ${esc(cur.name)} AR ${effectiveAR(cur)} → DRM ${d! >= 0 ? '+' : ''}${d}` : ''}</div>`
               + (defsAlive.length > 1 ? `<div class="afnote">방어측 AR 유닛 (9.6): 오른쪽 카운터를 눌러 고름 — 기본은 가장 높은 AR. AR 유닛이 첫 스텝 손실을 입음 (9.11c)</div>` : '');
           })())
-      + p.summary.map((l) => `<div class="afnote">${esc(redact(l))}</div>`).join('');
-  } else zone = p.summary.map((l) => `<div class="afnote">${esc(redact(l))}</div>`).join('');
+      + p.summary.map((l) => `<div class="afnote">${hexLinks(esc(redact(l)))}</div>`).join('');
+  } else zone = p.summary.map((l) => `<div class="afnote">${hexLinks(esc(redact(l)))}</div>`).join('');
 
   // 아래: 결과 적용 기록
   const eff = (p.effects ?? []).filter(Boolean);
-  const below = eff.length ? `<div class="afrounds">${eff.map((l) => `<div class="afround">${esc(redact(l))}</div>`).join('')}</div>` : '';
+  let below = eff.length ? `<div class="afrounds">${eff.map((l) => `<div class="afround">${hexLinks(esc(redact(l)))}</div>`).join('')}</div>` : '';
 
-  let status = '', btns = '';
+  let status = '', btns = '', defSupOk = true;
   const wait = (s: Side) => `${SIDE_KO[s]} 플레이어가 고르는 중…`;
   if (!live) {
     status = `${kindKo} 끝 — ${esc(r.text)}`;
     btns = btn('닫기', 'cbclose');
   } else if (p.stage === 'defSupply') {
+    if (mine && p.pre && p.pre.defAvailT >= p.pre.defCost) {
+      const defsHere = defsAlive.filter((u) => u.hex === p.defenderHex) as Unit[];
+      const st2 = supplyTable(`D|${p.id}`, supplyRows(dside, defsHere), defaultDefPlan(dside, defsHere, p.pre.defCost), p.pre.defCost, true, '방어 보급원');
+      below = st2.html + below; defSupOk = st2.ok;
+    }
     status = mine ? `${SIDE_KO[dside]}: 방어 보급을 낼지 고르세요 (9.5)${defsAlive.length > 1 ? ' — AR 유닛은 오른쪽 카운터를 눌러 바꿀 수 있음 (9.6)' : ''}` : wait(dside);
     if (mine && p.pre) {
       const can = p.pre.defAvailT >= p.pre.defCost;
-      btns = btn('보급 안 냄 (방어력 ½)', 'dsup:hold') + btn(can ? `보급 ${fmtTokens(p.pre.defCost)} 내고 방어` : p.pre.defInternal.length ? '내부 비축으로 방어' : '보급 없음 — 그대로 진행', 'dsup:pay');
+      btns = btn('보급 안 냄 (방어력 ½)', 'dsup:hold') + (can && !defSupOk ? `<button disabled title="보급원에서 낼 양의 합을 맞추세요">보급 합을 맞추세요</button>` : btn(can ? `보급 ${fmtTokens(p.pre.defCost)} 내고 방어` : p.pre.defInternal.length ? '내부 비축으로 방어' : '보급 없음 — 그대로 진행', 'dsup:pay'));
     }
   } else if (p.stage === 'attacker') {
     const o = r.attacker.option;
@@ -1979,7 +2040,7 @@ function renderCombatFight(): void {
     status = mine ? `${p.defenderHex}가 비었습니다 — 전진할 유닛을 누르세요 (9.12g, 지도에서 눌러도 됨)` : wait(aside);
     if (mine) btns = btn('전진 안 함', 'adv:none') + btn('전부 전진', 'adv:all') + (n ? btn(`고른 유닛 전진 (${n})`, 'adv:sel') : '');
   }
-  frame(`${kindKo} → ${esc(p.defenderHex)}`, p.beach ? '18.6' : p.overrun ? '8.0 · 9.0' : '9.0', status, left, zone, right, below, btns, `${live ? 'L' : 'D'}|${p.id}|${p.stage}`);
+  frame(`${kindKo} → ${hexLink(p.defenderHex)}`, p.beach ? '18.6' : p.overrun ? '8.0 · 9.0' : '9.0', status, left, zone, right, below, btns, `${live ? 'L' : 'D'}|${p.id}|${p.stage}`);
 }
 
 /** 항공 임무 종류 이름 */
@@ -2161,12 +2222,23 @@ function spNeed() {
   return spCache.v;
 }
 function computeSpNeed(): { what: string; need: number; units: Unit[]; sources: NonNullable<MapView['state']['spSources']>; direct: number; viaHq: number } | null {
-  const st = step(), side = acting();
-  if (!side) return null;
-  const us = selUnits().filter((u) => u.side === side && onMap(u));
-  if (!us.length) return null;
+  const st = step();
+  let side = acting();
   let what = '', need = 0, users: Unit[] = [];
-  if ((st.id === 'cb.combat' || st.id === 'ex.combat') && selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
+  const pd = game.pending;
+  if (pd?.stage === 'defSupply' && pd.pre) {
+    // 방어측 보급 결정 (9.5): 방어 유닛이 닿는 저장소 — 방어측 화면에서만 (4.9)
+    side = otherSide(pd.attackerSide);
+    const vs = viewerSide();
+    if (vs && vs !== side) return null;
+    users = pd.defenderIds.map(U).filter((u) => u && !u.dead && u.hex === pd.defenderHex);
+    need = pd.pre.defCost; what = '방어 보급 (9.5)';
+    if (!users.length) return null;
+  }
+  if (!side) return null;
+  const us = users.length ? users : selUnits().filter((u) => u.side === side && onMap(u));
+  if (!us.length) return null;
+  if (users.length) { /* 위에서 정함 */ } else if ((st.id === 'cb.combat' || st.id === 'ex.combat') && selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
     users = us; need = us.reduce((a, u) => a + Math.max(1, stepsLeft(u)), 0); what = `공격 보급 (공격 스텝당 1T, 9.2)`;
   } else if (st.id.endsWith('barrage')) {
     users = us.filter((u) => (face(u).barrage ?? 0) > 0);
@@ -2460,7 +2532,9 @@ async function onAct(a: string): Promise<void> {
       const t = selHex ? combatTargets().get(selHex) : undefined;
       const ids = (t ? t.eligible.filter((u) => sel.has(u.id)) : selUnits().filter((u) => u.side === side)).map((u) => u.id);
       const ar = atkAr && ids.includes(atkAr) ? atkAr : [...ids].sort((a, b) => effectiveAR(U(b)) - effectiveAR(U(a)))[0];
-      if (run(cmd('attack', ids, selHex!, { askDefender: true, arAttacker: ar }))) { sel.clear(); atkAr = null; defAr = null; }
+      // 보급원 표에서 바꾼 지불 (선언 창의 열쇠가 이 목표·유닛과 같을 때만), 없으면 엔진 기본
+      const plan = supPlan && supKey === `A|${selHex}|${ids.join(',')}` ? supPlan : undefined;
+      if (run(cmd('attack', ids, selHex!, { askDefender: true, arAttacker: ar, supplyPlan: plan }))) { sel.clear(); atkAr = null; defAr = null; supPlan = null; }
       render(); break;
     }
     case 'selall': {
@@ -2550,7 +2624,29 @@ async function onAct(a: string): Promise<void> {
       await step(0);
       break;
     }
-    case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined)); defAr = null; break;
+    case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined, x === 'pay' && supKey.startsWith('D|') && supPlan ? supPlan : undefined)); defAr = null; supPlan = null; break;
+    case 'sup': {
+      if (!supView) return;
+      if (x === 'reset') { supPlan = null; render(); break; }
+      const plan: SupplyPlan = { ...(supPlan ?? supView.def) };
+      const cur = plan[y!] ?? 0;
+      if (x === '+' && cur < (supView.max[y!] ?? 0)) plan[y!] = cur + 1;
+      if (x === '-' && cur > 0) plan[y!] = cur - 1;
+      for (const k of Object.keys(plan)) if (!plan[k]) delete plan[k];
+      supPlan = plan; render(); break;
+    }
+    case 'hexgo': {
+      // 헥스 번호 링크: 열린 전투·공중전 창을 접고 그 헥스로, 3초 강조
+      const cs = combatFightState();
+      if (cs) cbFoldKey = cs.mode === 'decl' ? `D|${cs.t.hex}` : `${cs.mode === 'live' ? 'L' : 'D'}|${cs.p.id}|${cs.p.stage}`;
+      const ac = game.airCombat ?? game.lastAirCombat;
+      if (ac && !document.getElementById('airfight')?.hidden) airFoldKey = `${game.airCombat ? 'L' : 'D'}|${ac.mission.target}|${ac.initIds.join(',')}`;
+      const h = [x, y].filter(Boolean).join(':') as HexId;
+      view.flyTo(h, 1.2, 0.45, 600);
+      gotoFocus = h; clearTimeout(gotoTimer);
+      gotoTimer = window.setTimeout(() => { gotoFocus = null; render(); }, 3000);
+      render(); break;
+    }
     case 'icpt': run(cmd('chooseIntercept', x === 'none' || !x ? null : x)); break;
     case 'airauto': {
       const ac = game.airCombat; if (!ac) return;

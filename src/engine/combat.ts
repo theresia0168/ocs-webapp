@@ -11,7 +11,7 @@ import { canEnterForCombat, enemyZoc, stepCost } from './movement';
 import { amphibiousLanding } from './logistics';
 import { d6, roll2d6 } from './rng';
 import { currentStep } from './sequence';
-import { accessibleDumps, applyStepLosses, ensureFuel, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx } from './supply';
+import { accessibleDumps, applyStepLosses, defaultAttackPlan, ensureFuel, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx, type SupplyPlan } from './supply';
 import {
   COMBAT_COLUMNS, COMBAT_TABLE, CAPTURE, parseCombatResult, SURPRISE, AIRBASE_CAPTURE_LOSS_MAX, type TerrainCat,
 } from '../rules/ocs43-charts';
@@ -192,7 +192,7 @@ function bestAR(list: Unit[]): Unit {
 }
 
 /** 공격 선언 → 보급 → 승산 → 기습 → 판정. 결과는 s.pending에 남는다 */
-export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex: HexId, opts: { overrun?: boolean; arAttacker?: string; arDefender?: string; defenderWithhold?: boolean; askDefender?: boolean; beach?: string } = {}): void {
+export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex: HexId, opts: { overrun?: boolean; arAttacker?: string; arDefender?: string; defenderWithhold?: boolean; askDefender?: boolean; beach?: string; supplyPlan?: SupplyPlan } = {}): void {
   if (s.pending) throw new RuleError('처리 중인 전투가 있음');
   s.lastCombat = null;
   const overrun = !!opts.overrun;
@@ -236,7 +236,7 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
   }
   const summary: string[] = [];
   // 2) 보급 (9.2): 공격측이 먼저 내고, 방어측은 그다음에 낼지 정한다 (9.5 B)
-  summary.push(...payAttackSupply(s, ctx, attackers));
+  summary.push(...payAttackSupply(s, ctx, attackers, opts.supplyPlan));
   if (opts.askDefender) {
     const side = defenders[0]!.side;
     const re = defenders.reduce((a, u) => a + currentRE(u), 0);
@@ -258,7 +258,7 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
 }
 
 /** 방어측 보급 결정 (9.5 B): 내면 정상, 안 내면 방어력 1/2 */
-export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDefender?: string): void {
+export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDefender?: string, plan?: SupplyPlan): void {
   const p = s.pending;
   if (!p || p.stage !== 'defSupply' || !p.pre) throw new RuleError('방어측 보급 결정 단계가 아님');
   const attackers = p.attackerIds.map((id) => unitById(s, id));
@@ -268,12 +268,12 @@ export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDef
   s.pending = null;
   // 9.6: AR은 공격측이 먼저 밝히고(선언 때), 방어측이 그다음에 고른다
   if (arDefender && !defenders.some((u) => u.id === arDefender)) throw new RuleError('AR 유닛은 전투에 참여하는 유닛이어야 함 (9.6)');
-  resolveAttack(s, ctx, attackers, defenders, p.defenderHex, p.overrun, { arAttacker: pre.arAttacker, arDefender: arDefender ?? pre.arDefender, beach: p.beach?.lcId }, summary, !pay);
+  resolveAttack(s, ctx, attackers, defenders, p.defenderHex, p.overrun, { arAttacker: pre.arAttacker, arDefender: arDefender ?? pre.arDefender, beach: p.beach?.lcId, defPlan: plan }, summary, !pay);
 }
 
-function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Unit[], hex: HexId, overrun: boolean, opts: { arAttacker?: string; arDefender?: string; beach?: string }, summary: string[], withhold: boolean): void {
+function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Unit[], hex: HexId, overrun: boolean, opts: { arAttacker?: string; arDefender?: string; beach?: string; defPlan?: SupplyPlan }, summary: string[], withhold: boolean): void {
   const step = currentStep(s.pos);
-  const ds = payDefenseSupply(s, ctx, defenders, withhold);
+  const ds = payDefenseSupply(s, ctx, defenders, withhold, opts.defPlan);
   if (ds.note) summary.push(ds.note);
   // 3) AR 유닛
   // 고른 AR 유닛이 그사이 빠졌으면 (예: Sicily II 2.6b 항복) 남은 유닛 중 최고 AR로 (9.6)
@@ -844,25 +844,9 @@ export function attackTargets(s: GameState, ctx: Ctx, side: Side): Map<HexId, At
 
 /** 공격 보급 미리보기 (12.4: 공격 스텝당 1T) */
 export function attackSupplyNeed(s: GameState, ctx: Ctx, attackers: Unit[]): { tokens: number; internal: string[] } {
-  let tokens = 0;
-  const internal: string[] = [];
-  // 실제 지불(payAttackSupply)처럼 유닛 순서대로 저장소에서 빼 가며 — 같은 저장소를 나눠 쓰면 뒤 유닛이 모자랄 수 있음
-  const left = new Map<string, number>();
-  for (const u of attackers) {
-    const cost = Math.max(1, stepsLeft(u));
-    tokens += cost;
-    const acc = [...new Map(accessibleDumps(s, ctx, u.side, u.hex!, u).map((x) => [x.dump.id, x.dump])).values()];
-    if (acc.some((d) => d.unlimited)) continue;
-    const have = acc.reduce((a, d) => a + (left.get(d.id) ?? d.tokens), 0);
-    if (have < cost) { internal.push(u.name); continue; }
-    let need = cost;
-    for (const d of acc.sort((a, b) => (left.get(b.id) ?? b.tokens) - (left.get(a.id) ?? a.tokens))) {
-      const take = Math.min(left.get(d.id) ?? d.tokens, need);
-      left.set(d.id, (left.get(d.id) ?? d.tokens) - take); need -= take;
-      if (!need) break;
-    }
-  }
-  return { tokens, internal };
+  // 실제 지불(payAttackSupply)과 같은 기본 순서로 — 같은 저장소를 나눠 쓰면 뒤 유닛이 모자랄 수 있음
+  const r = defaultAttackPlan(s, ctx, attackers);
+  return { tokens: attackers.reduce((a, u) => a + Math.max(1, stepsLeft(u)), 0), internal: r.internal };
 }
 
 /** 승산 열·AR 차이·진지로 본 결과 확률 (9.8 기습 → 9.9 판정을 모두 펼쳐서) */

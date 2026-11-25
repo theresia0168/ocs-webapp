@@ -1236,7 +1236,7 @@ describe('보급 범위 화면용 (6차 2번)', () => {
 });
 
 describe('보급 지출 저장소 고르기 (6차 3번)', () => {
-  it('★ 고른 저장소에서 먼저 내고, 없으면 큰 저장소부터', async () => {
+  it('★ 고른 저장소에서 먼저 내고, 없으면 작은 저장소부터 (SP를 덜 쪼갬)', async () => {
     const { toggleSupplyPrefer } = await import('../src/engine/state');
     const m = synth({}, [], 20);
     const ctx = ctxOf(m);
@@ -1244,13 +1244,55 @@ describe('보급 지출 저장소 고르기 (6차 3번)', () => {
     let s = mkState([u], { dumps: [{ id: 'big', side: 'allied', hex: '5.04', tokens: 8 }, { id: 'small', side: 'allied', hex: '5.06', tokens: 3 }] });
     let acc = accessibleDumps(s, ctx, 'allied', '5.05', s.units[0]!);
     payTokens(acc, 1);
-    expect(s.dumps.find((d) => d.id === 'big')!.tokens).toBe(7);
-    s = toggleSupplyPrefer(s, '5.06');
+    expect(s.dumps.find((d) => d.id === 'small')!.tokens).toBe(2);
+    expect(s.dumps.find((d) => d.id === 'big')!.tokens).toBe(8);
+    s = toggleSupplyPrefer(s, '5.04');
     acc = accessibleDumps(s, ctx, 'allied', '5.05', s.units[0]!);
-    expect(acc[0]!.dump.id).toBe('small');
+    expect(acc[0]!.dump.id).toBe('big');
     payTokens(acc, 2);
-    expect(s.dumps.find((d) => d.id === 'small')!.tokens).toBe(1);
-    expect(s.dumps.find((d) => d.id === 'big')!.tokens).toBe(7);
+    expect(s.dumps.find((d) => d.id === 'big')!.tokens).toBe(6);
+    expect(s.dumps.find((d) => d.id === 'small')!.tokens).toBe(2);
+  });
+});
+
+describe('전투 보급 저장소 지정 (12.4: 어느 저장소에서 낼지는 플레이어가)', () => {
+  const setup = () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '5.06']);
+    const a = makeUnit(def('a', 'allied', 'leg', 4, { steps: 2, re: 2 }), '5.05');
+    const d = makeUnit(def('d', 'axis', 'leg', 4, { steps: 2, re: 2 }), '5.06');
+    let s = mkState([a, d], { dumps: [
+      { id: 't1', side: 'allied', hex: '5.04', tokens: 1 }, { id: 't2', side: 'allied', hex: '4.05', tokens: 1 }, { id: 'sp', side: 'allied', hex: '5.05', tokens: 4 },
+      { id: 'x1', side: 'axis', hex: '5.07', tokens: 1 }, { id: 'x2', side: 'axis', hex: '6.06', tokens: 1 }, { id: 'xs', side: 'axis', hex: '5.06', tokens: 4 },
+    ] });
+    s = goto(ctx, s, 'cb.combat');
+    return { ctx, s };
+  };
+  const tok = (s: GameState, id: string) => s.dumps.find((x) => x.id === id)?.tokens ?? 0;
+  it('기본(지정 없음)은 작은 저장소부터: 1T·1T·1SP에서 2T면 1T 두 개', () => {
+    const { ctx, s } = setup();
+    const s2 = Actions.attack(ctx, s, ['a'], '5.06', { askDefender: true });
+    expect([tok(s2, 't1'), tok(s2, 't2'), tok(s2, 'sp')]).toEqual([0, 0, 4]);
+  });
+  it('지정하면 그 저장소에서: SP에서 2T', () => {
+    const { ctx, s } = setup();
+    const s2 = Actions.attack(ctx, s, ['a'], '5.06', { askDefender: true, supplyPlan: { sp: 2 } });
+    expect([tok(s2, 't1'), tok(s2, 't2'), tok(s2, 'sp')]).toEqual([1, 1, 2]);
+  });
+  it('지정이 모자라거나 남으면 거부, 없는 양도 거부', () => {
+    const { ctx, s } = setup();
+    expect(() => Actions.attack(ctx, s, ['a'], '5.06', { askDefender: true, supplyPlan: { t1: 1 } })).toThrow(RuleError);
+    expect(() => Actions.attack(ctx, s, ['a'], '5.06', { askDefender: true, supplyPlan: { sp: 3 } })).toThrow(RuleError);
+    expect(() => Actions.attack(ctx, s, ['a'], '5.06', { askDefender: true, supplyPlan: { t1: 2 } })).toThrow(RuleError);
+  });
+  it('방어측도 저장소를 지정 (합 = 2T), 아니면 거부', () => {
+    const { ctx, s } = setup();
+    const s2 = Actions.attack(ctx, s, ['a'], '5.06', { askDefender: true });
+    expect(() => Actions.defSupply(ctx, s2, true, undefined, { x1: 1 })).toThrow(RuleError);
+    const s3 = Actions.defSupply(ctx, s2, true, undefined, { xs: 2 });
+    expect([tok(s3, 'x1'), tok(s3, 'x2'), tok(s3, 'xs')]).toEqual([1, 1, 2]);
+    const s4 = Actions.defSupply(ctx, s2, true);
+    expect([tok(s4, 'x1'), tok(s4, 'x2'), tok(s4, 'xs')]).toEqual([0, 0, 4]);
   });
 });
 
