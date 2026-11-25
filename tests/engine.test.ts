@@ -1793,3 +1793,32 @@ describe('공중전 전 자발적 이탈 (14.3d A)', () => {
     expect(g2.log.some((l) => l.includes('공중전:'))).toBe(true);
   });
 });
+
+describe('공중전 라운드마다 고르기 (14.3e)', () => {
+  it('공격측이 괄호 없는 기체, 방어측이 아무 기체를 고르고, 남은 것은 자동으로 끝낼 수 있음', async () => {
+    const { airCombatWaiting } = await import('../src/engine/air');
+    const ctx = ctxOf(synth());
+    const f = (id: string, side: 'allied' | 'axis', base: string, ac: number, paren = false) => ({ id, side, name: id, airType: 'F' as const, range: 30, full: { airCombat: ac, airCombatParen: paren, barrage: 1 }, reduced: { airCombat: 1, airCombatParen: paren, barrage: 1 }, stepsLost: 0 as const, active: true, base, flown: false, dead: false });
+    const g0 = mkState([], {
+      aircraft: [f('m1', 'allied', '5.01', 4), f('m2', 'allied', '5.01', 3), f('m3', 'allied', '5.01', 1, true), f('d1', 'axis', '5.06', 4), f('d2', 'axis', '5.06', 2)],
+      airbases: [{ hex: '5.01', side: 'allied', level: 1 }, { hex: '5.06', side: 'axis', level: 1 }],
+    } as Partial<GameState>);
+    const g = goto(ctx, g0, 'mv.move');
+    let s = Actions.mission(ctx, g, { type: 'sweep', aircraftIds: ['m1', 'm2', 'm3'], target: '5.06' });
+    s = Actions.chooseBaseDefense(ctx, s, ['d1', 'd2']);
+    let w = airCombatWaiting(s)!;
+    expect(w).toMatchObject({ side: 'allied', role: 'atk' });
+    expect(w.candidates.map((a) => a.id)).toEqual(['m1', 'm2']); // 괄호 수치 m3는 공격에 못 나섬
+    expect(() => Actions.airPick(ctx, s, 'm3')).toThrow(/14\.3a/);
+    expect(() => Actions.advance?.(ctx, s, {} as never)).toThrow();
+    s = Actions.airPick(ctx, s, 'm2');
+    w = airCombatWaiting(s)!;
+    expect(w).toMatchObject({ side: 'axis', role: 'def' });
+    s = Actions.airPick(ctx, s, 'd2');
+    expect(s.airCombat?.rounds[0]).toMatchObject({ a: 'm2', d: 'd2', aSide: 'allied' });
+    s = Actions.airAuto(ctx, s, 'allied');
+    if (s.airCombat) s = Actions.airAuto(ctx, s, 'axis');
+    expect(s.airCombat).toBeFalsy();
+    expect(s.lastAirCombat?.rounds.length).toBeGreaterThan(0);
+  });
+});

@@ -162,6 +162,34 @@
   #curtain .cx { color:var(--muted); }
   #curtain button { font-size:16px; padding:10px 28px; }
   @keyframes noticeIn { from { opacity:0; transform:translate(-50%,-8px); } to { opacity:1; transform:translate(-50%,0); } }
+  /* 공중전 창 (14.3e): 지도 위를 넓게 덮는 교전 화면 */
+  #airfight { position:fixed; inset:5vh max(16px, 6vw); z-index:25; display:flex; flex-direction:column; gap:10px; padding:14px 18px; overflow:auto; overscroll-behavior:contain;
+    background:linear-gradient(180deg, #0f1b2b 0%, #14263b 55%, #1b2a35 100%); border:2px solid #c9a227; border-radius:12px; box-shadow:0 12px 40px rgba(0,0,0,.6); color:#e8ecf2; }
+  #airfight[hidden] { display:none; }
+  #airfight .afh { display:flex; justify-content:space-between; align-items:baseline; gap:12px; border-bottom:1px solid rgba(201,162,39,.35); padding-bottom:6px; }
+  #airfight .afh b { font-size:20px; letter-spacing:.5px; } #airfight .afh span { font-size:13px; color:#b8c4d4; }
+  #airfight .afstat { font-size:15px; text-align:center; color:#ffde7a; min-height:20px; }
+  #airfight .afgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,1.1fr) minmax(0,1fr); gap:14px; align-items:start; }
+  #airfight .afside h4 { margin:0 0 6px; font-size:13px; font-weight:600; } #airfight .afside.allied h4 { color:#9cc7ff; } #airfight .afside.axis h4 { color:#d8d8d8; }
+  #airfight .afroster { display:flex; flex-wrap:wrap; gap:8px; } #airfight .afside.right .afroster { justify-content:flex-end; } #airfight .afside.right h4 { text-align:right; }
+  #airfight .afc { position:relative; width:76px; height:76px; border-radius:6px; background:#2a3442; border:1px solid #3d4a5c; display:flex; align-items:center; justify-content:center; font-size:11px; text-align:center; overflow:hidden; }
+  #airfight .afc img { width:100%; height:100%; object-fit:contain; display:block; }
+  #airfight .afc .tag { position:absolute; left:0; right:0; bottom:0; font-size:10px; font-weight:700; padding:1px 0; background:rgba(0,0,0,.65); }
+  #airfight .afc.can { cursor:pointer; box-shadow:0 0 0 2px #ffde3b, 0 0 14px rgba(255,222,59,.55); animation:afpulse 1.4s ease-in-out infinite; }
+  #airfight .afc.can:hover { transform:translateY(-4px); transition:transform .12s; }
+  #airfight .afc.up { box-shadow:0 0 0 3px #ff9f2d; } #airfight .afc.out { opacity:.38; } #airfight .afc.dead { opacity:.3; filter:grayscale(1); }
+  #airfight .afc.out .tag { color:#ffcf6b; } #airfight .afc.dead .tag { color:#ff7a70; }
+  @keyframes afpulse { 50% { box-shadow:0 0 0 2px #ffde3b, 0 0 22px rgba(255,222,59,.85); } }
+  #airfight .afzone { display:flex; flex-direction:column; align-items:center; gap:8px; padding:10px; border:1px dashed rgba(201,162,39,.5); border-radius:10px; background:rgba(0,0,0,.18); }
+  #airfight .afduel { display:flex; align-items:center; gap:12px; } #airfight .afduel .afc { width:112px; height:112px; } #airfight .afduel .vs { font-size:22px; font-weight:800; color:#ffde3b; }
+  #airfight .afduel .afc.empty { border-style:dashed; color:#7f8ea3; font-size:28px; }
+  #airfight .afcalc { font-size:22px; font-weight:700; letter-spacing:.5px; } #airfight .afres { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+  #airfight .chip { font-size:12px; font-weight:700; padding:3px 10px; border-radius:12px; } #airfight .chip.ab { background:#5a4512; color:#ffd77a; } #airfight .chip.hit { background:#5a1d1a; color:#ff9a90; } #airfight .chip.ok { background:#1d3d2a; color:#8fe0a8; }
+  #airfight .afrounds { display:flex; flex-direction:column; gap:6px; } #airfight .afround { display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); border-radius:8px; padding:6px 10px; font-size:13px; }
+  #airfight .afround .afc { width:36px; height:36px; } #airfight .afround .rn { color:#b8c4d4; font-weight:700; min-width:26px; }
+  #airfight .afbtns { display:flex; justify-content:flex-end; gap:8px; } #airfight .afbtns button { font-size:14px; padding:6px 14px; }
+  #airfight .die { width:30px; height:30px; }
+  @media (max-width: 760px) { #airfight { inset:8px; padding:10px; } #airfight .afgrid { grid-template-columns:1fr; } #airfight .afside.right .afroster, #airfight .afside.right h4 { justify-content:flex-start; text-align:left; } #airfight .afc { width:60px; height:60px; } }
   #pending { display:none; position:absolute; left:12px; bottom:12px; max-width:min(560px, calc(100% - 24px)); max-height:60%; overflow:auto; background:rgba(24,26,31,.96); border:1px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:13px; }
   #pending h3 { margin:0 0 6px; font-size:14px; }
   .atkrow { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
@@ -399,7 +427,7 @@
     <section id="actsec" data-tab="actions"><h2>지금 할 일</h2><div id="actions"></div><div id="tools"></div></section>
     <section id="scensec" data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
   </aside>
-  <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="replayBar" hidden></div><div id="flash"></div><div id="pending"></div></main>
+  <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="replayBar" hidden></div><div id="flash"></div><div id="pending"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div></main>
   <section id="logdock" data-tab="log"><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logExport" title="기록(게임 로그 + 채팅)을 글 파일로 내려받기">⤓ 내보내기</button><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div><div id="chatbar" hidden><input id="chatIn" type="text" maxlength="300" placeholder="메시지 입력 후 Enter" autocomplete="off"><button id="chatSend" class="primary">보내기</button></div></section>
   <aside id="right">
     <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>

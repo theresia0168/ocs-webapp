@@ -243,6 +243,7 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   const s = clone(prev);
   if (s.pending) throw new RuleError('처리 중인 전투를 먼저 끝내세요');
   if (s.pendingIntercept) throw new RuleError('항공 임무: 방어측의 요격 결정을 먼저 기다리세요 (14.5)');
+  if (s.airCombat) throw new RuleError('공중전이 진행 중입니다 — 공중전 창에서 먼저 끝내세요 (14.3)');
   if (s.titleWait) throw new RuleError(s.titleWait.text);
   if (s.setupPhase) throw new RuleError('게임 전 배치를 먼저 끝내세요 (왼쪽 패널의 "배치 완료")');
   if (s.airActivation && !s.airActivation.done) throw new RuleError('시작 배치: 활성 추축 항공 유닛을 먼저 고르고 확정하세요 (왼쪽 패널)');
@@ -303,6 +304,7 @@ export function moveContext(s: GameState): { phase: 'movement' | 'reaction' | 'e
 export function canMove(s: GameState, u: Unit): { ok: boolean; reason?: string } {
   if (s.pending) return { ok: false, reason: '전투 처리 중' };
   if (s.pendingIntercept) return { ok: false, reason: '요격 결정 대기 중' };
+  if (s.airCombat) return { ok: false, reason: '공중전 중' };
   if (s.titleWait) return { ok: false, reason: s.titleWait.text };
   const ctx = moveContext(s);
   if (!ctx) return { ok: false, reason: '지상 이동 단계가 아님' };
@@ -424,6 +426,7 @@ export function eliminateUnit(prev: GameState, unitId: string): GameState {
 function act(prev: GameState, f: (s: GameState) => void, duringIntercept = false): GameState {
   // 14.5: 방어측 요격 결정을 기다리는 동안에는 다른 행동을 막는다
   if (prev.pendingIntercept && !duringIntercept) throw new RuleError('항공 임무: 방어측의 요격 결정을 먼저 기다리세요 (14.5)');
+  if (prev.airCombat && !duringIntercept) throw new RuleError('공중전이 진행 중입니다 — 공중전 창에서 먼저 끝내세요 (14.3)');
   // 타이틀 규칙의 결정 대기: 타이틀 명령(titleCmd)만 통과 — 타이틀이 자기 명령을 검증한다
   if (prev.titleWait && !duringIntercept) throw new RuleError(prev.titleWait.text);
   const s = clone(prev);
@@ -537,6 +540,10 @@ export const Actions = {
   chooseIntercept: (ctx: Ctx, p: GameState, fighterId: string | null) => act(p, (s) => A.chooseIntercept(s, ctx, fighterId), true),
   /** 방어측 자발적 이탈 (14.3d A): 남아 싸울 기지 항공기 */
   chooseBaseDefense: (ctx: Ctx, p: GameState, keepIds: string[]) => act(p, (s) => A.chooseBaseDefense(s, ctx, keepIds), true),
+  /** 공중전 (14.3e): 이번 라운드에 나설 기체 고르기 */
+  airPick: (ctx: Ctx, p: GameState, aircraftId: string) => act(p, (s) => A.airCombatPick(s, ctx, aircraftId), true),
+  /** 공중전: 이 진영의 남은 고르기를 자동으로 */
+  airAuto: (ctx: Ctx, p: GameState, side: Side) => act(p, (s) => A.airCombatAuto(s, ctx, side), true),
   planDrop: (p: GameState, unitId: string, hex: HexId, turn: number) => act(p, (s) => A.planDrop(s, unitId, hex, turn)),
   changeDropPlan: (p: GameState, unitId: string, how: 'delay' | 'cancel') => act(p, (s) => A.changeDropPlan(s, unitId, how)),
   // 보급

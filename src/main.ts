@@ -11,7 +11,7 @@ import {
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
-import { consolidateAirIssue, isOffMap, type MissionType } from './engine/air';
+import { airCombatWaiting, consolidateAirIssue, isOffMap, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
 import { accessibleDumps, totalTokens } from './engine/supply';
@@ -474,7 +474,7 @@ try { manualDice = localStorage.getItem('ocs.manualDice') !== '0'; } catch { /* 
 const randSalt = (): number => { try { return crypto.getRandomValues(new Uint32Array(1))[0]! | 0; } catch { return (Math.random() * 2 ** 32) | 0; } };
 
 const CMD_KO: Partial<Record<Command['t'], string>> = {
-  attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정', chooseBaseDefense: '공중전 준비',
+  airPick: '공중전 굴림', airAuto: '공중전 굴림', attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정', chooseBaseDefense: '공중전 준비',
   rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
 };
@@ -607,7 +607,7 @@ function renderNet(): void {
   if (!net || !game) { el.hidden = true; return; }
   el.hidden = false;
   const me = mySide();
-  const a = pendingSide() ?? acting();
+  const a = airCombatWaiting(game)?.side ?? pendingSide() ?? acting();
   const turn = me === null ? '관전' : !a ? '' : a === me ? '내 차례' : '상대 차례';
   const seats: SeatInfo[] = net.role === 'host' ? net.room.seats() : net.room.seatList;
   const opp = seats.find((x) => !x.host && x.seat !== 'watch');
@@ -1669,6 +1669,74 @@ function renderSide(): void {
   renderLog();
 }
 
+// ---------------- 공중전 창 (14.3e) ----------------
+
+/** 닫은 공중전 결과 (같은 결과를 다시 띄우지 않게) */
+let airFightClosed = '';
+const acKey = (ac: AirCombatState) => `${ac.mission.target}|${ac.kind}|${ac.initIds.join(',')}|${ac.rounds.length}`;
+
+function renderAirFight(): void {
+  const el = document.getElementById('airfight'); if (!el) return;
+  const live = game.airCombat ?? null;
+  const done = !live && game.lastAirCombat && acKey(game.lastAirCombat) !== airFightClosed ? game.lastAirCombat : null;
+  const ac = live ?? done;
+  if (!ac || replay) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  const me = mySide();
+  const w = live ? airCombatWaiting(game) : null;
+  const mine = !!w && (me === undefined || me === w.side);
+  const can = new Set(mine ? w!.candidates.map((a) => a.id) : []);
+  const A = (id: string) => game.aircraft.find((a) => a.id === id);
+  const img = (a: GameState['aircraft'][number] | undefined, im?: string | null) => {
+    const f = im ?? a?.images?.[a.stepsLost && a.images[1] ? 1 : 0];
+    return f ? `<img src="${esc(counterUrl(f))}" alt="">` : `<span>${esc(a?.name ?? '?')}</span>`;
+  };
+  const card = (id: string) => {
+    const a = A(id); if (!a) return '';
+    const out = ac.aborted.includes(id);
+    const f = airFace(a);
+    const cls = a.dead ? 'dead' : out ? 'out' : can.has(id) ? 'can' : (ac.pickAtk === id ? 'up' : '');
+    const tag = a.dead ? '격추' : out ? '이탈' : f.airCombatParen ? `(${f.airCombat})` : String(f.airCombat);
+    return `<div class="afc ${cls}" ${can.has(id) ? `data-air-pick="${id}" role="button" tabindex="0"` : ''} title="${esc(a.name)} · 공중전 ${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}${a.stepsLost ? ' · 손상' : ''}">${img(a)}<span class="tag">${esc(tag)}</span></div>`;
+  };
+  const initKo = SIDE_KO[ac.initSide], otherKo = SIDE_KO[otherSide(ac.initSide)];
+  const title = ac.kind === 'intercept' ? '요격 공중전' : '기지 공중전';
+  const roleKo = (side: Side) => (ac.kind === 'intercept' ? (side === ac.initSide ? '요격측' : '임무측') : (side === ac.initSide ? '임무측' : '기지 방어측'));
+  // 가운데 교전 구역: 지금 고른 공격기 대 (고르는 중) — 없으면 방금 라운드
+  const last = ac.rounds[ac.rounds.length - 1];
+  let zone = '';
+  if (live && ac.pickAtk) {
+    zone = `<div class="afduel">${card(ac.pickAtk)}<span class="vs">VS</span><div class="afc empty">?</div></div><div class="afcalc" style="font-size:14px;color:#b8c4d4">방어측이 맞설 기체를 고르는 중</div>`;
+  } else if (last) {
+    const lossTxt = last.losses.map((l) => `<span class="chip ${l.hit ? 'hit' : 'ab'}">${esc(l.name)} ${l.killed ? '격추' : l.hit ? '이탈 · 1스텝 손실' : '이탈'}</span>`).join('');
+    zone = `<div style="font-size:12px;color:#b8c4d4">${ac.rounds.length}라운드 결과</div>`
+      + `<div class="afduel"><div class="afc">${img(A(last.a), last.aImg)}</div><span class="vs">VS</span><div class="afc">${img(A(last.d), last.dImg)}</div></div>`
+      + `<div style="display:flex;gap:6px;align-items:center">${last.dice.map((d) => dieHTML(d, 'landed')).join('')}</div>`
+      + `<div class="afcalc">${last.dice.reduce((x, y) => x + y, 0)} + ${last.aRating} − ${last.dRating} = ${last.total}</div>`
+      + `<div class="afres">${lossTxt}${last.losses.every((l) => !l.hit) ? '<span class="chip ok">손실 없음</span>' : ''}</div>`;
+  } else zone = `<div class="afduel"><div class="afc empty">?</div><span class="vs">VS</span><div class="afc empty">?</div></div><div style="font-size:13px;color:#b8c4d4">공격측이 먼저 나설 기체를 고릅니다</div>`;
+  const status = live
+    ? (w ? `${ac.rounds.length + 1}라운드 · ${SIDE_KO[w.side]}(${roleKo(w.side)}) ${w.role === 'atk' ? '먼저 나설 기체를 고르세요 — 공중전 수치에 괄호가 없는 기체만' : `${esc(w.against?.name ?? '')}에 맞설 기체를 고르세요`}${mine ? '' : ' (상대가 고르는 중…)'}` : '굴리는 중…')
+    : (() => {
+      const left = (ids: string[]) => ids.filter((id) => { const a = A(id); return a && !a.dead && !ac.aborted.includes(id); }).length;
+      const i = left(ac.initIds), o = left(ac.otherIds);
+      const who = !i && !o ? '양쪽 모두 빠짐' : !i ? `${otherKo}만 남음` : !o ? `${initKo}만 남음` : '양쪽 모두 남음 (괄호 수치끼리는 싸우지 않음)';
+      const tail = ac.kind === 'base' ? (i ? ' — 임무 계속' : ' — 임무 취소') : (left(ac.mission.missionIds) ? ' — 남은 임무기는 대공 사격으로' : ' — 임무 취소');
+      return `공중전 끝 — ${ac.rounds.length}라운드 · ${who}${tail}`;
+    })();
+  const rounds = ac.rounds.map((r, i) => `<div class="afround"><span class="rn">${i + 1}R</span><div class="afc">${img(A(r.a), r.aImg)}</div><span>대</span><div class="afc">${img(A(r.d), r.dImg)}</div>`
+    + `<span>${r.dice.join('+')} + ${r.aRating} − ${r.dRating} = <b>${r.total}</b></span>`
+    + r.losses.map((l) => `<span class="chip ${l.hit ? 'hit' : 'ab'}">${esc(l.name)} ${l.killed ? '격추' : l.hit ? '이탈·손실' : '이탈'}</span>`).join('') + `</div>`).reverse().join('');
+  const autoBtn = live ? (me === undefined ? btn('나머지 모두 자동', 'airauto:both') : me ? btn('내 쪽 나머지 자동', `airauto:${me}`) : '') : '';
+  el.innerHTML = `<div class="afh"><b>✈ ${title} · ${esc(placeName(ac.mission.target))}</b><span>14.3e · 공격측이 먼저 고르고 방어측이 맞설 기체를 고름</span></div>`
+    + `<div class="afstat">${status}</div>`
+    + `<div class="afgrid"><div class="afside left ${ac.initSide}"><h4>${initKo} · ${roleKo(ac.initSide)}</h4><div class="afroster">${ac.initIds.map(card).join('')}</div></div>`
+    + `<div class="afzone">${zone}</div>`
+    + `<div class="afside right ${otherSide(ac.initSide)}"><h4>${otherKo} · ${roleKo(otherSide(ac.initSide))}</h4><div class="afroster">${ac.otherIds.map(card).join('')}</div></div></div>`
+    + (rounds ? `<div class="afrounds">${rounds}</div>` : '')
+    + `<div class="afbtns">${autoBtn}${live ? '' : btn('닫기', 'airclose')}</div>`;
+}
+
 /** 항공 임무 종류 이름 */
 const TYPE_KO_AIR: Record<string, string> = { barrage: '포격/폭격', facility: '시설 포격/폭격', trainbusting: '항공 저지', antiship: '대함 포격/폭격', sweep: '전투기 초계', hipshoot: '힙 샷', transport: '항공 수송', drop: '공수 강하', transfer: '기지 이동' };
 
@@ -1888,6 +1956,7 @@ function render(): void {
   renderNotice();
   renderNet();
   renderGate();
+  renderAirFight();
   renderReplay();
   const st = step();
   view.state = {
@@ -2206,6 +2275,13 @@ async function onAct(a: string): Promise<void> {
     }
     case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined)); defAr = null; break;
     case 'icpt': run(cmd('chooseIntercept', x === 'none' || !x ? null : x)); break;
+    case 'airauto': {
+      const ac = game.airCombat; if (!ac) return;
+      if (x === 'both') { if (run(cmd('airAuto', ac.initSide)) && game.airCombat) run(cmd('airAuto', otherSide(ac.initSide))); }
+      else run(cmd('airAuto', x as Side));
+      break;
+    }
+    case 'airclose': if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); render(); break;
     case 'bdef': {
       const keep = [...document.querySelectorAll<HTMLInputElement>('#pending input[data-bkeep]')].filter((i) => i.checked).map((i) => i.dataset.bkeep!);
       if (!keep.length) { flash('적어도 하나는 남아 싸워야 합니다 (14.3d A)'); return; }
@@ -2449,6 +2525,7 @@ function autosave(): void {
 
 function enterGame(g: GameState, s: typeof session, keep?: { record?: GameRecord | null; chat?: ChatMsg[] }): void {
   game = g; session = s;
+  airFightClosed = g.lastAirCombat ? acKey(g.lastAirCombat) : ''; // 불러온 판의 지난 공중전 결과는 다시 띄우지 않음
   if (replay?.timer) clearInterval(replay.timer);
   replay = null;
   // 기보: 불러온 저장에 있으면 이어서, 없으면 지금 상태부터 새로 (참가자는 null)
@@ -2640,6 +2717,8 @@ async function main(): Promise<void> {
     if (rb) { onRollButton(rb.dataset.roll as 'go' | 'cancel'); return; }
     const nb = t.closest<HTMLElement>('[data-notice]');
     if (nb) { dismissNotice(nb.dataset.notice as 'one' | 'next' | 'skip' | 'all'); return; }
+    const ap = t.closest<HTMLElement>('[data-air-pick]'); // 공중전 창: 카운터를 눌러 고르기 (14.3e)
+    if (ap) { run(cmd('airPick', ap.dataset.airPick!)); return; }
     const act = t.closest<HTMLElement>('[data-act]');
     if (act) { closeMenu(); void onAct(act.dataset.act!); return; }
     const pk = t.closest<HTMLElement>('[data-pick]');

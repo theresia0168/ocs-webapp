@@ -167,6 +167,149 @@ function airCombat(s: GameState, attackers: Aircraft[], defenders: Aircraft[], o
   return A;
 }
 
+// ---------------- 라운드마다 고르는 공중전 (14.3e) ----------------
+
+/** 공중전 한 라운드의 기록 (화면의 라운드 카드용) */
+export interface AirRound {
+  /** 이 라운드의 공격측 진영 (14.3c: 괄호 없는 기체가 없으면 바뀜) */
+  aSide: Side;
+  a: string; d: string;
+  aName: string; dName: string;
+  aImg?: string | null; dImg?: string | null;
+  dice: number[];
+  aRating: number; dRating: number; total: number;
+  result: 'attacker' | 'defender' | 'both';
+  losses: Array<{ id: string; name: string; die: number; hit: boolean; killed: boolean }>;
+}
+/** 진행 중인 공중전. 공격측(14.3c)이 괄호 없는 기체 하나를 고르고, 방어측이 아무 기체 하나를 고른다 (14.3e B) */
+export interface AirCombatState {
+  /** base = 목표 기지의 적 활성기와 (14.2f C), intercept = 요격 (14.5) */
+  kind: 'base' | 'intercept';
+  /** 공중전을 건 쪽 (base: 임무측, intercept: 요격측) */
+  initSide: Side;
+  initIds: string[];
+  otherIds: string[];
+  pickAtk?: string;
+  pickDef?: string;
+  rounds: AirRound[];
+  /** 남은 고르기를 자동(가장 강한 기체)으로 하는 진영 */
+  auto: Side[];
+  /** 이탈한 기체 */
+  aborted: string[];
+  mission: { side: Side; opts: MissionOpts; target: HexId; missionIds: string[]; extras: string[]; hadEnemy: boolean };
+}
+
+const byRating = (x: Aircraft, y: Aircraft) => airFace(y).airCombat - airFace(x).airCombat;
+
+function acAlive(s: GameState, ac: AirCombatState, ids: string[]): Aircraft[] {
+  return ids.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a && !a.dead && a.active && !ac.aborted.includes(a.id));
+}
+
+/** 이번 라운드의 공격측·방어측 (null = 공중전 끝) */
+function acRoles(s: GameState, ac: AirCombatState): { atk: Aircraft[]; def: Aircraft[]; atkSide: Side } | null {
+  const A = acAlive(s, ac, ac.initIds), D = acAlive(s, ac, ac.otherIds);
+  if (!A.length || !D.length) return null;
+  const open = (l: Aircraft[]) => l.some((a) => !airFace(a).airCombatParen);
+  if (open(A)) return { atk: A, def: D, atkSide: ac.initSide };
+  if (open(D)) return { atk: D, def: A, atkSide: otherSide(ac.initSide) }; // 14.3c
+  return null; // 14.3a: 양쪽 다 괄호 수치뿐 — 서로 무시
+}
+
+/** 지금 누가 무엇을 골라야 하는가 (null = 고를 것 없음) */
+export function airCombatWaiting(s: GameState): { side: Side; role: 'atk' | 'def'; candidates: Aircraft[]; against?: Aircraft } | null {
+  const ac = s.airCombat; if (!ac) return null;
+  const r = acRoles(s, ac); if (!r) return null;
+  if (!ac.pickAtk) return { side: r.atkSide, role: 'atk', candidates: r.atk.filter((a) => !airFace(a).airCombatParen).sort(byRating) };
+  return { side: otherSide(r.atkSide), role: 'def', candidates: [...r.def].sort(byRating), against: s.aircraft.find((a) => a.id === ac.pickAtk) };
+}
+
+function startAirCombat(s: GameState, ctx: Ctx, kind: AirCombatState['kind'], initSide: Side, init: Aircraft[], other: Aircraft[], mission: AirCombatState['mission']): void {
+  s.lastAirCombat = null;
+  s.airCombat = { kind, initSide, initIds: init.map((a) => a.id), otherIds: other.map((a) => a.id), rounds: [], auto: [], aborted: [], mission };
+  stepAirCombat(s, ctx);
+}
+
+/** 고를 것이 하나뿐이거나 자동인 쪽은 대신 고르고, 둘 다 고르면 라운드를 굴린다. 누가 골라야 하면 멈춤 */
+function stepAirCombat(s: GameState, ctx: Ctx): void {
+  for (let i = 0; i < 60; i++) {
+    const ac = s.airCombat; if (!ac) return;
+    const r = acRoles(s, ac);
+    if (!r) { finishAirCombat(s, ctx); return; }
+    const atkC = r.atk.filter((a) => !airFace(a).airCombatParen).sort(byRating);
+    if (ac.pickAtk && !atkC.some((a) => a.id === ac.pickAtk)) ac.pickAtk = undefined;
+    if (!ac.pickAtk) {
+      if (atkC.length === 1 || ac.auto.includes(r.atkSide)) ac.pickAtk = atkC[0]!.id;
+      else return;
+    }
+    const defC = [...r.def].sort(byRating);
+    if (ac.pickDef && !defC.some((a) => a.id === ac.pickDef)) ac.pickDef = undefined;
+    if (!ac.pickDef) {
+      if (defC.length === 1 || ac.auto.includes(otherSide(r.atkSide))) ac.pickDef = defC[0]!.id;
+      else return;
+    }
+    resolveAirRound(s, ctx, ac, air(s, ac.pickAtk), air(s, ac.pickDef), r.atkSide);
+    ac.pickAtk = undefined; ac.pickDef = undefined;
+  }
+}
+
+function resolveAirRound(s: GameState, ctx: Ctx, ac: AirCombatState, pa: Aircraft, pd: Aircraft, aSide: Side): void {
+  const fa = airFace(pa), fd = airFace(pd);
+  const rr = roll2d6(s.rng);
+  const total = rr.total + fa.airCombat - fd.airCombat;
+  const res = airCombatResult(total);
+  logp(s, `  공중전: ${pa.name} vs ${pd.name} — ${rr.total}+${fa.airCombat}−${fd.airCombat}=${total} → ${res === 'attacker' ? '공격기 이탈' : res === 'both' ? '둘 다 이탈' : '방어기 이탈'}`);
+  const round: AirRound = { aSide, a: pa.id, d: pd.id, aName: pa.name, dName: pd.name, aImg: pa.images?.[pa.stepsLost && pa.images[1] ? 1 : 0] ?? null, dImg: pd.images?.[pd.stepsLost && pd.images[1] ? 1 : 0] ?? null, dice: rr.dice ?? [rr.total], aRating: fa.airCombat, dRating: fd.airCombat, total, result: res, losses: [] };
+  const out: Aircraft[] = [];
+  if (res !== 'defender') out.push(pa);
+  if (res !== 'attacker') out.push(pd);
+  const m = ac.mission;
+  for (const x of out) {
+    const die = d6(s.rng);
+    const hit = die >= AIR_LOSS_DIE;
+    if (hit) stepLoss(s, x);
+    round.losses.push({ id: x.id, name: x.name, die, hit, killed: x.dead });
+    ac.aborted.push(x.id);
+    if (x.dead) continue;
+    const isInit = ac.initIds.includes(x.id);
+    if (ac.kind === 'base') {
+      if (isInit) returnToBase(s, ctx, x, m.target, false); // 임무기: 임무 이탈, 기지로 (14.1c)
+      else x.active = false;                                  // 기지의 방어기: 비활성
+    } else {
+      if (isInit) { x.active = false; logp(s, `  ${x.name} 비활성`); }                       // 진 요격기 (14.5)
+      else if (m.extras.includes(x.id)) { x.active = false; logp(s, `  ${x.name} 비활성 (14.4d)`); }
+      else returnToBase(s, ctx, x, m.target, false);                                         // 임무기 이탈
+    }
+  }
+  ac.rounds.push(round);
+}
+
+function finishAirCombat(s: GameState, ctx: Ctx): void {
+  const ac = s.airCombat; if (!ac) return;
+  s.airCombat = null;
+  s.lastAirCombat = ac;
+  const m = ac.mission;
+  const survivors = m.missionIds.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a && !a.dead && a.active && !ac.aborted.includes(a.id));
+  if (ac.kind === 'base') continueAfterBase(s, ctx, m.side, m.opts, survivors, m.target, m.hadEnemy);
+  else finishMission(s, ctx, m.side, m.opts, survivors, m.target, m.hadEnemy, null);
+}
+
+/** 공중전에서 고르기 (공격측: 괄호 없는 기체, 방어측: 아무 기체) */
+export function airCombatPick(s: GameState, ctx: Ctx, id: string): void {
+  const w = airCombatWaiting(s);
+  if (!w) throw new RuleError('지금 공중전에서 고를 것이 없음');
+  if (!w.candidates.some((a) => a.id === id)) throw new RuleError(w.role === 'atk' ? '공격에 나설 수 있는 것은 공중전 수치에 괄호가 없는 기체뿐 (14.3a)' : '이 공중전에 남아 있는 기체만 고를 수 있음');
+  if (w.role === 'atk') s.airCombat!.pickAtk = id; else s.airCombat!.pickDef = id;
+  stepAirCombat(s, ctx);
+}
+
+/** 이 진영의 남은 고르기를 자동(가장 강한 기체)으로 */
+export function airCombatAuto(s: GameState, ctx: Ctx, side: Side): void {
+  const ac = s.airCombat;
+  if (!ac) throw new RuleError('진행 중인 공중전이 없음');
+  if (!ac.auto.includes(side)) ac.auto.push(side);
+  stepAirCombat(s, ctx);
+}
+
 // ---------------- 임무 ----------------
 
 export type MissionType = 'barrage' | 'facility' | 'trainbusting' | 'antiship' | 'hipshoot' | 'sweep' | 'transport' | 'drop' | 'transfer';
@@ -257,8 +400,9 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   const enemyHere = toOwnBox ? [] : s.aircraft.filter((a) => !a.dead && a.side === en && a.active && a.base === target);
   // 14.3d A: 공중전 전에 방어측은 일부를 빼(비활성) 지킬 수 있다 (적어도 하나는 남아 싸움) — 둘 이상일 때 방어측이 고를 때까지 멈춘다
   if (enemyHere.length >= 2 && !o.autoIntercept) {
+    // 방어측 결정 뒤에 규칙 위반이 드러나지 않게, 자동으로 끝까지 미리 해 본다 (결과는 버림)
     const test = structuredClone(s);
-    afterBaseCombat(test, ctx, side, o, mission.map((a) => test.aircraft.find((x) => x.id === a.id)!), target, enemyHere.map((a) => test.aircraft.find((x) => x.id === a.id)!));
+    afterBaseCombat(test, ctx, side, { ...o, autoIntercept: true }, mission.map((a) => test.aircraft.find((x) => x.id === a.id)!), target, enemyHere.map((a) => test.aircraft.find((x) => x.id === a.id)!));
     s.pendingIntercept = { stage: 'base', side, opts: o, target, missionIds: mission.map((a) => a.id), candidates: enemyHere.map((a) => a.id), hadEnemy: true };
     logp(s, `  방어측(${en === 'axis' ? '추축' : '연합'}) 결정 대기: 기지의 활성기 ${enemyHere.length}기 중 공중전에서 뺄 항공기 (14.3d)`);
     return;
@@ -282,22 +426,32 @@ export function chooseBaseDefense(s: GameState, ctx: Ctx, keepIds: string[]): vo
   afterBaseCombat(s, ctx, p.side, p.opts, mission, p.target, all.filter((a) => keep.has(a.id)));
 }
 
-/** 임무 C) 목표 헥스 공중전 뒤: D) 요격 결정(멈출 수 있음) → 나머지 */
+/** 임무 C) 목표 헥스 공중전 (라운드마다 양쪽이 고름 — 멈출 수 있음) → D) 이후 */
 function afterBaseCombat(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, planes: Aircraft[], target: HexId, enemyHere: Aircraft[]): void {
-  const en = otherSide(side);
-  const toOwnBox = isOffMap(target);
   let mission = [...planes];
+  if (enemyHere.length && !o.autoIntercept) {
+    startAirCombat(s, ctx, 'base', side, mission, enemyHere, { side, opts: o, target, missionIds: mission.map((a) => a.id), extras: [], hadEnemy: true });
+    return;
+  }
   const abort = (a: Aircraft) => { returnToBase(s, ctx, a, target, false); mission = mission.filter((x) => x !== a); };
   if (enemyHere.length) {
     mission = airCombat(s, mission, enemyHere, (a, wasAtt) => { if (wasAtt) abort(a); else { a.active = false; } });
   }
+  continueAfterBase(s, ctx, side, o, mission, target, enemyHere.length > 0);
+}
+
+/** D) 요격 결정 (멈출 수 있음) → 대공·실행·귀환 */
+function continueAfterBase(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, mission: Aircraft[], target: HexId, hadEnemy: boolean): void {
+  const en = otherSide(side);
+  const toOwnBox = isOffMap(target);
+  const enemyHere = hadEnemy ? [true] : [];
   // D) 요격은 방어측 선택 (14.5) — 요격할 수 있는 전투기가 있으면 방어측이 고를 때까지 멈춘다
   if (!toOwnBox && mission.length && !o.autoIntercept) {
     const cand = interceptCandidates(s, ctx, side, target, o.type);
     if (cand.length) {
       // 방어측 결정 뒤에 규칙 위반이 드러나지 않게, 요격 없이 끝까지 미리 해 본다 (결과는 버림)
       const test = structuredClone(s);
-      finishMission(test, ctx, side, o, mission.map((a) => test.aircraft.find((x) => x.id === a.id)!), target, enemyHere.length > 0, null);
+      finishMission(test, ctx, side, { ...o, autoIntercept: true }, mission.map((a) => test.aircraft.find((x) => x.id === a.id)!), target, enemyHere.length > 0, null);
       s.pendingIntercept = { side, opts: o, target, missionIds: mission.map((a) => a.id), candidates: cand.map((a) => a.id), hadEnemy: enemyHere.length > 0 };
       logp(s, `  방어측(${en === 'axis' ? '추축' : '연합'}) 결정 대기: 경계 영공 안 — 전투기 ${cand.length}기로 가로챌 수 있음 (14.5)`);
       return;
@@ -318,8 +472,13 @@ export function chooseIntercept(s: GameState, ctx: Ctx, fighterId: string | null
   }
   s.pendingIntercept = null;
   const mission = p.missionIds.map((id) => air(s, id)).filter((a) => !a.dead);
-  if (!icpt) logp(s, `  방어측: 요격하지 않음 (14.5)`);
-  finishMission(s, ctx, p.side, p.opts, mission, p.target, p.hadEnemy, icpt);
+  if (!icpt) { logp(s, `  방어측: 요격하지 않음 (14.5)`); finishMission(s, ctx, p.side, p.opts, mission, p.target, p.hadEnemy, null); return; }
+  if (p.opts.autoIntercept) { finishMission(s, ctx, p.side, p.opts, mission, p.target, p.hadEnemy, icpt); return; }
+  // 요격 공중전 (14.5): 요격기가 공격측, 임무기와 목표 헥스의 임무 쪽 활성기(14.4d)가 방어측 — 라운드마다 고름
+  logp(s, `  요격: ${icpt.name}`);
+  const extras = s.aircraft.filter((a) => !a.dead && a.side === p.side && a.active && a.base === p.target && !mission.includes(a));
+  if (extras.length) logp(s, `  목표 헥스의 활성기도 공중전 참여: ${extras.map((a) => a.name).join(', ')} (14.4d)`);
+  startAirCombat(s, ctx, 'intercept', icpt.side, [icpt], [...mission, ...extras], { side: p.side, opts: p.opts, target: p.target, missionIds: mission.map((a) => a.id), extras: extras.map((a) => a.id), hadEnemy: p.hadEnemy });
 }
 
 /** 요격할 수 있는 방어측 전투기 (14.5): 대공 대상 임무이고 목표가 경계 영공 안일 때, 경계 영공이 목표에 닿는 활성 전투기. 강한 것부터 */

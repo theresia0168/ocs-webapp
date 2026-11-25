@@ -6,6 +6,7 @@
 import type { HexId } from './hexgrid';
 import type { GameState } from './game';
 import type { Ctx } from './supply';
+import { airCombatWaiting } from './air';
 import { otherSide, type Side } from './units';
 import { actingSide } from './sequence';
 import {
@@ -53,7 +54,7 @@ const REG = {
   skipAirborneTrade: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'airborneSkip'),
   // 포격·항공
   artillery: Actions.artillery, naval: Actions.naval,
-  refit: Actions.refit, mission: Actions.mission, chooseIntercept: Actions.chooseIntercept, chooseBaseDefense: Actions.chooseBaseDefense, rebuildAir: noCtx(Actions.rebuildAir),
+  refit: Actions.refit, mission: Actions.mission, chooseIntercept: Actions.chooseIntercept, chooseBaseDefense: Actions.chooseBaseDefense, airPick: Actions.airPick, airAuto: Actions.airAuto, rebuildAir: noCtx(Actions.rebuildAir),
   consolidate: noCtx(Actions.consolidate), consolidateAir: noCtx(Actions.consolidateAir), swapFormation: noCtx(Actions.swapFormation),
   planDrop: noCtx(Actions.planDrop), changeDropPlan: noCtx(Actions.changeDropPlan),
   // 보급·수송
@@ -117,6 +118,8 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
 export type Actor = Side | 'either';
 export function actorOf(s: GameState, c: Command): Actor {
   if (c.t === 'rolled') return isCommand(c.a[1]) ? actorOf(s, c.a[1]) : 'either';
+  if (c.t === 'airAuto') return c.a[0]; // 자기 진영의 고르기만 자동으로
+  if (s.airCombat) return airCombatWaiting(s)?.side ?? 'either'; // 14.3e: 고를 차례인 쪽
   if (s.pendingIntercept) return otherSide(s.pendingIntercept.side); // 14.5 요격은 방어측이 고름
   if (s.titleWait) return s.titleWait.side; // 타이틀 규칙의 결정 대기 (예: Sicily II 시나리오 5 요격 선택)
   const p = s.pending;
