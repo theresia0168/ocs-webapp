@@ -8,7 +8,7 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { effectiveMA, onMap } from '../src/engine/units';
 import { currentStep, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -541,6 +541,23 @@ describe('스탈린과 정부 (4.5)', () => {
     expect(s.mapMarkers!.some((m) => m.label === 'Stalin')).toBe(false);
     expect(feat.beforeArrivals!(s, 'axis')).toEqual([]);
   }, 60000);
+});
+
+describe('소련 포병 (3.5e)', () => {
+  it('서로 다른 헥스의 소련 포병은 한 포격에 합칠 수 없고, 같은 헥스·독일 포병은 된다', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const sv = s.units.filter((u) => u.side === 'allied' && onMap(u) && u.kind === 'artillery');
+    expect(sv.length).toBeGreaterThan(1);
+    const a = sv[0]!, b = sv.find((u) => u.hex !== a.hex)!;
+    const target = 'GB C1.01';
+    expect(sovietArtilleryBlocked(s, { side: 'allied', firers: [a, b], hex: target })).toMatch(/3\.5e/);
+    expect(sovietArtilleryBlocked(s, { side: 'allied', firers: [a], hex: target })).toBeNull();
+    b.hex = a.hex;
+    expect(sovietArtilleryBlocked(s, { side: 'allied', firers: [a, b], hex: target })).toBeNull();
+    const ge = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'artillery');
+    const g1 = ge[0]!, g2 = ge.find((u) => u.hex !== g1.hex)!;
+    expect(CBGB2_RULES.barrageBlocked!(s, { side: 'axis', firers: [g1, g2], hex: target })).toBeNull();
+  });
 });
 
 describe('시작 날짜 (4.1)', () => {

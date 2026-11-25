@@ -150,6 +150,7 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
   const firers = firerIds.map((id) => unitById(s, id));
   if (!firers.length) throw new RuleError('포병을 고르세요');
   if (ctx.rules.factionOf && new Set(firers.map((u) => ctx.rules.factionOf!(u.nationality))).size > 1) throw new RuleError('한 포격에는 같은 진영 유닛만 (Sicily II 1.8a)');
+  { const why = ctx.rules.barrageBlocked?.(s, { side, firers, hex }); if (why) throw new RuleError(why); }
   if (s.barragedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
   let strength = 0;
   for (const u of firers) {

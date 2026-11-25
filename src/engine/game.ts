@@ -147,6 +147,8 @@ export interface GameRules {
   railCap(s: GameState, side: Side): number;
   /** 게임 규칙이 이 철도 수송을 막는 이유 (없으면 null). 예: Case Blue 4.2 스탈린의 후퇴 금지. s는 고쳐도 된다 (한 번 풀리면 끝인 제한의 기록 등) */
   railBlocked?(s: GameState, m: { map: MapData; side: Side; units: Unit[]; from: HexId; to: HexId }): string | null;
+  /** 게임 규칙이 이 포병 포격을 막는 이유 (없으면 null). 예: Case Blue 3.5e 소련 포병은 같은 헥스에 쌓인 유닛끼리만 합침 */
+  barrageBlocked?(s: GameState, m: { side: Side; firers: Unit[]; hex: HexId }): string | null;
   /** 턴당 해상 수송량 (19.0f) */
   seaCap(s: GameState, side: Side): number;
   /** 힙 샷 가능 국적 (14.7d B) */

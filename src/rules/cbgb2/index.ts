@@ -44,6 +44,7 @@ import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
 import { redAirBlocked } from './redAirForce';
 import { replsFeature } from './repls';
+import { sovietArtilleryBlocked } from './sovietArtillery';
 import { stalinFeature } from './stalin';
 import { startDatesFeature } from './startDates';
 import { strategicFeature } from './strategic';
@@ -62,6 +63,7 @@ export { cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, type CbRepl } 
 export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
 export { noRetreatBlocks, noRetreatLifted } from './noRetreat';
+export { sovietArtilleryBlocked } from './sovietArtillery';
 export { GUDERIAN_MULT, startDatesInit } from './startDates';
 export { RED_AIR_RANGE, redAirBlocked } from './redAirForce';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
@@ -126,6 +128,7 @@ export const CBGB2_RULES: GameRules = {
   railCap: cbRailCapOf,
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다
   railBlocked: noRetreatBlocks,
+  barrageBlocked: sovietArtilleryBlocked,
   seaCap: cbSeaCapOf,
   hipShootNationalities: ['German'], // 2.1 독일만. 3.4a 소련 공군은 불가
   // 지도 일부만 쓰는 시나리오: 구역 밖으로는 못 나간다 (1.4b: 지도 밖으로 밀려난 유닛은 제거 — 여기서는 진입 자체를 막음)
