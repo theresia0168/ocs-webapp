@@ -20,10 +20,27 @@
   aside { background:var(--panel); border-left:1px solid var(--line); padding:10px 14px 14px; overflow:auto; min-height:0;
           display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 18px; align-content:start; }
   aside > .col { min-width:0; }
-  aside > .col > h2:first-child { border-top:0; padding-top:0; margin-top:0; }
-  @media (max-width:1100px) { body { grid-template-columns:minmax(0,1fr) 370px; } aside { grid-template-columns:minmax(0,1fr); } aside > .col > h2:first-child { border-top:1px solid var(--line); padding-top:12px; margin-top:16px; } }
-  @media (max-width:700px) { html, body { height:auto; } body { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 58vh auto; overflow:visible; }
-    aside { border-left:0; border-top:1px solid var(--line); } header { gap:5px; padding:6px max(8px, env(safe-area-inset-left, 0px)); } }
+  aside > .col > .pn:first-child > h2:first-child { border-top:0; padding-top:0; margin-top:0; }
+  @media (max-width:1100px) { body { grid-template-columns:minmax(0,1fr) 370px; } aside { grid-template-columns:minmax(0,1fr); } aside > .col > .pn:first-child > h2:first-child { border-top:1px solid var(--line); padding-top:12px; margin-top:16px; } }
+  #tabs { display:none; }
+  @media (max-width:700px) {
+    html, body { height:100%; } body { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 34vh minmax(0,1fr); overflow:hidden; }
+    header { flex-wrap:nowrap; overflow-x:auto; gap:5px; padding:6px max(8px, env(safe-area-inset-left, 0px)); scrollbar-width:none; } header h1, header .spacer { display:none; }
+    header > * { flex:none; white-space:nowrap; }
+    .pn.nav button { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    aside { display:flex; flex-direction:column; border-left:0; border-top:1px solid var(--line); padding:6px max(10px, env(safe-area-inset-left, 0px)) 0; overflow:hidden; gap:6px; }
+    aside > .col { display:contents; }
+    .pn { order:5; } .pn.pv { order:1; display:grid; grid-template-columns:40% minmax(0,1fr); gap:8px; align-items:start; }
+    .pn.pv h2, .pn > h2 { display:none; } .pn.pv .kv { margin-top:0 !important; grid-template-columns:52px 1fr; font-size:12.5px; }
+    .pn.nav { order:2; } .pn.nav .row { margin-top:0 !important; flex-wrap:nowrap; } .pn.nav button { flex:1; padding:5px 4px; } .pn.nav kbd { display:none; }
+    .pn.nav select { width:100%; } #reviewCount { margin-top:2px !important; }
+    #tabs { order:3; display:flex; gap:0; border-bottom:1px solid var(--line); }
+    #tabs button { flex:1; border:0; border-bottom:2px solid transparent; border-radius:0; background:none; padding:7px 2px; font-size:13px; color:var(--muted); }
+    #tabs button.on { color:var(--text); border-bottom-color:var(--accent); background:none; }
+    .pn[data-tab] { order:4; display:none; flex:1 1 0; min-height:0; overflow:auto; padding-bottom:max(10px, env(safe-area-inset-bottom, 0px)); }
+    body[data-tab="terr"] .pn[data-tab="terr"], body[data-tab="feat"] .pn[data-tab="feat"], body[data-tab="side"] .pn[data-tab="side"] { display:block; }
+    body[data-tab="help"] aside { overflow:auto; } body[data-tab="help"] .pn.help { display:block; flex:none; overflow:visible; }
+  }
   h2 { font-size:12px; letter-spacing:.05em; color:var(--muted); margin:16px 0 6px; font-weight:600; border-top:1px solid var(--line); padding-top:12px; }
   button, label.btn { background:#33373c; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 9px; cursor:pointer; font:inherit; white-space:nowrap; }
   button:hover, label.btn:hover { border-color:var(--accent); }
@@ -106,13 +123,16 @@
 
 <aside>
  <div class="col">
+  <section class="pn help" data-tab="help">
   <ol class="steps">
-    <li><b>헥스 클릭</b> (드래그 이동 · 휠 확대)</li>
+    <li><b>헥스 클릭</b> (드래그 이동 · 휠 또는 두 손가락 확대)</li>
     <li>지형 · 특징 · 헥스변을 확인하고 틀린 곳을 고침</li>
     <li><b>Enter</b> 검수 완료 → <b>N</b> 다음 검수 대상</li>
     <li id="saveStep">상단 <b>💾 저장</b> (<kbd>Ctrl+S</kbd>)</li>
   </ol>
-  <div class="row" style="margin-top:8px">
+  </section>
+  <section class="pn nav">
+  <div class="row navrow" style="margin-top:8px">
     <button id="prevBtn">◀ 이전 <kbd>P</kbd></button>
     <button id="nextBtn">다음 검수 ▶ <kbd>N</kbd></button>
     <button id="okBtn">✔ 검수 완료 <kbd>Enter</kbd></button>
@@ -122,12 +142,16 @@
     <option value="noName">돌아볼 목록: 이름 없는 정착지</option>
     <option value="noSettle">돌아볼 목록: 정착지 없는 지명 (빠진 마을·도시?)</option></select></div>
   <div class="hint" id="reviewCount" style="margin-top:4px"></div>
+  </section>
 
+  <section class="pn pv">
   <h2>선택한 헥스</h2>
   <canvas id="preview" width="340" height="296"></canvas>
-  <div class="kv" id="info" style="margin-top:8px"><span>헥스</span><span>지도에서 클릭하세요</span></div>
-  <div id="flags"></div>
+  <div class="pvinfo"><div class="kv" id="info" style="margin-top:8px"><span>헥스</span><span>지도에서 클릭하세요</span></div>
+  <div id="flags"></div></div>
+  </section>
 
+  <section class="pn help" data-tab="help">
   <h2>범례</h2>
   <div class="legend">
     <span class="lg" style="background:#111;border:1px solid #ddd"></span><span>도로 (헥스 사이 연결선)</span>
@@ -142,19 +166,27 @@
     <span class="sic">■ ●</span><span class="sic">도시 / 마을 · 빨간 원 = 항구 · 노란 원 = 페리항 · 파란 숫자 = 대공</span>
     <span class="cb">■ ●</span><span class="cb">큰 네모 = 대도시 · 작은 네모 = 소도시 · 원 = 마을 · 분홍 점 = 자동 판정이 확인 필요로 표시</span>
   </div>
+  </section>
  </div>
 
+ <nav id="tabs"><button data-t="terr" class="on">지형</button><button data-t="feat">특징·지명</button><button data-t="side">헥스변</button><button data-t="help">범례·도움말</button></nav>
+
  <div class="col">
+  <section class="pn" data-tab="terr">
   <h2>지형 (<kbd>1</kbd>–<kbd id="terrMaxKey">7</kbd>, 헥스에 있는 지형 모두 켜기)</h2>
   <div class="terr" id="terrBtns"></div>
   <div class="row" style="margin-top:6px"><button id="coastBtn">해안 헥스 <kbd>C</kbd></button></div>
+  </section>
 
+  <section class="pn" data-tab="feat">
   <h2>헥스 특징</h2>
   <div id="featBox" class="hint">헥스를 선택하세요</div>
+  </section>
 
+  <section class="pn" data-tab="side">
   <h2>헥스변 (이 헥스의 6면)</h2>
   <div id="sideBox" class="hint">헥스를 선택하세요</div>
-
+  </section>
  </div>
 </aside>
 
@@ -804,6 +836,8 @@ TERR.forEach(([k, ko, c], i) => {
 const nb = document.getElementById('netBtns');
 NET.forEach(([k, ko]) => { const b = document.createElement('button'); b.dataset.n = k; b.textContent = ko; b.onclick = () => setNet(k); nb.appendChild(b); });
 document.getElementById('netNext').onclick = nextEnd;
+document.body.dataset.tab = 'terr';
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { document.body.dataset.tab = b.dataset.t; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); });
 document.getElementById('coastBtn').onclick = () => edit(h => { if (!isSea(h)) h.coastal = !h.coastal; });
 document.getElementById('okBtn').onclick = approve;
 document.getElementById('nextBtn').onclick = () => jumpReview(1);
