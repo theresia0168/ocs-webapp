@@ -939,7 +939,14 @@ function modeMenu(u: Unit): { items: MenuItem[]; note?: string } {
     return { items, note: items.length ? undefined : '반응·돌파 페이즈에는 예비 모드 해제만 가능 (5.4)' };
   }
   if (st.groundMove !== 'movement') return { items, note: '모드 변경은 이동 페이즈의 이동 단계에서만 (5.4)' };
-  if (u.moved || u.mpSpent > 0) return { items, note: '움직이기 시작한 뒤에는 모드를 바꿀 수 없음 (5.4)' };
+  // 18.5c·h: ALT로 막 상륙해 아직 상륙 후 이동을 시작하지 않았으면 전투·이동 모드만 고를 수 있음
+  const landed = u.landedMp !== undefined && u.mpSpent === u.landedMp && !u.moved;
+  if (!landed && (u.moved || u.mpSpent > 0)) return { items, note: '움직이기 시작한 뒤에는 모드를 바꿀 수 없음 (5.4)' };
+  if (landed && curMode !== 'dg') {
+    if (u.faces.combat) items.push({ label: '전투 모드', act: `mode:${u.id}:combat:`, current: u.orientation === 'combat' });
+    items.push({ label: '이동 모드', act: `mode:${u.id}:move:`, current: u.orientation === 'move' });
+    return { items, note: '상륙 직후: 전투·이동 모드만 고를 수 있음 (18.5c). 남은 이동력은 고른 모드 MA의 1/2 (18.5h)' };
+  }
   if (curMode === 'exploit') return { items, note: '돌파 모드는 정리 페이즈에 제거될 때까지 유지 (5.4)' };
   const isTransport = u.kind === 'transport' || u.kind === 'extender';
   if (isTransport && !u.organic) return { items, note: '수송 유닛은 항상 이동 모드 (13.2d)' };

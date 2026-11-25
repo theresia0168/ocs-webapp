@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MapData } from '../src/engine/mapdata';
-import { autoSetupAll, beginGame } from '../src/engine/state';
+import { autoSetupAll, beginGame, changeMode } from '../src/engine/state';
+import { effectiveMA } from '../src/engine/units';
 import { applyCommand, cmd } from '../src/engine/commands';
 import { SICILY2_RULES } from '../src/rules/sicily2';
 import type { Ctx } from '../src/engine/supply';
@@ -32,5 +33,20 @@ describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
     expect(pendL(s)).toHaveLength(0);
     expect(pendD(s)).toHaveLength(nd); // 공수는 그대로 기다림
     expect(SICILY2_RULES.titleTodos!(s, ctx).some((t) => t.buttons.some((b) => b.cmd === 'landAll'))).toBe(false);
+  });
+
+  it('상륙 직후 상륙 후 이동 전에는 전투·이동 모드를 고를 수 있고, 남은 이동력은 새 MA의 1/2 (18.5c·h)', () => {
+    let s = applyCommand(ctx, start(), cmd('titleCmd', 'landAll'));
+    const u = s.units.find((x) => x.landedMp !== undefined && !x.dead && x.faces.combat && x.mode === null && x.kind !== 'transport')!;
+    expect(u).toBeTruthy();
+    const to = u.orientation === 'combat' ? 'move' : 'combat';
+    s = changeMode(ctx, s, u.id, to, null);
+    const v = s.units.find((x) => x.id === u.id)!;
+    expect(v.orientation).toBe(to);
+    expect(v.mpSpent).toBe(effectiveMA(v, 'movement') / 2);
+    expect(() => changeMode(ctx, s, u.id, 'move', 'reserve')).toThrow(/18\.5c/);
+    // 움직이기 시작한 뒤에는 바꿀 수 없음
+    const moved = structuredClone(s); moved.units.find((x) => x.id === u.id)!.mpSpent += 1;
+    expect(() => changeMode(ctx, moved, u.id, u.orientation, null)).toThrow(/5\.4/);
   });
 });

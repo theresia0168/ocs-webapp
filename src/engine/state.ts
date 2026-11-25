@@ -83,7 +83,7 @@ function finishActive(s: GameState): void {
 
 function resetPhase(s: GameState): void {
   for (const u of s.units) {
-    u.mpSpent = 0; u.moved = false; u.phaseStartHex = u.hex; u.fired = false; u.constructed = false;
+    u.mpSpent = 0; u.landedMp = undefined; u.moved = false; u.phaseStartHex = u.hex; u.fired = false; u.constructed = false;
     if (u.fuel === 'phase') u.fuel = 'none';
   }
   for (const a of s.aircraft) a.flown = false;
@@ -373,12 +373,16 @@ export function changeMode(ctx: Ctx, prev: GameState, unitId: string, orientatio
   const st = currentStep(s.pos);
   if (st.groundMove !== 'movement') throw new RuleError('자발적 모드 변경은 이동 페이즈에만 (5.4)');
   if (u.side !== phasingSide(s.pos)) throw new RuleError('페이즈측 유닛만 (5.4)');
-  if (u.mpSpent > 0 || u.moved) throw new RuleError('움직이기 시작할 때만 바꿀 수 있음 (5.4)');
+  // 18.5c·h: ALT로 막 상륙해 아직 상륙 후 이동을 시작하지 않은 유닛은 전투·이동 모드 사이에서 고를 수 있음 (남은 이동력은 새 MA의 1/2)
+  const landed = u.landedMp !== undefined && u.mpSpent === u.landedMp && !u.moved;
+  if (!landed && (u.mpSpent > 0 || u.moved)) throw new RuleError('움직이기 시작할 때만 바꿀 수 있음 (5.4)');
+  if (landed && mode !== null && u.mode !== 'dg') throw new RuleError('상륙한 유닛은 전투 모드나 이동 모드로만 (18.5c)');
+  const relanded = () => { if (landed) { u.mpSpent = effectiveMA(u, 'movement') / 2; u.landedMp = u.mpSpent; } };
   if (u.kind === 'transport' || u.kind === 'extender') {
     if (!(u.organic && mode === 'reserve')) throw new RuleError('수송 유닛는 항상 이동 모드 (13.2d)');
   }
   if (orientation === 'combat' && !u.faces.combat) throw new RuleError('전투 모드 면이 없는 유닛 (5.5c, 5.6b)');
-  if (u.mode === 'dg') { u.orientation = orientation; logp(s, `${u.name}: 혼란 모드 유지, ${orientation === 'combat' ? '전투 모드면' : '이동 모드면'}으로 뒤집음`); return s; }
+  if (u.mode === 'dg') { u.orientation = orientation; relanded(); logp(s, `${u.name}: 혼란 모드 유지, ${orientation === 'combat' ? '전투 모드면' : '이동 모드면'}으로 뒤집음`); return s; }
   if (mode === 'dg' || mode === 'exploit') throw new RuleError('비자발적 모드는 고를 수 없음 (5.3)');
   if (u.mode === 'exploit') throw new RuleError('돌파 마커는 정리 페이즈에만 제거 (5.4)');
   const inZoc = enemyZoc(s, ctx.map, u.side).has(u.hex!);
@@ -399,7 +403,8 @@ export function changeMode(ctx: Ctx, prev: GameState, unitId: string, orientatio
   }
   u.orientation = orientation;
   u.mode = mode;
-  logp(s, `${u.name}: ${({ reserve: '예비 모드', strat: '전략 이동 모드' } as Record<string, string>)[mode ?? ''] ?? (orientation === 'combat' ? '전투 모드' : '이동 모드')}${mode === 'reserve' ? (orientation === 'combat' ? ' (전투 모드면)' : ' (이동 모드면)') : ''}로 변경 (5.4)`);
+  relanded();
+  logp(s, `${u.name}: ${({ reserve: '예비 모드', strat: '전략 이동 모드' } as Record<string, string>)[mode ?? ''] ?? (orientation === 'combat' ? '전투 모드' : '이동 모드')}${mode === 'reserve' ? (orientation === 'combat' ? ' (전투 모드면)' : ' (이동 모드면)') : ''}로 변경 (${landed ? '18.5c 상륙 직후 — 남은 이동력은 새 MA의 1/2' : '5.4'})`);
   return s;
 }
 

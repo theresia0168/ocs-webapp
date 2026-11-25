@@ -105,6 +105,8 @@ export interface Unit extends UnitDef {
   released: boolean;
   /** 연료: 'phase' = 단일 유닛 방식 이번 페이즈만, 'cleanup' = HQ·편제 방식 다음 정리까지 (12.5c) */
   fuel: 'none' | 'phase' | 'cleanup';
+  /** ALT 상륙 직후 상륙 후 이동의 시작 MP (18.5h). mpSpent가 이 값 그대로이고 moved가 아니면 아직 해안에서 움직이기 전 → 전투·이동 모드를 고를 수 있음 (18.5c, 5.4) */
+  landedMp?: number;
   /** 사령부 연료 마커 (12.5c B) */
   hqFuelMarker?: boolean;
   /** 이번 전투 단계에 공격했는지 (9.1c) */

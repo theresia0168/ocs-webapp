@@ -430,6 +430,7 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
       if (res !== 'ok') u.mode = 'dg';
       u.fuel = 'phase'; // 18.5h 무료 연료
       u.mpSpent = effectiveMA(u, 'movement') / 2; // 18.5h 상륙 후 이동은 MA의 1/2 (혼란이면 이미 1/2된 MA의 1/2)
+      u.landedMp = u.mpSpent; // 18.5c: 움직이기 전엔 전투·이동 모드를 고를 수 있음 (changeMode)
       (u as Unit & { onShip?: string }).onShip = undefined;
     }
   }
