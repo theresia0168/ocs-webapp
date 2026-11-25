@@ -28,12 +28,15 @@ function corpsOnMap(s: GameState): Map<string, Unit[]> {
 /** 군단이 모여 있는가: 모든 유닛이 서로 1헥스 안 */
 export const compact = (units: Unit[]): boolean => units.every((a) => units.every((b) => hexDistance(a.hex!, b.hex!) <= 1));
 
-/** 흩어진 군단의 유닛과 함께 쌓인 소련 전투 유닛을 DG로 */
+/** 흩어진 군단의 유닛과 함께 쌓인 소련 전투 유닛을 DG로. 이 규칙이 DG로 만든 유닛을 적어 둔다 (이미 DG였던 유닛은 적지 않는다) */
 function applyDg(s: GameState, units: Unit[]): void {
   const hexes = new Set(units.map((u) => u.hex!));
+  const mine = new Set(cbMarkers(s).tankDgUnits ?? []);
   for (const u of s.units) {
-    if (u.side === 'allied' && !u.dead && u.hex && hexes.has(u.hex) && u.kind !== 'transport' && u.mode !== 'dg') u.mode = 'dg';
+    if (u.side !== 'allied' || u.dead || !u.hex || !hexes.has(u.hex) || u.kind === 'transport') continue;
+    if (u.mode !== 'dg') { u.mode = 'dg'; mine.add(u.id); }
   }
+  cbMarkers(s).tankDgUnits = [...mine];
 }
 
 /** 소련 이동 페이즈 끝의 검사 (상태를 고친다). 반환 = 새로 흩어진 군단, 다시 모인 군단 */
@@ -45,8 +48,9 @@ export function checkTankCorps(s: GameState): { broken: string[]; restored: stri
     if (compact(units)) {
       if (was.has(f)) {
         restored.push(f);
-        // 이 규칙으로 생긴 DG만 푼다 — 다른 이유의 DG와 구분할 수 없어 군단 유닛의 DG를 모두 푼다 (가정)
-        for (const u of units) if (u.mode === 'dg') u.mode = null;
+        // 이 규칙으로 생긴 DG만 푼다: 흩어지기 전부터 DG였던 유닛은 그대로 둔다 (흩어진 동안 새로 받은 DG는 구분하지 못한다)
+        const mine = new Set(st.tankDgUnits ?? []);
+        for (const u of units) if (u.mode === 'dg' && mine.has(u.id)) u.mode = null;
       }
     } else {
       now.push(f);
@@ -55,6 +59,12 @@ export function checkTankCorps(s: GameState): { broken: string[]; restored: stri
     }
   }
   st.tankDg = now;
+  // 흩어진 군단이 하나도 없으면, 함께 쌓였다가 DG가 된 다른 유닛도 풀고 목록을 비운다
+  if (!now.length && st.tankDgUnits?.length) {
+    const mine = new Set(st.tankDgUnits);
+    for (const u of s.units) if (mine.has(u.id) && u.mode === 'dg') u.mode = null;
+    st.tankDgUnits = [];
+  }
   return { broken, restored };
 }
 

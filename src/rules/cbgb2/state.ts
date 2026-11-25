@@ -58,6 +58,8 @@ export interface CbMarkers {
   strategic?: { choice?: 'stalingrad' | 'oil' | 'moscow'; record?: Partial<Record<1941 | 1942, { axis: number; allied: number }>> };
   /** 3.5c 흩어져서 DG인 전차 군단 편제 (tankCorps.ts) */
   tankDg?: string[];
+  /** 3.5c 규칙이 DG로 만든 유닛 id (다시 모이면 이 유닛들의 DG만 푼다 — 그 전부터 DG였던 유닛은 건드리지 않는다) */
+  tankDgUnits?: string[];
   /** 3.1 대규모 공세: 선언한 턴들, 남은 추축 경보 대대 굴림(2.6e) */
   massive?: { turns: number[]; alertRolls: number; /** 남은 횟수 (시나리오 파일의 마커 수) */ left: number; /** 시나리오가 대규모 공세 도중에 시작 (11월 19일 시나리오) */ atStart?: boolean } }
 type CbState = GameState & { cb?: CbMarkers };

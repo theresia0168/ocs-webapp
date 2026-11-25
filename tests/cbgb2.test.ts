@@ -586,6 +586,8 @@ describe('소련 전차 군단 밀집 (3.5c)', () => {
     expect(name).toBeTruthy();
     // 시작 상태에서 검사하면 이 군단은 멀쩡하다
     expect(checkTankCorps(s).broken).not.toContain(name);
+    // 군단의 한 유닛은 흩어지기 전부터 DG였다 (전투 결과 등) — 다시 모여도 이 DG는 풀리지 않아야 한다
+    units[1].mode = 'dg';
     // 한 유닛을 멀리 떼어 놓고 소련 이동 페이즈를 끝낸다
     const far = hexes.find((h) => h.zone === map.hex(units[0].hex)!.zone && hexDistance(h.id, units[0].hex) === 6 && !s.units.some((u) => u.hex === h.id))!.id;
     let n = 0;
@@ -610,7 +612,7 @@ describe('소련 전차 군단 밀집 (3.5c)', () => {
     if (onMap(moved)) moved.hex = home;
     s = advanceStep(ctx, s);
     expect(cbMarkers(s).tankDg).not.toContain(name);
-    expect(live().every((u) => u.mode !== 'dg')).toBe(true);
+    expect(cbMarkers(s).tankDgUnits).toEqual([]);
   }, 120000);
 });
 
