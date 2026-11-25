@@ -853,17 +853,15 @@ function onPlaceClick(place: string, m: ClickMods): void {
 function onStackDblClick(hex: HexId, kind: 'ground' | 'air' | 'ship' = 'ground', hitId?: string): void {
   const vs = viewerSide();
   if (!map.hex(hex)) return; // 박스·트레이에서는 펼치지 않음
-  // 항공기는 항모마다 별개 기지 (18.2): 누른 스택의 항모만
-  const grp = kind === 'air' ? (game.aircraft.find((a) => `air:${a.id}` === hitId)?.carrierId ?? '') : '';
-  const sides = kind === 'air' ? game.aircraft.filter((a) => !a.dead && a.base === hex && a.arrivesTurn === undefined && (a.carrierId ?? '') === grp).map((a) => a.side)
+  void hitId;
+  const sides = kind === 'air' ? game.aircraft.filter((a) => !a.dead && a.base === hex && a.arrivesTurn === undefined).map((a) => a.side)
     : kind === 'ship' ? game.ships.filter((sh) => !sh.dead && sh.hex === hex && sh.arrivesTurn === undefined).map((sh) => sh.side)
     : unitsAt(hex).map((u) => u.side);
   // 4.9a: 적 지상 스택·적 기지의 항공기는 맨 위만 보임 (함선은 지금처럼 모두 보임)
   if (vs && kind !== 'ship' && sides.some((sd) => sd !== vs)) { flash(kind === 'air' ? '적 기지의 항공기는 볼 수 없습니다 (전장의 안개 4.9a)' : '적 스택 속은 볼 수 없습니다 (전장의 안개 4.9a)'); return; }
-  const same = view.state.expandedHex === hex && (view.state.expandedKind ?? 'ground') === kind && (view.state.expandedGroup ?? '') === grp;
+  const same = view.state.expandedHex === hex && (view.state.expandedKind ?? 'ground') === kind;
   view.state.expandedHex = same || sides.length < 2 ? null : hex;
   view.state.expandedKind = kind;
-  view.state.expandedGroup = grp || undefined;
   selHex = hex;
   render();
 }

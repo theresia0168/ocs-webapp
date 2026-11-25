@@ -22,8 +22,6 @@ export interface MapViewState {
   expandedHex: HexId | null;
   /** 펼친 스택의 종류 (없으면 지상 유닛) — 항공기·함선 스택도 더블클릭으로 펼침 */
   expandedKind?: 'ground' | 'air' | 'ship';
-  /** 항공기 스택을 펼쳤을 때 그 항모 id (같은 헥스의 항모마다 별개 기지 — 18.2). 없으면 항모에 안 실린 그 헥스 항공기 */
-  expandedGroup?: string;
   /** 선택한 항공기·함선 (지도·박스에서 테두리 표시) */
   selectedAir?: Set<string>;
   selectedShips?: Set<string>;
@@ -892,26 +890,18 @@ export class MapView {
       this.hits.push({ id: `sp:${src.hex}`, hex: src.hex, x: h.px.x - 92, y: h.px.y - 84, w: 80, h: 80 });
     }
     // 지도 위 기지의 항공기: 지상 스택처럼 맨 위 한 장 + 가장자리 두께 + 개수 (헥스를 누르면 전부 보임)
-    // 항모(18.2)는 항모마다 별개 기지: 같은 헥스에 항모가 여럿이면 항모별 스택으로 나란히, 아래에 항모 이름
+    // 항모(18.2)가 여럿인 헥스도 지도에는 스택 하나 (헥스 밖으로 넘치지 않게) — 더블클릭해 펼치면 항모별로 나뉨
     const air = new Map<string, typeof g.aircraft>();
-    for (const a of g.aircraft) if (!a.dead && a.base && !a.base.startsWith('off:') && a.arrivesTurn === undefined) { const k = `${a.base}|${a.carrierId ?? ''}`; (air.get(k) ?? air.set(k, []).get(k)!).push(a); }
-    const slot = new Map<string, number>(); // 헥스마다 다음 스택의 x 오프셋 (항모 이름표 폭만큼 벌림)
-    for (const [key, list0] of [...air].sort(([a], [b]) => a.localeCompare(b))) {
-      const [hx, cvId] = key.split('|') as [string, string];
+    for (const a of g.aircraft) if (!a.dead && a.base && !a.base.startsWith('off:') && a.arrivesTurn === undefined) (air.get(a.base) ?? air.set(a.base, []).get(a.base)!).push(a);
+    for (const [hx, list0] of air) {
       const h = this.map.hex(hx); if (!h) continue;
-      const dx = slot.get(hx) ?? 0;
       const enemy = this.hidden(list0[0]!.side);
       const sel = this.state.selectedAir;
       // 맨 위: 선택한 것 > 활동 > 비활동
       const rank = (a: (typeof list0)[number]) => (sel?.has(a.id) ? 2 : a.active ? 1 : 0);
       const top = enemy ? visibleTopAir(list0)! : [...list0].sort((a, b) => rank(a) - rank(b)).at(-1)!;
-      const cv = cvId ? g.ships.find((sh) => sh.id === cvId) : undefined;
-      this.ctx.font = 'bold 10px system-ui, sans-serif';
-      const lw = cv ? this.ctx.measureText(cv.name).width + 10 : 0;
-      const S = 40, step = Math.max(S + 8, lw + 4), x = h.px.x + 12 + dx + (step - S) / 2, y = h.px.y - 62;
-      slot.set(hx, dx + step);
-      if (cv) this.badge(x + S / 2, y + S + 7, cv.name, '#16324a', '#fff', 10);
-      if (this.isExpanded(hx, 'air') && (this.state.expandedGroup ?? '') === cvId) { this.placeholder(x, y, S); continue; }
+      const S = 40, x = h.px.x + 12, y = h.px.y - 62;
+      if (this.isExpanded(hx, 'air')) { this.placeholder(x, y, S); continue; }
       if (list0.length > 1) this.drawEdges(x, y, S, list0.length, top.side);
       const im = this.counterImage(top.images?.[top.stepsLost && top.images[1] ? 1 : 0]);
       if (im) { this.ctx.globalAlpha = top.active ? 1 : 0.55; this.ctx.drawImage(im, x, y, S, S); this.ctx.globalAlpha = 1; }
@@ -1019,14 +1009,17 @@ export class MapView {
   private drawExpanded(g: GameState, hex: HexId): void {
     const h = this.map.hex(hex); if (!h) return;
     const kind = this.state.expandedKind ?? 'ground';
-    type Item = { id: string; draw: (x: number, y: number, S: number) => void };
+    // group: 항모(18.2) — 같은 항모의 탑재기끼리 모으고 위에 항모 이름, 묶음 사이를 벌림 (항모마다 별개 기지)
+    type Item = { id: string; draw: (x: number, y: number, S: number) => void; group?: string };
     let list: Item[];
     if (kind === 'air') {
       const sel = this.state.selectedAir;
       const rank = (a: GameState['aircraft'][number]) => (sel?.has(a.id) ? 2 : a.active ? 1 : 0);
-      const grp = this.state.expandedGroup ?? '';
-      list = g.aircraft.filter((a) => !a.dead && a.base === hex && a.arrivesTurn === undefined && (a.carrierId ?? '') === grp).sort((a, b) => rank(a) - rank(b))
-        .map((a) => ({ id: `air:${a.id}`, draw: (x, y, S) => this.drawAirCounter(a, x, y, S) }));
+      const cvName = (a: GameState['aircraft'][number]) => (a.carrierId ? `항모 ${g.ships.find((sh) => sh.id === a.carrierId)?.name ?? ''}` : '기지');
+      list = g.aircraft.filter((a) => !a.dead && a.base === hex && a.arrivesTurn === undefined)
+        .sort((a, b) => (a.carrierId ?? '').localeCompare(b.carrierId ?? '') || rank(b) - rank(a))
+        .map((a) => ({ id: `air:${a.id}`, group: cvName(a), draw: (x, y, S) => this.drawAirCounter(a, x, y, S) }));
+      if (new Set(list.map((it) => it.group)).size < 2 && !list.some((it) => it.group !== '기지')) for (const it of list) it.group = undefined; // 항모가 없으면 묶음 표시 없음
     } else if (kind === 'ship') {
       const rank = (sh: GameState['ships'][number]) => (sh.kind === 'landingCraft' ? 0 : 1);
       list = g.ships.filter((sh) => !sh.dead && sh.hex === hex && sh.arrivesTurn === undefined).sort((a, b) => rank(a) - rank(b))
@@ -1035,19 +1028,31 @@ export class MapView {
     if (!list.length) return;
     const c = this.ctx;
     const S = 72, gap = 10, pad = 10;
-    const cvName = kind === 'air' && this.state.expandedGroup ? g.ships.find((sh) => sh.id === this.state.expandedGroup)?.name : undefined;
-    const title = `${hex}${cvName ? ` · 항모 ${cvName}` : ''} · ${list.length}${kind === 'air' ? '기' : kind === 'ship' ? '척' : '유닛'}`;
+    const title = `${hex} · ${list.length}${kind === 'air' ? '기' : kind === 'ship' ? '척' : '유닛'}`;
+    // 묶음(항모)이 바뀌는 곳은 간격을 더 벌리고, 묶음 이름 줄을 한 줄 더
+    const grouped = list.some((it) => it.group);
+    const GG = 26, xs: number[] = [];
+    let cx = 0;
+    list.forEach((it, i) => { if (i) cx += gap + (grouped && it.group !== list[i - 1]!.group ? GG : 0); xs.push(cx); cx += S; });
+    const cw = cx, lab = grouped ? 16 : 0;
     c.font = '12px system-ui, sans-serif';
-    const w = Math.max(list.length * S + (list.length - 1) * gap + pad * 2, c.measureText(title).width + pad * 2), hgt = S + pad * 2 + 18;
+    const w = Math.max(cw + pad * 2, c.measureText(title).width + pad * 2), hgt = S + pad * 2 + 18 + lab;
     const x0 = h.px.x - w / 2, y0 = h.px.y - 40 - hgt;
     c.fillStyle = 'rgba(20,22,26,0.88)'; c.fillRect(x0, y0, w, hgt);
     c.strokeStyle = '#ffde3b'; c.lineWidth = 2; c.strokeRect(x0, y0, w, hgt);
     c.beginPath(); c.moveTo(h.px.x - 10, y0 + hgt); c.lineTo(h.px.x, h.px.y - 30); c.lineTo(h.px.x + 10, y0 + hgt); c.fillStyle = 'rgba(20,22,26,0.88)'; c.fill();
     c.fillStyle = '#ddd'; c.font = '12px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
     c.fillText(title, x0 + pad, y0 + 10);
-    const cw = list.length * S + (list.length - 1) * gap;
     list.forEach((it, i) => {
-      const x = x0 + (w - cw) / 2 + i * (S + gap), y = y0 + pad + 16;
+      const x = x0 + (w - cw) / 2 + xs[i]!, y = y0 + pad + 16 + lab;
+      if (grouped && (i === 0 || it.group !== list[i - 1]!.group)) {
+        // 묶음 이름 (그 묶음 폭 위에) + 묶음 사이 세로 구분선
+        let last = i; while (last + 1 < list.length && list[last + 1]!.group === it.group) last++;
+        const gx1 = x0 + (w - cw) / 2 + xs[last]! + S;
+        c.fillStyle = '#9fd0ff'; c.font = 'bold 11px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(it.group ?? '', (x + gx1) / 2, y - 8);
+        if (i) { c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - GG / 2 - gap / 2, y - 14); c.lineTo(x - GG / 2 - gap / 2, y + S); c.stroke(); }
+      }
       it.draw(x, y, S);
       if (kind !== 'ground') this.hits.push({ id: it.id, hex, x, y, w: S, h: S }); // 지상 유닛은 drawCounter가 등록
     });
