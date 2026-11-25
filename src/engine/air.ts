@@ -783,6 +783,7 @@ function airTransport(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId
     if (u.hex !== origin && u.hex !== ctx.rules.airBaseBox?.[origin]) throw new RuleError(`${u.name}: 출발 기지(또는 같은 오프맵 박스)에 있어야 함`);
     if (!isCombatUnit(u)) throw new RuleError(`${u.name}: 항공 수송은 SP와 전투 유닛만 (14.9c)`);
     { const why = landedTransportBlock(u); if (why) throw new RuleError(why); }
+    if (u.mode === 'dg') throw new RuleError(`${u.name}: 혼란(DG) 유닛은 항공 수송 불가 (5.10d)`);
     if (u.orientation !== 'move' || u.faces.move.mobility !== 'leg' || u.faces.move.ma > 10) throw new RuleError(`${u.name}: 이동 모드, Leg MA 10 이하만 (14.9c)`);
     // 14.9d: 그 페이즈에 수송 전후 합쳐 MA의 1/2까지만 움직임 — 이미 1/2 넘게 움직였으면 실을 수 없음
     if (u.mpSpent > halfMA(s, u) + 1e-9) throw new RuleError(`${u.name}: 이번 페이즈에 이미 이동력의 1/2(${+halfMA(s, u).toFixed(2)})보다 많이 움직임 (14.9d)`);
@@ -844,6 +845,7 @@ function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: 
   for (const u of units) {
     if (!u.para && !o.glider) throw new RuleError(`${u.name}: 공수 표시 유닛만 (14.10a)`);
     { const why = landedTransportBlock(u); if (why) throw new RuleError(why); }
+    if (u.mode === 'dg') throw new RuleError(`${u.name}: 혼란(DG) 유닛은 항공 수송 불가 (5.10d)`);
     if (u.mpSpent > 0 || u.moved) throw new RuleError(`${u.name}: 공수 강하하는 페이즈에는 MP를 쓸 수 없음 — 이미 움직임 (4.7d)`);
     if (u.hex !== origin && u.hex !== ctx.rules.airBaseBox?.[origin]) throw new RuleError(`${u.name}: 수송기 기지(또는 같은 오프맵 박스)에 있어야 함`);
     if (step.id !== 'mv.move') throw new RuleError('유닛 공수는 이동 페이즈에만 (14.10b)');
