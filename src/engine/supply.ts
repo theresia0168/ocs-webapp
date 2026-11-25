@@ -484,6 +484,24 @@ export function traceSources(s: GameState, ctx: Ctx, side: Side): Set<HexId> {
   return src;
 }
 
+/**
+ * 9.14d 확장기지 붕괴로 옮겨 갈 수 있는 헥스: 그 확장기지의 특별 보급 범위 안에서 지금 일반 보급이 닿는 헥스
+ * (그 확장기지 자신은 보급원에서 뺀 상태로 판정). 가까운 순. 적 전투 유닛이 있는 헥스는 뺌
+ */
+export function extenderCollapseHexes(s: GameState, ctx: Ctx, ex: Unit): HexId[] {
+  if (!ex.hex) return [];
+  const { map } = ctx;
+  const from = ex.hex, f = ex.faces.move;
+  // 9.14d: 적 유닛·ZOC는 옮기는 데 영향 없음 — 범위는 ZOC 없이 잼
+  const area = pathSet(s, map, ex.side, [from], f.throwRange ?? f.ma, f.mobility, { zoc: new Set(), negated: new Set() });
+  ex.hex = null; // 판정하는 동안 이 확장기지는 보급원이 아님
+  let cov: SupplyCoverage;
+  try { cov = supplyCoverage(s, ctx, ex.side); } finally { ex.hex = from; }
+  const ok = (h: HexId) => cov.sources.has(h) || cov.draw.has(h) || cov.hqs.some((x) => x.area.has(h));
+  return [...area].filter((h) => h !== from && map.isLand(h) && ok(h) && !combatUnitsAt(s, h).some((u) => u.side !== ex.side))
+    .sort((a, b) => hexDistance(a, from) - hexDistance(b, from) || a.localeCompare(b));
+}
+
 /** 일반 보급 범위: 보급원에서 직접 보급(5 MP 차량) 범위 + 그 범위 안 사령부의 보급 범위 (12.6) */
 export interface SupplyCoverage {
   sources: Set<HexId>;

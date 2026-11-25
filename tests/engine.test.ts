@@ -2320,3 +2320,35 @@ describe('돌파 마커는 공격 가능 유닛만 (9.13)', () => {
     expect(s.units.find((u) => u.id === 'h')!.mode).toBeNull();
   });
 });
+
+describe('노획 (9.14b·d)', () => {
+  it('한 헥스의 저장소 여럿은 합쳐서 한 번 굴림', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['2.02']);
+    const s = mkState([makeUnit(def('a', 'allied', 'leg', 4), '5.04')], { dumps: [{ id: 'd1', side: 'axis', hex: '5.05', tokens: 4 }, { id: 'd2', side: 'axis', hex: '5.05', tokens: 8 }] });
+    const n0 = s.log.length;
+    specializedCombat(s, ctx, '5.05', 'allied', false);
+    expect(s.log.slice(n0).filter((l) => l.includes('보급 저장소 노획')).length).toBe(1);
+    expect(s.dumps.filter((d) => d.side === 'axis').reduce((x, d) => x + d.tokens, 0)).toBe(0);
+    expect(s.dumps.filter((d) => d.side === 'allied').length).toBeLessThanOrEqual(1);
+  });
+  it('확장기지는 노획표 없이 보급 범위 안 일반 보급 헥스로 옮겨 수송 포인트로, 옮길 곳이 없으면 그 자리에서 노획 판정', () => {
+    const m = synth();
+    const ex = () => makeUnit({ id: 'ex', side: 'axis', name: 'Ext', kind: 'extender', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck', throwRange: 5 } } }, '5.05');
+    // 보급원 5.08이 확장기지 범위 안 → 옮겨 감
+    let ctx = ctxOf(m, ['5.08']);
+    let s = mkState([ex(), makeUnit(def('a', 'allied', 'leg', 4), '5.04')]);
+    specializedCombat(s, ctx, '5.05', 'allied', false);
+    let e = s.units.find((u) => u.id === 'ex')!;
+    expect(e.kind).toBe('transport');
+    expect(e.hex).not.toBe('5.05');
+    expect(e.side).toBe('axis');
+    // 보급원 없음 → 그 자리에서 뒤집고 노획 판정
+    ctx = ctxOf(m, []);
+    s = mkState([ex(), makeUnit(def('a', 'allied', 'leg', 4), '5.04')]);
+    specializedCombat(s, ctx, '5.05', 'allied', false);
+    e = s.units.find((u) => u.id === 'ex')!;
+    expect(e.kind).toBe('transport');
+    expect(s.log.some((l) => l.includes('그 자리에서 뒤집고'))).toBe(true);
+  });
+});

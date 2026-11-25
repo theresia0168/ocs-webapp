@@ -11,7 +11,7 @@ import { canEnterForCombat, enemyZoc, stepCost } from './movement';
 import { amphibiousLanding } from './logistics';
 import { d6, roll2d6 } from './rng';
 import { currentStep } from './sequence';
-import { accessibleDumps, applyStepLosses, defaultAttackPlan, ensureFuel, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx, type SupplyPlan } from './supply';
+import { accessibleDumps, applyStepLosses, defaultAttackPlan, ensureFuel, extenderCollapseHexes, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx, type SupplyPlan } from './supply';
 import {
   COMBAT_COLUMNS, COMBAT_TABLE, CAPTURE, parseCombatResult, SURPRISE, AIRBASE_CAPTURE_LOSS_MAX, type TerrainCat,
 } from '../rules/ocs43-charts';
@@ -745,18 +745,26 @@ function captureTransports(s: GameState, ctx: Ctx, group: Unit[], hex: HexId, si
 export function specializedCombat(s: GameState, ctx: Ctx, hex: HexId, side: Side, viaAdvance: boolean): void {
   const { map } = ctx;
   const en = otherSide(side);
-  // 9.14b 보급 저장소
-  for (const d of s.dumps) {
-    if (d.side !== en || d.tokens <= 0 || dumpHex(s, d) !== hex || d.onUnitId) continue;
+  // 9.14b 보급 저장소: 그 헥스 땅 위의 SP를 합쳐 노획표를 한 번 굴림 (규칙서 예: 땅의 9 SP에 한 번)
+  const ground = s.dumps.filter((d) => d.side === en && d.tokens > 0 && !d.unlimited && dumpHex(s, d) === hex && !d.onUnitId);
+  const total = ground.reduce((a, d) => a + d.tokens, 0);
+  if (total > 0) {
     const pct = CAPTURE.dump[d6(s.rng) - 1]!;
-    const cap = Math.round((d.tokens * pct) / 100);
-    logp(s, `보급 저장소 노획 ${pct}% → ${cap}T 노획, 나머지 파괴 (9.14b)`);
-    d.tokens = 0;
+    const cap = Math.round((total * pct) / 100);
+    logp(s, `보급 저장소 노획 ${pct}% → ${cap}T 노획, 나머지 파괴 (9.14b, 합계 ${total}T)`);
+    for (const d of ground) d.tokens = 0;
     if (cap) s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens: cap });
   }
-  // 9.14c 수송 유닛 / 9.14d 확장기지
-  const trans = unitsAt(s, hex).filter((u) => u.side === en && (u.kind === 'transport' || u.kind === 'extender'));
-  for (const t of trans) if (t.kind === 'extender') { t.kind = 'transport'; logp(s, `${t.name}: 확장기지 붕괴 (9.14d)`); }
+  // 9.14d 확장기지: 노획표를 굴리지 않고 붕괴 — 특별 보급 범위 안의 일반 보급 헥스로 옮겨 수송 포인트로 (손실·노획 없음).
+  // 옮길 곳이 없을 때만 그 자리에서 뒤집고 9.14c 노획 판정
+  for (const ex of unitsAt(s, hex).filter((u) => u.side === en && u.kind === 'extender')) {
+    const dest = extenderCollapseHexes(s, ctx, ex)[0];
+    ex.kind = 'transport';
+    if (dest) { ex.hex = dest; logp(s, `${ex.name}: 확장기지 붕괴 → ${dest}로 옮겨 수송 포인트로 (9.14d)`); }
+    else logp(s, `${ex.name}: 확장기지 붕괴 — 옮길 일반 보급 헥스가 없어 그 자리에서 뒤집고 노획 판정 (9.14d)`);
+  }
+  // 9.14c 수송 유닛 (옮겨 가지 못한 확장기지 포함)
+  const trans = unitsAt(s, hex).filter((u) => u.side === en && u.kind === 'transport');
   // 9.14c: 트럭과 마차·노새를 따로 굴려 수송 포인트의 %를 노획, 나머지는 이탈
   for (const wagon of [false, true]) {
     const group = trans.filter((t) => (t.faces.move.ma <= 10) === wagon && !t.dead && t.hex === hex);
