@@ -850,12 +850,17 @@ function onPlaceClick(place: string, m: ClickMods): void {
   render();
 }
 
-function onStackDblClick(hex: HexId): void {
+function onStackDblClick(hex: HexId, kind: 'ground' | 'air' | 'ship' = 'ground'): void {
   const vs = viewerSide();
-  if (vs && unitsAt(hex).some((u) => u.side !== vs)) { flash('적 스택 속은 볼 수 없습니다 (전장의 안개 4.9a)'); return; }
   if (!map.hex(hex)) return; // 박스·트레이에서는 펼치지 않음
-  const n = unitsAt(hex).length;
-  view.state.expandedHex = view.state.expandedHex === hex || n < 2 ? null : hex;
+  const sides = kind === 'air' ? game.aircraft.filter((a) => !a.dead && a.base === hex && a.arrivesTurn === undefined).map((a) => a.side)
+    : kind === 'ship' ? game.ships.filter((sh) => !sh.dead && sh.hex === hex && sh.arrivesTurn === undefined).map((sh) => sh.side)
+    : unitsAt(hex).map((u) => u.side);
+  // 4.9a: 적 지상 스택·적 기지의 항공기는 맨 위만 보임 (함선은 지금처럼 모두 보임)
+  if (vs && kind !== 'ship' && sides.some((sd) => sd !== vs)) { flash(kind === 'air' ? '적 기지의 항공기는 볼 수 없습니다 (전장의 안개 4.9a)' : '적 스택 속은 볼 수 없습니다 (전장의 안개 4.9a)'); return; }
+  const same = view.state.expandedHex === hex && (view.state.expandedKind ?? 'ground') === kind;
+  view.state.expandedHex = same || sides.length < 2 ? null : hex;
+  view.state.expandedKind = kind;
   selHex = hex;
   render();
 }
@@ -2959,7 +2964,7 @@ async function onAct(a: string): Promise<void> {
       showCharts(x as ChartTab, x === 'crt' ? { att: Number(att) || 0, def: def === '' || def === undefined ? undefined : Number(def), cat: (cat || undefined) as CrtPreset['cat'], drm: drm === '' || drm === undefined ? undefined : Number(drm), hedgehog: Number(hh) || 0 } : undefined);
       break;
     }
-    case 'expand': { const h = a.slice(7); view.state.expandedHex = view.state.expandedHex === h ? null : h; render(); break; }
+    case 'expand': { const h = a.slice(7); view.state.expandedHex = view.state.expandedHex === h && (view.state.expandedKind ?? 'ground') === 'ground' ? null : h; view.state.expandedKind = 'ground'; render(); break; }
     case 'mode': run(cmd('changeMode', x!, y as 'combat' | 'move', (z || null) as never)); break;
     case 'release': run(cmd('releaseReserve', x!)); break;
     case 'modeall': {

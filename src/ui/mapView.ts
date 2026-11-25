@@ -20,6 +20,8 @@ export interface MapViewState {
   showGrid: boolean;
   /** 더블클릭으로 펼친 스택 */
   expandedHex: HexId | null;
+  /** 펼친 스택의 종류 (없으면 지상 유닛) — 항공기·함선 스택도 더블클릭으로 펼침 */
+  expandedKind?: 'ground' | 'air' | 'ship';
   /** 선택한 항공기·함선 (지도·박스에서 테두리 표시) */
   selectedAir?: Set<string>;
   selectedShips?: Set<string>;
@@ -90,6 +92,10 @@ export interface ClickMods { ctrl: boolean; shift: boolean; right: boolean }
 const SIDE_COLOR = { allied: '#c9b27a', axis: '#8fa3b8' } as const;
 const SIDE_INK = { allied: '#3b2f12', axis: '#16222f' } as const;
 /** 카운터 위에 겹치는 모드 표시 (전투 모드는 표시 없음). 룰북 한글판 용어 */
+/** 더블클릭한 카운터의 스택 종류 (클릭 영역 id: 'air:…' 항공기, 'ship:…' 함선, 나머지 지상) */
+function stackKind(id?: string): 'ground' | 'air' | 'ship' {
+  return id?.startsWith('air:') ? 'air' : id?.startsWith('ship:') ? 'ship' : 'ground';
+}
 const MODE_LABEL: Record<string, string> = { combat: '', move: '', reserve: '예비', strat: '전략이동', dg: '혼란', exploit: '돌파' };
 type ChipKind = 'mode' | 'warn' | 'act' | 'info';
 const CHIP_BG: Record<ChipKind, string> = { mode: 'rgba(30,80,160,0.95)', warn: 'rgba(176,0,32,0.95)', act: 'rgba(80,80,80,0.95)', info: 'rgba(40,40,40,0.85)' };
@@ -139,7 +145,7 @@ export class MapView {
   private imgCache = new Map<string, HTMLImageElement | null>();
   onHexClick: (id: HexId, m: ClickMods) => void = () => {};
   onCounterClick: (unitId: string, m: ClickMods) => void = () => {};
-  onStackDblClick: (hex: HexId) => void = () => {};
+  onStackDblClick: (hex: HexId, kind: 'ground' | 'air' | 'ship') => void = () => {};
   /** 카운터 오른쪽 클릭 (모드 메뉴 등) */
   onCounterMenu: (unitId: string, clientX: number, clientY: number) => void = () => {};
   onHover: (id: HexId | null, clientX: number, clientY: number) => void = () => {};
@@ -237,7 +243,7 @@ export class MapView {
       if (performance.now() - this.touchDblAt < 600) return; // 두 번 탭으로 이미 처리 (브라우저가 dblclick도 보내는 경우)
       const hit = this.counterAt(e.clientX, e.clientY);
       const h = hit?.hex ?? this.hexAt(e.clientX, e.clientY);
-      if (h) this.onStackDblClick(h);
+      if (h) this.onStackDblClick(h, stackKind(hit?.id));
     });
     canvas.addEventListener('pointerleave', () => this.onHover(null, 0, 0));
     canvas.addEventListener('wheel', (e) => {
@@ -303,7 +309,7 @@ export class MapView {
         if (lt && now - lt.t < 350 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 30) {
           this.lastTap = null; this.touchDblAt = now;
           const x = e.clientX, y = e.clientY;
-          setTimeout(() => { const hit = this.counterAt(x, y); const h = hit?.hex ?? this.hexAt(x, y); if (h) this.onStackDblClick(h); }, 0);
+          setTimeout(() => { const hit = this.counterAt(x, y); const h = hit?.hex ?? this.hexAt(x, y); if (h) this.onStackDblClick(h, stackKind(hit?.id)); }, 0);
         } else this.lastTap = { x: e.clientX, y: e.clientY, t: now };
       }
       if (this.touches.size < 2 && this.pinch) { this.pinch = null; this.drag = null; }
@@ -894,6 +900,7 @@ export class MapView {
       const rank = (a: (typeof list0)[number]) => (sel?.has(a.id) ? 2 : a.active ? 1 : 0);
       const top = enemy ? visibleTopAir(list0)! : [...list0].sort((a, b) => rank(a) - rank(b)).at(-1)!;
       const S = 40, x = h.px.x + 12, y = h.px.y - 62;
+      if (this.isExpanded(hx, 'air')) { this.placeholder(x, y, S); continue; }
       if (list0.length > 1) this.drawEdges(x, y, S, list0.length, top.side);
       const im = this.counterImage(top.images?.[top.stepsLost && top.images[1] ? 1 : 0]);
       if (im) { this.ctx.globalAlpha = top.active ? 1 : 0.55; this.ctx.drawImage(im, x, y, S, S); this.ctx.globalAlpha = 1; }
@@ -913,6 +920,7 @@ export class MapView {
       const rank = (sh: (typeof list)[number]) => (sel?.has(sh.id) ? 2 : sh.kind === 'landingCraft' ? 0 : 1);
       const top = [...list].sort((a, b) => rank(a) - rank(b)).at(-1)!;
       const S = 56, x = h.px.x - 28, y = h.px.y - 28;
+      if (this.isExpanded(hx, 'ship')) { this.placeholder(x, y, S); continue; }
       if (list.length > 1) this.drawEdges(x, y, S, list.length, top.side);
       const im = this.counterImage(top.images?.[top.damaged && top.images[1] ? 1 : 0]);
       if (im) this.ctx.drawImage(im, x, y, S, S);
@@ -988,13 +996,34 @@ export class MapView {
   }
 
   /** 펼친 스택: 헥스 위쪽에 한 줄로 늘어놓는다 */
+  private isExpanded(hex: HexId, kind: 'ground' | 'air' | 'ship'): boolean {
+    return this.state.expandedHex === hex && (this.state.expandedKind ?? 'ground') === kind;
+  }
+  /** 펼친 스택의 원래 자리: 흐린 점선 자리표시 */
+  private placeholder(x: number, y: number, S: number): void {
+    const c = this.ctx;
+    c.strokeStyle = 'rgba(255,222,59,0.9)'; c.setLineDash([6, 4]); c.lineWidth = 3; c.strokeRect(x, y, S, S); c.setLineDash([]);
+  }
+
   private drawExpanded(g: GameState, hex: HexId): void {
     const h = this.map.hex(hex); if (!h) return;
-    const list = this.stackOrder(g.units.filter((u) => onMap(u) && u.hex === hex));
+    const kind = this.state.expandedKind ?? 'ground';
+    type Item = { id: string; draw: (x: number, y: number, S: number) => void };
+    let list: Item[];
+    if (kind === 'air') {
+      const sel = this.state.selectedAir;
+      const rank = (a: GameState['aircraft'][number]) => (sel?.has(a.id) ? 2 : a.active ? 1 : 0);
+      list = g.aircraft.filter((a) => !a.dead && a.base === hex && a.arrivesTurn === undefined).sort((a, b) => rank(a) - rank(b))
+        .map((a) => ({ id: `air:${a.id}`, draw: (x, y, S) => this.drawAirCounter(a, x, y, S) }));
+    } else if (kind === 'ship') {
+      const rank = (sh: GameState['ships'][number]) => (sh.kind === 'landingCraft' ? 0 : 1);
+      list = g.ships.filter((sh) => !sh.dead && sh.hex === hex && sh.arrivesTurn === undefined).sort((a, b) => rank(a) - rank(b))
+        .map((sh) => ({ id: `ship:${sh.id}`, draw: (x, y, S) => this.drawShipCounter(sh, x, y, S) }));
+    } else list = this.stackOrder(g.units.filter((u) => onMap(u) && u.hex === hex)).map((u) => ({ id: u.id, draw: (x, y, S) => this.drawCounter(u, x, y, S) }));
     if (!list.length) return;
     const c = this.ctx;
     const S = 72, gap = 10, pad = 10;
-    const title = `${hex} · ${list.length}유닛`;
+    const title = `${hex} · ${list.length}${kind === 'air' ? '기' : kind === 'ship' ? '척' : '유닛'}`;
     c.font = '12px system-ui, sans-serif';
     const w = Math.max(list.length * S + (list.length - 1) * gap + pad * 2, c.measureText(title).width + pad * 2), hgt = S + pad * 2 + 18;
     const x0 = h.px.x - w / 2, y0 = h.px.y - 40 - hgt;
@@ -1004,7 +1033,11 @@ export class MapView {
     c.fillStyle = '#ddd'; c.font = '12px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
     c.fillText(title, x0 + pad, y0 + 10);
     const cw = list.length * S + (list.length - 1) * gap;
-    list.forEach((u, i) => this.drawCounter(u, x0 + (w - cw) / 2 + i * (S + gap), y0 + pad + 16, S));
+    list.forEach((it, i) => {
+      const x = x0 + (w - cw) / 2 + i * (S + gap), y = y0 + pad + 16;
+      it.draw(x, y, S);
+      if (kind !== 'ground') this.hits.push({ id: it.id, hex, x, y, w: S, h: S }); // 지상 유닛은 drawCounter가 등록
+    });
   }
 
   /** 지도 그림 아래 트레이까지 포함한 높이 */
@@ -1188,7 +1221,7 @@ export class MapView {
     const S = 64;
     for (const [hex, list0] of byHex) {
       const h = this.map.hex(hex); if (!h) continue;
-      if (hex === this.state.expandedHex) {
+      if (this.isExpanded(hex, 'ground')) {
         // 펼쳐진 스택은 원래 자리에 흐린 자리표시만
         c.strokeStyle = 'rgba(255,222,59,0.9)'; c.setLineDash([6, 4]); c.lineWidth = 3; c.strokeRect(h.px.x - S / 2, h.px.y - S / 2 - 8, S, S); c.setLineDash([]);
         continue;
