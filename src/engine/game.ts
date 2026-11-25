@@ -149,6 +149,10 @@ export interface GameRules {
   flightAllowed?(weather: string, phase: 'movement' | 'reaction' | 'exploitation'): boolean;
   /** 게임 규칙이 이 항공 임무를 막는 이유 (없으면 null). 예: Case Blue 3.4b 소련 공군의 페이즈·거리 제한. dist = 기체마다 기지에서 목표까지 헥스 수 */
   missionBlocked?(s: GameState, m: { side: Side; phase: 'movement' | 'reaction' | 'exploitation'; type: string; dist: number[] }): string | null;
+  /** 18.2a: 이 항모가 이 항공기를 실을 수 있는가 (예: 항모 이름이 적힌 기체만). 없으면 용량(Ship.capacity)만 봄 */
+  carrierAllows?(ship: import('./units').Ship, a: import('./units').Aircraft): boolean;
+  /** 18.2b: 이 항모가 정비 페이즈에 정비할 수 있는 기체 수 (기본: 전부, 손상이면 2) */
+  carrierRefitLimit?(ship: import('./units').Ship): number;
   /** 상륙표 (18.5f): 지형별 [실패 최대, 혼합 최대] */
   alt: Record<string, [number, number]>;
   altModifiers(s: GameState, map: MapData, hex: HexId, side: Side, cargo: Unit[]): Array<[string, number]>;
@@ -295,6 +299,8 @@ export interface GameState {
   breakdownTemplates: Record<string, Omit<import('./units').UnitDef, 'id' | 'side'>>;
   /** 이번 항공 유닛 정비 페이즈에 오프맵 기지별로 정비한 항공기 수 */
   offMapRefitUsed?: Record<string, number>;
+  /** 18.2b: 이번 정비 페이즈에 항모(id)별로 정비한 기체 수 */
+  carrierRefitUsed?: Record<string, number>;
   /** 이번 턴 남은 지상 지원(GS) 폭격 횟수 (Sicily II 1.9a). 없는 진영은 제한 없음(미설정) */
   gsAvail?: Partial<Record<Side, number>>;
   /** 게임 종료 */

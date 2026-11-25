@@ -6,7 +6,7 @@
 import type { HexId } from './hexgrid';
 import type { GameState } from './game';
 import type { Ctx } from './supply';
-import { airCombatWaiting } from './air';
+import { airCombatWaiting, syncCarrierPlanes } from './air';
 import { otherSide, type Side } from './units';
 import { actingSide } from './sequence';
 import {
@@ -114,6 +114,7 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   const actor = actorOf(s, c);
   const n0 = s.log.length;
   const r = autoResolveTrivial(ctx, f(ctx, s, ...(c.a as unknown[])));
+  if (r !== s) syncCarrierPlanes(ctx, s, r); // 18.2c: 항모 탑재기는 항모를 따라감
   // 4.9: 비공개 행동이 남긴 기록 줄에 진영 표시 (화면이 상대에게는 요약만 보여 줌). 결과 상태는 새 객체라 여기서 바꿔도 됨
   const inner = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;
   if (actor !== 'either' && PRIVATE_CMDS.has(inner) && r.log.length > n0 && r !== s) {

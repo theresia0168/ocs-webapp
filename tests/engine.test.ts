@@ -1859,6 +1859,60 @@ describe('기지 활성 항공기 한도 (14.2a: 4 + 레벨)', () => {
   });
 });
 
+describe('항모 (18.2)', () => {
+  const ship = (id: string, side: 'allied' | 'axis', kind: 'carrier' | 'ship', hex: string, extra: Record<string, unknown> = {}) => ({ id, side, name: id, kind, barrage: 6, barrageDamaged: 3, range: 4, flak: 1, protection: 2, slow: false, damaged: false, dg: false, hex, mpSpent: 0, firedGroundTurn: null, firedPhase: false, dead: false, ...extra });
+  const plane = (id: string, base: string | null, active = false) => ({ id, side: 'allied' as const, name: id, airType: 'F' as const, range: 10, full: { airCombat: 4, airCombatParen: false, barrage: 2 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: 0 as const, active, base, flown: false, dead: false });
+  const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+  it('항모 헥스에 내린 기체는 실리고(용량까지), 항모를 따라가고, 침몰하면 같이 죽은 유닛 더미로 (18.2a·c)', async () => {
+    const { syncCarrierPlanes } = await import('../src/engine/air');
+    const ctx = ctxOf(synth());
+    const s0 = mkState([], { ships: [ship('cv', 'allied', 'carrier', '3.03', { capacity: 2 })], aircraft: [plane('p1', null), plane('p2', null), plane('p3', null)] } as Partial<GameState>);
+    const s1 = clone(s0);
+    for (const a of s1.aircraft) a.base = '3.03';
+    syncCarrierPlanes(ctx, s0, s1);
+    expect(s1.aircraft.filter((a) => a.carrierId === 'cv').length).toBe(2); // 용량 2
+    const s2 = clone(s1); s2.ships[0]!.hex = '3.06';
+    syncCarrierPlanes(ctx, s1, s2);
+    expect(s2.aircraft.filter((a) => a.carrierId).every((a) => a.base === '3.06')).toBe(true);
+    expect(s2.aircraft.find((a) => !a.carrierId)!.base).toBe('3.03'); // 못 실린 기체는 그대로
+    const s3 = clone(s2); s3.ships[0]!.dead = true; s3.ships[0]!.hex = null;
+    syncCarrierPlanes(ctx, s2, s3);
+    expect(s3.aircraft.filter((a) => a.dead).length).toBe(2);
+    expect(s3.log.some((l) => l.includes('18.2c'))).toBe(true);
+  });
+  it('타이틀 제한(carrierAllows)이 막으면 싣지 않고 귀환 후보에서도 뺌', async () => {
+    const { syncCarrierPlanes, returnOptions } = await import('../src/engine/air');
+    const m = synth();
+    const ctx: Ctx = { map: m, rules: { ...SICILY2_RULES, carrierAllows: (_sh, a) => a.id !== 'no' } };
+    const s0 = mkState([], { ships: [ship('cv', 'allied', 'carrier', '3.03')], aircraft: [plane('ok', '5.05'), plane('no', '5.05')] } as Partial<GameState>);
+    expect(returnOptions(s0, ctx, s0.aircraft[0]!, '3.05')).toContain('3.03');
+    expect(returnOptions(s0, ctx, s0.aircraft[1]!, '3.05')).not.toContain('3.03');
+    const s1 = clone(s0); for (const a of s1.aircraft) a.base = '3.03';
+    syncCarrierPlanes(ctx, s0, s1);
+    expect(s1.aircraft.find((a) => a.id === 'ok')!.carrierId).toBe('cv');
+    expect(s1.aircraft.find((a) => a.id === 'no')!.carrierId).toBeUndefined();
+  });
+  it('정비 (18.2b): 보급 없이 전부, 손상 항모는 2기까지', async () => {
+    const ctx = ctxOf(synth());
+    const planes = [plane('a', '3.03'), plane('b', '3.03'), plane('c', '3.03')].map((p) => ({ ...p, carrierId: 'cv' }));
+    let s = mkState([], { ships: [ship('cv', 'allied', 'carrier', '3.03')], aircraft: planes } as Partial<GameState>);
+    s = goto(ctx, s, 'refit');
+    const ok = Actions.refit(ctx, s, '3.03', ['a', 'b', 'c']);
+    expect(ok.aircraft.every((a) => a.active)).toBe(true);
+    const dmg = clone(s); dmg.ships[0]!.damaged = true;
+    expect(() => Actions.refit(ctx, dmg, '3.03', ['a', 'b', 'c'])).toThrow(RuleError);
+    expect(Actions.refit(ctx, dmg, '3.03', ['a', 'b']).aircraft.filter((a) => a.active).length).toBe(2);
+  });
+  it('함포는 사거리 안에 항모가 아닌 적 수상함이 있으면 항모를 노릴 수 없음 (18.2d)', () => {
+    const ctx = ctxOf(synth());
+    let s = mkState([], { ships: [ship('gun', 'allied', 'ship', '3.03'), ship('cv', 'axis', 'carrier', '3.06'), ship('dd', 'axis', 'ship', '3.05')] } as Partial<GameState>);
+    s = goto(ctx, s, 'mv.barrage');
+    expect(() => Actions.naval(ctx, s, ['gun'], '3.06', { shipId: 'cv' })).toThrow(/18\.2d/);
+    const far = clone(s); far.ships.find((x) => x.id === 'dd')!.hex = '3.12';
+    expect(() => Actions.naval(ctx, far, ['gun'], '3.06', { shipId: 'cv' })).not.toThrow();
+  });
+});
+
 describe('임무 미리 판정 (missionPrecheck: 날씨·타이틀 훅)', () => {
   const plane = (id: string, base: string) => ({ id, side: 'allied' as const, name: id, airType: 'F' as const, range: 30, full: { airCombat: 4, airCombatParen: false, barrage: 2 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: 0 as const, active: true, base, flown: false, dead: false });
   it('훅이 막으면 이유, 목표가 없으면 거리 제한은 보지 않음, 훅이 없으면 null', async () => {

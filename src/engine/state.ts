@@ -122,7 +122,7 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
         } else R.rollFirstPlayer(s);
       }
       break;
-    case 'refit': for (const b of s.airbases) b.refitted = false; s.offMapRefitUsed = {}; break;
+    case 'refit': for (const b of s.airbases) b.refitted = false; s.offMapRefitUsed = {}; s.carrierRefitUsed = {}; break;
     case 'reinforcement':
       { const n = ctx.rules.beforeArrivals?.(s, ph!); if (n) notify(s, n.title, n.lines, 'roll', n.steps); }
       R.placeArrivals(s, ctx, ph!, s.supplyArrivals);

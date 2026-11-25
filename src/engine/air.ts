@@ -13,7 +13,7 @@ import {
 } from '../rules/ocs43-charts';
 import {
   airFace, effectiveMA, isCombatUnit, isFighter, isTransport, onMap, otherSide, transportEquivalent, type Unit,
-  type Aircraft, type Side,
+  type Aircraft, type Ship, type Side,
 } from './units';
 
 export function isOffMap(base: string | null): boolean { return !!base && base.startsWith('off:'); }
@@ -41,12 +41,68 @@ export function airDistance(ctx: Ctx, base: string, target: HexId): number {
 function friendlyBases(s: GameState, ctx: Ctx, side: Side): string[] {
   const on = s.airbases.filter((b) => b.side === side).map((b) => b.hex);
   const off = (ctx.rules.offMapBases?.[side] ?? []).map((n) => `off:${n}`);
-  return [...on, ...off];
+  // 18.2: 지도 위 아군 항모도 기지 (그 항모 헥스)
+  const cv = s.ships.filter((x) => x.side === side && x.kind === 'carrier' && !x.dead && x.hex && !x.hex.startsWith('box:')).map((x) => x.hex!);
+  return [...new Set([...on, ...off, ...cv])];
+}
+
+// ---------------- 항모 (18.2) ----------------
+// 항모 탑재기는 carrierId로 항모에 묶이고, base는 늘 그 항모의 헥스 (명령마다 syncCarrierPlanes가 맞춤).
+// 그래서 임무 거리·경계 영공·지도 그림은 항모가 있는 헥스에서 (18.2c)
+
+/** 그 헥스의 아군 항모 */
+export function carriersAt(s: GameState, side: Side, hex: string): Ship[] {
+  return s.ships.filter((x) => x.side === side && x.kind === 'carrier' && !x.dead && x.hex === hex);
+}
+/** 항모에 실린 기체 (활성·비활성 모두 — 18.2a) */
+export function carrierPlanes(s: GameState, ship: Ship): Aircraft[] {
+  return s.aircraft.filter((a) => !a.dead && a.carrierId === ship.id);
+}
+/** 18.2a: 이 기체들을 이 항모에 더 실을 수 있는가 (용량·타이틀 제한) */
+export function carrierRoom(s: GameState, ctx: Ctx, ship: Ship, planes: Aircraft[]): boolean {
+  if (ship.dead || planes.some((a) => a.side !== ship.side || (ctx.rules.carrierAllows && !ctx.rules.carrierAllows(ship, a)))) return false;
+  if (ship.capacity === undefined) return true;
+  const add = planes.filter((a) => a.carrierId !== ship.id).length;
+  return carrierPlanes(s, ship).length + add <= ship.capacity;
+}
+/** 이 기체가 그 기지(헥스·오프맵·항모 헥스)에 내릴 수 있는가 */
+function baseTakes(s: GameState, ctx: Ctx, a: Aircraft, base: string): boolean {
+  if (isOffMap(base) || airbaseAt(s, base)?.side === a.side) return true;
+  return carriersAt(s, a.side, base).some((cv) => carrierRoom(s, ctx, cv, [a]));
+}
+
+/**
+ * 18.2c: 명령 하나가 끝날 때마다 항모 탑재기를 맞춘다.
+ * - 이 명령이 옮기지 않은 탑재기는 항모를 따라감 (항모 이동, 오프맵 박스로 감, 침몰하면 같이 죽은 유닛 더미로)
+ * - 이 명령이 기체를 아군 항모 헥스(항공 기지 없음)에 내려놓았으면 그 항모에 실음 (귀환·기지 이동·시작 배치)
+ */
+export function syncCarrierPlanes(ctx: Ctx, prev: GameState, s: GameState): void {
+  if (!s.ships.some((x) => x.kind === 'carrier') && !s.aircraft.some((a) => a.carrierId)) return;
+  const before = new Map(prev.aircraft.map((a) => [a.id, a.base]));
+  const sunk: string[] = [];
+  for (const a of s.aircraft) {
+    if (a.dead) continue;
+    if (a.carrierId) {
+      const cv = s.ships.find((x) => x.id === a.carrierId);
+      const movedByCmd = before.has(a.id) && before.get(a.id) !== a.base;
+      if (!movedByCmd) {
+        if (!cv || cv.dead) { a.dead = true; a.active = false; a.base = null; a.carrierId = undefined; sunk.push(a.name); continue; }
+        if (cv.hex) a.base = cv.hex;
+        continue;
+      }
+      a.carrierId = undefined; // 이 명령이 다른 곳으로 옮김 — 아래에서 다시 판단
+    }
+    if (a.base && !isOffMap(a.base) && !a.base.startsWith('box:') && !airbaseAt(s, a.base) && a.arrivesTurn === undefined) {
+      const cv = carriersAt(s, a.side, a.base).find((x) => carrierRoom(s, ctx, x, [a]));
+      if (cv) a.carrierId = cv.id;
+    }
+  }
+  if (sunk.length) logp(s, `  항모와 함께 죽은 유닛 더미로 (18.2c): ${sunk.join(', ')}`);
 }
 
 function activeLimit(s: GameState, base: string): number {
   if (isOffMap(base)) return Infinity;
-  if (!airbaseAt(s, base)) return 0;
+  if (!airbaseAt(s, base)) return s.ships.some((x) => x.kind === 'carrier' && !x.dead && x.hex === base) ? Infinity : 0; // 항모는 용량만 (18.2a)
   return activeAirLimit(s, base); // 14.2a, 15.2D
 }
 
@@ -62,6 +118,23 @@ export function refit(s: GameState, ctx: Ctx, base: string, aircraftIds: string[
   const side = actingSide(s.pos)!;
   const planes = aircraftIds.map((id) => air(s, id));
   for (const a of planes) if (a.side !== side || a.base !== base || a.active || a.dead) throw new RuleError(`${a.name}: 이 기지의 비활성 아군기만`);
+  // 18.2b: 항모는 실린 기체 전부(손상이면 2기), 보급 비용 없음. 항모별로 센다
+  if (planes.some((a) => a.carrierId)) {
+    if (planes.some((a) => !a.carrierId)) throw new RuleError('항모 탑재기와 기지 항공기는 따로 정비');
+    const byCv = new Map<string, Aircraft[]>();
+    for (const a of planes) (byCv.get(a.carrierId!) ?? byCv.set(a.carrierId!, []).get(a.carrierId!)!).push(a);
+    for (const [id, list] of byCv) {
+      const cv = s.ships.find((x) => x.id === id);
+      if (!cv || cv.dead) throw new RuleError('항모 없음');
+      const limit = ctx.rules.carrierRefitLimit?.(cv) ?? (cv.damaged ? 2 : Infinity);
+      const used = (s.carrierRefitUsed ??= {})[id] ?? 0;
+      if (used + list.length > limit) throw new RuleError(`${cv.name}: 이번 정비 페이즈에 ${limit}기까지 (18.2b${cv.damaged ? ' — 손상 항모는 2기' : ''}, 이미 ${used}기)`);
+      s.carrierRefitUsed[id] = used + list.length;
+      for (const a of list) a.active = true;
+      logp(s, `${cv.name} (항모): ${list.map((a) => a.name).join(', ')} 정비 (18.2b, 보급 없음)`);
+    }
+    return;
+  }
   if (isOffMap(base)) {
     // 오프맵 기지: 비용 없음, 기지별 페이즈당 정비 한도 (Sicily II 1.4b)
     const name = base.slice(4), limit = ctx.rules.offMapRefitLimit?.[name] ?? Infinity;
@@ -411,7 +484,11 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   if (o.type === 'antiship' && !s.ships.some((x) => x.id === o.shipId && x.hex === target && x.side !== side && !x.dead)) throw new RuleError('목표 함선 없음');
   if (o.type === 'transfer') {
     const ab = airbaseAt(s, target);
-    if (!isOffMap(target) && (!ab || ab.side !== side)) throw new RuleError('아군 기지로만 이전 (14.11)');
+    const cvs = isOffMap(target) ? [] : carriersAt(s, side, target);
+    if (!isOffMap(target) && (!ab || ab.side !== side)) {
+      if (!cvs.length) throw new RuleError('아군 기지·항모로만 이전 (14.11, 18.2)');
+      if (!cvs.some((cv) => carrierRoom(s, ctx, cv, planes))) throw new RuleError(`항모에 실을 수 없음 — 용량 또는 그 항모 전용 기체만 (18.2a)`);
+    }
     // 정상 거리의 전투기는 활성으로 도착 (14.11) — 도착 기지의 활성 한도(14.2a)를 넘으면 이전 불가
     const stay = planes.filter((a) => isFighter(a) && airDistance(ctx, a.base!, target) <= a.range);
     const lim = activeAirLimit(s, target), here = activeAirAt(s, target, new Set(planes.map((a) => a.id)));
@@ -669,14 +746,14 @@ export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircra
 /** 범위 안 아군 기지로 귀환해 비활성화. 없으면 격파 */
 /** 돌아갈 수 있는 기지 (14.1c): 임무 헥스에서 항속 안의 아군 기지 (오프맵 기지 포함), 가까운 순 */
 export function returnOptions(s: GameState, ctx: Ctx, a: Aircraft, from: HexId): string[] {
-  return friendlyBases(s, ctx, a.side).filter((b) => airDistance(ctx, b, from) <= a.range).sort((x, y) => airDistance(ctx, x, from) - airDistance(ctx, y, from));
+  return friendlyBases(s, ctx, a.side).filter((b) => airDistance(ctx, b, from) <= a.range && baseTakes(s, ctx, a, b)).sort((x, y) => airDistance(ctx, x, from) - airDistance(ctx, y, from));
 }
 
 function returnToBase(s: GameState, ctx: Ctx, a: Aircraft, from: HexId, keepActive: boolean): void {
   if (a.dead) return;
   s.returnLog?.push(a.id);
   const bases = friendlyBases(s, ctx, a.side);
-  const ok = bases.filter((b) => airDistance(ctx, b, from) <= a.range);
+  const ok = bases.filter((b) => airDistance(ctx, b, from) <= a.range && baseTakes(s, ctx, a, b));
   const pick = (a.base && ok.includes(a.base)) ? a.base : ok.sort((x, y) => airDistance(ctx, x, from) - airDistance(ctx, y, from))[0];
   if (!pick) { a.dead = true; a.base = null; logp(s, `  ${a.name}: 돌아갈 기지 없음 → 상실`); return; }
   a.base = pick; a.active = keepActive;

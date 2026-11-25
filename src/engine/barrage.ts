@@ -192,6 +192,11 @@ export function navalBarrage(s: GameState, ctx: Ctx, shipIds: string[], hex: Hex
   if (typeof target === 'object') {
     const t = s.ships.find((x) => x.id === target.shipId);
     if (!t || t.side === side || t.hex !== hex) throw new RuleError('목표 함선 없음');
+    // 18.2d: 사거리 안에 항모가 아닌 적 수상함이 하나라도 있으면 함포로 항모를 노릴 수 없음
+    if (t.kind === 'carrier') {
+      const screen = s.ships.find((x) => x.side === t.side && x.kind !== 'carrier' && !x.dead && x.hex && !x.hex.startsWith('box:') && ships.some((f) => hexDistance(f.hex!, x.hex!) <= f.range));
+      if (screen) throw new RuleError(`사거리 안에 항모가 아닌 적 수상함(${screen.name})이 있어 항모를 노릴 수 없음 (18.2d)`);
+    }
     antiShip(s, t, strength / Math.max(1, t.protection), 0);
     return;
   }

@@ -1229,7 +1229,12 @@ function renderActions(): void {
     const bases = new Map<string, Aircraft[]>();
     for (const a of game.aircraft) if (a.side === side && !a.dead && !a.active && a.base && a.arrivesTurn === undefined) (bases.get(a.base) ?? bases.set(a.base, []).get(a.base)!).push(a);
     if (!bases.size) parts.push('<div class="muted">정비할 비활성 항공기 없음</div>');
-    for (const [b, list] of bases) parts.push(`<div>${esc(isOffMap(b) ? b.slice(4) : b)}: ${list.map((a) => esc(a.name)).join(', ')} ${btn('정비', `refit:${b}`)}</div>`);
+    for (const [b, list] of bases) {
+      // 18.2b: 항모 탑재기 — 항모 이름, 정비 한도(전부, 손상 2기), 보급 없음
+      const cvs = [...new Set(list.map((a) => a.carrierId).filter(Boolean))].map((id) => game.ships.find((x) => x.id === id)!).filter(Boolean);
+      const label = cvs.length ? `항모 ${cvs.map((cv) => `${esc(cv.name)}${cv.damaged ? ' (손상 — 2기까지)' : ''}`).join(', ')} · ${hexLink(b)}` : esc(isOffMap(b) ? b.slice(4) : b);
+      parts.push(`<div>${label}: ${list.map((a) => esc(a.name)).join(', ')} ${btn('정비', `refit:${b}`, cvs.length ? '18.2b: 항모는 실린 기체 전부(손상이면 2기), 보급 없음' : '')}</div>`);
+    }
     // 공수 강하 계획 (14.10b·c): 공수 표시 유닛을 고르면 계획, 이미 있는 계획은 지연·취소
     const plans = game.dropPlans.filter((p) => U(p.unitId)?.side === side && p.turn >= game.pos.turn);
     const paraSel = selUnits().filter((u) => u.side === side && u.para && !u.dead && !game.dropPlans.some((p) => p.unitId === u.id));
@@ -2577,6 +2582,18 @@ async function onAct(a: string): Promise<void> {
       // 오프맵 기지는 페이즈당 정비 한도까지만 (Sicily II 1.4b)
       const lim = isOffMap(base) ? ctx.rules.offMapRefitLimit?.[base.slice(4)] : undefined;
       if (lim !== undefined) ids = ids.slice(0, Math.max(0, lim - (game.offMapRefitUsed?.[base.slice(4)] ?? 0)));
+      // 항모 탑재기는 항모별 한도까지 (18.2b), 기지 항공기와 따로
+      const onCv = ids.filter((id) => game.aircraft.find((p) => p.id === id)?.carrierId);
+      if (onCv.length) {
+        const per = new Map<string, number>();
+        ids = onCv.filter((id) => {
+          const cvId = game.aircraft.find((p) => p.id === id)!.carrierId!, cv = game.ships.find((x) => x.id === cvId);
+          const cap = (cv && (ctx.rules.carrierRefitLimit?.(cv) ?? (cv.damaged ? 2 : Infinity))) ?? 0;
+          const n = (per.get(cvId) ?? game.carrierRefitUsed?.[cvId] ?? 0);
+          if (n >= cap) return false;
+          per.set(cvId, n + 1); return true;
+        });
+      }
       if (!ids.length) { flash('정비할 항공 유닛이 없거나 정비 한도를 다 씀'); break; }
       run(cmd('refit', base, ids)); break;
     }
