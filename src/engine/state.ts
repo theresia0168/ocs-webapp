@@ -636,8 +636,11 @@ export const Actions = {
     const list = Array.isArray(t0) ? t0 : t0 ? [t0] : [];
     if (!list.length) throw new RuleError('이 국적의 분견대 형판이 시나리오에 없음');
     // 20.0b: AR이 같거나 낮은 분견대 — 그중 가장 높은 AR
-    const tpl = list.filter((x) => x.ar <= u.ar).sort((a, b) => b.ar - a.ar)[0];
-    if (!tpl) throw new RuleError(`${u.name}: AR ${u.ar} 이하인 분견대 카운터가 없음 (20.0b)`);
+    const fit = list.filter((x) => x.ar <= u.ar).sort((a, b) => b.ar - a.ar);
+    if (!fit.length) throw new RuleError(`${u.name}: AR ${u.ar} 이하인 분견대 카운터가 없음 (20.0b)`);
+    const why = fit.map((x) => ctx.rules.breakdownLimit?.(s, x) ?? null);
+    const tpl = fit.find((_, i) => !why[i]);
+    if (!tpl) throw new RuleError(why.join(' · '));
     R.createBreakdown(s, id, tpl);
   }),
 };

@@ -101,6 +101,8 @@ export interface GameRules {
   /** 지도 아래 대기 칸에 보일 타이틀 전용 묶음 (예: Sicily II 시나리오 5 상륙·공수 대기). viewer = 보는 진영(없으면 모두) */
   /** 분견대(20.0)를 만들 수 없는 타이틀 이유 (예: Sicily II 3.2c A 보병 사단은 시칠리아에 닿기 전엔 불가) */
   breakdownBlock?(s: GameState, u: Unit): string | null;
+  /** 이 분견대 카운터를 더 쓸 수 없는 이유 (카운터 장수 제한 등). 엔진은 이유가 있는 형판을 빼고 부모 AR 이하에서 가장 높은 것을 고른다 */
+  breakdownLimit?(s: GameState, tpl: { name: string }): string | null;
   /** 게임 전 배치에서 그 진영의 배치를 마치기 전에 할 타이틀 고유 결정 (예: Sicily II 4.4 추축 비밀 배치 헥스). 이유 문자열이면 마칠 수 없음 */
   setupBlock?(s: GameState, side: Side): string | null;
   /** 자동 배치(autoSetupAll)에서 setupBlock이 요구하는 결정을 기본값으로 채움 */
