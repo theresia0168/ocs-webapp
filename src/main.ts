@@ -2609,16 +2609,24 @@ async function confirmFuel(ids: string[]): Promise<boolean> {
   const where = [...new Set(need.map(src).map((x) => x ?? '없음'))];
   if (where.includes('없음') && where.length === 1) { flash(`연료를 낼 보급 저장소 없음 (12.5a) — ${need.map((u) => u.name).join(', ')} 이동 불가`); return false; }
   const forms = [...new Set(need.filter((u) => u.formation).map((u) => u.formation!))];
-  const choices: Array<[string, string]> = [[`유닛마다 1T (${fmtTokens(need.length)})`, 'single'], ...forms.slice(0, 3).map((f): [string, string] => [`${f} 포메이션 1 SP`, `form:${f}`])];
+  // 모든 유닛이 닿고 남은 양이 충분한 저장소 하나를 골라 낼 수도 (기본 순서와 다른 곳에서)
+  const accs = need.map((u) => accessibleDumps(game, ctx, u.side, u.hex!, u));
+  const common = [...new Map(accs[0]!.map((a) => [a.dump.id, a.dump])).values()]
+    .filter((d) => (d.unlimited || d.tokens >= need.length) && accs.every((l) => l.some((a) => a.dump.id === d.id)))
+    .sort((a, b) => (a.unlimited ? 1 : 0) - (b.unlimited ? 1 : 0) || a.tokens - b.tokens);
+  const choices: Array<[string, string]> = [[`유닛마다 1T (${fmtTokens(need.length)}) — 기본: ${where.join(', ')}`, 'single'],
+    ...(common.length > 1 ? common.slice(0, 4).map((d): [string, string] => [`유닛마다 1T — ${dumpHex(game, d) ?? '?'} 저장소에서 (${d.unlimited ? '무제한' : fmtTokens(d.tokens)})`, `dump:${d.id}`]) : []),
+    ...forms.slice(0, 3).map((f): [string, string] => [`${f} 포메이션 1 SP`, `form:${f}`])];
   const v = await dialog({
     title: `연료 없는 유닛 ${need.length}개 — 연료 방식 (12.5)`,
     text: `${need.map((u) => u.name).join(', ')}
-SP를 낼 곳: ${where.join(', ')} — 다른 저장소에서 내려면 취소하고 그 SP를 ★로 표시 (SP 클릭 메뉴)${forms.length ? `
+기본은 ★ → 작은 저장소부터${common.length > 1 ? '. 다른 저장소 하나에서 모두 내려면 아래에서 고르세요' : ''}${forms.length ? `
 포메이션 1 SP면 그 포메이션 전체가 이번 페이즈 연료` : ''}`,
     choices,
   });
   if (!v) return false;
   if (v.startsWith('form:')) return run(cmd('fuelFormation', v.slice(5)));
+  if (v.startsWith('dump:')) return run(cmd('fuelUnits', need.map((u) => u.id), v.slice(5)));
   return true; // 유닛마다 1T는 이동할 때 낸다
 }
 

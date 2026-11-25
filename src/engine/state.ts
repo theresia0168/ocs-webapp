@@ -11,7 +11,7 @@ import {
 import { enemyZoc, pathTo, reachable, type ReachNode } from './movement';
 import { d6, newRng } from './rng';
 import { actingSide, currentStep, nextPos, phasingSide, type TurnPos } from './sequence';
-import { ensureFuel, inTraceSupply, runSupplyPhase, planSupplyPhase, breakout as doBreakout, fuelHq, fuelFormation, needsFuel, type Ctx } from './supply';
+import { ensureFuel, inTraceSupply, runSupplyPhase, planSupplyPhase, breakout as doBreakout, fuelHq, fuelFormation, fuelUnitsFrom, needsFuel, type Ctx } from './supply';
 import * as C from './combat';
 import * as B from './barrage';
 import * as A from './air';
@@ -561,6 +561,7 @@ export const Actions = {
   changeDropPlan: (p: GameState, unitId: string, how: 'delay' | 'cancel') => act(p, (s) => A.changeDropPlan(s, unitId, how)),
   // 보급
   fuelHq: (ctx: Ctx, p: GameState, hqId: string) => act(p, (s) => logp(s, fuelHq(s, ctx, unitById(s, hqId)))),
+  fuelUnits: (ctx: Ctx, p: GameState, ids: string[], dumpId: string) => act(p, (s) => { for (const l of fuelUnitsFrom(s, ctx, ids.map((id) => unitById(s, id)), dumpId)) logp(s, l); }),
   fuelFormation: (ctx: Ctx, p: GameState, formation: string) => act(p, (s) => logp(s, fuelFormation(s, ctx, needSide(s), formation))),
   breakout: (ctx: Ctx, p: GameState, unitId: string) => act(p, (s) => {
     if (currentStep(s.pos).id !== 'mv.breakout') throw new RuleError('탈출 단계에만 (12.8e)');

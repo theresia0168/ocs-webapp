@@ -58,7 +58,7 @@ const REG = {
   consolidate: noCtx(Actions.consolidate), consolidateAir: noCtx(Actions.consolidateAir), swapFormation: noCtx(Actions.swapFormation),
   planDrop: noCtx(Actions.planDrop), changeDropPlan: noCtx(Actions.changeDropPlan),
   // 보급·수송
-  fuelHq: Actions.fuelHq, fuelFormation: Actions.fuelFormation, breakout: Actions.breakout,
+  fuelHq: Actions.fuelHq, fuelUnits: Actions.fuelUnits, fuelFormation: Actions.fuelFormation, breakout: Actions.breakout,
   toggleSupplySkip: noCtx(toggleSupplySkip), toggleSupplyPrefer: noCtx(toggleSupplyPrefer),
   rail: Actions.rail, sea: Actions.sea, lstPort: Actions.lstPort, ferry: Actions.ferry,
   loadTruck: noCtx(Actions.loadTruck), unloadTruck: Actions.unloadTruck,
@@ -159,7 +159,7 @@ const PRIVATE_CMDS = new Set<string>([
   'assignSetupBase', 'autoAssignSetup', 'finishSetupSide', 'setStartActive', 'autoStartActive', 'confirmStartActive',
   'moveUnits', 'endMove', 'changeMode', 'releaseReserve', 'modeBatch', 'placeFromBox', 'boxToMap', 'mapToBox', 'breakdown',
   'refit', 'rebuildAir', 'consolidate', 'consolidateAir', 'swapFormation', 'planDrop', 'changeDropPlan',
-  'fuelHq', 'fuelFormation', 'toggleSupplySkip', 'toggleSupplyPrefer', 'rail', 'sea', 'ferry',
+  'fuelHq', 'fuelUnits', 'fuelFormation', 'toggleSupplySkip', 'toggleSupplyPrefer', 'rail', 'sea', 'ferry',
   'loadTruck', 'unloadTruck', 'makeExtender', 'collapseExtender', 'moveShip', 'loadLC', 'mergeLC', 'splitLC', 'dukwToSea',
   'rebuild', 'chooseReturn',
 ]);

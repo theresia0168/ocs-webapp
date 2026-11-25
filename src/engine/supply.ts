@@ -388,6 +388,20 @@ export function fuelSingle(s: GameState, ctx: Ctx, u: Unit): string {
   return `${u.name} 연료 1T (단일 유닛, 12.5c C)`;
 }
 
+/** 단일 유닛 방식 연료를 고른 저장소 하나에서 (12.5c C): 연료가 필요한 유닛마다 1T, 그 저장소에 직접 또는 HQ를 거쳐 닿아야 함 */
+export function fuelUnitsFrom(s: GameState, ctx: Ctx, units: Unit[], dumpId: string): string[] {
+  const d = s.dumps.find((x) => x.id === dumpId);
+  if (!d) throw new RuleError('없는 보급 저장소');
+  const need = units.filter((u) => needsFuel(u) && !hasFuel(s, ctx, u));
+  if (!need.length) return [];
+  if (d.side !== need[0]!.side) throw new RuleError('아군 저장소만');
+  if (!d.unlimited && d.tokens < need.length) throw new RuleError(`${dumpHex(s, d) ?? '저장소'}에 ${fmtTokens(d.tokens)}뿐 — 연료 ${fmtTokens(need.length)} 필요 (12.5a)`);
+  for (const u of need) if (!accessibleDumps(s, ctx, u.side, u.hex!, u).some((a) => a.dump.id === dumpId)) throw new RuleError(`${u.name}: ${dumpHex(s, d) ?? '그 저장소'}에 닿지 않음 (12.5a)`);
+  if (!d.unlimited) d.tokens -= need.length;
+  for (const u of need) u.fuel = 'phase';
+  return need.map((u) => `${u.name} 연료 1T — ${dumpHex(s, d) ?? '저장소'} (단일 유닛, 12.5c C)`);
+}
+
 /** HQ 방식 1 SP (12.5c B) */
 export function fuelHq(s: GameState, ctx: Ctx, hq: Unit): string {
   if (hq.kind !== 'hq') throw new RuleError('HQ가 아님');

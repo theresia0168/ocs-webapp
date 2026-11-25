@@ -2262,3 +2262,20 @@ describe('포격 보급원 지정 (10.1b)', () => {
     expect(auto.dumps.find((d) => d.id === id)!.tokens).toBe(s.dumps.find((d) => d.id === id)!.tokens - 3);
   });
 });
+
+describe('연료를 고른 저장소에서 (12.5c C)', () => {
+  it('모든 유닛이 닿는 저장소 하나에서 유닛마다 1T, 그 뒤 이동은 연료를 다시 내지 않음', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['2.02']);
+    const a = makeUnit(def('a', 'allied', 'track', 6), '2.02');
+    const b = makeUnit(def('b', 'allied', 'track', 6), '2.02');
+    let s = mkState([a, b], { dumps: [{ id: 'small', side: 'allied', hex: '2.02', tokens: 2 }, { id: 'big', side: 'allied', hex: '2.02', tokens: 8 }] });
+    s = goto(ctx, s, 'mv.move');
+    s = applyCommand(ctx, s, cmd('fuelUnits', ['a', 'b'], 'big'));
+    expect(s.dumps.find((d) => d.id === 'big')!.tokens).toBe(6);
+    expect(s.dumps.find((d) => d.id === 'small')!.tokens).toBe(2);
+    s = applyCommand(ctx, s, cmd('moveUnits', ['a', 'b'], '2.03'));
+    expect(s.dumps.reduce((x, d) => x + d.tokens, 0)).toBe(8);
+    expect(() => applyCommand(ctx, goto(ctx, mkState([makeUnit(def('c', 'allied', 'track', 6), '2.02')], { dumps: [{ id: 'far', side: 'allied', hex: '9.09', tokens: 4 }] }), 'mv.move'), cmd('fuelUnits', ['c'], 'far'))).toThrow(/닿지 않음/);
+  });
+});
