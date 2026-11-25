@@ -196,6 +196,20 @@ export interface PendingCombat {
   summary: string[];
   /** 해안 강습 (18.6): 공격 유닛을 실은 상륙정 */
   beach?: { lcId: string };
+  /** 판정 내역 (화면의 전투 창이 계산 과정과 주사위를 보여 주는 데만 씀) */
+  calc?: CombatCalc;
+  /** 결과를 적용하며 생긴 일 (손실·후퇴·전진 기록) */
+  effects?: string[];
+}
+
+/** 전투 판정 내역 (9.6~9.9) */
+export interface CombatCalc {
+  att: number; def: number; odds: string; cat: string; terrain: string; supplied: boolean;
+  arA: { id: string; ar: number }; arD: { id: string; ar: number }; drm: number; hog: number;
+  /** 기습 굴림 (9.8) */
+  sDice: number[]; sMod: number; surprise: 'atk' | 'def' | null; shift: number;
+  /** 전투 굴림 (9.9) */
+  colLabel: string; cDice: number[]; cMod: number;
 }
 
 export type Pending = PendingCombat;
@@ -257,6 +271,8 @@ export interface GameState {
   pendingReturn?: { side: Side; from: HexId; ids: string[] } | null;
   /** 이번 임무에서 기지로 돌아간 항공기 (임무 하나 동안만) */
   returnLog?: string[];
+  /** 방금 끝난 지상 전투 (화면이 결과를 보여 주는 데만 씀) */
+  lastCombat?: PendingCombat | null;
   /** 방금 끝난 공중전 (화면이 결과를 보여 주는 데만 씀) */
   lastAirCombat?: import('./air').AirCombatState | null;
   /** 타이틀 규칙이 한 진영의 결정을 기다리는 중 (예: Sicily II 시나리오 5 공수 강하의 방어측 요격 선택). 그동안 그 진영의 titleCmd만 받는다 */

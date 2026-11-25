@@ -194,6 +194,7 @@ function bestAR(list: Unit[]): Unit {
 /** 공격 선언 → 보급 → 승산 → 기습 → 판정. 결과는 s.pending에 남는다 */
 export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex: HexId, opts: { overrun?: boolean; arAttacker?: string; arDefender?: string; defenderWithhold?: boolean; askDefender?: boolean; beach?: string } = {}): void {
   if (s.pending) throw new RuleError('처리 중인 전투가 있음');
+  s.lastCombat = null;
   const overrun = !!opts.overrun;
   const attackers = attackerIds.map((id) => unitById(s, id));
   const defenders = opts.beach ? combatUnitsAt(s, hex, otherSide(attackers[0]!.side)) : validateAttack(s, ctx, attackers, hex, overrun);
@@ -289,10 +290,10 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
   const sMod = sr.total + drm - (hog ? 1 : 0);
   const th = overrun ? SURPRISE.overrun : SURPRISE.regular;
   let col = b.col;
-  let sTxt = '기습 없음', sSev = 0;
+  let sTxt = '기습 없음', sSev = 0, shift = 0;
   const sDice: number[] = [...sr.dice];
-  if (sMod >= th.attacker) { const sh = d6(s.rng); col = Math.min(COMBAT_COLUMNS[b.cat].length - 1, col + sh); sTxt = `공격측 기습 → ${sh}열 오른쪽 (주사위 ${sh})`; sSev = 1; summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 공격측 기습, ${sh}열 오른쪽`); }
-  else if (sMod <= th.defender) { const sh = d6(s.rng); col = Math.max(0, col - sh); sTxt = `방어측 기습 → ${sh}열 왼쪽 (주사위 ${sh})`; sSev = 2; summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 방어측 기습, ${sh}열 왼쪽`); }
+  if (sMod >= th.attacker) { const sh = d6(s.rng); shift = sh; col = Math.min(COMBAT_COLUMNS[b.cat].length - 1, col + sh); sTxt = `공격측 기습 → ${sh}열 오른쪽 (주사위 ${sh})`; sSev = 1; summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 공격측 기습, ${sh}열 오른쪽`); }
+  else if (sMod <= th.defender) { const sh = d6(s.rng); shift = sh; col = Math.max(0, col - sh); sTxt = `방어측 기습 → ${sh}열 왼쪽 (주사위 ${sh})`; sSev = 2; summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 방어측 기습, ${sh}열 왼쪽`); }
   else summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 기습 없음`);
   // 7) 전투 판정 (9.9)
   const cr = roll2d6(s.rng);
@@ -320,6 +321,12 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
     result: res, stage: 'attacker', attackerRetreated: false,
     suppliedAttackers: attackers.map((u) => u.id), exploitEligible, summary,
     beach: opts.beach ? { lcId: opts.beach } : undefined,
+    calc: {
+      att: +b.att.toFixed(2), def: +b.def.toFixed(2), odds: b.oddsLabel, cat: b.cat, terrain: b.defTerrain.label, supplied: ds.supplied,
+      arA: { id: arA.id, ar: effectiveAR(arA) }, arD: { id: arD.id, ar: effectiveAR(arD) }, drm, hog: hog?.level ?? 0,
+      sDice, sMod, surprise: sSev === 1 ? 'atk' : sSev === 2 ? 'def' : null, shift, colLabel, cDice: [...cr.dice], cMod: mod,
+    },
+    effects: [],
   };
   s.pending = p;
   // 결과 알림 (시작 굴림과 같은 방식: 헥스로 이동하며 한 단계씩)
@@ -435,6 +442,7 @@ function lossOrdered(list: Unit[], arId: string, order?: string[]): Unit[] {
 export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   const p = s.pending;
   if (!p || p.stage !== 'attacker') throw new RuleError('공격측 결과 단계가 아님');
+  const n0 = s.log.length;
   const atk = p.attackerIds.map((id) => unitById(s, id)).filter((u) => !u.dead);
   const ordered = lossOrdered(atk, p.arAttacker, ch.lossOrder);
   const r = p.result.attacker;
@@ -464,6 +472,12 @@ export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   p.stage = 'defender';
   // 9.10c: 공격측이 전멸했거나 후퇴하면 방어측 옵션 무시 가능
   if (!ordered.some((u) => !u.dead)) logp(s, '공격측 전멸');
+  noteEffects(s, p, n0);
+}
+
+/** 결과 적용 중 남은 기록을 전투 창에 보여 줄 수 있게 모은다 */
+function noteEffects(s: GameState, p: PendingCombat, from: number): void {
+  p.effects = [...(p.effects ?? []), ...s.log.slice(from).map((l) => l.trim())];
 }
 
 function grantExploit(s: GameState, p: PendingCombat, e: number): void {
@@ -477,6 +491,7 @@ function grantExploit(s: GameState, p: PendingCombat, e: number): void {
 export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   const p = s.pending;
   if (!p || p.stage !== 'defender') throw new RuleError('방어측 결과 단계가 아님');
+  const n0 = s.log.length;
   const def = p.defenderIds.map((id) => unitById(s, id)).filter((u) => !u.dead && u.hex === p.defenderHex);
   const ordered = lossOrdered(def, p.arDefender, ch.lossOrder);
   const r = p.result.defender;
@@ -503,6 +518,7 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
       else { doRetreat(s, ctx.map, still, pick); for (const t of tag) t.hex = pick.dest; }
     }
   }
+  noteEffects(s, p, n0);
   const empty = combatUnitsAt(s, p.defenderHex, otherSide(p.attackerSide)).length === 0;
   const canAdvance = empty && !p.attackerRetreated && p.suppliedAttackers.some((id) => !unitById(s, id).dead);
   p.stage = canAdvance ? 'advance' : 'done';
@@ -515,6 +531,7 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
 export function advanceAfterCombat(s: GameState, ctx: Ctx, unitIds: string[]): void {
   const p = s.pending;
   if (!p || p.stage !== 'advance') throw new RuleError('전진 단계가 아님');
+  const n0 = s.log.length;
   for (const id of unitIds) {
     if (!p.suppliedAttackers.includes(id)) throw new RuleError('전투 보급을 낸 공격 유닛만 전진 (9.12g A)');
     const u = unitById(s, id);
@@ -525,13 +542,15 @@ export function advanceAfterCombat(s: GameState, ctx: Ctx, unitIds: string[]): v
   if (unitIds.length) {
     logp(s, `전진: ${unitIds.map((id) => unitById(s, id).name).join(', ')} → ${p.defenderHex}`);
     specializedCombat(s, ctx, p.defenderHex, p.attackerSide, true);
-  }
+  } else logp(s, '전진 안 함');
+  noteEffects(s, p, n0);
   p.stage = 'done';
   finishCombat(s);
 }
 
 /** 해안 강습 마무리 (18.6a E): 방어측을 몰아냈으면 남은 공격 유닛이 그 헥스로 상륙, 아니면 공격 유닛과 상륙정 모두 제거 */
 function finishBeach(s: GameState, ctx: Ctx, p: PendingCombat, cleared: boolean): void {
+  const n0 = s.log.length;
   const lc = s.ships.find((x) => x.id === p.beach!.lcId);
   const left = p.attackerIds.map((id) => unitById(s, id)).filter((u) => !u.dead);
   if (cleared && left.length) {
@@ -545,6 +564,7 @@ function finishBeach(s: GameState, ctx: Ctx, p: PendingCombat, cleared: boolean)
     logp(s, `해안 강습 실패: 방어측을 몰아내지 못해 공격 유닛과 상륙정 제거 (18.6a E)`);
     notify(s, `해안 강습 실패 — ${p.defenderHex}`, ['방어측을 몰아내지 못해 공격 유닛과 상륙정이 모두 제거됩니다 (18.6a E)'], 'warn');
   }
+  noteEffects(s, p, n0);
   p.stage = 'done';
   finishCombat(s);
 }
@@ -613,6 +633,8 @@ export function beachAssault(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o
 }
 
 function finishCombat(s: GameState): void {
+  // 화면의 전투 창이 끝난 결과를 보여 줄 수 있게 남김 (다음 전투 선언 때 지움)
+  if (s.pending?.calc) s.lastCombat = JSON.parse(JSON.stringify({ ...s.pending, stage: 'done' })) as PendingCombat;
   s.pending = null;
   pruneDumps(s);
 }

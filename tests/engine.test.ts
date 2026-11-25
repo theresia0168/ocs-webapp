@@ -176,12 +176,20 @@ describe('전투 (9)', () => {
     s = goto(ctx, s, 'cb.combat');
     s = Actions.attack(ctx, s, ['a1'], '5.06');
     expect(s.pending?.stage).toBe('attacker');
+    // 전투 창용 판정 내역: 전투비·기습·전투 주사위
+    const c = s.pending!.calc!;
+    expect(c.att).toBe(20); expect(c.sDice).toHaveLength(2); expect(c.cDice).toHaveLength(2);
+    expect(c.cMod).toBe(c.cDice[0]! + c.cDice[1]! + c.drm - c.hog);
     expect(s.dumps.find((d) => d.id === 'da')!.tokens).toBe(7); // 1스텝 = 1T
     expect(s.dumps.find((d) => d.id === 'dx')!.tokens).toBe(7); // 1 RE 이하 = 1T
     s = Actions.attackerChoice(ctx, s, { optionAsLoss: 0 });
     s = Actions.defenderChoice(ctx, s, {});
     if (s.pending?.stage === 'advance') s = Actions.advance(ctx, s, []);
     expect(s.pending).toBeNull();
+    // 끝난 전투는 결과를 보여 줄 수 있게 남음 (적용 기록 포함)
+    expect(s.lastCombat?.stage).toBe('done');
+    expect(s.lastCombat?.defenderHex).toBe('5.06');
+    expect(s.lastCombat?.effects?.length).toBeGreaterThan(0);
     expect(() => Actions.attack(ctx, s, ['a1'], '5.06')).toThrow(RuleError); // 9.1c
   });
   it('공격 보급이 없고 내부 비축도 소진이면 공격 불가', () => {

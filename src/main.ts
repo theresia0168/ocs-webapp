@@ -146,10 +146,12 @@ const noticeQ: Notice[] = [];
 
 /** 상태에 쌓인 알림을 꺼내 대기열로. 엔진 알림이 없는데 이번 행동에 굴림이 있었으면 그 줄들을 알림으로 */
 function takeNotices(next: GameState, prevLogLen: number | null): void {
-  const own = next.notices ?? [];
+  // 지상 전투의 굴림·결과는 전투 창이 보여 주므로 알림으로 겹쳐 띄우지 않음 (리플레이는 전투 창이 없어 그대로)
+  const own = (next.notices ?? []).filter((n) => replay || !(n.tone === 'roll' && /^(전투|오버런) — /.test(n.title)));
   next.notices = [];
   noticeQ.push(...own);
   if (own.length || prevLogLen === null || next.pending) return;
+  if (!replay && game?.pending && next.lastCombat?.id === game.pending.id) return; // 방금 끝난 전투: 전투 창에 결과
   const fresh = next.log.slice(prevLogLen).filter((l) => /굴림|주사위|ALT|성공|실패|격추|명중|대공|손실|전멸|공수/.test(l));
   if (fresh.length) noticeQ.push({ title: '결과', lines: fresh.length > 14 ? [...fresh.slice(0, 14), `… 외 ${fresh.length - 14}건 (기록 참고)`] : fresh, tone: 'roll' });
 }
@@ -1234,7 +1236,7 @@ function renderActions(): void {
   if ((st.id === 'cb.combat' || st.id === 'ex.combat') && side && !game.pending) {
     const tg = combatTargets();
     const t = selHex ? tg.get(selHex) : undefined;
-    if (t) parts.push(attackPanel(t));
+    if (t) parts.push(cbFoldKey === `D|${t.hex}` ? attackPanel(t) : `<div><b>목표 ${t.hex}</b> — 전투 창에서 공격할 유닛을 고르세요</div>`);
     else if (selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
       const adj = game.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u) && u.hex && hexDistance(u.hex, selHex!) === 1);
       const why = game.attackedHexes.includes(selHex) ? '이번 단계에 이미 공격받은 헥스 (9.1c)' : adj.length ? '인접한 아군이 모두 공격할 수 없음' : '인접한 아군 전투 유닛이 없음';
@@ -1740,6 +1742,214 @@ function renderAirFight(): void {
     + `<div class="afbtns">${autoBtn}${live ? '' : btn('닫기', 'airclose')}</div>`;
 }
 
+// ---------------- 지상 전투 창 (9.0) ----------------
+
+/** 닫은 전투 결과 (같은 결과를 다시 띄우지 않게), 접은 단계 */
+let cbClosed = -1;
+let cbFoldKey: string | null = null;
+/** 카운터를 눌러 정한 손실 순서 (AR 다음, 9.11a) */
+let lossPicked: string[] = [];
+let lossBase: string[] = [];
+
+/** 손실 순서 준비: 전투·유닛 묶음이 바뀌면 처음부터 */
+function ensureLoss(ids: string[], arId: string): void {
+  const key = `${game.pending?.id}|${ids.join(',')}`;
+  if (lossFor !== key) { lossFor = key; lossOrder = ids.filter((id) => id !== arId); lossBase = [...lossOrder]; lossPicked = []; }
+}
+
+/** 전투 창에 띄울 것: 처리 중인 전투, 공격 선언(목표를 고름), 방금 끝난 전투 */
+type PendingCombat = NonNullable<GameState['pending']>;
+function combatFightState(): { mode: 'decl'; t: AttackTarget } | { mode: 'live'; p: PendingCombat } | { mode: 'done'; p: PendingCombat } | null {
+  if (replay) return null;
+  if (game.pending) return { mode: 'live', p: game.pending };
+  const st = step();
+  if ((st.id === 'cb.combat' || st.id === 'ex.combat') && selHex && !game.pendingIntercept && !game.airCombat) {
+    const t = combatTargets().get(selHex);
+    if (t) return { mode: 'decl', t };
+  }
+  const lc = game.lastCombat;
+  if (lc && lc.id !== cbClosed && !game.airCombat) return { mode: 'done', p: lc };
+  return null;
+}
+
+function renderCombatFight(): void {
+  const el = document.getElementById('cbfight'); if (!el) return;
+  const cs = combatFightState();
+  if (!cs) { el.hidden = true; el.innerHTML = ''; el.classList.remove('folded'); return; }
+  el.hidden = false;
+  const me = mySide();
+  const isMine = (side: Side | null) => !!side && (me === undefined || me === side);
+  const vs = viewerSide();
+  const card = (u: Unit | undefined, o: { cls?: string; act?: string; tag?: string; badge?: string } = {}) => {
+    if (!u) return '';
+    const im = faceImage(u);
+    const cls = u.dead ? 'dead' : o.cls ?? '';
+    return `<div class="afc ${cls}" ${o.act && !u.dead ? `data-act="${o.act}" role="button" tabindex="0"` : ''} title="${esc(u.name)} · 공격 ${face(u).strength} · AR ${effectiveAR(u)} · ${stepsLeft(u)}스텝">`
+      + (im ? `<img src="${esc(counterUrl(im))}" alt="">` : `<span>${esc(u.name)}</span>`)
+      + (o.badge ? `<span class="bdg">${o.badge}</span>` : '') + `<span class="tag">${esc(u.dead ? '제거' : o.tag ?? `${face(u).strength} · AR${effectiveAR(u)}`)}</span></div>`;
+  };
+  const hidden = (n: number) => (n > 0 ? `<div class="afc empty" title="전장의 안개 (4.9b)">?${n > 1 ? `<span class="tag">+${n}</span>` : ''}</div>` : '');
+  const side = (cls: string, s: Side, role: string, body: string) => `<div class="afside ${cls} ${s}"><h4>${SIDE_KO[s]} · ${role}</h4><div class="afroster">${body}</div></div>`;
+  const frame = (title: string, rule: string, status: string, left: string, zone: string, right: string, below: string, btns: string, fk: string) => {
+    const forced = !!pick; // 지도에서 고르는 중 (후퇴 도착지 등) — 창을 접어 지도를 보여 줌
+    const folded = forced || cbFoldKey === fk;
+    el.classList.toggle('folded', folded);
+    if (folded) { el.innerHTML = `<span class="foldt">⚔ ${title} · ${forced ? `지도에서 고르세요: ${esc(pick!.label)}` : status}</span>${forced ? btn('취소', 'cbpickcancel') : btn('펼치기', 'cbfold:open')}`; return; }
+    el.innerHTML = `<div class="afh"><b>⚔ ${title}</b><span>${rule} <button class="foldbtn" data-act="cbfold:close" title="잠시 접어 두고 지도 보기">접기 ▾</button></span></div>`
+      + `<div class="afstat">${status}</div>`
+      + `<div class="afgrid">${left}<div class="afzone">${zone}</div>${right}</div>` + below
+      + `<div class="afbtns">${btns}</div>`;
+  };
+
+  // ── 공격 선언: 목표를 고름 → 카운터를 눌러 공격에 넣고 빼기
+  if (cs.mode === 'decl') {
+    const t = cs.t;
+    const aside = t.eligible[0]!.side, dside = otherSide(aside);
+    const chosen = t.eligible.filter((u) => sel.has(u.id));
+    const ar = chosen.find((u) => u.id === atkAr) ?? [...chosen].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0];
+    const mine = isMine(aside);
+    const left = side('left', aside, '공격측', t.eligible.map((u) => card(u, { cls: sel.has(u.id) ? 'up' : 'out', act: mine ? `cbsel:${u.id}` : undefined, badge: u === ar ? 'AR' : undefined })).join(''));
+    const defs = combatUnitsAt(game, t.hex, dside);
+    const fogged = !!vs && vs !== dside;
+    const top = fogged ? visibleTop(defs) : null;
+    const right = side('right', dside, '방어측', fogged ? card(top ?? undefined, { tag: '?' }) + hidden(defs.length - (top ? 1 : 0)) : defs.map((u) => card(u, { tag: `방어 ${face(u).strength} · AR${effectiveAR(u)}` })).join(''));
+    let zone = '', btns = '';
+    if (!chosen.length) zone = `<div class="afduel"><div class="afc empty">?</div><span class="vs">VS</span><div class="afc empty">${esc(t.hex)}</div></div><div style="font-size:13px;color:#b8c4d4">공격할 유닛을 누르세요</div>`;
+    else {
+      try {
+        const pv = previewAttack(game, ctx, chosen.map((u) => u.id), t.hex);
+        const need = attackSupplyNeed(game, ctx, chosen);
+        const dAr = Math.max(...pv.defenders.map((u) => effectiveAR(u)));
+        const drm = (ar ? effectiveAR(ar) : 0) - dAr;
+        const sup = `<div class="afnote">공격 보급 ${fmtTokens(need.tokens)} (스텝당 1T, 12.4)${need.internal.length ? ` · 모자라 내부 비축 사용: ${esc(need.internal.join(', '))}` : ''}</div>`;
+        if (fogged) zone = `<div class="aflbl">공격 전투력</div><div class="afcalc">${+pv.att.toFixed(2)} : ?</div><div class="afnote">방어 지형 ${CAT_KO[pv.cat]} · 방어 전투력·승산은 판정 때 공개 (4.9b)</div>${sup}`;
+        else {
+          const fc = combatForecast(pv.cat, pv.col, drm, pv.hedgehog);
+          zone = `<div class="aflbl">예상 전투비</div><div class="afcalc">${+pv.att.toFixed(2)} : ${+pv.def.toFixed(2)} → ${pv.oddsLabel}</div>`
+            + `<div class="afnote">${CAT_KO[pv.cat]} · 방어 지형 ${esc(pv.defTerrain.label)}${pv.hedgehog ? ` · 진지 ${pv.hedgehog}` : ''}</div>`
+            + `<div class="afnote">AR ${ar ? `${esc(ar.name)} ${effectiveAR(ar)}` : '-'} − 방어 최고 ${dAr} = DRM ${drm >= 0 ? '+' : ''}${drm}</div>`
+            + `<div class="afres"><span class="chip ok">공격측 기습 ${pct(fc.atkSurprise)}</span><span class="chip ab">방어측 기습 ${pct(fc.defSurprise)}</span><span class="chip ok">방어측 손실·옵션 ${pct(fc.defHit)}</span><span class="chip hit">공격측 손실 ${pct(fc.atkHit)}</span>${fc.exploit ? `<span class="chip ok">돌파 ${pct(fc.exploit)}</span>` : ''}</div>`
+            + `<div class="afnote">방어측이 보급을 낸다고 볼 때</div>${sup}`;
+          btns += btn('전투 결과표', `chart:crt:${+pv.att.toFixed(2)}:${+pv.def.toFixed(2)}:${pv.cat}:${drm}:${pv.hedgehog}`, '이 공격의 열과 판정 행을 표에 표시');
+        }
+      } catch (e) { zone = `<div class="bad">${esc((e as Error).message)}</div>`; }
+    }
+    const fs = ctx.rules.factionOf ? new Set(chosen.map((u) => ctx.rules.factionOf!(u.nationality))) : null;
+    if (fs && fs.size > 1) zone = `<div class="bad">진영이 섞여 있음 — 한 공격에는 같은 진영만 (Sicily II 1.8a). 한쪽 유닛을 눌러 빼세요</div>` + zone;
+    const blocked = t.blocked.length ? `<details class="afnote"><summary>인접했지만 공격할 수 없는 유닛 ${t.blocked.length}</summary>${t.blocked.map((b) => `<div>· ${esc(b.unit.name)} — ${esc(b.why)}</div>`).join('')}</details>` : '';
+    if (mine) {
+      if (chosen.length > 1) btns += btn('AR 유닛 바꾸기', 'cbarnext', 'AR 유닛 (9.6): 이 유닛의 AR로 기습·판정 DRM을 정하고 첫 스텝 손실을 입음 (9.11c)');
+      if (chosen.length < t.eligible.length) btns += btn('전부 넣기', 'atkall');
+      btns += btn('목표 취소', 'atkcancel');
+      if (chosen.length) btns += btn(`⚔ ${t.hex} 공격 (${chosen.length}유닛)`, 'attack', '공격 보급을 낸 뒤 방어측이 보급을 낼지 정합니다 (9.5)');
+    }
+    const status = mine ? `공격할 유닛을 누르세요 — 노란 테두리 = 공격에 넣음, 흐림 = 뺌 (${chosen.length}/${t.eligible.length})` : `${SIDE_KO[aside]} 플레이어가 공격을 준비하는 중…`;
+    frame(`공격 선언 → ${esc(t.hex)}`, '9.1 · 카운터를 눌러 넣고 빼기', status, left, zone, right, blocked, btns, `D|${t.hex}`);
+    return;
+  }
+
+  const p = cs.p, live = cs.mode === 'live';
+  const aside = p.attackerSide, dside = otherSide(aside);
+  const actor = live ? pendingSide() : null;
+  const mine = live && isMine(actor);
+  const kindKo = p.beach ? '해안 강습' : p.overrun ? '오버런' : '전투';
+  const r = p.result, c = p.calc;
+  // 손실을 정하는 쪽: 그 쪽 카운터를 눌러 순서
+  let lossSide: 'a' | 'd' | null = null, lossIds: string[] = [], lossN = 0, lossAr = '';
+  if (live && mine && p.stage === 'attacker') { lossSide = 'a'; lossIds = p.attackerIds.filter((id) => !U(id).dead); lossN = r.attacker.loss + r.attacker.option; lossAr = p.arAttacker; }
+  if (live && mine && p.stage === 'defender') { lossSide = 'd'; lossIds = p.defenderIds.filter((id) => { const u = U(id); return u && !u.dead && u.hex === p.defenderHex; }); lossN = r.defender.loss + r.defender.option; lossAr = p.arDefender; }
+  const ordering = !!lossSide && lossN >= 2 && lossIds.length > 1;
+  if (ordering) ensureLoss(lossIds, lossAr);
+  const orderOf = (id: string) => (id === lossAr ? 1 : lossOrder.indexOf(id) + 2);
+  const advancing = live && mine && p.stage === 'advance';
+  const atkCard = (id: string) => {
+    const u = U(id);
+    if (advancing && p.suppliedAttackers.includes(id)) return card(u, { cls: sel.has(id) ? 'up can' : 'can', act: `cbsel:${id}`, badge: sel.has(id) ? '전진' : undefined });
+    if (ordering && lossSide === 'a' && lossIds.includes(id)) return card(u, { cls: id === lossAr ? 'up' : 'can', act: id === lossAr ? undefined : `cbloss:${id}`, badge: String(orderOf(id)) });
+    return card(u, { badge: id === p.arAttacker && c ? 'AR' : undefined });
+  };
+  const dsupPick = live && mine && p.stage === 'defSupply';
+  const defsAlive = p.defenderIds.map(U).filter((u) => u && !u.dead);
+  const bestD = [...defsAlive].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0];
+  const curDar = dsupPick ? (defsAlive.find((u) => u.id === defAr) ?? bestD)?.id : p.arDefender;
+  const defCard = (id: string) => {
+    const u = U(id);
+    if (dsupPick && defsAlive.length > 1) return card(u, { cls: id === curDar ? 'up' : 'can', act: `cbdar:${id}`, badge: id === curDar ? 'AR' : undefined, tag: `방어 ${face(u).strength} · AR${effectiveAR(u)}` });
+    if (ordering && lossSide === 'd' && lossIds.includes(id)) return card(u, { cls: id === lossAr ? 'up' : 'can', act: id === lossAr ? undefined : `cbloss:${id}`, badge: String(orderOf(id)) });
+    return card(u, { badge: id === p.arDefender && c ? 'AR' : undefined, tag: u && !u.dead && u.hex !== p.defenderHex ? `후퇴 → ${u.hex}` : undefined });
+  };
+  const left = side('left', aside, '공격측', p.attackerIds.map(atkCard).join(''));
+  // 판정 전 방어측 내용은 공격측에게 가림 (4.9b)
+  const fogD = !c && !!vs && vs !== dside;
+  const topD = fogD ? visibleTop(defsAlive as Unit[]) : null;
+  const right = side('right', dside, '방어측', fogD ? card(topD ?? undefined, { tag: '?' }) + hidden(defsAlive.length - (topD ? 1 : 0)) : p.defenderIds.map(defCard).join(''));
+
+  // 가운데: 판정 과정
+  let zone = '';
+  const chipsOf = (x: { loss: number; option: number; exploit?: number; dg?: boolean }, bad: string) => {
+    const a = [x.loss ? `<span class="chip ${bad}">손실 ${x.loss}스텝</span>` : '', x.option ? `<span class="chip ab">옵션 ${x.option}</span>` : '', x.exploit ? `<span class="chip ok">돌파 e${x.exploit}</span>` : '', x.dg ? '<span class="chip ab">DG</span>' : ''].join('');
+    return a || '<span class="chip ok">없음</span>';
+  };
+  if (c) {
+    const sum = (d: number[]) => d.reduce((x, y) => x + y, 0);
+    const sTxt = c.surprise === 'atk' ? `공격측 기습! ${c.shift}열 오른쪽 →` : c.surprise === 'def' ? `← 방어측 기습! ${c.shift}열 왼쪽` : '기습 없음';
+    zone = `<div class="afstep"><div class="aflbl">① 전투비 (9.7)</div><div class="afcalc">${c.att} : ${c.def} → ${esc(c.odds)}</div><div class="afnote">${CAT_KO[c.cat] ?? c.cat} · ${esc(c.terrain)}${c.supplied ? '' : ' · 방어측 보급 없음 (방어력 ½)'}${c.hog ? ` · 진지 ${c.hog}` : ''}</div></div>`
+      + `<div class="afstep"><div class="aflbl">② 기습 (9.8) · AR ${c.arA.ar} − ${c.arD.ar} = DRM ${c.drm >= 0 ? '+' : ''}${c.drm}</div><div class="afdice">${c.sDice.map((d) => dieHTML(d, 'landed')).join('')}<span>${sum(c.sDice)} ${c.drm >= 0 ? '+' : '−'} ${Math.abs(c.drm)}${c.hog ? ' − 1' : ''} = <b>${c.sMod}</b></span></div><div class="afres"><span class="chip ${c.surprise === 'atk' ? 'ok' : c.surprise === 'def' ? 'hit' : 'ab'}">${sTxt}</span></div></div>`
+      + `<div class="afstep"><div class="aflbl">③ 전투 판정 (9.9) · ${esc(c.colLabel)} 열</div><div class="afdice">${c.cDice.map((d) => dieHTML(d, 'landed')).join('')}<span>${sum(c.cDice)} ${c.drm >= 0 ? '+' : '−'} ${Math.abs(c.drm)}${c.hog ? ` − ${c.hog}` : ''} = <b>${c.cMod}</b></span></div><div class="afbig">${esc(r.text)}</div></div>`
+      + `<div class="afsplit"><div><div class="aflbl">공격측</div><div class="afres">${chipsOf(r.attacker, 'hit')}</div></div><div><div class="aflbl">방어측</div><div class="afres">${chipsOf(r.defender, 'ok')}</div></div></div>`;
+  } else if (p.stage === 'defSupply' && p.pre) {
+    const pre = p.pre, can = pre.defAvailT >= pre.defCost;
+    zone = `<div class="aflbl">방어측 보급 결정 (9.5)</div><div class="afcalc">${fmtTokens(pre.defCost)}</div>`
+      + `<div class="afnote">방어 RE 1 이하면 1T · 쓸 수 있는 SP ${pre.defAvailT >= 999 ? '무제한' : fmtTokens(pre.defAvailT)}${!can && pre.defInternal.length ? ` · 모자라면 내부 비축 (${esc(pre.defInternal.join(', '))})` : ''}</div>`
+      + `<div class="afnote">내지 않으면 방어력이 절반 (9.5 B)</div>`
+      + (defsAlive.length > 1 ? `<div class="afnote">방어측 AR 유닛 (9.6): 오른쪽 카운터를 눌러 고름 — 첫 스텝 손실을 입음 (9.11c)</div>` : '')
+      + p.summary.map((l) => `<div class="afnote">${esc(l)}</div>`).join('');
+  } else zone = p.summary.map((l) => `<div class="afnote">${esc(l)}</div>`).join('');
+
+  // 아래: 결과 적용 기록
+  const eff = (p.effects ?? []).filter(Boolean);
+  const below = eff.length ? `<div class="afrounds">${eff.map((l) => `<div class="afround">${esc(l)}</div>`).join('')}</div>` : '';
+
+  let status = '', btns = '';
+  const wait = (s: Side) => `${SIDE_KO[s]} 플레이어가 고르는 중…`;
+  if (!live) {
+    status = `${kindKo} 끝 — ${esc(r.text)}`;
+    btns = btn('닫기', 'cbclose');
+  } else if (p.stage === 'defSupply') {
+    status = mine ? `${SIDE_KO[dside]}: 방어 보급을 낼지 고르세요 (9.5)` : wait(dside);
+    if (mine && p.pre) {
+      const can = p.pre.defAvailT >= p.pre.defCost;
+      btns = btn('보급 안 냄 (방어력 ½)', 'dsup:hold') + btn(can ? `보급 ${fmtTokens(p.pre.defCost)} 내고 방어` : p.pre.defInternal.length ? '내부 비축으로 방어' : '보급 없음 — 그대로 진행', 'dsup:pay');
+    }
+  } else if (p.stage === 'attacker') {
+    const o = r.attacker.option;
+    status = mine ? `${SIDE_KO[aside]}(공격측): ${r.attacker.loss || o ? '결과를 적용하세요' : '결과 확인'}${ordering ? ' — 왼쪽 카운터를 눌러 손실 순서 (번호 = 스텝을 잃는 차례, AR 유닛이 첫 번째)' : ''}` : wait(aside);
+    if (mine) {
+      const b: string[] = [];
+      if (p.beach) b.push(btn(o ? `옵션 ${o}스텝 모두 손실 (해안 강습 18.6a C)` : '적용', `pa:${o}`));
+      else for (let k = 0; k <= o; k++) b.push(btn(o ? `옵션: ${k}스텝 손실 + ${o - k}헥스 후퇴` : '적용', `pa:${k}`));
+      btns = (ordering && lossPicked.length ? btn('순서 처음으로', 'cblossreset') : '') + b.join('');
+    }
+  } else if (p.stage === 'defender') {
+    const o = r.defender.option;
+    const def = p.defenderIds.map(U).filter((u) => u && !u.dead && u.hex === p.defenderHex);
+    status = mine ? `${SIDE_KO[dside]}(방어측): ${r.defender.loss || o || r.defender.dg ? '결과를 적용하세요' : '결과 확인'}${p.attackerRetreated && o ? ' — 공격측이 후퇴해 옵션을 무시할 수 있음 (9.10c)' : ''}${ordering ? ' — 오른쪽 카운터를 눌러 손실 순서' : ''}` : wait(dside);
+    if (mine) {
+      const b: string[] = [];
+      for (let k = 0; k <= o; k++) b.push(btn(o ? `옵션: ${k}스텝 손실 + ${o - k}헥스 후퇴${o - k ? ' (자동 경로)' : ''}` : '적용', `pd:${k}`));
+      if (o && def.length) for (let k = 0; k < o; k++) b.push(btn(`${o - k}헥스 후퇴 — 도착지를 지도에서`, `pdpick:${k}`));
+      if (o && p.attackerRetreated) b.push(btn('옵션 그대로 이행', 'pdfull'));
+      btns = (ordering && lossPicked.length ? btn('순서 처음으로', 'cblossreset') : '') + b.join('');
+    }
+  } else if (p.stage === 'advance') {
+    const can = p.suppliedAttackers.map(U).filter((u) => u && !u.dead);
+    const n = can.filter((u) => sel.has(u.id)).length;
+    status = mine ? `${p.defenderHex}가 비었습니다 — 전진할 유닛을 누르세요 (9.12g, 지도에서 눌러도 됨)` : wait(aside);
+    if (mine) btns = btn('전진 안 함', 'adv:none') + btn('전부 전진', 'adv:all') + (n ? btn(`고른 유닛 전진 (${n})`, 'adv:sel') : '');
+  }
+  frame(`${kindKo} → ${esc(p.defenderHex)}`, p.beach ? '18.6' : p.overrun ? '8.0 · 9.0' : '9.0', status, left, zone, right, below, btns, `${live ? 'L' : 'D'}|${p.id}|${p.stage}`);
+}
+
 /** 항공 임무 종류 이름 */
 const TYPE_KO_AIR: Record<string, string> = { barrage: '포격/폭격', facility: '시설 포격/폭격', trainbusting: '항공 저지', antiship: '대함 포격/폭격', sweep: '전투기 초계', hipshoot: '힙 샷', transport: '항공 수송', drop: '공수 강하', transfer: '기지 이동' };
 
@@ -1811,7 +2021,7 @@ function renderPendingInner(): void {
     return;
   }
   const p = game.pending;
-  if (!p) { el.style.display = 'none'; return; }
+  if (!p || !replay) { el.style.display = 'none'; return; } // 전투는 전투 창에서 (리플레이 때만 여기)
   el.style.display = 'block';
   const r = p.result;
   if (p.stage === 'defSupply' && p.pre) {
@@ -1991,6 +2201,7 @@ function render(): void {
   renderNet();
   renderGate();
   renderAirFight();
+  renderCombatFight();
   renderReplay();
   const st = step();
   view.state = {
@@ -2320,6 +2531,30 @@ async function onAct(a: string): Promise<void> {
       document.querySelectorAll<HTMLSelectElement>('#pending select[data-ret]').forEach((sel2) => { choices[sel2.dataset.ret!] = sel2.value; });
       run(cmd('chooseReturn', choices)); break;
     }
+    case 'cbsel': if (sel.has(x!)) sel.delete(x!); else sel.add(x!); render(); break;
+    case 'cbarnext': {
+      // AR 유닛 (9.6): 고른 공격 유닛을 AR 높은 순으로 돌아가며
+      const t = selHex ? combatTargets().get(selHex) : undefined; if (!t) return;
+      const ch = t.eligible.filter((u) => sel.has(u.id)).sort((a, b) => effectiveAR(b) - effectiveAR(a));
+      const cur = ch.findIndex((u) => u.id === atkAr);
+      atkAr = ch[(Math.max(0, cur) + 1) % ch.length]?.id ?? null; render(); break;
+    }
+    case 'cbdar': defAr = x!; render(); break;
+    case 'cbloss': {
+      // 누른 차례대로 AR 다음 손실 순서 (다시 누르면 뺌)
+      const i = lossPicked.indexOf(x!);
+      if (i >= 0) lossPicked.splice(i, 1); else lossPicked.push(x!);
+      lossOrder = [...lossPicked, ...lossBase.filter((id) => !lossPicked.includes(id))];
+      render(); break;
+    }
+    case 'cblossreset': lossFor = ''; render(); break;
+    case 'cbfold': {
+      const cs = combatFightState();
+      cbFoldKey = x === 'close' && cs ? (cs.mode === 'decl' ? `D|${cs.t.hex}` : `${cs.mode === 'live' ? 'L' : 'D'}|${cs.p.id}|${cs.p.stage}`) : null;
+      render(); break;
+    }
+    case 'cbclose': if (game.lastCombat) cbClosed = game.lastCombat.id; render(); break;
+    case 'cbpickcancel': pick = null; render(); break;
     case 'pfold': pendingFoldKey = x === 'close' ? ($('pending').querySelector('h3')?.textContent ?? '결정 대기').trim() : null; render(); break;
     case 'afold': { const ac = game.airCombat ?? game.lastAirCombat; airFoldKey = x === 'close' && ac ? `${game.airCombat ? 'L' : 'D'}|${ac.mission.target}|${ac.initIds.join(',')}` : null; render(); break; }
     case 'airclose': if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); render(); break;
@@ -2566,7 +2801,8 @@ function autosave(): void {
 
 function enterGame(g: GameState, s: typeof session, keep?: { record?: GameRecord | null; chat?: ChatMsg[] }): void {
   game = g; session = s;
-  airFightClosed = g.lastAirCombat ? acKey(g.lastAirCombat) : ''; // 불러온 판의 지난 공중전 결과는 다시 띄우지 않음
+  airFightClosed = g.lastAirCombat ? acKey(g.lastAirCombat) : '';
+  cbClosed = g.lastCombat?.id ?? -1; // 불러온 판의 지난 전투 결과도 // 불러온 판의 지난 공중전 결과는 다시 띄우지 않음
   if (replay?.timer) clearInterval(replay.timer);
   replay = null;
   // 기보: 불러온 저장에 있으면 이어서, 없으면 지금 상태부터 새로 (참가자는 null)
