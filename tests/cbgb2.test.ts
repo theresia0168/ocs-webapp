@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -293,6 +293,67 @@ describe('항구 (1.7)', () => {
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G29.33');
     set(['CB F55.08'], 'allied');
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G29.33');
+  });
+});
+
+describe('스키 부대 (3.5j)', () => {
+  const feat = CB_FEATURES.find((f) => f.name.startsWith('3.5j'))!;
+  const act = (s: GameState, id: string, hex: string) => { feat.actions![id]!(s, ctx, hex); return s; };
+  const toStep = (s0: GameState, step: (id: string) => boolean) => {
+    let s = s0;
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && step(currentStep(s.pos).id)); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    return s;
+  };
+  it('스키 대대: 1941/42 겨울 소련 이동 페이즈에 보병 사단의 스텝 하나로 둘, 한도 16(GBII), 다시 흡수', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    expect(skiLimit(s, 'bn')).toBe(16);
+    s.pos.turn = cbTurn(1941, 12, 1);
+    s = toStep(advanceStep(ctx, s), (id) => id === 'mv.move');
+    expect(skiBnProblem(structuredClone(s), 'GB A1.01')).toMatch(/보병 사단이 있는 헥스/);
+    const div = s.units.find((u) => u.side === 'allied' && onMap(u) && / RD$/.test(u.name) && u.steps - u.stepsLost >= 2 && u.ar >= 2)!;
+    expect(div).toBeTruthy();
+    const before = div.stepsLost;
+    s = act(s, 'ski-bn', div.hex!);
+    const d2 = s.units.find((u) => u.id === div.id)!;
+    expect(d2.stepsLost).toBe(before + 1);
+    expect(skiOnMap(s, 'bn')).toBe(2);
+    expect(s.units.filter((u) => u.id.startsWith('skibn-')).every((u) => u.noRebuild && u.hex === div.hex)).toBe(true);
+    // 잃은 대대는 한도를 줄인다
+    const t = structuredClone(s);
+    t.units.find((u) => u.id.startsWith('skibn-'))!.dead = true;
+    expect(skiLimit(t, 'bn')).toBe(15);
+    // 흡수: 대대 둘이 사라지고 스텝이 돌아온다
+    s = act(s, 'ski-absorb', div.hex!);
+    expect(skiOnMap(s, 'bn')).toBe(0);
+    expect(s.units.find((u) => u.id === div.id)!.stepsLost).toBe(before);
+    expect(skiLimit(s, 'bn')).toBe(16);
+  });
+  it('스키 대대는 1942년 4월 12일 소련 증원 페이즈에 해산 — 하나에 Pax 1. 여단은 1942/43 겨울에 Pax 1로', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    const tpl = cbMarkers(s).ski!;
+    const hq = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'hq')!;
+    s.units.push({ ...structuredClone(tpl.bn!), id: 'skibn-t1', hex: hq.hex, dead: false }, { ...structuredClone(tpl.bn!), id: 'skibn-t2', hex: hq.hex, dead: false });
+    s.pos.turn = cbTurn(1942, 4, 12);
+    const pax = s.repls.allied.pax;
+    s = toStep(advanceStep(ctx, s), (id) => id === 'reinforcement');
+    expect(skiOnMap(s, 'bn')).toBe(0);
+    expect(s.repls.allied.pax).toBeGreaterThanOrEqual(pax + 2);
+    expect(skiBdeProblem(s, hq.hex!)).toMatch(/겨울에만/);
+    // 1942년 11월: 여단
+    s.pos.turn = cbTurn(1942, 11, 1);
+    s = toStep(advanceStep(ctx, s), (id) => id === 'reinforcement');
+    const hq2 = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'hq')!;
+    s.repls.allied.pax = 1;
+    expect(skiLimit(s, 'bde')).toBe(20);
+    s = act(s, 'ski-bde', hq2.hex!);
+    expect(skiOnMap(s, 'bde')).toBe(1);
+    expect(s.repls.allied.pax).toBe(0);
+    expect(skiBdeProblem(s, hq2.hex!)).toMatch(/Pax 보충이 없음/);
+  });
+  it('Case Blue 지도만 쓰는 판에는 스키 부대가 없다', () => {
+    const s = build('cbgb2-cb-6-1');
+    expect(skiLimit(s, 'bn')).toBe(0);
+    expect(skiLimit(s, 'bde')).toBe(0);
   });
 });
 

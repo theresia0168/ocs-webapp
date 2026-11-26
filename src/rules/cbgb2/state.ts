@@ -62,6 +62,8 @@ export interface CbMarkers {
   repl2Turn?: number;
   /** 2.6b: 이번 턴에 이미 경고한 자리 (헝가리·루마니아 유닛이 함께 있는 헥스·기지) */
   rivalsWarned?: { turn: number; where: string[] };
+  /** 3.5j 스키 부대의 본 (대대·여단) — 규칙 모듈이 복사해 놓는다 */
+  ski?: { bn?: import('../../engine/units').Unit; bde?: import('../../engine/units').Unit };
   /** 3.3 남쪽 끝 박스: 유닛 id → 박스를 드나든 턴 (한 턴에 들어가거나 나오거나 하나만) */
   southBox?: Record<string, number>;
   /** 3.5f 노동자 경보 부대: 복사해 놓을 유닛의 본, 이번 턴에 놓은 헥스, 끝났는가(1942년 1월 1일 제거 뒤) */

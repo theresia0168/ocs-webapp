@@ -51,6 +51,7 @@ import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
 import { redAirBlocked } from './redAirForce';
 import { portSourceBlocked, seaRouteBlocked } from './ports';
+import { skiFeature } from './ski';
 import { SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southBoxes, southBoxFeature, southBoxFriendly } from './southBox';
 import { replsFeature } from './repls';
 import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases } from './rivals';
@@ -87,6 +88,7 @@ export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { axisHqServes } from './axisHq';
 export { portSourceBlocked, seaRouteBlocked } from './ports';
 export { SOUTH_BOX, southBoxInPlay, southBoxStars } from './southBox';
+export { skiAbsorbProblem, skiBdeProblem, skiBnProblem, skiLimit, skiOnMap } from './ski';
 export { CB_PORTS, cbPortAt, type CbPort } from './places';
 export { ALERT_RANGE, alertCap, alertProblem, freeAnchor } from './alertUnits';
 export { rivalsMissionBlocked, rivalsOnCombat, rivalViolations } from './rivals';
@@ -101,7 +103,7 @@ export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [southBoxFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
+export const CB_FEATURES: CbFeature[] = [southBoxFeature, skiFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
