@@ -107,6 +107,16 @@ describe('도달 범위', () => {
     s.units[0]!.mpSpent = 0; s.units[0]!.faces.combat!.ma = 0.75;
     expect(reachable(s, m, [s.units[0]!], 'movement').get('5.06')).toMatchObject({ why: 'minimum' });
   });
+  it('ALT 상륙 뒤 아직 움직이지 않은 유닛은 남은 MP가 모자라도 1헥스 (18.5h, 6.1c)', () => {
+    const m = synth({ '5.06': ['rough'] });
+    const u = makeUnit(def('a', 'allied', 'leg', 1.5), '5.05');
+    const s = mkState([u]);
+    const x = s.units[0]!;
+    x.mpSpent = 0.75; x.landedMp = 0.75; // 상륙 뒤 0.75 MP
+    expect(reachable(s, m, [x], 'movement').get('5.06')).toMatchObject({ stop: true, why: 'minimum' });
+    x.mpSpent = 1; // 상륙 뒤 이미 조금 움직였으면 없음
+    expect(reachable(s, m, [x], 'movement').has('5.06')).toBe(false);
+  });
   it('Truck은 적 ZOC에서 정지, 아군 있으면 무효화 (4.5)', () => {
     const m = synth();
     const s = mkState([makeUnit(def('e', 'axis', 'leg', 4), '5.08'), makeUnit(def('t', 'allied', 'truck', 6), '5.05')]);

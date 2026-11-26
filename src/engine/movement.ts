@@ -166,6 +166,8 @@ export interface SearchOpts {
   starts: HexId[];
   /** 이미 쓴 MP (이동 계속) */
   startSpent?: number;
+  /** 6.1c 최소 1헥스를 쓸 수 있는 '아직 움직이지 않은' 출발 MP (기본 0). 상륙 뒤 이동(18.5h)은 상륙 때 정해진 MP에서 시작 */
+  freshSpent?: number;
   /** ZOC 처리: stop = 들어가면 멈춤(Truck 이동), block = 못 들어가고 못 나감(보급 경로), enterBlock = 못 들어감(Strat), ignore */
   zocMode: 'stop' | 'block' | 'enterBlock' | 'ignore';
   /** 이 진영 지상 유닛이 들어갈 수 없는 헥스 (예: Sicily II 1.2d 연합 → 토) */
@@ -220,7 +222,7 @@ export function search(s: GameState, map: MapData, o: SearchOpts): Map<HexId, Re
       let spent: number;
       let stop = false;
       let why: ReachNode['why'];
-      const fresh = o.unitRules && startSet.has(cur.hex) && cur.spent === 0;
+      const fresh = o.unitRules && startSet.has(cur.hex) && cur.spent === (o.freshSpent ?? 0);
       if (sc.cost === ALL) {
         if (!o.unitRules || !fresh) continue;
         spent = o.maxMP; stop = true; why = 'all';
@@ -272,6 +274,8 @@ export function reachable(s: GameState, map: MapData, movers: Unit[], phase: Mov
     const m = face(u).mobility;
     const r = search(s, map, {
       side: u.side, mobility: m, maxMP: ma, starts: [u.hex!], startSpent: u.mpSpent,
+      // 18.5h: ALT 상륙 뒤 아직 움직이지 않았으면 상륙 뒤 이동의 첫 칸도 6.1c 최소 1헥스
+      freshSpent: u.landedMp !== undefined && !u.moved ? u.landedMp : 0,
       zocMode: u.mode === 'strat' ? 'enterBlock' : m === 'truck' ? 'stop' : 'ignore',
       zoc, negated,
       enterEnemyNonCombat: canAttack(u),
