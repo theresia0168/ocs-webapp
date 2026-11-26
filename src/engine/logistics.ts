@@ -120,28 +120,42 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
 
 // ---------------- 수송 유닛 (13.2) ----------------
 
+/** 13.2f: 적재·하역은 트럭이 움직일 수 있을 때 인쇄 MA의 10%(반올림)를 내고 — 자기 이동 단계, 이동을 마치지 않았고 MP가 남아야 함 */
+function truckHandlingCost(s: GameState, t: Unit, what: string): number {
+  const st = currentStep(s.pos);
+  if (!st.groundMove) throw new RuleError(`${what}은 자기 이동 단계에만 (13.2c·f)`);
+  if (t.side !== actingSide(s.pos)) throw new RuleError(`${what}: 이 단계에 움직일 수 없는 진영`);
+  if (t.moved) throw new RuleError(`${t.name}: 이미 이동을 마침 (6.1g)`);
+  const cost = Math.floor(t.faces.move.ma * 0.1 + 0.5);
+  const left = effectiveMA(t, st.groundMove) - t.mpSpent;
+  if (left + 1e-9 < cost) throw new RuleError(`${t.name}: ${what}에 ${cost} MP 필요 — 남은 MP ${+Math.max(0, left).toFixed(2)} (13.2f)`);
+  return cost;
+}
+
 export function loadTruck(s: GameState, truckId: string, tokens: number): void {
   const t = unitById(s, truckId);
   if (t.kind !== 'transport') throw new RuleError('수송 유닛가 아님');
+  const cost = truckHandlingCost(s, t, '적재');
   const carried = s.dumps.filter((d) => d.onUnitId === t.id).reduce((a, d) => a + d.tokens, 0);
   if (carried + tokens > (t.points ?? 1) * 4) throw new RuleError(`용량 ${(t.points ?? 1)} SP 초과`);
   const acc = dumpsAt(s, t.hex!, t.side).filter((d) => !d.onUnitId && !d.unloadedThisPhase).map((d) => ({ dump: d, via: null }));
   if (!payTokens(acc, tokens)) throw new RuleError('같은 헥스에 실을 보급 부족 (13.2f, 12.2a)');
   s.dumps.push({ id: `D${s.nextId++}`, side: t.side, hex: null, tokens, onUnitId: t.id, movedBy: 'transport' });
-  t.mpSpent += Math.floor(t.faces.move.ma * 0.1 + 0.5);
+  t.mpSpent += cost;
   logp(s, `${t.name}: ${tokens}T 적재`);
 }
 
 export function unloadTruck(s: GameState, map: MapData, truckId: string, tokens: number): void {
   const t = unitById(s, truckId);
   if (t.organic) throw new RuleError('전용 트럭은 지도에 내릴 수 없음 (13.2g A)');
+  const cost = truckHandlingCost(s, t, '하역');
   const hex = t.hex!;
   const ok = combatUnitsAt(s, hex, t.side).length > 0 || !!map.hex(hex)?.features.port || !!airbaseAt(s, hex) || dumpsAt(s, hex, t.side).some((d) => !d.onUnitId);
   if (!ok) throw new RuleError('아군 전투 유닛·항구·기지·지상 보급 저장소가 있는 헥스에만 하역 (13.2f)');
   const acc = s.dumps.filter((d) => d.onUnitId === t.id).map((d) => ({ dump: d, via: null }));
   if (!payTokens(acc, tokens)) throw new RuleError('실린 보급 부족');
   s.dumps.push({ id: `D${s.nextId++}`, side: t.side, hex, tokens, unloadedThisPhase: true });
-  t.mpSpent += Math.floor(t.faces.move.ma * 0.1 + 0.5);
+  t.mpSpent += cost;
   logp(s, `${t.name}: ${tokens}T 하역`);
 }
 

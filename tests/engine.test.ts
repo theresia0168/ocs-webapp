@@ -1878,10 +1878,13 @@ describe('오프맵 기지로 기지 이동 (14.11, Sicily II 1.5a)', () => {
     const u2 = g2.units.find((u) => u.id === inf.id)!;
     expect(u2.hex).toBe('40.07');
     expect(u2.mpSpent).toBeCloseTo(1 + inf.faces.move.ma / 2); // 남은 이동 = 1/2 − 1
-    // 비전투 유닛 (도보 수송 유닛)
-    const mule = makeUnit(def('mule', 'allied', 'leg', 4, { kind: 'transport', type: 'mule' } as never), '35.06'); mule.orientation = 'move';
-    g.units.push(mule);
-    expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoUnitIds: ['mule'] })).toThrow(/전투 유닛/);
+    // 비전투 유닛: 트럭은 불가 (14.9c, 13.2e), 노새는 예외로 가능 (13.2e)
+    const truck = makeUnit(def('trk', 'allied', 'truck', 18, { kind: 'transport', type: 'truck', name: 'Truck' } as never), '35.06'); truck.orientation = 'move';
+    const mule = makeUnit(def('mule', 'allied', 'leg', 4, { kind: 'transport', type: 'mule', name: 'Mule' } as never), '35.06'); mule.orientation = 'move';
+    g.units.push(truck, mule);
+    expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoUnitIds: ['trk'] })).toThrow(/전투 유닛/);
+    const gm = Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoUnitIds: ['mule'] });
+    expect(gm.units.find((u) => u.id === 'mule')!.hex).toBe('40.07');
     // 이번 페이즈에 철도로 옮겨 온 SP
     g.dumps.push({ id: 'rail', side: 'allied', hex: '35.06', tokens: 4, movedBy: 'rail' });
     expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: ids, target: '40.07', cargoTokens: 1 })).toThrow(/14\.9d/);
@@ -2483,5 +2486,24 @@ describe('후퇴하는 HQ는 이동 모드로 (13.1c)', () => {
     const h = s.units.find((u) => u.id === 'hq')!;
     expect(h.hex).not.toBe('5.06');
     expect(h.orientation).toBe('move');
+  });
+});
+
+describe('트럭 적재·하역 (13.2f)', () => {
+  it('자기 이동 단계에 MP가 남은 트럭만, MA 10%를 냄', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05']);
+    const tr = makeUnit({ id: 'tr', side: 'allied', name: 'Truck', kind: 'transport', points: 2, faces: { move: { strength: 0, attackCapable: false, ma: 45, mobility: 'truck' } } }, '5.05');
+    const inf = makeUnit(def('i', 'allied', 'leg', 4), '5.05');
+    const base = mkState([tr, inf], { dumps: [{ id: 'd', side: 'allied', hex: '5.05', tokens: 8 }] });
+    let s = goto(ctx, base, 'mv.move');
+    s = Actions.loadTruck(s, 'tr', 4);
+    expect(s.units[0]!.mpSpent).toBe(5); // 45 × 10% = 4.5 → 5
+    s = Actions.unloadTruck(ctx, s, 'tr', 2);
+    expect(s.units[0]!.mpSpent).toBe(10);
+    s.units[0]!.mpSpent = 42; // 남은 3 MP < 5
+    expect(() => Actions.loadTruck(s, 'tr', 1)).toThrow(/13\.2f/);
+    const c = goto(ctx, base, 'cb.combat');
+    expect(() => Actions.loadTruck(c, 'tr', 4)).toThrow(/이동 단계/);
   });
 });

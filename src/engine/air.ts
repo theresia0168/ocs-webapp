@@ -787,7 +787,9 @@ function airTransport(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId
   const units = (o.cargoUnitIds ?? []).map((id) => unitById(s, id));
   for (const u of units) {
     if (u.hex !== origin && u.hex !== ctx.rules.airBaseBox?.[origin]) throw new RuleError(`${u.name}: 출발 기지(또는 같은 오프맵 박스)에 있어야 함`);
-    if (!isCombatUnit(u)) throw new RuleError(`${u.name}: 항공 수송은 SP와 전투 유닛만 (14.9c)`);
+    // 13.2e 예외: 노새(Mule) 수송 포인트는 항공 수송 가능 — 수송량은 그 크기(실은 SP 포함 같은 값)
+    const mule = u.kind === 'transport' && (u.type === 'mule' || /mule/i.test(u.name));
+    if (!isCombatUnit(u) && !mule) throw new RuleError(`${u.name}: 항공 수송은 SP와 전투 유닛만 (14.9c, 노새는 13.2e 예외)`);
     { const why = landedTransportBlock(u); if (why) throw new RuleError(why); }
     if (u.mode === 'dg') throw new RuleError(`${u.name}: 혼란(DG) 유닛은 항공 수송 불가 (5.10d)`);
     if (u.mode === 'strat') throw new RuleError(`${u.name}: 전략 이동 모드 유닛은 항공 수송 불가 (5.8d)`);
@@ -795,7 +797,7 @@ function airTransport(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId
     if (u.orientation !== 'move' || u.faces.move.mobility !== 'leg' || u.faces.move.ma > 10) throw new RuleError(`${u.name}: 이동 모드, Leg MA 10 이하만 (14.9c)`);
     // 14.9d: 그 페이즈에 수송 전후 합쳐 MA의 1/2까지만 움직임 — 이미 1/2 넘게 움직였으면 실을 수 없음
     if (u.mpSpent > halfMA(s, u) + 1e-9) throw new RuleError(`${u.name}: 이번 페이즈에 이미 이동력의 1/2(${+halfMA(s, u).toFixed(2)})보다 많이 움직임 (14.9d)`);
-    load += transportEquivalent(u) * 4;
+    load += mule ? (u.points ?? 1) * 4 : transportEquivalent(u) * 4;
   }
   if (load > cap + 1e-9) throw new RuleError(`수송 용량 ${cap}T 초과 (${load}T)`);
   if (box) {
