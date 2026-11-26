@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { CB_PORTS, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { CB_PORTS, GUARDS_AIR, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -342,6 +342,12 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   {
     const wc = cf.units.find((c) => c.name === 'Sv Workers Alert Bde');
     if (wc) cb.workers = { template: { ...unitFromCb(wc, null), noRebuild: true } };
+  }
+  // 3.4e 근위 항공기 전환의 본 (도착표의 네 기종)
+  {
+    const tpl: Record<string, Aircraft> = {};
+    for (const [, name] of GUARDS_AIR) { const c = cf.aircraft.find((x) => x.name === name); if (c) tpl[name] = aircraftFromCounter(c, null); }
+    if (Object.keys(tpl).length) cb.guardsAir = tpl;
   }
   // 3.5j 스키 대대·여단의 본
   {

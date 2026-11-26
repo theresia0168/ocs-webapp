@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -293,6 +293,57 @@ describe('항구 (1.7)', () => {
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G29.33');
     set(['CB F55.08'], 'allied');
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G29.33');
+  });
+});
+
+describe('근위 항공기 전환 (3.4e)', () => {
+  const feat = () => CB_FEATURES.find((f) => f.name.startsWith('3.4e'))!;
+  const atReinf = (y: number, m: number, d: number) => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    s.pos.turn = cbTurn(y, m, d);
+    s = advanceStep(ctx, s);
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    expect(currentStep(s.pos).id).toBe('reinforcement');
+    return s;
+  };
+  it('도착표의 날부터 풀에 나온다: 1941년 12월 8일 LaGG.3 하나, 1942년 3월 8일 Yak.7b 둘', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    expect(guardsAirPool(s)).toEqual({});
+    s.pos.turn = cbTurn(1941, 12, 8);
+    expect(guardsAirPool(s)).toEqual({ 'Sv Gd LaGG.3': 1 });
+    s.pos.turn = cbTurn(1942, 3, 8);
+    expect(guardsAirPool(s)).toEqual({ 'Sv Gd LaGG.3': 1, 'Sv Gd Yak.7b': 2 });
+    // Case Blue 지도만 쓰는 판에는 없다 (모두 GBII 몫)
+    const c = build('cbgb2-cb-6-1');
+    c.pos.turn = cbTurn(1943, 3, 1);
+    expect(guardsAirPool(c)).toEqual({});
+  });
+  it('소련 증원 페이즈에 기지의 전투기 하나를 근위로: 뺀 항공기는 데드 파일, 근위는 완편·비활성. 괄호 공대공(폭격기)은 못 바꾸고, 격추되면 풀로 돌아온다', () => {
+    const s = atReinf(1941, 12, 8);
+    const name = 'Sv Gd LaGG.3';
+    const f = s.aircraft.find((a) => a.side === 'allied' && !a.dead && !!a.base && !a.base.startsWith('off:') && !a.full.airCombatParen && s.airbases.some((b) => b.hex === a.base && b.side === 'allied'))!;
+    expect(f).toBeTruthy();
+    const base = f.base!;
+    // 그 기지의 다른 항공기는 치워서 고를 대상을 하나로
+    for (const a of s.aircraft) if (a !== f && a.base === base) a.base = null;
+    f.stepsLost = 1;
+    expect(feat().hexActions!(s, map, base).map((a) => a.id)).toEqual([`gdair:${name}`]);
+    expect(feat().hexActions!(s, map, 'GB A1.01')).toEqual([]);
+    feat().actions![`gdair:${name}`]!(s, ctx, base);
+    expect(f.dead).toBe(true);
+    const g = s.aircraft.find((a) => a.id.startsWith('gdair-'))!;
+    expect([g.name, g.base, g.active, g.stepsLost]).toEqual([name, base, false, 0]);
+    expect(guardsAirPool(s)).toEqual({});
+    expect(guardsAirProblem(s, base, name)).toMatch(/장수가 없음/);
+    // 격추되면 데드 파일에 남지 않고 풀로
+    g.dead = true;
+    feat().onStepEnter!(s);
+    expect(s.aircraft.some((a) => a.id.startsWith('gdair-'))).toBe(false);
+    expect(guardsAirPool(s)).toEqual({ [name]: 1 });
+    // 괄호 공대공뿐인 기지에서는 못 바꾼다
+    const b = s.aircraft.find((a) => a.side === 'allied' && !a.dead && a.full.airCombatParen)!;
+    b.base = base;
+    expect(guardsAirProblem(s, base, name)).toMatch(/바꿀 항공기가 없음/);
   });
 });
 

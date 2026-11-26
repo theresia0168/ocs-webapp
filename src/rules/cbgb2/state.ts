@@ -62,6 +62,8 @@ export interface CbMarkers {
   repl2Turn?: number;
   /** 2.6b: 이번 턴에 이미 경고한 자리 (헝가리·루마니아 유닛이 함께 있는 헥스·기지) */
   rivalsWarned?: { turn: number; where: string[] };
+  /** 3.4e 근위 항공기 전환의 본: 카운터 이름 → 항공기 */
+  guardsAir?: Record<string, import('../../engine/units').Aircraft>;
   /** 3.5j 스키 부대의 본 (대대·여단) — 규칙 모듈이 복사해 놓는다 */
   ski?: { bn?: import('../../engine/units').Unit; bde?: import('../../engine/units').Unit };
   /** 3.3 남쪽 끝 박스: 유닛 id → 박스를 드나든 턴 (한 턴에 들어가거나 나오거나 하나만) */
