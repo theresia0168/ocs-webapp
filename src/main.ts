@@ -1095,6 +1095,15 @@ function renderTop(): void {
     ($('undo') as HTMLButtonElement).disabled = history.length === 0;
     return;
   }
+  ($('next') as HTMLButtonElement).disabled = !!game.over;
+  ($('next') as HTMLButtonElement).title = game.over ? '게임이 끝났습니다' : 'N';
+  if (game.over) {
+    // 끝난 뒤에는 다음 턴의 단계 이름 대신 종료와 판정
+    const v = ctx.rules.victory?.evaluate(game, ctx);
+    $('step').innerHTML = `<span class="todo">게임 종료</span> — ${esc(v?.verdict ?? '승리 조건으로 판정')} <span class="muted">(${Math.min(game.pos.turn, game.lastTurn)}턴까지 · 판정 내역은 왼쪽 시나리오 칸)</span>`;
+    ($('undo') as HTMLButtonElement).disabled = history.length === 0;
+    return;
+  }
   $('step').innerHTML = `${esc(locText(describeStep(game)))} ${ruleTip(st.rule.split(/,\s*/))}` +
     (side ? ` <span class="side ${side}">행동: ${SIDE_KO[side]}</span>` : '') +
     ` <span class="rule">날씨 ${esc(game.weather)}</span>` +
