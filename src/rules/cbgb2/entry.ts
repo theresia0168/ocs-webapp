@@ -53,6 +53,9 @@ export function eastEdgeRail(map: MapData, set: 'GB' | 'EatG'): HexId[] {
   return out;
 }
 
+/** Case Blue 지도 세트만 쓰는 판인가 */
+const cbOnly = (s: GameState): boolean => { const sets = cbScenario(s)?.mapSets; return !!sets && sets.length === 1 && sets[0] === 'CB'; };
+
 export interface EntryPoint { rule: string; name: string; side: Side; open: boolean; why: string }
 
 /** 1.8a·b 가운데 철도 연결로 열리는 진입 도시의 지금 상태. 판에 없는 도시는 빼고 돌려준다 */
@@ -70,6 +73,8 @@ export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoin
     const ok = own && linked();
     out.push({ rule, name, side, open: ok, why: ok ? need : own ? `${need} — 이어져 있지 않음` : `${side === 'axis' ? '독일' : '소련'}이 가지고 있지 않음` });
   };
+  // 1.8a 9: Case Blue 지도만 쓰면 추축 증원은 도시가 아니라 Case Blue 철도 수송량이나 F13.34·G21.35로 들어온다
+  if (side === 'axis' && cbOnly(s)) return out;
   if (side === 'axis') {
     add('1.8a 1', '스몰렌스크', SMOLENSK, () => railLinked(s, map, side, SMOLENSK, ['GB B1.25'], true), 'B1.25로 나가는 복선');
     add('1.8a 2', '코노토프', KONOTOP, () => railLinked(s, map, side, KONOTOP, ['GB C1.11'], true), 'C1.11로 나가는 복선');
@@ -87,6 +92,7 @@ export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoin
 
 /** 증원 페이즈 알림에 붙일 한 줄 (해당 도시가 판에 없으면 빈 배열) */
 export function entryLines(s: GameState, map: MapData, side: Side): string[] {
+  if (side === 'axis' && cbOnly(s)) return ['증원 진입 (1.8a 9): Case Blue 지도만 쓰는 판 — 추축 증원은 Case Blue 철도 수송량으로 들어오거나 F13.34·G21.35에 도착'];
   const pts = cbEntryPoints(s, map, side);
   if (!pts.length) return [];
   return [`증원 진입 도시 (1.8${side === 'axis' ? 'a' : 'b'}, 철도 연결로 열리는 곳): ${pts.map((p) => `${p.name} ${p.open ? '열림' : `닫힘(${p.why})`}`).join(' · ')}`];
