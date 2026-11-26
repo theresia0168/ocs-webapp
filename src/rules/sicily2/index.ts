@@ -133,8 +133,12 @@ function altModifiers(s: GameState, map: MapData, hex: HexId, side: Side, cargo:
   for (const u of cd) out.push([`해안포 ${u.name}`, -1]);
   if (enemyZoc(s, map, side).has(hex)) out.push(['적 ZOC', -1]);
   const shipBp = s.ships.filter((x) => x.side === side && !x.dead && x.hex && hexDistance(x.hex, hex) <= x.range).reduce((a, x) => a + (x.damaged ? x.barrageDamaged : x.barrage), 0);
-  if (shipBp >= 25) out.push(['함포 25 이상', 1]);
-  if (cargo.length && cargo.every((u) => /commando|marine|코만도|해병/i.test(u.type + u.name))) out.push(['코만도·해병만', 1]);
+  // 사거리 안 함포 합: 25 이상이면 +1, 아니면 합계만 보여 줌 (왜 +1이 안 붙었는지 알 수 있게)
+  if (shipBp >= 25) out.push([`사거리 안 함포 ${shipBp} (25 이상)`, 1]);
+  else out.push([`사거리 안 함포 ${shipBp} (25 미만)`, 0]);
+  // 짐이 모두 코만도·해병(과 SP)이면 +1 — 카운터 이름은 약자 (예: CW 2 Cdo, CW 40 RM)
+  const commando = (u: Unit) => /commando|\bcdo\b|marine|\bRM\b|코만도|해병/i.test(`${u.type} ${u.name}`);
+  if (cargo.length && cargo.every(commando)) out.push(['코만도·해병만', 1]);
   // '7월 10일' +1: 시나리오 1턴 = 7월 10일로 가정
   if (s.pos.turn === 1) out.push(['7월 10일', 1]);
   return out;

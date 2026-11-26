@@ -84,3 +84,31 @@ describe('시나리오 6 상륙정 (3.2b, 1.10b)', () => {
     expect(b.mpSpent).toBe(d2.mpSpent); // 같은 상륙 후 이동
   });
 });
+
+describe('ALT 수정자 (Sicily II ALT 표)', () => {
+  const map = new MapData(read('data/sicily2/hexes.json'), read('data/sicily2/hexsides.json'), read('data/sicily2/terrain_types.json'), read('data/sicily2/map_meta.json'));
+  const ctx: Ctx = { map, rules: SICILY2_RULES };
+  const s0 = autoSetupAll(ctx, beginGame(ctx, buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-6b.json'), read('data/sicily2/counters.json'), map, { seed: 1 })));
+  const hex = '42.05';
+  const val = (mods: Array<[string, number]>, re: RegExp) => mods.filter(([n]) => re.test(n)).reduce((a, [, v]) => a + v, 0);
+
+  it('사거리 안 함포 25 이상이면 +1, 미만이면 0과 합계 표시', () => {
+    const s = structuredClone(s0);
+    const far = SICILY2_RULES.altModifiers(s, map, hex, 'allied', []);
+    expect(val(far, /함포/)).toBe(0);
+    expect(far.some(([n]) => /함포 0 \(25 미만\)/.test(n))).toBe(true);
+    const war = s.ships.filter((x) => x.side === 'allied' && !x.dead && x.barrage > 0);
+    let bp = 0;
+    for (const sh of war) { if (bp >= 25) break; sh.hex = '42.04'; bp += sh.barrage; }
+    expect(val(SICILY2_RULES.altModifiers(s, map, hex, 'allied', []), /함포/)).toBe(1);
+  });
+
+  it('짐이 모두 코만도(Cdo)·해병(RM)이면 +1, 다른 유닛이 섞이면 없음', () => {
+    const s = structuredClone(s0);
+    const cdo = s.units.filter((u) => u.side === 'allied' && /\bCdo\b|\bRM\b/.test(u.name));
+    expect(cdo.length).toBeGreaterThan(0);
+    expect(val(SICILY2_RULES.altModifiers(s, map, hex, 'allied', cdo), /코만도/)).toBe(1);
+    const other = s.units.find((u) => u.side === 'allied' && !/\bCdo\b|\bRM\b/.test(u.name))!;
+    expect(val(SICILY2_RULES.altModifiers(s, map, hex, 'allied', [...cdo, other]), /코만도/)).toBe(0);
+  });
+});
