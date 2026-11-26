@@ -51,6 +51,8 @@ export interface MapViewState {
   combatHexes?: { target: HexId; from: HexId[] } | null;
   /** 요격 고르기 (14.5): 후보 요격기의 경계 영공(기지에서 10헥스, 14.4c), 출격 기지, 임무 목표 */
   patrol?: { target: HexId; bases: HexId[]; zone: Set<HexId> } | null;
+  /** 귀환 기지 고르기 (14.1c): 지금 고르는 항공기가 갈 수 있는 지도 위 기지(초록, 거리), 고른 기지(노랑), 임무 헥스(빨간 점선) */
+  retBases?: { from: HexId; bases: Array<{ hex: HexId; dist: number }>; chosen: string | null } | null;
 }
 
 /** 지도 아래 받침(트레이)에 그리는 임시 칸: 시작 배치 대기 항공기, 섬 도착 증원 */
@@ -690,8 +692,14 @@ export class MapView {
       for (const h of s.patrol.bases) { if (!this.map.hex(h)) continue; this.path(h); c.fillStyle = 'rgba(80,170,255,0.45)'; c.fill(); c.strokeStyle = '#4fb0ff'; c.lineWidth = 7; c.stroke(); }
       if (this.map.hex(s.patrol.target)) { this.path(s.patrol.target); c.fillStyle = 'rgba(230,40,40,0.2)'; c.fill(); c.strokeStyle = '#ff3b30'; c.lineWidth = 6; c.setLineDash([12, 6]); c.stroke(); c.setLineDash([]); }
     }
+    if (s.retBases) {
+      for (const b of s.retBases.bases) { if (!this.map.hex(b.hex)) continue; this.path(b.hex); c.fillStyle = 'rgba(60,210,120,0.30)'; c.fill(); c.strokeStyle = b.hex === s.retBases.chosen ? '#ffde3b' : '#3cd278'; c.lineWidth = b.hex === s.retBases.chosen ? 9 : 6; c.stroke(); }
+      if (this.map.hex(s.retBases.from)) { this.path(s.retBases.from); c.strokeStyle = '#ff3b30'; c.lineWidth = 6; c.setLineDash([12, 6]); c.stroke(); c.setLineDash([]); }
+    }
     if (s.selectedHex && this.map.hex(s.selectedHex)) { this.path(s.selectedHex); c.strokeStyle = '#ffde3b'; c.lineWidth = 6; c.stroke(); }
     if (s.game) { this.hits = []; this.drawBoxes(s.game); this.drawFacilities(s.game); this.drawUnits(s.game); this.drawGroundBoxes(s.game); this.drawTray(s.game); this.drawSupplySources(); }
+    // 귀환 기지 후보의 거리 표 (카운터 위에)
+    if (s.retBases) for (const b of s.retBases.bases) { const h = this.map.hex(b.hex); if (h) this.badge(h.px.x, h.px.y + 46, `${b.hex === s.retBases.chosen ? '✓ ' : ''}${b.dist}헥스`, b.hex === s.retBases.chosen ? '#ffde3b' : '#1f7a45', b.hex === s.retBases.chosen ? '#1a1208' : '#fff', 13); }
     this.drawFocus();
     if (this.spDrag?.moved) {
       const im = this.counterImage('SP_1.png'), S = 44;

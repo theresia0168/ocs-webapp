@@ -258,7 +258,8 @@
   /* 주사위 굴리기를 기다리는 동안: 결정 버튼·고르는 카운터 잠금 (접기 버튼은 그대로) */
   body.gating :is(#cbfight, #airfight) :is(.afbtns, .afc[data-act], .afc[data-air-pick]), body.gating #pending .btns { pointer-events:none; opacity:.4; filter:grayscale(.6); }
   body.gating :is(#cbfight, #airfight) .afc.can { animation:none; }
-  #pending .retrow { display:flex; align-items:center; gap:8px; margin:5px 0; } #pending .retrow img { width:30px; height:30px; } #pending .retrow select { margin-left:auto; }
+  #pending .retrow { display:flex; align-items:center; gap:8px; margin:5px 0; padding:2px 4px; border-radius:6px; border:1px solid transparent; }
+  #pending .retrow[data-act] { cursor:pointer; } #pending .retrow.focus { border-color:#3cd278; background:rgba(60,210,120,.10); } #pending .retrow img { width:30px; height:30px; } #pending .retrow select { margin-left:auto; }
   #pending { display:none; position:absolute; left:12px; bottom:12px; max-width:min(560px, calc(100% - 24px)); max-height:60%; overflow:auto; background:rgba(24,26,31,.96); border:1px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:13px; }
   #pending h3 { margin:0 0 6px; font-size:14px; }
   .atkrow { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }

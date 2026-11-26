@@ -679,6 +679,7 @@ function startPick(label: string, targets: Iterable<HexId>, onPick: (h: HexId) =
 // ---------------- 클릭 ----------------
 
 function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, right: false }): void {
+  if (retClick(hex)) return;
   if (pick) {
     const p = pick; pick = null;
     if (p.targets.has(hex)) p.onPick(hex); else { flash('취소'); render(); }
@@ -766,6 +767,7 @@ function onCounterClick(id: string, m: ClickMods): void {
   if (multiMode && !m.shift) m = { ...m, ctrl: true };
   const u = U(id);
   if (!u?.hex) return;
+  if (retClick(u.hex)) return;
   const side = acting();
   // 적 카운터나 대상 고르기 중이면 헥스 클릭으로 처리 (공격·오버런 대상 등)
   // 전투 후 전진 (9.12g): 지도에서 전진할 유닛을 넣고 빼기
@@ -805,6 +807,7 @@ function onCounterClick(id: string, m: ClickMods): void {
 function onAirClick(id: string, m: ClickMods): void {
   if (multiMode && !m.shift) m = { ...m, ctrl: true };
   const a = game.aircraft.find((x) => x.id === id); if (!a) return;
+  if (a.base && retClick(a.base)) return;
   const vsa = viewerSide();
   if (vsa && a.side !== vsa) {
     // 4.9a: 적 기지에서는 맨 위 활성기 하나만 보이고, 오프맵·대기 칸은 아무것도 안 보인다 — 선택(상세 보기)은 막고, 지도 위면 그 헥스를 목표로
@@ -2289,12 +2292,17 @@ function renderPendingInner(): void {
     // 14.1c: 임무를 마치거나 이탈한 항공기는 항속 안의 아군 기지 아무 곳으로 — 기본은 원래 기지(안 되면 가장 가까운 곳)
     el.style.display = 'block';
     const mine = !net || mySide() === pr.side;
-    const rows = pr.ids.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead).map((a) => {
+    retSync();
+    const live = pr.ids.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead);
+    const rows = live.map((a) => {
       const opts = returnOptions(game, ctx, a!, pr.from);
-      return `<div class="retrow">${thumb(a!.images?.[a!.stepsLost && a!.images[1] ? 1 : 0])} <b>${esc(a!.name)}</b> <select data-ret="${a!.id}" ${mine ? '' : 'disabled'}>${opts.map((b) => `<option value="${esc(b)}" ${b === a!.base ? 'selected' : ''}>${esc(placeName(b))} · ${airDistance(ctx, b, pr.from)}헥스</option>`).join('')}</select></div>`;
+      const cur = retChoice[a!.id] ?? a!.base;
+      const focus = mine && retFocus === a!.id && live.length > 1;
+      return `<div class="retrow ${focus ? 'focus' : ''}" ${mine && live.length > 1 ? `data-act="retfocus:${a!.id}" title="눌러서 이 항공기의 기지를 지도에서 고르기"` : ''}>${thumb(a!.images?.[a!.stepsLost && a!.images[1] ? 1 : 0])} <b>${esc(a!.name)}</b> <select data-ret="${a!.id}" ${mine ? '' : 'disabled'}>${opts.map((b) => `<option value="${esc(b)}" ${b === cur ? 'selected' : ''}>${esc(placeName(b))} · ${airDistance(ctx, b, pr.from)}헥스</option>`).join('')}</select></div>`;
     });
     el.innerHTML = `<h3>항공 임무 → ${esc(placeName(pr.from))}: 돌아갈 기지 (14.1c)</h3>`
       + `<div class="muted">임무를 마쳤거나 이탈한 항공기는 항속 안의 아군 기지 아무 곳으로 돌아가 비활성이 됩니다. 기본은 원래 기지(안 되면 가장 가까운 곳)입니다.</div>`
+      + (mine ? `<div class="muted">지도: <span style="color:#3cd278">초록</span> = 갈 수 있는 기지(누르면 그 기지로), <span style="color:#ffde3b">노랑</span> = 고른 기지, 빨간 점선 = 임무 헥스${live.length > 1 ? ' · 항공기 줄을 눌러 고를 기체를 바꿈' : ''} · 오프맵 기지는 목록에서</div>` : '')
       + rows.join('')
       + (mine ? `<div class="btns">${btn('이대로 귀환', 'ret:go')}</div>` : `<div class="muted">${SIDE_KO[pr.side]} 플레이어가 고르는 중…</div>`);
     return;
@@ -2569,6 +2577,7 @@ function render(): void {
     mpLeft: mpLeftMap(),
     combatHexes: game.pending ? { target: game.pending.defenderHex, from: game.pending.attackHexes } : null,
     patrol: patrolOverlay(),
+    retBases: retOverlay(),
   };
   const vs = naturalViewer();
   // 가림을 미루는 중 (앞 플레이어가 결과 알림을 보는 중 — 화면은 앞 플레이어 시점 그대로). 알림을 다 보면 dismissNotice가 가림을 띄운다.
@@ -2787,6 +2796,43 @@ function fueledUnitIds(): Set<string> {
   return out;
 }
 
+/** 귀환 기지 고르기 (14.1c): 항공기별 고른 기지(화면 선택값)와 지금 지도에서 고르는 항공기 */
+let retChoice: Record<string, string> = {};
+let retFocus: string | null = null;
+let retKey = '';
+/** 귀환 대기가 바뀌면 선택값을 처음부터 (기본 = 엔진이 정해 둔 기지) */
+function retSync(): void {
+  const pr = game.pendingReturn;
+  const k = pr ? `${pr.from}|${pr.ids.join(',')}` : '';
+  if (k !== retKey) { retKey = k; retChoice = {}; retFocus = null; }
+  if (pr && (!retFocus || !pr.ids.includes(retFocus))) retFocus = pr.ids.find((id) => game.aircraft.some((a) => a.id === id && !a.dead)) ?? null;
+}
+const retMine = (): boolean => !!game.pendingReturn && (!net || mySide() === game.pendingReturn.side) && (!viewerSide() || viewerSide() === game.pendingReturn.side);
+/** 지금 고르는 항공기가 갈 수 있는 지도 위 기지 */
+function retOverlay(): MapView['state']['retBases'] {
+  const pr = game.pendingReturn;
+  if (!pr || !retMine()) return null;
+  retSync();
+  const a = retFocus ? game.aircraft.find((x) => x.id === retFocus) : undefined;
+  if (!a) return null;
+  const bases = returnOptions(game, ctx, a, pr.from).filter((b) => map.hex(b)).map((hex) => ({ hex, dist: airDistance(ctx, hex, pr.from) }));
+  return { from: pr.from, bases, chosen: retChoice[a.id] ?? a.base };
+}
+/** 귀환 기지 고르기 중 지도 클릭: 초록 기지면 지금 기체의 기지로 정하고 true */
+function retClick(hex: HexId): boolean {
+  const pr = game.pendingReturn;
+  if (!pr || !retMine()) return false;
+  retSync();
+  const a = retFocus ? game.aircraft.find((x) => x.id === retFocus) : undefined;
+  if (!a || !returnOptions(game, ctx, a, pr.from).includes(hex)) return false;
+  retChoice[a.id] = hex;
+  // 다음 기체로 넘어감 (아직 손대지 않은 기체가 있으면)
+  const next = pr.ids.find((id) => id !== a.id && !(id in retChoice) && game.aircraft.some((x) => x.id === id && !x.dead));
+  if (next) retFocus = next;
+  render();
+  return true;
+}
+
 /** 요격 고르기 중이면 지도에 후보의 경계 영공·출격 기지·목표 (방어측 화면에서만 — 4.9) */
 let patrolCache: { key: string; v: MapView['state']['patrol'] } = { key: '', v: null };
 function patrolOverlay(): MapView['state']['patrol'] {
@@ -2997,8 +3043,10 @@ async function onAct(a: string): Promise<void> {
     case 'ret': {
       const choices: Record<string, string> = {};
       document.querySelectorAll<HTMLSelectElement>('#pending select[data-ret]').forEach((sel2) => { choices[sel2.dataset.ret!] = sel2.value; });
-      run(cmd('chooseReturn', choices)); break;
+      if (run(cmd('chooseReturn', choices))) { retChoice = {}; retFocus = null; }
+      break;
     }
+    case 'retfocus': retFocus = x!; render(); break;
     case 'cbsel': if (sel.has(x!)) sel.delete(x!); else sel.add(x!); render(); break;
     case 'cbarnext': {
       // AR 유닛 (9.6): 고른 공격 유닛을 AR 높은 순으로 돌아가며
@@ -3435,6 +3483,11 @@ async function main(): Promise<void> {
   try { setFold(localStorage.getItem('ocs.logFold') === '1'); } catch { setFold(false); }
   fold.onclick = () => setFold(!dock.classList.contains('collapsed'));
   setupResizers(() => { if (dock.classList.contains('collapsed')) setFold(false); });
+  // 귀환 기지 목록에서 고른 값도 지도 강조와 같은 선택값으로 (14.1c)
+  $('pending').addEventListener('change', (e) => {
+    const t = e.target as HTMLSelectElement;
+    if (t?.dataset?.ret) { retChoice[t.dataset.ret] = t.value; retFocus = t.dataset.ret; render(); }
+  });
   $('zmulti').onclick = () => setMulti(!multiMode);
   const md = $('manualDice') as HTMLInputElement;
   md.checked = manualDice;
