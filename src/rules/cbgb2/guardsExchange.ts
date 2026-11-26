@@ -8,13 +8,15 @@
 // 가정: '같은 종류'는 이름으로 본다 — 소총 사단(RD)끼리, 보병 여단(Inf Bde)끼리, 전차 여단(Tk Bde)끼리.
 //   버튼은 풀에서 가장 먼저 온 근위 유닛과 이 헥스의 가장 약한 적격 유닛(AR 낮은 것, 스텝을 많이 잃은 것)을 짝짓는다 —
 //   다른 근위 유닛을 쓰려면 '다음 근위 유닛' 버튼으로 차례를 넘긴다.
-// 아직 안 넣은 것: 공수 군단(여단 셋)을 근위 사단으로 바꾸는 예외, 3.5b 근위 군단 교환, 4.7c 모스크바 함락 중 근위 전환 금지.
+// 4.7c: 모스크바 함락 중에는 AR 4 근위 유닛으로는 바꿀 수 없다 (풀에 남는다).
+// 아직 안 넣은 것: 공수 군단(여단 셋)을 근위 사단으로 바꾸는 예외. 3.5b 근위 군단 교환은 guardsCorps.ts.
 
 import type { GameState } from '../../engine/game';
 import { logp, RuleError } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import { currentStep, phasingSide } from '../../engine/sequence';
 import type { Side, Unit } from '../../engine/units';
+import { moscowFallen } from './control';
 import { GUARDS_EXCHANGE_UNITS } from './guardsExchangeData';
 import { cbMarkers, cbPeek } from './state';
 import type { CbFeature } from './feature';
@@ -44,7 +46,8 @@ export function exchangeCandidates(s: GameState, hex: HexId, gd: Unit): Unit[] {
 
 /** 이 헥스에서 할 수 있는 교환: [근위 유닛, 뺄 유닛] (없으면 null) */
 export function exchangePair(s: GameState, hex: HexId): [Unit, Unit] | null {
-  for (const gd of guardsPool(s)) { const c = exchangeCandidates(s, hex, gd)[0]; if (c) return [gd, c]; }
+  const fallen = moscowFallen(s); // 4.7c: 모스크바 함락 중에는 AR 4로의 근위 전환 불가
+  for (const gd of guardsPool(s)) { if (fallen && gd.ar >= 4) continue; const c = exchangeCandidates(s, hex, gd)[0]; if (c) return [gd, c]; }
   return null;
 }
 
@@ -75,7 +78,7 @@ export const guardsExchangeFeature: CbFeature = {
     if (!p) return [];
     const [gd, old] = p;
     const out = [{ id: 'gd-exchange', label: `근위 교환: ${old.name.replace(/^Sv /, '')} → ${gd.name.replace(/^Sv /, '')}`, title: `이 헥스의 ${old.name}(AR ${old.ar})를 데드 파일로 보내고 ${gd.name}(AR ${gd.ar})를 그 자리에 놓는다 — 스텝 손실·내부 비축·보급 끊김·DG는 물려받음 (3.5a)` }];
-    if (guardsPool(s).filter((g) => exchangeCandidates(s, hex, g).length).length > 1) out.push({ id: 'gd-exchange-next', label: '다음 근위 유닛', title: '이 헥스에서 쓸 수 있는 다른 근위 유닛으로 차례를 넘긴다 (풀의 순서만 바꿈)' });
+    if (guardsPool(s).filter((g) => !(moscowFallen(s) && g.ar >= 4) && exchangeCandidates(s, hex, g).length).length > 1) out.push({ id: 'gd-exchange-next', label: '다음 근위 유닛', title: '이 헥스에서 쓸 수 있는 다른 근위 유닛으로 차례를 넘긴다 (풀의 순서만 바꿈)' });
     return out;
   },
   actions: {

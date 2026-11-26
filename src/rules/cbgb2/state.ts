@@ -62,6 +62,8 @@ export interface CbMarkers {
   repl2Turn?: number;
   /** 2.6b: 이번 턴에 이미 경고한 자리 (헝가리·루마니아 유닛이 함께 있는 헥스·기지) */
   rivalsWarned?: { turn: number; where: string[] };
+  /** 3.5b 이미 처리한 근위 군단 교환 (GUARDS_CORPS의 번호) */
+  corpsExchanged?: number[];
   /** 3.5a 근위 교환을 기다리는 근위 유닛 id (온 차례대로) */
   guardsPool?: string[];
   /** 3.4e 근위 항공기 전환의 본: 카운터 이름 → 항공기 */
