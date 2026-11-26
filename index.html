@@ -446,6 +446,26 @@
   .boxname { font-weight:600; color:var(--accent); margin-top:4px; font-size:12px; }
   .thumb { width:44px; height:44px; border-radius:3px; flex:none; box-shadow:1px 1px 2px rgba(0,0,0,.5); }
   .uhead { display:flex; gap:6px; align-items:center; cursor:pointer; color:var(--ink); font-size:13px; }
+  .uhead .uthumb { width:44px; height:44px; flex:none; border-radius:3px; box-shadow:0 1px 3px rgba(0,0,0,.5); }
+  .uhead .utitle { display:flex; flex-direction:column; min-width:0; line-height:1.25; }
+  .uhead .utitle .uname { font-size:15px; }
+  .usub { font-size:12px; color:#9aa6b6; }
+  .ustats { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 4px; }
+  .ust { flex:1 1 0; min-width:44px; display:flex; flex-direction:column; align-items:center; padding:3px 4px; background:#262a31; border:1px solid var(--line); border-radius:5px; }
+  .ust b { font-size:17px; line-height:1.1; color:var(--ink); }
+  .ust span { font-size:10.5px; color:#8d99a8; white-space:nowrap; }
+  .ust.hurt b { color:#ff9f7a; }
+  .uchips { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin:3px 0; font-size:12px; }
+  .uface { color:#7f8ea3; font-size:11px; margin-right:2px; }
+  .uchip { padding:1px 7px; border-radius:10px; background:#30353d; border:1px solid #3d4450; color:#d7dde6; }
+  .uchip.mode { border-color:#5a6f92; color:#b9cdf0; }
+  .uchip.warn { border-color:#7a6326; color:#ffd56a; background:rgba(255,213,106,.08); }
+  .uchip.bad { border-color:#8a3a33; color:#ff8f84; background:rgba(255,100,90,.08); }
+  .uchip.muted { color:#8d99a8; }
+  .ump { display:flex; align-items:center; gap:8px; margin:4px 0 2px; font-size:12px; }
+  .umpbar { flex:1; min-width:60px; height:6px; border-radius:3px; background:#2c323b; overflow:hidden; }
+  .umpbar i { display:block; height:100%; background:linear-gradient(90deg,#c9a227,#e07b39); }
+  .uwhy { font-size:12px; color:#b0a58a; margin-top:3px; }
   .legend { font-size:12px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; margin:0 3px 0 8px; vertical-align:-1px; }
   #zoombar { position:absolute; right:12px; bottom:12px; display:flex; flex-direction:column; gap:4px; z-index:4; }

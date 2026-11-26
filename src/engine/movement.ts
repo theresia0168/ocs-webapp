@@ -155,7 +155,8 @@ export interface ReachNode {
   spent: number;
   prev: HexId | null;
   stop: boolean;
-  why?: 'zoc' | 'all' | 'minimum';
+  /** capture = 적 비전투 유닛·시설 헥스 (9.14): 경로 계산은 여기서 끊지만 들어간 뒤 이어서 이동할 수 있음 */
+  why?: 'zoc' | 'all' | 'minimum' | 'capture';
 }
 
 export interface SearchOpts {
@@ -231,7 +232,7 @@ export function search(s: GameState, map: MapData, o: SearchOpts): Map<HexId, Re
         continue;
       }
       if (inZoc && o.zocMode === 'stop') { stop = true; why = why ?? 'zoc'; }
-      if (nonCombatEnemy && o.unitRules) stop = true; // 9.14 특수 전투 후 계속 이동은 허용하지만 경로 계산은 여기서 끊는다
+      if (nonCombatEnemy && o.unitRules && !stop) { stop = true; why = 'capture'; } // 9.14 특수 전투 후 계속 이동은 허용하지만 경로 계산은 여기서 끊는다
 
       const old = result.get(next);
       if (old && (old.spent < spent || (old.spent === spent && !old.stop))) continue;
@@ -282,7 +283,8 @@ export function reachable(s: GameState, map: MapData, movers: Unit[], phase: Mov
     for (const [h, n] of acc) {
       const o2 = r.get(h);
       if (!o2) continue;
-      merged.set(h, { ...n, stop: n.stop || o2.stop, why: n.why ?? o2.why });
+      const real = (w: ReachNode['why']) => (w && w !== 'capture' ? w : undefined); // 이동을 정말 끝내는 이유가 우선
+      merged.set(h, { ...n, stop: n.stop || o2.stop, why: real(n.why) ?? real(o2.why) ?? n.why ?? o2.why });
     }
     acc = merged;
   }

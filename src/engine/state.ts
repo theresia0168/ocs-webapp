@@ -365,16 +365,18 @@ export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexI
   for (const u of units) if (needsFuel(u)) { const n = ensureFuel(s, ctx, u); if (n) logp(s, n); }
   const path = pathTo(reach, to);
   const from = units[0]!.hex;
+  // 9.14: 적 비전투 유닛·저장소·항공 기지·항구 헥스에 들어가도 이동은 이어짐 (추가 MP 없음) — 경로 계산만 거기서 끊김
+  const halt = node.stop && node.why !== 'capture';
   for (const u of units) {
     const own = reachable(s, ctx.map, [u], mc.phase, ctx.rules.forbiddenHex).get(to);
     u.hex = to;
     u.mpSpent = own?.spent ?? node.spent;
-    if (node.stop) u.moved = true;
+    if (halt) u.moved = true;
   }
   // 5.8b Strat는 일반 보급 가능한 헥스에서 끝나야 함
   for (const u of units) if (u.mode === 'strat' && !inTraceSupply(s, ctx, u)) throw new RuleError(`${u.name}: 전략 이동 모드는 일반 보급 가능한 헥스에서 끝나야 함 (5.8b)`);
   for (const h of path.slice(1)) if (units.some(isCombatUnit)) s.control[h] = units[0]!.side; // 13.3h
-  s.activeIds = node.stop ? [] : unitIds;
+  s.activeIds = halt ? [] : unitIds;
   const why = node.why === 'zoc' ? ' — 적 ZOC 진입으로 정지 (4.5a)' : node.why === 'minimum' ? ' — 최소 1헥스 이동 (6.1c)' : node.why === 'all' ? " — 'All' 지형" : '';
   logp(s, `${units.map((u) => u.name).join(', ')}: ${from} → ${to} (${path.length - 1}헥스, MP ${node.spent})${why}`);
   if (enemyNonCombatAt(s, ctx.map, to, units[0]!.side)) C.specializedCombat(s, ctx, to, units[0]!.side, false);

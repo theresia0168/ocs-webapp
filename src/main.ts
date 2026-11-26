@@ -1614,22 +1614,54 @@ function unitCard(u: Unit): string {
   const f = face(u);
   const ma = mc ? effectiveMA(u, mc.phase) : f.ma;
   const cm = canMove(game, u);
-  const st = step();
   const mine = u.side === acting();
   const fogU = !!viewerSide() && u.side !== viewerSide(); // 4.9a: 적의 스텝 손실·내부 비축은 모른다
+  const kindKo = u.kind === 'hq' ? '사령부' : u.kind === 'artillery' ? '포병' : u.kind === 'transport' ? '수송 유닛' : u.kind === 'extender' ? '확장기지' : CLASS_KO[u.combatClass];
+  const sub = [SIDE_KO[u.side], kindKo, u.formation ? esc(u.formation) : '', u.hex?.startsWith('box:') ? esc(u.hex.slice(4)) : ''].filter(Boolean).join(' · ');
+  // 수치 칸: 큰 숫자 + 작은 이름
+  const tile = (v: string, k: string, tip = '', cls = '') => `<div class="ust ${cls}" ${tip ? `title="${esc(tip)}"` : ''}><b>${v}</b><span>${k}</span></div>`;
+  const faceKo = !u.faces.combat ? '단면' : u.orientation === 'combat' ? '전투 모드면' : '이동 모드면';
+  const tiles = [
+    tile(f.attackCapable ? String(f.strength) : `(${f.strength})`, '전투력', f.attackCapable ? '' : '괄호 = 공격 불가, 방어만 (4.4)'),
+    tile(String(f.ma), `이동력 · ${MOB_KO[f.mobility] ?? f.mobility}`),
+    tile(String(u.ar), 'AR', '부대 등급 (9.6)'),
+    tile(String(u.re), 'RE', '쌓기 단위 (4.8)'),
+    u.steps > 1 ? tile(fogU ? '?' : `${stepsLeft(u)}/${u.steps}`, '스텝', fogU ? '적 스텝 손실은 비공개 (4.9a)' : '', !fogU && stepsLeft(u) < u.steps ? 'hurt' : '') : '',
+    f.barrage ? tile(String(f.barrage), `포격 · 사거리 ${u.range}`) : '',
+    f.throwRange ? tile(String(f.throwRange), '보급 범위') : '',
+  ].join('');
+  // 상태 칩
+  const chip = (t: string, cls = '', tip = '') => `<span class="uchip ${cls}" ${tip ? `title="${esc(tip)}"` : ''}>${t}</span>`;
+  const chips = [
+    chip(esc(MODE_KO[modeName(u)] ?? modeName(u)), u.mode === 'dg' ? 'bad' : u.mode ? 'mode' : ''),
+    u.outOfSupply && !fogU ? chip('보급 부족', 'bad') : '',
+    u.mode === 'exploit' && u.exploitAr !== undefined ? chip(`돌파 최소 AR ${u.exploitAr}`, 'mode') : '',
+    u.coastal && !fogU ? (u.loyalty ? chip('충성도 통과') : chip('충성도 미검사', 'warn', '첫 전투 때 주사위 1–4면 항복 (2.6b)')) : '',
+    u.internal !== 'ok' && !fogU ? chip(esc(INTERNAL_KO[u.internal] ?? u.internal), 'warn') : '',
+    (u.fuel !== 'none' || u.hqFuelMarker) && !fogU ? chip('연료 냄', '', '이번 턴 연료를 받음 (12.5)') : '',
+    fogU ? chip(`스텝·비축 비공개 ${ruleTip(['4.9a'])}`, 'muted') : '',
+  ].join('');
   const out = [
-    `<label class="uhead"><input type="checkbox" data-sel="${u.id}" ${sel.has(u.id) ? 'checked' : ''}>${thumb(faceImage(u))} <span class="uname ${u.side}">${esc(u.name)}</span>${u.hex?.startsWith('box:') ? ` <span class="muted">${esc(u.hex.slice(4))}</span>` : ''}</label>`,
-    `<div>${SIDE_KO[u.side]} · ${u.kind === 'hq' ? '사령부' : u.kind === 'artillery' ? '포병' : u.kind === 'transport' ? '수송 유닛' : u.kind === 'extender' ? '확장기지' : CLASS_KO[u.combatClass]}${u.formation ? ' · ' + esc(u.formation) : ''} · 부대 등급 ${u.ar} · RE ${u.re}${u.steps > 1 ? (fogU ? ` · ${u.steps}스텝 유닛` : ` · 스텝 ${stepsLeft(u)}/${u.steps}`) : ''}</div>`,
-    `<div><b>${!u.faces.combat ? '단면' : u.orientation === 'combat' ? '전투 모드면' : '이동 모드면'}</b>: 전투력 ${f.attackCapable ? f.strength : `(${f.strength})`}, 이동력 ${f.ma} ${MOB_KO[f.mobility] ?? f.mobility}${f.barrage ? `, 포격력 ${f.barrage} 사거리 ${u.range}` : ''}${f.throwRange ? `, 보급 범위 ${f.throwRange}` : ''}</div>`,
-    `<div>${MODE_KO[modeName(u)] ?? modeName(u)}${u.outOfSupply && !fogU ? ' · 보급 부족' : ''}${u.mode === 'exploit' && u.exploitAr !== undefined ? ` · 돌파 최소 AR ${u.exploitAr}` : ''}${u.coastal && !fogU ? (u.loyalty ? ' · 충성도 통과' : ' · 충성도 미검사 (2.6b)') : ''}${u.internal !== 'ok' && !fogU ? ` · ${INTERNAL_KO[u.internal]}` : ''}${(u.fuel !== 'none' || u.hqFuelMarker) && !fogU ? ' · 연료' : ''}${fogU ? ` · <span class="muted">스텝·비축은 비공개 ${ruleTip(['4.9a'])}</span>` : ''}${mc ? ` · 이번 페이즈 이동력 ${+ma.toFixed(2)}, 사용 ${+u.mpSpent.toFixed(2)}` : ''}</div>`,
+    `<label class="uhead"><input type="checkbox" data-sel="${u.id}" ${sel.has(u.id) ? 'checked' : ''}>${thumb(faceImage(u), 'uthumb')}<span class="utitle"><span class="uname ${u.side}">${esc(u.name)}</span><span class="usub">${sub}</span></span></label>`,
+    `<div class="ustats" title="${faceKo} 수치">${tiles}</div>`,
+    `<div class="uchips"><span class="uface">${faceKo}</span>${chips}</div>`,
   ];
-  if (!fogU) {
-    // 이번 페이즈에 한 일 (이동 완료·상륙·공격·포격·공사) — 수송 수단 제한(4.7d) 같은 이유를 미리 알 수 있게
-    const did = [u.landedMp !== undefined ? '상륙함 (철도·해상·항공 수송 불가, 4.7d)' : '', u.moved ? '이동 끝 (6.1g)' : u.mpSpent > 0 && Number.isFinite(u.mpSpent) ? `이동 중 (남은 MP ${+Math.max(0, ma - u.mpSpent).toFixed(2)})` : '',
-      u.attacked ? '공격함' : '', u.fired ? '포격함' : '', u.constructed ? '공사함' : ''].filter(Boolean);
-    if (did.length) out.push(`<div class="muted">이번 페이즈: ${did.join(' · ')}</div>`);
+  // 이번 페이즈 이동력 막대
+  if (mc && !fogU && Number.isFinite(u.mpSpent) && (u.mpSpent > 0 || (mine && cm.ok))) {
+    const left = Math.max(0, ma - u.mpSpent);
+    const pct = ma > 0 ? Math.min(100, (u.mpSpent / ma) * 100) : 100;
+    out.push(`<div class="ump"><div class="umpbar"><i style="width:${pct.toFixed(0)}%"></i></div><span>이동력 <b>${+left.toFixed(2)}</b> 남음 <span class="muted">/ ${+ma.toFixed(2)}${u.moved ? ' · 이동 끝' : ''}</span></span></div>`);
   }
-  if (mc && !cm.ok && mine) out.push(`<div class="muted">${esc(cm.reason ?? '')}</div>`);
+  if (!fogU) {
+    // 이번 페이즈에 한 일 — 수송 수단 제한(4.7d) 같은 이유를 미리 알 수 있게
+    const did = [
+      u.landedMp !== undefined ? chip('상륙함', 'warn', '이번 페이즈에 상륙정으로 들어옴 — 철도·해상·항공 수송 불가 (4.7d)') : '',
+      u.moved ? chip('이동 끝', '', '다른 유닛이 움직이기 시작했거나 이동을 마침 (6.1g)') : '',
+      u.attacked ? chip('공격함') : '', u.fired ? chip('포격함') : '', u.constructed ? chip('공사함') : '',
+    ].filter(Boolean);
+    if (did.length) out.push(`<div class="uchips"><span class="uface">이번 페이즈</span>${did.join('')}</div>`);
+  }
+  if (mc && !cm.ok && mine) out.push(`<div class="uwhy">${esc(cm.reason ?? '')}</div>`);
   return out.join('');
 }
 

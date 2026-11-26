@@ -2739,3 +2739,21 @@ describe('오버런 필수 전진 (8.0, 9.12g D)', () => {
     expect(r2.A.moved).toBe(true);
   });
 });
+
+describe('적 항공 기지·저장소 헥스에 들어가도 이동은 이어짐 (9.14)', () => {
+  it('항공 기지를 점령하고 남은 MP로 계속 이동', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05']);
+    const a = makeUnit(def('a', 'allied', 'truck', 8), '5.05');
+    let s = mkState([a], { airbases: [{ hex: '5.07', side: 'axis', level: 1 }], dumps: [{ id: 'sp', side: 'allied', hex: '5.05', tokens: 4 }] });
+    s = goto(ctx, s, 'mv.move');
+    for (const u of s.units) { u.outOfSupply = false; u.mode = null; u.phaseStartHex = u.hex; }
+    s = moveUnits(ctx, s, ['a'], '5.07');
+    const u = s.units[0]!;
+    expect(s.airbases[0]!.side).toBe('allied');
+    expect(u.moved).toBe(false);
+    expect(s.activeIds).toEqual(['a']);
+    s = moveUnits(ctx, s, ['a'], '5.08');
+    expect(s.units[0]!.hex).toBe('5.08');
+  });
+});
