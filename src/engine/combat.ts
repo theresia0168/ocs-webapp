@@ -134,7 +134,7 @@ export interface AttackPlan {
 }
 
 /** 방어측 지형 선택: 최종 열이 가장 낮아지는 조합 (방어측 최선, 9.4b·c) */
-function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: Unit[], hex: HexId, defSupplied: boolean, beach = false) {
+function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: Unit[], hex: HexId, defSupplied: boolean, beach = false, unsupplied: string[] = []) {
   const defAt = hexAtLevel(s, hex, defenders);
   const hexOpts = hexTerrainOptions(map, hex);
   const byHex = new Map<HexId, Unit[]>();
@@ -155,7 +155,7 @@ function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: U
   }
   let pick = hexOpts[0]!, pickCol = Infinity, pickDef = 0, pickLabel = '';
   for (const o of hexOpts) {
-    const def = defenders.reduce((a, u) => a + defenseStrength(u, o, defSupplied), 0);
+    const def = defenders.reduce((a, u) => a + defenseStrength(u, o, defSupplied && !unsupplied.includes(u.id)), 0);
     const { col, label } = oddsColumn(att, def, o.cat);
     if (col < pickCol || (col === pickCol && def > pickDef)) { pick = o; pickCol = col; pickDef = def; pickLabel = label; }
   }
@@ -292,7 +292,7 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
   const arDv = forcedUnit ? forced!.ar : effectiveAR(arD);
   if (forcedUnit) summary.push(`방어측 AR: ${arD.name} ${arDv} — ${forced!.rule}`);
   // 4) 지형·승산
-  const b = bestDefense(s, ctx.map, attackers, defenders, hex, ds.supplied, !!opts.beach);
+  const b = bestDefense(s, ctx.map, attackers, defenders, hex, ds.supplied, !!opts.beach, ds.unsupplied);
   summary.push(`방어 지형: ${b.defTerrain.label} (${b.cat})` + Object.entries(b.attackTerrain).map(([h, o]) => ` · ${h}→${o.label}`).join(''));
   summary.push(`전투력 ${+b.att.toFixed(2)} : ${+b.def.toFixed(2)} → ${b.oddsLabel}`);
   // 5) DRM

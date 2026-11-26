@@ -254,7 +254,7 @@ export function payAttackSupply(s: GameState, ctx: Ctx, attackers: Unit[], plan?
 }
 
 /** 방어측: 전투당 2T (1 RE 이하면 1T). 반환: 보급 여부 */
-export function payDefenseSupply(s: GameState, ctx: Ctx, defenders: Unit[], withhold: boolean, plan?: SupplyPlan): { supplied: boolean; note: string } {
+export function payDefenseSupply(s: GameState, ctx: Ctx, defenders: Unit[], withhold: boolean, plan?: SupplyPlan): { supplied: boolean; note: string; /** 보급 받은 스택 안에서도 보급 없이 싸우는 유닛 (12.10c: 내부 비축이 고갈된 유닛) */ unsupplied?: string[] } {
   if (!defenders.length) return { supplied: true, note: '' };
   if (withhold) return { supplied: false, note: '방어측 전투 보급 보류 → 1/2 (9.5 B)' };
   const re = defenders.reduce((a, u) => a + currentRE(u), 0);
@@ -282,7 +282,9 @@ export function payDefenseSupply(s: GameState, ctx: Ctx, defenders: Unit[], with
   const usable = defenders.filter((u) => u.internal !== 'exhausted');
   if (!usable.length) return { supplied: false, note: '방어측 보급·내부 비축 없음 → 1/2 (12.10c)' };
   for (const u of usable) u.internal = u.internal === 'ok' ? 'low' : 'exhausted';
-  return { supplied: true, note: `방어측 내부 비축 사용 (${usable.map((u) => u.name).join(', ')})` };
+  // 12.10c·d: 내부 비축이 이미 고갈된 유닛은 남의 비축을 쓸 수 없어 보급 없이(1/2) 방어
+  const dry = defenders.filter((u) => !usable.includes(u));
+  return { supplied: true, unsupplied: dry.map((u) => u.id), note: `방어측 내부 비축 사용 (${usable.map((u) => u.name).join(', ')})${dry.length ? ` — 내부 비축 고갈로 보급 없이 1/2: ${dry.map((u) => u.name).join(', ')} (12.10c)` : ''}` };
 }
 
 /** 포병 포격 보급: 같은 HQ 또는 같은 보급 저장소 하나에서 (10.1b A). 내부 비축 불가 (C) */

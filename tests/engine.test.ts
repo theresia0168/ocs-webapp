@@ -2450,3 +2450,20 @@ describe('포위 돌파 (12.8e)', () => {
     for (const u of parts.filter((x) => !x.dead)) expect(u.arrivesTurn).toBeGreaterThan(s.pos.turn);
   });
 });
+
+describe('방어 내부 비축은 유닛마다 (12.10c·d)', () => {
+  it('보급이 없어 내부 비축으로 방어하면, 비축이 고갈된 유닛만 보급 없이 1/2', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.04']);
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '5.05'); a.orientation = 'combat';
+    const d1 = makeUnit(def('d1', 'axis', 'leg', 4), '5.06'); d1.orientation = 'combat';
+    const d2 = makeUnit(def('d2', 'axis', 'leg', 4), '5.06'); d2.orientation = 'combat'; d2.internal = 'exhausted';
+    let s = mkState([a, d1, d2], { dumps: [{ id: 'da', side: 'allied', hex: '5.05', tokens: 8 }] });
+    s = goto(ctx, s, 'cb.combat');
+    s = Actions.attack(ctx, s, ['a'], '5.06');
+    const p = s.pending ?? s.lastCombat;
+    expect(p!.calc!.def).toBeCloseTo(4 + 2); // d1 4 (내부 비축) + d2 4/2 (고갈)
+    expect(s.units.find((u) => u.id === 'd1')!.internal).toBe('low');
+    expect(p!.summary.some((l) => l.includes('12.10c'))).toBe(true);
+  });
+});
