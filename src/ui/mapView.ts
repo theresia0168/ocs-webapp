@@ -18,6 +18,8 @@ export interface MapViewState {
   /** 클릭 대상 후보 (후퇴 도착지, 철도 도착지 등) */
   targets: Set<HexId> | null;
   showGrid: boolean;
+  /** 카운터 위 상태 표시 양: all = 전부, key = 모드·경고만(행동·스텝·연료·MP 숨김), none = 끔 */
+  chipLevel?: 'all' | 'key' | 'none';
   /** 더블클릭으로 펼친 스택 */
   expandedHex: HexId | null;
   /** 펼친 스택의 종류 (없으면 지상 유닛) — 항공기·함선 스택도 더블클릭으로 펼침 */
@@ -970,9 +972,12 @@ export class MapView {
     }
     c.strokeStyle = sel ? '#ffde3b' : '#111'; c.lineWidth = sel ? 5 : 1.5; c.strokeRect(x, y, S, S);
     // 상태 칩: 종류별 색 (모드 = 파랑, 경고 = 빨강, 이번 페이즈 행동 = 회색, 스텝 = 어두운 회색). 폭을 넘으면 다음 줄
+    const lv = this.state.chipLevel ?? 'all';
     const chips = fogged ? [] : [...unitChips(u), ...(this.state.titleChips?.get(u.id) ?? [])];
     if (!fogged) { const ml = MODE_LABEL[modeName(u)]; if (ml && u.kind !== 'transport' && u.kind !== 'extender') chips.unshift({ t: ml, k: modeName(u) === 'dg' ? 'warn' : 'mode' }); }
     else if (modeName(u) === 'dg' || modeName(u) === 'reserve' || modeName(u) === 'strat' || modeName(u) === 'exploit') chips.push({ t: MODE_LABEL[modeName(u)]!, k: modeName(u) === 'dg' ? 'warn' : 'mode' }); // 모드 마커는 맨 위 카운터에 보임
+    if (lv === 'none') chips.length = 0;
+    else if (lv === 'key') chips.splice(0, chips.length, ...chips.filter((ch) => ch.k === 'mode' || ch.k === 'warn'));
     if (chips.length) {
       c.font = 'bold 11px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       let row = 0, cx = x + S;
@@ -986,7 +991,7 @@ export class MapView {
     }
     if (u.moved) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x, y, S, S); }
     // 연료 (12.5c): 이번 페이즈(단일 유닛) 또는 다음 정리까지(편제·사령부) 연료가 있음 — 상대 유닛은 안개(4.9)면 숨김
-    if (!fogged && this.state.fueledIds?.has(u.id)) {
+    if (!fogged && lv === 'all' && this.state.fueledIds?.has(u.id)) {
       const hq = u.kind === 'hq' && u.hqFuelMarker;
       c.font = 'bold 12px system-ui, sans-serif';
       const txt = hq ? '연료 HQ' : '연료', w = c.measureText(txt).width + 8;
@@ -994,7 +999,7 @@ export class MapView {
       c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(x + S - w, y + S - 17, w, 17);
       c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x + S - w / 2, y + S - 8);
     }
-    const left = !fogged ? this.state.mpLeft?.get(u.id) : undefined;
+    const left = !fogged && lv === 'all' ? this.state.mpLeft?.get(u.id) : undefined;
     if (left !== undefined) {
       c.font = 'bold 12px system-ui, sans-serif';
       const txt = `MP ${+left.toFixed(1)}`, w = c.measureText(txt).width + 8;

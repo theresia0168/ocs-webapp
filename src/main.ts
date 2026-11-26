@@ -79,6 +79,9 @@ const sel = new Set<string>();      // 지상 유닛
 const selAir = new Set<string>();   // 항공기
 const selShip = new Set<string>();  // 함선
 let showZoc = false;
+/** 카운터 위 상태 표시 양 (보기 옵션, 이 브라우저에 기억) */
+let chipLevel: 'all' | 'key' | 'none' = 'all';
+try { const v = localStorage.getItem('ocs.chips'); if (v === 'key' || v === 'none') chipLevel = v; } catch { /* 저장소 없음 */ }
 let showSupply = false;
 /** 여러 개 고르기 (휴대폰처럼 Ctrl·Shift가 없을 때): 켜면 클릭 = Ctrl+클릭 */
 let multiMode = false;
@@ -2623,6 +2626,7 @@ function render(): void {
     selectedIds: new Set([...sel]),
     reach: st.groundMove && sel.size ? reachFor(ctx, game, [...sel]) : st.groundMove && selShip.size === 1 ? shipReachMap() : null,
     zoc: showZoc ? enemyZoc(game, map, acting() ?? 'allied') : null,
+    chipLevel,
     targets: pick?.targets ?? setupTargets().hexes ?? boxTargets(),
     selectedAir: new Set(selAir),
     selectedShips: new Set(selShip),
@@ -3586,6 +3590,19 @@ async function main(): Promise<void> {
   document.querySelectorAll<HTMLElement>('#mtabs [data-mtab]').forEach((b) => { b.onclick = () => setTab(b.dataset.mtab!); });
   setTab('');
   ($('grid') as HTMLInputElement).onchange = (e) => { view.state.showGrid = (e.target as HTMLInputElement).checked; view.draw(); };
+  // 카운터 위 상태 표시 양 (이 브라우저에 기억)
+  // 지도 오른쪽 버튼: 누를 때마다 전부 → 모드·경고만 → 끔
+  const cl = $('chipLevel') as HTMLButtonElement;
+  const CL_KO = { all: '전부', key: '모드·경고만', none: '끔' } as const;
+  const clShow = () => { cl.textContent = chipLevel === 'all' ? '◉' : chipLevel === 'key' ? '◎' : '○'; cl.title = `카운터 상태 표시: ${CL_KO[chipLevel]} — 누를 때마다 전부 → 모드·경고만(행동·스텝·연료·MP 숨김) → 끔`; cl.setAttribute('aria-pressed', String(chipLevel !== 'all')); };
+  clShow();
+  cl.onclick = () => {
+    chipLevel = chipLevel === 'all' ? 'key' : chipLevel === 'key' ? 'none' : 'all';
+    try { localStorage.setItem('ocs.chips', chipLevel); } catch { /* 저장소 없음 */ }
+    clShow();
+    if (view) { view.state.chipLevel = chipLevel; view.draw(); }
+    flash(`상태 표시: ${CL_KO[chipLevel]}`);
+  };
   ($('zocToggle') as HTMLInputElement).onchange = (e) => { showZoc = (e.target as HTMLInputElement).checked; render(); };
   ($('supplyToggle') as HTMLInputElement).onchange = (e) => { showSupply = (e.target as HTMLInputElement).checked; render(); };
   document.body.addEventListener('click', (e) => {
