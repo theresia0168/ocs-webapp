@@ -60,7 +60,16 @@
   .flag { display:inline-block; background:#5a2a5a; color:#f3c6f3; border-radius:4px; padding:0 6px; margin:2px 4px 0 0; font-size:12px; }
   .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
   .hint { color:var(--muted); font-size:12px; }
-  #preview { width:100%; aspect-ratio:1.15; background:#111; border-radius:6px; display:block; }
+  #preview { width:100%; aspect-ratio:1.15; background:#111; border-radius:6px; display:block; cursor:pointer; }
+  #layBtns { display:inline-flex; }
+  @media (min-width:701px) {
+    body.lay-map { grid-template-columns:minmax(0,1fr) 0; } body.lay-map aside { display:none; }
+    body.lay-panel { grid-template-columns:0 minmax(0,1fr); } body.lay-panel #view { display:none; }
+    body.lay-panel aside { grid-column:2; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 28px; padding:12px 24px; border-left:0; }
+    body.lay-panel aside > .col > .pn:first-child > h2:first-child { border-top:0; padding-top:0; margin-top:0; }
+    body.lay-panel #preview { max-width:min(100%, 62vh * 1.15); margin:0 auto; }
+  }
+  @media (max-width:700px) { #layBtns { display:none; } }
   #msg { font-size:12px; color:var(--ok); }
   #dirty { color:#ff8a65; font-size:12px; }
   #loader { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:#000b; z-index:5; }
@@ -114,6 +123,7 @@
   <button id="numBtn">번호</button>
   <span class="hint" id="zoomTxt"></span>
   <button id="fitBtn">전체 보기</button>
+  <span class="net" id="layBtns"><button data-lay="map" title="편집 패널을 접고 지도를 크게 ([)">◀ 지도만</button><button data-lay="" class="on" title="지도와 편집 패널 (\)">둘 다</button><button data-lay="panel" title="편집 패널을 화면 가득 — 헥스 이동은 N·P나 확대 그림의 이웃 헥스 클릭 (])">패널만 ▶</button></span>
   <a id="revLink" href="review.html" title="지도 분류기 예측 검수 (python tools/map-classifier/server.py 필요)" style="color:inherit">🔎 분류기 검수</a>
 </header>
 
@@ -792,7 +802,21 @@ function pathClick(px, py){
   updatePathBar(); queueDraw();
 }
 function pathBack(){ if (pathPts.length){ pathPts.pop(); pathSegs.pop(); pathCur = null; updatePathBar(); queueDraw(); } }
+let lay = '', layAuto = false;
+function setLay(v, auto){
+  lay = v; layAuto = !!auto && v === 'map';
+  document.body.classList.toggle('lay-map', v === 'map'); document.body.classList.toggle('lay-panel', v === 'panel');
+  document.querySelectorAll('#layBtns button').forEach(b => b.classList.toggle('on', b.dataset.lay === v));
+  if (!auto) try { localStorage.setItem('hex-editor-lay', v); } catch (e){}
+  requestAnimationFrame(() => { sizePreview(); if (sel && v !== 'panel') select(sel, true); });
+}
+function sizePreview(){
+  const d = window.devicePixelRatio || 1, w = Math.round(pv.clientWidth * d), h = Math.round(pv.clientHeight * d);
+  if (w > 0 && h > 0 && (w !== pv.width || h !== pv.height)){ pv.width = w; pv.height = h; drawPreview(); }
+}
 function setPath(k){
+  if (k && !pathK && lay === '' && window.innerWidth > 700) setLay('map', true);   // 경로 긋기 중엔 패널이 필요 없음
+  if (!k && pathK && layAuto) setLay('');
   pathK = k; if (k) pathLastK = k; pathPts = []; pathSegs = []; pathCur = pathHover = null;
   document.getElementById('pathSel').value = k;
   view.classList.toggle('pathing', !!k); updatePathBar(); draw();
@@ -835,10 +859,10 @@ function drawPath(){
 function drawPreview(){
   pctx.fillStyle = '#111'; pctx.fillRect(0, 0, pv.width, pv.height);
   if (!sel || (!TT.tiles && !img.naturalWidth)) return;
-  const s = pv.height / (DY * 2.6), {x, y} = sel.px;
+  const k = pv.width / 340, s = pv.height / (DY * 2.6), {x, y} = sel.px;
   pctx.save(); pctx.setTransform(s, 0, 0, s, pv.width / 2 - x * s, pv.height / 2 - y * s);
-  drawMap(pctx, x - pv.width / 2 / s, y - pv.height / 2 / s, x + pv.width / 2 / s, y + pv.height / 2 / s, s); hexPath(pctx, x, y, R); pctx.lineWidth = 3 / s; pctx.strokeStyle = '#ffea00'; pctx.stroke();
-  for (const n of sel.neighbors){ const b = byId[n]; if (!b) continue; pctx.fillStyle = '#000'; pctx.font = `bold ${13 / s * 0.9}px sans-serif`; pctx.textAlign = 'center';
+  drawMap(pctx, x - pv.width / 2 / s, y - pv.height / 2 / s, x + pv.width / 2 / s, y + pv.height / 2 / s, s); hexPath(pctx, x, y, R); pctx.lineWidth = 3 * k / s; pctx.strokeStyle = '#ffea00'; pctx.stroke();
+  for (const n of sel.neighbors){ const b = byId[n]; if (!b) continue; pctx.fillStyle = '#000'; pctx.font = `bold ${13 * k / s * 0.9}px sans-serif`; pctx.textAlign = 'center';
     const g = sideGeom(sel, b); pctx.fillStyle = 'rgba(255,255,255,.85)'; pctx.fillText(dirOf(sel, b), g.mx + (b.px.x - g.mx) * 0.35, g.my + (b.px.y - g.my) * 0.35); }
   pctx.restore();
 }
@@ -1031,6 +1055,15 @@ document.getElementById('prevBtn').onclick = () => jumpReview(-1);
 document.getElementById('saveBtn').onclick = save;
 document.getElementById('openBtn').onclick = openData;
 document.getElementById('fitBtn').onclick = fit;
+document.querySelectorAll('#layBtns button').forEach(b => b.onclick = () => setLay(b.dataset.lay));
+try { const v = localStorage.getItem('hex-editor-lay'); if (v === 'map' || v === 'panel') setLay(v); } catch (e){}
+new ResizeObserver(sizePreview).observe(pv);
+pv.addEventListener('click', e => {   // 확대 그림에서 이웃 헥스를 누르면 그 헥스로 (패널만 볼 때 이동용)
+  if (!sel) return; const r = pv.getBoundingClientRect(), s = pv.height / (DY * 2.6);
+  const x = sel.px.x + ((e.clientX - r.left) * pv.width / r.width - pv.width / 2) / s, y = sel.px.y + ((e.clientY - r.top) * pv.height / r.height - pv.height / 2) / s;
+  let best = null, bd = R * R; for (const h of nearHexes(x, y)){ const dd = (h.px.x - x) ** 2 + (h.px.y - y) ** 2; if (dd < bd){ bd = dd; best = h; } }
+  if (best && best !== sel) select(best, true);
+});
 const tog = (id, f) => { const b = document.getElementById(id); b.onclick = () => { b.classList.toggle('on', f()); draw(); }; };
 tog('layTerr', () => showTerr = !showTerr); tog('laySide', () => showSide = !showSide); tog('layFeat', () => showFeat = !showFeat);
 tog('seaBtn', () => { terrCache = null; return showSea = !showSea; }); tog('numBtn', () => showNum = !showNum);
@@ -1038,6 +1071,9 @@ window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); save(); return; }
   if (e.target.tagName === 'SELECT') return;
+  if (e.key === '['){ setLay(lay === 'map' ? '' : 'map'); return; }
+  if (e.key === ']'){ setLay(lay === 'panel' ? '' : 'panel'); return; }
+  if (e.key === '\\'){ setLay(''); return; }
   if (e.key.toLowerCase() === 'z' && !e.altKey){ e.preventDefault(); undoPath(); return; }
   if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey){ setPath(pathK ? '' : pathLastK); return; }
   if (pathK && e.key === 'Escape'){ pathEsc(); return; }
