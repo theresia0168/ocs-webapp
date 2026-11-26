@@ -713,8 +713,10 @@ function nextEnd(){
 // ---------- 경로 긋기: 시작 → 경유지(꺾이는 곳) … → 끝을 차례로 누르면 그 사이 헥스변을 한꺼번에 (하천은 헥스 꼭짓점) ----------
 // 덮어쓰기: 도로↔소로는 서로 바꿔 씀, 철도 단선↔복선도 고른 값으로, 하천은 고른 등급으로. 지우기는 따로 켜는 지우개(X)
 const PATH_KINDS = [['road', '도로'], ['track', '소로'], ['railroad', TT.multiTrack ? '철도 단선' : '철도'], ...(TT.multiTrack ? [['multi', '철도 복선']] : []),
-  ...(TT.riverVals ? TT.riverVals.map(v => ['river:' + v, RIVER_KO[v]]) : [['river:true', '하천']])];
-const isRiverK = k => k.startsWith('river');
+  ...(TT.riverVals ? TT.riverVals.map(v => ['river:' + v, RIVER_KO[v]]) : [['river:true', '하천']]),
+  ...(SIDEF.some(f => f[0] === 'lakeSide') ? [['lake', '호수·바다 경계']] : [])];
+// 하천·호수·바다 경계는 헥스 사이 경계선을 따라 그으므로 헥스 꼭짓점을 찍음
+const isRiverK = k => k.startsWith('river') || k === 'lake';
 const riverV = k => k.slice(6) === 'true' ? true : k.slice(6);
 const pathFam = k => isRiverK(k) ? 2 : (k === 'railroad' || k === 'multi') ? 0 : 1;   // 힌트 칸: 0 철도 · 1 도로·소로 · 2 하천
 let pathK = '', pathLastK = 'road', pathErase = false;
@@ -782,7 +784,8 @@ function findPath(a, b, river, fam){
 }
 const segTo = (a, b) => findPath(a, b, isRiverK(pathK), pathFam(pathK));
 // 하천은 호수·바다 헥스변을 건너뜀 (그 헥스변은 그대로 두고, 연결망에서는 이어진 것으로 봄)
-const pathSkip = (k, s) => isRiverK(k) && s && (s.lakeSide || s.seaBlocked);
+// 하천은 호수·바다 헥스변을 건너뜀, 호수·바다 경계는 덮어쓰기를 끄면 하천 헥스변을 건너뜀
+const pathSkip = (k, s) => !!s && (k === 'lake' ? !pathOver && !!s.river : isRiverK(k) && !!(s.lakeSide || s.seaBlocked));
 const SIDE_KEYS = ['id', 'hexes', 'road', 'track', 'railroad', 'multiTrack', 'river', 'lakeSide', 'seaBlocked', 'review'];
 function sortSide(s){ const o = { ...s }; for (const k of Object.keys(s)) delete s[k]; for (const k of [...SIDE_KEYS.filter(k => k in o), ...Object.keys(o).filter(k => !SIDE_KEYS.includes(k))]) s[k] = o[k]; }
 function dropSide(s){ sideMap.delete(s.id); sideDoc.hexsides = sideDoc.hexsides.filter(x => x !== s); }
@@ -812,11 +815,12 @@ function applyPath(){
   for (const id of ids){
     if (er && !sideMap.has(id)) continue;
     const s = getSide(id, true), was = JSON.stringify(s);
-    if (er){ if (isRiverK(k)) delete s.river; else if (pathFam(k) === 0){ delete s.railroad; delete s.multiTrack; } else { delete s.road; delete s.track; } }
+    if (er){ if (k === 'lake') delete s.lakeSide; else if (isRiverK(k)) delete s.river; else if (pathFam(k) === 0){ delete s.railroad; delete s.multiTrack; } else { delete s.road; delete s.track; } }
     else if (k === 'road'){ s.road = true; if (pathOver) delete s.track; }        // 덮어쓰기: 소로였던 곳도 도로로
     else if (k === 'track'){ s.track = true; if (pathOver) delete s.road; }       // 덮어쓰기: 도로였던 곳도 소로로
     else if (k === 'railroad'){ s.railroad = true; if (pathOver) delete s.multiTrack; }   // 끄면 복선은 복선 그대로
     else if (k === 'multi'){ s.railroad = true; s.multiTrack = true; }
+    else if (k === 'lake'){ s.lakeSide = true; delete s.river; delete s.seaBlocked; }   // 호수·바다 경계와 하천은 같이 두지 않음 (헥스변 버튼과 같음)
     else if (pathOver || !s.river) s.river = riverV(k);   // 끄면 이미 하천인 곳은 등급 그대로
     if (s.review && JSON.stringify(s) !== was) delete s.review;
     sortSide(s);
