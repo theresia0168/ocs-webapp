@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -293,6 +293,65 @@ describe('항구 (1.7)', () => {
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G29.33');
     set(['CB F55.08'], 'allied');
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G29.33');
+  });
+});
+
+describe('파르티잔 (4.4)', () => {
+  const feat = () => CB_FEATURES.find((f) => f.name.startsWith('4.4'))!;
+  const atMove = (y: number, m: number, d: number) => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    s.pos.turn = cbTurn(y, m, d);
+    s = advanceStep(ctx, s);
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    expect(currentStep(s.pos).id).toBe('mv.move');
+    return s;
+  };
+  it('달마다의 수: 1941년 10월에는 없고, 달이 바뀌면 새로 받는다 — 남은 것은 Pax로', () => {
+    const s0 = build('cbgb2-gbii-7-1');
+    expect(cbMarkers(s0).partisans!.table['1941-12']).toBe(1);
+    expect(partisansLeft(s0)).toBe(0);
+    const s = atMove(1942, 3, 1);
+    expect(partisansLeft(s)).toBe(2);
+    // 다음 달 첫 소련 증원 페이즈: 남은 2 → Pax 2, 새로 2
+    const pax = s.repls.allied.pax;
+    let t = structuredClone(s);
+    t.pos.turn = cbTurn(1942, 4, 1);
+    t = advanceStep(ctx, t);
+    for (let n = 0; n < 80 && !(phasingSide(t.pos) === 'allied' && currentStep(t.pos).id === 'reinforcement'); n++) t = advanceStep(ctx, t);
+    feat().onStepEnter!(t);
+    expect(partisansLeft(t)).toBe(2);
+    expect(t.repls.allied.pax).toBeGreaterThanOrEqual(pax + 2);
+    // Case Blue 지도만 쓰는 판에는 없다
+    expect(cbMarkers(build('cbgb2-cb-6-1')).partisans).toBeUndefined();
+  });
+  it('철도 차단·항공 기지 습격·대대 전환: 소련 이동 페이즈에, 늪·울창한 숲에서 10헥스 안에서만', () => {
+    const s = atMove(1942, 7, 1);
+    expect(partisansLeft(s)).toBe(6);
+    const rail = [...map.hexes.values()].find((h) => h.zone?.startsWith('GB') && partisanZone(map, h.id) && map.neighbors(h.id).some((n) => map.side(h.id, n)?.railroad))!.id;
+    expect(feat().hexActions!(s, map, rail).map((a) => a.id)).toContain('partisan-rail');
+    feat().actions!['partisan-rail']!(s, ctx, rail);
+    expect(partisanRailCuts(s)).toEqual([rail]);
+    expect(partisansLeft(s)).toBe(5);
+    expect(() => feat().actions!['partisan-rail']!(structuredClone(s), ctx, rail)).toThrow(/이미 이번 달/);
+    expect(feat().hexActions!(s, map, rail).map((a) => a.id)).toContain('partisan-cut-info');
+    // 구역 밖 (Case Blue 지도 남쪽 끝)
+    expect(partisanZone(map, 'CB K30.05')).toBe(false);
+    expect(() => feat().actions!['partisan-rail']!(structuredClone(s), ctx, 'CB K30.05')).toThrow(/10헥스 안/);
+    // 습격: 추축 기지, 포격력 13 − 그 헥스 추축 전투력
+    const ab = s.airbases.find((b) => b.side === 'axis' && partisanZone(map, b.hex))!;
+    expect(ab).toBeTruthy();
+    for (const u of s.units) if (u.side === 'axis' && u.hex === ab.hex) u.hex = null;
+    expect(raidStrength(s, ab.hex)).toBe(13);
+    feat().actions!['partisan-raid']!(s, ctx, ab.hex);
+    expect(partisansLeft(s)).toBe(4);
+    // 대대: 근위·공수 유닛이 있는 헥스에만
+    const gd = s.units.find((u) => u.side === 'allied' && onMap(u) && / Gd /.test(u.name) && partisanZone(map, u.hex!))!;
+    expect(gd).toBeTruthy();
+    feat().actions!['partisan-bn']!(s, ctx, gd.hex!);
+    expect(partisanBns(s).length).toBe(1);
+    expect(partisansLeft(s)).toBe(3);
+    const plain = s.units.find((u) => u.side === 'allied' && onMap(u) && partisanZone(map, u.hex!) && !s.units.some((x) => x.hex === u.hex && /(^|[ .])(Gd|Abn)( |$)/.test(x.name)))!;
+    expect(() => feat().actions!['partisan-bn']!(structuredClone(s), ctx, plain.hex!)).toThrow(/공수 또는 근위/);
   });
 });
 

@@ -343,6 +343,20 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     const wc = cf.units.find((c) => c.name === 'Sv Workers Alert Bde');
     if (wc) cb.workers = { template: { ...unitFromCb(wc, null), noRebuild: true } };
   }
+  // 4.4 파르티잔: 달마다의 공격 수 (모듈의 풀 'Soviet Partisan Attack@1 Dec 1941' …)와 대대의 본. GBII 지도를 쓰는 판만
+  {
+    const MON: Record<string, number> = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+    const table: Record<string, number> = {};
+    for (const [k, n] of Object.entries(sc.pools ?? {})) {
+      const m = /^Soviet Partisan Attack@(\d+) (\w{3}) (\d{4})$/.exec(k);
+      if (m && MON[m[2]!] && (m[1] === '1' || table[`${m[3]}-${MON[m[2]!]}`] === undefined)) table[`${m[3]}-${MON[m[2]!]}`] = n;
+    }
+    const usesGb = !rules || rules.game === 'gb2' || !!rules.mapSets?.includes('GBII');
+    if (Object.keys(table).length && d && usesGb) {
+      const pc = cf.units.find((c) => c.name === 'Sv Partisan Bn');
+      cb.partisans = { table, month: d[0] * 12 + d[1], left: table[`${d[0]}-${d[1]}`] ?? 0, rail: [], ...(pc ? { template: { ...unitFromCb(pc, null), noRebuild: true } } : {}) };
+    }
+  }
   // 3.4e 근위 항공기 전환의 본 (도착표의 네 기종)
   {
     const tpl: Record<string, Aircraft> = {};

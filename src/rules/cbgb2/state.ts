@@ -62,6 +62,8 @@ export interface CbMarkers {
   repl2Turn?: number;
   /** 2.6b: 이번 턴에 이미 경고한 자리 (헝가리·루마니아 유닛이 함께 있는 헥스·기지) */
   rivalsWarned?: { turn: number; where: string[] };
+  /** 4.4 파르티잔: 달마다의 공격 수 표('연-월' → 수), 지금 달(연×12+월)에 남은 수, 이번 달에 차단한 철도 헥스, 대대의 본 */
+  partisans?: { table: Record<string, number>; month: number; left: number; rail: HexId[]; template?: import('../../engine/units').Unit };
   /** 이번 턴에 쓴 해상 수송량(T): 진영·바다별 수송량과 남쪽 끝 박스의 바다별 항구 용량 (1.12a, 3.3) */
   sea?: { turn: number; used: Record<string, number> };
   /** 3.5b 이미 처리한 근위 군단 교환 (GUARDS_CORPS의 번호) */
