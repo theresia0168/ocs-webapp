@@ -3,7 +3,7 @@
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData, TerrainKey } from './mapdata';
-import { airbaseAt, combatUnitsAt, hedgehogAt, logp, trimActiveAir, RuleError, unitById, type GameState } from './game';
+import { airbaseAt, combatUnitsAt, dgHex, hedgehogAt, logp, trimActiveAir, RuleError, unitById, type GameState } from './game';
 import { d6, roll2d6 } from './rng';
 import { currentStep, actingSide } from './sequence';
 import { applyStepLosses, payBarrageSupply, type Ctx, type SupplyPlan } from './supply';
@@ -88,7 +88,7 @@ export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targe
     else res = '1/2';
   }
   let effect = res;
-  const dgAll = () => { for (const u of combatUnitsAt(s, hex, targetSide)) u.mode = 'dg'; };
+  const dgAll = () => { dgHex(s, hex, targetSide); };
   if (res === 'DG') dgAll();
   else if (res === '1/2') {
     const die = d6(s.rng);

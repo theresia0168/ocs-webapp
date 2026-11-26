@@ -444,6 +444,18 @@ export function combatUnitsAt(s: GameState, hex: HexId, side?: Side): Unit[] {
   return unitsAt(s, hex).filter((u) => isCombatUnit(u) && (!side || u.side === side));
 }
 
+/** 한 헥스에 DG가 일어남 (5.10a): 그 진영의 전투 유닛은 모두 DG(다른 모드 마커는 없어짐), 수송 포인트는 DG가 되지 않지만
+ *  예비 모드 편제 트럭은 예비 마커를 잃음 (5.10c). 새로 DG가 된 유닛 수 */
+export function dgHex(s: GameState, hex: HexId, side: Side): number {
+  let n = 0;
+  for (const u of unitsAt(s, hex)) {
+    if (u.side !== side) continue;
+    if (isCombatUnit(u)) { if (u.mode !== 'dg') n++; u.mode = 'dg'; }
+    else if (u.kind === 'transport' && u.mode === 'reserve') u.mode = null;
+  }
+  return n;
+}
+
 export function hexOwnerSide(s: GameState, hex: HexId): Side | null {
   const u = unitsAt(s, hex).find((x) => isCombatUnit(x));
   return u ? u.side : null;

@@ -4,7 +4,7 @@ import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData, MoveCtx, TerrainKey } from './mapdata';
 import {
-  airbaseAt, combatUnitsAt, dumpHex, enemyNonCombatAt, hedgehogAt, logp, notify, RuleError, unitById, unitsAt,
+  airbaseAt, combatUnitsAt, dgHex, dumpHex, enemyNonCombatAt, hedgehogAt, logp, notify, RuleError, unitById, unitsAt,
   type GameState, type NoticeStep, type PendingCombat,
 } from './game';
 import { ALL, canEnterForCombat, enemyZoc, stepCost, trainbustCost } from './movement';
@@ -431,11 +431,11 @@ function doRetreat(s: GameState, ctx: Ctx, units: Unit[], opt: RetreatOption): v
       for (const u of alive) if (u.mode === 'strat') { logp(s, `  ${u.name}: 전략 이동 모드로 적 ZOC 후퇴 → 제거 (5.8a)`); u.dead = true; u.hex = null; }
       alive = alive.filter((u) => !u.dead);
     }
-    if (i === 1) for (const u of alive) u.mode = 'dg'; // 9.12a: 후퇴하는 유닛이 둘째 헥스에 들어가는 순간 DG
+    if (i === 1) dgHex(s, h, side); // 9.12a·5.10a B: 둘째 헥스에 들어가는 순간 DG — 그 헥스에 원래 있던 아군 전투 유닛도
     if (zoc.has(h)) {
       const wasDg = alive.filter((u) => dgBefore.has(u));
       if (wasDg.length) applyStepLosses(s, wasDg, 1, false);
-      for (const u of combatUnitsAt(s, h, side)) u.mode = 'dg';
+      dgHex(s, h, side);
       logp(s, `  ${h}: 적 ZOC로 후퇴 → DG${wasDg.length ? ', 1스텝 손실' : ''} (9.12e)`);
       alive = alive.filter((u) => !u.dead);
     }
@@ -534,7 +534,7 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   const r = p.result.defender;
   const anyResult = r.loss || r.option || r.dg;
   if (anyResult) for (const u of def) if (u.mode === 'reserve') u.mode = null; // 5.7d
-  if (r.dg) { for (const u of combatUnitsAt(s, p.defenderHex, otherSide(p.attackerSide))) u.mode = 'dg'; logp(s, '방어측 DG (9.12a)'); }
+  if (r.dg) { dgHex(s, p.defenderHex, otherSide(p.attackerSide)); logp(s, '방어측 DG (9.12a)'); }
   const took = new Map<string, number>();
   if (r.loss) { logp(s, `방어측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true, took); }
   const attackersLeft = p.attackerIds.some((id) => !unitById(s, id).dead);

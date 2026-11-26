@@ -2830,3 +2830,27 @@ describe('후퇴 경로의 적 비전투 유닛·시설 (9.12f)', () => {
     expect(s.log.some((l) => /9\.12f/.test(typeof l === 'string' ? l : JSON.stringify(l)))).toBe(true);
   });
 });
+
+describe('DG가 일어난 헥스 (5.10a·c)', () => {
+  it('2헥스 후퇴로 DG가 되는 순간 그 헥스에 원래 있던 아군 전투 유닛도 DG, 예비 편제 트럭은 예비 마커를 잃음', () => {
+    const m = synth();
+    const ctx = ctxOf(m);
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '6.05'); a.orientation = 'combat';
+    const d = makeUnit(def('d', 'axis', 'leg', 4, { steps: 2, re: 2 }), '6.06');
+    const s0 = mkState([a, d]);
+    const opt = retreatOptions(s0, m, [s0.units[1]!], '6.06', 2, ['6.05']).find((o) => o.zocEntries === 0)!;
+    const f = makeUnit(def('f', 'axis', 'leg', 4), opt.dest);
+    const t = makeUnit({ id: 't', side: 'axis', name: 'T', kind: 'transport', organic: true, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } }, points: 1 } as UnitDef, opt.dest);
+    t.mode = 'reserve';
+    let s = mkState([a, d, f, t]);
+    s.pos = { ...s.pos, playerTurn: 1, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.combat') };
+    s.pending = { kind: 'combat', id: 1, overrun: false, attackerSide: 'allied', defenderHex: '6.06', attackerIds: ['a'], defenderIds: ['d'], enemyHexesAtStart: ['6.05'], attackHexes: ['6.05'], arAttacker: 'a', arDefender: 'd',
+      result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 2 }, text: 'A Do2' }, stage: 'defender', attackerRetreated: false, suppliedAttackers: ['a'], exploitEligible: false, summary: [] };
+    s = Actions.defenderChoice(ctx, s, { optionAsLoss: 0, retreatTo: opt.dest });
+    const U = (id: string) => s.units.find((u) => u.id === id)!;
+    expect(U('d').hex).toBe(opt.dest);
+    expect(U('d').mode).toBe('dg');
+    expect(U('f').mode).toBe('dg');
+    expect(U('t').mode).toBe(null);
+  });
+});
