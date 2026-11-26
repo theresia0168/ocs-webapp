@@ -50,6 +50,7 @@ import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
 import { redAirBlocked } from './redAirForce';
 import { replsFeature } from './repls';
+import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases } from './rivals';
 import { sovietArtilleryBlocked } from './sovietArtillery';
 import { stalinFeature } from './stalin';
 import { startDatesFeature } from './startDates';
@@ -81,6 +82,7 @@ export { WORKER_LIMIT, STALINGRAD_WORKERS, stalingradWorkerProblem, workerHexOk,
 export { moscowRebuildBlocked, withholdArrivals } from './moscow';
 export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { axisHqServes } from './axisHq';
+export { rivalsMissionBlocked, rivalsOnCombat, rivalViolations } from './rivals';
 export { cbEntryPoints, eastEdgeRail, entryLines, railLinked, type EntryPoint } from './entry';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
 export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicTotals, usesStrategic, type StrategicChoice } from './strategic';
@@ -92,7 +94,7 @@ export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature];
+export const CB_FEATURES: CbFeature[] = [moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
@@ -141,14 +143,15 @@ export const CBGB2_RULES: GameRules = {
   // 날씨표 Flight Effects: 제한 비행 = 항공 작전은 자기 정규 이동 페이즈에만 (정비는 평소대로)
   flightAllowed: (weather, phase) => !/비행 제한/.test(weather) || phase === 'movement',
   // 3.4b 소련 공군: 반응 페이즈 불가, 1942년 5월 전에는 이동 페이즈만, 소탕·포격·철도 차단은 20헥스 안
-  missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m),
+  missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m) ?? rivalsMissionBlocked(s, m),
+  onCombatDeclared: rivalsOnCombat, // 2.6b
   airDrop: { targetBlocked: (s, side, hex) => { const map = cbMap(); return map ? sovietDropBlocked(s, { map, rules: CBGB2_RULES }, side, hex) : null; } }, // 3.4f
   rebuildBlocked: moscowRebuildBlocked, // 4.7c
   hqServes: axisHqServes, hqServesNote: AXIS_HQ_NOTE, // 2.6a
   defenderAr: nkvdDefenderAr, // 3.5i
   attritionAr: nkvdAttritionAr, // 3.5i
   buildLimit: hedgehogLimit, // 3.5k
-  setupBases: mmdSetupBases, // 3.4c MMD 항공기의 배치·도착 기지
+  setupBases: (s, ctx, where, own, off) => mmdSetupBases(s, ctx, where, own, off) ?? rivalsSetupBases(s, ctx, where, own, off), // 3.4c MMD 항공기의 배치·도착 기지
   railCap: cbRailCapOf,
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다
   railBlocked: noRetreatBlocks,

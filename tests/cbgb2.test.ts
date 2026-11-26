@@ -9,7 +9,7 @@ import { inTraceSupply, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -21,6 +21,57 @@ const counters = read<any>(D + 'counters.json');
 const index = read<Array<{ id: string; startTurn: number; startDate: string }>>(D + 'scenarios/index.json');
 const ctx: Ctx = { map, rules: CBGB2_RULES };
 afterAll(() => setAxialCoords(null)); // 다른 테스트 파일(Sicily II 열.행 산술)에 영향이 없게
+
+describe('헝가리 대 루마니아 (2.6b)', () => {
+  const pair = (s: GameState) => {
+    const hu = s.units.find((u) => u.nationality === 'Hungarian' && u.kind === 'combat')!, ru = s.units.find((u) => u.nationality === 'Rumanian' && u.kind === 'combat')!;
+    const ge = s.units.find((u) => u.side === 'axis' && u.nationality === 'German' && u.kind === 'combat' && onMap(u))!;
+    for (const u of [hu, ru]) { u.dead = false; u.arrivesTurn = undefined; }
+    return { hu, ru, ge };
+  };
+  it('같은 헥스를 함께 공격할 수 없다 — 독일과 섞는 것은 된다', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const { hu, ru, ge } = pair(s);
+    const info = (attackers: typeof s.units) => ({ hex: 'EatG C20.20', overrun: false, attackers, defenders: [] });
+    expect(() => rivalsOnCombat(s, info([hu, ru, ge]))).toThrow(/2\.6b/);
+    expect(rivalsOnCombat(s, info([hu, ge]))).toBeNull();
+    expect(rivalsOnCombat(s, info([ru, ge]))).toBeNull();
+  });
+  it('같은 임무·같은 기지 불가', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const ha = s.aircraft.find((a) => a.nationality === 'Hungarian')!, ra = s.aircraft.find((a) => a.nationality === 'Rumanian')!, ga = s.aircraft.find((a) => a.nationality === 'German')!;
+    const m = (aircraft: typeof s.aircraft, type: string, target: string) => ({ side: 'axis' as const, phase: 'movement' as const, type, dist: aircraft.map(() => 1), aircraft, target });
+    expect(rivalsMissionBlocked(s, m([ha, ra], 'barrage', 'EatG C20.20'))).toMatch(/같은 임무.*2\.6b/);
+    expect(rivalsMissionBlocked(s, m([ha, ga], 'barrage', 'EatG C20.20'))).toBeNull();
+    ra.base = 'EatG A10.10'; ra.dead = false; ra.arrivesTurn = undefined;
+    expect(rivalsMissionBlocked(s, m([ha], 'transfer', 'EatG A10.10'))).toMatch(/같은 항공 기지.*2\.6b/);
+    expect(rivalsMissionBlocked(s, m([ga], 'transfer', 'EatG A10.10'))).toBeNull();
+    expect(CBGB2_RULES.missionBlocked!(s, m([ha, ra], 'barrage', 'EatG C20.20'))).toMatch(/2\.6b/);
+  });
+  it('자동 배치: 어느 시나리오에서도 헝가리·루마니아 항공기가 서로의 기지에 놓이지 않는다', () => {
+    for (const id of ['cbgb2-cb-7-10-7-11-7-12', 'cbgb2-cb-7-13-7-14-7-15', 'cbgb2-cb-7-3-7-4']) {
+      const s = autoSetupAll(ctx, beginGame(ctx, build(id)));
+      expect(rivalViolations(s), id).toEqual([]);
+    }
+  });
+  it('함께 쌓이면 단계가 바뀔 때 경고한다 (같은 자리는 한 턴에 한 번, 자동 제거는 없음)', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const { hu, ru } = pair(s);
+    for (const u of s.units) if (u !== hu && u !== ru && (u.nationality === 'Hungarian' || u.nationality === 'Rumanian')) u.hex = null; // 다른 유닛은 치운다
+    for (const a of s.aircraft) if (a.nationality === 'Hungarian' || a.nationality === 'Rumanian') a.base = null;
+    hu.hex = 'EatG A20.20'; ru.hex = 'EatG A21.20';
+    expect(rivalViolations(s)).toEqual([]);
+    ru.hex = 'EatG A20.20';
+    expect(rivalViolations(s)).toEqual([{ where: 'EatG A20.20', kind: 'stack' }]);
+    const n0 = s.notices?.length ?? 0;
+    CBGB2_RULES.skipStep!(s);
+    expect((s.notices?.length ?? 0) - n0).toBe(1);
+    expect(s.notices!.at(-1)!.title).toMatch(/2\.6b/);
+    CBGB2_RULES.skipStep!(s);
+    expect((s.notices?.length ?? 0) - n0).toBe(1); // 같은 턴에는 다시 알리지 않는다
+    expect(hu.dead || ru.dead).toBe(false);
+  });
+});
 
 describe('추축 소국 HQ (2.6a)', () => {
   const U = (side: string, nationality: string) => ({ side, nationality }) as never;

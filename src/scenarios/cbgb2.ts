@@ -97,6 +97,8 @@ const KHARKOV_42_VP = {
     '자동 승리: 소련이 보급선 있는 유닛으로 하리코프에서 나가는 철도를 모두 차지하거나 하리코프를 점령',
   ],
 };
+/** 2.6b: 따로 배치 묶음을 쓰는 국적 → 묶음 열쇠 */
+const RIVAL: Record<string, 'hu' | 'ru'> = { Hungarian: 'hu', Rumanian: 'ru' };
 const TYPHOON = ['1941년 10월 1일은 비행 굴림 없이 항상 비행 가능', '4.1 시작 날짜 (자동, 10월 1일 턴만): 지도 C에서 시작하는 독일 유닛은 MA 133%, 지도 A·B의 독일 예비 모드 유닛은 이동 페이즈에 ¼ MA 이동 불가', '소련 예비 마커 없음'];
 export const CBGB2_SCENARIOS: Record<string, CbScenario> = {
   // ---- Guderian's Blitzkrieg II
@@ -250,13 +252,19 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     a.stepsLost = r.reduced ? 1 : 0;
     a.active = !r.inactive;
     if (L.dead) { a.dead = true; a.base = null; }
-    else if (L.arrives !== undefined && L.arrives > start) { a.arrivesTurn = L.arrives; a.base = null; a.setup = isMmd(a.name) ? 'arr-mmd' : `arr-${a.side}`; }
-    else if (!a.base) { a.base = null; a.setup = isMmd(a.name) ? 'air-mmd' : `air-${a.side}`; }
+    else if (L.arrives !== undefined && L.arrives > start) { a.arrivesTurn = L.arrives; a.base = null; a.setup = isMmd(a.name) ? 'arr-mmd' : RIVAL[a.nationality ?? ''] ? `arr-${RIVAL[a.nationality!]}` : `arr-${a.side}`; }
+    else if (!a.base) { a.base = null; a.setup = isMmd(a.name) ? 'air-mmd' : RIVAL[a.nationality ?? ''] ? `air-${RIVAL[a.nationality!]}` : `air-${a.side}`; }
     aircraft.push(a);
   }
   for (const side of ['axis', 'allied'] as const) {
     setupGroups[`air-${side}`] = { side, where: 'any', label: '아군 항공 기지 아무 곳' };
     setupGroups[`arr-${side}`] = { side, where: 'any', label: '항공 증원 — 아군 항공 기지 아무 곳' };
+  }
+  // 2.6b: 헝가리·루마니아 항공기는 서로의 유닛·항공기가 있는 기지에 놓지 않는다 (배치 묶음을 따로)
+  for (const [k, ko] of [['hu', '헝가리'], ['ru', '루마니아']] as const) {
+    const other = k === 'hu' ? '루마니아' : '헝가리';
+    if (aircraft.some((a) => a.setup === `air-${k}`)) setupGroups[`air-${k}`] = { side: 'axis', where: k, label: `${ko} 항공기 — ${other} 유닛·항공기가 없는 아군 기지 (2.6b)` };
+    if (aircraft.some((a) => a.setup === `arr-${k}`)) setupGroups[`arr-${k}`] = { side: 'axis', where: k, label: `${ko} 항공 증원 — ${other} 유닛·항공기가 없는 아군 기지 (2.6b)` };
   }
   // 3.4c: 모스크바 군관구(MMD) 항공기는 모스크바 대도시 헥스에서 5헥스 안의 기지에만
   if (aircraft.some((a) => a.setup === 'air-mmd')) setupGroups['air-mmd'] = { side: 'allied', where: 'mmd', label: 'MMD — 모스크바에서 5헥스 안의 기지 (3.4c)' };
