@@ -115,6 +115,7 @@
   <span class="net" id="netBtns"></span>
   <span class="hint" id="netInfo"></span>
   <button id="netNext" style="display:none">끊긴 끝 ▶ <kbd>E</kbd></button>
+  <select id="paintSel" title="종류를 고르고 헥스를 누르면 그 정착지로, 이미 같은 종류면 해제 (V)"></select>
   <select id="pathSel" title="두 헥스를 차례로 누르면 그 사이 헥스변을 한꺼번에 (R)"><option value="">✏ 경로 긋기 (R)</option></select>
   <button id="layTerr" class="on">지형 색</button>
   <button id="laySide" class="on">헥스변</button>
@@ -142,6 +143,7 @@
     <li><b>헥스 클릭</b> (드래그 이동 · 휠 또는 두 손가락 확대)</li>
     <li>지형 · 특징 · 헥스변을 확인하고 틀린 곳을 고침</li>
     <li><b>R</b> 경로 긋기: 시작 → 꺾이는 곳 → 끝 헥스를 차례로 누르고 끝을 한 번 더(더블클릭) — 그 사이 도로·철도가 한꺼번에 덮어써짐 (하천은 헥스 꼭짓점, 지우기는 X)</li>
+    <li><b>V</b> 정착지 찍기: 종류(마을·소도시·대도시)를 고르고 헥스를 누르면 설정, 같은 종류를 다시 누르면 해제</li>
     <li><b>Enter</b> 검수 완료 → <b>N</b> 다음 검수 대상</li>
     <li id="saveStep">상단 <b>💾 저장</b> (<kbd>Ctrl+S</kbd>)</li>
   </ol>
@@ -601,10 +603,22 @@ function draw(){
 // 단선·복선(Case Blue + GBII): 철도 중 한쪽만 보고, 다른 쪽은 흐리게. 끝점 중 다른 쪽 철도로 이어지는 곳은 '바뀌는 곳'(하늘색)
 // 하천(Case Blue + GBII): '하천'은 등급별 색·굵기로, 소하천·대하천·볼가급은 그 등급만 덩어리별 색으로(다른 등급·호수 헥스변은 흰 점선)
 const NET = [['road','도로'],['track','소로'],['railroad','철도'], ...(TT.multiTrack ? [['single','단선'],['multi','복선']] : []), ['river','하천'],
-  ...(TT.riverVals ? TT.riverVals.map(v => ['river:' + v, RIVER_KO[v]]) : [])];
-const isRivNet = k => k.startsWith('river');
+  ...(TT.riverVals ? TT.riverVals.map(v => ['river:' + v, RIVER_KO[v]]) : []), ...(SIDEF.some(f => f[0] === 'lakeSide') ? [['lake', '호수·바다']] : [])];
+const isRivNet = k => k.startsWith('river') || k === 'lake';
+// 호수·바다 헥스변(lakeSide)이 어느 물인지: 꼭짓점으로 이어진 lakeSide 덩어리가 바다 헥스에 닿으면 바다, 아니면 호수
+// (이 지도는 호수를 '호수' 헥스가 아니라 호숫가 헥스변 띠로 그려서 헥스 지형만으로는 가를 수 없음)
+const WATER_NET = { lake: ['#3fe0c5', '호수'], sea: ['#4a7dff', '바다'] };
+let WK = new Map();
+function waterKinds(){
+  const G = vertexGraph(), par = new Map(), f = x => { while (par.get(x) !== x){ par.set(x, par.get(par.get(x))); x = par.get(x); } return x; };
+  const lakes = sideDoc.hexsides.filter(s => s.lakeSide); for (const s of lakes) par.set(s.id, s.id);
+  for (const n of G.nodes){ const ids = n.adj.map(a => a[1]).filter(id => par.has(id)); for (let i = 1; i < ids.length; i++){ const a = f(ids[0]), b = f(ids[i]); if (a !== b) par.set(b, a); } }
+  const seaRoot = new Set(); for (const s of lakes) if (s.hexes.some(id => ((byId[id] || {}).terrains || []).includes('sea'))) seaRoot.add(f(s.id));
+  return new Map(lakes.map(s => [s.id, seaRoot.has(f(s.id)) ? 'sea' : 'lake']));
+}
+const waterOf = s => WK.get(s.id) || 'lake';
 const RIVER_NET = { minor: ['#7fd3ff', 0.65], major: ['#2f7bff', 1], volga: ['#c07bff', 1.45] };
-const netHas = (s, k) => k === 'single' ? s.railroad && !s.multiTrack : k === 'multi' ? s.railroad && s.multiTrack : k.startsWith('river:') ? s.river === k.slice(6) : s[k];
+const netHas = (s, k) => k === 'lake' ? s.lakeSide : k === 'single' ? s.railroad && !s.multiTrack : k === 'multi' ? s.railroad && s.multiTrack : k.startsWith('river:') ? s.river === k.slice(6) : s[k];
 const NET_COL = ['#ffd400','#00e5ff','#ff3b3b','#7CFF4F','#ff8c1a','#b388ff','#ffffff','#ff4fd8','#3d8bff','#c8ff00','#ff9fb0','#4fffc4'];
 function buildNet(){
   if (!netMode || !sideDoc){ net = null; return; }
@@ -650,9 +664,11 @@ function buildNet(){
     for (const n of ends) if ((n.swap = near(n))) swap++;
   }
   // '하천' 전체 보기: 덩어리 색 대신 등급 색 (호수·바다 헥스변은 흰색)
-  const edgeCol = (s, c) => k === 'river' ? (s.river ? (RIVER_NET[s.river] || ['#2f7bff'])[0] : '#ffffff') : c;
+  const edgeCol = (s, c) => k === 'lake' ? WATER_NET[waterOf(s)][0] : k === 'river' ? (s.river ? (RIVER_NET[s.river] || ['#2f7bff'])[0] : WATER_NET[waterOf(s)][0]) : c;
   const edgeW = s => k === 'river' ? (s.river ? (RIVER_NET[s.river] || [0, 1])[1] : 0.5) : 1;
-  const gcount = k === 'river' && TT.riverVals ? TT.riverVals.map(v => `<span style="color:${RIVER_NET[v][0]}">${RIVER_KO[v]} ${edges.filter(e => e[2].river === v).length}</span>`).join(' · ') + ' · 호수·바다 변 ' + edges.filter(e => !e[2].river).length : '';
+  if (k === 'lake' || k === 'river') WK = waterKinds();
+  const wcount = () => { const c = { lake: 0, sea: 0 }; for (const e of edges) if (!e[2].river) c[waterOf(e[2])]++; return Object.entries(c).map(([t, n]) => `<span style="color:${WATER_NET[t][0]}">${WATER_NET[t][1]} ${n}</span>`).join(' · '); };
+  const gcount = k === 'lake' ? wcount() : k === 'river' && TT.riverVals ? TT.riverVals.map(v => `<span style="color:${RIVER_NET[v][0]}">${RIVER_KO[v]} ${edges.filter(e => e[2].river === v).length}</span>`).join(' · ') + ' · ' + wcount() : '';
   net = { edges: edges.map(([u, v, s]) => [u, v, s, edgeCol(s, color.get(find(u).key)), edgeW(s)]), ends, comps: comps.length, other };
   netIdx = -1;
   document.getElementById('netInfo').innerHTML = `${NET.find(n => n[0] === k)[1]} ${edges.length}구간 · 연결 덩어리 ${comps.length}개 · 끊긴 끝 <b>${ends.length - swap}</b>곳` +
@@ -845,7 +861,42 @@ function sizePreview(){
   const d = window.devicePixelRatio || 1, w = Math.round(pv.clientWidth * d), h = Math.round(pv.clientHeight * d);
   if (w > 0 && h > 0 && (w !== pv.width || h !== pv.height)){ pv.width = w; pv.height = h; drawPreview(); }
 }
+// ---------- 정착지 찍기: 종류를 고르고 헥스를 누르면 그 정착지로, 이미 같은 종류면 해제 ----------
+let paintK = null;   // null = 끔, '' = 지우기, 그 밖 = settlement 값
+const paintUndo = [];
+function setPaint(v){
+  if (v !== null && pathK) setPath('');
+  paintK = v;
+  document.getElementById('paintSel').value = v === null ? 'off' : (v || 'none');
+  view.classList.toggle('pathing', v !== null || !!pathK); updatePaintBar(); draw();
+}
+function paintSet(h, v){ sel = h; edit(x => { if (!x.features) x.features = {}; if (v) x.features.settlement = v; else delete x.features.settlement; }); }
+function paintClick(px, py){
+  const h = pick(px, py); if (!h) return;
+  const prev = (h.features || {}).settlement || '', next = paintK && prev !== paintK ? paintK : '';
+  if (next === prev){ select(h); return; }
+  paintUndo.push([h.id, prev]); if (paintUndo.length > 200) paintUndo.shift();
+  paintSet(h, next);
+  msg(`${h.id}: ${SETTLE_KO[prev] || '없음'} → ${SETTLE_KO[next] || '없음'} · 되돌리기 Z`); updatePaintBar();
+}
+function undoPaint(){
+  const u = paintUndo.pop(); if (!u){ msg('되돌릴 정착지가 없습니다'); return; }
+  const h = byId[u[0]]; if (h){ paintSet(h, u[1]); msg(`${h.id} 되돌림`); } updatePaintBar();
+}
+function updatePaintBar(){
+  const bar = document.getElementById('pathBar');
+  if (paintK === null){ if (!pathK) bar.style.display = 'none'; return; }
+  const ko = paintK ? SETTLE_KO[paintK] : '지우기';
+  bar.style.display = 'flex';
+  bar.innerHTML = `<span><b>정착지 찍기: ${ko}</b> — ${paintK ? `헥스를 누르면 ${ko}, 이미 ${ko}면 해제` : '헥스를 누르면 정착지 없앰'}</span>` +
+    TT.settle.map(([v, k]) => `<button class="sm ${v === paintK ? 'on' : ''}" data-pk="${v}">${v ? k : '지우기'}</button>`).join('') +
+    `<button class="sm" data-pa="undo" ${paintUndo.length ? '' : 'disabled'}>되돌리기 <kbd>Z</kbd></button><button class="sm" data-pa="end">끝 <kbd>Esc</kbd></button>`;
+  bar.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => setPaint(b.dataset.pk));
+  bar.querySelector('[data-pa="undo"]').onclick = undoPaint;
+  bar.querySelector('[data-pa="end"]').onclick = () => setPaint(null);
+}
 function setPath(k){
+  if (k && paintK !== null) setPaint(null);
   if (k && !pathK && lay === '' && window.innerWidth > 700) setLay('map', true);   // 경로 긋기 중엔 패널이 필요 없음
   if (!k && pathK && layAuto) setLay('');
   pathK = k; if (k) pathLastK = k; pathPts = []; pathSegs = []; pathCur = pathHover = null;
@@ -856,7 +907,7 @@ function togglePathOver(){ pathOver = !pathOver; try { localStorage.setItem('hex
 function setErase(v){ pathErase = v; pathCur = null; updatePathBar(); queueDraw(); }
 function updatePathBar(){
   const bar = document.getElementById('pathBar');
-  if (!pathK){ bar.style.display = 'none'; return; }
+  if (!pathK){ if (paintK === null) bar.style.display = 'none'; return; }
   const ko = PATH_KINDS.find(p => p[0] === pathK)[1], what = isRiverK(pathK) ? '꼭짓점' : '헥스';
   const n = routeSides(false).length, verb = pathErase ? '<b style="color:#ff4fd8">지우기</b>' : pathOver ? '긋기(덮어쓰기)' : '긋기(더하기)';
   const txt = !pathPts.length ? `<b>${ko}</b> ${verb} — 시작 ${what}를 누르세요${isRiverK(pathK) ? ' (헥스 모서리, 흰 원)' : ''}`
@@ -1075,6 +1126,9 @@ TERR.forEach(([k, ko, c], i) => {
 const nb = document.getElementById('netBtns');
 NET.forEach(([k, ko]) => { const b = document.createElement('button'); b.dataset.n = k; b.textContent = ko; b.onclick = () => setNet(k); nb.appendChild(b); });
 document.getElementById('netNext').onclick = nextEnd;
+const paintSelEl = document.getElementById('paintSel');
+paintSelEl.innerHTML = '<option value="off">◉ 정착지 찍기 (V)</option>' + TT.settle.map(([v, k]) => `<option value="${v || 'none'}">◉ ${v ? k : '정착지 지우기'}</option>`).join('');
+paintSelEl.onchange = () => { const v = paintSelEl.value; setPaint(v === 'off' ? null : v === 'none' ? '' : v); paintSelEl.blur(); };
 const psel = document.getElementById('pathSel');
 PATH_KINDS.forEach(([k, ko]) => { const o = document.createElement('option'); o.value = k; o.textContent = '✏ ' + ko + ' 경로'; psel.appendChild(o); });
 psel.onchange = () => { setPath(psel.value); psel.blur(); };
@@ -1106,7 +1160,9 @@ window.addEventListener('keydown', e => {
   if (e.key === '['){ setLay(lay === 'map' ? '' : 'map'); return; }
   if (e.key === ']'){ setLay(lay === 'panel' ? '' : 'panel'); return; }
   if (e.key === '\\'){ setLay(''); return; }
-  if (e.key.toLowerCase() === 'z' && !e.altKey){ e.preventDefault(); undoPath(); return; }
+  if (e.key.toLowerCase() === 'v' && !e.ctrlKey && !e.metaKey){ setPaint(paintK === null ? (TT.settle[1] || [''])[0] : null); return; }
+  if (paintK !== null && e.key === 'Escape'){ setPaint(null); return; }
+  if (e.key.toLowerCase() === 'z' && !e.altKey){ e.preventDefault(); if (paintK !== null) undoPaint(); else undoPath(); return; }
   if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey){ setPath(pathK ? '' : pathLastK); return; }
   if (pathK && e.key === 'Escape'){ pathEsc(); return; }
   if (pathK && e.key === 'Backspace'){ e.preventDefault(); pathBack(); return; }
@@ -1154,7 +1210,7 @@ view.addEventListener('pointermove', e => {
 });
 const ptEnd = e => { pts.delete(e.pointerId); if (pinch && pts.size < 2){ pinch = null; drag = null; } };
 view.addEventListener('pointercancel', e => { ptEnd(e); drag = null; });
-view.addEventListener('pointerup', e => { const wasPinch = !!pinch; ptEnd(e); if (!wasPinch && drag && !drag.moved){ const [px, py] = evPos(e); if (pathK) pathClick(px, py); else select(pick(px, py)); } drag = null; view.classList.remove('drag'); });
+view.addEventListener('pointerup', e => { const wasPinch = !!pinch; ptEnd(e); if (!wasPinch && drag && !drag.moved){ const [px, py] = evPos(e); if (paintK !== null) paintClick(px, py); else if (pathK) pathClick(px, py); else select(pick(px, py)); } drag = null; view.classList.remove('drag'); });
 view.addEventListener('pointerleave', () => { hover = null; tip.style.display = 'none'; draw(); });
 view.addEventListener('wheel', e => {
   e.preventDefault(); const [mx, my] = evPos(e);
