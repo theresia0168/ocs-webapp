@@ -247,6 +247,31 @@ describe('소련 부교 유닛 (3.5h)', () => {
   });
 });
 
+describe('소련의 북쪽·남쪽 가장자리 보급원 (1.6a)', () => {
+  it('북쪽 가장자리의 철도·도로 헥스는 소련 보급원 — 일멘호 서쪽은 아니고, 가까운 독일 보병 사단보다 동쪽만', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const north = (st: GameState) => CBGB2_RULES.supplySources(st, map, 'allied').filter((h) => /^GB [AD]\d+\.35$/.test(h));
+    const n0 = north(s);
+    expect(n0).toContain('GB A54.35');
+    const colOf = (h: string) => Number(/^GB A(\d+)\./.exec(h)?.[1] ?? 99);
+    expect(n0.every((h) => colOf(h) > 19)).toBe(true); // 일멘호(14–19열) 동쪽만
+    expect(CBGB2_RULES.supplySources(s, map, 'axis').some((h) => /\.35$/.test(h) && n0.includes(h))).toBe(false); // 독일 보급원은 아님
+    // 보급 중인 독일 보병 사단을 북쪽 가장자리 근처 A45.33에 두면, 그보다 서쪽의 북쪽 보급원은 사라진다
+    const div = s.units.find((u) => u.side === 'axis' && /\bID\b/.test(u.name) && onMap(u))!;
+    div.hex = 'GB A45.33'; div.outOfSupply = false;
+    const n1 = north(s);
+    expect(n1).toContain('GB A54.35');
+    expect(n1.some((h) => colOf(h) <= 45)).toBe(false);
+    expect(n1.length).toBeLessThan(n0.length);
+    // 보급 부족인 사단은 세지 않는다
+    div.outOfSupply = true;
+    expect(north(s).length).toBe(n0.length);
+    // 가장자리에서 먼 사단도 세지 않는다
+    div.outOfSupply = false; div.hex = 'GB A45.20';
+    expect(north(s).length).toBe(n0.length);
+  });
+});
+
 describe('특수 보급원 (1.6a·b)', () => {
   it('남쪽 끝의 별 표시 헥스는 소련 보급원 (독일 전투 유닛이 차지하면 아님), Case Blue만 쓰는 판의 G21.35는 독일 보급원', () => {
     const s = build('cbgb2-cb-7-3-7-4');

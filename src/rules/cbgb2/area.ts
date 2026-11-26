@@ -3,6 +3,7 @@
 
 import type { GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
+import { hexDistance } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import type { Side } from '../../engine/units';
 import { cbScenario, type CbArea } from './state';
@@ -31,6 +32,9 @@ const KHERSON_RAIL = 'CB F12.35';
  * 상태 없이 부르는 옛 호출(시나리오를 만드는 도중)만 마지막에 맞춘 구역(current)을 쓴다
  */
 interface PlayArea { hexes: Set<HexId>; sources: Record<Side, HexId[]> }
+/** 북쪽·남쪽 가장자리 (1.6a): 가장자리 헥스 전부와, 그 가운데 철도·도로·소로가 지나는 육지 헥스 */
+interface NsEdge { all: HexId[]; road: HexId[] }
+const nsCache = new Map<string, { north: NsEdge; south: NsEdge }>();
 const areaCache = new Map<string, PlayArea | null>();
 let current: string | null = null;
 
@@ -83,6 +87,61 @@ function edgeSourcesOf(map: MapData, area: ReadonlySet<HexId> | null): Record<Si
   return out;
 }
 
+/** 일멘호의 동쪽 끝 (GBII 지도 A 맨 위, 14–19열에 호숫가가 걸린다): 북쪽 가장자리 보급원은 이보다 동쪽만 (1.6a) */
+const ILMEN_EAST = 'GB A19.35';
+
+/** 구역의 북쪽·남쪽 가장자리: 바로 위(아래)에 온전한 헥스가 없는 헥스. 들쭉날쭉한 구역은 가장자리가 여러 군데 생긴다 */
+function nsEdgesOf(map: MapData, area: ReadonlySet<HexId> | null): { north: NsEdge; south: NsEdge } {
+  const out = { north: { all: [] as HexId[], road: [] as HexId[] }, south: { all: [] as HexId[], road: [] as HexId[] } };
+  const ilmenX = map.hex(ILMEN_EAST)?.px.x ?? -Infinity;
+  for (const [id, h] of map.hexes) {
+    if ((area && !area.has(id)) || h.partial) continue;
+    const nb = h.neighbors.filter((n) => (!area || area.has(n)) && !map.hex(n)?.partial);
+    if (nb.length >= 6) continue;
+    let up = false, down = false;
+    for (const n of nb) { const o = map.hex(n)!; if (Math.abs(o.px.x - h.px.x) < 40) { if (o.px.y < h.px.y) up = true; else down = true; } }
+    if (up && down) continue;
+    // '지도로 들어오는' 철도·도로: 지도 밖으로 이어지는 선은 데이터에 헥스변이 없으므로, 가장자리 헥스에서 한쪽으로만 이어진(막다른) 선을 그렇게 본다.
+    // 가장자리를 따라 달리는 도로(양쪽으로 이어짐)는 지도로 들어오는 길이 아니다 — 가정
+    const links = nb.filter((n) => { const e = map.side(id, n); return !!(e?.railroad || e?.road || e?.track); }).length;
+    const road = map.isLand(id) && links === 1;
+    if (!up) { out.north.all.push(id); if (road && !(id.startsWith('GB A') && h.px.x <= ilmenX)) out.north.road.push(id); }
+    if (!down) { out.south.all.push(id); if (road) out.south.road.push(id); }
+  }
+  return out;
+}
+
+function nsEdges(map: MapData, s: GameState): { north: NsEdge; south: NsEdge } {
+  const key = areaOf(s) ? s.scenarioId : '(whole map)';
+  let hit = nsCache.get(key);
+  if (!hit) { hit = nsEdgesOf(map, areaOf(s)?.hexes ?? null); nsCache.set(key, hit); }
+  return hit;
+}
+
+/** 독일 보병 사단인가 (카운터 이름 'Ge 167 ID') */
+const germanInfDiv = (u: { name: string; nationality?: string }): boolean => u.nationality === 'German' && /\bID\b/.test(u.name);
+
+/**
+ * 1.6a 소련의 북쪽·남쪽 가장자리 보급원: 철도·도로·소로가 지나는 가장자리 헥스. 다만 그 가장자리에서 5헥스 안에 있는
+ * '보급 중인 독일 보병 사단' 가운데 가장 동쪽 것보다 더 동쪽이어야 한다.
+ * 가정: '보급 중'은 그 사단의 보급 부족 표시(지난 보급 페이즈의 판정)로 본다 — 여기서 보급선을 다시 그으면 보급원 계산이 서로 물린다.
+ */
+function sovietNorthSouthSources(s: GameState, map: MapData): HexId[] {
+  const e = nsEdges(map, s);
+  const divs = s.units.filter((u) => u.side === 'axis' && !u.dead && !!u.hex && !u.hex.startsWith('box:') && !u.outOfSupply && germanInfDiv(u) && !!map.hex(u.hex));
+  const out: HexId[] = [];
+  for (const edge of [e.north, e.south]) {
+    if (!edge.road.length) continue;
+    let limit = -Infinity;
+    for (const u of divs) {
+      const x = map.hex(u.hex!)!.px.x;
+      if (x > limit && edge.all.some((h) => hexDistance(h, u.hex!) <= 5)) limit = x;
+    }
+    for (const h of edge.road) if (map.hex(h)!.px.x > limit && !s.units.some((u) => u.side === 'axis' && u.hex === h && !u.dead && u.kind === 'combat')) out.push(h);
+  }
+  return out;
+}
+
 function edgeSources(map: MapData, s?: GameState): Record<Side, HexId[]> {
   const a = areaOf(s);
   if (a) return a.sources;
@@ -120,6 +179,8 @@ export function cbBaseSupplySources(s: GameState, map: MapData, side: Side): Hex
     const inArea = (h: HexId) => !!map.hex(h) && (!playArea || playArea.hexes.has(h));
     if (side === 'allied') for (const h of [SALSK, ELISTA, FROLOVO]) if (inArea(h) && !axisAt(h)) out.add(h);
     if (side === 'axis' && inArea(ELISTA) && axisAt(ELISTA)) out.add(ELISTA);
+    // 1.6a: 북쪽(일멘호 동쪽)·남쪽 가장자리의 철도·도로 헥스 — 그 가장자리 가까이의 독일 보병 사단보다 동쪽만
+    if (side === 'allied') for (const h of sovietNorthSouthSources(s, map)) out.add(h);
     // 1.6a: 남쪽 끝 박스로 이어지는 별 표시 헥스도 소련 보급원 (독일 전투 유닛이 차지하면 아님)
     if (side === 'allied') for (const h of SOUTH_EDGE_STARS_K) if (inArea(h) && !s.units.some((u) => u.side === 'axis' && u.hex === h && !u.dead && u.kind === 'combat')) out.add(h);
     // 1.6b: Case Blue 지도만 쓰는 판에서는 G21.35도 독일 보급원
