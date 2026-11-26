@@ -501,6 +501,7 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
     if (here + stay.length > lim) throw new RuleError(`${target}: 활성 항공기 한도 ${lim}기(4 + 기지 레벨, 14.2a) — 이미 활성 ${here}기라 활성 전투기 ${stay.length}기를 옮길 수 없음`);
   }
   if (o.type === 'trainbusting' && s.trainbusting.some((t) => t.hex === target)) throw new RuleError('이미 항공 저지 마커가 있음 (14.8)');
+  if (o.type === 'trainbusting' && s.barragedHexes.includes(`tb:${target}`)) throw new RuleError('이 헥스는 이번 페이즈에 이미 항공 저지 임무를 받음 — 헥스당 페이즈 한 번 (14.8)');
   // 1.9a: 적 전투 유닛을 노리는 항공 폭격(힙 샷 포함)은 이번 턴 GS 횟수만큼
   const gs = (o.type === 'barrage' || o.type === 'hipshoot') ? s.gsAvail?.[side] : undefined;
   if (gs !== undefined) {
@@ -644,6 +645,7 @@ export function chooseReturn(s: GameState, ctx: Ctx, choices: Record<string, str
 /** 항공 임무의 나머지: 요격·대공(14.2f D·E), 임무 실행, 귀환(G) */
 function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, planes: Aircraft[], target: HexId, hadEnemy: boolean, interceptor: Aircraft | null | 'auto'): void {
   const en = otherSide(side);
+  if (o.type === 'trainbusting' && !s.barragedHexes.includes(`tb:${target}`)) s.barragedHexes.push(`tb:${target}`); // 14.8: 성공·실패·취소와 상관없이 그 헥스의 이번 페이즈 한 번
   let mission = [...planes];
   const abort = (a: Aircraft) => { returnToBase(s, ctx, a, target, false); mission = mission.filter((x) => x !== a); };
   if (!isOffMap(target)) mission = defendMission(s, ctx, side, mission, target, o.type, interceptor, abort);

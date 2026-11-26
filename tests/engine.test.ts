@@ -2570,3 +2570,16 @@ describe('교량 (13.8b)', () => {
     expect(sc(minor, hexes[0]!.id, hexes[1]!.id, 'track', { bridged: true })!.cost).toBe(1);
   });
 });
+
+describe('항공 저지는 헥스당 페이즈 한 번 (14.8)', () => {
+  it('마커가 안 생겼어도 같은 페이즈에 같은 헥스로 다시 보낼 수 없음', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05']);
+    const mkB = (id: string) => ({ id, side: 'allied' as const, name: id, airType: 'T', range: 20, full: { airCombat: 0, airCombatParen: true, barrage: 10 }, reduced: { airCombat: 0, airCombatParen: true, barrage: 5 }, stepsLost: 0 as const, active: true, base: '5.01', flown: false, dead: false });
+    const s0 = mkState([makeUnit(def('tgt', 'axis', 'leg', 4), '5.08')], { airbases: [{ hex: '5.01', side: 'allied', level: 2 }], aircraft: [mkB('b1'), mkB('b2')] as never });
+    let g = goto(ctx, s0, 'mv.barrage');
+    g = Actions.mission(ctx, g, { type: 'trainbusting', aircraftIds: ['b1'], target: '5.08' });
+    g.trainbusting = []; // 첫 임무에서 마커가 생기지 않은 경우
+    expect(() => Actions.mission(ctx, g, { type: 'trainbusting', aircraftIds: ['b2'], target: '5.08' })).toThrow(/페이즈 한 번/);
+  });
+});
