@@ -17,12 +17,20 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"GB A1.15~GB A1.16": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "GB A1.16~GB A2.16": {
 "rows": "SSSS??S",
 "multi": false
 },
 "GB A1.14~GB A1.15": {
 "rows": "SSSSSSS",
+"multi": false
+},
+"GB A1.13~GB A1.14": {
+"rows": "SSDSSSS",
 "multi": false
 },
 "GB A1.12~GB A1.13": {
@@ -84,11 +92,6 @@
 "GB A3.32~GB A3.33": {
 "rows": "SSSS?SS",
 "multi": false
-},
-"GB A3.11~GB A4.10": {
-"rows": "?DDS?NN",
-"multi": false,
-"from": "neighbors"
 },
 "GB A3.11~GB A4.11": {
 "rows": "??SSSSS",
@@ -178,6 +181,11 @@
 "rows": "SSSS?SS",
 "multi": false
 },
+"GB A11.12~GB A12.11": {
+"rows": "NNNNSSS",
+"multi": false,
+"from": "neighbors"
+},
 "GB A11.10~GB A12.09": {
 "rows": "SSSS?SS",
 "multi": false
@@ -202,12 +210,20 @@
 "rows": "SDSSSSS",
 "multi": false
 },
+"GB A13.09~GB A14.08": {
+"rows": "SSSSSSN",
+"multi": false
+},
 "GB A14.32~GB A15.33": {
 "rows": "SSSSDD?",
 "multi": false
 },
 "GB A14.08~GB A15.09": {
 "rows": "SSSSSS?",
+"multi": false
+},
+"GB A15.33~GB A16.32": {
+"rows": "SSSSSSS",
 "multi": false
 },
 "GB A15.13~GB A16.13": {
@@ -375,10 +391,6 @@
 "rows": "SSSSDSS",
 "multi": false
 },
-"GB A26.07~GB A27.07": {
-"rows": "NSSSSSN",
-"multi": false
-},
 "GB A26.06~GB A27.07": {
 "rows": "SD????S",
 "multi": false,
@@ -436,6 +448,10 @@
 "rows": "SSSDSSS",
 "multi": false
 },
+"GB A30.14~GB A31.15": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "GB A30.05~GB A31.05": {
 "rows": "SS?SSSS",
 "multi": false
@@ -448,12 +464,20 @@
 "rows": "SSDSSSS",
 "multi": false
 },
+"GB A31.15~GB A32.14": {
+"rows": "SSNNSSS",
+"multi": false
+},
 "GB A31.05~GB A32.05": {
 "rows": "SSSSSSS",
 "multi": false
 },
 "GB A32.30~GB A33.30": {
 "rows": "SSSSSSS",
+"multi": false
+},
+"GB A32.14~GB A33.15": {
+"rows": "SSSNS?S",
 "multi": false
 },
 "GB A32.05~GB A33.05": {
@@ -580,6 +604,10 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"GB A37.02~GB A37.03": {
+"rows": "DSSSSSS",
+"multi": false
+},
 "GB A37.02~GB B37.35": {
 "rows": "S?SSSSS",
 "multi": false
@@ -599,6 +627,10 @@
 },
 "GB A38.16~GB A39.16": {
 "rows": "SSSDSSS",
+"multi": false
+},
+"GB A38.05~GB A39.05": {
+"rows": "SDSSSSS",
 "multi": false
 },
 "GB A38.05~GB A39.06": {
@@ -698,12 +730,20 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"GB A43.03~GB A44.02": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "GB A44.21~GB A45.21": {
 "rows": "????DD?",
 "multi": false,
 "from": "default"
 },
 "GB A44.13~GB A45.14": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB A44.11~GB A44.12": {
 "rows": "SSSSSSS",
 "multi": false
 },
@@ -717,6 +757,10 @@
 },
 "GB A44.09~GB A44.10": {
 "rows": "SSSSDSS",
+"multi": false
+},
+"GB A44.02~GB A45.02": {
+"rows": "SSSSSSS",
 "multi": false
 },
 "GB A45.26~GB A46.25": {
@@ -883,11 +927,14 @@
 },
 "GB A56.04~GB A57.05": {
 "rows": "SSSSSS?",
-"multi": true,
-"from": "neighbors"
+"multi": false
 },
 "GB A57.22~GB A58.22": {
 "rows": "SS?SSSS",
+"multi": false
+},
+"GB A57.05~GB A57.06": {
+"rows": "SSSSSSS",
 "multi": false
 },
 "GB A57.06~GB A58.06": {
@@ -910,11 +957,6 @@
 "rows": "SSSNSSS",
 "multi": false
 },
-"GB A58.03~GB A59.03": {
-"rows": "D?DDSSS",
-"multi": false,
-"from": "default"
-},
 "GB A58.01~GB A58.02": {
 "rows": "DDDDDDD",
 "multi": true
@@ -927,20 +969,12 @@
 "rows": "SS?SSSS",
 "multi": false
 },
-"GB A60.33~GB A61.34": {
-"rows": "SSSSSSS",
-"multi": false
-},
 "GB A60.30~GB A61.31": {
 "rows": "?SSSSSS",
 "multi": false
 },
 "GB A60.21~GB A61.22": {
 "rows": "?SSSSSS",
-"multi": false
-},
-"GB A61.34~GB A62.33": {
-"rows": "SSSSSSS",
 "multi": false
 },
 "GB A61.31~GB A62.30": {
@@ -953,6 +987,10 @@
 },
 "GB A62.21~GB D1.22": {
 "rows": "SSSS?S?",
+"multi": false
+},
+"GB B1.30~GB B2.29": {
+"rows": "D?SSSSS",
 "multi": false
 },
 "GB B1.25~GB B2.24": {
@@ -972,6 +1010,10 @@
 "multi": false
 },
 "GB B1.12~GB B2.11": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B2.29~GB B3.29": {
 "rows": "SSSSSSS",
 "multi": false
 },
@@ -1032,10 +1074,9 @@
 "multi": false,
 "from": "neighbors"
 },
-"GB B4.10~GB B4.11": {
-"rows": "NNNSS??",
-"multi": false,
-"from": "neighbors"
+"GB B5.27~GB B6.26": {
+"rows": "DSSSSSS",
+"multi": false
 },
 "GB B5.25~GB B6.24": {
 "rows": "DDDDDDD",
@@ -1059,6 +1100,10 @@
 },
 "GB B6.08~GB B6.09": {
 "rows": "SSSSS?S",
+"multi": false
+},
+"GB B6.09~GB B7.10": {
+"rows": "SSSSSSS",
 "multi": false
 },
 "GB B7.25~GB B7.26": {
@@ -1122,11 +1167,6 @@
 "rows": "??DDDDD",
 "multi": true
 },
-"GB B10.23~GB B10.24": {
-"rows": "NNNS???",
-"multi": true,
-"from": "neighbors"
-},
 "GB B10.09~GB B11.10": {
 "rows": "NSSSSSS",
 "multi": false
@@ -1136,9 +1176,14 @@
 "multi": true,
 "from": "neighbors"
 },
+"GB B11.10~GB B12.09": {
+"rows": "NNNNNSS",
+"multi": false,
+"from": "neighbors"
+},
 "GB B12.23~GB B12.24": {
 "rows": "D?NS?SS",
-"multi": true,
+"multi": false,
 "from": "neighbors"
 },
 "GB B12.24~GB B13.25": {
@@ -1341,6 +1386,10 @@
 "rows": "DDDDDDD",
 "multi": true
 },
+"GB B20.19~GB B21.19": {
+"rows": "NSNSSSS",
+"multi": false
+},
 "GB B20.06~GB B21.06": {
 "rows": "SSSSSSS",
 "multi": false
@@ -1348,6 +1397,10 @@
 "GB B21.26~GB B22.25": {
 "rows": "DDD?DDD",
 "multi": true
+},
+"GB B21.19~GB B22.18": {
+"rows": "SSSSSSS",
+"multi": false
 },
 "GB B22.25~GB B23.26": {
 "rows": "DDDDDDD",
@@ -1389,6 +1442,10 @@
 "rows": "DDDDDD?",
 "multi": true
 },
+"GB B25.17~GB B26.16": {
+"rows": "DSSSSSS",
+"multi": false
+},
 "GB B26.29~GB B26.30": {
 "rows": "SSSSSDS",
 "multi": false
@@ -1405,9 +1462,17 @@
 "rows": "DDDDD??",
 "multi": true
 },
+"GB B26.16~GB B27.16": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "GB B27.25~GB B28.25": {
 "rows": "DDDDDDD",
 "multi": true
+},
+"GB B27.16~GB B28.15": {
+"rows": "SSSSSD?",
+"multi": false
 },
 "GB B28.25~GB B29.25": {
 "rows": "DDDDDDD",
@@ -1428,6 +1493,10 @@
 "GB B29.25~GB B30.25": {
 "rows": "DDDD?DD",
 "multi": true
+},
+"GB B29.15~GB B30.14": {
+"rows": "S?DSSSS",
+"multi": false
 },
 "GB B29.05~GB B29.06": {
 "rows": "SSSSSSS",
@@ -1572,8 +1641,11 @@
 },
 "GB B34.25~GB B34.26": {
 "rows": "SSSSSSS",
-"multi": true,
-"from": "neighbors"
+"multi": false
+},
+"GB B34.23~GB B34.24": {
+"rows": "NNSSSSS",
+"multi": false
 },
 "GB B34.24~GB B35.25": {
 "rows": "S?SSSSS",
@@ -1595,9 +1667,17 @@
 "rows": "SSSDSSS",
 "multi": false
 },
+"GB B35.29~GB B35.30": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "GB B35.28~GB B35.29": {
 "rows": "DSSSSSS",
 "multi": false
+},
+"GB B35.26~GB B36.26": {
+"rows": "DDDDDDD",
+"multi": true
 },
 "GB B35.25~GB B36.24": {
 "rows": "SSSSSSS",
@@ -1638,6 +1718,10 @@
 "GB B36.06~GB B37.07": {
 "rows": "DDDDDDD",
 "multi": true
+},
+"GB B37.34~GB B37.35": {
+"rows": "SSSSSSD",
+"multi": false
 },
 "GB B37.27~GB B38.27": {
 "rows": "DDDDDDD",
@@ -1685,6 +1769,10 @@
 "rows": "SSS?DSS",
 "multi": false
 },
+"GB B39.09~GB B40.09": {
+"rows": "SSSSSDD",
+"multi": false
+},
 "GB B40.28~GB B41.28": {
 "rows": "DDDDDDD",
 "multi": true
@@ -1708,6 +1796,10 @@
 "GB B41.10~GB B42.10": {
 "rows": "DDDDDDD",
 "multi": true
+},
+"GB B41.08~GB B42.07": {
+"rows": "?SSSSSS",
+"multi": false
 },
 "GB B42.27~GB B43.28": {
 "rows": "DD?DDDD",
@@ -1838,6 +1930,10 @@
 "rows": "DDDDDDD",
 "multi": true
 },
+"GB B48.14~GB B48.15": {
+"rows": "SDSSSSS",
+"multi": false
+},
 "GB B48.15~GB B49.16": {
 "rows": "SSSSSS?",
 "multi": false
@@ -1935,6 +2031,10 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"GB B52.32~GB B53.32": {
+"rows": "SSSSSSD",
+"multi": false
+},
 "GB B52.25~GB B53.26": {
 "rows": "DDDDDDD",
 "multi": true
@@ -2012,14 +2112,13 @@
 "rows": "SSSSSSS",
 "multi": false
 },
-"GB B56.25~GB B56.26": {
-"rows": "D???NNN",
-"multi": true,
-"from": "neighbors"
-},
 "GB B56.25~GB B57.26": {
 "rows": "S?DDDDD",
 "multi": true
+},
+"GB B56.23~GB B57.24": {
+"rows": "SSSSSDS",
+"multi": false
 },
 "GB B56.11~GB B57.11": {
 "rows": "D?D???D",
@@ -2033,11 +2132,6 @@
 "GB B57.30~GB B58.29": {
 "rows": "SSSSSDS",
 "multi": false
-},
-"GB B57.26~GB B57.27": {
-"rows": "???????",
-"multi": true,
-"from": "neighbors"
 },
 "GB B57.26~GB B58.26": {
 "rows": "DD???D?",
@@ -2094,11 +2188,6 @@
 "rows": "??SSSSS",
 "multi": false
 },
-"GB B58.07~GB B59.08": {
-"rows": "SNSS??D",
-"multi": true,
-"from": "neighbors"
-},
 "GB B58.05~GB B59.06": {
 "rows": "S?SSSSS",
 "multi": false
@@ -2124,24 +2213,9 @@
 "multi": true,
 "from": "neighbors"
 },
-"GB B59.33~GB B60.33": {
-"rows": "NNNS???",
-"multi": true,
-"from": "neighbors"
-},
 "GB B59.30~GB B60.29": {
 "rows": "SSSSSSS",
 "multi": false
-},
-"GB B59.27~GB B60.26": {
-"rows": "NNN?S?D",
-"multi": true,
-"from": "neighbors"
-},
-"GB B59.26~GB B59.27": {
-"rows": "???DNNN",
-"multi": true,
-"from": "neighbors"
 },
 "GB B59.26~GB B60.26": {
 "rows": "SSS??DD",
@@ -2214,6 +2288,10 @@
 "rows": "DDDDDD?",
 "multi": true
 },
+"GB B60.29~GB B61.29": {
+"rows": "SSSSS??",
+"multi": false
+},
 "GB B60.25~GB B60.26": {
 "rows": "SSS?SSS",
 "multi": false
@@ -2221,11 +2299,6 @@
 "GB B60.26~GB B61.27": {
 "rows": "DDDDDD?",
 "multi": true
-},
-"GB B60.17~GB B61.17": {
-"rows": "NN?????",
-"multi": true,
-"from": "neighbors"
 },
 "GB B60.15~GB B60.16": {
 "rows": "NNSSDDS",
@@ -2265,11 +2338,6 @@
 "rows": "DDDDD?S",
 "multi": true
 },
-"GB B61.21~GB B62.21": {
-"rows": "NNSSSSS",
-"multi": true,
-"from": "neighbors"
-},
 "GB B61.19~GB B61.20": {
 "rows": "DDDDDDD",
 "multi": true
@@ -2307,25 +2375,10 @@
 "multi": false,
 "from": "neighbors"
 },
-"GB B62.27~GB E1.27": {
-"rows": "NSSS?DD",
-"multi": false,
-"from": "neighbors"
-},
-"GB B62.26~GB B62.27": {
-"rows": "?????SS",
-"multi": true,
-"from": "neighbors"
-},
 "GB B62.26~GB E1.27": {
 "rows": "SS?S???",
 "multi": false,
 "from": "default"
-},
-"GB B62.23~GB E1.23": {
-"rows": "NNS????",
-"multi": true,
-"from": "neighbors"
 },
 "GB B62.21~GB B62.22": {
 "rows": "??D????",
@@ -2339,11 +2392,6 @@
 "GB B62.20~GB B62.21": {
 "rows": "?DDDDDD",
 "multi": true
-},
-"GB B62.05~GB B62.06": {
-"rows": "????NNN",
-"multi": true,
-"from": "neighbors"
 },
 "GB B62.05~GB E1.06": {
 "rows": "?DDDD?D",
@@ -2489,11 +2537,6 @@
 "GB C8.09~GB C9.09": {
 "rows": "DDDDDDD",
 "multi": true
-},
-"GB C8.09~GB C9.10": {
-"rows": "DD??NNN",
-"multi": true,
-"from": "neighbors"
 },
 "GB C8.04~GB C9.04": {
 "rows": "SSSSSSD",
@@ -2703,6 +2746,11 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"GB C15.15~GB C16.15": {
+"rows": "NNNNSS?",
+"multi": false,
+"from": "neighbors"
+},
 "GB C15.07~GB C16.07": {
 "rows": "D?D?DDD",
 "multi": true
@@ -2805,10 +2853,9 @@
 "rows": "DDDDD??",
 "multi": true
 },
-"GB C20.05~GB C20.06": {
-"rows": "NNS????",
-"multi": true,
-"from": "neighbors"
+"GB C20.04~GB C20.05": {
+"rows": "?SSNSSS",
+"multi": false
 },
 "GB C20.04~GB C21.04": {
 "rows": "SSSSSSS",
@@ -2957,6 +3004,10 @@
 "GB C27.08~GB C28.08": {
 "rows": "DDDDDDD",
 "multi": true
+},
+"GB C27.02~GB C28.01": {
+"rows": "SSSNNNS",
+"multi": false
 },
 "GB C28.33~GB C29.33": {
 "rows": "SSS?SSS",
@@ -3125,11 +3176,6 @@
 "rows": "D??DDDD",
 "multi": true
 },
-"GB C32.09~GB C32.10": {
-"rows": "SSSNNNN",
-"multi": true,
-"from": "neighbors"
-},
 "GB C32.08~GB C32.09": {
 "rows": "SSSSSDS",
 "multi": false
@@ -3149,6 +3195,10 @@
 "GB C33.10~GB C34.09": {
 "rows": "?DDDDDD",
 "multi": true
+},
+"GB C33.03~GB C33.04": {
+"rows": "SSSSSSS",
+"multi": false
 },
 "GB C33.03~GB C34.02": {
 "rows": "SDSSSSS",
@@ -3185,11 +3235,6 @@
 "GB C37.10~GB C38.09": {
 "rows": "DDDDDDD",
 "multi": true
-},
-"GB C37.09~GB C37.10": {
-"rows": "NNNS???",
-"multi": true,
-"from": "neighbors"
 },
 "GB C38.27~GB C38.28": {
 "rows": "DDDDDDD",
@@ -3236,6 +3281,10 @@
 "rows": "DDDDD?D",
 "multi": true
 },
+"GB C41.11~GB C42.10": {
+"rows": "SSSSSSN",
+"multi": false
+},
 "GB C41.09~GB C41.10": {
 "rows": "DDDDDDD",
 "multi": true
@@ -3244,12 +3293,11 @@
 "rows": "DDDDDDD",
 "multi": true
 },
-"GB C41.09~GB C42.09": {
-"rows": "???SSNN",
-"multi": true,
-"from": "neighbors"
-},
 "GB C42.26~GB C43.27": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"GB C42.15~GB C42.16": {
 "rows": "DDDDDDD",
 "multi": true
 },
@@ -3328,11 +3376,6 @@
 "GB C43.02~GB C44.02": {
 "rows": "DDDDD?D",
 "multi": true
-},
-"GB C44.27~GB C45.27": {
-"rows": "DSSS?SS",
-"multi": true,
-"from": "neighbors"
 },
 "GB C44.27~GB C45.28": {
 "rows": "DDDDDDD",
@@ -3487,11 +3530,6 @@
 "GB C52.34~GB C53.34": {
 "rows": "SSSSSSS",
 "multi": false
-},
-"GB C52.32~GB C52.33": {
-"rows": "DSSNNNN",
-"multi": true,
-"from": "neighbors"
 },
 "GB C52.32~GB C53.33": {
 "rows": "DDDDDDD",
@@ -3831,6 +3869,22 @@
 "rows": "SSSS?SS",
 "multi": false
 },
+"GB D2.03~GB D2.04": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"GB D2.02~GB D2.03": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB D2.01~GB D2.02": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB D2.01~GB E2.34": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "GB D3.29~GB D4.28": {
 "rows": "SDSSSSS",
 "multi": false
@@ -3991,13 +4045,17 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"GB E1.29~GB E1.30": {
+"rows": "?SSSSSS",
+"multi": false
+},
 "GB E1.30~GB E2.30": {
 "rows": "SSSSS?S",
 "multi": false
 },
 "GB E1.28~GB E1.29": {
 "rows": "???????",
-"multi": true,
+"multi": false,
 "from": "neighbors"
 },
 "GB E1.28~GB E2.27": {
@@ -4022,16 +4080,6 @@
 "rows": "SDDDDDD",
 "multi": true
 },
-"GB E1.26~GB E2.26": {
-"rows": "????SNN",
-"multi": true,
-"from": "neighbors"
-},
-"GB E1.25~GB E2.24": {
-"rows": "??DDDNN",
-"multi": true,
-"from": "neighbors"
-},
 "GB E1.25~GB E2.25": {
 "rows": "DDD?D?D",
 "multi": true
@@ -4039,11 +4087,6 @@
 "GB E1.23~GB E1.24": {
 "rows": "DDDDDD?",
 "multi": true
-},
-"GB E1.24~GB E2.24": {
-"rows": "DDS?SNN",
-"multi": true,
-"from": "neighbors"
 },
 "GB E1.06~GB E2.05": {
 "rows": "DDDDDD?",
@@ -4062,11 +4105,6 @@
 "rows": "SSSSSSS",
 "multi": false
 },
-"GB E2.28~GB E3.28": {
-"rows": "??SND??",
-"multi": false,
-"from": "neighbors"
-},
 "GB E2.27~GB E2.28": {
 "rows": "???S???",
 "multi": false,
@@ -4078,11 +4116,6 @@
 },
 "GB E2.27~GB E3.27": {
 "rows": "??DD??D",
-"multi": true,
-"from": "neighbors"
-},
-"GB E2.26~GB E2.27": {
-"rows": "NNNNS??",
 "multi": true,
 "from": "neighbors"
 },
@@ -4140,6 +4173,10 @@
 "rows": "SSSSS?S",
 "multi": false
 },
+"GB E3.27~GB E4.26": {
+"rows": "SSSNSNN",
+"multi": false
+},
 "GB E3.27~GB E4.27": {
 "rows": "D??DDDD",
 "multi": true
@@ -4180,6 +4217,11 @@
 "rows": "DDDDDDD",
 "multi": true
 },
+"GB E3.08~GB E3.09": {
+"rows": "?DD???S",
+"multi": true,
+"from": "neighbors"
+},
 "GB E3.07~GB E3.08": {
 "rows": "DDDDDDD",
 "multi": true
@@ -4197,11 +4239,6 @@
 "rows": "SSS?SSS",
 "multi": false
 },
-"GB E3.03~GB E4.03": {
-"rows": "NSD???S",
-"multi": false,
-"from": "neighbors"
-},
 "GB E4.30~GB E4.31": {
 "rows": "S?SSSSS",
 "multi": false
@@ -4213,6 +4250,10 @@
 "GB E4.27~GB E5.27": {
 "rows": "D?D?DD?",
 "multi": true
+},
+"GB E4.26~GB E5.26": {
+"rows": "SS?NSSN",
+"multi": false
 },
 "GB E4.15~GB E5.15": {
 "rows": "DDDDDDD",
@@ -4234,6 +4275,10 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"GB E5.32~GB E5.33": {
+"rows": "S?SSSSS",
+"multi": false
+},
 "GB E5.33~GB E6.33": {
 "rows": "SSSSDSS",
 "multi": false
@@ -4241,6 +4286,10 @@
 "GB E5.27~GB E6.26": {
 "rows": "DDDDDDD",
 "multi": true
+},
+"GB E5.26~GB E6.25": {
+"rows": "SSNSSSS",
+"multi": false
 },
 "GB E5.14~GB E5.15": {
 "rows": "DDDDDDD",
@@ -4290,6 +4339,10 @@
 "GB E7.26~GB E8.26": {
 "rows": "D?DDDD?",
 "multi": true
+},
+"GB E7.25~GB E8.24": {
+"rows": "S?NSSSS",
+"multi": false
 },
 "GB E7.24~GB E8.23": {
 "rows": "SSSSSSS",
@@ -4418,11 +4471,6 @@
 "GB F2.18~GB F3.19": {
 "rows": "SSSS?S?",
 "multi": false
-},
-"GB F2.17~GB F3.18": {
-"rows": "DD??SSS",
-"multi": false,
-"from": "default"
 },
 "GB F2.05~GB F3.06": {
 "rows": "SSS?SSS",
@@ -4580,11 +4628,6 @@
 "rows": "DDDD?DD",
 "multi": true
 },
-"GB F10.07~GB F9.08": {
-"rows": "NNND???",
-"multi": true,
-"from": "neighbors"
-},
 "GB F9.07~GB F9.08": {
 "rows": "DDDDD?S",
 "multi": true
@@ -4678,6 +4721,451 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"GB A11.32~GB A12.32": {
+"rows": "SS?SSSS",
+"multi": false
+},
+"GB A25.31~GB A26.31": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"GB A27.34~GB A28.33": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"GB A28.15~GB A29.15": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"GB A29.19~GB A29.20": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"GB A29.20~GB A30.20": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"GB A3.33~GB A4.33": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB A32.21~GB A33.22": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"GB A36.14~GB A36.15": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"GB A36.25~GB A37.26": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"GB A37.03~GB A37.04": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB A37.27~GB A38.27": {
+"rows": "SS?SSSS",
+"multi": false
+},
+"GB A4.33~GB A5.34": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"GB A40.15~GB A41.15": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB A53.09~GB A54.08": {
+"rows": "SSS?D?D",
+"multi": true,
+"from": "neighbors"
+},
+"GB B16.11~GB B16.12": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B34.26~GB B34.27": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"GB B35.30~GB B35.31": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B35.32~GB B36.32": {
+"rows": "SS?SSSS",
+"multi": false
+},
+"GB B54.21~GB B54.22": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"GB B59.11~GB B59.12": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"GB C14.30~GB C15.30": {
+"rows": "NNSSSSS",
+"multi": false
+},
+"GB C25.24~GB C25.25": {
+"rows": "SSSSSSN",
+"multi": false
+},
+"GB A25.35~GB A25.36": {
+"rows": "NNNNNSS",
+"multi": false,
+"from": "neighbors"
+},
+"GB A27.31~GB A28.30": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB A33.35~GB A33.36": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"GB A35.32~GB A35.33": {
+"rows": "DDDD?DD",
+"multi": true
+},
+"GB A6.32~GB A7.33": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB A14.12~GB A15.13": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"GB A18.01~GB B18.34": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"GB A19.08~GB A20.07": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"GB A20.13~GB A20.14": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"GB A21.15~GB A22.15": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"GB A42.25~GB A43.26": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"GB A44.26~GB A45.26": {
+"rows": "SSSS??S",
+"multi": false
+},
+"GB A53.23~GB A54.23": {
+"rows": "S?SSSS?",
+"multi": false
+},
+"GB A54.23~GB A55.23": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"GB A56.22~GB A57.22": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB A57.33~GB A58.32": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"GB A58.31~GB A58.32": {
+"rows": "??SSSSS",
+"multi": false
+},
+"GB A62.30~GB D1.30": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"GB B12.24~GB B13.24": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B14.19~GB B15.20": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"GB B15.13~GB B15.14": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"GB B16.30~GB B16.31": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B16.31~GB B17.32": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B17.21~GB B18.20": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"GB B18.02~GB B19.03": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"GB B20.03~GB B21.03": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"GB B21.03~GB B22.03": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"GB B21.06~GB B22.05": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"GB B22.03~GB B22.04": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B22.04~GB B22.05": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"GB B24.01~GB B24.02": {
+"rows": "SNSS?SS",
+"multi": false
+},
+"GB B26.27~GB B26.28": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"GB B26.28~GB B26.29": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B28.02~GB B28.03": {
+"rows": "SSSSS??",
+"multi": false
+},
+"GB B30.11~GB B31.12": {
+"rows": "?SSS?S?",
+"multi": false
+},
+"GB B31.07~GB B32.07": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B31.12~GB B31.13": {
+"rows": "SSSSS??",
+"multi": false
+},
+"GB B31.14~GB B32.13": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"GB B32.19~GB B32.20": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B33.12~GB B34.11": {
+"rows": "SSSSS??",
+"multi": false
+},
+"GB B33.23~GB B34.23": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B34.11~GB B35.11": {
+"rows": "SSSSDSS",
+"multi": false
+},
+"GB B38.09~GB B39.09": {
+"rows": "SSSSS?D",
+"multi": false
+},
+"GB B38.23~GB B39.23": {
+"rows": "SSSSS??",
+"multi": false
+},
+"GB B4.12~GB B4.13": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"GB B40.21~GB B41.21": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B41.20~GB B42.19": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"GB B42.07~GB B43.07": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B43.07~GB B44.06": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"GB B45.18~GB B46.17": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B46.16~GB B46.17": {
+"rows": "NNSSSS?",
+"multi": false
+},
+"GB B46.16~GB B47.16": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B53.20~GB B54.20": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"GB B55.06~GB B55.07": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B55.31~GB B56.30": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"GB B6.08~GB B7.08": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"GB B60.06~GB B61.06": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"GB B60.08~GB B61.09": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"GB B7.04~GB B7.05": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B7.05~GB B7.06": {
+"rows": "NSSSSS?",
+"multi": false
+},
+"GB B8.01~GB C9.35": {
+"rows": "SSSS?SS",
+"multi": false
+},
+"GB C25.31~GB C25.32": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB C25.35~GB C26.34": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"GB C26.34~GB C27.34": {
+"rows": "NNNNNNS",
+"multi": false,
+"from": "neighbors"
+},
+"GB C30.05~GB C31.05": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB C34.01~GB C34.02": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"GB C56.08~GB C56.09": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB C60.19~GB C60.20": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"GB D10.13~GB D9.13": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"GB D4.23~GB D4.24": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"GB D5.29~GB D5.30": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB D5.31~GB D5.32": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB E1.24~GB E1.25": {
+"rows": "?DSSSSS",
+"multi": true,
+"from": "neighbors"
+},
+"GB E6.24~GB E6.25": {
+"rows": "??SSSSS",
+"multi": false
+},
+"GB F1.24~GB F1.25": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"GB F2.15~GB F3.16": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"GB F2.33~GB F2.34": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"GB A0.08~GB A1.09": {
+"rows": "SSDSSSS",
+"multi": false
+},
+"GB A0.11~GB A1.12": {
+"rows": "?SDDDDD",
+"multi": false,
+"from": "neighbors"
+},
+"GB A0.20~GB A1.20": {
+"rows": "SSSS?S?",
+"multi": false
+},
+"GB A0.24~GB A1.25": {
+"rows": "SS?SSSS",
+"multi": false
+},
+"GB B0.11~GB B1.12": {
+"rows": "SS?SSSS",
+"multi": false
+},
+"GB B0.19~GB B1.19": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB B0.25~GB B1.25": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"GB B0.30~GB B1.30": {
+"rows": "SSDSSSS",
+"multi": false
+},
+"GB C0.11~GB C1.11": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"GB C0.27~GB C1.28": {
+"rows": "DSSSSSS",
+"multi": false
+},
 "GB D10.21~GB D11.22": {
 "rows": "SSSSSS?",
 "multi": false
@@ -4729,7 +5217,7 @@
 "GB D13.35~GB D14.34": {
 "rows": "S??????",
 "multi": false,
-"from": "default"
+"from": "neighbors"
 },
 "GB D13.22~GB D14.22": {
 "rows": "S??SSSS",
@@ -4823,6 +5311,11 @@
 "rows": "??SSSSS",
 "multi": false
 },
+"GB D17.07~GB D18.07": {
+"rows": "NNNNSSS",
+"multi": false,
+"from": "neighbors"
+},
 "GB D17.04~GB D18.04": {
 "rows": "SSSSSSS",
 "multi": false
@@ -4859,6 +5352,11 @@
 "rows": "?SSSSSS",
 "multi": false
 },
+"GB D18.08~GB D19.09": {
+"rows": "NNNNNSS",
+"multi": false,
+"from": "neighbors"
+},
 "GB D18.05~GB D18.06": {
 "rows": "SSSSSSS",
 "multi": false
@@ -4891,6 +5389,10 @@
 "rows": "SSSSS??",
 "multi": false
 },
+"GB D19.09~GB D19.10": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "GB D19.10~GB D20.10": {
 "rows": "SSSSNNN",
 "multi": false
@@ -4907,15 +5409,6 @@
 "rows": "SSSSSSS",
 "multi": false
 },
-"GB D20.26~GB D21.26": {
-"rows": "SNSSSNS",
-"multi": false
-},
-"GB D20.25~GB D21.26": {
-"rows": "NNDS?SS",
-"multi": false,
-"from": "neighbors"
-},
 "GB D20.19~GB D20.20": {
 "rows": "SSSS?SS",
 "multi": false
@@ -4928,19 +5421,24 @@
 "rows": "SSDSSSS",
 "multi": false
 },
+"GB D20.11~GB D21.12": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "GB D21.19~GB D22.18": {
 "rows": "SDSSSSS",
 "multi": false
+},
+"GB D21.12~GB D22.12": {
+"rows": "NNNNNSN",
+"multi": false,
+"from": "neighbors"
 },
 "GB D21.01~GB E20.34": {
 "rows": "SSSSSS?",
 "multi": false
 },
 "GB D21.01~GB D22.01": {
-"rows": "SSSSSSS",
-"multi": false
-},
-"GB D22.29~GB D23.30": {
 "rows": "SSSSSSS",
 "multi": false
 },
@@ -4958,10 +5456,6 @@
 },
 "GB D23.18~GB D24.17": {
 "rows": "SSSSSS?",
-"multi": false
-},
-"GB D23.16~GB D24.16": {
-"rows": "SSSSSSN",
 "multi": false
 },
 "GB D23.14~GB D23.15": {
@@ -5017,14 +5511,13 @@
 "rows": "SSSSSSD",
 "multi": false
 },
-"GB E10.26~GB E11.26": {
-"rows": "SDSSNNN",
-"multi": true,
-"from": "neighbors"
-},
 "GB E10.26~GB E11.27": {
 "rows": "DDDDDDD",
 "multi": true
+},
+"GB E10.24~GB E11.24": {
+"rows": "SSSNSS?",
+"multi": false
 },
 "GB E10.21~GB E11.22": {
 "rows": "SSSSSSS",
@@ -5050,10 +5543,9 @@
 "rows": "DS?D?DD",
 "multi": true
 },
-"GB E11.26~GB E11.27": {
-"rows": "NNS????",
-"multi": true,
-"from": "neighbors"
+"GB E11.24~GB E12.23": {
+"rows": "SSSNSDS",
+"multi": false
 },
 "GB E11.22~GB E12.22": {
 "rows": "SSDSSSS",
@@ -5163,6 +5655,10 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"GB E14.27~GB E15.28": {
+"rows": "DDDDDDD",
+"multi": true
+},
 "GB E14.23~GB E15.23": {
 "rows": "SSSN?SS",
 "multi": false
@@ -5199,6 +5695,10 @@
 "rows": "DDDDDDD",
 "multi": true
 },
+"GB E16.23~GB E17.23": {
+"rows": "SSSNSSS",
+"multi": false
+},
 "GB E16.11~GB E16.12": {
 "rows": "SSSDSSS",
 "multi": false
@@ -5210,11 +5710,6 @@
 "GB E16.10~GB E17.10": {
 "rows": "SSS?SSS",
 "multi": false
-},
-"GB E16.08~GB E16.09": {
-"rows": "????DSS",
-"multi": false,
-"from": "default"
 },
 "GB E17.33~GB E18.33": {
 "rows": "SSSSSSS",
@@ -5308,6 +5803,10 @@
 "rows": "DD?DDDD",
 "multi": true
 },
+"GB E20.22~GB E21.23": {
+"rows": "SSSNSSS",
+"multi": false
+},
 "GB E20.13~GB E20.14": {
 "rows": "SSSSSSS",
 "multi": false
@@ -5328,6 +5827,10 @@
 "GB E21.28~GB E22.28": {
 "rows": "SSDDDDS",
 "multi": true
+},
+"GB E21.23~GB E22.22": {
+"rows": "SSSNSSS",
+"multi": false
 },
 "GB E21.15~GB E21.16": {
 "rows": "SS?SSSS",
@@ -5353,6 +5856,10 @@
 "rows": "DDDDDDD",
 "multi": true
 },
+"GB E22.22~GB E23.22": {
+"rows": "SDSNSSS",
+"multi": false
+},
 "GB E22.16~GB E23.16": {
 "rows": "SSSSSSS",
 "multi": false
@@ -5364,6 +5871,11 @@
 "GB E23.29~GB E24.28": {
 "rows": "DDDDDDD",
 "multi": true
+},
+"GB E23.22~GB E24.21": {
+"rows": "SNNNNSS",
+"multi": false,
+"from": "neighbors"
 },
 "GB E23.16~GB E24.16": {
 "rows": "SSSSSSS",
@@ -5485,6 +5997,10 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"GB F13.16~GB F13.17": {
+"rows": "DSDDDDD",
+"multi": true
+},
 "GB F13.16~GB F14.15": {
 "rows": "DD?DDDD",
 "multi": true
@@ -5569,6 +6085,10 @@
 "rows": "SSS?SSS",
 "multi": false
 },
+"GB F19.31~GB F19.32": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "GB F19.30~GB F19.31": {
 "rows": "?SSSSSS",
 "multi": false
@@ -5603,6 +6123,10 @@
 },
 "GB F20.25~GB F20.26": {
 "rows": "SSSSS?S",
+"multi": false
+},
+"GB F20.24~GB F20.25": {
+"rows": "SSSSSSS",
 "multi": false
 },
 "GB F20.23~GB F20.24": {
@@ -5661,6 +6185,124 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"GB D13.20~GB D14.20": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB D13.35~GB D13.36": {
+"rows": "SSS?SSS",
+"multi": false
+},
+"GB D14.01~GB D14.02": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB D14.33~GB D14.34": {
+"rows": "NNNNNSS",
+"multi": false,
+"from": "neighbors"
+},
+"GB D14.33~GB D15.33": {
+"rows": "NNNNNNN",
+"multi": false,
+"from": "neighbors"
+},
+"GB D18.25~GB D18.26": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB D22.01~GB D23.02": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"GB E11.29~GB E11.30": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"GB E11.30~GB E12.30": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB E12.04~GB E13.04": {
+"rows": "SSSSS??",
+"multi": false
+},
+"GB E12.23~GB E13.24": {
+"rows": "SSSNSS?",
+"multi": false
+},
+"GB E12.26~GB E12.27": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"GB E13.02~GB E13.03": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"GB E13.02~GB F13.35": {
+"rows": "SSSSSSN",
+"multi": false
+},
+"GB E13.24~GB E14.23": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"GB E17.23~GB E18.23": {
+"rows": "SSSNSS?",
+"multi": false
+},
+"GB E18.33~GB E19.34": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"GB E19.02~GB E19.03": {
+"rows": "S?SSSS?",
+"multi": false
+},
+"GB E19.23~GB E20.22": {
+"rows": "DSSNSSS",
+"multi": false
+},
+"GB F13.30~GB F13.31": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB F13.31~GB F13.32": {
+"rows": "SSSSS??",
+"multi": false
+},
+"GB F13.34~GB F13.35": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"GB F14.24~GB F14.25": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"GB F14.24~GB F15.24": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"GB F14.25~GB F14.26": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"GB F15.24~GB F16.23": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"GB F17.23~GB F18.22": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"GB F18.25~GB F19.25": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"GB F20.27~GB F20.28": {
+"rows": "SDSSSSS",
+"multi": false
+},
 "EatG A1.33~EatG A1.34": {
 "rows": "SSSSS?S",
 "multi": false
@@ -5670,6 +6312,10 @@
 "multi": false
 },
 "EatG A1.25~EatG A2.24": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A1.14~EatG A2.14": {
 "rows": "SSSSSSS",
 "multi": false
 },
@@ -5729,11 +6375,31 @@
 "rows": "SSSSSSD",
 "multi": false
 },
+"EatG A5.05~EatG A6.05": {
+"rows": "DSSSSSS",
+"multi": false
+},
 "EatG A6.20~EatG A7.20": {
 "rows": "SDSSSSS",
 "multi": false
 },
+"EatG A6.14~EatG A7.15": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"EatG A6.05~EatG A7.05": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "EatG A7.05~EatG A8.04": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A8.19~EatG A9.19": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A8.04~EatG A9.04": {
 "rows": "SSSSSSS",
 "multi": false
 },
@@ -5743,6 +6409,10 @@
 },
 "EatG A9.16~EatG A9.17": {
 "rows": "SSSS?SS",
+"multi": false
+},
+"EatG A10.03~EatG A9.04": {
+"rows": "SSSSSSS",
 "multi": false
 },
 "EatG A10.19~EatG A11.19": {
@@ -5764,6 +6434,15 @@
 "EatG A11.19~EatG A12.18": {
 "rows": "SS?SSSS",
 "multi": false
+},
+"EatG A11.19~EatG A12.19": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A11.03~EatG A12.02": {
+"rows": "SNNNNNN",
+"multi": false,
+"from": "neighbors"
 },
 "EatG A12.17~EatG A12.18": {
 "rows": "SSS?SSS",
@@ -5877,6 +6556,10 @@
 "rows": "SSSSSS?",
 "multi": false
 },
+"EatG A17.08~EatG A17.09": {
+"rows": "SDSSSSS",
+"multi": false
+},
 "EatG A17.07~EatG A17.08": {
 "rows": "SSDSSSS",
 "multi": false
@@ -5898,6 +6581,10 @@
 "multi": false
 },
 "EatG A19.22~EatG A20.22": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A19.15~EatG A20.14": {
 "rows": "SSSSSSS",
 "multi": false
 },
@@ -6069,6 +6756,10 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"EatG A26.23~EatG A27.23": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "EatG A26.22~EatG A27.22": {
 "rows": "DSSSSSS",
 "multi": false
@@ -6083,6 +6774,10 @@
 },
 "EatG A26.07~EatG A27.07": {
 "rows": "SDSSSSS",
+"multi": false
+},
+"EatG A26.05~EatG A27.06": {
+"rows": "NNNSSSS",
 "multi": false
 },
 "EatG A27.34~EatG A28.33": {
@@ -6100,15 +6795,6 @@
 "EatG A27.26~EatG A27.27": {
 "rows": "?SSSSSS",
 "multi": false
-},
-"EatG A27.22~EatG A28.21": {
-"rows": "SSSDDDD",
-"multi": true
-},
-"EatG A27.21~EatG A27.22": {
-"rows": "SDS?SNN",
-"multi": true,
-"from": "neighbors"
 },
 "EatG A27.20~EatG A27.21": {
 "rows": "SSDSSSS",
@@ -6155,8 +6841,16 @@
 "rows": "DSSSSSS",
 "multi": false
 },
+"EatG A28.23~EatG A28.24": {
+"rows": "SDSSDDD",
+"multi": true
+},
 "EatG A28.24~EatG A29.25": {
 "rows": "DDDDDDD",
+"multi": true
+},
+"EatG A28.23~EatG A29.23": {
+"rows": "DDDDDSD",
 "multi": true
 },
 "EatG A28.22~EatG A29.22": {
@@ -6181,8 +6875,7 @@
 },
 "EatG A28.07~EatG A28.08": {
 "rows": "DDDDDDD",
-"multi": false,
-"from": "neighbors"
+"multi": true
 },
 "EatG A28.06~EatG A28.07": {
 "rows": "SSDSSSS",
@@ -6206,13 +6899,17 @@
 },
 "EatG A29.22~EatG A29.23": {
 "rows": "?DDD???",
-"multi": false,
-"from": "default"
+"multi": true,
+"from": "neighbors"
 },
 "EatG A29.21~EatG A29.22": {
 "rows": "SSS?DDD",
 "multi": false,
-"from": "default"
+"from": "neighbors"
+},
+"EatG A29.20~EatG A29.21": {
+"rows": "SSSSDSS",
+"multi": false
 },
 "EatG A29.19~EatG A29.20": {
 "rows": "SSSSS?S",
@@ -6225,11 +6922,6 @@
 "EatG A29.07~EatG A30.06": {
 "rows": "SS?SSSS",
 "multi": false
-},
-"EatG A30.28~EatG A31.28": {
-"rows": "NNN?S??",
-"multi": true,
-"from": "neighbors"
 },
 "EatG A30.27~EatG A31.28": {
 "rows": "??DD?S?",
@@ -6261,6 +6953,10 @@
 "rows": "SSSSSSD",
 "multi": false
 },
+"EatG A31.17~EatG A32.16": {
+"rows": "DSSSSSS",
+"multi": false
+},
 "EatG A32.31~EatG A33.31": {
 "rows": "SSSSSSN",
 "multi": false
@@ -6283,6 +6979,10 @@
 },
 "EatG A32.05~EatG A33.06": {
 "rows": "SSSSSSD",
+"multi": false
+},
+"EatG A33.31~EatG A34.30": {
+"rows": "?SSSSSS",
 "multi": false
 },
 "EatG A33.30~EatG A34.30": {
@@ -6315,6 +7015,10 @@
 },
 "EatG A34.18~EatG A34.19": {
 "rows": "SSSSSSS",
+"multi": false
+},
+"EatG A34.18~EatG A35.18": {
+"rows": "SSSSSSD",
 "multi": false
 },
 "EatG A34.14~EatG A35.14": {
@@ -6393,6 +7097,10 @@
 "rows": "SSSSSSD",
 "multi": false
 },
+"EatG A38.11~EatG A38.12": {
+"rows": "DSSSSSS",
+"multi": false
+},
 "EatG A38.10~EatG A38.11": {
 "rows": "SS?SSSS",
 "multi": false
@@ -6461,8 +7169,16 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"EatG A41.04~EatG A41.05": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "EatG A41.05~EatG A42.05": {
 "rows": "NSSDSSS",
+"multi": false
+},
+"EatG A41.03~EatG A41.04": {
+"rows": "DSSSSSS",
 "multi": false
 },
 "EatG A41.02~EatG A42.01": {
@@ -6676,8 +7392,7 @@
 },
 "EatG A48.21~EatG A49.21": {
 "rows": "SSSSSSS",
-"multi": true,
-"from": "neighbors"
+"multi": false
 },
 "EatG A48.21~EatG A49.22": {
 "rows": "DDDDDDD",
@@ -6769,6 +7484,10 @@
 },
 "EatG A51.19~EatG A52.18": {
 "rows": "SSSSSSS",
+"multi": false
+},
+"EatG A51.02~EatG A52.01": {
+"rows": "SS?SSSS",
 "multi": false
 },
 "EatG A51.01~EatG B51.34": {
@@ -6867,6 +7586,10 @@
 "rows": "DDDDDDD",
 "multi": true
 },
+"EatG A58.02~EatG A59.02": {
+"rows": "?SSSSSS",
+"multi": false
+},
 "EatG A59.31~EatG A60.31": {
 "rows": "DDDDDDD",
 "multi": true
@@ -6927,6 +7650,10 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"EatG B3.26~EatG B4.25": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "EatG B4.25~EatG B5.26": {
 "rows": "SSSSS?S",
 "multi": false
@@ -6971,16 +7698,16 @@
 "rows": "SSSSS?S",
 "multi": false
 },
+"EatG B11.29~EatG B11.30": {
+"rows": "SSSSSSD",
+"multi": false
+},
 "EatG B11.28~EatG B11.29": {
 "rows": "DSSSSSS",
 "multi": false
 },
 "EatG B11.28~EatG B12.27": {
 "rows": "SSSSSSS",
-"multi": false
-},
-"EatG B12.33~EatG B12.34": {
-"rows": "SSSSSNN",
 "multi": false
 },
 "EatG B12.33~EatG B13.34": {
@@ -7019,6 +7746,10 @@
 "rows": "SS?S?SS",
 "multi": false
 },
+"EatG B14.21~EatG B14.22": {
+"rows": "D?SSSSS",
+"multi": false
+},
 "EatG B14.22~EatG B15.23": {
 "rows": "SSSSS?S",
 "multi": false
@@ -7033,6 +7764,10 @@
 },
 "EatG B14.18~EatG B14.19": {
 "rows": "SSSSSDS",
+"multi": false
+},
+"CB F44.35~EatG B14.18": {
+"rows": "SSSSSSS",
 "multi": false
 },
 "EatG B15.28~EatG B16.28": {
@@ -7140,8 +7875,16 @@
 "rows": "SSSSDSS",
 "multi": false
 },
+"EatG B22.22~EatG B23.22": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "EatG B23.32~EatG B24.31": {
 "rows": "SSSSSSS",
+"multi": false
+},
+"EatG B23.22~EatG B24.21": {
+"rows": "SSSSSSD",
 "multi": false
 },
 "CB F54.35~EatG B23.18": {
@@ -7305,6 +8048,10 @@
 "rows": "S?SSSSS",
 "multi": false
 },
+"EatG B39.24~EatG B40.24": {
+"rows": "SSSSSS?",
+"multi": false
+},
 "EatG B39.20~EatG B39.21": {
 "rows": "SSSS?SS",
 "multi": false
@@ -7402,8 +8149,16 @@
 "rows": "SSSSS??",
 "multi": false
 },
+"EatG B45.32~EatG B45.33": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "EatG B45.32~EatG B46.31": {
 "rows": "SSSDSSS",
+"multi": false
+},
+"EatG B45.31~EatG B45.32": {
+"rows": "SSSSSSS",
 "multi": false
 },
 "EatG B45.29~EatG B45.30": {
@@ -7550,6 +8305,11 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"EatG B56.33~EatG B57.34": {
+"rows": "NNNNNSS",
+"multi": false,
+"from": "neighbors"
+},
 "EatG B56.28~EatG B56.29": {
 "rows": "?SSSSSS",
 "multi": false
@@ -7577,6 +8337,11 @@
 "EatG B59.34~EatG B60.33": {
 "rows": "SSSSDSS",
 "multi": false
+},
+"EatG B59.34~EatG B60.34": {
+"rows": "NNSNNNN",
+"multi": false,
+"from": "neighbors"
 },
 "EatG B59.27~EatG B60.26": {
 "rows": "SSSSSSS",
@@ -7622,6 +8387,10 @@
 "rows": "DDDNDDD",
 "multi": true
 },
+"EatG C1.01~EatG C2.01": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "EatG D1.31~EatG D2.30": {
 "rows": "SDSSSSS",
 "multi": false
@@ -7661,6 +8430,11 @@
 "CB F16.31~CB F16.32": {
 "rows": "SSSSS?S",
 "multi": false
+},
+"CB F16.31~CB F17.31": {
+"rows": "SSSNNNN",
+"multi": false,
+"from": "neighbors"
 },
 "CB F17.31~CB F18.30": {
 "rows": "SSSSSDS",
@@ -7729,11 +8503,6 @@
 "CB F26.34~CB F27.34": {
 "rows": "S?SSSSS",
 "multi": false
-},
-"CB F28.33~CB F28.34": {
-"rows": "???SSNN",
-"multi": false,
-"from": "neighbors"
 },
 "CB F28.33~CB F29.34": {
 "rows": "SSS?S?S",
@@ -7879,6 +8648,10 @@
 "rows": "SSNSSSS",
 "multi": false
 },
+"CB G6.33~CB G6.34": {
+"rows": "SSSSSDD",
+"multi": false
+},
 "CB G21.34~CB G21.35": {
 "rows": "SSSDSSS",
 "multi": false
@@ -7915,16 +8688,6 @@
 "rows": "S?DSSSS",
 "multi": false
 },
-"CB G28.33~CB G28.34": {
-"rows": "???????",
-"multi": false,
-"from": "neighbors"
-},
-"CB G28.32~CB G28.33": {
-"rows": "???SSNN",
-"multi": false,
-"from": "neighbors"
-},
 "CB G28.32~CB G29.33": {
 "rows": "SS?S???",
 "multi": false,
@@ -7943,9 +8706,26 @@
 "rows": "?SSSSSS",
 "multi": false
 },
+"CB G29.28~CB G29.29": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "CB G30.33~CB G31.33": {
 "rows": "SS?D?SS",
 "multi": false
+},
+"CB G30.32~CB G30.33": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"CB G30.31~CB G30.32": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"CB G30.30~CB G30.31": {
+"rows": "NNNNSSS",
+"multi": false,
+"from": "neighbors"
 },
 "CB G30.30~CB G31.30": {
 "rows": "SSSS?DS",
@@ -7959,10 +8739,445 @@
 "rows": "SSSDSSS",
 "multi": false
 },
+"EatG A56.09~EatG A56.10": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG A27.23~EatG A28.22": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"EatG A27.25~EatG A27.26": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG A35.29~EatG A35.30": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"CB F23.35~CB F23.36": {
+"rows": "SSSDSSS",
+"multi": false
+},
+"CB F27.34~CB F28.33": {
+"rows": "SSSSSSN",
+"multi": false
+},
+"CB F43.32~CB F43.33": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"CB F43.33~CB F43.34": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"CB F52.35~EatG B21.18": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"CB F54.33~CB F54.34": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"CB G28.27~CB G29.28": {
+"rows": "??SSSSS",
+"multi": false
+},
+"EatG A1.30~EatG A1.31": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG A1.31~EatG A1.32": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A1.32~EatG A1.33": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A1.34~EatG A2.34": {
+"rows": "NNNNNNN",
+"multi": false,
+"from": "neighbors"
+},
+"EatG A10.02~EatG A10.03": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A10.17~EatG A9.17": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A12.19~EatG A13.19": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG A14.19~EatG A15.20": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A15.02~EatG A16.01": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A15.20~EatG A16.20": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"EatG A16.11~EatG A17.11": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG A17.15~EatG A18.14": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"EatG A19.14~EatG A20.14": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"EatG A2.03~EatG A3.04": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"EatG A2.14~EatG A3.15": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"EatG A2.34~EatG A3.35": {
+"rows": "NNNNSS?",
+"multi": false,
+"from": "neighbors"
+},
+"EatG A20.14~EatG A21.15": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A21.14~EatG A21.15": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG A21.15~EatG A21.16": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"EatG A23.11~EatG A23.12": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG A24.04~EatG A25.05": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG A24.17~EatG A25.18": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG A25.19~EatG A26.19": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A26.30~EatG A27.31": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"EatG A27.27~EatG A27.28": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"EatG A28.08~EatG A28.09": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"EatG A28.12~EatG A28.13": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"EatG A29.21~EatG A30.20": {
+"rows": "SS?SSSS",
+"multi": false
+},
+"EatG A29.33~EatG A30.32": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A30.06~EatG A31.06": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"EatG A30.20~EatG A31.20": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG A30.32~EatG A31.32": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"EatG A31.06~EatG A32.05": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A31.17~EatG A31.18": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"EatG A34.06~EatG A35.07": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"EatG A34.30~EatG A34.31": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"EatG A36.17~EatG A37.18": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A36.26~EatG A36.27": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A41.02~EatG A41.03": {
+"rows": "SSDSSSS",
+"multi": false
+},
+"EatG A41.09~EatG A41.10": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"EatG A41.19~EatG A41.20": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG A41.19~EatG A42.18": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"EatG A41.21~EatG A41.22": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"EatG A41.23~EatG A41.24": {
+"rows": "SSDSSSS",
+"multi": false
+},
+"EatG A43.07~EatG A43.08": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"EatG A43.07~EatG A44.06": {
+"rows": "SSSSS??",
+"multi": false
+},
+"EatG A43.13~EatG A43.14": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG A43.18~EatG A44.18": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"EatG A46.05~EatG A47.05": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG A46.28~EatG A46.29": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"EatG A47.04~EatG A48.03": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"EatG A49.21~EatG A50.20": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"EatG A50.04~EatG A50.05": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG A50.19~EatG A51.19": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG A51.27~EatG A52.27": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"EatG A52.18~EatG A53.18": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"EatG A53.01~EatG B52.34": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A53.17~EatG A54.16": {
+"rows": "SS?SSSS",
+"multi": false
+},
+"EatG A53.28~EatG A54.28": {
+"rows": "DDDDDDD",
+"multi": true
+},
+"EatG A54.01~EatG B54.34": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A55.12~EatG A56.11": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"EatG A58.02~EatG A59.03": {
+"rows": "??SSSSS",
+"multi": false
+},
+"EatG A7.15~EatG A8.15": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG A7.20~EatG A8.19": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"EatG A8.15~EatG A9.16": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"EatG B11.32~EatG B11.33": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"EatG B16.27~EatG B17.27": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"EatG B16.28~EatG B17.29": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG B18.32~EatG B18.33": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"EatG B19.23~EatG B20.22": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG B20.33~EatG B21.33": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG B25.18~EatG B26.18": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG B25.19~EatG B25.20": {
+"rows": "SS?SSSS",
+"multi": false
+},
+"EatG B25.21~EatG B26.21": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"EatG B26.18~EatG B27.18": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG B26.21~EatG B27.21": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG B28.30~EatG B28.31": {
+"rows": "SSSSDSS",
+"multi": false
+},
+"EatG B36.31~EatG B37.31": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"EatG B37.20~EatG B37.21": {
+"rows": "NSSSSSS",
+"multi": false
+},
+"EatG B38.22~EatG B38.23": {
+"rows": "SSDSSSS",
+"multi": false
+},
+"EatG B40.18~EatG B40.19": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"EatG B41.27~EatG B41.28": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"EatG B41.30~EatG B41.31": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG B42.28~EatG B42.29": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG B43.26~EatG B43.27": {
+"rows": "S?SSSSD",
+"multi": false
+},
+"EatG B50.22~EatG B51.22": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG B51.33~EatG B51.34": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG B53.18~EatG B53.19": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG B57.28~EatG B58.27": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG B57.32~EatG B58.31": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG B58.31~EatG B59.31": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG B59.31~EatG B60.30": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"EatG B61.31~EatG B62.30": {
+"rows": "SSSSDSS",
+"multi": false
+},
+"EatG C1.29~EatG C1.30": {
+"rows": "SSSNSS?",
+"multi": false
+},
+"EatG C1.29~EatG C2.28": {
+"rows": "?SSSNS?",
+"multi": false
+},
+"EatG C1.30~EatG C2.30": {
+"rows": "SS?NSSS",
+"multi": false
+},
+"EatG C2.33~EatG C3.34": {
+"rows": "??D?SDD",
+"multi": true,
+"from": "neighbors"
+},
 "EatG C3.35~EatG C4.34": {
 "rows": "DD?SS??",
-"multi": false,
-"from": "default"
+"multi": true,
+"from": "neighbors"
 },
 "EatG C3.26~EatG C3.27": {
 "rows": "?SSNSSS",
@@ -7992,6 +9207,18 @@
 "rows": "NSSNSSS",
 "multi": false
 },
+"EatG C4.15~EatG C5.15": {
+"rows": "SS?SSSS",
+"multi": false
+},
+"EatG C5.14~EatG C5.15": {
+"rows": "SSSNSS?",
+"multi": false
+},
+"EatG C5.14~EatG C6.13": {
+"rows": "SSSNNSS",
+"multi": false
+},
 "EatG C7.34~EatG C8.34": {
 "rows": "D?DS?DD",
 "multi": true
@@ -8004,6 +9231,14 @@
 "rows": "SSSNDSS",
 "multi": false
 },
+"EatG C8.01~EatG D8.34": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG C8.01~EatG C9.02": {
+"rows": "DSSNSSS",
+"multi": false
+},
 "EatG C9.04~EatG C9.05": {
 "rows": "SSSNSSS",
 "multi": false
@@ -8012,12 +9247,20 @@
 "rows": "SSSNSSS",
 "multi": false
 },
+"EatG C9.02~EatG C9.03": {
+"rows": "SSSNSDS",
+"multi": false
+},
 "EatG C13.31~EatG C14.30": {
 "rows": "SSSNNSS",
 "multi": false
 },
 "EatG C14.29~EatG C15.29": {
 "rows": "SSS?SSS",
+"multi": false
+},
+"EatG C16.25~EatG C17.25": {
+"rows": "SSSNSSS",
 "multi": false
 },
 "EatG C23.34~EatG C24.33": {
@@ -8032,9 +9275,25 @@
 "rows": "DDDSDDD",
 "multi": true
 },
+"EatG C27.30~EatG C28.30": {
+"rows": "SSSNSDS",
+"multi": false
+},
 "EatG C28.34~EatG C29.35": {
 "rows": "DDDNDDD",
 "multi": true
+},
+"EatG C28.30~EatG C29.31": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C29.31~EatG C30.31": {
+"rows": "SSDNSSS",
+"multi": false
+},
+"EatG C30.31~EatG C31.32": {
+"rows": "DSSNSSS",
+"multi": false
 },
 "EatG C31.31~EatG C31.32": {
 "rows": "SS?NSSS",
@@ -8048,16 +9307,57 @@
 "rows": "SS?NNSS",
 "multi": false
 },
+"EatG C34.25~EatG C34.26": {
+"rows": "?SSNSSS",
+"multi": false
+},
 "EatG C40.18~EatG C40.19": {
 "rows": "SSSNSSS",
 "multi": false
+},
+"EatG C43.15~EatG C44.14": {
+"rows": "NSSNS?S",
+"multi": false
+},
+"EatG C44.34~EatG C45.34": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C45.32~EatG C45.33": {
+"rows": "SSSN?SS",
+"multi": false
+},
+"EatG C45.32~EatG C46.31": {
+"rows": "NNNNSSS",
+"multi": false,
+"from": "neighbors"
 },
 "EatG C46.11~EatG C46.12": {
 "rows": "SSSNSSS",
 "multi": false
 },
+"EatG C46.08~EatG C47.08": {
+"rows": "SSSND?S",
+"multi": false
+},
+"EatG C47.09~EatG C48.09": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C48.30~EatG C49.30": {
+"rows": "SSSNSS?",
+"multi": false
+},
+"EatG C48.09~EatG C49.10": {
+"rows": "SSSNSSS",
+"multi": false
+},
 "EatG C48.03~EatG C49.03": {
 "rows": "SS?NSSS",
+"multi": false
+},
+"EatG C49.10~EatG C50.10": {
+"rows": "SSSNS??",
 "multi": false
 },
 "EatG C49.03~EatG C50.02": {
@@ -8072,6 +9372,14 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"EatG C51.13~EatG C51.14": {
+"rows": "S?SNSSS",
+"multi": false
+},
+"EatG C51.14~EatG C52.14": {
+"rows": "S?SNSSS",
+"multi": false
+},
 "EatG C51.12~EatG C51.13": {
 "rows": "SSSNSSS",
 "multi": false
@@ -8082,6 +9390,14 @@
 },
 "EatG C51.01~EatG D50.34": {
 "rows": "SSSSSS?",
+"multi": false
+},
+"EatG C52.14~EatG C53.15": {
+"rows": "SSSNSSD",
+"multi": false
+},
+"EatG C53.15~EatG C54.15": {
+"rows": "SSSNSDS",
 "multi": false
 },
 "EatG C53.01~EatG C53.02": {
@@ -8098,6 +9414,14 @@
 "rows": "D?SSSSD",
 "multi": false
 },
+"EatG C54.29~EatG C55.29": {
+"rows": "SNNNSSS",
+"multi": false
+},
+"EatG C54.15~EatG C55.16": {
+"rows": "SSSNSSS",
+"multi": false
+},
 "EatG C54.01~EatG C55.01": {
 "rows": "SSSSSDS",
 "multi": false
@@ -8106,12 +9430,36 @@
 "rows": "SSSNSS?",
 "multi": false
 },
+"EatG C55.27~EatG C56.26": {
+"rows": "NSSNSSS",
+"multi": false
+},
+"EatG C55.16~EatG C55.17": {
+"rows": "?SSNSSS",
+"multi": false
+},
+"EatG C55.17~EatG C56.17": {
+"rows": "SSSNSSS",
+"multi": false
+},
 "EatG C55.01~EatG D56.34": {
 "rows": "SSSSNNN",
 "multi": false
 },
+"EatG C56.17~EatG C57.18": {
+"rows": "SSSNSSS",
+"multi": false
+},
 "EatG C57.25~EatG C57.26": {
 "rows": "SSSNSSS",
+"multi": false
+},
+"EatG C57.25~EatG C58.24": {
+"rows": "SDSNSSS",
+"multi": false
+},
+"EatG C57.18~EatG C58.18": {
+"rows": "SDSNSSS",
 "multi": false
 },
 "EatG C58.23~EatG C58.24": {
@@ -8126,6 +9474,18 @@
 "rows": "SSSNSS?",
 "multi": false
 },
+"EatG C60.19~EatG C61.19": {
+"rows": "SSSNDSS",
+"multi": false
+},
+"EatG C61.21~EatG C62.21": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C61.19~EatG C62.18": {
+"rows": "SSDNSSS",
+"multi": false
+},
 "EatG C62.23~EatG C62.24": {
 "rows": "SSSNSSS",
 "multi": false
@@ -8134,10 +9494,18 @@
 "rows": "SSSN?SS",
 "multi": false
 },
+"EatG C62.21~EatG C62.22": {
+"rows": "SSSNSDS",
+"multi": false
+},
 "EatG C63.29~EatG C63.30": {
 "rows": "NNNNSSS",
 "multi": false,
-"from": "default"
+"from": "neighbors"
+},
+"EatG C63.28~EatG C63.29": {
+"rows": "NSSNSSS",
+"multi": false
 },
 "EatG C63.27~EatG C63.28": {
 "rows": "SSSNSSS",
@@ -8231,6 +9599,10 @@
 "rows": "SSSSS?S",
 "multi": false
 },
+"EatG D7.28~EatG D7.29": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "EatG D7.28~EatG D8.27": {
 "rows": "DSSSSSS",
 "multi": false
@@ -8272,12 +9644,11 @@
 "multi": false,
 "from": "neighbors"
 },
-"EatG D14.26~EatG D14.27": {
-"rows": "???SNNN",
-"multi": false,
-"from": "neighbors"
-},
 "EatG D14.27~EatG D15.28": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG D14.26~EatG D15.27": {
 "rows": "SSSSSSS",
 "multi": false
 },
@@ -8309,12 +9680,20 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"EatG D21.29~EatG D22.29": {
+"rows": "SSSSSSD",
+"multi": false
+},
 "EatG D22.29~EatG D23.30": {
 "rows": "SSSSSSS",
 "multi": false
 },
 "EatG D23.30~EatG D24.29": {
 "rows": "SSS?SSS",
+"multi": false
+},
+"EatG D24.29~EatG D25.30": {
+"rows": "SSSSSSS",
 "multi": false
 },
 "EatG D25.30~EatG D26.30": {
@@ -8525,10 +9904,6 @@
 "rows": "SSS?SSS",
 "multi": false
 },
-"EatG D52.34~EatG D53.34": {
-"rows": "SSSNNSN",
-"multi": false
-},
 "EatG D56.34~EatG D57.34": {
 "rows": "SSSS?SS",
 "multi": false
@@ -8597,7 +9972,15 @@
 "rows": "?S?SSSN",
 "multi": false
 },
+"EatG E10.10~EatG E9.11": {
+"rows": "SSSS?SS",
+"multi": false
+},
 "EatG E10.10~EatG E11.11": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG E11.11~EatG E12.10": {
 "rows": "SSSSSSS",
 "multi": false
 },
@@ -8608,6 +9991,11 @@
 "EatG E13.10~EatG E14.10": {
 "rows": "SSSSSSS",
 "multi": false
+},
+"EatG E14.09~EatG E14.10": {
+"rows": "SSNNNNN",
+"multi": false,
+"from": "neighbors"
 },
 "EatG E14.10~EatG E15.11": {
 "rows": "SSD?SSS",
@@ -8641,19 +10029,27 @@
 "rows": "SSSSSSD",
 "multi": false
 },
-"EatG E16.33~EatG E17.33": {
-"rows": "SDSSNNN",
+"EatG E15.07~EatG E15.08": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG E15.06~EatG E15.07": {
+"rows": "NNNNNNN",
 "multi": false,
 "from": "neighbors"
+},
+"EatG E15.06~EatG E16.05": {
+"rows": "SSSNNNN",
+"multi": false,
+"from": "neighbors"
+},
+"EatG E16.34~EatG E16.35": {
+"rows": "DSSSSSS",
+"multi": false
 },
 "EatG E16.32~EatG E16.33": {
 "rows": "SSSSSSS",
 "multi": false
-},
-"EatG E16.33~EatG E17.34": {
-"rows": "SDSSNNN",
-"multi": false,
-"from": "neighbors"
 },
 "EatG E16.30~EatG E16.31": {
 "rows": "SSSSSSS",
@@ -8687,6 +10083,10 @@
 "rows": "SSSDSSS",
 "multi": false
 },
+"EatG E16.02~EatG E17.02": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "CB G32.33~CB G33.34": {
 "rows": "SSSDSSS",
 "multi": false
@@ -8697,6 +10097,10 @@
 },
 "CB G33.34~CB G34.34": {
 "rows": "SD?SSSS",
+"multi": false
+},
+"CB G33.29~CB G34.28": {
+"rows": "DSSSSSS",
 "multi": false
 },
 "CB G34.27~CB G34.28": {
@@ -8791,7 +10195,549 @@
 "rows": "SSDSSSS",
 "multi": false
 },
+"CB H55.29~CB H56.28": {
+"rows": "SNNNNNS",
+"multi": false,
+"from": "neighbors"
+},
 "CB H56.28~CB H57.28": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG E16.02~EatG E16.03": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"CB G34.35~EatG D4.18": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"CB H48.35~EatG E17.02": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"CB H57.27~CB H57.28": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"EatG C15.34~EatG C15.35": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C45.33~EatG C45.34": {
+"rows": "SSDNSSS",
+"multi": false
+},
+"EatG C47.06~EatG C47.07": {
+"rows": "SDSNSSS",
+"multi": false
+},
+"EatG C47.07~EatG C47.08": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C47.08~EatG C47.09": {
+"rows": "SSSNNSS",
+"multi": false
+},
+"EatG C49.30~EatG C50.29": {
+"rows": "SSSNS?S",
+"multi": false
+},
+"EatG C59.19~EatG C60.19": {
+"rows": "SSSNSSD",
+"multi": false
+},
+"EatG C62.24~EatG C62.25": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"CB G34.34~CB G34.35": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"CB H48.34~CB H48.35": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG C10.05~EatG C9.05": {
+"rows": "SS?NSSS",
+"multi": false
+},
+"EatG C10.05~EatG C9.06": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG C10.34~EatG C11.35": {
+"rows": "DDDNDDD",
+"multi": true
+},
+"EatG C10.34~EatG C9.35": {
+"rows": "DDNNDDD",
+"multi": true
+},
+"EatG C11.35~EatG C12.34": {
+"rows": "DDDNNDD",
+"multi": true
+},
+"EatG C12.34~EatG C13.35": {
+"rows": "DDDSD?D",
+"multi": true
+},
+"EatG C13.31~EatG C14.31": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C13.35~EatG C14.34": {
+"rows": "DDDNND?",
+"multi": true
+},
+"EatG C14.29~EatG C14.30": {
+"rows": "S??NSSS",
+"multi": false
+},
+"EatG C14.31~EatG C14.32": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C14.32~EatG C15.33": {
+"rows": "SSSNDSS",
+"multi": false
+},
+"EatG C14.34~EatG C15.35": {
+"rows": "DDDNDDD",
+"multi": true
+},
+"EatG C15.28~EatG C15.29": {
+"rows": "?SSNSSS",
+"multi": false
+},
+"EatG C15.28~EatG C16.27": {
+"rows": "DSSNNSS",
+"multi": false
+},
+"EatG C15.33~EatG C15.34": {
+"rows": "SSSNS?S",
+"multi": false
+},
+"EatG C16.25~EatG C16.26": {
+"rows": "SSSNSS?",
+"multi": false
+},
+"EatG C16.26~EatG C16.27": {
+"rows": "SSSN?SS",
+"multi": false
+},
+"EatG C2.01~EatG C3.02": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"EatG C2.20~EatG C3.20": {
+"rows": "SDSNNSS",
+"multi": false
+},
+"EatG C2.24~EatG C3.25": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"EatG C2.28~EatG C3.29": {
+"rows": "S?SSSSS",
+"multi": false
+},
+"EatG C21.35~EatG C22.34": {
+"rows": "DDDNDDD",
+"multi": true
+},
+"EatG C22.34~EatG C23.34": {
+"rows": "DDDNSD?",
+"multi": true
+},
+"EatG C25.34~EatG C26.34": {
+"rows": "DDDNDDD",
+"multi": true
+},
+"EatG C26.34~EatG C27.35": {
+"rows": "?DSSSDD",
+"multi": true,
+"from": "neighbors"
+},
+"EatG C3.02~EatG C4.01": {
+"rows": "SSSSN?S",
+"multi": false
+},
+"EatG C3.27~EatG C3.28": {
+"rows": "SSSNSSD",
+"multi": false
+},
+"EatG C3.28~EatG C3.29": {
+"rows": "SSSN?SS",
+"multi": false
+},
+"EatG C3.34~EatG C4.34": {
+"rows": "DDDNSDD",
+"multi": true
+},
+"EatG C30.34~EatG C30.35": {
+"rows": "SSSNS??",
+"multi": false
+},
+"EatG C30.34~EatG C31.34": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C31.31~EatG C32.30": {
+"rows": "SSSN?SS",
+"multi": false
+},
+"EatG C31.32~EatG C31.33": {
+"rows": "SDSNNSS",
+"multi": false
+},
+"EatG C31.33~EatG C31.34": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C32.30~EatG C33.30": {
+"rows": "SSDNSSS",
+"multi": false
+},
+"EatG C33.28~EatG C33.29": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C33.29~EatG C33.30": {
+"rows": "SSSNSDS",
+"multi": false
+},
+"EatG C34.25~EatG C35.25": {
+"rows": "SSSNSDS",
+"multi": false
+},
+"EatG C35.25~EatG C36.24": {
+"rows": "SSSN?SS",
+"multi": false
+},
+"EatG C36.23~EatG C36.24": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C36.23~EatG C37.23": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C37.22~EatG C37.23": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C37.22~EatG C38.21": {
+"rows": "S?SNSS?",
+"multi": false
+},
+"EatG C38.20~EatG C38.21": {
+"rows": "?SSNSSS",
+"multi": false
+},
+"EatG C38.20~EatG C39.20": {
+"rows": "SSSNDSS",
+"multi": false
+},
+"EatG C39.20~EatG C40.19": {
+"rows": "SSDNSSS",
+"multi": false
+},
+"EatG C4.01~EatG C5.02": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C4.34~EatG C5.34": {
+"rows": "DDDDSDD",
+"multi": true
+},
+"EatG C40.18~EatG C41.18": {
+"rows": "SSSN??S",
+"multi": false
+},
+"EatG C41.18~EatG C42.18": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C42.18~EatG C43.18": {
+"rows": "SSSN?SS",
+"multi": false
+},
+"EatG C43.15~EatG C43.16": {
+"rows": "SSSNDSS",
+"multi": false
+},
+"EatG C43.16~EatG C43.17": {
+"rows": "SSDNSSS",
+"multi": false
+},
+"EatG C43.17~EatG C43.18": {
+"rows": "SSSNNSS",
+"multi": false
+},
+"EatG C44.13~EatG C44.14": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C44.13~EatG C45.13": {
+"rows": "SSSNS??",
+"multi": false
+},
+"EatG C44.34~EatG C44.35": {
+"rows": "DSSNSSS",
+"multi": false
+},
+"EatG C45.10~EatG C45.11": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C45.10~EatG C46.09": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C45.11~EatG C46.11": {
+"rows": "SSSNS?S",
+"multi": false
+},
+"EatG C45.13~EatG C46.12": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C46.08~EatG C46.09": {
+"rows": "S?SNSSS",
+"multi": false
+},
+"EatG C46.31~EatG C47.31": {
+"rows": "SS?NSSS",
+"multi": false
+},
+"EatG C47.05~EatG C47.06": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C47.05~EatG C48.04": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C47.31~EatG C48.30": {
+"rows": "DSSNSSS",
+"multi": false
+},
+"EatG C48.03~EatG C48.04": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C5.02~EatG C5.03": {
+"rows": "SSSNS?S",
+"multi": false
+},
+"EatG C5.03~EatG C6.03": {
+"rows": "SSSSNSS",
+"multi": false
+},
+"EatG C5.34~EatG C6.34": {
+"rows": "DDDNDDD",
+"multi": true
+},
+"EatG C50.01~EatG C50.02": {
+"rows": "SSSNS?S",
+"multi": false
+},
+"EatG C50.11~EatG C51.12": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C50.29~EatG C51.30": {
+"rows": "SSSN?SS",
+"multi": false
+},
+"EatG C51.30~EatG C52.29": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C52.29~EatG C53.29": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C53.29~EatG C54.29": {
+"rows": "SSSNNSS",
+"multi": false
+},
+"EatG C55.28~EatG C55.29": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C56.26~EatG C57.26": {
+"rows": "SD?NSSS",
+"multi": false
+},
+"EatG C58.21~EatG C58.22": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C58.21~EatG C59.21": {
+"rows": "SS?NSSS",
+"multi": false
+},
+"EatG C58.22~EatG C58.23": {
+"rows": "SSSNSDS",
+"multi": false
+},
+"EatG C59.20~EatG C59.21": {
+"rows": "SS?NSSS",
+"multi": false
+},
+"EatG C6.03~EatG C7.03": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C6.11~EatG C6.12": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C6.11~EatG C7.11": {
+"rows": "SDSNSSS",
+"multi": false
+},
+"EatG C6.12~EatG C6.13": {
+"rows": "SSSNSSD",
+"multi": false
+},
+"EatG C6.34~EatG C7.34": {
+"rows": "DDDNSD?",
+"multi": true
+},
+"EatG C60.19~EatG C60.20": {
+"rows": "SSSN?SS",
+"multi": false
+},
+"EatG C60.20~EatG C61.21": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C62.25~EatG C62.26": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C62.26~EatG C63.27": {
+"rows": "?S?NSSS",
+"multi": false
+},
+"EatG C7.03~EatG C8.03": {
+"rows": "?SSNNSS",
+"multi": false
+},
+"EatG C7.09~EatG C7.10": {
+"rows": "SSSNSSS",
+"multi": false
+},
+"EatG C7.09~EatG C8.08": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG C7.10~EatG C7.11": {
+"rows": "S?SNSSS",
+"multi": false
+},
+"EatG C8.03~EatG C9.04": {
+"rows": "SSSSNSS",
+"multi": false
+},
+"EatG C8.06~EatG C9.06": {
+"rows": "?SSNSSS",
+"multi": false
+},
+"EatG C8.34~GB F16.01": {
+"rows": "DDDNDDD",
+"multi": true
+},
+"EatG D3.30~EatG D4.29": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"EatG D32.32~EatG D33.33": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"EatG D4.23~EatG D4.24": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"EatG D4.24~EatG D5.25": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG D41.31~EatG D41.32": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"EatG D43.23~EatG D44.23": {
+"rows": "??SSSSS",
+"multi": false
+},
+"EatG D45.25~EatG D46.25": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"EatG D47.26~EatG D48.26": {
+"rows": "SSDSSSS",
+"multi": false
+},
+"EatG D48.26~EatG D48.27": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG D5.24~EatG D6.23": {
+"rows": "???SSSS",
+"multi": false
+},
+"EatG E15.12~EatG E15.13": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"EatG E15.13~EatG E15.14": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG E15.14~EatG E15.15": {
+"rows": "SSSS?SS",
+"multi": false
+},
+"EatG E15.18~EatG E15.19": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"EatG E15.19~EatG E15.20": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG E16.20~EatG E16.21": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"EatG E16.23~EatG E16.24": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"EatG E16.25~EatG E16.26": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"EatG E16.26~EatG E16.27": {
+"rows": "SSSSS?S",
+"multi": false
+},
+"EatG E16.29~EatG E16.30": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"EatG E16.31~EatG E16.32": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"EatG E16.33~EatG E16.34": {
 "rows": "SSSSSSS",
 "multi": false
 },
@@ -8805,6 +10751,10 @@
 },
 "CB F18.12~CB F19.12": {
 "rows": "SNSSSSS",
+"multi": false
+},
+"CB F18.04~CB F19.05": {
+"rows": "DSSSSSS",
 "multi": false
 },
 "CB F19.12~CB F20.11": {
@@ -8855,6 +10805,10 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"CB F23.25~CB F24.24": {
+"rows": "NNNSSSS",
+"multi": false
+},
 "CB F23.11~CB F24.10": {
 "rows": "SSSSSSS",
 "multi": false
@@ -8865,6 +10819,10 @@
 },
 "CB F24.23~CB F24.24": {
 "rows": "SSSSSSS",
+"multi": false
+},
+"CB F24.22~CB F24.23": {
+"rows": "DSSSSSS",
 "multi": false
 },
 "CB F24.22~CB F25.22": {
@@ -8879,6 +10837,14 @@
 "rows": "NSS?SSS",
 "multi": false
 },
+"CB F24.07~CB F25.08": {
+"rows": "SS?NNSS",
+"multi": false
+},
+"CB F25.22~CB F26.21": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "CB F25.11~CB F25.12": {
 "rows": "SSSSS?S",
 "multi": false
@@ -8891,6 +10857,10 @@
 "rows": "SSSSSS?",
 "multi": false
 },
+"CB F25.08~CB F25.09": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "CB F26.21~CB F27.21": {
 "rows": "SSSDSSS",
 "multi": false
@@ -8898,6 +10868,11 @@
 "CB F26.12~CB F27.13": {
 "rows": "NSS?SSS",
 "multi": false
+},
+"CB F27.21~CB F28.20": {
+"rows": "SS?SNNN",
+"multi": false,
+"from": "neighbors"
 },
 "CB F27.13~CB F27.14": {
 "rows": "SSSS?SS",
@@ -8935,6 +10910,11 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"CB F30.17~CB F30.18": {
+"rows": "NNNNNNN",
+"multi": false,
+"from": "neighbors"
+},
 "CB F30.17~CB F31.17": {
 "rows": "SSSSSSS",
 "multi": false
@@ -8951,6 +10931,11 @@
 "rows": "S?SSSSS",
 "multi": false
 },
+"CB F31.18~CB F31.19": {
+"rows": "SSNNNNN",
+"multi": false,
+"from": "neighbors"
+},
 "CB F31.17~CB F32.16": {
 "rows": "S?SSSNS",
 "multi": false
@@ -8961,6 +10946,10 @@
 },
 "CB F32.21~CB F33.22": {
 "rows": "SSSSSSS",
+"multi": false
+},
+"CB F32.15~CB F32.16": {
+"rows": "SSSSNNN",
 "multi": false
 },
 "CB F32.15~CB F33.15": {
@@ -8974,6 +10963,11 @@
 "CB F33.14~CB F33.15": {
 "rows": "NNSSSSS",
 "multi": false
+},
+"CB F33.14~CB F34.13": {
+"rows": "NNSNNNS",
+"multi": false,
+"from": "neighbors"
 },
 "CB F34.23~CB F34.24": {
 "rows": "SSSSSSS",
@@ -9018,6 +11012,11 @@
 "CB F37.11~CB F38.10": {
 "rows": "SSSSDSS",
 "multi": false
+},
+"CB F38.10~CB F39.10": {
+"rows": "NNNSNNN",
+"multi": false,
+"from": "neighbors"
 },
 "CB F39.10~CB F40.09": {
 "rows": "S?SSSSS",
@@ -9077,6 +11076,10 @@
 },
 "CB F51.11~CB F52.10": {
 "rows": "SSSSSSS",
+"multi": false
+},
+"CB F55.08~CB F56.07": {
+"rows": "NNNSSSS",
 "multi": false
 },
 "CB F56.07~CB F57.08": {
@@ -9163,6 +11166,10 @@
 "rows": "SSDSSSS",
 "multi": false
 },
+"CB G8.03~CB G8.04": {
+"rows": "?SSSSSS",
+"multi": false
+},
 "CB G8.04~CB G9.05": {
 "rows": "SSS?SSS",
 "multi": false
@@ -9177,6 +11184,10 @@
 },
 "CB G10.07~CB G9.07": {
 "rows": "SSSSSSS",
+"multi": false
+},
+"CB G9.05~CB G9.06": {
+"rows": "NSSSSS?",
 "multi": false
 },
 "CB G10.01~CB G9.02": {
@@ -9323,6 +11334,11 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"CB G18.02~CB G19.03": {
+"rows": "SNNNSS?",
+"multi": false,
+"from": "neighbors"
+},
 "CB G19.24~CB G20.23": {
 "rows": "?SSSSSS",
 "multi": false
@@ -9335,6 +11351,11 @@
 "CB G19.12~CB G20.12": {
 "rows": "S?SSSSS",
 "multi": false
+},
+"CB G19.10~CB G19.11": {
+"rows": "NNNNNNN",
+"multi": false,
+"from": "neighbors"
 },
 "CB G19.08~CB G19.09": {
 "rows": "S?SSSSS",
@@ -9372,6 +11393,10 @@
 "rows": "SSSSSSD",
 "multi": false
 },
+"CB G20.20~CB G20.21": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "CB G20.21~CB G21.22": {
 "rows": "SSS?SSS",
 "multi": false
@@ -9388,6 +11413,15 @@
 "rows": "NNNSNSS",
 "multi": false,
 "from": "neighbors"
+},
+"CB G20.16~CB G20.17": {
+"rows": "NNNNSNS",
+"multi": false,
+"from": "neighbors"
+},
+"CB G20.15~CB G20.16": {
+"rows": "SSSSSS?",
+"multi": false
 },
 "CB G20.14~CB G20.15": {
 "rows": "DSSSSSS",
@@ -9465,6 +11499,16 @@
 "rows": "SSS?SSS",
 "multi": false
 },
+"CB G24.07~CB G24.08": {
+"rows": "SSSNNNN",
+"multi": false,
+"from": "neighbors"
+},
+"CB G24.08~CB G25.09": {
+"rows": "NNNNNNN",
+"multi": false,
+"from": "neighbors"
+},
 "CB G24.04~CB G25.05": {
 "rows": "S?SSSSS",
 "multi": false
@@ -9486,6 +11530,10 @@
 "multi": false
 },
 "CB G26.09~CB G27.10": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"CB G26.05~CB G27.05": {
 "rows": "SSSSSSS",
 "multi": false
 },
@@ -9585,10 +11633,6 @@
 "rows": "SSSSSDS",
 "multi": false
 },
-"CB G30.06~CB G31.06": {
-"rows": "SSSSS?N",
-"multi": false
-},
 "CB G31.14~CB G31.15": {
 "rows": "SSSSSSS",
 "multi": false
@@ -9597,18 +11641,9 @@
 "rows": "SSSSSSS",
 "multi": false
 },
-"CB G31.06~CB G31.07": {
-"rows": "SSSSDS?",
-"multi": false
-},
 "CB J4.33~CB J4.34": {
 "rows": "SSSS??S",
 "multi": false
-},
-"CB J4.14~CB J5.15": {
-"rows": "NN?SSSN",
-"multi": false,
-"from": "default"
 },
 "CB J18.23~CB J19.23": {
 "rows": "SSSSDSS",
@@ -9629,6 +11664,11 @@
 "CB J20.24~CB J20.25": {
 "rows": "SS?SSSS",
 "multi": false
+},
+"CB J20.25~CB J21.26": {
+"rows": "?SNNNN?",
+"multi": false,
+"from": "neighbors"
 },
 "CB J20.21~CB J20.22": {
 "rows": "S???SSS",
@@ -9722,16 +11762,6 @@
 "rows": "SSSSS?D",
 "multi": false
 },
-"CB J26.03~CB J26.04": {
-"rows": "S???NNN",
-"multi": false,
-"from": "default"
-},
-"CB J26.03~CB J27.04": {
-"rows": "DD?NNNN",
-"multi": false,
-"from": "default"
-},
 "CB J27.32~CB J28.32": {
 "rows": "SSNSSSS",
 "multi": false
@@ -9750,14 +11780,6 @@
 },
 "CB J28.13~CB J29.13": {
 "rows": "DSSSSSS",
-"multi": false
-},
-"CB J28.03~CB J29.03": {
-"rows": "NNSSSSD",
-"multi": false
-},
-"CB J28.03~CB J29.04": {
-"rows": "SSSSSNS",
 "multi": false
 },
 "CB J29.33~CB J30.32": {
@@ -9780,10 +11802,6 @@
 "rows": "DSSSSSS",
 "multi": false
 },
-"CB J29.03~CB J29.04": {
-"rows": "SSSSNSS",
-"multi": false
-},
 "CB J30.33~CB J31.33": {
 "rows": "SSSSSSS",
 "multi": false
@@ -9804,6 +11822,10 @@
 "rows": "NS?SSNS",
 "multi": false
 },
+"CB J31.29~CB J31.30": {
+"rows": "NSSNSSS",
+"multi": false
+},
 "CB J31.28~CB J31.29": {
 "rows": "?SSSSSS",
 "multi": false
@@ -9822,6 +11844,49 @@
 },
 "CB J31.11~CB J32.10": {
 "rows": "SSDSNNS",
+"multi": false
+},
+"CB G10.08~CB G11.08": {
+"rows": "NNNNNSS",
+"multi": false,
+"from": "neighbors"
+},
+"CB J27.14~CB J27.15": {
+"rows": "SSSNNNS",
+"multi": false
+},
+"CB G19.09~CB G19.10": {
+"rows": "SSNSSSS",
+"multi": false
+},
+"CB G27.25~CB G27.26": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"CB G27.26~CB G27.27": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"CB G30.06~CB G31.07": {
+"rows": "NNNSNNN",
+"multi": false,
+"from": "neighbors"
+},
+"CB G31.07~CB G32.07": {
+"rows": "NNNNNNN",
+"multi": false,
+"from": "neighbors"
+},
+"CB G31.13~CB G32.13": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"CB G31.14~CB G32.13": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"CB J26.31~CB J27.32": {
+"rows": "?SSSNSS",
 "multi": false
 },
 "CB G33.12~CB G33.13": {
@@ -9876,6 +11941,10 @@
 "rows": "SSD?SSS",
 "multi": false
 },
+"CB G36.26~CB G37.26": {
+"rows": "DSSSSSS",
+"multi": false
+},
 "CB G36.07~CB G37.07": {
 "rows": "SDSSSSS",
 "multi": false
@@ -9921,6 +11990,14 @@
 "rows": "SSSSDSS",
 "multi": false
 },
+"CB G39.23~CB G39.24": {
+"rows": "SSSSSDS",
+"multi": false
+},
+"CB G39.23~CB G40.22": {
+"rows": "SSSSSS?",
+"multi": false
+},
 "CB G39.14~CB G39.15": {
 "rows": "SSSSSSS",
 "multi": false
@@ -9952,6 +12029,11 @@
 "CB G40.03~CB G41.03": {
 "rows": "SSS?SSS",
 "multi": false
+},
+"CB G41.16~CB G42.16": {
+"rows": "SSNNNNS",
+"multi": false,
+"from": "neighbors"
 },
 "CB G41.07~CB G42.06": {
 "rows": "?SSSSSS",
@@ -9991,7 +12073,8 @@
 },
 "CB G43.01~CB J42.34": {
 "rows": "SDD?DDD",
-"multi": true
+"multi": false,
+"from": "neighbors"
 },
 "CB G44.22~CB G45.22": {
 "rows": "SSS?SSS",
@@ -10245,6 +12328,11 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"CB H45.01~CB H45.02": {
+"rows": "NNDNNNN",
+"multi": false,
+"from": "neighbors"
+},
 "CB H45.02~CB H46.02": {
 "rows": "SS?SSSS",
 "multi": false
@@ -10397,6 +12485,10 @@
 "rows": "SSSSSSS",
 "multi": false
 },
+"CB H60.18~CB H60.19": {
+"rows": "?SSSSSS",
+"multi": false
+},
 "CB H61.23~CB H62.22": {
 "rows": "SSDSSSS",
 "multi": false
@@ -10415,14 +12507,6 @@
 },
 "CB J33.10~CB J34.09": {
 "rows": "DDDSSSS",
-"multi": false
-},
-"CB J33.04~CB J34.03": {
-"rows": "SSSSSSS",
-"multi": false
-},
-"CB J33.03~CB J34.03": {
-"rows": "SSSSSSS",
 "multi": false
 },
 "CB J34.33~CB J35.34": {
@@ -10444,6 +12528,11 @@
 "CB J36.33~CB J37.34": {
 "rows": "SSS?SSS",
 "multi": false
+},
+"CB J36.08~CB J37.08": {
+"rows": "?SSNNN?",
+"multi": false,
+"from": "default"
 },
 "CB J37.34~CB J38.34": {
 "rows": "SSSDSSS",
@@ -10490,6 +12579,10 @@
 "rows": "DSSSSDD",
 "multi": false
 },
+"CB J41.34~CB J42.34": {
+"rows": "DSSSSSS",
+"multi": false
+},
 "CB J41.04~CB J41.05": {
 "rows": "SSSSSSS",
 "multi": false
@@ -10526,12 +12619,20 @@
 "rows": "NSSSDSS",
 "multi": false
 },
+"CB J45.32~CB J46.31": {
+"rows": "SDSSSSS",
+"multi": false
+},
 "CB J45.03~CB J46.03": {
 "rows": "SS?SSSS",
 "multi": false
 },
 "CB J45.02~CB J46.02": {
 "rows": "SSSSS??",
+"multi": false
+},
+"CB J46.31~CB J47.31": {
+"rows": "SDSSSSS",
 "multi": false
 },
 "CB J46.04~CB J47.04": {
@@ -10674,11 +12775,6 @@
 "CB K6.21~CB K7.21": {
 "rows": "SSSSSNN",
 "multi": false
-},
-"CB K6.20~CB K7.21": {
-"rows": "NNSS?DS",
-"multi": false,
-"from": "neighbors"
 },
 "CB K7.22~CB K8.21": {
 "rows": "DS?SSSS",
@@ -10873,6 +12969,11 @@
 "rows": "?SSSSSS",
 "multi": false
 },
+"CB K22.08~CB K23.09": {
+"rows": "DNNNNNN",
+"multi": false,
+"from": "neighbors"
+},
 "CB K23.15~CB K24.15": {
 "rows": "???SSSS",
 "multi": false
@@ -11013,6 +13114,10 @@
 "rows": "S?S?SSS",
 "multi": false
 },
+"CB K40.12~CB K41.13": {
+"rows": "SSSNSN?",
+"multi": false
+},
 "CB K40.08~CB K41.08": {
 "rows": "SSSSSSS",
 "multi": false
@@ -11053,6 +13158,18 @@
 "rows": "SDSSSSS",
 "multi": false
 },
+"CB K43.27~CB K43.28": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"CB K43.25~CB K43.26": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"CB K43.24~CB K43.25": {
+"rows": "DSSSSSS",
+"multi": false
+},
 "CB K43.22~CB K43.23": {
 "rows": "?SSSSSS",
 "multi": false
@@ -11073,6 +13190,11 @@
 "rows": "SSSS?SS",
 "multi": false
 },
+"CB K44.33~CB K45.34": {
+"rows": "SNNNSSD",
+"multi": false,
+"from": "neighbors"
+},
 "CB K44.19~CB K44.20": {
 "rows": "SSSSDSS",
 "multi": false
@@ -11083,6 +13205,10 @@
 },
 "CB K44.17~CB K44.18": {
 "rows": "SSSSDSS",
+"multi": false
+},
+"CB K44.16~CB K44.17": {
+"rows": "SSSNSNS",
 "multi": false
 },
 "CB K44.07~CB K45.07": {
@@ -11096,11 +13222,6 @@
 "CB K46.07~CB K47.07": {
 "rows": "SSSS?SS",
 "multi": false
-},
-"CB K47.23~CB K47.24": {
-"rows": "?????DN",
-"multi": false,
-"from": "default"
 },
 "CB K47.07~CB K48.06": {
 "rows": "SSSSDSS",
@@ -11122,6 +13243,10 @@
 "rows": "SSSSSDS",
 "multi": false
 },
+"CB K52.04~CB K53.04": {
+"rows": "SSSSSSS",
+"multi": false
+},
 "CB K53.04~CB K54.03": {
 "rows": "SSSS?D?",
 "multi": false
@@ -11129,11 +13254,6 @@
 "CB K54.03~CB K55.03": {
 "rows": "SSS?SSS",
 "multi": false
-},
-"CB K54.03~CB K55.04": {
-"rows": "?S?S???",
-"multi": false,
-"from": "neighbors"
 },
 "CB K55.02~CB K55.03": {
 "rows": "DSSSSSS",
@@ -11143,16 +13263,128 @@
 "rows": "S?SSSSS",
 "multi": false
 },
-"CB K57.23~CB K58.22": {
+"CB G32.13~CB G33.13": {
+"rows": "?DDD???",
+"multi": false,
+"from": "neighbors"
+},
+"CB H57.26~CB H57.27": {
 "rows": "SSSSSSS",
 "multi": false
 },
-"CB K58.22~CB K59.23": {
+"CB J34.08~CB J35.09": {
+"rows": "NNNNSSS",
+"multi": false,
+"from": "neighbors"
+},
+"CB J43.04~CB J44.03": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"CB K11.25~CB K12.25": {
+"rows": "SSNNNNN",
+"multi": false,
+"from": "neighbors"
+},
+"CB K24.09~CB K25.09": {
+"rows": "SSSSNSS",
+"multi": false
+},
+"CB K29.09~CB K30.08": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"CB K43.21~CB K43.22": {
 "rows": "SSSSSSS",
 "multi": false
 },
-"CB K59.23~CB K60.22": {
+"CB K43.23~CB K43.24": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"CB K43.26~CB K43.27": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"CB G32.07~CB G33.07": {
+"rows": "NNNNNNN",
+"multi": false,
+"from": "neighbors"
+},
+"CB G36.13~CB G37.14": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"CB G40.15~CB G41.16": {
+"rows": "?SSSSSS",
+"multi": false
+},
+"CB G41.23~CB G42.22": {
+"rows": "SSSSSS?",
+"multi": false
+},
+"CB G42.01~CB J42.34": {
+"rows": "?S?SSSS",
+"multi": false
+},
+"CB G43.07~CB G44.07": {
+"rows": "SS?SSSS",
+"multi": false
+},
+"CB G52.01~CB G53.02": {
+"rows": "SSSS?D?",
+"multi": false
+},
+"CB G62.05~CB G62.06": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"CB H46.04~CB H46.05": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"CB H49.14~CB H49.15": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"CB H52.15~CB H52.16": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"CB J47.31~CB J48.30": {
+"rows": "SDDSSSS",
+"multi": false
+},
+"CB K10.17~CB K9.18": {
 "rows": "SSSSSSS",
+"multi": false
+},
+"CB K11.17~CB K12.16": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"CB K14.27~CB K14.28": {
+"rows": "DSSSSSS",
+"multi": false
+},
+"CB K15.10~CB K15.11": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"CB K43.29~CB K43.30": {
+"rows": "SDSSSSS",
+"multi": false
+},
+"CB K44.31~CB K44.32": {
+"rows": "SSSSSSD",
+"multi": false
+},
+"CB K7.20~CB K7.21": {
+"rows": "SSSSSSS",
+"multi": false
+},
+"CB H62.22~CB H63.23": {
+"rows": "SSSSSS?",
 "multi": false
 }
 }
