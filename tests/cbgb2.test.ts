@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -618,7 +618,7 @@ describe('해상 수송 (19.0, 항구 1.7)', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
     for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     expect(currentStep(s.pos).id).toBe('mv.move');
-    expect(CBGB2_RULES.seaCap(s, 'allied')).toBe(2); // 1942년 소련 해상 수송량 2
+    expect(CBGB2_RULES.seaCap(s, 'allied')).toBe(5); // 1942년 소련 해상 수송량: 흑해 2 + 카스피해 3 (바다별로 따로 셈)
     const u = s.units.find((x) => x.side === 'allied' && onMap(x) && x.kind === 'combat' && x.re <= 1 && x.steps === 1)!;
     u.hex = 'CB J4.33'; u.orientation = 'move'; u.mode = null; u.mpSpent = 0; u.moved = false; // 노보로시스크
     const go = (to: string) => { const t = structuredClone(s); seaShip(t, ctx, [u.id], 0, 'CB J4.33', to); return t; };
@@ -630,6 +630,43 @@ describe('해상 수송 (19.0, 항구 1.7)', () => {
     expect(() => go('CB G29.33')).toThrow(/케르치 해협/); // 로스토프 (아조프해)
     expect(seaRouteBlocked(s, 'allied', 'CB K54.03', 'CB H59.18')).toBeNull(); // 카스피해끼리
     expect(seaRouteBlocked(s, 'allied', 'box:South Edge', 'CB J4.33')).toBeNull(); // 박스는 간섭하지 않음
+  });
+});
+
+describe('바다별 해상 수송량과 남쪽 끝 박스 항구 (1.12a, 3.3)', () => {
+  it('흑해와 카스피해를 따로 센다: 소련 1942년 흑해 2 SP·카스피해 3 SP, 독일은 카스피해 불가', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    updateControl(s);
+    const NOVO = 'CB J4.33', TUAP = 'CB J18.23', MAKH = 'CB K54.03', ASTR = 'CB H59.18';
+    expect(routeBody(NOVO, TUAP)).toBe('black');
+    expect(routeBody(MAKH, ASTR)).toBe('caspian');
+    expect(routeBody(SOUTH_BOX, MAKH)).toBe('caspian');
+    expect(routeBody(SOUTH_BOX, NOVO)).toBe('black');
+    expect(seaRouteBlocked(s, 'allied', NOVO, TUAP, 8)).toBeNull();
+    expect(seaRouteBlocked(s, 'allied', NOVO, TUAP, 9)).toMatch(/흑해 해상 수송량 부족/);
+    expect(seaRouteBlocked(s, 'allied', MAKH, ASTR, 12)).toBeNull();
+    expect(seaRouteBlocked(s, 'allied', MAKH, ASTR, 13)).toMatch(/카스피해 해상 수송량 부족/);
+    expect(seaRouteBlocked(s, 'axis', MAKH, ASTR, 1)).toMatch(/카스피해 해상 수송량 부족/);
+    // 흑해에서 쓴 것은 카스피해 한도를 줄이지 않는다
+    afterSeaShip(s, 'allied', NOVO, TUAP, 8);
+    expect(seaUsedT(s, 'allied', 'black')).toBe(8);
+    expect(seaRouteBlocked(s, 'allied', NOVO, TUAP, 1)).toMatch(/흑해/);
+    expect(seaRouteBlocked(s, 'allied', MAKH, ASTR, 12)).toBeNull();
+    // 다음 턴에는 다시 찬다
+    s.pos.turn += 1;
+    expect(seaUsedT(s, 'allied', 'black')).toBe(0);
+  });
+  it('남쪽 끝 박스의 항구는 바다마다 3 SP: 카스피해로 3 SP를 보낸 뒤에는 더 못 보내지만 흑해 쪽 항구는 따로', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    updateControl(s);
+    const MAKH = 'CB K54.03', NOVO = 'CB J4.33';
+    expect(seaRouteBlocked(s, 'allied', SOUTH_BOX, MAKH, 8)).toBeNull();
+    afterSeaShip(s, 'allied', SOUTH_BOX, MAKH, 8);
+    expect(seaRouteBlocked(s, 'allied', SOUTH_BOX, MAKH, 4)).toBeNull();
+    afterSeaShip(s, 'allied', SOUTH_BOX, MAKH, 4);
+    cbMarkers(s).sea!.used['allied:caspian'] = 0; // 수송량은 남았다고 치고 항구 용량만 본다
+    expect(seaRouteBlocked(s, 'allied', MAKH, SOUTH_BOX, 1)).toMatch(/남쪽 끝 박스의 카스피해 항구 용량 부족/);
+    expect(seaRouteBlocked(s, 'allied', SOUTH_BOX, NOVO, 8)).toBeNull();
   });
 });
 

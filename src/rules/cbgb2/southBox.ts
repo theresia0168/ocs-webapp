@@ -5,7 +5,8 @@
 //   - 흑해와 카스피해에 각각 3 SP 항구가 있는 것으로 친다 (해상 수송의 출발·도착지).
 // 엔진의 박스 훅(GameRules.boxes)과 '아군 박스' 훅(unlimitedSupplyBox)에 꽂는다.
 // 가정: 이 '평소 이동'은 소련 자기 이동 단계(이동·돌파·반응의 이동 단계)에 하고, 박스를 드나든 유닛은 그 단계의 이동을 마친 것으로 한다.
-// 아직 안 넣은 것: 철도로 박스 드나들기, 박스 항구의 3 SP 용량(지금은 용량 제한 없음)과 바다 구분, 박스의 항공기,
+// 박스 항구의 3 SP 용량과 바다 구분은 ports.ts (seaRouteBlocked).
+// 아직 안 넣은 것: 철도로 박스 드나들기, 박스의 항공기,
 //   박스에서의 재건(HQ 노릇)·무료 항공 정비, 증원을 박스로 받기.
 
 import { logp, RuleError, unitById, type GameRules, type GameState } from '../../engine/game';

@@ -50,7 +50,7 @@ import { moscowFeature, moscowRebuildBlocked } from './moscow';
 import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
 import { redAirBlocked } from './redAirForce';
-import { portSourceBlocked, seaRouteBlocked } from './ports';
+import { afterSeaShip, portSourceBlocked, seaRouteBlocked } from './ports';
 import { guardsAirFeature } from './guardsAir';
 import { guardsCorpsFeature } from './guardsCorps';
 import { ooaFeature } from './ooa';
@@ -90,7 +90,7 @@ export { WORKER_LIMIT, STALINGRAD_WORKERS, stalingradWorkerProblem, workerHexOk,
 export { moscowRebuildBlocked, withholdArrivals } from './moscow';
 export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { axisHqServes } from './axisHq';
-export { portSourceBlocked, seaRouteBlocked } from './ports';
+export { afterSeaShip, portSourceBlocked, routeBody, seaCapBy, seaRouteBlocked, seaUsedT, SOUTH_BOX_PORT_T } from './ports';
 export { SOUTH_BOX, southBoxInPlay, southBoxStars } from './southBox';
 export { exchangeCandidates, exchangePair, guardsPool } from './guardsExchange';
 export { GUARDS_EXCHANGE_UNITS } from './guardsExchangeData';
@@ -194,7 +194,8 @@ export const CBGB2_RULES: GameRules = {
   replsExpireEndOfPhase: false,
   airStripsAllowed: true, // 가정값 (시리즈 규칙 15.3)
   portCapacityT: cbPortCapacityT,
-  seaRouteBlocked, // 1.7: 같은 바다의 항구끼리만
+  seaRouteBlocked, // 1.7: 같은 바다의 항구끼리만, 바다별 수송량, 남쪽 끝 박스 항구 3 SP
+  afterSeaShip,
   // 3.3 남쪽 끝 박스: 소련 유닛이 별 헥스와 오가는 박스, 해상 수송의 출발·도착지
   boxes: southBoxes,
   unlimitedSupplyBox: southBoxFriendly,

@@ -175,13 +175,13 @@ export const cbRailCapOf: GameRules['railCap'] = (s, side) => {
     return side === 'allied' && moscowFallen(s) ? halve(cap) : cap;
 };
 
-/** 해상 수송: 소련 흑해 4(1941)/2(1942 이후) — Case Blue 지도를 쓸 때. 독일 흑해 1은 세바스토폴을 가진 뒤에만 (표의 주). 카스피해 3은 따로 (미구현) */
+/** 해상 수송: 소련 흑해 4(1941)/2(1942 이후) — Case Blue 지도를 쓸 때. 독일 흑해 1은 세바스토폴을 가진 뒤에만 (표의 주). 소련은 카스피해 3을 더한 합계 (엔진의 수송량은 하나 — 바다별 한도는 ports.ts) */
 export const cbSeaCapOf: GameRules['seaCap'] = (s, side) => {
   const sc = cbScenario(s);
     const d = cbDate(s.pos.turn);
     if (!sc?.mapSets?.includes('CB') || !d) return 0;
     if (side === 'axis') return SEVASTOPOL.every((h) => !cbOutsideArea(h, s) && holder(s, h) === 'axis') ? 1 : 0;
-    return d[0] <= 1941 ? 4 : 2;
+    return (d[0] <= 1941 ? 4 : 2) + 3; // 흑해 + 카스피해 3 — 바다별 한도는 ports.ts의 seaRouteBlocked가 따로 센다
 };
 
 export const supplyTableFeature: CbFeature = { name: '1.5 보급표', beforeArrivals: supplyRoll };

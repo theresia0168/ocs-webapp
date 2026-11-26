@@ -106,7 +106,7 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
     if (!isBox(h) && ctx.rules.portUsable && !ctx.rules.portUsable(h, side) && !lstPortAt(s, h, side)) throw new RuleError(`${h}: 이 진영이 쓸 수 없는 항구 (1.2c)`);
   }
   if (isBox(from) && isBox(to)) throw new RuleError('박스 사이 이동은 해상 수송 대상이 아님');
-  { const why = ctx.rules.seaRouteBlocked?.(s, side, from, to); if (why) throw new RuleError(why); }
+  { const why = ctx.rules.seaRouteBlocked?.(s, side, from, to, load); if (why) throw new RuleError(why); }
   const capFrom = isBox(from) ? Infinity : portCapacityT(s, ctx, from, side) - (s.ports[from]?.usedT ?? 0);
   const capTo = isBox(to) ? Infinity : portCapacityT(s, ctx, to, side) - (s.ports[to]?.usedT ?? 0);
   const single = units.length === 1 && !tokens; // 19.0a 큰 유닛 하나는 전체 용량으로
@@ -121,6 +121,7 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
   }
   for (const p of [from, to]) { if (isBox(p)) continue; const ps = s.ports[p] ?? (s.ports[p] = { owner: side, hits: 0, usedT: 0 }); ps.usedT += single ? Infinity : load; }
   s.seaCapUsed[side] += load / 4;
+  ctx.rules.afterSeaShip?.(s, side, from, to, load);
   for (const u of units) { u.hex = to; u.moved = true; u.phaseStartHex = to; u.transportUsed = 'sea'; }
   const nm = (h: string) => (isBox(h) ? `${h.slice(4)} 박스` : h);
   logp(s, `해상 수송: ${nm(from)} → ${nm(to)} (${load}T 환산${tokens ? `, 보급 ${tokens}T` : ''}) — 남은 수송량 ${ctx.rules.seaCap(s, side) * 4 - s.seaCapUsed[side] * 4}T`);
