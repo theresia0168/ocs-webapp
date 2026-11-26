@@ -10,7 +10,7 @@ import { applyStepLosses, payBarrageSupply, type Ctx, type SupplyPlan } from './
 import {
   BARRAGE_COLUMNS, BARRAGE_TABLE, densityShift, FACILITY_COLUMNS, FACILITY_TABLE, shipToShore,
 } from '../rules/ocs43-charts';
-import { currentRE, face, isCombatUnit, onMap, otherSide, type Side, type Unit } from './units';
+import { currentRE, face, isCombatUnit, isMultiShip, onMap, otherSide, type Side, type Unit } from './units';
 
 export type FireType = 'artillery' | 'air' | 'naval';
 
@@ -222,7 +222,7 @@ export function antiShip(s: GameState, target: GameState['ships'][number], stren
       target.capacity = Math.max(0, (target.capacity ?? 1) - 1);
       if (!target.capacity) { target.dead = true; target.hex = null; }
     } else if (target.damaged) { target.dead = true; target.hex = null; }
-    else { target.damaged = true; target.slow = true; }
+    else { target.damaged = true; if (!isMultiShip(target)) target.slow = true; } // 18.1f: 여러 척 카운터는 손상돼도 정상 속도
     target.dg = true;
   };
   let eff = '효과 없음';

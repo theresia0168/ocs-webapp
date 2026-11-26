@@ -14,7 +14,7 @@ import { accessibleDumps, ensureFuel, payTokens, railCargoNet, railNetwork, rail
 import { DUMP_BLOW } from '../rules/ocs43-charts';
 import {
   currentRE, effectiveMA, engineerCapable, face, isCombatUnit, isDukw, onMap, otherSide, transportEquivalent,
-  type Ship, type Side, type Unit, landedTransportBlock, cargoRE,
+  type Ship, type Side, type Unit, landedTransportBlock, cargoRE, isMultiShip,
 } from './units';
 
 function needStep(s: GameState, ids: string[], msg: string): void {
@@ -212,9 +212,12 @@ export function blowDump(s: GameState, hex: HexId, tokens?: number): void {
 
 // ---------------- 함선 (18.1) ----------------
 
-/** 함선 속도 (18.1a): DUKW 8, 느린 함선·상륙정 10, 나머지 20 */
+/** 함선 속도 (18.1f): DUKW 8, 느린 함선·상륙정 10, 나머지 20. 손상된 한 척짜리는 느려지지만 여러 척 카운터(구축함·순양함)는 정상 속도 */
 export function shipSpeed(sh: Ship): number {
-  return sh.name.includes('DUKW') ? 8 : sh.slow || sh.kind === 'landingCraft' ? 10 : 20;
+  if (sh.name.includes('DUKW')) return 8;
+  if (sh.kind === 'landingCraft') return 10;
+  if (isMultiShip(sh)) return 20; // 예전 저장에서 손상으로 slow가 켜졌어도 정상 속도
+  return sh.slow ? 10 : 20;
 }
 
 /** 함선이 이번 페이즈에 더 갈 수 있는 헥스와 그곳까지 쓴 이동력 (지금 헥스 포함). 이동을 마쳤으면 지금 헥스만 */

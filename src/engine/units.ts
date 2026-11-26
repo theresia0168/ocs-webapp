@@ -334,6 +334,11 @@ const TRANSPORT_KO: Record<NonNullable<Unit['transportUsed']>, string> = { rail:
 export function isFighter(a: Aircraft): boolean { return a.airType === 'F' || a.airType === 'F/T'; }
 export function isTransport(a: Aircraft): boolean { return a.airType === 'Tpt' || a.airType === 'T/Tpt'; }
 
+/** 여러 척을 묶은 함선 카운터 (구축함·순양함 등 — 18.1f: 손상돼도 정상 속도) */
+export function isMultiShip(sh: Pick<Ship, 'kind' | 'name'>): boolean {
+  return sh.kind === 'ship' && /destroyers|cruisers|DDs|CLs|CAs/i.test(sh.name);
+}
+
 export interface Ship {
   id: string;
   side: Side;

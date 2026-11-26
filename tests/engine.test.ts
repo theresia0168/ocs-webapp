@@ -2696,3 +2696,14 @@ describe('함선도 6.1g (다른 유닛·함선이 움직이면 앞 함선 이�
     expect(shipReach(s, ctx, s.ships.find((x) => x.id === 'B')!).size).toBe(1); // 이동을 마쳐 지금 헥스만
   });
 });
+
+describe('함선 속도 (18.1f)', () => {
+  it('손상된 한 척짜리(항모)는 10, 여러 척 카운터(구축함·순양함)는 손상돼도 20, 상륙정은 10', async () => {
+    const { shipSpeed } = await import('../src/engine/logistics');
+    const base = { side: 'allied' as const, barrage: 1, barrageDamaged: 1, range: 1, flak: 0, protection: 1, dg: false, hex: '5.05', mpSpent: 0, firedGroundTurn: null, firedPhase: false, dead: false };
+    expect(shipSpeed({ ...base, id: 'd', name: 'RN Destroyers', kind: 'ship', slow: true, damaged: true })).toBe(20); // 예전 저장처럼 slow가 켜져 있어도
+    expect(shipSpeed({ ...base, id: 'c', name: 'Formidable', kind: 'carrier', slow: true, damaged: true })).toBe(10);
+    expect(shipSpeed({ ...base, id: 'k', name: 'Formidable', kind: 'carrier', slow: false, damaged: false })).toBe(20);
+    expect(shipSpeed({ ...base, id: 'l', name: 'LST', kind: 'landingCraft', slow: true, damaged: false })).toBe(10);
+  });
+});

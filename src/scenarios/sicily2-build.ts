@@ -10,7 +10,7 @@ import { hexDistance } from '../engine/hexgrid';
 import type { MapData } from '../engine/mapdata';
 import type { GameState } from '../engine/game';
 import { newGame } from '../engine/state';
-import { isCombatUnit, onMap, type Aircraft, type Dump, type Ship, type Side, type Unit, type UnitDef } from '../engine/units';
+import { isCombatUnit, isMultiShip, onMap, type Aircraft, type Dump, type Ship, type Side, type Unit, type UnitDef } from '../engine/units';
 import { ISLAND_ARRIVAL_BOX } from '../rules/sicily2/boxes';
 import { BOX_OWNER } from '../rules/sicily2';
 import { SICILY2_SCENARIOS } from './sicily2-scenarios';
@@ -128,7 +128,7 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
     if (!c) continue;
     const s = shipFromCounter(c, placeOf(r.loc));
     s.id = r.id;
-    if (r.damaged) { s.damaged = true; if (s.kind === 'ship') s.slow = true; }
+    if (r.damaged) { s.damaged = true; if (s.kind !== 'landingCraft' && !isMultiShip(s)) s.slow = true; } // 18.1f: 여러 척 카운터(구축함·순양함)는 손상돼도 정상 속도
     if (r.capacity) s.capacity = r.capacity;
     if (r.deployed && /LST/.test(c.name)) s.portDeployed = true; // 시나리오의 'Deployed LST Port'
     if (r.loc.dead) { s.dead = true; s.hex = null; }
