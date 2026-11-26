@@ -5,7 +5,7 @@ import { hexDistance, setAxialCoords } from '../src/engine/hexgrid';
 import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata';
 import { reachable, search, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
-import { inTraceSupply, supplyCoverage, type Ctx } from '../src/engine/supply';
+import { inTraceSupply, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
@@ -334,6 +334,13 @@ describe('파르티잔 (4.4)', () => {
     expect(partisansLeft(s)).toBe(5);
     expect(() => feat().actions!['partisan-rail']!(structuredClone(s), ctx, rail)).toThrow(/이미 이번 달/);
     expect(feat().hexActions!(s, map, rail).map((a) => a.id)).toContain('partisan-cut-info');
+    // 차단한 헥스에서 타는 추축 철도 수송은 두 배, 소련의 철도 수송에는 영향 없음
+    expect(CBGB2_RULES.railInterdicted!(s, 'axis')).toEqual([rail]);
+    expect(CBGB2_RULES.railInterdicted!(s, 'allied')).toEqual([]);
+    for (const u of s.units) if (u.hex === rail) u.hex = null;
+    s.control[rail] = 'axis';
+    expect(railRoute(s, ctx, 'axis', rail, rail)).toEqual({ factor: 2, multi: false, tz: true });
+    expect(railRoute(structuredClone({ ...s, control: { ...s.control, [rail]: 'allied' } }), ctx, 'allied', rail, rail)!.factor).toBe(1);
     // 구역 밖 (Case Blue 지도 남쪽 끝)
     expect(partisanZone(map, 'CB K30.05')).toBe(false);
     expect(() => feat().actions!['partisan-rail']!(structuredClone(s), ctx, 'CB K30.05')).toThrow(/10헥스 안/);

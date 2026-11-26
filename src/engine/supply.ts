@@ -439,6 +439,7 @@ export function ensureFuel(s: GameState, ctx: Ctx, u: Unit): string | null {
 export function trainbustingZone(s: GameState, ctx: Ctx, side: Side): Set<HexId> {
   const z = new Set<HexId>();
   for (const t of s.trainbusting) if (t.bySide !== side) { z.add(t.hex); for (const n of ctx.map.neighbors(t.hex)) z.add(n); }
+  for (const h of ctx.rules.railInterdicted?.(s, side) ?? []) z.add(h); // 타이틀 전용 차단 (그 헥스만)
   return z;
 }
 

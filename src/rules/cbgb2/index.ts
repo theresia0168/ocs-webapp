@@ -54,7 +54,7 @@ import { afterSeaShip, portSourceBlocked, seaRouteBlocked } from './ports';
 import { guardsAirFeature } from './guardsAir';
 import { guardsCorpsFeature } from './guardsCorps';
 import { ooaFeature } from './ooa';
-import { partisansFeature } from './partisans';
+import { partisanRailCuts, partisansFeature } from './partisans';
 import { guardsExchangeFeature } from './guardsExchange';
 import { skiFeature } from './ski';
 import { SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southBoxes, southBoxFeature, southBoxFriendly } from './southBox';
@@ -198,6 +198,7 @@ export const CBGB2_RULES: GameRules = {
   portCapacityT: cbPortCapacityT,
   seaRouteBlocked, // 1.7: 같은 바다의 항구끼리만, 바다별 수송량, 남쪽 끝 박스 항구 3 SP
   afterSeaShip,
+  railInterdicted: (s, side) => (side === 'axis' ? partisanRailCuts(s) : []), // 4.4 1: 파르티잔이 차단한 철도 헥스를 지나는 추축 철도 수송은 두 배
   // 3.3 남쪽 끝 박스: 소련 유닛이 별 헥스와 오가는 박스, 해상 수송의 출발·도착지
   boxes: southBoxes,
   unlimitedSupplyBox: southBoxFriendly,

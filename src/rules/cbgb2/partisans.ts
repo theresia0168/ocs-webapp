@@ -7,8 +7,9 @@
 // 달마다의 수는 시나리오 파일(VASSAL 모듈의 풀)에서 온다 — 시나리오를 만들 때 표와 대대의 본을 상태에 넣어 둔다.
 // 가정: 달이 바뀐 것은 새 달의 첫 소련 증원 페이즈에 처리한다 (남은 공격 → Pax를 보충 풀에, 철도 차단 해제, 새 달의 수).
 //   습격 포격력에서 빼는 추축 전투력은 유닛의 지금 면에 인쇄된 값.
-// 아직 안 넣은 것: 철도 차단의 수송량 두 배는 자동 계산하지 않는다 (차단한 헥스를 기록하고 헥스 정보에 보여 줄 뿐 — 직접 셀 것),
-//   지도 위의 파르티잔 공격 마커 그림.
+//   철도 차단은 엔진의 railInterdicted 훅으로 추축 철도 수송의 경로 비용에 들어간다 — 항공 저지 구역과 같은 ×2이고 겹쳐도 한 번,
+//   차단 헥스를 피해 갈 수 있는 경로가 있으면 그쪽으로 (엔진이 가장 싼 경로를 고른다).
+// 아직 안 넣은 것: 지도 위의 파르티잔 공격 마커 그림.
 
 import type { GameState } from '../../engine/game';
 import { airbaseAt, logp, RuleError } from '../../engine/game';
@@ -109,12 +110,12 @@ export const partisansFeature: CbFeature = {
   hexActions(s, map, hex) {
     const p = cbPeek(s)?.partisans;
     if (!p) return [];
-    const cut = partisanRailCuts(s).includes(hex) ? [{ id: 'partisan-cut-info', label: '파르티잔 철도 차단 중', title: '이번 달 끝까지 이 헥스를 지나는 철도 수송은 수송량 비용이 두 배 (4.4 1) — 자동으로 세지 않으니 직접 계산하세요', disabled: '표시' }] : [];
+    const cut = partisanRailCuts(s).includes(hex) ? [{ id: 'partisan-cut-info', label: '파르티잔 철도 차단 중', title: '이번 달 끝까지 이 헥스를 지나는 추축 철도 수송은 수송량 비용이 두 배 (4.4 1)', disabled: '표시' }] : [];
     if (common(s, map, hex)) return cut;
     const n = partisansLeft(s);
     const out = [...cut];
     const rail = partisanRailProblem(s, map, hex);
-    if (!rail) out.push({ id: 'partisan-rail', label: `파르티잔: 철도 차단 (남은 ${n})`, title: '이 철도 헥스를 지나는 철도 수송의 수송량 비용이 이번 달 끝까지 두 배 — 보급선에는 영향 없음 (4.4 1). 두 배 계산은 직접', disabled: '' });
+    if (!rail) out.push({ id: 'partisan-rail', label: `파르티잔: 철도 차단 (남은 ${n})`, title: '이 철도 헥스를 지나는 철도 수송의 수송량 비용이 이번 달 끝까지 두 배 — 보급선에는 영향 없음 (4.4 1)', disabled: '' });
     const raid = partisanRaidProblem(s, map, hex);
     if (!raid || /포격력이 남지/.test(raid)) out.push({ id: 'partisan-raid', label: `파르티잔: 항공 기지 습격 (포격력 ${Math.max(0, raidStrength(s, hex))}, 남은 ${n})`, title: '시설 포격표로 13 포격력에서 이 헥스 추축 유닛의 전투력을 뺀 값 (4.4 2)', disabled: raid ?? '' });
     const bn = partisanBnProblem(s, map, hex);
@@ -126,7 +127,7 @@ export const partisansFeature: CbFeature = {
       const bad = partisanRailProblem(s, ctx.map, hex);
       if (bad) throw new RuleError(bad);
       cbMarkers(s).partisans!.rail.push(hex);
-      logp(s, `소련 파르티잔: ${hex} 철도 차단 (4.4 1) — 이번 달 끝까지 이 헥스를 지나는 철도 수송은 수송량 비용 두 배 (직접 계산). 남은 공격 ${use(s)}`);
+      logp(s, `소련 파르티잔: ${hex} 철도 차단 (4.4 1) — 이번 달 끝까지 이 헥스를 지나는 추축 철도 수송은 수송량 비용 두 배. 남은 공격 ${use(s)}`);
     },
     'partisan-raid'(s, ctx, hex) {
       const bad = partisanRaidProblem(s, ctx.map, hex);
