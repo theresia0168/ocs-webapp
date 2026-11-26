@@ -73,11 +73,19 @@ export function placeArrivals(s: GameState, ctx: Ctx, side: Side, schedule: Supp
       if (hq) { u.hex = hq.hex; logp(s, `${u.name}: 사령부(${hq.name})와 함께 배치`); }
     }
     if (!u.hex) { logp(s, `${u.name}: 진입 헥스 미지정 — 배치 필요`); continue; }
-    // 13.6b: 지도 가장자리 진입 헥스가 적 유닛으로 막혔으면 가장 가까운 빈 헥스
+    // 13.6b: 지도 가장자리 진입 헥스가 적 유닛으로 막혔으면 가장 가까운 막히지 않은 지도 가장자리 헥스 (가장자리가 아닌 진입 헥스면 가장 가까운 빈 헥스)
     if (combatUnitsAt(s, u.hex).some((x) => x.side !== side)) {
-      const alt = [...ctx.map.hexes.keys()].filter((h) => ctx.map.isLand(h) && !combatUnitsAt(s, h).some((x) => x.side !== side))
-        .sort((a, b) => hexDistance(a, u.hex!) - hexDistance(b, u.hex!))[0];
-      if (alt) u.hex = alt;
+      const edge = (h: HexId) => (ctx.map.hex(h)?.neighbors.length ?? 6) < 6;
+      const wantEdge = edge(u.hex);
+      const from = u.hex;
+      const alt = [...ctx.map.hexes.keys()].filter((h) => ctx.map.isLand(h) && (!wantEdge || edge(h)) && !combatUnitsAt(s, h).some((x) => x.side !== side))
+        .sort((a, b) => hexDistance(a, from) - hexDistance(b, from) || a.localeCompare(b))[0];
+      if (alt) { u.hex = alt; logp(s, `${u.name}: 진입 헥스 ${from}가 적에게 막혀 ${alt}로 (13.6b)`); }
+    }
+    // 13.6c: 편제(Organic) 트럭은 가득 실은 채 도착
+    if (u.kind === 'transport' && u.organic && !s.dumps.some((d) => d.onUnitId === u.id)) {
+      const t = Math.round((u.points ?? 1) * 4);
+      if (t > 0) { s.dumps.push({ id: `D${s.nextId++}`, side, hex: null, tokens: t, onUnitId: u.id }); logp(s, `${u.name}: 가득 실은 채 도착 ${t}T (13.6c)`); }
     }
     u.phaseStartHex = u.hex;
     logp(s, `증원: ${u.name} → ${u.hex}`);

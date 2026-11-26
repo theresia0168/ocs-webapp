@@ -2539,3 +2539,21 @@ describe('재건 헥스 (13.5a)', () => {
     expect(Actions.rebuild(ctx, g, 'inf', '5.05').units.find((u) => u.id === 'inf')!.hex).toBe('5.05');
   });
 });
+
+describe('증원 도착 (13.6b·c)', () => {
+  it('막힌 가장자리 진입 헥스는 가장 가까운 가장자리 헥스로, 편제 트럭은 가득 실은 채 도착', async () => {
+    const { placeArrivals } = await import('../src/engine/reinforce');
+    const ctx = ctxOf(synth());
+    const r = makeUnit(def('r', 'allied', 'leg', 4), '1.05'); r.arrivesTurn = 1;
+    const ot = makeUnit({ id: 'ot', side: 'allied', name: 'Org Truck', kind: 'transport', points: 1.5, organic: true, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } } } as never, '1.08'); ot.arrivesTurn = 1;
+    const e = makeUnit(def('e', 'axis', 'leg', 4), '1.05');
+    const s = mkState([r, ot, e]);
+    s.pos = { ...s.pos, turn: 1 };
+    placeArrivals(s, ctx, 'allied', []);
+    const h = s.units.find((u) => u.id === 'r')!.hex!;
+    expect(h).not.toBe('1.05');
+    expect(m_edge(ctx, h)).toBe(true);
+    expect(s.dumps.find((d) => d.onUnitId === 'ot')!.tokens).toBe(6);
+  });
+});
+function m_edge(ctx: Ctx, h: string): boolean { return (ctx.map.hex(h)!.neighbors.length) < 6; }
