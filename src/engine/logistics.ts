@@ -106,6 +106,7 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
     if (!isBox(h) && ctx.rules.portUsable && !ctx.rules.portUsable(h, side) && !lstPortAt(s, h, side)) throw new RuleError(`${h}: 이 진영이 쓸 수 없는 항구 (1.2c)`);
   }
   if (isBox(from) && isBox(to)) throw new RuleError('박스 사이 이동은 해상 수송 대상이 아님');
+  { const why = ctx.rules.seaRouteBlocked?.(s, side, from, to); if (why) throw new RuleError(why); }
   const capFrom = isBox(from) ? Infinity : portCapacityT(s, ctx, from, side) - (s.ports[from]?.usedT ?? 0);
   const capTo = isBox(to) ? Infinity : portCapacityT(s, ctx, to, side) - (s.ports[to]?.usedT ?? 0);
   const single = units.length === 1 && !tokens; // 19.0a 큰 유닛 하나는 전체 용량으로

@@ -4,7 +4,9 @@
 //   2) 아조프해: 케르치 해협의 양쪽을 모두 가진 쪽만.
 //   3) 지도 J의 흑해: 독일은 세바스토폴·노보로시스크·투압세를 모두 가진 뒤에만. 소련은 늘.
 //   4) 카스피해: 소련만.
-// 이 제한은 '보급원' 판정에만 쓴다 (해상 수송 용량은 그대로).
+// 위 제한은 '보급원' 판정에 쓴다 (해상 수송 용량은 그대로).
+// 해상 수송 경로 (seaRouteBlocked): 두 항구가 같은 바다여야 한다 — 흑해(지도 F·J)끼리, 카스피해끼리. 아조프해 항구를 드나드는
+// 수송은 케르치 해협을 지나야 하므로 해협 양쪽을 가진 쪽만 (1.7 2를 수송에도 적용하는 가정).
 // 가정: 케르치 해협의 양쪽은 케르치(F52.10)와 타만(F55.08) 항구 헥스의 주인으로 본다 (줄무늬 해협 헥스 데이터가 없음).
 // 아직 안 넣은 것: 케르치 해협이 얼면 아조프해 항구는 못 쓴다.
 
@@ -13,6 +15,16 @@ import type { HexId } from '../../engine/hexgrid';
 import type { Side } from '../../engine/units';
 import { holder } from './control';
 import { cbPortAt, KERCH_STRAIT_SIDES, NOVOROSSIYSK, SEVASTOPOL, TUAPSE } from './places';
+
+/** 해상 수송 경로를 막는 이유 (엔진의 seaRouteBlocked 훅). 박스나 표에 없는 항구가 끼면 간섭하지 않는다 */
+export function seaRouteBlocked(s: GameState, side: Side, from: string, to: string): string | null {
+  const a = cbPortAt(from), b = cbPortAt(to);
+  if (!a || !b) return null;
+  const body = (sea: string) => (sea === 'caspian' ? 'caspian' : 'black'); // 아조프해는 해협으로 흑해와 이어진다
+  if (body(a.sea) !== body(b.sea)) return `${a.name}와 ${b.name}는 다른 바다 — 흑해·아조프해와 카스피해는 배로 이어져 있지 않음`;
+  if ((a.sea === 'azov' || b.sea === 'azov') && !all(s, KERCH_STRAIT_SIDES, side)) return '아조프해 항구를 드나드는 해상 수송은 케르치 해협의 양쪽을 모두 가진 쪽만 (1.7 2)';
+  return null;
+}
 
 const all = (s: GameState, hexes: readonly HexId[], side: Side): boolean => hexes.every((h) => holder(s, h) === side);
 

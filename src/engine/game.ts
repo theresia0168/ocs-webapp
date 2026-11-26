@@ -52,6 +52,8 @@ export interface GameRules {
   unlimitedSupplyBox?(s: GameState, place: string, side: Side): boolean;
   /** 이 진영이 쓸 수 있는 항구인가 (Sicily II 1.2c). 없으면 모두 가능 */
   portUsable?(hex: HexId, side: Side): boolean;
+  /** 게임 규칙이 이 해상 수송 경로를 막는 이유 (없으면 null). 예: Case Blue — 흑해와 카스피해는 이어져 있지 않고, 아조프해는 케르치 해협을 가진 쪽만 */
+  seaRouteBlocked?(s: GameState, side: Side, from: string, to: string): string | null;
   /** 오프맵 항공 기지 ↔ 같은 곳의 지상 유닛 박스 (Sicily II 1.4a: 항공 수송은 같은 박스의 화물을 실을 수 있음) */
   airBaseBox?: Record<string, string>;
   /** 전략 이동 모드를 못 쓰는 진영 (Sicily II 2.5 추축) */

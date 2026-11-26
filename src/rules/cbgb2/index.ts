@@ -50,7 +50,7 @@ import { moscowFeature, moscowRebuildBlocked } from './moscow';
 import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
 import { redAirBlocked } from './redAirForce';
-import { portSourceBlocked } from './ports';
+import { portSourceBlocked, seaRouteBlocked } from './ports';
 import { replsFeature } from './repls';
 import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases } from './rivals';
 import { sovietArtilleryBlocked } from './sovietArtillery';
@@ -84,7 +84,7 @@ export { WORKER_LIMIT, STALINGRAD_WORKERS, stalingradWorkerProblem, workerHexOk,
 export { moscowRebuildBlocked, withholdArrivals } from './moscow';
 export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { axisHqServes } from './axisHq';
-export { portSourceBlocked } from './ports';
+export { portSourceBlocked, seaRouteBlocked } from './ports';
 export { CB_PORTS, cbPortAt, type CbPort } from './places';
 export { ALERT_RANGE, alertCap, alertProblem, freeAnchor } from './alertUnits';
 export { rivalsMissionBlocked, rivalsOnCombat, rivalViolations } from './rivals';
@@ -180,6 +180,7 @@ export const CBGB2_RULES: GameRules = {
   replsExpireEndOfPhase: false,
   airStripsAllowed: true, // 가정값 (시리즈 규칙 15.3)
   portCapacityT: cbPortCapacityT,
+  seaRouteBlocked, // 1.7: 같은 바다의 항구끼리만
   // 4.6 GBII 승리 점수
   victory: cbVictory,
 };
