@@ -89,6 +89,9 @@
   .net button:first-child { border-radius:6px 0 0 6px; margin-left:0; }
   .net button:last-child { border-radius:0 6px 6px 0; }
   #netInfo b { color:#ff4fd8; }
+  #view.pathing { cursor:cell; }
+  #pathBar { position:absolute; left:8px; top:8px; right:8px; display:none; gap:6px; align-items:center; flex-wrap:wrap; background:#000d; border:1px solid var(--accent); border-radius:6px; padding:5px 8px; font-size:13px; z-index:3; }
+  #pathBar span { flex:1 1 200px; }
 </style>
 </head>
 <body>
@@ -103,6 +106,7 @@
   <span class="net" id="netBtns"></span>
   <span class="hint" id="netInfo"></span>
   <button id="netNext" style="display:none">끊긴 끝 ▶ <kbd>E</kbd></button>
+  <select id="pathSel" title="두 헥스를 차례로 누르면 그 사이 헥스변을 한꺼번에 (R)"><option value="">✏ 경로 긋기 (R)</option></select>
   <button id="layTerr" class="on">지형 색</button>
   <button id="laySide" class="on">헥스변</button>
   <button id="layFeat" class="on">특징</button>
@@ -113,7 +117,7 @@
   <a id="revLink" href="review.html" title="지도 분류기 예측 검수 (python tools/map-classifier/server.py 필요)" style="color:inherit">🔎 분류기 검수</a>
 </header>
 
-<div id="view"><canvas id="cv"></canvas><div id="tip"></div>
+<div id="view"><canvas id="cv"></canvas><div id="tip"></div><div id="pathBar"></div>
   <div id="loader"><div>
     <b>데이터 파일을 자동으로 읽지 못했습니다.</b>
     <p class="hint">index.html을 더블클릭해서 열면 브라우저가 JSON 자동 읽기를 막습니다. 웹앱 루트에서 <code>python -m http.server</code>를 실행하고 <code>http://localhost:8000/tools/hex-editor/</code>로 열거나, 아래에서 <code>data/<span class="tkey"></span></code>의 <b>hexes.json과 hexsides.json 두 파일을 함께</b> 선택하세요.</p>
@@ -127,6 +131,7 @@
   <ol class="steps">
     <li><b>헥스 클릭</b> (드래그 이동 · 휠 또는 두 손가락 확대)</li>
     <li>지형 · 특징 · 헥스변을 확인하고 틀린 곳을 고침</li>
+    <li><b>R</b> 경로 긋기: 두 헥스를 차례로 누르면 그 사이 도로·철도가 한꺼번에 (하천은 헥스 꼭짓점을 차례로)</li>
     <li><b>Enter</b> 검수 완료 → <b>N</b> 다음 검수 대상</li>
     <li id="saveStep">상단 <b>💾 저장</b> (<kbd>Ctrl+S</kbd>)</li>
   </ol>
@@ -573,6 +578,7 @@ function draw(){
     if (rev.has(h.id)){ ctx.fillStyle = '#ff00ff'; ctx.fillRect(h.px.x - 7, h.px.y + 34, 14, 14); }
     if (showNum && scale > 0.3){ ctx.fillStyle = '#000'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(h.id, h.px.x, h.px.y + 30); }
   }
+  drawPath();
   if (hover && hover !== sel){ hexPath(ctx, hover.px.x, hover.px.y, R); ctx.lineWidth = 2.5 / scale; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke(); }
   if (sel){ hexPath(ctx, sel.px.x, sel.px.y, R); ctx.lineWidth = 4 / scale; ctx.strokeStyle = '#ffea00'; ctx.stroke(); }
   if (sel && LABELS.length && !netMode && scale > 0.25) labelsNear(sel).slice(0, 8).forEach((l, i) => {   // 지명 후보 글자 상자 (번호 = 패널 버튼 번호)
@@ -648,6 +654,158 @@ function nextEnd(){
   if (n.ref) select(n.ref, true);
   else { ox = view.clientWidth / 2 - n.x * scale; oy = view.clientHeight / 2 - n.y * scale; draw(); }
   msg(`끊긴 끝 ${netIdx + 1} / ${net.ends.length}`);
+}
+// ---------- 경로 긋기: 두 헥스(하천은 두 꼭짓점)를 차례로 누르면 그 사이 헥스변을 한꺼번에 ----------
+const PATH_KINDS = [['road', '도로'], ['track', '소로'], ['railroad', TT.multiTrack ? '철도 단선' : '철도'], ...(TT.multiTrack ? [['multi', '철도 복선']] : []),
+  ...(TT.riverVals ? TT.riverVals.map(v => ['river:' + v, RIVER_KO[v]]) : [['river:true', '하천']])];
+const PATH_COL = { road: '#f5f5f5', track: '#f0a030', railroad: '#ff2040', multi: '#ff7090', river: '#2f9bff' };
+const isRiverK = k => k.startsWith('river');
+const riverV = k => k.slice(6) === 'true' ? true : k.slice(6);
+const pathCol = k => PATH_COL[isRiverK(k) ? 'river' : k];
+let pathK = '', pathLastK = 'road', pathA = null, pathPrev = null, pathHover = null, vg = null;
+const pathUndo = [];
+// 하천용 꼭짓점 그래프: 헥스변 양 끝 꼭짓점을 잇는 선 (서로 다른 헥스쌍에서 계산한 꼭짓점은 8px 안이면 같은 점)
+function vertexGraph(){
+  if (vg && vg.src === hexes) return vg;
+  const nodes = [], cell = new Map(), seen = new Set();
+  const vtx = (x, y) => {
+    const gx = Math.floor(x / R), gy = Math.floor(y / R);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++){ const L = cell.get((gx + i) + ',' + (gy + j)); if (L) for (const n of L) if (Math.hypot(n.x - x, n.y - y) < 8) return n; }
+    const n = { i: nodes.length, x, y, adj: [] }; nodes.push(n); const k = gx + ',' + gy; (cell.get(k) || cell.set(k, []).get(k)).push(n); return n;
+  };
+  for (const h of hexes) for (const nid of h.neighbors){
+    const b = byId[nid]; if (!b) continue; const sid = sideId(h.id, b.id); if (seen.has(sid)) continue; seen.add(sid);
+    const g = sideGeom(h, b), u = vtx(...g.p0), v = vtx(...g.p1); if (u === v) continue;
+    u.adj.push([v, sid]); v.adj.push([u, sid]);
+  }
+  return vg = { src: hexes, nodes, cell };
+}
+function nearVertex(x, y){
+  const { cell } = vertexGraph(), gx = Math.floor(x / R), gy = Math.floor(y / R); let best = null, bd = R * 0.55;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++){ const L = cell.get((gx + i) + ',' + (gy + j)); if (L) for (const n of L){ const d = Math.hypot(n.x - x, n.y - y); if (d < bd){ bd = d; best = n; } } }
+  return best;
+}
+// 가장 짧은 길 중에서 a→b 직선에 가장 가까운 것 (헥스 격자는 같은 길이 길이 여럿이라). 도로·철도는 전부 물인 헥스를 되도록 피함
+function findPath(a, b, river){
+  const pos = n => river ? n : n.px, key = n => river ? n.i : n.id;
+  const nbrs = river ? n => n.adj : n => n.neighbors.map(id => byId[id]).filter(Boolean).map(m => [m, sideId(n.id, m.id)]);
+  const step = river ? R : Math.min(DY, Math.sqrt(3) * R);
+  const A = pos(a), B = pos(b), dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1;
+  const off = p => Math.abs((p.x - A.x) * dy - (p.y - A.y) * dx) / L / step;
+  const hh = p => Math.hypot(B.x - p.x, B.y - p.y) / step;
+  const g = new Map([[key(a), 0]]), prev = new Map(), heap = [[hh(A), a]];
+  const push = it => { heap.push(it); let i = heap.length - 1; while (i){ const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length){ heap[0] = last; let i = 0; for (;;){ const l = 2 * i + 1, r = l + 1; let m = i;
+    if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  let n = 0, done = false;
+  while (heap.length && n++ < 80000){
+    const [f, u] = pop(), gu = g.get(key(u));
+    if (f > gu + hh(pos(u)) + 1e-9) continue;   // 더 짧은 길로 이미 갱신된 낡은 항목
+    if (u === b){ done = true; break; }
+    for (const [v, sid] of nbrs(u)){
+      const c = gu + 1 + 1e-3 * off(pos(v)) + (!river && v !== b && isSea(v) ? 3 : 0);
+      if (c < (g.get(key(v)) ?? Infinity)){ g.set(key(v), c); prev.set(key(v), [u, sid]); push([c + hh(pos(v)), v]); }
+    }
+  }
+  if (!done) return null;
+  const nodes = [b], sides = [];
+  for (let v = b; v !== a;){ const [u, sid] = prev.get(key(v)); nodes.push(u); sides.push(sid); v = u; }
+  return { nodes: nodes.reverse(), sides: sides.reverse() };
+}
+// 하천은 호수·바다 헥스변을 건너뜀 (그 헥스변은 그대로 두고, 연결망에서는 이어진 것으로 봄)
+const pathSkip = (k, s) => isRiverK(k) && s && (s.lakeSide || s.seaBlocked);
+function sideHas(s, k){
+  if (!s) return false;
+  if (k === 'multi') return !!(s.railroad && s.multiTrack);
+  if (isRiverK(k)) return s.river === riverV(k);
+  return !!s[k];
+}
+const SIDE_KEYS = ['id', 'hexes', 'road', 'track', 'railroad', 'multiTrack', 'river', 'lakeSide', 'seaBlocked', 'review'];
+function sortSide(s){ const o = { ...s }; for (const k of Object.keys(s)) delete s[k]; for (const k of [...SIDE_KEYS.filter(k => k in o), ...Object.keys(o).filter(k => !SIDE_KEYS.includes(k))]) s[k] = o[k]; }
+function dropSide(s){ sideMap.delete(s.id); sideDoc.hexsides = sideDoc.hexsides.filter(x => x !== s); }
+function aimPath(t){
+  if (!pathA || !t || t === pathA){ if (pathPrev){ pathPrev = null; updatePathBar(); queueDraw(); } return; }
+  if (pathPrev && pathPrev.to === t) return;
+  const r = findPath(pathA, t, isRiverK(pathK));
+  if (!r){ pathPrev = null; msg('길을 찾지 못했습니다 (너무 멀거나 이어지지 않음)'); updatePathBar(); queueDraw(); return; }
+  const ids = r.sides.filter(id => !pathSkip(pathK, sideMap.get(id)));
+  pathPrev = { to: t, nodes: r.nodes, sides: ids, remove: ids.length > 0 && ids.every(id => sideHas(sideMap.get(id), pathK)) };
+  updatePathBar(); queueDraw();
+}
+function applyPath(){
+  if (!pathPrev) return;
+  const k = pathK, rm = pathPrev.remove, ids = pathPrev.sides;
+  const idx = new Map(sideDoc.hexsides.map((s, i) => [s.id, i]));
+  const before = ids.map(id => [id, sideMap.has(id) ? JSON.parse(JSON.stringify(sideMap.get(id))) : null, idx.get(id)]);
+  for (const id of ids){
+    const s = getSide(id, true);
+    if (rm){ if (k === 'multi') delete s.multiTrack; else if (isRiverK(k)) delete s.river; else { delete s[k]; if (k === 'railroad') delete s.multiTrack; } }
+    else if (k === 'multi'){ s.railroad = true; s.multiTrack = true; }
+    else if (isRiverK(k)) s.river = riverV(k);
+    else s[k] = true;   // 철도 단선: 이미 복선인 구간은 복선 그대로
+    delete s.review; sortSide(s); touchSide(id);
+    if (Object.keys(s).length <= 2) dropSide(s);
+  }
+  pathUndo.push({ before, anchor: pathA }); if (pathUndo.length > 100) pathUndo.shift();
+  const ko = PATH_KINDS.find(p => p[0] === k)[1];
+  msg(`${ko} ${ids.length}구간 ${rm ? '지움' : '그음'} · 되돌리기 Z`);
+  pathA = pathPrev.to; pathPrev = null;
+  if (!isRiverK(k)) sel = pathA;
+  updatePathBar(); markSide();
+}
+function undoPath(){
+  const u = pathUndo.pop(); if (!u){ msg('되돌릴 경로가 없습니다'); return; }
+  for (const [id, old, i] of u.before.slice().sort((x, y) => (x[2] ?? 1e9) - (y[2] ?? 1e9))){
+    const s = sideMap.get(id);
+    if (!old){ if (s) dropSide(s); }
+    else if (s){ for (const k of Object.keys(s)) delete s[k]; Object.assign(s, old); }
+    else { sideMap.set(id, old); sideDoc.hexsides.splice(Math.min(i ?? 1e9, sideDoc.hexsides.length), 0, old); }
+    touchSide(id);
+  }
+  pathA = u.anchor; pathPrev = null; msg('경로 하나 되돌림'); updatePathBar(); markSide();
+}
+function pathClick(px, py, mouse){
+  const x = (px - ox) / scale, y = (py - oy) / scale;
+  const t = isRiverK(pathK) ? nearVertex(x, y) : pick(px, py); if (!t) return;
+  if (!pathA){ pathA = t; pathPrev = null; if (!isRiverK(pathK)) select(t); updatePathBar(); queueDraw(); return; }
+  if (t === pathA){ pathA = null; pathPrev = null; updatePathBar(); queueDraw(); return; }   // 시작점을 다시 누르면 시작점 취소
+  if (mouse || (pathPrev && pathPrev.to === t)){ aimPath(t); applyPath(); }   // 마우스: 미리보기를 보며 누르면 바로 / 손가락: 같은 곳을 한 번 더
+  else aimPath(t);
+}
+function setPath(k){
+  pathK = k; if (k) pathLastK = k; pathA = pathPrev = pathHover = null;
+  document.getElementById('pathSel').value = k;
+  view.classList.toggle('pathing', !!k); updatePathBar(); draw();
+}
+function updatePathBar(){
+  const bar = document.getElementById('pathBar');
+  if (!pathK){ bar.style.display = 'none'; return; }
+  const ko = PATH_KINDS.find(p => p[0] === pathK)[1], what = isRiverK(pathK) ? '꼭짓점' : '헥스';
+  const nm = n => isRiverK(pathK) ? '꼭짓점' : n.id;
+  const txt = !pathA ? `<b>${ko}</b> 경로 — 시작 ${what}를 누르세요${isRiverK(pathK) ? ' (헥스 모서리, 흰 원)' : ''}`
+    : !pathPrev ? `<b>${ko}</b> ${nm(pathA)}에서 — 끝 ${what}를 누르세요 · 굽은 길은 꺾이는 곳마다`
+    : `<b>${ko}</b> ${pathPrev.sides.length}구간 <b style="color:${pathPrev.remove ? '#ff4fd8' : 'var(--ok)'}">${pathPrev.remove ? '지우기' : '긋기'}</b> → ${nm(pathPrev.to)}`;
+  bar.style.display = 'flex';
+  bar.innerHTML = `<span>${txt}</span>${pathPrev ? '<button class="sm primary" data-pa="ok">적용 <kbd>Enter</kbd></button>' : ''}<button class="sm" data-pa="undo" ${pathUndo.length ? '' : 'disabled'}>되돌리기 <kbd>Z</kbd></button><button class="sm" data-pa="end">끝 <kbd>Esc</kbd></button>`;
+  bar.querySelector('[data-pa="undo"]').onclick = undoPath;
+  bar.querySelector('[data-pa="end"]').onclick = () => setPath('');
+  const ok = bar.querySelector('[data-pa="ok"]'); if (ok) ok.onclick = applyPath;
+}
+function pathEsc(){ if (pathPrev) pathPrev = null; else if (pathA) pathA = null; else return setPath(''); updatePathBar(); draw(); }
+function drawPath(){
+  if (!pathK) return;
+  const river = isRiverK(pathK), P = n => river ? n : n.px;
+  if (pathPrev){
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+    pathPrev.nodes.forEach((n, i) => { const p = P(n); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+    ctx.lineWidth = Math.max(16, 8 / scale); ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.stroke();
+    ctx.lineWidth = Math.max(10, 4.5 / scale); ctx.strokeStyle = pathPrev.remove ? '#ff4fd8' : pathCol(pathK);
+    if (pathPrev.remove) ctx.setLineDash([24, 16]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  }
+  const mark = (n, c, r) => { const p = P(n); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.lineWidth = Math.max(4, 3 / scale); ctx.strokeStyle = c; ctx.stroke(); };
+  if (river && pathHover && pathHover !== pathA) mark(pathHover, '#fff', R * 0.22);
+  if (pathA) mark(pathA, '#ffea00', river ? R * 0.26 : R * 0.42);
 }
 function drawPreview(){
   pctx.fillStyle = '#111'; pctx.fillRect(0, 0, pv.width, pv.height);
@@ -836,6 +994,9 @@ TERR.forEach(([k, ko, c], i) => {
 const nb = document.getElementById('netBtns');
 NET.forEach(([k, ko]) => { const b = document.createElement('button'); b.dataset.n = k; b.textContent = ko; b.onclick = () => setNet(k); nb.appendChild(b); });
 document.getElementById('netNext').onclick = nextEnd;
+const psel = document.getElementById('pathSel');
+PATH_KINDS.forEach(([k, ko]) => { const o = document.createElement('option'); o.value = k; o.textContent = '✏ ' + ko + ' 경로'; psel.appendChild(o); });
+psel.onchange = () => { setPath(psel.value); psel.blur(); };
 document.body.dataset.tab = 'terr';
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { document.body.dataset.tab = b.dataset.t; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); });
 document.getElementById('coastBtn').onclick = () => edit(h => { if (!isSea(h)) h.coastal = !h.coastal; });
@@ -851,6 +1012,11 @@ tog('seaBtn', () => { terrCache = null; return showSea = !showSea; }); tog('numB
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); save(); return; }
+  if (e.target.tagName === 'SELECT') return;
+  if (e.key.toLowerCase() === 'z' && !e.altKey){ e.preventDefault(); undoPath(); return; }
+  if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey){ setPath(pathK ? '' : pathLastK); return; }
+  if (pathK && e.key === 'Escape'){ pathEsc(); return; }
+  if (pathK && e.key === 'Enter'){ e.preventDefault(); applyPath(); return; }
   const n = parseInt(e.key, 10); const ti = n === 0 ? 9 : n - 1; if (!isNaN(n) && ti < TERR.length){ toggleTerrain(TERR[ti][0]); return; }
   const k = e.key.toLowerCase();
   if (k === 'c' && !TT.compact) document.getElementById('coastBtn').click();
@@ -880,6 +1046,11 @@ view.addEventListener('pointermove', e => {
     if (drag.moved){ ox = drag.ox + dx; oy = drag.oy + dy; tip.style.display = 'none'; draw(); return; }
   }
   const h = hexes.length ? pick(px, py) : null;
+  if (pathK && hexes.length){
+    const t = isRiverK(pathK) ? nearVertex((px - ox) / scale, (py - oy) / scale) : h;
+    if (isRiverK(pathK) && t !== pathHover){ pathHover = t; queueDraw(); }
+    if (pathA && e.pointerType === 'mouse' && t) aimPath(t);
+  }
   if (h !== hover){ hover = h; draw(); }
   if (h){ const nm = (h.features && h.features.names) ? ' · ' + h.features.names.join(', ') : '';
     tip.style.display = 'block'; tip.textContent = `${h.id}${nm} · ${h.terrains.map(t => KO[t]).join(', ')}`; tip.style.left = (px + 14) + 'px'; tip.style.top = (py + 14) + 'px'; }
@@ -887,14 +1058,16 @@ view.addEventListener('pointermove', e => {
 });
 const ptEnd = e => { pts.delete(e.pointerId); if (pinch && pts.size < 2){ pinch = null; drag = null; } };
 view.addEventListener('pointercancel', e => { ptEnd(e); drag = null; });
-view.addEventListener('pointerup', e => { const wasPinch = !!pinch; ptEnd(e); if (!wasPinch && drag && !drag.moved){ const [px, py] = evPos(e); select(pick(px, py)); } drag = null; view.classList.remove('drag'); });
+view.addEventListener('pointerup', e => { const wasPinch = !!pinch; ptEnd(e); if (!wasPinch && drag && !drag.moved){ const [px, py] = evPos(e); if (pathK) pathClick(px, py, e.pointerType === 'mouse'); else select(pick(px, py)); } drag = null; view.classList.remove('drag'); });
 view.addEventListener('pointerleave', () => { hover = null; tip.style.display = 'none'; draw(); });
 view.addEventListener('wheel', e => {
   e.preventDefault(); const [mx, my] = evPos(e);
   const ns = Math.min(3, Math.max(0.08, scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
   ox = mx - (mx - ox) * ns / scale; oy = my - (my - oy) * ns / scale; scale = ns; draw();
 }, { passive: false });
-new ResizeObserver(resize).observe(view);
+// 머리줄이 줄바꿈되어 지도 칸이 위아래로 밀려도 지도는 화면에서 제자리 (경로 긋기 중 클릭이 엉뚱한 헥스로 가지 않게)
+let viewTop = null;
+new ResizeObserver(() => { const t = view.getBoundingClientRect().top; if (viewTop !== null) oy -= t - viewTop; viewTop = t; resize(); }).observe(view);
 
 function fit(){
   const W = TT.tiles ? MAP_W : img.naturalWidth, H = TT.tiles ? MAP_H : img.naturalHeight; if (!W) return;
