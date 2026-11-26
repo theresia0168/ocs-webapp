@@ -334,6 +334,8 @@ export interface GameState {
   titleWait?: { side: Side; text: string } | null;
   /** 지금 움직이는 유닛·스택 (6.1g: 다른 유닛을 움직이면 이 유닛들의 이동은 끝난다) */
   activeIds: string[];
+  /** 지금 움직이는 함선 (6.1g: 다른 유닛·함선이 움직이면 이 함선의 이동은 끝) */
+  activeShipId?: string;
   /** 예정된 보급 도착 (시나리오) */
   supplyArrivals: Array<{ turn: number; side: Side; hex: HexId; tokens: number }>;
   /** 국적별 분견대 형판 (20.0g) */

@@ -87,7 +87,8 @@ function resetPhase(s: GameState): void {
     if (u.fuel === 'phase') u.fuel = 'none';
   }
   for (const a of s.aircraft) a.flown = false;
-  for (const sh of s.ships) { sh.firedPhase = false; sh.mpSpent = 0; }
+  for (const sh of s.ships) { sh.firedPhase = false; sh.mpSpent = 0; sh.moveDone = false; }
+  s.activeShipId = undefined;
   for (const p of Object.values(s.ports)) p.usedT = 0;
   for (const b of s.airbases) b.unloadedT = 0;
   for (const d of s.dumps) { d.unloadedThisPhase = false; d.movedBy = undefined; }

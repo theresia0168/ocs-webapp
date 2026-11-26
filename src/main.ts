@@ -33,7 +33,8 @@ import { supplyCoverage, traceSources, inTraceSupply, dumpDrawArea, hqRange, nee
 import { ruleTitle } from './ui/ruleTitles';
 import { openCharts, chartsOpen, type ChartTab, type CrtPreset } from './ui/charts';
 import { visibleTop, visibleTopAir } from './engine/fog';
-import { ferryRoutesFor, ferryStatus, lcLoad, splittableLC } from './engine/logistics';
+import { ferryRoutesFor, ferryStatus, lcLoad, shipReach, shipSpeed, splittableLC } from './engine/logistics';
+import type { ReachNode } from './engine/movement';
 import type { CounterFile } from './scenarios/counters';
 import { actorOf, applyCommand, cmd, mayIssue, mixSeed, rollCheck, type Actor, type Command, type ModeItem } from './engine/commands';
 import { APP_VERSION, GuestRoom, HostRoom, type GateView, type Seat, type SeatInfo } from './net/room';
@@ -1724,7 +1725,7 @@ function renderUnits(): void {
 }
 
 function shipCard(sh: GameState['ships'][number]): string {
-  return `<div class="uhead">${thumb(sh.images?.[sh.damaged ? 1 : 0])} <span class="uname ${sh.side}">${esc(sh.name)}</span></div><div>${({ carrier: '항모', ship: '함선', landingCraft: '상륙정' } as Record<string, string>)[sh.kind] ?? sh.kind} · 포격 ${sh.damaged ? sh.barrageDamaged : sh.barrage} 사거리 ${sh.range}${sh.capacity !== undefined ? ` · 용량 ${sh.capacity}` : ''}${sh.dg ? ' · 혼란(DG)' : ''}${sh.damaged ? ' · 손상' : ''}${sh.cargoUnits?.length ? ` · 적재 ${sh.cargoUnits.length}` : ''}</div>`;
+  return `<div class="uhead">${thumb(sh.images?.[sh.damaged ? 1 : 0])} <span class="uname ${sh.side}">${esc(sh.name)}</span></div><div>${({ carrier: '항모', ship: '함선', landingCraft: '상륙정' } as Record<string, string>)[sh.kind] ?? sh.kind} · 포격 ${sh.damaged ? sh.barrageDamaged : sh.barrage} 사거리 ${sh.range}${sh.capacity !== undefined ? ` · 용량 ${sh.capacity}` : ''}${sh.dg ? ' · 혼란(DG)' : ''}${sh.damaged ? ' · 손상' : ''}${step().groundMove && sh.side === acting() ? (sh.moveDone ? ' · 이동 끝 (6.1g)' : sh.mpSpent ? ` · 이동 중 (남은 ${shipSpeed(sh) - sh.mpSpent}헥스)` : ` · 속도 ${shipSpeed(sh)}`) : ''}${sh.cargoUnits?.length ? ` · 적재 ${sh.cargoUnits.length}` : ''}</div>`;
 }
 
 /** 선택한 것들로 지금 할 수 있는 행동 버튼 */
@@ -2566,7 +2567,7 @@ function render(): void {
     game,
     selectedHex: selHex,
     selectedIds: new Set([...sel]),
-    reach: st.groundMove && sel.size ? reachFor(ctx, game, [...sel]) : null,
+    reach: st.groundMove && sel.size ? reachFor(ctx, game, [...sel]) : st.groundMove && selShip.size === 1 ? shipReachMap() : null,
     zoc: showZoc ? enemyZoc(game, map, acting() ?? 'allied') : null,
     targets: pick?.targets ?? setupTargets().hexes ?? boxTargets(),
     selectedAir: new Set(selAir),
@@ -2801,6 +2802,15 @@ function fueledUnitIds(): Set<string> {
     if ((u.kind === 'hq' && u.hqFuelMarker) || (needsFuel(u) && hasFuel(game, ctx, u))) out.add(u.id);
   }
   return out;
+}
+
+/** 고른 함선 하나가 이번 페이즈에 더 갈 수 있는 헥스 (지상 유닛 이동 범위처럼 지도에 표시) — 자기 차례·이동을 마치지 않은 함선만 */
+function shipReachMap(): Map<HexId, ReachNode> | null {
+  const sh = game.ships.find((x) => x.id === [...selShip][0]);
+  if (!sh || sh.dead || !sh.hex || sh.side !== acting() || sh.moveDone) return null;
+  const out = new Map<HexId, ReachNode>();
+  for (const [hex, spent] of shipReach(game, ctx, sh)) if (hex !== sh.hex) out.set(hex, { hex, spent, prev: null, stop: false });
+  return out.size ? out : null;
 }
 
 /** 귀환 기지 고르기 (14.1c): 항공기별 고른 기지(화면 선택값)와 지금 지도에서 고르는 항공기 */

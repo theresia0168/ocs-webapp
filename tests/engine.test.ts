@@ -17,6 +17,7 @@ import { SICILY2_RULES } from '../src/rules/sicily2';
 import { demoScenario, DEMO_HEXES } from '../src/scenarios/sicily2-demo';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, setStartActive } from '../src/engine/setup';
 import { applyStepLosses, breakout, payTokens, defaultBarragePlan } from '../src/engine/supply';
+import { shipReach } from '../src/engine/logistics';
 import { applyCommand, cmd } from '../src/engine/commands';
 import { answerIntercept, clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from './sicily2-helpers';
 
@@ -2672,5 +2673,26 @@ describe('항공 수송기의 귀환 (14.9e·f)', () => {
     expect(s.pendingReturn?.maxRange?.t).toBe(3);
     expect(() => Actions.chooseReturn(ctx, s, { t: '5.08' })).toThrow(/14\.9e C/); // 5.08은 5헥스 — 항속(6) 안이지만 1/2(3) 밖
     expect(Actions.chooseReturn(ctx, s, { t: '5.06' }).aircraft[0]!.base).toBe('5.06');
+  });
+});
+
+describe('함선도 6.1g (다른 유닛·함선이 움직이면 앞 함선 이동 끝)', () => {
+  it('함선 A → 함선 B 이동 뒤 A는 다시 못 움직이고, 지상 유닛이 움직여도 앞 함선은 끝', () => {
+    const sea: Record<string, TerrainKey[]> = {};
+    for (let c = 1; c <= 12; c++) for (let r = 8; r <= 12; r++) sea[hexId(c, r)] = ['sea'];
+    const m = synth(sea);
+    const ctx = ctxOf(m, ['2.02']);
+    const ship = (id: string, hex: string) => ({ id, side: 'allied' as const, name: id, kind: 'ship' as const, hex, barrage: 1, barrageDamaged: 1, range: 1, flak: 0, dead: false, damaged: false, firedPhase: false, mpSpent: 0 });
+    const inf = makeUnit(def('i', 'allied', 'leg', 4), '2.02');
+    let s = goto(ctx, mkState([inf], { ships: [ship('A', '3.10'), ship('B', '6.10')] as never }), 'mv.move');
+    s = applyCommand(ctx, s, cmd('moveShip', 'A', '3.11'));
+    expect(s.activeShipId).toBe('A');
+    s = applyCommand(ctx, s, cmd('moveShip', 'A', '4.11')); // 같은 함선은 계속
+    s = applyCommand(ctx, s, cmd('moveShip', 'B', '6.11'));
+    expect(s.ships.find((x) => x.id === 'A')!.moveDone).toBe(true);
+    expect(() => applyCommand(ctx, s, cmd('moveShip', 'A', '4.12'))).toThrow(/6\.1g/);
+    s = applyCommand(ctx, s, cmd('moveUnits', ['i'], '2.03'));
+    expect(s.ships.find((x) => x.id === 'B')!.moveDone).toBe(true);
+    expect(shipReach(s, ctx, s.ships.find((x) => x.id === 'B')!).size).toBe(1); // 이동을 마쳐 지금 헥스만
   });
 });

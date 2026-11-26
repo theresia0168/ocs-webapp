@@ -212,12 +212,16 @@ export function blowDump(s: GameState, hex: HexId, tokens?: number): void {
 
 // ---------------- 함선 (18.1) ----------------
 
-export function moveShip(s: GameState, ctx: Ctx, shipId: string, to: HexId): void {
-  needStep(s, ['mv.move', 're.move', 'ex.move'], '함선은 자기 이동 단계에만 (18.1e)');
-  const side = actingSide(s.pos)!;
-  const sh = s.ships.find((x) => x.id === shipId);
-  if (!sh || sh.side !== side || sh.dead || !sh.hex) throw new RuleError('움직일 수 없는 함선');
-  const speed = sh.name.includes('DUKW') ? 8 : sh.slow || sh.kind === 'landingCraft' ? 10 : 20;
+/** 함선 속도 (18.1a): DUKW 8, 느린 함선·상륙정 10, 나머지 20 */
+export function shipSpeed(sh: Ship): number {
+  return sh.name.includes('DUKW') ? 8 : sh.slow || sh.kind === 'landingCraft' ? 10 : 20;
+}
+
+/** 함선이 이번 페이즈에 더 갈 수 있는 헥스와 그곳까지 쓴 이동력 (지금 헥스 포함). 이동을 마쳤으면 지금 헥스만 */
+export function shipReach(s: GameState, ctx: Ctx, sh: Ship): Map<HexId, number> {
+  if (!sh.hex || sh.dead) return new Map();
+  const side = sh.side;
+  const speed = shipSpeed(sh);
   const ok = (h: HexId) => {
     const hr = ctx.map.hex(h); if (!hr) return false;
     const sea = !ctx.map.isLand(h);
@@ -228,6 +232,7 @@ export function moveShip(s: GameState, ctx: Ctx, shipId: string, to: HexId): voi
     return true;
   };
   const dist = new Map<HexId, number>([[sh.hex, sh.mpSpent]]);
+  if (sh.moveDone) return dist;
   const q = [sh.hex];
   while (q.length) {
     const h = q.shift()!;
@@ -235,11 +240,23 @@ export function moveShip(s: GameState, ctx: Ctx, shipId: string, to: HexId): voi
     if (d >= speed) continue;
     for (const n of ctx.map.neighbors(h)) if (!dist.has(n) && ok(n)) { dist.set(n, d + 1); q.push(n); }
   }
+  return dist;
+}
+
+export function moveShip(s: GameState, ctx: Ctx, shipId: string, to: HexId): void {
+  needStep(s, ['mv.move', 're.move', 'ex.move'], '함선은 자기 이동 단계에만 (18.1e)');
+  const side = actingSide(s.pos)!;
+  const sh = s.ships.find((x) => x.id === shipId);
+  if (!sh || sh.side !== side || sh.dead || !sh.hex) throw new RuleError('움직일 수 없는 함선');
+  if (sh.moveDone) throw new RuleError(`${sh.name}: 이미 이동을 마침 — 다른 유닛·함선이 움직인 뒤에는 다시 움직일 수 없음 (6.1g)`);
+  const speed = shipSpeed(sh);
+  const dist = shipReach(s, ctx, sh);
   if (!dist.has(to) || to === sh.hex) throw new RuleError(`도달 불가 (속도 ${speed})`);
   { const why = ctx.rules.shipMoveLimit?.(s, sh, to, ctx.map); if (why) throw new RuleError(why); }
   sh.mpSpent = dist.get(to)!;
   logp(s, `${sh.name}: ${sh.hex} → ${to}`);
   sh.hex = to;
+  if (sh.mpSpent >= speed) sh.moveDone = true;
 }
 
 // ---------------- DUKW (18.4e): 수송 포인트 ↔ 상륙정 ----------------

@@ -357,6 +357,8 @@ export interface Ship {
   /** 이번 게임 턴에 지상 목표 사격 (18.3a B) */
   firedGroundTurn: number | null;
   firedPhase: boolean;
+  /** 6.1g: 이번 페이즈에 이동을 마침 (다른 유닛·함선이 움직이기 시작하면 앞 함선은 끝) */
+  moveDone?: boolean;
   /** 상륙정 용량 (RE/SP) */
   capacity?: number;
   /** 실은 유닛 id, 보급(토큰) */

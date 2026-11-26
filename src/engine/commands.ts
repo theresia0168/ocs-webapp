@@ -134,6 +134,21 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
  * 이동 중 스택에서 떨어져 나간 유닛(남은 유닛만 계속 이동)도 거기서 끝.
  */
 function finishInterrupted(prev: GameState, r: GameState): void {
+  // 함선 (6.1g): 함선이 움직이면 그 함선이 '지금 움직이는 것' — 앞서 움직이던 함선·지상 스택은 끝.
+  // 지상 유닛이 움직이면 앞서 움직이던 함선은 끝
+  const shipBefore = new Map(prev.ships.map((x) => [x.id, x]));
+  const movedShip = r.ships.find((x) => { const p = shipBefore.get(x.id); return !!p && !x.dead && (p.hex !== x.hex || p.mpSpent !== x.mpSpent); });
+  if (movedShip) {
+    if (prev.activeShipId && prev.activeShipId !== movedShip.id) { const old = r.ships.find((x) => x.id === prev.activeShipId); if (old) old.moveDone = true; }
+    for (const id of prev.activeIds) { const u = r.units.find((x) => x.id === id); if (u && u.mpSpent > 0) u.moved = true; }
+    r.activeIds = [];
+    r.activeShipId = movedShip.moveDone ? undefined : movedShip.id;
+    return;
+  }
+  if (prev.activeShipId) {
+    const unitMoved = r.units.some((u) => { const p = prev.units.find((x) => x.id === u.id); return !!p && u.side === p.side && (p.hex !== u.hex || p.mpSpent !== u.mpSpent || (!p.moved && u.moved)); });
+    if (unitMoved) { const old = r.ships.find((x) => x.id === prev.activeShipId); if (old) old.moveDone = true; r.activeShipId = undefined; }
+  }
   if (!prev.activeIds.length) return;
   const act = new Set(prev.activeIds);
   const side = prev.units.find((u) => act.has(u.id))?.side;
