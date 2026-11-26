@@ -413,6 +413,7 @@ function doRetreat(s: GameState, map: MapData, units: Unit[], opt: RetreatOption
   for (const u of units) {
     if (u.faces.move.ma <= 0 && (u.faces.combat?.ma ?? 0) <= 0) { logp(s, `  ${u.name}: 움직일 수 없어 제거 (9.12b)`); u.dead = true; u.hex = null; continue; }
     if (face(u).ma <= 0) u.orientation = 'move'; // 9.12b
+    if (u.kind === 'hq' && u.orientation === 'combat') { u.orientation = 'move'; logp(s, `  ${u.name}: 후퇴하는 HQ는 이동 모드로 (13.1c)`); }
   }
   let alive = units.filter((u) => !u.dead);
   opt.path.slice(1).forEach((h, i) => {

@@ -2467,3 +2467,21 @@ describe('방어 내부 비축은 유닛마다 (12.10c·d)', () => {
     expect(p!.summary.some((l) => l.includes('12.10c'))).toBe(true);
   });
 });
+
+describe('후퇴하는 HQ는 이동 모드로 (13.1c)', () => {
+  it('전투 모드 HQ가 옵션을 후퇴로 받으면 이동 모드 면으로 뒤집힘', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.04']);
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '5.05'); a.orientation = 'combat';
+    const hq = makeUnit({ id: 'hq', side: 'axis', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 3, throwMobility: 'truck' } } }, '5.06');
+    hq.orientation = 'combat';
+    let s = mkState([a, hq]);
+    s.pos = { ...s.pos, playerTurn: 1, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.combat') };
+    s.pending = { kind: 'combat', id: 1, overrun: false, attackerSide: 'allied', defenderHex: '5.06', attackerIds: ['a'], defenderIds: ['hq'], enemyHexesAtStart: ['5.05'], attackHexes: ['5.05'], arAttacker: 'a', arDefender: 'hq',
+      result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 1 }, text: 'A Do1' }, stage: 'defender', attackerRetreated: false, suppliedAttackers: ['a'], exploitEligible: false, summary: [] };
+    s = Actions.defenderChoice(ctx, s, { optionAsLoss: 0 });
+    const h = s.units.find((u) => u.id === 'hq')!;
+    expect(h.hex).not.toBe('5.06');
+    expect(h.orientation).toBe('move');
+  });
+});
