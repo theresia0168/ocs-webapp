@@ -12,8 +12,12 @@ CB G의 32열 .01–.26).
   3. 새 헥스: 축좌표는 이웃에서 이어 받고, 지형은 이웃에서 가장 흔한 것을 베끼고 review를 붙인다 (편집기에서 확인할 것).
   4. 둘레 헥스의 neighbors에 새 헥스를 더한다 (id 순서 유지). 헥스변은 만들지 않는다.
 
+지도 가장자리의 반쪽 헥스 (--half): OCS 4.3 B '헥스의 절반 이상이 보이면 플레이할 수 있다'. 엇갈린 열의 맨 위·맨 아래 칸은
+지도 끝에서 딱 절반이 잘린다. 번호는 모듈 격자 그대로 xx.00(아래 끝)·xx.36(위 끝)이 된다 (지도에 인쇄된 번호는 없음).
+
 사용: python tools/cbgb2/add_seam_hexes.py "<모듈 폴더>"            # 미리보기 (아무것도 쓰지 않음)
       python tools/cbgb2/add_seam_hexes.py "<모듈 폴더>" --apply    # data/cbgb2/hexes.json에 반영
+      python tools/cbgb2/add_seam_hexes.py "<모듈 폴더>" --half [--apply]   # 가장자리 반쪽 헥스
 """
 import json
 import math
@@ -28,6 +32,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 PATH = os.path.join(ROOT, 'data', 'cbgb2', 'hexes.json')
 OFF = [(92, 52.7), (92, -52.7), (-92, 52.7), (-92, -52.7), (0, 105.5), (0, -105.5)]
 REVIEW = 'seam hex added — terrain copied from neighbors'
+REVIEW_HALF = 'half hex added at map edge — terrain copied from neighbors'
+HALF_MIN_VISIBLE = 0.15   # 반쪽 헥스: 스캔 그림에 이만큼은 보여야 넣는다 (그림 끝이 잘려 있어 절반 가까이 보이는 곳은 드물다)
+R_HEX = 61.27
 # 같은 자리에 번호가 둘 이상이면 앞의 구역이 id, 나머지는 aliases (같은 줄의 기존 헥스가 쓰는 관례)
 PRIMARY = ['CB G', 'CB H', 'CB F', 'CB J', 'CB K', 'EatG D', 'EatG E']
 
@@ -88,7 +95,57 @@ def find_gaps(hexes, idx, need=4):
     return [(sum(p[0] for p in g) / len(g), sum(p[1] for p in g) / len(g)) for g in groups]
 
 
-def names_at(zones, off, x, y, cols):
+def find_half_hexes(mod, hexes, idx, off):
+    """지도 위·아래 가장자리의 반쪽 헥스 자리 (OCS 4.3 B: 헥스의 절반 이상이 보이면 플레이할 수 있다).
+    모양: 빈자리인데 바로 위(아래) 헥스와 그쪽 대각 두 헥스가 있고, 반대쪽 셋은 없다 — 엇갈린 열의 맨 끝 칸.
+    스캔 그림은 끝이 잘려 있어 절반이 다 보이지는 않는다. 그림에 조금이라도 보이는 자리만 넣고(HALF_MIN_VISIBLE),
+    전혀 안 보이는 자리(흰 여백·그림 밖)는 지도에 없는 칸으로 본다."""
+    import numpy as np
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = None
+    img = {'GB West': 'Map-GBIIa.jpg', 'GB East edge': 'Map-GBIIb.jpg', 'CB NW': 'Map-CB1.jpg', 'CB NE': 'Map-CB2.jpg', 'CB SW': 'Map-CB3.jpg', 'CB SE': 'Map-CB4.jpg'}
+    spots = []
+    for h in hexes:
+        for sgn in (1, -1):
+            x, y = h['px']['x'], h['px']['y'] + sgn * 105.5
+            if idx.near(x, y, 45) or any(math.hypot(sx - x, sy - y) < 30 for sx, sy in spots[-400:]):
+                continue
+            if not (idx.near(x - 92, y - sgn * 52.7, 40) and idx.near(x + 92, y - sgn * 52.7, 40)):
+                continue
+            if idx.near(x, y + sgn * 105.5, 40) or idx.near(x - 92, y + sgn * 52.7, 40) or idx.near(x + 92, y + sgn * 52.7, 40):
+                continue
+            spots.append((x, y))
+    pts = np.array([(i, j) for i in range(-60, 61, 4) for j in range(-54, 55, 4)
+                    if abs(j) <= R_HEX * math.sqrt(3) / 2 and abs(j) <= math.sqrt(3) * (R_HEX - abs(i)) + 1e-6])
+    cache, out, maybe = {}, [], []
+    for x, y in spots:
+        seen = np.zeros(len(pts), bool)
+        inside = np.zeros(len(pts), bool)
+        for b, (bx, by_) in off.items():
+            bw, bh = G.BOARD_SIZE[b]
+            px = np.round(x - bx + pts[:, 0]).astype(int)
+            py = np.round(y - by_ + pts[:, 1]).astype(int)
+            ok = (px >= 0) & (px < bw) & (py >= 0) & (py < bh)
+            if not ok.any():
+                continue
+            if b not in cache:
+                cache[b] = np.asarray(Image.open(os.path.join(mod, 'images', img[b])).convert('RGB'))
+            c = cache[b][py[ok], px[ok]].astype(int)
+            art = ~((c.min(1) > 238) & (c.max(1) - c.min(1) < 12)) & (c.max(1) > 25)   # 흰 여백·검은 테두리가 아닌 점
+            tmp = np.zeros(len(pts), bool)
+            tmp[np.flatnonzero(ok)] = art
+            seen |= tmp
+            inside |= ok
+        if seen.mean() >= HALF_MIN_VISIBLE:
+            out.append((x, y))
+        elif inside.mean() < 0.3 or seen.sum() >= 0.5 * inside.sum():
+            # 그림 밖으로 잘려 나간 자리 (흰 여백이 아니라 그림이 거기서 끝남): 같은 가장자리 줄의 다른 칸이 들어가면 함께 넣는다
+            maybe.append((x, y))
+    print('half-hex shaped spots', len(spots), '| visible on the map art', len(out), '| cut off by the image edge', len(maybe))
+    return out, maybe
+
+
+def names_at(zones, off, x, y, cols, row_lo=1, row_hi=35):
     """그 자리의 구역별 번호 (성립하는 것만): [(id, 구역 접두사, 중심 x, 중심 y)]"""
     out = {}
     for z in zones:
@@ -103,14 +160,14 @@ def names_at(zones, off, x, y, cols):
         rc, rr, col, row = G.zone_name(z, lx, ly)
         cx, cy = G.center(z, rc, rr)
         # 번호가 성립해야 한다: 그 구역에 실제로 있는 열, 행 1–35
-        if math.hypot(cx - lx, cy - ly) >= 25 or row < 1 or row > 35 or col not in cols[z['prefix'].strip()]:
+        if math.hypot(cx - lx, cy - ly) >= 25 or row < row_lo or row > row_hi or col not in cols[z['prefix'].strip()]:
             continue
         hid = f"{z['prefix']}{col}.{row:02d}"
         out.setdefault(hid, (hid, z['prefix'].strip(), col, row, cx + ox, cy + oy))
     return sorted(out.values(), key=lambda n: (PRIMARY.index(n[1]) if n[1] in PRIMARY else 99, n[0]))
 
 
-def plan(mod):
+def plan(mod, half=False):
     hexes = json.load(open(PATH, encoding='utf-8'))
     by = {h['id']: h for h in hexes}
     alias_of = {a: h['id'] for h in hexes for a in h.get('aliases', [])}
@@ -125,7 +182,7 @@ def plan(mod):
         for x, y in sorted(gaps, key=lambda p: (round(p[1] / 40), p[0])):
             if any(math.hypot(n['px']['x'] - x, n['px']['y'] - y) < 30 for n in new):
                 continue
-            names = [n for n in names_at(zones, off, x, y, cols) if n[0] not in by and n[0] not in alias_of]
+            names = [n for n in names_at(zones, off, x, y, cols, 0 if half else 1, 36 if half else 35) if n[0] not in by and n[0] not in alias_of]
             if not names:
                 if only_rows is None:
                     skipped.append((round(x, 1), round(y, 1)))
@@ -136,8 +193,14 @@ def plan(mod):
             new.append({'id': hid, 'zone': zone, 'col': col, 'row': row, 'px': {'x': round(x, 1), 'y': round(y, 1)},
                         'aliases': [n[0] for n in names[1:]]})
 
-    take(find_gaps(hexes, idx))
-    # CB H58·60·62.35는 넣지 않는다: 위쪽 절반이 지도 밖(흰 여백)인 반쪽 헥스다 — 지도 그림으로 확인
+    if half:
+        sure, maybe = find_half_hexes(mod, hexes, idx, off)
+        take(sure)
+        # 그림이 잘려 안 보이는 자리는, 같은 구역·같은 줄의 반쪽 헥스가 열 개 이상 들어간 가장자리에서만 넣는다
+        rows = Counter((n['zone'], n['row']) for n in new)
+        take(maybe, {k for k, v in rows.items() if v >= 10})
+    else:
+        take(find_gaps(hexes, idx))   # 이음매의 빈자리 (가장자리 반쪽 헥스 CB H58·60.35는 --half가 넣는다)
     # 이웃·축좌표·지형: 새 헥스끼리도 이웃일 수 있으니 먼저 모두 색인에 넣는다
     for n in new:
         idx.add(n)
@@ -168,7 +231,7 @@ def plan(mod):
         n['terrains'] = json.loads(terr[0][0]) if terr else ['open']
         n['neighbors'] = sorted(o['id'] for o in n['_nb'].values())
         n['features'] = {}
-        n['review'] = [REVIEW]
+        n['review'] = [REVIEW_HALF if half else REVIEW]
     return hexes, by, new, skipped
 
 
@@ -186,7 +249,8 @@ def dump(o):
 
 def main():
     mod = sys.argv[1]
-    hexes, by, new, skipped = plan(mod)
+    half = '--half' in sys.argv
+    hexes, by, new, skipped = plan(mod, half)
     c = Counter((n['zone'], 'row ' + str(n['row']) if n['zone'] == 'CB H' or n['row'] in (35,) else 'col ' + str(n['col'])) for n in new)
     print('existing hexes', len(hexes), '| new hexes', len(new), '| skipped (번호가 성립하지 않는 틈)', skipped)
     for k, v in sorted(c.items()):

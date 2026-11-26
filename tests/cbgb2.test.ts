@@ -723,7 +723,7 @@ describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
     for (const h of SOUTH_EDGE_STARS_K) expect(map.hex(h), h).toBeTruthy();
     const b = build('cbgb2-cb-7-9');
     const src = CBGB2_RULES.supplySources(b, map, 'axis');
-    for (const h of ['CB G21.35', 'CB G40.34', 'CB G45.35']) expect(src, h).toContain(h);
+    for (const h of ['CB G21.35', 'CB G40.35', 'CB G45.35']) expect(src, h).toContain(h);
     expect(CBGB2_RULES.supplySources(b, map, 'allied')).not.toContain('CB G21.35');
     // 적 전투 유닛이 차지한 추가 보급원은 못 쓴다
     const sv = b.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat')!;
