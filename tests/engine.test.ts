@@ -16,7 +16,7 @@ import { COMBAT_TABLE, COMBAT_COLUMNS, parseCombatResult, attritionLoss } from '
 import { SICILY2_RULES } from '../src/rules/sicily2';
 import { demoScenario, DEMO_HEXES } from '../src/scenarios/sicily2-demo';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, setStartActive } from '../src/engine/setup';
-import { applyStepLosses, payTokens, defaultBarragePlan } from '../src/engine/supply';
+import { applyStepLosses, breakout, payTokens, defaultBarragePlan } from '../src/engine/supply';
 import { applyCommand, cmd } from '../src/engine/commands';
 import { answerIntercept, clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from './sicily2-helpers';
 
@@ -2433,5 +2433,20 @@ describe('오버런 비용에 항공 저지 포함 (8.1b, 14.8c)', () => {
     s.trainbusting.push({ hex: '5.06', bySide: 'axis' } as never);
     expect(() => previewAttack(s, ctx, ['a'], '5.06', true)).toThrow(/8\.1b/);
     expect(() => previewAttack(s, ctx, ['a'], '5.06', false)).not.toThrow(/8\.1b/); // 일반 공격은 상관없음
+  });
+});
+
+describe('포위 돌파 (12.8e)', () => {
+  it('수송 포인트는 포인트마다 따로 굴려, 살아남은 포인트와 실패한 포인트로 나뉨 (합계는 그대로)', () => {
+    const m = synth();
+    const ctx = ctxOf(m, []); // 보급원 없음 → 일반 보급 밖
+    const tr = makeUnit({ id: 'tr', side: 'allied', name: 'Truck', kind: 'transport', points: 6, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } } }, '5.05');
+    const s = mkState([tr]);
+    const line = breakout(s, ctx, s.units[0]!);
+    expect(line).toMatch(/포인트마다/);
+    const parts = s.units.filter((u) => u.id === 'tr' || u.id.startsWith('tr_bo'));
+    expect(parts.reduce((a, u) => a + (u.points ?? 0), 0)).toBe(6);
+    for (const u of parts) expect(u.hex).toBeNull();
+    for (const u of parts.filter((x) => !x.dead)) expect(u.arrivesTurn).toBeGreaterThan(s.pos.turn);
   });
 });

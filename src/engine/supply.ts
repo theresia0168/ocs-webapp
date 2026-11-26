@@ -735,6 +735,33 @@ export function breakout(s: GameState, ctx: Ctx, u: Unit): string {
     const r = search(s, ctx.map, { side: u.side, mobility: m, maxMP: 999, starts: [u.hex!], zocMode: m === 'truck' ? 'enterBlock' : 'ignore', zoc: z.zoc, negated: z.negated, enterEnemyNonCombat: true, trainbusting: false, unitRules: false });
     if (!friends.some((f) => r.has(f.hex!))) throw new RuleError('보급 받는 아군까지 경로 없음 (12.8e A)');
   }
+  // 12.8e: 수송 포인트는 포인트마다 따로 굴림 (첫 턴에만 돌파 가능). 성공한 포인트는 복귀 턴별로 묶어 증원, 실패한 포인트는 죽은 유닛 더미
+  const pts = u.kind === 'transport' ? (u.points ?? 1) : 1;
+  if (pts > 1) {
+    const back = new Map<number, number>();
+    let fail = 0;
+    const rolls: number[] = [];
+    for (let i = 0; i < pts; i++) {
+      const r = d6(s.rng) + 1; rolls.push(r);
+      if (r >= 5) { const b = d6(s.rng); back.set(b, (back.get(b) ?? 0) + 1); } else fail++;
+    }
+    const groups = [...back].sort((a, b) => a[0] - b[0]);
+    const base = JSON.parse(JSON.stringify(u)) as Unit;
+    const parts: string[] = [];
+    groups.forEach(([b, n], i) => {
+      const t = i === 0 ? u : (JSON.parse(JSON.stringify(base)) as Unit);
+      if (i > 0) { t.id = `${base.id}_bo${s.nextId++}`; s.units.push(t); }
+      t.points = n; t.hex = null; t.arrivesTurn = s.pos.turn + b; t.mode = null; t.outOfSupply = false;
+      parts.push(`${n}포인트 ${b}턴 뒤 복귀`);
+    });
+    if (fail) {
+      const t = groups.length ? (JSON.parse(JSON.stringify(base)) as Unit) : u;
+      if (groups.length) { t.id = `${base.id}_bo${s.nextId++}`; s.units.push(t); }
+      t.points = fail; t.dead = true; t.hex = null; t.arrivesTurn = undefined;
+      parts.push(`${fail}포인트 실패 → 제거`);
+    }
+    return `${u.name} 탈출 — 포인트마다 굴림 ${rolls.join(', ')} (첫 턴 +1): ${parts.join(', ')} (12.8e)`;
+  }
   const roll = d6(s.rng) + (firstTurn ? 1 : 0);
   if (roll >= 5) {
     const back = d6(s.rng);
