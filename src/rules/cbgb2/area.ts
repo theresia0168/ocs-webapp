@@ -6,7 +6,7 @@ import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import type { Side } from '../../engine/units';
 import { cbScenario, type CbArea } from './state';
-import { applyCbPlaces } from './places';
+import { applyCbPlaces, SOUTH_EDGE_STARS_K } from './places';
 import { installCbWeatherTerrain } from './weather';
 import { installCbWater } from './water';
 
@@ -21,6 +21,7 @@ const edgeCache = new WeakMap<MapData, Record<Side, HexId[]>>();
 
 /** 1.6a 살스크, 엘리스타, 프롤로보 — 독일 전투 유닛이 없으면 소련 보급원. 엘리스타는 추축이 점유하면 추축 보급원(1.6b) */
 const SALSK = 'CB G49.21', ELISTA = 'CB H16.19', FROLOVO = 'EatG C43.15';
+const CB_ONLY_AXIS_SOURCE = 'CB G21.35';
 /** 1.6b 헤르손 근처 철도 진입 헥스 */
 const KHERSON_RAIL = 'CB F12.35';
 
@@ -119,6 +120,11 @@ export function cbBaseSupplySources(s: GameState, map: MapData, side: Side): Hex
     const inArea = (h: HexId) => !!map.hex(h) && (!playArea || playArea.hexes.has(h));
     if (side === 'allied') for (const h of [SALSK, ELISTA, FROLOVO]) if (inArea(h) && !axisAt(h)) out.add(h);
     if (side === 'axis' && inArea(ELISTA) && axisAt(ELISTA)) out.add(ELISTA);
+    // 1.6a: 남쪽 끝 박스로 이어지는 별 표시 헥스도 소련 보급원 (독일 전투 유닛이 차지하면 아님)
+    if (side === 'allied') for (const h of SOUTH_EDGE_STARS_K) if (inArea(h) && !s.units.some((u) => u.side === 'axis' && u.hex === h && !u.dead && u.kind === 'combat')) out.add(h);
+    // 1.6b: Case Blue 지도만 쓰는 판에서는 G21.35도 독일 보급원
+    const sets = cbScenario(s)?.mapSets;
+    if (side === 'axis' && sets?.length === 1 && sets[0] === 'CB' && inArea(CB_ONLY_AXIS_SOURCE) && !s.units.some((u) => u.side === 'allied' && u.hex === CB_ONLY_AXIS_SOURCE && !u.dead && u.kind === 'combat')) out.add(CB_ONLY_AXIS_SOURCE);
   }
   // 시나리오가 더한 보급원 (적 전투 유닛이 차지하고 있으면 못 쓴다)
   for (const h of cbScenario(s)?.extraSources?.[side] ?? []) {

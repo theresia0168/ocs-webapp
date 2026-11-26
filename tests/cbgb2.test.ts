@@ -209,6 +209,21 @@ describe('NKVD 국경 연대 (3.5i)', () => {
   });
 });
 
+describe('특수 보급원 (1.6a·b)', () => {
+  it('남쪽 끝의 별 표시 헥스는 소련 보급원 (독일 전투 유닛이 차지하면 아님), Case Blue만 쓰는 판의 G21.35는 독일 보급원', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const sv = CBGB2_RULES.supplySources(s, map, 'allied');
+    for (const h of SOUTH_EDGE_STARS_K) expect(sv, h).toContain(h);
+    expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G21.35'); // 합본에서는 아님
+    s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!.hex = SOUTH_EDGE_STARS_K[0]!;
+    expect(CBGB2_RULES.supplySources(s, map, 'allied')).not.toContain(SOUTH_EDGE_STARS_K[0]);
+    const only = build('cbgb2-cb-7-9');
+    expect(CBGB2_RULES.supplySources(only, map, 'axis')).toContain('CB G21.35');
+    // GBII만 쓰는 판에는 별 표시 헥스가 없다
+    expect(CBGB2_RULES.supplySources(build('cbgb2-gbii-7-1'), map, 'allied').some((h) => h.startsWith('CB '))).toBe(false);
+  });
+});
+
 describe('증원 진입 도시의 복선 연결 (1.8a·b)', () => {
   // 지도의 철도 헥스변이 군데군데 빠져 있어, 실제 지도 대신 작은 구간에서 판정을 확인한다
   it('복선만으로 이어졌는가: 복선 구간은 통과, 단선이 끼면 복선 연결이 아님, 적이 길을 막으면 끊김', () => {
@@ -243,12 +258,16 @@ describe('증원 진입 도시의 복선 연결 (1.8a·b)', () => {
     updateControl(only);
     expect(cbEntryPoints(only, map, 'axis')).toEqual([]); // 1.8a 9: 도시가 아니라 철도 수송량·F13.34·G21.35
     expect(entryLines(only, map, 'axis').join(' ')).toMatch(/1\.8a 9.*F13\.34·G21\.35/);
-    expect(cbEntryPoints(only, map, 'allied')).toEqual([]);
+    expect(cbEntryPoints(only, map, 'allied').map((p) => p.name)).toEqual(['살스크', '엘리스타']);
     // 합본에는 하리코프·로스토프도 나온다
     const c = build('cbgb2-cb-7-3-7-4');
     updateControl(c);
     expect(cbEntryPoints(c, map, 'axis').map((p) => p.name)).toContain('하리코프');
-    expect(cbEntryPoints(c, map, 'allied').map((p) => p.name)).toEqual(['하리코프', '보로네시']);
+    expect(cbEntryPoints(c, map, 'allied').map((p) => p.name)).toEqual(['하리코프', '살스크', '엘리스타', '프롤로보', '보로네시']);
+    expect(entryLines(c, map, 'allied').join(' ')).toMatch(/엘리스타 열림\(턴당 3 RE까지\)/);
+    // 독일 유닛이 차지하면 닫힘
+    c.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!.hex = 'CB H16.19';
+    expect(cbEntryPoints(c, map, 'allied').find((p) => p.name === '엘리스타')).toMatchObject({ open: false, why: '독일 유닛이 차지함' });
   });
 });
 
@@ -747,6 +766,10 @@ describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
     for (const h of SOUTH_EDGE_STARS_K) expect(map.hex(h), h).toBeTruthy();
     const b = build('cbgb2-cb-7-9');
     const src = CBGB2_RULES.supplySources(b, map, 'axis');
+    // 책: 지도 범위는 Case Blue 전체 — GBII·EatG 지도의 헥스는 구역 밖이고 보급원도 아니다
+    expect(src.every((h) => h.startsWith('CB '))).toBe(true);
+    expect(CBGB2_RULES.supplySources(b, map, 'allied').every((h) => h.startsWith('CB '))).toBe(true);
+    expect(CBGB2_RULES.forbiddenHex!('axis', 'GB B12.23', b)).toBe(true);
     for (const h of ['CB G21.35', 'CB G40.35', 'CB G45.35']) expect(src, h).toContain(h);
     expect(CBGB2_RULES.supplySources(b, map, 'allied')).not.toContain('CB G21.35');
     // 적 전투 유닛이 차지한 추가 보급원은 못 쓴다

@@ -6,7 +6,8 @@
 //   1.8b 소련: 4) 하리코프 — 동쪽 지도 가장자리와 아무 철도로  5) 보로네시 — 동쪽 지도 가장자리와 복선으로
 //   도시는 그 진영이 가지고 있어야 하고, 철도 연결은 철도 수송을 쓸 수 있는 길이어야 한다 (적 ZOC·적 유닛·적이 가진 헥스를 지나지 못함).
 // 여기서는 '지금 열려 있는가'만 답한다 (순수 판정) — 증원을 실제로 어디에 놓는지는 아직 플레이어가 지킨다.
-// 아직 안 넣은 것: 1.8a 6) 폴타바(EatG A1.25), 8)·9) 지도 가장자리, 1.8b 1)–3)·6)–12), 1.8c 제한 배치.
+//   1.8b 7)·8)·11) 살스크·엘리스타·프롤로보: 독일 유닛이 없으면 열림 — 1.8c의 제한(턴당 6 RE·3 RE)은 알림에 적기만 한다.
+// 아직 안 넣은 것: 1.8a 6) 폴타바(EatG A1.25), 8) 지도 가장자리, 1.8b 1)–3)·6)·9)·10)·12), 1.8c 제한을 실제로 세기.
 // 가정: '동쪽 지도 가장자리'는 그 지도 세트에서 열 번호가 가장 큰 줄(GBII는 지도 D·E·F의 26열, EatG는 지도 E의 26열)의 철도 헥스.
 //       하리코프의 5)는 C1.11까지 복선으로 이어지는지만 본다 (그 길이 쿠르스크·코노토프를 지나는지는 따로 보지 않음 — 복선이 그 길뿐이라).
 
@@ -85,6 +86,15 @@ export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoin
     add('1.8a 7', '로스토프', ROSTOV, () => held(KHARKOV) && kharkov() && railLinked(s, map, side, ROSTOV, KHARKOV, false), '하리코프까지 철도 + 하리코프가 열려 있음');
   } else {
     add('1.8b 4', '하리코프', KHARKOV, () => railLinked(s, map, side, KHARKOV, eastEdgeRail(map, 'EatG'), false), '동쪽 지도 가장자리와 철도');
+    // 1.8b 7·8·11과 1.8c: 살스크·엘리스타·프롤로보는 보급원이면서 제한 진입점 (턴당 6 RE, 가장자리와 철도로 이어지지 않으면 3 RE — 엘리스타는 늘 3 RE)
+    const limited = (rule: string, name: string, hex: HexId, cap: string) => {
+      if (!inPlay([hex])) return;
+      const german = s.units.some((u) => u.side === 'axis' && u.hex === hex && !u.dead);
+      out.push({ rule, name, side, open: !german, why: german ? '독일 유닛이 차지함' : cap });
+    };
+    limited('1.8b 7', '살스크', 'CB G49.21', '턴당 6 RE까지 — 가장자리와 철도로 이어지지 않으면 3 RE (1.8c)');
+    limited('1.8b 8', '엘리스타', 'CB H16.19', '턴당 3 RE까지 (1.8c)');
+    limited('1.8b 11', '프롤로보', 'EatG C43.15', '턴당 6 RE까지 — 가장자리와 철도로 이어지지 않으면 3 RE (1.8c)');
     add('1.8b 5', '보로네시', VORONEZH, () => railLinked(s, map, side, VORONEZH, eastEdgeRail(map, 'GB'), true), '동쪽 지도 가장자리와 복선');
   }
   return out;
@@ -95,5 +105,5 @@ export function entryLines(s: GameState, map: MapData, side: Side): string[] {
   if (side === 'axis' && cbOnly(s)) return ['증원 진입 (1.8a 9): Case Blue 지도만 쓰는 판 — 추축 증원은 Case Blue 철도 수송량으로 들어오거나 F13.34·G21.35에 도착'];
   const pts = cbEntryPoints(s, map, side);
   if (!pts.length) return [];
-  return [`증원 진입 도시 (1.8${side === 'axis' ? 'a' : 'b'}, 철도 연결로 열리는 곳): ${pts.map((p) => `${p.name} ${p.open ? '열림' : `닫힘(${p.why})`}`).join(' · ')}`];
+  return [`증원 진입 도시 (1.8${side === 'axis' ? 'a' : 'b'}, 철도 연결로 열리는 곳): ${pts.map((p) => `${p.name} ${p.open ? (/RE까지/.test(p.why) ? `열림(${p.why.replace(/ \(1\.8c\)/, '')})` : '열림') : `닫힘(${p.why})`}`).join(' · ')}`];
 }
