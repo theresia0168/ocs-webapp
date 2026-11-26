@@ -64,8 +64,9 @@ function edgeSourcesOf(map: MapData, area: ReadonlySet<HexId> | null): Record<Si
   const out: Record<Side, HexId[]> = { axis: [], allied: [] };
   for (const [id, h] of map.hexes) {
     if (area && !area.has(id)) continue;
-    if (!map.isLand(id)) continue;
-    const nb = h.neighbors.filter((n) => !area || area.has(n));
+    if (!map.isLand(id) || h.partial) continue;
+    // 지도 끝의 반쪽 헥스(partial)는 없는 것으로 친다: 철도·도로는 온전한 헥스까지만 그려져 있다
+    const nb = h.neighbors.filter((n) => (!area || area.has(n)) && !map.hex(n)?.partial);
     if (nb.length >= 6) continue;
     // 이웃이 빠진 방향 = 구역 밖. 서쪽이 비면 서쪽 가장자리, 동쪽이 비면 동쪽 가장자리
     let west = true, east = true;

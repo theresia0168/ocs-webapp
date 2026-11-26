@@ -297,6 +297,8 @@ def record(n):
     r['review'] = n['review']
     if n['aliases']:
         r['aliases'] = n['aliases']
+    if 'half hex' in n['review'][0]:
+        r['partial'] = True      # 가장자리 반쪽 헥스 (지도 끝 판정에서는 없는 것으로 친다)
     return r
 
 

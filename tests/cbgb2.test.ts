@@ -251,6 +251,24 @@ describe('증원 진입 도시의 복선 연결 (1.8a·b)', () => {
   });
 });
 
+describe('지도 가장자리의 반쪽 헥스 (4.3 B)', () => {
+  it('반쪽 헥스는 지도에 있고 이웃과 이어지지만, 지도 끝의 보급원 판정에서는 없는 것으로 친다', () => {
+    const half = hexes.filter((h) => (h as { partial?: boolean }).partial);
+    expect(half.length).toBeGreaterThan(300);
+    const h0 = map.hex('GB A0.20')!;
+    expect((h0 as { partial?: boolean }).partial).toBe(true);
+    expect(h0.neighbors).toContain('GB A1.20');
+    expect(map.hex('GB A1.20')!.neighbors).toContain('GB A0.20');
+    expect(hexDistance('GB A0.20', 'GB A1.20')).toBe(1);
+    // 서쪽 끝 보급원은 여전히 1열의 철도 헥스 (0열이 생겼어도)
+    const s = build('cbgb2-gbii-7-1');
+    const src = CBGB2_RULES.supplySources(s, map, 'axis');
+    expect(src).toContain('GB B1.25');
+    expect(src.some((id) => (map.hex(id) as { partial?: boolean }).partial)).toBe(false);
+    expect(CBGB2_RULES.supplySources(s, map, 'allied').some((id) => (map.hex(id) as { partial?: boolean }).partial)).toBe(false);
+  });
+});
+
 describe('철도의 단선·복선 (13.3)', () => {
   it('복선 헥스변에는 multiTrack이 붙는다: 스몰렌스크·코노토프로 나가는 복선(1.8a)은 복선, 벨리키예 루키 쪽 A1.09는 단선', () => {
     expect(map.side('GB B1.25', 'GB B2.24')).toMatchObject({ railroad: true, multiTrack: true });

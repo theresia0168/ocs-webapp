@@ -47,6 +47,8 @@ export interface HexRecord {
   neighbors: HexId[];
   features: HexFeatures;
   review?: string[];
+  /** 지도 가장자리의 반쪽 헥스 (4.3 B: 절반 이상 보여 플레이는 가능). 지도 '끝'을 따질 때는 온전한 헥스만 본다 */
+  partial?: boolean;
 }
 
 export interface HexsideRecord {
