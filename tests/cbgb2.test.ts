@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -293,6 +293,54 @@ describe('항구 (1.7)', () => {
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G29.33');
     set(['CB F55.08'], 'allied');
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G29.33');
+  });
+});
+
+describe('남쪽 끝 박스 (3.3)', () => {
+  const toSovietMove = (id: string) => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build(id)));
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    expect(currentStep(s.pos).id).toBe('mv.move');
+    return s;
+  };
+  const B = CBGB2_RULES.boxes!;
+  it('소련 유닛이 별 헥스에서 박스로 들어가고, 같은 턴에는 다시 못 나온다. 다음 턴에 별 헥스로 나온다', () => {
+    const s = toSovietMove('cbgb2-cb-7-3-7-4');
+    expect(southBoxInPlay(s)).toBe(true);
+    const u = s.units.find((x) => x.side === 'allied' && onMap(x) && x.kind === 'combat')!;
+    const star = southBoxStars(s)[0]!;
+    u.hex = 'CB K30.05'; u.moved = false;
+    expect(() => B.enter(structuredClone(s), ctx, [u.id], [], SOUTH_BOX)).toThrow(/별 표시 헥스에서만/);
+    u.hex = star;
+    B.enter(s, ctx, [u.id], [], SOUTH_BOX);
+    expect(u.hex).toBe(SOUTH_BOX);
+    expect(CBGB2_RULES.alwaysSupplied!(s, map, u)).toBe(true);
+    u.moved = false;
+    expect(B.exitTargets(s, ctx, [u.id], [])).toEqual(southBoxStars(s));
+    expect(() => B.exit(structuredClone(s), ctx, [u.id], [], star)).toThrow(/한 턴에/);
+    s.pos.turn += 1;
+    expect(() => B.exit(structuredClone(s), ctx, [u.id], [], 'CB K30.05')).toThrow(/별 표시 헥스로만/);
+    B.exit(s, ctx, [u.id], [], star);
+    expect(u.hex).toBe(star);
+    u.moved = false;
+    expect(() => B.enter(structuredClone(s), ctx, [u.id], [], SOUTH_BOX)).toThrow(/한 턴에/);
+  });
+  it('추축 유닛은 못 들어가고, 추축 유닛이 있는 별 헥스로는 못 나온다. 소련의 아군 박스(해상 수송 가능)', () => {
+    const s = toSovietMove('cbgb2-cb-7-3-7-4');
+    const star = SOUTH_EDGE_STARS_K[0]!;
+    const ax = s.units.find((x) => x.side === 'axis' && onMap(x) && x.kind === 'combat')!;
+    ax.hex = star; ax.moved = false;
+    expect(() => B.enter(structuredClone(s), ctx, [ax.id], [], SOUTH_BOX)).toThrow(/소련 유닛만/);
+    expect(southBoxStars(s)).not.toContain(star);
+    expect(CBGB2_RULES.unlimitedSupplyBox!(s, SOUTH_BOX, 'allied')).toBe(true);
+    expect(CBGB2_RULES.unlimitedSupplyBox!(s, SOUTH_BOX, 'axis')).toBe(false);
+    expect(CBGB2_RULES.placeNames![SOUTH_BOX]).toMatch(/남쪽 끝/);
+  });
+  it('별 헥스가 구역 밖인 판(GBII만)에는 박스가 없다', () => {
+    const s = build('cbgb2-gbii-7-1');
+    expect(southBoxInPlay(s)).toBe(false);
+    expect(CBGB2_RULES.unlimitedSupplyBox!(s, SOUTH_BOX, 'allied')).toBe(false);
+    expect(B.exitTargets(s, ctx, ['x'], [])).toBeNull();
   });
 });
 

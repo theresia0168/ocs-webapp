@@ -62,6 +62,8 @@ export interface CbMarkers {
   repl2Turn?: number;
   /** 2.6b: 이번 턴에 이미 경고한 자리 (헝가리·루마니아 유닛이 함께 있는 헥스·기지) */
   rivalsWarned?: { turn: number; where: string[] };
+  /** 3.3 남쪽 끝 박스: 유닛 id → 박스를 드나든 턴 (한 턴에 들어가거나 나오거나 하나만) */
+  southBox?: Record<string, number>;
   /** 3.5f 노동자 경보 부대: 복사해 놓을 유닛의 본, 이번 턴에 놓은 헥스, 끝났는가(1942년 1월 1일 제거 뒤) */
   workers?: { template?: import('../../engine/units').Unit; turn?: number; hexes?: HexId[]; done?: boolean; /** 3.5g: 스탈린그라드에 놓은 수 (캠페인에 한 번, 6개까지) */ stalingrad?: number };
   /** 3.5k·1.13b: 독일이 돈 강 북쪽(EatG C7.26–C46.07)으로 건넜다고 플레이어가 표시함 (한 번 켜지면 끝까지) */
