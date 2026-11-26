@@ -24,6 +24,19 @@ def floats(v, key=None):
     return v
 
 
+SIDE_ORDER = ['id', 'hexes', 'road', 'track', 'railroad', 'multiTrack', 'river', 'lakeSide', 'review']
+
+
+def reorder(new, old, first=()):
+    """저장소에서 내려받은 문서는 키가 알파벳순일 수 있음 → 원래 줄의 키 순서를 따름 (새 키는 뒤에)"""
+    if not isinstance(new, dict):
+        return new
+    old = old if isinstance(old, dict) else {}
+    keys = [k for k in list(first) + list(old) if k in new]
+    keys = list(dict.fromkeys(keys)) + [k for k in new if k not in keys]
+    return {k: reorder(new[k], old.get(k)) for k in keys}
+
+
 def dumps(o):
     return json.dumps(o, ensure_ascii=False, separators=(',', ':'))
 
@@ -52,7 +65,7 @@ def main():
     for d in load_docs(Path(a.dir) / 'hexEdits'):
         if d.get('gen') != a.gen or d.get('id') not in idx or not d.get('hex'):
             skipped += 1; continue
-        hexes[idx[d['id']]] = floats(d['hex']); nh += 1
+        hexes[idx[d['id']]] = floats(reorder(d['hex'], hexes[idx[d['id']]])); nh += 1
     order = [s['id'] for s in sd['hexsides']]
     for d in load_docs(Path(a.dir) / 'sideEdits'):
         if d.get('gen') != a.gen or not d.get('id'):
@@ -61,7 +74,7 @@ def main():
         if d.get('side'):
             if sid not in sides:
                 order.append(sid)
-            sides[sid] = floats(d['side'])
+            sides[sid] = floats(reorder(d['side'], sides.get(sid), SIDE_ORDER))
         else:
             sides.pop(sid, None)
         ns += 1
