@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -293,6 +293,52 @@ describe('항구 (1.7)', () => {
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G29.33');
     set(['CB F55.08'], 'allied');
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G29.33');
+  });
+});
+
+describe('근위 교환 (3.5a)', () => {
+  const feat = () => CB_FEATURES.find((f) => f.name.startsWith('3.5a'))!;
+  it('도착표의 교환 유닛은 증원으로 들어오지 않고 풀로 간다. 증원 페이즈에 같은 종류·AR 2 차이 안의 유닛과 그 자리에서 바꾼다', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    expect(GUARDS_EXCHANGE_UNITS.length).toBeGreaterThan(80);
+    const gd = s.units.find((u) => u.arrivesTurn !== undefined && GUARDS_EXCHANGE_UNITS.includes(u.name) && / RD$/.test(u.name))!;
+    expect(gd).toBeTruthy();
+    s.pos.turn = gd.arrivesTurn!;
+    s = advanceStep(ctx, s);
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    expect(currentStep(s.pos).id).toBe('reinforcement');
+    const pool = guardsPool(s);
+    expect(pool.map((u) => u.id)).toContain(gd.id);
+    const g = s.units.find((u) => u.id === gd.id)!;
+    expect([g.dead, g.hex, g.arrivesTurn, g.noRebuild]).toEqual([true, null, undefined, true]);
+    // 풀의 다른 유닛은 치우고 이 유닛만 남긴다
+    cbMarkers(s).guardsPool = [g.id];
+    const old = s.units.find((u) => u.side === 'allied' && onMap(u) && / RD$/.test(u.name) && !/ Gd /.test(u.name) && u.ar >= g.ar - 2 && u.steps >= 2)!;
+    expect(old).toBeTruthy();
+    const hex = old.hex!;
+    for (const u of s.units) if (u !== old && u.hex === hex && u.side === 'allied' && / RD$/.test(u.name)) u.hex = null;
+    old.stepsLost = 1; old.mode = 'dg'; old.internal = 'low';
+    // AR이 너무 낮은 유닛뿐인 헥스에는 버튼이 없다
+    const weak = s.units.find((u) => u.side === 'allied' && onMap(u) && / RD$/.test(u.name) && u.ar < g.ar - 2 && u.hex !== hex);
+    if (weak && !s.units.some((u) => u !== weak && u.hex === weak.hex && / RD$/.test(u.name))) expect(feat().hexActions!(s, map, weak.hex!)).toEqual([]);
+    expect(feat().hexActions!(s, map, hex).map((a) => a.id)).toEqual(['gd-exchange']);
+    expect(exchangePair(s, hex)!.map((u) => u.id)).toEqual([g.id, old.id]);
+    feat().actions!['gd-exchange']!(s, ctx, hex);
+    expect([g.dead, g.hex, g.stepsLost, g.mode, g.internal, g.noRebuild]).toEqual([false, hex, 1, 'dg', 'low', undefined]);
+    expect([old.dead, old.hex, old.noRebuild]).toEqual([true, null, undefined]);
+    expect(guardsPool(s)).toEqual([]);
+    expect(feat().hexActions!(s, map, hex)).toEqual([]);
+  });
+  it('전차 여단은 전차 여단과만 바꾼다', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    const tk = s.units.find((u) => u.arrivesTurn !== undefined && GUARDS_EXCHANGE_UNITS.includes(u.name) && /Tk Bde/.test(u.name))!;
+    expect(tk).toBeTruthy();
+    cbMarkers(s).guardsPool = [tk.id];
+    const rd = s.units.find((u) => u.side === 'allied' && onMap(u) && / RD$/.test(u.name) && !/ Gd /.test(u.name))!;
+    for (const u of s.units) if (u.hex === rd.hex && /(Tk|Tank) Bde/.test(u.name)) u.hex = null;
+    expect(exchangePair(s, rd.hex!)).toBeNull();
+    const bde = s.units.find((u) => u.side === 'allied' && onMap(u) && /(Tk|Tank) Bde/.test(u.name) && !/Gd /.test(u.name) && u.ar >= tk.ar - 2);
+    if (bde) expect(exchangePair(s, bde.hex!)![0].id).toBe(tk.id);
   });
 });
 
