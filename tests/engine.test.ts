@@ -2583,3 +2583,16 @@ describe('항공 저지는 헥스당 페이즈 한 번 (14.8)', () => {
     expect(() => Actions.mission(ctx, g, { type: 'trainbusting', aircraftIds: ['b2'], target: '5.08' })).toThrow(/페이즈 한 번/);
   });
 });
+
+describe('항공 수송 용량은 출발 전에 검사 (14.9, 14.4g)', () => {
+  it('처음부터 용량을 넘는 짐은 비행 전에 거부, 맞으면 수송', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.01']);
+    const tpt = { id: 't', side: 'allied' as const, name: 'C-47', airType: 'Tpt', range: 20, full: { airCombat: 0, airCombatParen: true, barrage: 0, capacityT: 2 }, reduced: { airCombat: 0, airCombatParen: true, barrage: 0, capacityT: 1 }, stepsLost: 0 as const, active: true, base: '5.01', flown: false, dead: false };
+    const s0 = mkState([], { airbases: [{ hex: '5.01', side: 'allied', level: 2 }, { hex: '5.06', side: 'allied', level: 2 }], aircraft: [tpt] as never, dumps: [{ id: 'd', side: 'allied', hex: '5.01', tokens: 8 }] });
+    const g = goto(ctx, s0, 'mv.move');
+    expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: ['t'], target: '5.06', cargoTokens: 3 })).toThrow(/용량 2T 초과/);
+    const g2 = Actions.mission(ctx, g, { type: 'transport', aircraftIds: ['t'], target: '5.06', cargoTokens: 2 });
+    expect(g2.dumps.filter((d) => d.hex === '5.06').reduce((a, d) => a + d.tokens, 0)).toBe(2);
+  });
+});

@@ -456,6 +456,8 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   if (ctx.rules.flightAllowed && !ctx.rules.flightAllowed(s.weather, phase)) throw new RuleError(`날씨(${s.weather})로 비행 불가 (14.1f)`);
   const planes = o.aircraftIds.map((id) => air(s, id));
   if (!planes.length || planes.length > 4) throw new RuleError('임무 기체는 1–4기 (14.2a)');
+  // 14.9: 짐은 출발 전 용량으로 검사 (대공으로 줄어든 몫은 14.4g대로 임무 때 버림)
+  if (o.type === 'transport' && cargoLoadT(s, o) > transportCapT(planes, o) + 1e-9) throw new RuleError(`수송 용량 ${transportCapT(planes, o)}T 초과 (${cargoLoadT(s, o)}T)`);
   if (ctx.rules.missionBlocked) {
     const why = ctx.rules.missionBlocked(s, { side, phase, type: o.type, dist: planes.map((a) => (a.base ? airDistance(ctx, a.base, o.target as HexId) : Infinity)), aircraft: planes, target: o.target });
     if (why) throw new RuleError(why);
@@ -773,6 +775,21 @@ function returnToBase(s: GameState, ctx: Ctx, a: Aircraft, from: HexId, keepActi
   a.base = pick; a.active = keepActive;
 }
 
+/** 항공 수송 짐의 크기(T)와 수송기 용량(T) — 14.9c·e, 13.2e(노새) */
+function cargoLoadT(s: GameState, o: MissionOpts): number {
+  let load = o.cargoTokens ?? 0;
+  for (const id of o.cargoUnitIds ?? []) {
+    const u = s.units.find((x) => x.id === id); if (!u) continue;
+    const mule = u.kind === 'transport' && (u.type === 'mule' || /mule/i.test(u.name));
+    load += mule ? (u.points ?? 1) * 4 : transportEquivalent(u) * 4;
+  }
+  return load;
+}
+function transportCapT(planes: Aircraft[], o: MissionOpts): number {
+  const cap = planes.filter(isTransport).reduce((a, x) => a + (airFace(x).capacityT ?? 0), 0);
+  return o.rangeMode === 'half' ? cap * 2 : cap; // 14.9e C
+}
+
 function airTransport(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: MissionOpts): void {
   const side = mission[0]!.side;
   // Sicily II 1.4a: 지상 유닛은 항공·해상 수송으로만 박스와 지도 사이를 오감 — 지상 유닛 박스가 딸린 자기 오프맵 기지로 수송 가능
@@ -801,7 +818,19 @@ function airTransport(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId
     if (u.mpSpent > halfMA(s, u) + 1e-9) throw new RuleError(`${u.name}: 이번 페이즈에 이미 이동력의 1/2(${+halfMA(s, u).toFixed(2)})보다 많이 움직임 (14.9d)`);
     load += mule ? (u.points ?? 1) * 4 : transportEquivalent(u) * 4;
   }
-  if (load > cap + 1e-9) throw new RuleError(`수송 용량 ${cap}T 초과 (${load}T)`);
+  if (load > cap + 1e-9) {
+    // 14.4g: 대공으로 용량이 줄었으면 넘치는 짐을 파괴 — 반올림은 짐에 유리하게 (예: 1T를 싣던 수송기가 1/2T가 돼도 1T는 도착). 보급부터 버리고, 그래도 넘치면 유닛
+    const room = Math.ceil(cap - 1e-9);
+    const lost: string[] = [];
+    let over = load - room;
+    if (over > 0 && o.cargoTokens) { const d = Math.min(o.cargoTokens, over); o = { ...o, cargoTokens: o.cargoTokens - d }; over -= d; load -= d; if (d) lost.push(`보급 ${d}T`); }
+    while (over > 0 && units.length) {
+      const u = units.pop()!;
+      const sz = (u.kind === 'transport' ? (u.points ?? 1) : transportEquivalent(u)) * 4;
+      u.dead = true; u.hex = null; over -= sz; load -= sz; lost.push(u.name);
+    }
+    logp(s, `  대공으로 수송 용량 ${cap}T로 줄어 넘치는 짐 파괴: ${lost.join(', ')} (14.4g)`);
+  }
   if (box) {
     if (!units.length) throw new RuleError('박스로 실어 갈 유닛을 고르세요');
     for (const u of units) { u.hex = box; afterAirTransport(s, u); }
