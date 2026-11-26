@@ -33,7 +33,7 @@ import { supplyCoverage, traceSources, inTraceSupply, dumpDrawArea, hqRange, nee
 import { ruleTitle } from './ui/ruleTitles';
 import { openCharts, chartsOpen, type ChartTab, type CrtPreset } from './ui/charts';
 import { visibleTop, visibleTopAir } from './engine/fog';
-import { ferryRoutesFor, ferryStatus, lcLoad, shipReach, shipSpeed, splittableLC } from './engine/logistics';
+import { ferryRoutesFor, ferryStatus, lcLoad, overstacked, shipReach, shipSpeed, splittableLC } from './engine/logistics';
 import type { ReachNode } from './engine/movement';
 import type { CounterFile } from './scenarios/counters';
 import { actorOf, applyCommand, cmd, mayIssue, mixSeed, rollCheck, type Actor, type Command, type ModeItem } from './engine/commands';
@@ -1289,11 +1289,20 @@ function btn(label: string, data: string, title = ''): string {
 }
 
 /** 단계별 행동 패널 */
+/** 지금 보이는 스택 초과 헥스 (4.8a) — 증원 페이즈는 검사 안 함, 안개면 내 진영만 */
+function overList(): Array<{ hex: HexId; side: Side; re: number }> {
+  if (!game || game.setupPhase || step().id === 'reinforcement') return [];
+  const vs = viewerSide();
+  return overstacked(game).filter((o) => !vs || o.side === vs);
+}
+
 function renderActions(): void {
   const st = step();
   const side = acting();
   const ph = phasingSide(game.pos);
   const parts: string[] = [];
+  const ov = overList();
+  if (ov.length) parts.push(`<div class="bad">⚠ 스택 초과 (4.8a, 10 RE): ${ov.map((o) => `${hexLink(o.hex)} ${SIDE_KO[o.side]} ${+o.re.toFixed(2)} RE`).join(' · ')} — 단계·페이즈가 끝날 때 10 RE를 넘으면 소유자가 유닛을 골라 제거 (유닛 칸의 '제거'). 이동 중에는 잠시 넘어도 됨</div>`);
   if (pick) parts.push(`<div class="pick">▶ ${esc(pick.label)} — 초록 헥스를 클릭 (다른 곳 클릭 = 취소)</div>`);
   const sn = spNeed();
   if (sn) {
@@ -2653,6 +2662,7 @@ function render(): void {
     combatHexes: game.pending ? { target: game.pending.defenderHex, from: game.pending.attackHexes } : null,
     patrol: patrolOverlay(),
     retBases: retOverlay(),
+    over: overList(),
   };
   const vs = naturalViewer();
   // 가림을 미루는 중 (앞 플레이어가 결과 알림을 보는 중 — 화면은 앞 플레이어 시점 그대로). 알림을 다 보면 dismissNotice가 가림을 띄운다.
@@ -3559,7 +3569,14 @@ async function main(): Promise<void> {
   $('saveBtn').onclick = () => { closeMenu(); menu.show('save'); };
   $('chartBtn').onclick = () => showCharts();
 
-  $('next').onclick = () => { pick = null; if (run(cmd('next'))) { sel.clear(); selAir.clear(); selShip.clear(); render(); } };
+  $('next').onclick = async () => {
+    pick = null;
+    // 4.8a: 단계가 끝날 때 스택 초과가 남아 있으면 한 번 묻는다 (카운터 RE 판독이 불확실한 경우가 있어 막지는 않음)
+    const ov = overList();
+    if (ov.length && !(await askYes('스택 초과가 남아 있습니다 (4.8a)', `${ov.map((o) => `${o.hex} ${SIDE_KO[o.side]} ${+o.re.toFixed(2)} RE`).join(', ')}
+10 RE를 넘는 헥스는 단계가 끝날 때 소유자가 유닛을 골라 제거해야 합니다. 그래도 다음 단계로 갈까요?`, '그래도 진행'))) return;
+    if (run(cmd('next'))) { sel.clear(); selAir.clear(); selShip.clear(); render(); }
+  };
   $('undo').onclick = onUndo;
   $('fit').onclick = () => view.fit();
   $('zin').onclick = () => view.zoomCenter(1.4);

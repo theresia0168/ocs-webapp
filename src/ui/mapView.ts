@@ -55,6 +55,8 @@ export interface MapViewState {
   patrol?: { target: HexId; bases: HexId[]; zone: Set<HexId> } | null;
   /** 귀환 기지 고르기 (14.1c): 지금 고르는 항공기가 갈 수 있는 지도 위 기지(초록, 거리), 고른 기지(노랑), 임무 헥스(빨간 점선) */
   retBases?: { from: HexId; bases: Array<{ hex: HexId; dist: number }>; chosen: string | null } | null;
+  /** 스택 초과 헥스 (4.8a): 빨간 점선 테두리 + RE 배지 */
+  over?: Array<{ hex: HexId; re: number }>;
 }
 
 /** 지도 아래 받침(트레이)에 그리는 임시 칸: 시작 배치 대기 항공기, 섬 도착 증원 */
@@ -702,6 +704,11 @@ export class MapView {
     if (s.selectedHex && this.map.hex(s.selectedHex)) { this.path(s.selectedHex); c.strokeStyle = '#ffde3b'; c.lineWidth = 6; c.stroke(); }
     if (s.game) { this.hits = []; this.drawBoxes(s.game); this.drawFacilities(s.game); this.drawUnits(s.game); this.drawGroundBoxes(s.game); this.drawTray(s.game); this.drawSupplySources(); }
     // 귀환 기지 후보의 거리 표 (카운터 위에)
+    if (s.over) for (const o of s.over) {
+      const h = this.map.hex(o.hex); if (!h) continue;
+      this.path(o.hex); c.strokeStyle = '#ff3b30'; c.lineWidth = 7; c.setLineDash([10, 6]); c.stroke(); c.setLineDash([]);
+      this.badge(h.px.x, h.px.y - 52, `⚠ ${+o.re.toFixed(1)} RE`, '#b00020', '#fff', 13);
+    }
     if (s.retBases) for (const b of s.retBases.bases) { const h = this.map.hex(b.hex); if (h) this.badge(h.px.x, h.px.y + 46, `${b.hex === s.retBases.chosen ? '✓ ' : ''}${b.dist}헥스`, b.hex === s.retBases.chosen ? '#ffde3b' : '#1f7a45', b.hex === s.retBases.chosen ? '#1a1208' : '#fff', 13); }
     this.drawFocus();
     if (this.spDrag?.moved) {
