@@ -28,6 +28,7 @@ BOARD_IMG = {'GB West': 'Map-GBIIa.jpg', 'GB East edge': 'Map-GBIIb.jpg', 'CB NW
 HALF = 30            # 헥스변을 따라 재는 반길이 (px) — 헥스변 길이 약 61
 OFFSETS = (-9, -6, -3, 0, 3, 6, 9)   # 헥스변 중앙선에서 선로 방향으로 옮긴 줄들
 SINGLE_MAX = 8       # 단선: 붉은 선 한 줄의 폭 (약 4–6px)
+CENTRAL = 13         # 빠진 철도 후보: 선로가 헥스변 가운데에서 이 안쪽을 지나야 '확실한 후보'
 DOUBLE_MIN, DOUBLE_MAX = 11, 26   # 복선: 두 줄의 바깥 끝에서 끝까지 (약 15–18px, 비스듬히 지나면 더 넓다)
 
 
@@ -37,7 +38,7 @@ def red_mask(a):
     return (r > 85) & (r - g > 48) & (r - b > 40) & (g < 72) & (b < 80)
 
 
-def measure(mask, ax, ay, bx, by):
+def measure(mask, ax, ay, bx, by, centers=None):
     """헥스 중심 A·B 사이 헥스변에서: 줄마다 (붉은 구간 수, 바깥 폭)"""
     H, W = mask.shape
     mx, my = (ax + bx) / 2, (ay + by) / 2
@@ -58,6 +59,8 @@ def measure(mask, ax, ay, bx, by):
             continue
         runs = 1 + int((np.diff(idx) > 3).sum())      # 3px 이하 틈은 같은 구간으로
         span = int(idx[-1] - idx[0] + 1)
+        if centers is not None:                       # 붉은 선이 헥스변의 어디를 지나는가 (가운데 = 0)
+            centers.append((int(idx[0]) + int(idx[-1])) / 2 - HALF)
         # 한 줄의 꼴: 단선 = 가는 한 구간, 복선 = 두 구간(또는 침목이 메운 한 덩어리)이 알맞은 폭 안에.
         # 그보다 넓으면 선로가 아니라 승리 점수 숫자·도시 그림·다른 선로가 섞인 것 → 모름
         if runs == 1 and span <= SINGLE_MAX:
@@ -172,7 +175,7 @@ def audit(img_dir):
             if n in hexes:
                 pairs['~'.join(sorted((h['id'], n)))] = (h['id'], n)
     known = {'~'.join(sorted(s['hexes'])): s['id'] for s in hs['hexsides']}
-    rows = {}
+    rows, offs = {}, {}
     for b in meta['tiles']['boards']:
         im = np.asarray(Image.open(os.path.join(img_dir, BOARD_IMG[b['name']])).convert('RGB'))
         mask = red_mask(im)
@@ -182,9 +185,11 @@ def audit(img_dir):
             a, c = hexes[ha], hexes[hb]
             if not (b['x'] - 100 <= a['px']['x'] <= b['x'] + b['w'] + 100 and b['y'] - 100 <= a['px']['y'] <= b['y'] + b['h'] + 100):
                 continue
-            m = measure(mask, a['px']['x'] - b['x'], a['px']['y'] - b['y'], c['px']['x'] - b['x'], c['px']['y'] - b['y'])
+            cen = []
+            m = measure(mask, a['px']['x'] - b['x'], a['px']['y'] - b['y'], c['px']['x'] - b['x'], c['px']['y'] - b['y'], cen)
             if m is not None:
                 rows[key] = ''.join(m)
+                offs[key] = round(float(np.median(np.abs(cen))), 1) if cen else None
         print(b['name'], len(rows), flush=True)
         del im, mask
     missing, suspect = [], []
@@ -193,14 +198,25 @@ def audit(img_dir):
         is_rail = sid in rail_ids
         nS, nD = r.count('S'), r.count('D')
         if not is_rail and nS + nD >= 6 and max(nS, nD) >= 5:
-            missing.append({'id': sid, 'rows': r, 'multi': nD > nS})
+            # off = 선로가 헥스변 가운데에서 벗어난 정도(px, 헥스변 반길이 약 30). 크면 꼭짓점 근처라 옆 헥스변의 선로일 수 있다
+            missing.append({'id': sid, 'rows': r, 'multi': nD > nS, 'off': offs.get(key), 'central': offs.get(key) is not None and offs[key] <= CENTRAL})
         elif is_rail and nS + nD <= 1:
             suspect.append({'id': sid, 'rows': r})
-    json.dump({'note': '철도 헥스변 검수 후보 (classify_rail_tracks.py --audit). missing = 그림에 선로가 지나는데 railroad가 아님 (multi = 복선으로 보임), '
+    # sure = 넣어도 거의 틀림없는 후보: 가운데를 지나고, 일곱 줄 중 여섯 이상이 같은 꼴이고, 한쪽 끝 헥스가 이미 철도 위
+    # (승리 점수 숫자·닻·범례 그림은 꼴이 섞이거나 둘레에 철도가 없어서 걸러진다)
+    on_rail = set()
+    for sd in hs['hexsides']:
+        if sd.get('railroad'):
+            on_rail.update(sd['hexes'])
+    for x in missing:
+        a, c = pairs['~'.join(sorted(x['id'].split('~')))]
+        x['sure'] = bool(x['central'] and max(x['rows'].count('S'), x['rows'].count('D')) >= 6 and (a in on_rail or c in on_rail))
+    print('sure', sum(1 for x in missing if x['sure']))
+    json.dump({'note': '철도 헥스변 검수 후보 (classify_rail_tracks.py --audit). missing = 그림에 선로가 지나는데 railroad가 아님 (multi = 복선으로 보임, off = 선로가 헥스변 가운데에서 벗어난 px, central = 헥스변 가운데를 지남, sure = 가운데를 지나고 꼴이 고르고 한쪽 끝이 이미 철도 — 거짓 후보가 드문 묶음(범례 그림 위 한 곳 확인)), '
                        'suspect = railroad인데 그림에 선로가 안 보임. rows = 줄마다의 꼴 (S 단선, D 복선, N 없음, ? 모름). 게임은 이 파일을 읽지 않는다',
                'missing': missing, 'suspect': suspect},
               open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rail_audit.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
-    print('hexsides measured', len(rows), '| rail now', len(rail_ids), '| missing candidates', len(missing), '(multi', sum(1 for x in missing if x['multi']), ') | suspect rail', len(suspect))
+    print('hexsides measured', len(rows), '| rail now', len(rail_ids), '| missing candidates', len(missing), '(central', sum(1 for x in missing if x['central']), ', multi', sum(1 for x in missing if x['multi']), ') | suspect rail', len(suspect))
 
 
 if __name__ == '__main__':
