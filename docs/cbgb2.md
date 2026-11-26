@@ -117,6 +117,7 @@ Case Blue · GBII 전용 규칙은 모두 `src/rules/cbgb2/`에, 시나리오 �
 | `rivals` | 2.6b 헝가리 대 루마니아 (같은 헥스 공격·같은 임무·같은 기지로의 이동을 거부, 쌓임·기지 공유는 단계마다 찾아 경고 — 벌은 자동 집행하지 않음) |
 | `alertUnits` | 2.6e 독일 경보 대대·Alarm KG HQ 배치 (굴림은 `massive`, 여기서는 HQ·기지·마을에서 3헥스 안에 한 곳에 하나씩 놓기, 동시 한도 20/7) |
 | (엔진 `UnitDef.pontoon`) | 3.5h 소련 부교 유닛: 시나리오 생성 때 'Sv Pontoon' 카운터에 표시 — 전투 모드·DG면 자기 헥스의 모든 하천 헥스변(볼가급 포함) 이동 비용 없음. 모듈 없이 엔진의 이동 탐색이 처리 |
+| `ooa` | 1.4c 도착표의 제거·해산·이전 알림: 그 날짜의 증원 페이즈에 무엇을 빼고 받아야 하는지 보여 줌 (처리는 플레이어). 자료는 `ooaData.ts` (`tools/cbgb2/parse_ooa_removals.py`) |
 | `guardsCorps` | 3.5b 근위 군단 교환: 도착표의 근위 기병·전차·기계화 군단 열 개를 소련 증원 페이즈 시작에 옛 군단의 자리에 놓고 옛 군단은 제거 |
 | `guardsExchange` | 3.5a 근위 교환: 도착표의 'Guards Exchange' 유닛은 증원으로 들어오지 않고 교환 풀로 — 증원 페이즈에 같은 종류의 유닛과 그 자리에서 바꿈. 유닛 목록은 `guardsExchangeData.ts` (`tools/cbgb2/parse_guards_exchange.py`가 도착표에서 뽑음) |
 | `guardsAir` | 3.4e 근위 항공기 전환: 도착표의 날부터 소련 증원 페이즈에 기지의 항공기 하나를 근위 항공기로 (LaGG.3·Yak.7b·La.5·Yak.9), 격추되면 전환 풀로 |

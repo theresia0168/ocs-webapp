@@ -53,6 +53,7 @@ import { redAirBlocked } from './redAirForce';
 import { portSourceBlocked, seaRouteBlocked } from './ports';
 import { guardsAirFeature } from './guardsAir';
 import { guardsCorpsFeature } from './guardsCorps';
+import { ooaFeature } from './ooa';
 import { guardsExchangeFeature } from './guardsExchange';
 import { skiFeature } from './ski';
 import { SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southBoxes, southBoxFeature, southBoxFriendly } from './southBox';
@@ -94,6 +95,8 @@ export { SOUTH_BOX, southBoxInPlay, southBoxStars } from './southBox';
 export { exchangeCandidates, exchangePair, guardsPool } from './guardsExchange';
 export { GUARDS_EXCHANGE_UNITS } from './guardsExchangeData';
 export { GUARDS_CORPS } from './guardsCorps';
+export { ooaNotesDue } from './ooa';
+export { OOA_NOTES } from './ooaData';
 export { GUARDS_AIR, guardsAirPool, guardsAirProblem } from './guardsAir';
 export { skiAbsorbProblem, skiBdeProblem, skiBnProblem, skiLimit, skiOnMap } from './ski';
 export { CB_PORTS, cbPortAt, type CbPort } from './places';
@@ -110,7 +113,7 @@ export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
+export const CB_FEATURES: CbFeature[] = [southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }

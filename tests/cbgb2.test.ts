@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -293,6 +293,36 @@ describe('항구 (1.7)', () => {
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G29.33');
     set(['CB F55.08'], 'allied');
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G29.33');
+  });
+});
+
+describe('도착표의 제거·이전 알림 (1.4c)', () => {
+  it('자료: 400개 가까운 항목, 날짜는 달력의 턴 날짜', () => {
+    expect(OOA_NOTES.length).toBeGreaterThan(380);
+    for (const [, day] of OOA_NOTES) expect(day).toBeGreaterThan(19410900);
+    expect(OOA_NOTES.filter((n) => n[2] === 'transfer').every((n) => !!n[3] && !!n[4])).toBe(true);
+  });
+  it('GBII만 쓰는 판: GBII의 제거와, GBII를 떠나는 이전(제거)·GBII로 오는 이전(증원)만 알린다', () => {
+    const s = build('cbgb2-gbii-7-1');
+    expect(ooaNotesDue(s, 'axis')).toEqual([]); // 시작 턴의 것은 알리지 않는다
+    s.pos.turn = cbTurn(1941, 10, 12); // 추축: EatG 제거(무관)·CB→EatG 이전(무관)
+    expect(ooaNotesDue(s, 'axis')).toEqual([]);
+    s.pos.turn = cbTurn(1941, 10, 8); // 추축: EatG → GBII 이전 = 증원
+    const due = ooaNotesDue(s, 'axis');
+    expect(due.length).toBe(1);
+    expect(due[0]).toMatch(/^이전으로 증원 \[EatG → GBII\]: 9 Pz Div/);
+    expect(ooaNotesDue(s, 'allied').every((l) => !/9 Pz Div/.test(l))).toBe(true);
+    // 알림 줄과 로그
+    const lines = CB_FEATURES.find((f) => f.name.startsWith('1.4c'))!.beforeArrivals!(s, 'axis');
+    expect(lines[0]).toMatch(/직접 처리/);
+    expect(lines.length).toBe(2);
+  });
+  it('세 지도 세트를 다 쓰는 판: 이전은 효과가 없고 제거만 알린다', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    s.pos.turn = cbTurn(1942, 8, 15);
+    const due = ooaNotesDue(s, 'axis');
+    expect(due.some((l) => /^제거/.test(l))).toBe(true);
+    expect(due.every((l) => !/^이전/.test(l))).toBe(true);
   });
 });
 

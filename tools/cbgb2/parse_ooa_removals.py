@@ -1,0 +1,70 @@
+"""parse_ooa_removals.py <추축 도착표 텍스트> <소련 도착표 텍스트> [--write]
+
+도착표(Order of Arrival)의 'Remove'·'Disband'·'Transfer' 항목을 날짜와 함께 뽑는다 (1.4c).
+이 항목들은 VASSAL 시나리오 파일에 없어 게임이 알려 주지 못했다 — 증원 페이즈의 알림으로 쓴다.
+--write: src/rules/cbgb2/ooaData.ts를 쓴다. 도착표 텍스트는 저작물이라 저장소에 두지 않는다 (PDF에서 뽑은 텍스트 경로를 준다).
+"""
+import json
+import re
+import sys
+
+MONTHS = {m: i + 1 for i, m in enumerate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])}
+MONTH = re.compile(r'^\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(19\d\d)')
+DAY = re.compile(r'^\s*(\d{1,2})\s*—')
+SET = r'(GBII|EatG|CB|Case Blue)'
+HEAD = re.compile(rf'^\s*(?:(?:{SET}|Any)?\s*[—:-]+\s*)?(Remove|Disband)[^:]*:\s*(.*)')
+TRANS = re.compile(rf'^\s*Transfer\s+(?:from\s+)?{SET}\s+to\s+{SET}\s*:?\s*(.*)', re.I)
+# 다음 항목의 시작 (이어지는 줄이 아닌 것)
+STOP = re.compile(rf'^\s*({SET}\b\s*[—:-]|{SET}\s*$|Transfer|Remove|\d{{1,2}}\s*—|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+19|The Gamers|Page|Multi-Man|GBII & Case Blue|Historical Main Effort|=====)')
+norm = lambda s: {'Case Blue': 'CB'}.get(s, s) if s else ''
+
+
+def parse(path, side):
+    src = open(path, encoding='utf-8').read().split('\n')
+    out, y, m, d = [], None, None, 1
+    i = 0
+    while i < len(src):
+        ln = src[i]
+        mm = MONTH.match(ln)
+        if mm:
+            y, m, d = int(mm.group(2)), MONTHS[mm.group(1)], 1
+            i += 1
+            continue
+        dm = DAY.match(ln)
+        if dm:
+            d = int(dm.group(1))
+            ln = ln[dm.end():]
+        h, t = HEAD.match(ln), TRANS.match(ln)
+        if y and (h or t):
+            text = (h.group(3) if h else t.group(3)).strip()
+            j = i + 1
+            while j < len(src) and src[j].strip() and not STOP.match(src[j]) and not HEAD.match(src[j]):
+                text += ' ' + src[j].strip()
+                j += 1
+            text = re.sub(r'\s+', ' ', re.sub(r'-\s+(?=\d)', '-', text)).strip()
+            day = y * 10000 + m * 100 + d
+            if h:
+                out.append([side, day, 'disband' if h.group(2) == 'Disband' else 'remove', norm(h.group(1)), '', text])
+            else:
+                out.append([side, day, 'transfer', norm(t.group(1)), norm(t.group(2)), text])
+            i = j
+            continue
+        i += 1
+    return out
+
+
+rows = parse(sys.argv[1], 'axis') + parse(sys.argv[2], 'allied')
+rows.sort(key=lambda r: (r[1], r[0]))
+from collections import Counter
+print(len(rows), Counter((r[0], r[2]) for r in rows))
+print('세트 없는 제거:', sum(1 for r in rows if r[2] != 'transfer' and not r[3]))
+for r in rows[:6] + rows[-4:]:
+    print(' ', r)
+if '--write' in sys.argv:
+    body = ',\n  '.join(json.dumps(r, ensure_ascii=False) for r in rows)
+    out = ("// 자동 생성: tools/cbgb2/parse_ooa_removals.py — 도착표의 Remove·Disband·Transfer 항목 (1.4c).\n"
+           "// [진영, yyyymmdd, 종류, 지도 세트(Transfer는 떠나는 세트), Transfer의 가는 세트, 도착표의 글]. 손으로 고치지 말 것.\n"
+           "export type OoaNote = [side: 'axis' | 'allied', day: number, kind: 'remove' | 'disband' | 'transfer', set: string, to: string, text: string];\n"
+           f"export const OOA_NOTES: readonly OoaNote[] = [\n  {body},\n];\n")
+    open('src/rules/cbgb2/ooaData.ts', 'w', encoding='utf-8', newline='\n').write(out)
+    print('wrote src/rules/cbgb2/ooaData.ts')
