@@ -238,6 +238,11 @@ describe('증원 진입 도시의 복선 연결 (1.8a·b)', () => {
     expect(sv.map((p) => p.name)).toEqual(['보로네시']);
     expect(eastEdgeRail(map, 'GB').every((h) => /^GB [DEF]26\./.test(h))).toBe(true);
     expect(eastEdgeRail(map, 'GB').length).toBeGreaterThan(3);
+    // Case Blue 지도만 쓰는 판에는 GBII·EatG 도시가 나오지 않는다
+    const only = build('cbgb2-cb-7-9');
+    updateControl(only);
+    expect(cbEntryPoints(only, map, 'axis').map((p) => p.name)).toEqual(['로스토프']);
+    expect(cbEntryPoints(only, map, 'allied')).toEqual([]);
     // 합본에는 하리코프·로스토프도 나온다
     const c = build('cbgb2-cb-7-3-7-4');
     updateControl(c);

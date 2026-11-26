@@ -57,9 +57,11 @@ export interface EntryPoint { rule: string; name: string; side: Side; open: bool
 
 /** 1.8a·b 가운데 철도 연결로 열리는 진입 도시의 지금 상태. 판에 없는 도시는 빼고 돌려준다 */
 export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoint[] {
-  const inPlay = (hs: readonly HexId[]) => hs.every((h) => !!map.hex(h) && !cbOutsideArea(h, s));
-  const held = (hs: readonly HexId[]) => hs.every((h) => holder(s, h) === side);
   const sets = cbScenario(s)?.mapSets;
+  // 판에 있는 도시만: 플레이 구역 안이고, 그 지도 세트를 쓰는 시나리오 (Case Blue만 쓰는 판에 GBII 도시가 나오지 않게)
+  const setOf = (h: HexId) => (h.startsWith('GB ') ? 'GBII' : h.startsWith('EatG ') ? 'EatG' : 'CB');
+  const inPlay = (hs: readonly HexId[]) => hs.every((h) => !!map.hex(h) && !cbOutsideArea(h, s) && (!sets || sets.includes(setOf(h))));
+  const held = (hs: readonly HexId[]) => hs.every((h) => holder(s, h) === side);
   const gb = !sets || sets.includes('GBII');
   const out: EntryPoint[] = [];
   const add = (rule: string, name: string, city: readonly HexId[], linked: () => boolean, need: string) => {
