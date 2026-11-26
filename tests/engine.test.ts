@@ -2524,3 +2524,18 @@ describe('하차 가능 헥스는 보급원까지 철도로 이어져야 (13.3c)
     expect(Actions.rail(ctx, s, ['t'], 0, '2.02', '2.06').units[0]!.hex).toBe('2.06');
   });
 });
+
+describe('재건 헥스 (13.5a)', () => {
+  it('지도 위 육지에만, 적 유닛 헥스는 불가', () => {
+    const ctx = ctxOf(synth({ '5.06': ['sea'] }));
+    const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 3, throwMobility: 'truck' } } }, '5.05');
+    hq.orientation = 'combat';
+    const inf = makeUnit(def('inf', 'allied', 'leg', 4), null); inf.dead = true;
+    const en = makeUnit(def('en', 'axis', 'leg', 4), '6.06');
+    const g = goto(ctx, mkState([hq, inf, en]), 'reinforcement');
+    g.repls.allied = { pax: 9, eq: 9, choice: 9, air: 0 };
+    expect(() => Actions.rebuild(ctx, g, 'inf', '5.06')).toThrow(/육지/);
+    expect(() => Actions.rebuild(ctx, g, 'inf', '6.06')).toThrow(/적 유닛/);
+    expect(Actions.rebuild(ctx, g, 'inf', '5.05').units.find((u) => u.id === 'inf')!.hex).toBe('5.05');
+  });
+});
