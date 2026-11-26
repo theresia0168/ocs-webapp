@@ -67,8 +67,8 @@ function roadCost(map: MapData, key: 'road' | 'track' | 'railroad', m: Mobility,
 }
 
 export interface StepOpts {
-  /** 교량 (13.8b): 소하천 무시, 대하천은 소하천 비용 */
-  bridged?: boolean;
+  /** 교량 (13.8b): 소하천 무시, 대하천은 소하천 비용. 'full' = 부교(UnitDef.pontoon): 어떤 하천이든 추가 비용 없음 */
+  bridged?: boolean | 'full';
   /** 도로 사용 금지 (오버런 8.1c) */
   noRoad?: boolean;
   /** 날씨·진영 (날씨에 따라 지형 칸이 달라지는 게임) */
@@ -103,7 +103,7 @@ export function stepCost(map: MapData, from: HexId, to: HexId, m: Mobility, o: S
       const rk = map.riverKind(from, to);
       // 교량(13.8b): 소하천은 추가 비용 없음, 대하천은 소하천 비용으로 (볼가급 같은 타이틀 고유 하천은 그대로)
       const bridgedKind = o.bridged && rk === 'major' ? 'minor' : rk;
-      const add = rk && !(o.bridged && rk === 'minor') ? riverAdd(map, bridgedKind!, m, to, mc) : 0;
+      const add = rk && o.bridged !== 'full' && !(o.bridged && rk === 'minor') ? riverAdd(map, bridgedKind!, m, to, mc) : 0;
       if (add !== null) off = { kind: 'off', cost: enter === ALL || add === ALL ? ALL : enter + add };
     }
   }
@@ -186,6 +186,8 @@ export function search(s: GameState, map: MapData, o: SearchOpts): Map<HexId, Re
   const enemyCombat = new Set(s.units.filter((u) => u.side === en && onMap(u) && isCombatUnit(u)).map((u) => u.hex!));
   // 이웃마다 전체 유닛을 훑지 않게 한 번만 (큰 지도에서 탐색이 몇 초씩 걸리던 원인)
   const engHexes = new Set(s.units.filter((u) => u.side === o.side && onMap(u) && engineerCapable(u)).map((u) => u.hex!));
+  // 부교 유닛: 전투 모드(또는 DG)로 있는 헥스의 하천 헥스변은 모두 추가 비용 없음
+  const pontHexes = new Set(s.units.filter((u) => u.side === o.side && onMap(u) && u.pontoon && u.orientation === 'combat' && (u.mode === null || u.mode === 'dg')).map((u) => u.hex!));
   const startSpent = o.startSpent ?? 0;
   const open: ReachNode[] = [];
   for (const st of o.starts) {
@@ -210,7 +212,7 @@ export function search(s: GameState, map: MapData, o: SearchOpts): Map<HexId, Re
       if (nonCombatEnemy && !o.enterEnemyNonCombat && o.unitRules) continue;
       const inZoc = !!o.zoc?.has(next) && !o.negated?.has(next);
       if (inZoc && (o.zocMode === 'enterBlock' || o.zocMode === 'block')) continue;
-      const sc = stepCost(map, cur.hex, next, o.mobility, { bridged: engHexes.has(cur.hex) || engHexes.has(next), weather: s.weather, side: o.side });
+      const sc = stepCost(map, cur.hex, next, o.mobility, { bridged: pontHexes.has(cur.hex) || pontHexes.has(next) ? 'full' : engHexes.has(cur.hex) || engHexes.has(next), weather: s.weather, side: o.side });
       if (!sc) continue;
       const extra = o.trainbusting ? trainbustCost(s, map, o.side, next, o.mobility) : 0;
 

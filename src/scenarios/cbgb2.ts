@@ -187,7 +187,7 @@ function unitFromCb(c: CounterUnit, hex: HexId | null): Unit {
     id: c.id, side: c.side, name: c.name, nationality: c.nationality,
     type: c.type === 'unit' ? (c.combatClass === 'armor' ? 'arm' : c.combatClass === 'mech' ? 'mech' : 'inf') : c.type === 'art' ? 'art' : c.type,
     kind: c.kind, combatClass: c.combatClass, at: c.at, ar: c.ar, re: c.re, steps: c.steps, faces: c.faces, range: c.range,
-    para: c.para, engineer: c.engineer, breakdown: c.breakdown, railRepair: x.railRepair, formation: c.formation, points: c.points, organic: c.organic,
+    para: c.para, engineer: c.engineer, ...(/^Sv Pontoon/.test(c.name) ? { pontoon: true } : {}) /* 3.5h 소련 부교 */, breakdown: c.breakdown, railRepair: x.railRepair, formation: c.formation, points: c.points, organic: c.organic,
     images: [c.images[0].replace(/ /g, '_'), c.images[1] ? c.images[1].replace(/ /g, '_') : null],
   };
   const u = makeUnit(def, hex);

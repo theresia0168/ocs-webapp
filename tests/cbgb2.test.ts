@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { hexDistance, setAxialCoords } from '../src/engine/hexgrid';
 import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata';
-import { reachable, stepCost } from '../src/engine/movement';
+import { reachable, search, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { inTraceSupply, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
@@ -206,6 +206,44 @@ describe('NKVD 국경 연대 (3.5i)', () => {
     expect(b.units.find((u) => u.id === mate.id)!.dead).toBe(true);
     expect(b.units.find((u) => u.id === bdr.id)!.dead).toBe(false);
     expect(b.log.join(' / ')).toMatch(/옵션 1스텝 손실 — 3\.5i/);
+  });
+});
+
+describe('소련 부교 유닛 (3.5h)', () => {
+  // 도로·철도가 건너지 않는 하천 헥스변만 (도로가 있으면 다리로 건너 하천 비용이 원래 없다)
+  const sides = read<{ hexsides: Array<{ hexes: [string, string]; river?: string; road?: boolean; track?: boolean; railroad?: boolean }> }>(D + 'hexsides.json').hexsides.filter((x) => !x.road && !x.track && !x.railroad);
+  it("카운터 'Sv Pontoon'에 부교 표시가 붙고, 부교는 어떤 하천이든 추가 이동 비용을 없앤다 (볼가급 포함)", () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const pont = s.units.filter((u) => u.pontoon);
+    expect(pont.length).toBeGreaterThan(0);
+    expect(pont.every((u) => u.side === 'allied' && /Pontoon/.test(u.name))).toBe(true);
+    for (const kind of ['volga', 'major', 'minor']) {
+      const e = sides.find((x) => x.river === kind && map.isLand(x.hexes[0]) && map.isLand(x.hexes[1]) && stepCost(map, x.hexes[0], x.hexes[1], 'leg', { bridged: 'full' }))!;
+      expect(e, kind).toBeTruthy();
+      const num = (c: number | 'ALL') => (c === 'ALL' ? 99 : c);
+      const full = num(stepCost(map, e.hexes[0], e.hexes[1], 'leg', { bridged: 'full' })!.cost);
+      const none = stepCost(map, e.hexes[0], e.hexes[1], 'leg', {});
+      // 추가 비용이 없어야 하니, 다리 없이 건널 때보다 싸다 (다리 없이는 못 건너는 하천도 부교로는 건넌다)
+      if (none) expect(full, kind).toBeLessThan(num(none.cost));
+      else expect(full, kind).toBeGreaterThan(0);
+    }
+  });
+  it('이동 탐색: 전투 모드의 부교가 있는 헥스에서 볼가급 하천을 건너는 비용이 줄고, 이동 모드의 부교는 효과가 없다', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const e = sides.find((x) => x.river === 'volga' && map.isLand(x.hexes[0]) && map.isLand(x.hexes[1]) && !s.units.some((u) => u.hex === x.hexes[0] || u.hex === x.hexes[1]))!;
+    const [a, b] = e.hexes;
+    for (const u of s.units) if (u.side === 'axis' && u.hex && (hexDistance(u.hex, a) <= 3 || hexDistance(u.hex, b) <= 3)) u.hex = null; // ZOC를 치운다
+    const mover = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat' && !u.pontoon && (u.faces.combat ?? u.faces.move).mobility === 'leg')!;
+    const pont = s.units.find((u) => u.pontoon)!;
+    mover.hex = a; pont.dead = false; pont.arrivesTurn = undefined; pont.hex = null;
+    const cost = () => search(s, map, { side: 'allied', starts: [a], maxMP: 60, mobility: 'leg', zocMode: 'ignore' } as never).get(b)?.spent;
+    const without = cost();
+    pont.hex = a; pont.orientation = 'combat'; pont.mode = null;
+    const withPont = cost();
+    expect(withPont).toBeDefined();
+    if (without !== undefined) expect(withPont!).toBeLessThan(without);
+    pont.orientation = 'move';
+    expect(cost()).toBe(without);
   });
 });
 

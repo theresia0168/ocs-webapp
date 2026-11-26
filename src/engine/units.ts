@@ -59,6 +59,8 @@ export interface UnitDef {
   /** 재건 불가 (노란 점, 13.5c) */
   noRebuild?: boolean;
   engineer?: boolean;
+  /** 부교 유닛 (예: Case Blue 3.5h): 전투 모드·DG면 자기 헥스의 모든 하천 헥스변 이동 비용을 없앤다 (볼가급 포함). 전투의 하천 효과는 그대로 */
+  pontoon?: boolean;
   railRepair?: boolean;
   para?: boolean;
   /** 해안포 (18.3g) */
