@@ -371,8 +371,48 @@ function finishAirCombat(s: GameState, ctx: Ctx): void {
   const m = ac.mission;
   const survivors = m.missionIds.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a && !a.dead && a.active && !ac.aborted.includes(a.id));
   if (m.title) { ctx.rules.afterTitleAirCombat?.(s, ctx, m.title, m.titleData, survivors, ac.aborted); return; }
+  // 14.3d C: 공중전이 끝난 뒤 임무측은 살아남은 임무기를 자발적으로 빼(임무 중단, 기지로) 대공·임무를 피할 수 있다
+  if (survivors.length && !m.opts.autoIntercept) {
+    s.pendingIntercept = { stage: 'abort', side: m.side, opts: m.opts, target: m.target, missionIds: survivors.map((a) => a.id), candidates: survivors.map((a) => a.id), hadEnemy: m.hadEnemy, abort: { when: 'after', kind: ac.kind === 'base' ? 'base' : 'intercept' } };
+    logp(s, `  임무측(${m.side === 'axis' ? '추축' : '연합'}) 결정 대기: 공중전 뒤 임무를 계속할 기체 (14.3d C)`);
+    return;
+  }
   if (ac.kind === 'base') continueAfterBase(s, ctx, m.side, m.opts, survivors, m.target, m.hadEnemy);
   else finishMission(s, ctx, m.side, m.opts, survivors, m.target, m.hadEnemy, null);
+}
+
+/**
+ * 임무측의 자발적 이탈 (14.3d A·C): keepIds = 계속할 임무기. 나머지는 임무를 그만두고 기지로 돌아가 비활성 (14.1c).
+ * 공중전 전(A)에는 적어도 하나는 남아 싸워야 하고, 끝난 뒤(C)에는 모두 빼서 임무를 통째로 그만둘 수 있다
+ */
+export function chooseMissionAbort(s: GameState, ctx: Ctx, keepIds: string[]): void {
+  const p = s.pendingIntercept;
+  if (!p || p.stage !== 'abort' || !p.abort) throw new RuleError('임무기 이탈 결정을 기다리는 항공 임무가 없음');
+  const keep = new Set(keepIds);
+  for (const id of keep) if (!p.candidates.includes(id)) throw new RuleError('이 임무의 기체만 고를 수 있음');
+  if (p.abort.when === 'before' && !keep.size) throw new RuleError('공중전 전에는 적어도 하나는 남아 싸워야 함 (14.3d A)');
+  const ab = p.abort;
+  s.pendingIntercept = null;
+  const all = p.candidates.map((id) => air(s, id)).filter((a) => !a.dead && a.active);
+  const out = all.filter((a) => !keep.has(a.id));
+  for (const a of out) returnToBase(s, ctx, a, p.target, false);
+  if (out.length) logp(s, `  임무측 자발적 이탈 (14.3d ${ab.when === 'before' ? 'A' : 'C'}): ${out.map((a) => a.name).join(', ')} — 임무 중단, 기지로`);
+  const mission = all.filter((a) => keep.has(a.id) && !a.dead && a.active);
+  if (ab.when === 'before') {
+    if (ab.kind === 'base') {
+      const enemy = (ab.enemyIds ?? []).map((id) => air(s, id)).filter((a) => !a.dead && a.active);
+      if (!enemy.length) { continueAfterBase(s, ctx, p.side, p.opts, mission, p.target, p.hadEnemy); return; }
+      startAirCombat(s, ctx, 'base', p.side, mission, enemy, { side: p.side, opts: p.opts, target: p.target, missionIds: mission.map((a) => a.id), extras: [], hadEnemy: true });
+    } else {
+      const icpt = air(s, ab.icptId!);
+      const extras = (ab.extrasIds ?? []).map((id) => air(s, id)).filter((a) => !a.dead && a.active);
+      startAirCombat(s, ctx, 'intercept', icpt.side, [icpt], [...mission, ...extras], { side: p.side, opts: p.opts, target: p.target, missionIds: mission.map((a) => a.id), extras: extras.map((a) => a.id), hadEnemy: p.hadEnemy });
+    }
+    return;
+  }
+  if (!mission.length) logp(s, '  임무측이 모든 임무기를 뺌 — 임무 취소 (14.3d C)');
+  if (ab.kind === 'base') continueAfterBase(s, ctx, p.side, p.opts, mission, p.target, p.hadEnemy);
+  else finishMission(s, ctx, p.side, p.opts, mission, p.target, p.hadEnemy, null);
 }
 
 /**
@@ -553,6 +593,12 @@ export function chooseBaseDefense(s: GameState, ctx: Ctx, keepIds: string[]): vo
 function afterBaseCombat(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, planes: Aircraft[], target: HexId, enemyHere: Aircraft[]): void {
   let mission = [...planes];
   if (enemyHere.length && !o.autoIntercept) {
+    // 14.3d A: 임무측도 공중전 전에 일부를 빼 기지로 돌려보낼 수 있다 (적어도 하나는 남아 싸움)
+    if (mission.length >= 2) {
+      s.pendingIntercept = { stage: 'abort', side, opts: o, target, missionIds: mission.map((a) => a.id), candidates: mission.map((a) => a.id), hadEnemy: true, abort: { when: 'before', kind: 'base', enemyIds: enemyHere.map((a) => a.id) } };
+      logp(s, `  임무측(${side === 'axis' ? '추축' : '연합'}) 결정 대기: 공중전 전에 뺄 임무기 (14.3d A)`);
+      return;
+    }
     startAirCombat(s, ctx, 'base', side, mission, enemyHere, { side, opts: o, target, missionIds: mission.map((a) => a.id), extras: [], hadEnemy: true });
     return;
   }
@@ -601,6 +647,12 @@ export function chooseIntercept(s: GameState, ctx: Ctx, fighterId: string | null
   logp(s, `  요격: ${icpt.name}`);
   const extras = s.aircraft.filter((a) => !a.dead && a.side === p.side && a.active && a.base === p.target && !mission.includes(a));
   if (extras.length) logp(s, `  목표 헥스의 활성기도 공중전 참여: ${extras.map((a) => a.name).join(', ')} (14.4d)`);
+  // 14.3d A: 임무측도 공중전 전에 일부 임무기를 빼 기지로 돌려보낼 수 있다 (적어도 하나는 남아 싸움)
+  if (mission.length >= 2) {
+    s.pendingIntercept = { stage: 'abort', side: p.side, opts: p.opts, target: p.target, missionIds: mission.map((a) => a.id), candidates: mission.map((a) => a.id), hadEnemy: p.hadEnemy, abort: { when: 'before', kind: 'intercept', icptId: icpt.id, extrasIds: extras.map((a) => a.id) } };
+    logp(s, `  임무측(${p.side === 'axis' ? '추축' : '연합'}) 결정 대기: 공중전 전에 뺄 임무기 (14.3d A)`);
+    return;
+  }
   startAirCombat(s, ctx, 'intercept', icpt.side, [icpt], [...mission, ...extras], { side: p.side, opts: p.opts, target: p.target, missionIds: mission.map((a) => a.id), extras: extras.map((a) => a.id), hadEnemy: p.hadEnemy });
 }
 

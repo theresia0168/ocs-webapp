@@ -2174,7 +2174,8 @@ describe('공중전 전 자발적 이탈 (14.3d A)', () => {
     expect(() => Actions.chooseBaseDefense(ctx, g1, [])).toThrow(/14\.3d/);
     expect(() => Actions.chooseIntercept(ctx, g1, null)).toThrow(RuleError);
     const g2 = Actions.chooseBaseDefense(ctx, g1, ['d1']);
-    expect(g2.pendingIntercept).toBeFalsy();
+    // 공중전 뒤 살아남은 임무기가 있으면 임무측이 계속할지 정함 (14.3d C)
+    expect(!g2.pendingIntercept || g2.pendingIntercept.stage === 'abort').toBe(true);
     expect(g2.aircraft.find((a) => a.id === 'd2')!.active).toBe(false);
     expect(g2.log.some((l) => l.includes('자발적 이탈') && l.includes('d2'))).toBe(true);
     expect(g2.log.some((l) => l.includes('공중전:'))).toBe(true);
@@ -2193,6 +2194,8 @@ describe('공중전 라운드마다 고르기 (14.3e)', () => {
     const g = goto(ctx, g0, 'mv.move');
     let s = Actions.mission(ctx, g, { type: 'sweep', aircraftIds: ['m1', 'm2', 'm3'], target: '5.06' });
     s = Actions.chooseBaseDefense(ctx, s, ['d1', 'd2']);
+    expect(s.pendingIntercept).toMatchObject({ stage: 'abort', abort: { when: 'before' } }); // 임무측도 공중전 전에 뺄 기체를 고름 (14.3d A)
+    s = Actions.chooseMissionAbort(ctx, s, ['m1', 'm2', 'm3']);
     let w = airCombatWaiting(s)!;
     expect(w).toMatchObject({ side: 'allied', role: 'atk' });
     expect(w.candidates.map((a) => a.id)).toEqual(['m1', 'm2']); // 괄호 수치 m3는 공격에 못 나섬
@@ -2594,5 +2597,40 @@ describe('항공 수송 용량은 출발 전에 검사 (14.9, 14.4g)', () => {
     expect(() => Actions.mission(ctx, g, { type: 'transport', aircraftIds: ['t'], target: '5.06', cargoTokens: 3 })).toThrow(/용량 2T 초과/);
     const g2 = Actions.mission(ctx, g, { type: 'transport', aircraftIds: ['t'], target: '5.06', cargoTokens: 2 });
     expect(g2.dumps.filter((d) => d.hex === '5.06').reduce((a, d) => a + d.tokens, 0)).toBe(2);
+  });
+});
+
+describe('임무측 자발적 이탈 (14.3d A·C)', () => {
+  const f = (id: string, side: 'allied' | 'axis', base: string, ac: number) => ({ id, side, name: id, airType: 'F' as const, range: 30, full: { airCombat: ac, airCombatParen: false, barrage: 1 }, reduced: { airCombat: 1, airCombatParen: false, barrage: 1 }, stepsLost: 0 as const, active: true, base, flown: false, dead: false });
+  const setup = () => {
+    const ctx = ctxOf(synth());
+    const g0 = mkState([], {
+      aircraft: [f('m1', 'allied', '5.01', 4), f('m2', 'allied', '5.01', 3), f('d1', 'axis', '5.06', 2)],
+      airbases: [{ hex: '5.01', side: 'allied', level: 1 }, { hex: '5.06', side: 'axis', level: 1 }],
+    } as Partial<GameState>);
+    return { ctx, g: goto(ctx, g0, 'mv.move') };
+  };
+  it('공중전 전: 하나는 남아야 하고, 뺀 임무기는 기지로 돌아가 비활성', () => {
+    const { ctx, g } = setup();
+    const s1 = Actions.mission(ctx, g, { type: 'sweep', aircraftIds: ['m1', 'm2'], target: '5.06' });
+    expect(s1.pendingIntercept).toMatchObject({ stage: 'abort', side: 'allied', abort: { when: 'before', kind: 'base' } });
+    expect(() => Actions.chooseMissionAbort(ctx, s1, [])).toThrow(/14\.3d A/);
+    const s2 = Actions.chooseMissionAbort(ctx, s1, ['m1']);
+    const m2 = s2.aircraft.find((a) => a.id === 'm2')!;
+    expect(m2.active).toBe(false);
+    expect(s2.log.some((l) => l.includes('자발적 이탈') && l.includes('m2'))).toBe(true);
+  });
+  it('공중전 뒤: 살아남은 임무기를 모두 빼면 임무 취소', () => {
+    const { ctx, g } = setup();
+    let s = Actions.mission(ctx, g, { type: 'sweep', aircraftIds: ['m1', 'm2'], target: '5.06' });
+    s = Actions.chooseMissionAbort(ctx, s, ['m1', 'm2']);
+    for (let i = 0; i < 6 && s.airCombat; i++) { s = Actions.airAuto(ctx, s, 'allied'); if (s.airCombat) s = Actions.airAuto(ctx, s, 'axis'); }
+    expect(s.airCombat).toBeFalsy();
+    if (s.pendingIntercept?.stage === 'abort') {
+      expect(s.pendingIntercept.abort?.when).toBe('after');
+      const s2 = Actions.chooseMissionAbort(ctx, s, []);
+      expect(s2.pendingIntercept).toBeFalsy();
+      expect(s2.log.some((l) => l.includes('임무 취소 (14.3d C)'))).toBe(true);
+    }
   });
 });

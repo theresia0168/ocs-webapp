@@ -54,7 +54,7 @@ const REG = {
   skipAirborneTrade: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'airborneSkip'),
   // 포격·항공
   artillery: Actions.artillery, naval: Actions.naval,
-  refit: Actions.refit, mission: Actions.mission, chooseIntercept: Actions.chooseIntercept, chooseBaseDefense: Actions.chooseBaseDefense, airPick: Actions.airPick, airAuto: Actions.airAuto, chooseReturn: Actions.chooseReturn, rebuildAir: Actions.rebuildAir,
+  refit: Actions.refit, mission: Actions.mission, chooseIntercept: Actions.chooseIntercept, chooseBaseDefense: Actions.chooseBaseDefense, chooseMissionAbort: Actions.chooseMissionAbort, airPick: Actions.airPick, airAuto: Actions.airAuto, chooseReturn: Actions.chooseReturn, rebuildAir: Actions.rebuildAir,
   consolidate: noCtx(Actions.consolidate), consolidateAir: noCtx(Actions.consolidateAir), swapFormation: noCtx(Actions.swapFormation),
   planDrop: noCtx(Actions.planDrop), changeDropPlan: noCtx(Actions.changeDropPlan),
   // 보급·수송
@@ -171,7 +171,7 @@ export function actorOf(s: GameState, c: Command): Actor {
   if (c.t === 'airAuto') return c.a[0]; // 자기 진영의 고르기만 자동으로
   if (s.airCombat) return airCombatWaiting(s)?.side ?? 'either'; // 14.3e: 고를 차례인 쪽
   if (s.pendingReturn) return s.pendingReturn.side; // 14.1c: 임무측이 귀환 기지를 고름
-  if (s.pendingIntercept) return otherSide(s.pendingIntercept.side); // 14.5 요격은 방어측이 고름
+  if (s.pendingIntercept) return s.pendingIntercept.stage === 'abort' ? s.pendingIntercept.side : otherSide(s.pendingIntercept.side); // 14.5 요격은 방어측, 14.3d 임무기 이탈은 임무측이 고름
   if (s.titleWait) return s.titleWait.side; // 타이틀 규칙의 결정 대기 (예: Sicily II 시나리오 5 요격 선택)
   const p = s.pending;
   if (p && p.stage !== 'done') return p.stage === 'defSupply' || p.stage === 'defender' ? otherSide(p.attackerSide) : p.attackerSide;

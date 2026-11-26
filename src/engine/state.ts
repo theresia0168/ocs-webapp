@@ -571,6 +571,7 @@ export const Actions = {
   chooseIntercept: (ctx: Ctx, p: GameState, fighterId: string | null) => act(p, (s) => A.chooseIntercept(s, ctx, fighterId), true),
   /** 방어측 자발적 이탈 (14.3d A): 남아 싸울 기지 항공기 */
   chooseBaseDefense: (ctx: Ctx, p: GameState, keepIds: string[]) => act(p, (s) => A.chooseBaseDefense(s, ctx, keepIds), true),
+  chooseMissionAbort: (ctx: Ctx, p: GameState, keepIds: string[]) => act(p, (s) => A.chooseMissionAbort(s, ctx, keepIds), true),
   /** 공중전 (14.3e): 이번 라운드에 나설 기체 고르기 */
   airPick: (ctx: Ctx, p: GameState, aircraftId: string) => act(p, (s) => A.airCombatPick(s, ctx, aircraftId), true),
   /** 공중전: 이 진영의 남은 고르기를 자동으로 */

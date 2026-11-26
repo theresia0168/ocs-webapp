@@ -88,7 +88,7 @@ let lastViewer: Side | null = null;
 /** 지금 화면을 보는 진영 (핫시트: 행동하는 진영, 없으면 페이즈측·첫 플레이어). 안개 끔이면 null */
 /** 전투 처리 중 결정을 내리는 진영 (방어측 보급·AR·손실은 방어측) */
 const pendingSide = (): Side | null => {
-  if (game?.pendingIntercept) return otherSide(game.pendingIntercept.side); // 14.5 요격 결정은 방어측
+  if (game?.pendingIntercept) return game.pendingIntercept.stage === 'abort' ? game.pendingIntercept.side : otherSide(game.pendingIntercept.side); // 14.5 요격 결정은 방어측, 14.3d 임무기 이탈은 임무측
   if (game?.titleWait) return game.titleWait.side; // 타이틀 규칙의 결정 대기
   const p = game?.pending;
   if (!p || p.stage === 'done') return null;
@@ -270,7 +270,8 @@ function showCurtain(vs: Side): void {
   curtainWaiting = null; viewerHold = null;
   $('curtainTitle').textContent = `${SIDE_KO[vs]} 플레이어 차례입니다`;
   const why = game.titleWait?.side === vs ? game.titleWait.text
-    : game.pendingIntercept && otherSide(game.pendingIntercept.side) === vs ? '항공 임무: 요격할지, 어느 전투기로 할지 결정 (14.5)'
+    : game.pendingIntercept?.stage === 'abort' && game.pendingIntercept.side === vs ? '항공 임무: 임무기를 뺄지 결정 (14.3d)'
+    : game.pendingIntercept && game.pendingIntercept.stage !== 'abort' && otherSide(game.pendingIntercept.side) === vs ? '항공 임무: 요격할지, 어느 전투기로 할지 결정 (14.5)'
     : game.airCombat ? '공중전: 맞설 기체 고르기 (14.3e)'
     : game.pending && game.pending.stage !== 'done' ? '지상 전투 처리 (9.0)' : '';
   $('curtainWhy').textContent = why;
@@ -498,7 +499,7 @@ try { manualDice = localStorage.getItem('ocs.manualDice') !== '0'; } catch { /* 
 const randSalt = (): number => { try { return crypto.getRandomValues(new Uint32Array(1))[0]! | 0; } catch { return (Math.random() * 2 ** 32) | 0; } };
 
 const CMD_KO: Partial<Record<Command['t'], string>> = {
-  airPick: '공중전 굴림', airAuto: '공중전 굴림', chooseReturn: '귀환 기지', attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정', chooseBaseDefense: '공중전 준비',
+  airPick: '공중전 굴림', airAuto: '공중전 굴림', chooseReturn: '귀환 기지', attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정', chooseBaseDefense: '공중전 준비', chooseMissionAbort: '임무기 이탈',
   rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
 };
@@ -2299,6 +2300,23 @@ function renderPendingInner(): void {
     return;
   }
   const pi = game.pendingIntercept;
+  if (pi?.stage === 'abort' && pi.abort) {
+    // 14.3d A·C: 임무측의 자발적 이탈 — 공중전 전에는 일부만(하나는 남아 싸움), 끝난 뒤에는 전부 빼서 임무 중단도 가능
+    el.style.display = 'block';
+    const before = pi.abort.when === 'before';
+    const mine = !net || mySide() === pi.side;
+    const rows = pi.candidates.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead && a.active).map((a) => {
+      const f = airFace(a!);
+      return `<label class="arpick"><input type="checkbox" data-mkeep="${a!.id}" checked ${mine ? '' : 'disabled'}> ${esc(a!.name)} (공중전 ${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}${a!.stepsLost ? ' · 손상' : ''})</label>`;
+    });
+    const foe = before ? (pi.abort.kind === 'intercept' ? [pi.abort.icptId!] : pi.abort.enemyIds ?? []).map((id) => game.aircraft.find((a) => a.id === id)?.name).filter(Boolean) : [];
+    el.innerHTML = `<h3>항공 임무 → ${hexLink(pi.target)}: 임무측(${SIDE_KO[pi.side]}) ${before ? '공중전 준비' : '임무 계속 여부'} (14.3d ${before ? 'A' : 'C'})</h3>`
+      + (before ? `<div>맞설 적: ${foe.map((n) => esc(n!)).join(', ')}</div>` : '')
+      + `<div class="muted">${before ? '체크를 풀면 그 임무기는 공중전 전에 임무를 그만두고 기지로 돌아가 비활성이 됩니다 (적어도 하나는 남아 싸워야 함).' : '공중전이 끝났습니다. 체크를 풀면 그 기체는 임무를 그만두고 기지로 돌아가 비활성이 됩니다 — 대공 사격과 임무를 하지 않음. 모두 풀면 임무 취소.'}</div>`
+      + `<div>${rows.join(' ')}</div>`
+      + (mine ? `<div class="btns">${btn(before ? '이대로 공중전' : '이대로 임무 계속', 'mabort:go')}${before ? '' : btn('임무 전체 중단', 'mabort:all', '살아남은 임무기를 모두 기지로')}</div>` : `<div class="muted">${SIDE_KO[pi.side]} 플레이어가 고르는 중…</div>`);
+    return;
+  }
   if (pi?.stage === 'base') {
     // 14.3d A: 공중전 전에 기지의 방어측 활성기 중 일부를 빼서(비활성) 지킬 수 있음 — 적어도 하나는 남아 싸움
     el.style.display = 'block';
@@ -2774,7 +2792,7 @@ let patrolCache: { key: string; v: MapView['state']['patrol'] } = { key: '', v: 
 function patrolOverlay(): MapView['state']['patrol'] {
   const pi = game.pendingIntercept;
   let target: HexId | null = null, ids: string[] = [], side: Side | null = null;
-  if (pi && pi.stage !== 'base') { target = pi.target; ids = pi.candidates; side = otherSide(pi.side); }
+  if (pi && pi.stage !== 'base' && pi.stage !== 'abort') { target = pi.target; ids = pi.candidates; side = otherSide(pi.side); }
   else for (const td of ctx.rules.titleTodos?.(game, ctx) ?? []) if (td.intercept) { target = td.intercept.target; ids = td.intercept.candidates; side = td.side ?? null; break; }
   if (!target || !ids.length) return null;
   const vs = viewerSide();
@@ -3008,6 +3026,11 @@ async function onAct(a: string): Promise<void> {
     case 'pfold': pendingFoldKey = x === 'close' ? ($('pending').querySelector('h3')?.textContent ?? '결정 대기').trim() : null; render(); break;
     case 'afold': { const ac = game.airCombat ?? game.lastAirCombat; airFoldKey = x === 'close' && ac ? `${game.airCombat ? 'L' : 'D'}|${ac.mission.target}|${ac.initIds.join(',')}` : null; render(); break; }
     case 'airclose': if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); render(); break;
+    case 'mabort': {
+      const keep = x === 'all' ? [] : [...document.querySelectorAll<HTMLInputElement>('#pending input[data-mkeep]')].filter((i) => i.checked).map((i) => i.dataset.mkeep!);
+      if (!keep.length && game.pendingIntercept?.abort?.when === 'before') { flash('공중전 전에는 적어도 하나는 남아 싸워야 합니다 (14.3d A)'); return; }
+      run(cmd('chooseMissionAbort', keep)); break;
+    }
     case 'bdef': {
       const keep = [...document.querySelectorAll<HTMLInputElement>('#pending input[data-bkeep]')].filter((i) => i.checked).map((i) => i.dataset.bkeep!);
       if (!keep.length) { flash('적어도 하나는 남아 싸워야 합니다 (14.3d A)'); return; }
