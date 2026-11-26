@@ -228,7 +228,8 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
     if (!aLeft.length) { logp(s, `공격 유닛이 모두 ${pre.why} — 공격 취소 (${pre.rule})`); return; }
     if (!dLeft.length) {
       // 방어 전투 유닛이 모두 없어짐 → 전투 단계에서는 공격 가능 유닛이 보급 없이 전진 가능 (이것이 이번 공격, Sicily II 2.6b B)
-      if (overrun) { logp(s, `${hex}의 방어 유닛이 모두 ${pre.why} — 오버런 3 MP는 그대로 (${pre.rule} A)`); return; }
+      // Sicily II 2.6b A·B: 오버런이면 3 MP는 그대로 내고, 공짜 전진은 전투 단계에서만 — 전투가 없었으니 8.0의 필수 전진도 없음 (그냥 이어서 이동)
+      if (overrun) { logp(s, `${hex}의 방어 유닛이 모두 ${pre.why} — 전투 없음: 오버런 3 MP는 그대로, 공짜 전진은 전투 단계에서만이라 전진 없음 (${pre.rule} A·B). 이어서 이동할 수 있음`); return; }
       for (const u of aLeft) u.attacked = true;
       s.attackedHexes.push(hex);
       const can = aLeft.filter((u) => face(u).attackCapable).map((u) => u.id);
@@ -572,7 +573,7 @@ export function advanceAfterCombat(s: GameState, ctx: Ctx, unitIds: string[]): v
     u.hex = p.defenderHex;
   }
   if (unitIds.length) {
-    logp(s, `전진: ${unitIds.map((id) => unitById(s, id).name).join(', ')} → ${p.defenderHex}`);
+    logp(s, `전진: ${unitIds.map((id) => unitById(s, id).name).join(', ')} → ${p.defenderHex}${p.overrun ? ' (오버런 필수 전진, 8.0·9.12g D)' : ''}`);
     specializedCombat(s, ctx, p.defenderHex, p.attackerSide, true);
   } else logp(s, '전진 안 함');
   noteEffects(s, p, n0);

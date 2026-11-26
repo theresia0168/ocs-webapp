@@ -2065,12 +2065,17 @@ function renderCombatFight(): void {
     return tops.map((t) => card(t, { tag: '보이는 유닛' })).join('') + `<div class="afc empty" title="전장의 안개 (4.9a): 적 스택 속은 볼 수 없음">?<span class="tag">스택 비공개</span></div>`;
   };
   const side = (cls: string, s: Side, role: string, body: string) => `<div class="afside ${cls} ${s}"><h4>${SIDE_KO[s]} · ${role}</h4><div class="afroster">${body}</div></div>`;
+  // 전투 진행 단계 띠: 지금 어디쯤인지 (지난 단계 ✓, 지금 단계 강조)
+  const FLOW = ['선언', '방어 보급', '판정', '공격측 결과', '방어측 결과', '전진', '끝'];
+  const flowBar = (cur: number, overrun: boolean) => `<div class="afflow">${FLOW.map((n, i) => `<span class="${i < cur ? 'done' : i === cur ? 'cur' : ''}">${i < cur ? '✓ ' : ''}${i === 5 && overrun ? '필수 전진' : n}</span>`).join('<i>›</i>')}</div>`;
+  let flowHtml = '';
   const frame = (title: string, rule: string, status: string, left: string, zone: string, right: string, below: string, btns: string, fk: string) => {
     const forced = !!pick; // 지도에서 고르는 중 (후퇴 도착지 등) — 창을 접어 지도를 보여 줌
     const folded = forced || cbFoldKey === fk;
     el.classList.toggle('folded', folded);
     if (folded) { el.innerHTML = `<span class="foldt">⚔ ${title} · ${forced ? `지도에서 고르세요: ${esc(pick!.label)}` : status}</span>${forced ? btn('취소', 'cbpickcancel') : btn('펼치기', 'cbfold:open')}`; return; }
     el.innerHTML = `<div class="afh"><b>⚔ ${title}</b><span>${rule} <button class="foldbtn" data-act="cbfold:close" title="잠시 접어 두고 지도 보기">접기 ▾</button></span></div>`
+      + flowHtml
       + `<div class="afstat">${status}</div>`
       + `<div class="afgrid">${left}<div class="afzone">${zone}</div>${right}</div>` + below
       + `<div class="afbtns">${btns}</div>`;
@@ -2078,6 +2083,7 @@ function renderCombatFight(): void {
 
   // ── 공격 선언: 목표를 고름 → 카운터를 눌러 공격에 넣고 빼기
   if (cs.mode === 'ovr') {
+    flowHtml = flowBar(0, true);
     const us = cs.ids.map(U);
     const aside = us[0]!.side, dside = otherSide(aside);
     const mine = isMine(aside);
@@ -2106,6 +2112,7 @@ function renderCombatFight(): void {
     return;
   }
   if (cs.mode === 'decl') {
+    flowHtml = flowBar(0, false);
     const t = cs.t;
     const aside = t.eligible[0]!.side, dside = otherSide(aside);
     const chosen = t.eligible.filter((u) => sel.has(u.id));
@@ -2155,6 +2162,7 @@ function renderCombatFight(): void {
   const mine = live && isMine(actor);
   const kindKo = p.beach ? '해안 강습' : p.overrun ? '오버런' : '전투';
   const r = p.result, c = p.calc;
+  flowHtml = flowBar(!live ? 6 : ({ defSupply: 1, attacker: 3, defender: 4, advance: 5, done: 6 } as Record<string, number>)[p.stage] ?? 2, p.overrun);
   // 손실을 정하는 쪽: 그 쪽 카운터를 눌러 순서
   let lossSide: 'a' | 'd' | null = null, lossIds: string[] = [], lossN = 0, lossAr = '';
   if (live && mine && p.stage === 'attacker') { lossSide = 'a'; lossIds = p.attackerIds.filter((id) => !U(id).dead); lossN = r.attacker.loss + r.attacker.option; lossAr = p.arAttacker; }
@@ -2232,7 +2240,12 @@ function renderCombatFight(): void {
   let status = '', btns = '', defSupOk = true;
   const wait = (s: Side) => `${SIDE_KO[s]} 플레이어가 고르는 중…`;
   if (!live) {
-    status = `${kindKo} 끝 — ${esc(r.text)}`;
+    const alive = p.attackerIds.map(U).filter((u) => u && !u.dead);
+    const outcome = !alive.length ? '공격측 전멸'
+      : alive.some((u) => u.hex === p.defenderHex) ? `공격 유닛이 ${p.defenderHex}로 전진${p.overrun ? ' (오버런 필수 전진, 8.0)' : ''}`
+      : p.attackerRetreated ? `공격측 후퇴 — 전진 없음${p.overrun ? ', 이번 이동 끝 (8.1f)' : ''}`
+      : combatUnitsAt(game, p.defenderHex, dside).length ? `방어측이 ${p.defenderHex}를 지킴${p.overrun ? ' — 남은 MP로 이어서 이동·오버런 가능' : ''}` : '전진하지 않음';
+    status = `${kindKo} 끝 — ${esc(r.text)} · ${esc(outcome)}`;
     btns = btn('닫기', 'cbclose');
   } else if (p.stage === 'defSupply') {
     if (mine && p.pre && p.pre.defAvailT >= p.pre.defCost) {
@@ -2251,13 +2264,16 @@ function renderCombatFight(): void {
     if (mine) {
       const b: string[] = [];
       if (p.beach) b.push(btn(o ? `옵션 ${o}스텝 모두 손실 (해안 강습 18.6a C)` : '적용', `pa:${o}`));
-      else for (let k = 0; k <= o; k++) b.push(btn(o ? `옵션: ${k}스텝 손실 + ${o - k}헥스 후퇴` : '적용', `pa:${k}`));
+      else for (let k = o; k >= 0; k--) {
+        const tip = o - k ? (p.overrun ? '후퇴하면 전진할 수 없고 이번 이동이 끝남 (8.1f, 9.12g B)' : '후퇴하면 전진할 수 없음 (9.12g B)') : '후퇴하지 않으면 방어측이 헥스를 비울 때 전진' + (p.overrun ? ' — 오버런은 필수 (8.0)' : '할 수 있음');
+        b.push(btn(o ? `옵션: ${k}스텝 손실 + ${o - k}헥스 후퇴${o - k ? (p.overrun ? ' (전진 불가·이동 끝)' : ' (전진 불가)') : ''}` : '적용', `pa:${k}`, tip));
+      }
       btns = (ordering && lossPicked.length ? btn('순서 처음으로', 'cblossreset') : '') + b.join('');
     }
   } else if (p.stage === 'defender') {
     const o = r.defender.option;
     const def = p.defenderIds.map(U).filter((u) => u && !u.dead && u.hex === p.defenderHex);
-    status = mine ? `${SIDE_KO[dside]}(방어측): ${r.defender.loss || o || r.defender.dg ? '결과를 적용하세요' : '결과 확인'}${p.attackerRetreated && o ? ' — 공격측이 후퇴해 옵션을 무시할 수 있음 (9.10c)' : ''}${ordering ? ' — 오른쪽 카운터를 눌러 손실 순서' : ''}` : wait(dside);
+    status = (p.overrun && !p.attackerRetreated ? '<span class="muted">방어측이 헥스를 비우면 오버런 유닛은 모두 자동으로 들어갑니다 (8.0)</span><br>' : '') + (mine ? `${SIDE_KO[dside]}(방어측): ${r.defender.loss || o || r.defender.dg ? '결과를 적용하세요' : '결과 확인'}${p.attackerRetreated && o ? ' — 공격측이 후퇴해 옵션을 무시할 수 있음 (9.10c)' : ''}${ordering ? ' — 오른쪽 카운터를 눌러 손실 순서' : ''}` : wait(dside));
     if (mine) {
       const b: string[] = [];
       for (let k = 0; k <= o; k++) b.push(btn(o ? `옵션: ${k}스텝 손실 + ${o - k}헥스 후퇴${o - k ? ' (자동 경로)' : ''}` : '적용', `pd:${k}`));

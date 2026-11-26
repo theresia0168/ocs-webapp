@@ -2707,3 +2707,35 @@ describe('함선 속도 (18.1f)', () => {
     expect(shipSpeed({ ...base, id: 'l', name: 'LST', kind: 'landingCraft', slow: true, damaged: false })).toBe(10);
   });
 });
+
+describe('오버런 필수 전진 (8.0, 9.12g D)', () => {
+  const run = (seed: number, atkLoss?: number) => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '5.06']);
+    const a = makeUnit(def('a', 'allied', 'track', 8, { steps: 2, re: 2, ar: 4 }), '5.05');
+    a.faces.combat!.strength = 30;
+    const d = makeUnit(def('d', 'axis', 'leg', 4), '5.06');
+    let g = mkState([a, d], { dumps: [{ id: 'sp', side: 'allied', hex: '5.05', tokens: 9 }] });
+    g = goto(ctx, g, 'mv.move');
+    for (const u of g.units) { u.outOfSupply = false; u.mode = null; u.phaseStartHex = u.hex; }
+    g.rng = { seed };
+    g = Actions.overrun(ctx, g, ['a'], '5.06', false);
+    g = applyCommand(ctx, g, cmd('attackerChoice', atkLoss === undefined ? {} : { optionAsLoss: atkLoss }));
+    g = applyCommand(ctx, g, cmd('defenderChoice', {}));
+    return { g, A: g.units.find((u) => u.id === 'a')!, D: g.units.find((u) => u.id === 'd')! };
+  };
+  it('방어측이 없어지면 공격 유닛이 그 헥스로 들어감', () => {
+    const { g, A, D } = run(2 * 7919);
+    expect(D.dead).toBe(true);
+    expect(A.hex).toBe('5.06');
+    expect(g.pending).toBeFalsy();
+  });
+  it('방어측이 후퇴해도 들어가고, 공격측이 옵션을 후퇴로 내면 전진 없이 이동 끝 (8.1f)', () => {
+    const r1 = run(27 * 7919);
+    expect(r1.D.hex).not.toBe('5.06');
+    expect(r1.A.hex).toBe('5.06');
+    const r2 = run(27 * 7919, 0);
+    expect(r2.A.hex).not.toBe('5.06');
+    expect(r2.A.moved).toBe(true);
+  });
+});
