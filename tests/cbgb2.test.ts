@@ -5,11 +5,11 @@ import { hexDistance, setAxialCoords } from '../src/engine/hexgrid';
 import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata';
 import { reachable, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
-import { inTraceSupply, type Ctx } from '../src/engine/supply';
+import { inTraceSupply, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -21,6 +21,35 @@ const counters = read<any>(D + 'counters.json');
 const index = read<Array<{ id: string; startTurn: number; startDate: string }>>(D + 'scenarios/index.json');
 const ctx: Ctx = { map, rules: CBGB2_RULES };
 afterAll(() => setAxialCoords(null)); // 다른 테스트 파일(Sicily II 열.행 산술)에 영향이 없게
+
+describe('추축 소국 HQ (2.6a)', () => {
+  const U = (side: string, nationality: string) => ({ side, nationality }) as never;
+  it('헝가리·루마니아·이탈리아 HQ는 자기 나라와 독일 유닛만, 독일 HQ는 그 세 나라 유닛을 맡지 못한다', () => {
+    for (const n of ['Hungarian', 'Rumanian', 'Italian']) {
+      expect(axisHqServes(U('axis', n), U('axis', n)), n).toBe(true);
+      expect(axisHqServes(U('axis', n), U('axis', 'German')), n).toBe(true);
+      expect(axisHqServes(U('axis', n), U('axis', 'Slovak')), n).toBe(false);
+      expect(axisHqServes(U('axis', 'German'), U('axis', n)), n).toBe(false);
+    }
+    expect(axisHqServes(U('axis', 'Hungarian'), U('axis', 'Rumanian'))).toBe(false);
+    expect(axisHqServes(U('axis', 'German'), U('axis', 'German'))).toBe(true);
+    for (const n of ['Slovak', 'Croat', 'Spanish', 'French', 'Belgian', 'Estonian']) expect(axisHqServes(U('axis', 'German'), U('axis', n)), n).toBe(true);
+    expect(axisHqServes(U('allied', 'Soviet'), U('allied', 'Czech'))).toBe(true); // 소련 HQ는 제한 없음
+  });
+  it('보급선: 루마니아 유닛은 독일 HQ의 보급 범위만으로는 보급되지 않는다 (같은 자리의 독일 유닛은 됨)', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const cov = supplyCoverage(s, ctx, 'axis');
+    // 독일 HQ의 보급 범위 안이지만 보급원에서 직접 닿지는 않는 헥스
+    const pick = cov.hqs.filter((h) => h.hq.nationality === 'German').flatMap((h) => [...h.area].map((hex) => ({ hex, hq: h.hq })))
+      .find((x) => !cov.draw.has(x.hex) && !cov.sources.has(x.hex) && cov.hqs.filter((h) => h.area.has(x.hex)).every((h) => h.hq.nationality === 'German'));
+    if (!pick) return; // 이 배치에 그런 헥스가 없으면 건너뜀
+    const ge = s.units.find((u) => u.side === 'axis' && u.nationality === 'German' && u.kind === 'combat' && onMap(u))!;
+    const ru = s.units.find((u) => u.side === 'axis' && u.nationality === 'Rumanian' && u.kind === 'combat')!;
+    ge.hex = pick.hex; ru.hex = pick.hex; ru.dead = false; ru.arrivesTurn = undefined;
+    expect(inTraceSupply(s, ctx, ge, cov)).toBe(true);
+    expect(inTraceSupply(s, ctx, ru, cov)).toBe(false);
+  });
+});
 
 describe('NKVD 국경 연대 (3.5i)', () => {
   const setup = () => {

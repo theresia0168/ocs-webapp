@@ -157,6 +157,8 @@ export interface GameRules {
   factionOf?(nationality: string | undefined): string;
   /** 이 HQ가 이 유닛을 보급·재건할 수 있는가 (Sicily II 1.8c: 연합 HQ는 자기 진영만) */
   hqServes?(hq: import('./units').Unit, u: import('./units').Unit): boolean;
+  /** hqServes 때문에 맡을 HQ가 없을 때 오류 문구에 붙일 설명 (없으면 Sicily II 1.8c 문구) */
+  hqServesNote?: string;
   /** 턴당 철도 수송량 (13.3b) */
   railCap(s: GameState, side: Side): number;
   /** 게임 규칙이 이 철도 수송을 막는 이유 (없으면 null). 예: Case Blue 4.2 스탈린의 후퇴 금지. s는 고쳐도 된다 (한 번 풀리면 끝인 제한의 기록 등) */

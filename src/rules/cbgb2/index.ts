@@ -40,6 +40,7 @@ import type { CbFeature } from './feature';
 import { markersFeature } from './markers';
 import { massiveChoosesFlight, massiveFeature } from './massive';
 import { sovietDropBlocked } from './airdrop';
+import { AXIS_HQ_NOTE, axisHqServes } from './axisHq';
 import { entryLines } from './entry';
 import { hedgehogLimit, hedgehogLimitFeature } from './hedgehogLimit';
 import { mmdBlocked, mmdSetupBases } from './mmd';
@@ -79,6 +80,7 @@ export { hedgehogLimit } from './hedgehogLimit';
 export { WORKER_LIMIT, STALINGRAD_WORKERS, stalingradWorkerProblem, workerHexOk, workerProblem } from './workers';
 export { moscowRebuildBlocked, withholdArrivals } from './moscow';
 export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
+export { axisHqServes } from './axisHq';
 export { cbEntryPoints, eastEdgeRail, entryLines, railLinked, type EntryPoint } from './entry';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
 export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicTotals, usesStrategic, type StrategicChoice } from './strategic';
@@ -142,6 +144,7 @@ export const CBGB2_RULES: GameRules = {
   missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m),
   airDrop: { targetBlocked: (s, side, hex) => { const map = cbMap(); return map ? sovietDropBlocked(s, { map, rules: CBGB2_RULES }, side, hex) : null; } }, // 3.4f
   rebuildBlocked: moscowRebuildBlocked, // 4.7c
+  hqServes: axisHqServes, hqServesNote: AXIS_HQ_NOTE, // 2.6a
   defenderAr: nkvdDefenderAr, // 3.5i
   attritionAr: nkvdAttritionAr, // 3.5i
   buildLimit: hedgehogLimit, // 3.5k
