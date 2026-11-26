@@ -2620,17 +2620,27 @@ describe('임무측 자발적 이탈 (14.3d A·C)', () => {
     expect(m2.active).toBe(false);
     expect(s2.log.some((l) => l.includes('자발적 이탈') && l.includes('m2'))).toBe(true);
   });
-  it('공중전 뒤: 살아남은 임무기를 모두 빼면 임무 취소', () => {
-    const { ctx, g } = setup();
-    let s = Actions.mission(ctx, g, { type: 'sweep', aircraftIds: ['m1', 'm2'], target: '5.06' });
+  it('공중전 뒤: 살아남은 임무기를 모두 빼면 임무 취소 (기지 포격 임무)', () => {
+    const { ctx, g: g0 } = setup();
+    // 기지 포격은 포격 단계 임무 — 같은 판을 포격 단계로
+    const g = goto(ctx, g0, 'mv.barrage');
+    let s = Actions.mission(ctx, g, { type: 'facility', facility: 'airbase', aircraftIds: ['m1', 'm2'], target: '5.06' });
     s = Actions.chooseMissionAbort(ctx, s, ['m1', 'm2']);
-    for (let i = 0; i < 6 && s.airCombat; i++) { s = Actions.airAuto(ctx, s, 'allied'); if (s.airCombat) s = Actions.airAuto(ctx, s, 'axis'); }
+    for (let i = 0; i < 8 && s.airCombat; i++) { s = Actions.airAuto(ctx, s, 'allied'); if (s.airCombat) s = Actions.airAuto(ctx, s, 'axis'); }
     expect(s.airCombat).toBeFalsy();
+    const alive = ['m1', 'm2'].some((id) => { const a = s.aircraft.find((x) => x.id === id)!; return !a.dead && a.active && a.base === '5.01'; });
     if (s.pendingIntercept?.stage === 'abort') {
       expect(s.pendingIntercept.abort?.when).toBe('after');
       const s2 = Actions.chooseMissionAbort(ctx, s, []);
       expect(s2.pendingIntercept).toBeFalsy();
       expect(s2.log.some((l) => l.includes('임무 취소 (14.3d C)'))).toBe(true);
-    }
+    } else expect(alive).toBe(false); // 살아남은 임무기가 없으면 물을 것도 없음
+  });
+  it('전투기 소탕은 공중전 뒤에 묻지 않음 (14.6: 이기든 지든 기지로)', () => {
+    const { ctx, g } = setup();
+    let s = Actions.mission(ctx, g, { type: 'sweep', aircraftIds: ['m1', 'm2'], target: '5.06' });
+    s = Actions.chooseMissionAbort(ctx, s, ['m1', 'm2']);
+    for (let i = 0; i < 8 && s.airCombat; i++) { s = Actions.airAuto(ctx, s, 'allied'); if (s.airCombat) s = Actions.airAuto(ctx, s, 'axis'); }
+    expect(s.pendingIntercept?.stage).not.toBe('abort');
   });
 });

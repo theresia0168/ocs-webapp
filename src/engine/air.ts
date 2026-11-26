@@ -372,7 +372,8 @@ function finishAirCombat(s: GameState, ctx: Ctx): void {
   const survivors = m.missionIds.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a && !a.dead && a.active && !ac.aborted.includes(a.id));
   if (m.title) { ctx.rules.afterTitleAirCombat?.(s, ctx, m.title, m.titleData, survivors, ac.aborted); return; }
   // 14.3d C: 공중전이 끝난 뒤 임무측은 살아남은 임무기를 자발적으로 빼(임무 중단, 기지로) 대공·임무를 피할 수 있다
-  if (survivors.length && !m.opts.autoIntercept) {
+  // 전투기 소탕(14.6)은 공중전이 끝나면 이기든 지든 기지로 돌아가므로 물을 것이 없음
+  if (survivors.length && !m.opts.autoIntercept && m.opts.type !== 'sweep') {
     s.pendingIntercept = { stage: 'abort', side: m.side, opts: m.opts, target: m.target, missionIds: survivors.map((a) => a.id), candidates: survivors.map((a) => a.id), hadEnemy: m.hadEnemy, abort: { when: 'after', kind: ac.kind === 'base' ? 'base' : 'intercept' } };
     logp(s, `  임무측(${m.side === 'axis' ? '추축' : '연합'}) 결정 대기: 공중전 뒤 임무를 계속할 기체 (14.3d C)`);
     return;
