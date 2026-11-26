@@ -50,6 +50,7 @@ import { moscowFeature, moscowRebuildBlocked } from './moscow';
 import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
 import { redAirBlocked } from './redAirForce';
+import { portSourceBlocked } from './ports';
 import { replsFeature } from './repls';
 import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases } from './rivals';
 import { sovietArtilleryBlocked } from './sovietArtillery';
@@ -83,6 +84,8 @@ export { WORKER_LIMIT, STALINGRAD_WORKERS, stalingradWorkerProblem, workerHexOk,
 export { moscowRebuildBlocked, withholdArrivals } from './moscow';
 export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { axisHqServes } from './axisHq';
+export { portSourceBlocked } from './ports';
+export { CB_PORTS, cbPortAt, type CbPort } from './places';
 export { ALERT_RANGE, alertCap, alertProblem, freeAnchor } from './alertUnits';
 export { rivalsMissionBlocked, rivalsOnCombat, rivalViolations } from './rivals';
 export { cbEntryPoints, eastEdgeRail, entryLines, railLinked, type EntryPoint } from './entry';
@@ -130,7 +133,8 @@ export const CBGB2_RULES: GameRules = {
   fixedFirstPlayer: (s) => firstOf((f) => f.fixedFirstPlayer?.(s)),
   alwaysSupplied: (s, map, u) => CB_FEATURES.some((f) => f.alwaysSupplied?.(s, map, u)),
   playArea: (s, map) => cbPlayAreaOf(s, map),
-  supplySources: (s, map, side) => [...new Set([...cbBaseSupplySources(s, map, side), ...CB_FEATURES.flatMap((f) => f.extraSupplySources?.(s, map, side) ?? [])])],
+  // 1.7: 바다마다의 제한에 걸린 항구는 보급원에서 뺀다 (시나리오가 보급원을 직접 정한 판은 그대로)
+  supplySources: (s, map, side) => [...new Set([...cbBaseSupplySources(s, map, side).filter((h) => !!s.scenario?.supplySources?.[side] || !portSourceBlocked(s, h, side)), ...CB_FEATURES.flatMap((f) => f.extraSupplySources?.(s, map, side) ?? [])])],
 
   // ---- 표·값 ----
   // 1.3: 지면 주사위 1개 + 비행 주사위 1개 (엔진이 넘기는 2d6 값은 쓰지 않는다). 지형 효과는 weather.ts의 installCbWeatherTerrain

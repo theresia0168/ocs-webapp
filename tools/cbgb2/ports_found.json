@@ -1,0 +1,695 @@
+{
+ "note": "지도에서 찾은 항구 표시(닻) 후보 — find_ports.py. 가장 가까운 헥스 셋을 함께 적는다 (닻은 헥스 경계에 놓이기도 한다)",
+ "ports": [
+  {
+   "board": "CB NW",
+   "x": 1103,
+   "y": 16451,
+   "score": 0.85,
+   "hexes": [
+    {
+     "id": "CB F13.33",
+     "d": 44,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F13.34",
+     "d": 62,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F12.33",
+     "d": 91,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB NW",
+   "x": 6157,
+   "y": 16473,
+   "score": 0.91,
+   "hexes": [
+    {
+     "id": "CB G6.33",
+     "d": 31,
+     "terrain": "lightwoods"
+    },
+    {
+     "id": "CB G6.32",
+     "d": 75,
+     "terrain": "open"
+    },
+    {
+     "id": "CB G5.33",
+     "d": 94,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB NW",
+   "x": 7564,
+   "y": 16424,
+   "score": 0.86,
+   "hexes": [
+    {
+     "id": "CB G21.34",
+     "d": 45,
+     "terrain": "swamp"
+    },
+    {
+     "id": "CB G22.33",
+     "d": 66,
+     "terrain": "open"
+    },
+    {
+     "id": "CB G21.33",
+     "d": 76,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB NW",
+   "x": 8052,
+   "y": 16687,
+   "score": 0.85,
+   "hexes": [
+    {
+     "id": "CB G27.31",
+     "d": 40,
+     "terrain": "open"
+    },
+    {
+     "id": "CB G26.31",
+     "d": 66,
+     "terrain": "open"
+    },
+    {
+     "id": "CB G26.30",
+     "d": 91,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB NW",
+   "x": 8270,
+   "y": 16534,
+   "score": 1.0,
+   "hexes": [
+    {
+     "id": "CB G29.33",
+     "d": 39,
+     "terrain": "open"
+    },
+    {
+     "id": "CB G29.32",
+     "d": 67,
+     "terrain": "open"
+    },
+    {
+     "id": "CB G28.32",
+     "d": 92,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB NW",
+   "x": 602,
+   "y": 17094,
+   "score": 0.87,
+   "hexes": [
+    {
+     "id": "CB F8.27",
+     "d": 46,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F7.27",
+     "d": 57,
+     "terrain": "sea"
+    },
+    {
+     "id": "CB F7.28",
+     "d": 87,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB NW",
+   "x": 5299,
+   "y": 16930,
+   "score": 0.8,
+   "hexes": [
+    {
+     "id": "CB F59.29",
+     "d": 39,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F58.28",
+     "d": 68,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F58.29",
+     "d": 86,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 1626,
+   "y": 17340,
+   "score": 0.84,
+   "hexes": [
+    {
+     "id": "CB F19.25",
+     "d": 35,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F18.25",
+     "d": 76,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F18.24",
+     "d": 79,
+     "terrain": "sea"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 6479,
+   "y": 17554,
+   "score": 0.86,
+   "hexes": [
+    {
+     "id": "CB G9.23",
+     "d": 45,
+     "terrain": "open"
+    },
+    {
+     "id": "CB G10.22",
+     "d": 69,
+     "terrain": "sea"
+    },
+    {
+     "id": "CB G10.23",
+     "d": 72,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 6624,
+   "y": 18057,
+   "score": 0.84,
+   "hexes": [
+    {
+     "id": "CB G11.18",
+     "d": 23,
+     "terrain": "open"
+    },
+    {
+     "id": "CB G11.19",
+     "d": 83,
+     "terrain": "sea"
+    },
+    {
+     "id": "CB G12.18",
+     "d": 91,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SE",
+   "x": 16755,
+   "y": 18123,
+   "score": 0.76,
+   "hexes": [
+    {
+     "id": "CB H59.18",
+     "d": 57,
+     "terrain": "lightwoods"
+    },
+    {
+     "id": "CB H60.17",
+     "d": 62,
+     "terrain": "open"
+    },
+    {
+     "id": "CB H59.17",
+     "d": 65,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 1465,
+   "y": 18655,
+   "score": 0.83,
+   "hexes": [
+    {
+     "id": "CB F17.13",
+     "d": 49,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F17.12",
+     "d": 60,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F16.12",
+     "d": 80,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 4656,
+   "y": 19039,
+   "score": 0.84,
+   "hexes": [
+    {
+     "id": "CB F51.09",
+     "d": 55,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F52.08",
+     "d": 58,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F52.09",
+     "d": 72,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 4733,
+   "y": 18906,
+   "score": 0.81,
+   "hexes": [
+    {
+     "id": "CB F52.10",
+     "d": 52,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F53.10",
+     "d": 56,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F52.09",
+     "d": 81,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 4965,
+   "y": 19130,
+   "score": 0.8,
+   "hexes": [
+    {
+     "id": "CB F55.08",
+     "d": 7,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F54.08",
+     "d": 99,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F55.09",
+     "d": 100,
+     "terrain": "sea"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 5633,
+   "y": 19084,
+   "score": 0.81,
+   "hexes": [
+    {
+     "id": "CB F62.08",
+     "d": 20,
+     "terrain": "open"
+    },
+    {
+     "id": "CB G1.08",
+     "d": 83,
+     "terrain": "open"
+    },
+    {
+     "id": "CB G1.09",
+     "d": 86,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 1487,
+   "y": 19520,
+   "score": 0.88,
+   "hexes": [
+    {
+     "id": "CB F17.04",
+     "d": 39,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F17.05",
+     "d": 69,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F18.04",
+     "d": 84,
+     "terrain": "hills"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 2535,
+   "y": 19553,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "CB F29.04",
+     "d": 45,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F28.04",
+     "d": 67,
+     "terrain": "hills"
+    },
+    {
+     "id": "CB F28.03",
+     "d": 74,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 3119,
+   "y": 19393,
+   "score": 0.87,
+   "hexes": [
+    {
+     "id": "CB F35.06",
+     "d": 48,
+     "terrain": "hills"
+    },
+    {
+     "id": "CB F35.05",
+     "d": 60,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F34.05",
+     "d": 80,
+     "terrain": "hills"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 3631,
+   "y": 19203,
+   "score": 0.84,
+   "hexes": [
+    {
+     "id": "CB F40.07",
+     "d": 43,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F41.07",
+     "d": 64,
+     "terrain": "sea"
+    },
+    {
+     "id": "CB F41.08",
+     "d": 85,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 2154,
+   "y": 19840,
+   "score": 0.88,
+   "hexes": [
+    {
+     "id": "CB F24.01",
+     "d": 38,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F25.01",
+     "d": 68,
+     "terrain": "open"
+    },
+    {
+     "id": "CB F25.02",
+     "d": 92,
+     "terrain": "hills"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 6017,
+   "y": 20049,
+   "score": 0.86,
+   "hexes": [
+    {
+     "id": "CB J4.33",
+     "d": 42,
+     "terrain": "mountain"
+    },
+    {
+     "id": "CB J5.33",
+     "d": 64,
+     "terrain": "open"
+    },
+    {
+     "id": "CB J5.34",
+     "d": 88,
+     "terrain": "rough"
+    }
+   ]
+  },
+  {
+   "board": "CB SE",
+   "x": 15564,
+   "y": 20567,
+   "score": 0.82,
+   "hexes": [
+    {
+     "id": "CB K46.28",
+     "d": 38,
+     "terrain": "open"
+    },
+    {
+     "id": "CB K47.28",
+     "d": 69,
+     "terrain": "open"
+    },
+    {
+     "id": "CB K47.29",
+     "d": 87,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 7257,
+   "y": 21106,
+   "score": 0.87,
+   "hexes": [
+    {
+     "id": "CB J18.23",
+     "d": 20,
+     "terrain": "rough"
+    },
+    {
+     "id": "CB J18.22",
+     "d": 87,
+     "terrain": "sea"
+    },
+    {
+     "id": "CB J17.23",
+     "d": 90,
+     "terrain": "sea"
+    }
+   ]
+  },
+  {
+   "board": "CB SE",
+   "x": 15628,
+   "y": 21095,
+   "score": 0.86,
+   "hexes": [
+    {
+     "id": "CB K47.23",
+     "d": 40,
+     "terrain": "open"
+    },
+    {
+     "id": "CB K47.24",
+     "d": 67,
+     "terrain": "sea"
+    },
+    {
+     "id": "CB K48.23",
+     "d": 85,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 7864,
+   "y": 21873,
+   "score": 0.83,
+   "hexes": [
+    {
+     "id": "CB J25.16",
+     "d": 45,
+     "terrain": "mountain"
+    },
+    {
+     "id": "CB J24.16",
+     "d": 67,
+     "terrain": "open"
+    },
+    {
+     "id": "CB J24.15",
+     "d": 75,
+     "terrain": "sea"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 6367,
+   "y": 22264,
+   "score": 0.75,
+   "hexes": [
+    {
+     "id": "CB J8.12",
+     "d": 26,
+     "terrain": "open"
+    },
+    {
+     "id": "CB J9.12",
+     "d": 80,
+     "terrain": "swamp"
+    },
+    {
+     "id": "CB J8.11",
+     "d": 92,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 7690,
+   "y": 23070,
+   "score": 0.7,
+   "hexes": [
+    {
+     "id": "CB J23.05",
+     "d": 46,
+     "terrain": "lightwoods"
+    },
+    {
+     "id": "CB J22.04",
+     "d": 61,
+     "terrain": "open"
+    },
+    {
+     "id": "CB J23.04",
+     "d": 82,
+     "terrain": "lightwoods"
+    }
+   ]
+  },
+  {
+   "board": "CB SE",
+   "x": 9187,
+   "y": 22824,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "CB J39.07",
+     "d": 3,
+     "terrain": "hills"
+    },
+    {
+     "id": "CB J38.06",
+     "d": 103,
+     "terrain": "sea"
+    },
+    {
+     "id": "CB J39.06",
+     "d": 104,
+     "terrain": "sea"
+    }
+   ]
+  },
+  {
+   "board": "CB SE",
+   "x": 16317,
+   "y": 23165,
+   "score": 0.83,
+   "hexes": [
+    {
+     "id": "CB K55.04",
+     "d": 47,
+     "terrain": "open"
+    },
+    {
+     "id": "CB K54.03",
+     "d": 60,
+     "terrain": "hills"
+    },
+    {
+     "id": "CB K55.03",
+     "d": 88,
+     "terrain": "open"
+    }
+   ]
+  }
+ ]
+}

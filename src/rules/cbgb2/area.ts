@@ -7,7 +7,7 @@ import { hexDistance } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import type { Side } from '../../engine/units';
 import { cbScenario, type CbArea } from './state';
-import { applyCbPlaces, SOUTH_EDGE_STARS_K } from './places';
+import { applyCbPlaces, cbPortAt, SOUTH_EDGE_STARS_K } from './places';
 import { installCbWeatherTerrain } from './weather';
 import { installCbWater } from './water';
 
@@ -161,11 +161,12 @@ export function cbPlayAreaOf(s: GameState, map: MapData): ReadonlySet<HexId> | n
 /** 구역 밖 헥스인가 (지도 일부만 쓰는 시나리오) */
 export const cbOutsideArea = (hex: HexId, s?: GameState): boolean => { const a = areaOf(s); return !!a && !a.hexes.has(hex); };
 
-/** 항구 용량(T). 지도에 인쇄돼 있으나 헥스 데이터에 아직 없다 → features.port.capacity가 있으면 쓰고 없으면 0 */
-export function cbPortCapacityT(map: MapData, hex: HexId, hits: number): number {
-  const p = map.hex(hex)?.features.port;
-  const cap = p ? Number(String(p.capacity).replace(/[^\d.]/g, '')) || 0 : 0;
-  return Math.max(0, cap * 4 - hits * 4);
+/** 항구 용량(T): places.ts의 항구 표. 피해 1마다 1 SP 줄고, 세바스토폴은 지도의 피해 표(8·6·5·3·2 SP)를 따른다 */
+export function cbPortCapacityT(_map: MapData, hex: HexId, hits: number): number {
+  const p = cbPortAt(hex);
+  if (!p) return 0;
+  if (p.byHitsSp) return (p.byHitsSp[Math.min(hits, p.byHitsSp.length - 1)] ?? 0) * 4;
+  return Math.max(0, p.capT - hits * 4);
 }
 
 /** 1.6a·b, 1.7 보급원 (마커 같은 기능별 보급원은 index.ts가 더한다) */

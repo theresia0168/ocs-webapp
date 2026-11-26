@@ -9,7 +9,7 @@ import { inTraceSupply, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -244,6 +244,54 @@ describe('소련 부교 유닛 (3.5h)', () => {
     if (without !== undefined) expect(withPont!).toBeLessThan(without);
     pont.orientation = 'move';
     expect(cost()).toBe(without);
+  });
+});
+
+describe('항구 (1.7)', () => {
+  it('지도에서 읽은 항구 28곳이 지도 헥스에 있고 엔진이 항구로 본다. 용량: 로스토프 4 SP, 얄타 1 SP, 알루슈타 1T, 세바스토폴은 피해 표', () => {
+    expect(CB_PORTS.length).toBe(28);
+    for (const p of CB_PORTS) { expect(map.hex(p.hex), p.name).toBeTruthy(); expect(map.isLand(p.hex), p.name).toBe(true); }
+    const s = build('cbgb2-cb-7-3-7-4');
+    expect(map.hex('CB G29.33')!.features.port).toBeTruthy();
+    expect(Object.keys(s.ports).length).toBe(28);
+    const cap = (h: string, hits = 0) => CBGB2_RULES.portCapacityT(map, h, hits);
+    expect(cap('CB G29.33')).toBe(16);
+    expect(cap('CB G29.33', 1)).toBe(12);
+    expect(cap('CB F24.01')).toBe(4);
+    expect(cap('CB F29.04')).toBe(1);
+    expect([0, 1, 2, 3, 4, 5].map((h) => cap('CB F17.04', h))).toEqual([32, 24, 20, 12, 8, 8]);
+    expect(cap('GB A1.01')).toBe(0);
+    // GBII만 쓰는 판에는 항구가 없다
+    expect(Object.keys(build('cbgb2-gbii-7-1').ports).length).toBe(0);
+  });
+  it('보급원 제한: 카스피해는 소련만, 지도 F 흑해는 독일이 세바스토폴을 가진 뒤, 지도 J 흑해는 세바스토폴·노보로시스크·투압세, 아조프해는 케르치 해협 양쪽', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    updateControl(s);
+    const c = cbMarkers(s).control!;
+    const set = (hexes: readonly string[], side: 'axis' | 'allied') => { for (const h of hexes) c[h] = side; };
+    set(SEVASTOPOL, 'allied'); set(['CB J4.33', 'CB J18.23', 'CB F52.10', 'CB F55.08'], 'allied');
+    expect(portSourceBlocked(s, 'CB H59.18', 'axis')).toMatch(/1\.7 4/);
+    expect(portSourceBlocked(s, 'CB H59.18', 'allied')).toBeNull();
+    expect(portSourceBlocked(s, 'CB F24.01', 'axis')).toMatch(/1\.7 1/);
+    expect(portSourceBlocked(s, 'CB F24.01', 'allied')).toBeNull();
+    expect(portSourceBlocked(s, 'CB G29.33', 'axis')).toMatch(/1\.7 2/);
+    expect(portSourceBlocked(s, 'CB G29.33', 'allied')).toBeNull(); // 소련이 해협 양쪽을 가짐
+    set(SEVASTOPOL, 'axis');
+    expect(portSourceBlocked(s, 'CB F24.01', 'axis')).toBeNull();
+    expect(portSourceBlocked(s, 'CB J25.16', 'axis')).toMatch(/1\.7 3/);
+    set(['CB J4.33', 'CB J18.23'], 'axis');
+    expect(portSourceBlocked(s, 'CB J25.16', 'axis')).toBeNull();
+    set(['CB F52.10'], 'axis'); // 해협을 나눠 가지면 아무도 아조프해 항구를 못 쓴다
+    expect(portSourceBlocked(s, 'CB G29.33', 'axis')).toMatch(/1\.7 2/);
+    expect(portSourceBlocked(s, 'CB G29.33', 'allied')).toMatch(/1\.7 2/);
+    set(['CB F55.08'], 'axis');
+    expect(portSourceBlocked(s, 'CB G29.33', 'axis')).toBeNull();
+    expect(portSourceBlocked(s, 'GB A1.01', 'axis')).toBeNull(); // 항구가 아닌 헥스
+    // 보급원 목록: 독일이 가진 로스토프 항구는 해협을 가졌을 때만 보급원
+    s.ports['CB G29.33']!.owner = 'axis';
+    expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G29.33');
+    set(['CB F55.08'], 'allied');
+    expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G29.33');
   });
 });
 
@@ -825,7 +873,7 @@ describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
     const a = build('cbgb2-cb-6-1');
     expect(CBGB2_RULES.supplySources(a, map, 'axis').sort()).toEqual(['CB H15.01', 'CB K1.24']);
     expect(CBGB2_RULES.forbiddenHex!('axis', 'CB H15.01', a)).toBe(false); // 이음매 헥스도 구역 안
-    expect(CBGB2_RULES.supplySources(a, map, 'allied').sort()).toEqual([...SOUTH_EDGE_STARS_K, 'CB H45.01'].sort()); // 별 표시 여섯 + K45.35
+    expect(CBGB2_RULES.supplySources(a, map, 'allied').sort()).toEqual([...SOUTH_EDGE_STARS_K, 'CB H45.01', 'CB K46.28', 'CB K47.23', 'CB K54.03'].sort()); // 별 표시 여섯 + K45.35 + 카스피해 항구 셋
     for (const h of SOUTH_EDGE_STARS_K) expect(map.hex(h), h).toBeTruthy();
     const b = build('cbgb2-cb-7-9');
     const src = CBGB2_RULES.supplySources(b, map, 'axis');

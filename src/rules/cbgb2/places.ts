@@ -76,6 +76,32 @@ const OTHER_CITIES: ReadonlyArray<{ hexes: readonly HexId[]; kind: VpCity['kind'
 
 /** 자동 분류가 놓친 정착지를 메모리의 지도에 덧씌운다 (지도마다 한 번) */
 const patched = new WeakSet<MapData>();
+/** 항구가 면한 바다 (1.7의 제한이 바다마다 다르다) */
+export type CbSea = 'blackF' | 'blackJ' | 'azov' | 'caspian';
+/** 항구: 용량은 토큰(T, 1 SP = 4T). byHits = 피해 수마다의 용량(SP) — 세바스토폴만 지도에 표가 있다 */
+export interface CbPort { name: string; hex: HexId; capT: number; sea: CbSea; byHitsSp?: readonly number[] }
+const P = (name: string, hex: string, cap: number | '1T' | '2T', sea: CbSea, byHitsSp?: readonly number[]): CbPort =>
+  ({ name, hex: `CB ${hex}`, capT: cap === '1T' ? 1 : cap === '2T' ? 2 : cap * 4, sea, ...(byHitsSp ? { byHitsSp } : {}) });
+/**
+ * Case Blue 지도의 항구 28곳. 지도 그림에서 닻 표시를 찾고(tools/cbgb2/find_ports.py) 'Port Cap: N'을 눈으로 읽었다.
+ * 헥스는 닻에서 가장 가까운 육지 헥스 (마하치칼라만 규칙서 1.8b의 K54.03). 바다 구분: 케르치 해협의 항구(케르치·키시 부룬·타만)는
+ * 흑해로 친다 (1.7 주: 해협은 흑해의 일부). 헤르손은 드네프르 하구라 흑해(지도 F).
+ */
+export const CB_PORTS: readonly CbPort[] = [
+  P('Kherson', 'F13.33', 3, 'blackF'), P('Novosofiyevka', 'F8.27', 1, 'blackF'), P('Khorly', 'F19.25', 1, 'blackF'), P('Yevpatoriya', 'F17.13', 1, 'blackF'),
+  P("Sevastopol'", 'F17.04', 8, 'blackF', [8, 6, 5, 3, 2]), P('Yalta', 'F24.01', 1, 'blackF'), P('Alushta', 'F29.04', '1T', 'blackF'), P('Sudak', 'F35.06', '1T', 'blackF'),
+  P('Feodosiya', 'F40.07', 1, 'blackF'), P('Kysh Burun', 'F51.09', '2T', 'blackF'), P('Kerch', 'F52.10', 2, 'blackF'), P("Taman'", 'F55.08', 1, 'blackF'),
+  P('Temryuk', 'F62.08', 1, 'azov'), P('Osypenko', 'F59.29', 1, 'azov'), P("Mariupol'", 'G6.33', 2, 'azov'), P('Kamenevatskaya', 'G9.23', 1, 'azov'),
+  P('Primorsko-Akhtarskaya', 'G11.18', 1, 'azov'), P('Taganrog', 'G21.34', 2, 'azov'), P('Azov', 'G27.31', 1, 'azov'), P('Rostov', 'G29.33', 4, 'azov'),
+  P('Novorossiysk', 'J4.33', 3, 'blackJ'), P('Tuapse', 'J18.23', 1, 'blackJ'), P('Sochi', 'J25.16', 2, 'blackJ'), P('Sukhumi', 'J39.07', 1, 'blackJ'),
+  P('Bryansk', 'K47.23', '2T', 'caspian'), P('Prist Senokrakovskiy', 'K46.28', '2T', 'caspian'), P('Makhachkala', 'K54.03', 2, 'caspian'), P("Astrakhan'", 'H59.18', 6, 'caspian'),
+];
+const PORT_AT = new Map(CB_PORTS.map((p) => [p.hex, p]));
+export const cbPortAt = (hex: HexId): CbPort | undefined => PORT_AT.get(hex);
+/** 케르치 해협의 양쪽 (아조프해 항구를 쓰려면 둘 다 가져야 한다 — 줄무늬 해협 헥스 데이터가 없어 양쪽 항구 헥스로 대신하는 가정) */
+export const KERCH_STRAIT_SIDES: readonly HexId[] = ['CB F52.10', 'CB F55.08'];
+export const NOVOROSSIYSK: readonly HexId[] = ['CB J4.33'];
+
 export function applyCbPlaces(map: MapData): void {
   if (patched.has(map)) return;
   patched.add(map);
@@ -84,6 +110,11 @@ export function applyCbPlaces(map: MapData): void {
       const h = map.hex(id);
       if (h) h.features.settlement = c.kind;
     }
+  }
+  // 항구: 헥스 데이터에 없으므로 여기서 덧씌운다 (엔진은 features.port가 있는 헥스를 항구로 본다)
+  for (const p of CB_PORTS) {
+    const h = map.hex(p.hex);
+    if (h && !h.features.port) h.features.port = { name: p.name, capacity: p.capT % 4 ? `${p.capT}T` : String(p.capT / 4) };
   }
 }
 
