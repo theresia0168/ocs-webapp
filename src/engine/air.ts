@@ -672,11 +672,13 @@ function finishMission(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, plane
   finishMissionCore(s, ctx, side, o, planes, target, hadEnemy, interceptor);
   // 14.1c: 돌아간 기체는 항속 안의 아군 기지 아무 곳으로 — 고를 곳이 둘 이상인 기체가 있으면 임무측이 고를 때까지 멈춤 (기본값 = 원래 기지·가장 가까운 기지)
   const ids = [...new Set(s.returnLog ?? [])].filter((id) => { const a = s.aircraft.find((x) => x.id === id); return !!a && !a.dead && a.side === side && !!a.base; });
-  s.returnLog = undefined;
+  const range = s.returnRange ?? {};
+  s.returnLog = undefined; s.returnRange = undefined;
   if (o.autoIntercept || isOffMap(target)) return;
-  const choose = ids.filter((id) => returnOptions(s, ctx, air(s, id), target).length >= 2);
+  const choose = ids.filter((id) => returnOptions(s, ctx, air(s, id), target, range[id]).length >= 2);
   if (!choose.length) return;
-  s.pendingReturn = { side, from: target, ids: choose };
+  const maxRange = Object.fromEntries(choose.filter((id) => range[id] !== undefined).map((id) => [id, range[id]!]));
+  s.pendingReturn = { side, from: target, ids: choose, ...(Object.keys(maxRange).length ? { maxRange } : {}) };
   logp(s, `  귀환 기지 고르기 대기: ${choose.length}기 (14.1c — 항속 안의 아군 기지 아무 곳)`);
 }
 
@@ -689,7 +691,8 @@ export function chooseReturn(s: GameState, ctx: Ctx, choices: Record<string, str
     const a = air(s, id);
     const want = choices[id] ?? a.base!;
     if (want === a.base) continue;
-    if (!returnOptions(s, ctx, a, p.from).includes(want)) throw new RuleError(`${a.name}: 항속(${a.range}) 안의 아군 기지만 (14.1c)`);
+    const lim = p.maxRange?.[id] ?? a.range;
+    if (!returnOptions(s, ctx, a, p.from, lim).includes(want)) throw new RuleError(`${a.name}: ${lim !== a.range ? `항속의 1/2(${lim}) — 절반 거리 수송 (14.9e C)` : `항속(${a.range})`} 안의 아군 기지만 (14.1c)`);
     a.base = want; a.active = false;
     moved.push(`${a.name} → ${want}`);
   }
@@ -734,7 +737,18 @@ function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, p
     case 'sweep':
       if (!hadEnemy) logp(s, '  적 활성기 없음');
       break;
-    case 'transport': airTransport(s, ctx, mission, target, o); break;
+    case 'transport': {
+      airTransport(s, ctx, mission, target, o);
+      // 14.9e·f 수송기의 귀환: 하역 한도를 넘긴 몫의 수송기(15.0b C·14.9f)와 두 배 거리 수송(A)은 목적지 기지에 비활성으로 남고,
+      // 절반 거리 수송(C)은 항속의 1/2 안 기지로만, 보통 거리(B)는 항속 안 아무 기지로
+      for (const a of mission) {
+        if (a.dead) continue;
+        if (a.base === target) { a.active = false; continue; }
+        if (o.rangeMode === 'double') { a.base = target; a.active = false; logp(s, `  ${a.name}: 두 배 거리 수송 → ${target}에 남아 비활성 (14.9e A)`); continue; }
+        returnToBase(s, ctx, a, target, false, o.rangeMode === 'half' ? a.range / 2 : a.range);
+      }
+      return;
+    }
     case 'drop': airDrop(s, ctx, mission, target, o); break;
     case 'transfer': {
       for (const a of mission) {
@@ -814,15 +828,16 @@ export function captureDisplaceOptions(s: GameState, ctx: Ctx, a: Aircraft, from
     .sort((x, y) => airDistance(ctx, x, from) - airDistance(ctx, y, from) || x.localeCompare(y));
 }
 
-export function returnOptions(s: GameState, ctx: Ctx, a: Aircraft, from: HexId): string[] {
-  return friendlyBases(s, ctx, a.side).filter((b) => airDistance(ctx, b, from) <= a.range && baseTakes(s, ctx, a, b)).sort((x, y) => airDistance(ctx, x, from) - airDistance(ctx, y, from));
+export function returnOptions(s: GameState, ctx: Ctx, a: Aircraft, from: HexId, maxRange = a.range): string[] {
+  return friendlyBases(s, ctx, a.side).filter((b) => airDistance(ctx, b, from) <= maxRange && baseTakes(s, ctx, a, b)).sort((x, y) => airDistance(ctx, x, from) - airDistance(ctx, y, from));
 }
 
-function returnToBase(s: GameState, ctx: Ctx, a: Aircraft, from: HexId, keepActive: boolean): void {
+function returnToBase(s: GameState, ctx: Ctx, a: Aircraft, from: HexId, keepActive: boolean, maxRange = a.range): void {
   if (a.dead) return;
   s.returnLog?.push(a.id);
+  if (maxRange !== a.range) (s.returnRange ??= {})[a.id] = maxRange;
   const bases = friendlyBases(s, ctx, a.side);
-  const ok = bases.filter((b) => airDistance(ctx, b, from) <= a.range && baseTakes(s, ctx, a, b));
+  const ok = bases.filter((b) => airDistance(ctx, b, from) <= maxRange && baseTakes(s, ctx, a, b));
   const pick = (a.base && ok.includes(a.base)) ? a.base : ok.sort((x, y) => airDistance(ctx, x, from) - airDistance(ctx, y, from))[0];
   if (!pick) { a.dead = true; a.base = null; logp(s, `  ${a.name}: 돌아갈 기지 없음 → 상실`); return; }
   a.base = pick; a.active = keepActive;

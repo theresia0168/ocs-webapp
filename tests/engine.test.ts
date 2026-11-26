@@ -2644,3 +2644,33 @@ describe('임무측 자발적 이탈 (14.3d A·C)', () => {
     expect(s.pendingIntercept?.stage).not.toBe('abort');
   });
 });
+
+describe('항공 수송기의 귀환 (14.9e·f)', () => {
+  const mk = () => {
+    const ctx = ctxOf(synth(), ['5.01']);
+    const tpt = { id: 't', side: 'allied' as const, name: 'C-47', airType: 'Tpt', range: 6, full: { airCombat: 0, airCombatParen: true, barrage: 0, capacityT: 2 }, reduced: { airCombat: 0, airCombatParen: true, barrage: 0, capacityT: 1 }, stepsLost: 0 as const, active: true, base: '5.01', flown: false, dead: false };
+    const s0 = mkState([], { airbases: [{ hex: '5.01', side: 'allied', level: 2 }, { hex: '5.03', side: 'allied', level: 2 }, { hex: '5.06', side: 'allied', level: 2 }], aircraft: [tpt] as never, dumps: [{ id: 'd', side: 'allied', hex: '5.01', tokens: 8 }] });
+    return { ctx, g: goto(ctx, s0, 'mv.move') };
+  };
+  it('보통 거리: 항속 안 아무 기지로 (고를 수 있음)', () => {
+    const { ctx, g } = mk();
+    const s = Actions.mission(ctx, g, { type: 'transport', aircraftIds: ['t'], target: '5.06', cargoTokens: 1 });
+    expect(s.pendingReturn?.ids).toEqual(['t']);
+    expect(s.pendingReturn?.maxRange).toBeUndefined();
+    expect(Actions.chooseReturn(ctx, s, { t: '5.01' }).aircraft[0]!.base).toBe('5.01');
+  });
+  it('두 배 거리: 목적지 기지에 비활성으로 남고 고르지 않음', () => {
+    const { ctx, g } = mk();
+    const s = Actions.mission(ctx, g, { type: 'transport', aircraftIds: ['t'], target: '5.06', cargoTokens: 1, rangeMode: 'double' });
+    expect(s.pendingReturn).toBeFalsy();
+    expect(s.aircraft[0]).toMatchObject({ base: '5.06', active: false });
+  });
+  it('절반 거리: 항속의 1/2 안 기지로만 (용량 두 배)', () => {
+    const { ctx, g } = mk();
+    g.airbases.push({ hex: '5.08', side: 'allied', level: 2 });
+    const s = Actions.mission(ctx, g, { type: 'transport', aircraftIds: ['t'], target: '5.03', cargoTokens: 4, rangeMode: 'half' });
+    expect(s.pendingReturn?.maxRange?.t).toBe(3);
+    expect(() => Actions.chooseReturn(ctx, s, { t: '5.08' })).toThrow(/14\.9e C/); // 5.08은 5헥스 — 항속(6) 안이지만 1/2(3) 밖
+    expect(Actions.chooseReturn(ctx, s, { t: '5.06' }).aircraft[0]!.base).toBe('5.06');
+  });
+});

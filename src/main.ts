@@ -2302,7 +2302,7 @@ function renderPendingInner(): void {
     retSync();
     const live = pr.ids.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead);
     const rows = live.map((a) => {
-      const opts = returnOptions(game, ctx, a!, pr.from);
+      const opts = returnOptions(game, ctx, a!, pr.from, pr.maxRange?.[a!.id]);
       const cur = retChoice[a!.id] ?? a!.base;
       const focus = mine && retFocus === a!.id && live.length > 1;
       return `<div class="retrow ${focus ? 'focus' : ''}" ${mine && live.length > 1 ? `data-act="retfocus:${a!.id}" title="눌러서 이 항공기의 기지를 지도에서 고르기"` : ''}>${thumb(a!.images?.[a!.stepsLost && a!.images[1] ? 1 : 0])} <b>${esc(a!.name)}</b> <select data-ret="${a!.id}" ${mine ? '' : 'disabled'}>${opts.map((b) => `<option value="${esc(b)}" ${b === cur ? 'selected' : ''}>${esc(placeName(b))} · ${airDistance(ctx, b, pr.from)}헥스</option>`).join('')}</select></div>`;
@@ -2823,7 +2823,7 @@ function retOverlay(): MapView['state']['retBases'] {
   const a = retFocus ? game.aircraft.find((x) => x.id === retFocus) : undefined;
   if (!a) return null;
   // 지도 위 기지와 오프맵 기지 칸 모두 (오프맵은 지도 그림의 기지 칸을 칠함)
-  const bases = returnOptions(game, ctx, a, pr.from).map((hex) => ({ hex, dist: airDistance(ctx, hex, pr.from) }));
+  const bases = returnOptions(game, ctx, a, pr.from, pr.maxRange?.[a.id]).map((hex) => ({ hex, dist: airDistance(ctx, hex, pr.from) }));
   return { from: pr.from, bases, chosen: retChoice[a.id] ?? a.base };
 }
 /** 귀환 기지 고르기 중 지도 클릭: 초록 기지면 지금 기체의 기지로 정하고 true */
@@ -2832,7 +2832,7 @@ function retClick(hex: HexId): boolean {
   if (!pr || !retMine()) return false;
   retSync();
   const a = retFocus ? game.aircraft.find((x) => x.id === retFocus) : undefined;
-  if (!a || !returnOptions(game, ctx, a, pr.from).includes(hex)) return false;
+  if (!a || !returnOptions(game, ctx, a, pr.from, pr.maxRange?.[a.id]).includes(hex)) return false;
   retChoice[a.id] = hex;
   // 다음 기체로 넘어감 (아직 손대지 않은 기체가 있으면)
   const next = pr.ids.find((id) => id !== a.id && !(id in retChoice) && game.aircraft.some((x) => x.id === id && !x.dead));

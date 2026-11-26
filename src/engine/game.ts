@@ -321,7 +321,9 @@ export interface GameState {
   /** 진행 중인 공중전 (14.3e): 라운드마다 양쪽이 기체를 고른다 */
   airCombat?: import('./air').AirCombatState | null;
   /** 귀환 기지 고르기 대기 (14.1c): 임무를 마치거나 이탈한 항공기를 항속 안의 아군 기지 아무 곳으로 */
-  pendingReturn?: { side: Side; from: HexId; ids: string[] } | null;
+  pendingReturn?: { side: Side; from: HexId; ids: string[]; /** 기체별 귀환 최대 거리 (14.9e C: 절반 거리 수송은 항속의 1/2). 없으면 항속 */ maxRange?: Record<string, number> } | null;
+  /** 이번 임무에서 항속보다 짧게 돌아가야 하는 기체의 최대 거리 (임무 하나 동안만) */
+  returnRange?: Record<string, number>;
   /** 이번 임무에서 기지로 돌아간 항공기 (임무 하나 동안만) */
   returnLog?: string[];
   /** 방금 끝난 지상 전투 (화면이 결과를 보여 주는 데만 씀) */
