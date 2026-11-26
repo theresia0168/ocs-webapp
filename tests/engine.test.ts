@@ -97,6 +97,16 @@ describe('도달 범위', () => {
     const s2 = mkState([l]);
     expect(reachable(s2, m, [s2.units[0]!], 'movement').get('5.04')).toMatchObject({ why: 'all' });
   });
+  it('최소 1헥스는 아직 MP를 쓰지 않은 유닛만 — 이미 움직여 0.75 MP 남은 유닛은 1 MP 칸에 못 들어감 (6.1c)', () => {
+    const m = synth();
+    const u = makeUnit(def('a', 'allied', 'leg', 4), '5.05');
+    const s = mkState([u]);
+    s.units[0]!.mpSpent = 3.25;
+    const r = reachable(s, m, [s.units[0]!], 'movement');
+    expect([...r.keys()]).toEqual(['5.05']);
+    s.units[0]!.mpSpent = 0; s.units[0]!.faces.combat!.ma = 0.75;
+    expect(reachable(s, m, [s.units[0]!], 'movement').get('5.06')).toMatchObject({ why: 'minimum' });
+  });
   it('Truck은 적 ZOC에서 정지, 아군 있으면 무효화 (4.5)', () => {
     const m = synth();
     const s = mkState([makeUnit(def('e', 'axis', 'leg', 4), '5.08'), makeUnit(def('t', 'allied', 'truck', 6), '5.05')]);

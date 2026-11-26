@@ -2,7 +2,7 @@ import { loadOptionalJSON } from './loadData';
 import { loadMapData, type MapData } from './engine/mapdata';
 import type { HexId } from './engine/hexgrid';
 import { hexDistance } from './engine/hexgrid';
-import { enemyZoc } from './engine/movement';
+import { enemyZoc, reachable } from './engine/movement';
 import { currentStep, actingSide, phasingSide, PLAYER_TURN, PRE_TURN } from './engine/sequence';
 import {
   Actions, advanceStep, beginGame, prepareLoaded, canMove, changeMode, describeStep, endMove, eliminateUnit, moveContext, moveUnits,
@@ -1662,6 +1662,11 @@ function unitCard(u: Unit): string {
     if (did.length) out.push(`<div class="uchips"><span class="uface">이번 페이즈</span>${did.join('')}</div>`);
   }
   if (mc && !cm.ok && mine) out.push(`<div class="uwhy">${esc(cm.reason ?? '')}</div>`);
+  // 남은 MP가 있는데 갈 칸이 없으면 이유: 최소 1헥스(6.1c)는 이번 페이즈에 아직 MP를 쓰지 않은 유닛만
+  if (mc && cm.ok && mine && !fogU && !u.moved && u.hex && u.mpSpent > 0 && Number.isFinite(u.mpSpent) && ma - u.mpSpent > 0) {
+    const r = reachable(game, map, [u], mc.phase, ctx.rules.forbiddenHex);
+    if (![...r.keys()].some((h) => h !== u.hex)) out.push(`<div class="uwhy">남은 MP ${+(ma - u.mpSpent).toFixed(2)}로는 들어갈 수 있는 이웃 칸이 없음 — 최소 1헥스 이동(6.1c)은 이번 페이즈에 아직 움직이지 않은 유닛이 그 1헥스만 움직일 때만</div>`);
+  }
   return out.join('');
 }
 
