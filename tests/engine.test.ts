@@ -2854,3 +2854,20 @@ describe('DG가 일어난 헥스 (5.10a·c)', () => {
     expect(U('t').mode).toBe(null);
   });
 });
+
+describe('ZOC 무효화에 쓴 유닛 (4.5b)', () => {
+  it('트럭이 무효화된 적 ZOC 헥스로 들어가면 거기서 무효화한 아군은 이번 페이즈에 더 못 움직임', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05']);
+    const t = makeUnit(def('t', 'allied', 'truck', 8), '5.06'); t.orientation = 'combat';
+    const f = makeUnit(def('f', 'allied', 'leg', 4), '5.07'); f.orientation = 'combat';
+    const e = makeUnit(def('e', 'axis', 'leg', 4), '5.08'); e.orientation = 'combat';
+    let s = mkState([t, f, e], { dumps: [{ id: 'sp', side: 'allied', hex: '5.06', tokens: 8 }] });
+    s = goto(ctx, s, 'mv.move');
+    for (const u of s.units) { u.outOfSupply = false; u.mode = null; u.phaseStartHex = u.hex; }
+    expect(enemyZoc(s, m, 'allied').has('5.07')).toBe(true);
+    s = moveUnits(ctx, s, ['t'], '5.07');
+    expect(s.units.find((u) => u.id === 't')!.moved).toBe(false);
+    expect(s.units.find((u) => u.id === 'f')!.moved).toBe(true);
+  });
+});

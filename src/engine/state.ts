@@ -19,7 +19,7 @@ import * as L from './logistics';
 import * as R from './reinforce';
 import { autoAssignSetup, autoStartActive, confirmStartActive, maybeStartAirActivation, scenarioStartRolls } from './setup';
 import {
-  airFace, effectiveMA, isCombatUnit, onMap, otherSide,
+  airFace, effectiveMA, face, isCombatUnit, onMap, otherSide,
   type Aircraft, type ModeMarker, type Orientation, type Side, type Unit,
 } from './units';
 
@@ -377,6 +377,17 @@ export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexI
   // 5.8b Strat는 일반 보급 가능한 헥스에서 끝나야 함
   for (const u of units) if (u.mode === 'strat' && !inTraceSupply(s, ctx, u)) throw new RuleError(`${u.name}: 전략 이동 모드는 일반 보급 가능한 헥스에서 끝나야 함 (5.8b)`);
   for (const h of path.slice(1)) if (units.some(isCombatUnit)) s.control[h] = units[0]!.side; // 13.3h
+  // 4.5b: 트럭 이동으로 무효화된 적 ZOC를 지났으면, 그 헥스에서 무효화한 아군 전투 유닛은 이번 페이즈에 더는 MP를 쓸 수 없음
+  if (units.some((u) => face(u).mobility === 'truck')) {
+    const zoc = enemyZoc(s, ctx.map, units[0]!.side);
+    const ids = new Set(unitIds);
+    const locked: string[] = [];
+    for (const h of path.slice(1)) {
+      if (!zoc.has(h)) continue;
+      for (const n of s.units) if (n.hex === h && n.side === units[0]!.side && !ids.has(n.id) && onMap(n) && isCombatUnit(n) && !n.moved) { n.moved = true; locked.push(`${n.name}(${h})`); }
+    }
+    if (locked.length) logp(s, `  적 ZOC 무효화에 쓴 유닛은 이번 페이즈에 더 움직일 수 없음 (4.5b): ${locked.join(', ')}`);
+  }
   s.activeIds = halt ? [] : unitIds;
   const why = node.why === 'zoc' ? ' — 적 ZOC 진입으로 정지 (4.5a)' : node.why === 'minimum' ? ' — 최소 1헥스 이동 (6.1c)' : node.why === 'all' ? " — 'All' 지형" : '';
   logp(s, `${units.map((u) => u.name).join(', ')}: ${from} → ${to} (${path.length - 1}헥스, MP ${node.spent})${why}`);
