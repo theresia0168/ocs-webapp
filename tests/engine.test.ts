@@ -2557,3 +2557,16 @@ describe('증원 도착 (13.6b·c)', () => {
   });
 });
 function m_edge(ctx: Ctx, h: string): boolean { return (ctx.map.hex(h)!.neighbors.length) < 6; }
+
+describe('교량 (13.8b)', () => {
+  it('공병 능력 유닛이 있으면 대하천은 소하천 비용, 소하천은 추가 비용 없음', async () => {
+    const { stepCost: sc } = await import('../src/engine/movement');
+    const cbTerrain = read<TerrainFile>('data/cbgb2/terrain_types.json');
+    const hexes: HexRecord[] = [hexId(5, 5), hexId(5, 6)].map((id, i) => ({ id, col: 5, row: 5 + i, px: hexCenter(SICILY2_GRID, 5, 5 + i), terrains: ['open'], features: {}, neighbors: [i ? hexId(5, 5) : hexId(5, 6)] }));
+    const mk = (river: string) => new MapData(hexes, { schemaVersion: 1, ferryRoutes: [], hexsides: [{ id: `${hexes[0]!.id}~${hexes[1]!.id}`, hexes: [hexes[0]!.id, hexes[1]!.id], river: river as never }] }, cbTerrain, meta);
+    const major = mk('major'), minor = mk('minor');
+    expect(sc(major, hexes[0]!.id, hexes[1]!.id, 'track', {})).toBeNull(); // 대하천: 궤도 통행 불가 (P)
+    expect(sc(major, hexes[0]!.id, hexes[1]!.id, 'track', { bridged: true })!.cost).toBe(1 + 3); // 교량: 소하천 비용 +3
+    expect(sc(minor, hexes[0]!.id, hexes[1]!.id, 'track', { bridged: true })!.cost).toBe(1);
+  });
+});

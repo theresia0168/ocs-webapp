@@ -67,7 +67,7 @@ function roadCost(map: MapData, key: 'road' | 'track' | 'railroad', m: Mobility,
 }
 
 export interface StepOpts {
-  /** 소하천 무시 (교량, 13.8b) */
+  /** 교량 (13.8b): 소하천 무시, 대하천은 소하천 비용 */
   bridged?: boolean;
   /** 도로 사용 금지 (오버런 8.1c) */
   noRoad?: boolean;
@@ -101,8 +101,9 @@ export function stepCost(map: MapData, from: HexId, to: HexId, m: Mobility, o: S
     const back = hexEntryCost(map, from, m, mc);
     if (enter !== null && back !== null) {
       const rk = map.riverKind(from, to);
-      // 교량(13.8b)은 소하천만 무시한다
-      const add = rk && !(o.bridged && rk === 'minor') ? riverAdd(map, rk, m, to, mc) : 0;
+      // 교량(13.8b): 소하천은 추가 비용 없음, 대하천은 소하천 비용으로 (볼가급 같은 타이틀 고유 하천은 그대로)
+      const bridgedKind = o.bridged && rk === 'major' ? 'minor' : rk;
+      const add = rk && !(o.bridged && rk === 'minor') ? riverAdd(map, bridgedKind!, m, to, mc) : 0;
       if (add !== null) off = { kind: 'off', cost: enter === ALL || add === ALL ? ALL : enter + add };
     }
   }
