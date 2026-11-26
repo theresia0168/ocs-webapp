@@ -1905,7 +1905,13 @@ function renderAirFight(): void {
   const held = live && gate && gate.cmd.t === 'airPick' ? String(gate.cmd.a[0]) : null;
   const heldCard = (a: GameState['aircraft'][number]) => `<div class="afc up" title="${esc(a.name)}">${img(a)}<span class="tag">${esc(airFace(a).airCombatParen ? `(${airFace(a).airCombat})` : String(airFace(a).airCombat))}</span></div>`;
   if (live && !ac.pickAtk && held && A(held)) {
-    zone = `<div class="afduel">${heldCard(A(held)!)}<span class="vs">VS</span><div class="afc empty">?</div></div><div class="afcalc" style="font-size:14px;color:#b8c4d4">${esc(A(held)!.name)}이(가) 먼저 나섬 — 주사위를 굴리면 진행</div>`;
+    // 방어측에 맞설 기체가 하나뿐이면 엔진이 자동으로 내보내고 곧바로 굴림 — 그 기체를 칸에 보여 줌 (14.3e B)
+    const atk = A(held)!;
+    const defSide = otherSide(atk.side);
+    const defLeft = [...ac.initIds, ...ac.otherIds].map(A).filter((a): a is NonNullable<typeof a> => !!a && a.side === defSide && !a.dead && a.active && !ac.aborted.includes(a.id));
+    const auto = defLeft.length === 1 ? defLeft[0]! : null;
+    zone = `<div class="afduel">${heldCard(atk)}<span class="vs">VS</span>${auto ? heldCard(auto) : '<div class="afc empty">?</div>'}</div>`
+      + `<div class="afcalc" style="font-size:14px;color:#b8c4d4">${auto ? `${esc(atk.name)} 대 ${esc(auto.name)} — 방어측(${SIDE_KO[defSide]})에 남은 기체가 하나라 자동으로 맞섬 · 주사위를 굴리면 판정` : `${esc(atk.name)}이(가) 먼저 나섬 — 주사위를 굴리면 방어측이 맞설 기체를 고름`}</div>`;
   } else if (live && ac.pickAtk) {
     const heldA = held && held !== ac.pickAtk ? A(held) : undefined;
     zone = heldA
