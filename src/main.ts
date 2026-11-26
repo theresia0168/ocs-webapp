@@ -1896,8 +1896,16 @@ function renderAirFight(): void {
   // 가운데 교전 구역: 지금 고른 공격기 대 (고르는 중) — 없으면 방금 라운드
   const last = ac.rounds[ac.rounds.length - 1];
   let zone = '';
-  if (live && ac.pickAtk) {
-    zone = `<div class="afduel">${card(ac.pickAtk)}<span class="vs">VS</span><div class="afc empty">?</div></div><div class="afcalc" style="font-size:14px;color:#b8c4d4">방어측이 맞설 기체를 고르는 중</div>`;
+  // 직접 굴리기: 고른 기체의 명령은 주사위를 굴릴 때까지 보류 — 그동안에도 고른 기체를 칸에 보여 줌
+  const held = live && gate && gate.cmd.t === 'airPick' ? String(gate.cmd.a[0]) : null;
+  const heldCard = (a: GameState['aircraft'][number]) => `<div class="afc up" title="${esc(a.name)}">${img(a)}<span class="tag">${esc(airFace(a).airCombatParen ? `(${airFace(a).airCombat})` : String(airFace(a).airCombat))}</span></div>`;
+  if (live && !ac.pickAtk && held && A(held)) {
+    zone = `<div class="afduel">${heldCard(A(held)!)}<span class="vs">VS</span><div class="afc empty">?</div></div><div class="afcalc" style="font-size:14px;color:#b8c4d4">${esc(A(held)!.name)}이(가) 먼저 나섬 — 주사위를 굴리면 진행</div>`;
+  } else if (live && ac.pickAtk) {
+    const heldA = held && held !== ac.pickAtk ? A(held) : undefined;
+    zone = heldA
+      ? `<div class="afduel">${card(ac.pickAtk)}<span class="vs">VS</span>${heldCard(heldA)}</div><div class="afcalc" style="font-size:14px;color:#b8c4d4">${esc(heldA.name)}이(가) 맞섬 — 주사위를 굴리면 판정</div>`
+      : `<div class="afduel">${card(ac.pickAtk)}<span class="vs">VS</span><div class="afc empty">?</div></div><div class="afcalc" style="font-size:14px;color:#b8c4d4">방어측이 맞설 기체를 고르는 중</div>`;
   } else if (last) {
     const lossTxt = last.losses.map((l) => `<span class="chip ${l.hit ? 'hit' : 'ab'}">${esc(l.name)} ${l.killed ? '격추' : l.hit ? '이탈 · 1스텝 손실' : '이탈'}</span>`).join('');
     zone = `<div style="font-size:12px;color:#b8c4d4">${ac.rounds.length}라운드 결과</div>`
