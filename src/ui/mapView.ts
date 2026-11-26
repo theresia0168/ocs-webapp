@@ -812,6 +812,14 @@ export class MapView {
     for (const [base, r] of Object.entries(b.offMapAirfields ?? {})) {
       if (typeof r === 'string') continue;
       if (this.state.targetBoxes?.has(`off:${base}`)) { c.strokeStyle = 'rgba(60,220,120,0.95)'; c.lineWidth = 8; c.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); }
+      // 귀환 기지 고르기 (14.1c): 갈 수 있는 오프맵 기지 칸도 초록(고른 곳은 노랑) + 거리
+      const rb = this.state.retBases?.bases.find((x) => x.hex === `off:${base}`);
+      if (rb) {
+        const chosen = this.state.retBases!.chosen === `off:${base}`;
+        c.fillStyle = 'rgba(60,210,120,0.18)'; c.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+        c.strokeStyle = chosen ? '#ffde3b' : '#3cd278'; c.lineWidth = chosen ? 12 : 8; c.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+        this.badge((r[0] + r[2]) / 2, r[1] + 28, `${chosen ? '✓ ' : ''}${rb.dist}헥스`, chosen ? '#ffde3b' : '#1f7a45', chosen ? '#1a1208' : '#fff', 22);
+      }
       const planes = g.aircraft.filter((a) => !a.dead && a.base === `off:${base}` && a.arrivesTurn === undefined);
       const half = (r[2] - r[0]) / 2, gap = 6;
       for (const [i, list] of [planes.filter((a) => a.active), planes.filter((a) => !a.active)].entries()) {

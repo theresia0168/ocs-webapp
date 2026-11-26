@@ -841,6 +841,7 @@ function onShipClick(id: string, m: ClickMods): void {
 
 /** 박스·트레이·오프맵 비행장의 빈 곳 클릭 */
 function onPlaceClick(place: string, m: ClickMods): void {
+  if (retClick(place)) return; // 귀환 기지 고르기: 오프맵 기지 칸을 누르면 그 기지로 (14.1c)
   if (pick) { pick = null; flash('취소'); render(); return; }
   const setupAir = [...selAir].filter((id) => game.aircraft.find((a) => a.id === id)?.setup);
   if (setupAir.length && place.startsWith('off:')) {
@@ -2302,7 +2303,7 @@ function renderPendingInner(): void {
     });
     el.innerHTML = `<h3>항공 임무 → ${esc(placeName(pr.from))}: 돌아갈 기지 (14.1c)</h3>`
       + `<div class="muted">임무를 마쳤거나 이탈한 항공기는 항속 안의 아군 기지 아무 곳으로 돌아가 비활성이 됩니다. 기본은 원래 기지(안 되면 가장 가까운 곳)입니다.</div>`
-      + (mine ? `<div class="muted">지도: <span style="color:#3cd278">초록</span> = 갈 수 있는 기지(누르면 그 기지로), <span style="color:#ffde3b">노랑</span> = 고른 기지, 빨간 점선 = 임무 헥스${live.length > 1 ? ' · 항공기 줄을 눌러 고를 기체를 바꿈' : ''} · 오프맵 기지는 목록에서</div>` : '')
+      + (mine ? `<div class="muted">지도: <span style="color:#3cd278">초록</span> = 갈 수 있는 기지·오프맵 기지 칸(누르면 그 기지로), <span style="color:#ffde3b">노랑</span> = 고른 기지, 빨간 점선 = 임무 헥스${live.length > 1 ? ' · 항공기 줄을 눌러 고를 기체를 바꿈' : ''}</div>` : '')
       + rows.join('')
       + (mine ? `<div class="btns">${btn('이대로 귀환', 'ret:go')}</div>` : `<div class="muted">${SIDE_KO[pr.side]} 플레이어가 고르는 중…</div>`);
     return;
@@ -2815,7 +2816,8 @@ function retOverlay(): MapView['state']['retBases'] {
   retSync();
   const a = retFocus ? game.aircraft.find((x) => x.id === retFocus) : undefined;
   if (!a) return null;
-  const bases = returnOptions(game, ctx, a, pr.from).filter((b) => map.hex(b)).map((hex) => ({ hex, dist: airDistance(ctx, hex, pr.from) }));
+  // 지도 위 기지와 오프맵 기지 칸 모두 (오프맵은 지도 그림의 기지 칸을 칠함)
+  const bases = returnOptions(game, ctx, a, pr.from).map((hex) => ({ hex, dist: airDistance(ctx, hex, pr.from) }));
   return { from: pr.from, bases, chosen: retChoice[a.id] ?? a.base };
 }
 /** 귀환 기지 고르기 중 지도 클릭: 초록 기지면 지금 기체의 기지로 정하고 true */
