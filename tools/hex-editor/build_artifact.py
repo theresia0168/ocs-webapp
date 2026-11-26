@@ -3,7 +3,7 @@
 사용: python tools/hex-editor/build_artifact.py <출력 폴더> [--gen N] [--no-tiles]
 
 - 페이지: index.html에서 문서 껍데기(<html>/<head>/<body>)를 걷어 내고 window.HEX_ART 설정을 넣음
-- 데이터: data/cbgb2의 hexes.json·hexsides.json·map_meta.json (지금 작업 트리 그대로), 지명 후보 names/cbgb2.json
+- 데이터: data/cbgb2의 hexes.json·hexsides.json·map_meta.json (지금 작업 트리 그대로), 지명 후보 names/cbgb2.json, 경로 힌트 hints/cbgb2.json
 - 지도 타일: z0(원본)은 1024px 네 장을 2048px 한 장으로 묶어 파일 수를 줄이고(아티팩트 한 판 511개 한도), z1–z3은 그대로
 - gen: 기준 데이터 세대. 아티팩트 저장소의 수정 문서는 gen이 같은 것만 쓴다.
   로컬 반영(apply_edits.py) 뒤 다시 올릴 때 gen을 하나 올리면 반영된 옛 문서는 무시된다.
@@ -65,6 +65,9 @@ def main():
     for f in ('hexes.json', 'hexsides.json', 'map_meta.json'):
         shutil.copyfile(ROOT / 'data' / TITLE / f, out / 'data' / f)
     shutil.copyfile(HERE / 'names' / f'{TITLE}.json', out / 'names' / f'{TITLE}.json')
+    hints = HERE / 'hints' / f'{TITLE}.json'   # 경로 긋기용 헥스변 힌트 (build_hints.py)
+    if hints.exists():
+        (out / 'hints').mkdir(exist_ok=True); shutil.copyfile(hints, out / 'hints' / f'{TITLE}.json')
     n = 0 if a.no_tiles else tiles(out)
     print(f'page + data written to {out} (gen {a.gen}), tiles {n}')
 
