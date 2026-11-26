@@ -4,7 +4,7 @@ import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData, MoveCtx, TerrainKey } from './mapdata';
 import {
-  airbaseAt, combatUnitsAt, dumpHex, hedgehogAt, logp, notify, RuleError, unitById, unitsAt,
+  airbaseAt, combatUnitsAt, dumpHex, enemyNonCombatAt, hedgehogAt, logp, notify, RuleError, unitById, unitsAt,
   type GameState, type NoticeStep, type PendingCombat,
 } from './game';
 import { ALL, canEnterForCombat, enemyZoc, stepCost, trainbustCost } from './movement';
@@ -412,8 +412,9 @@ function autoRetreat(opts: RetreatOption[], awayFrom: HexId[]): RetreatOption | 
     || a.path.length - b.path.length)[0];
 }
 
-/** 유닛 묶음을 경로대로 후퇴시킨다. 9.12a(2헥스째 DG), 9.12e(ZOC), 5.8a(Strat), 9.12b(MA 0) */
-function doRetreat(s: GameState, map: MapData, units: Unit[], opt: RetreatOption): void {
+/** 유닛 묶음을 경로대로 후퇴시킨다. 9.12a(2헥스째 DG), 9.12e(ZOC), 5.8a(Strat), 9.12b(MA 0), 9.12f(적 비전투 유닛 헥스 = 9.14) */
+function doRetreat(s: GameState, ctx: Ctx, units: Unit[], opt: RetreatOption): void {
+  const map = ctx.map;
   const side = units[0]!.side;
   const zoc = enemyZoc(s, map, side);
   for (const u of units) {
@@ -437,6 +438,11 @@ function doRetreat(s: GameState, map: MapData, units: Unit[], opt: RetreatOption
       for (const u of combatUnitsAt(s, h, side)) u.mode = 'dg';
       logp(s, `  ${h}: 적 ZOC로 후퇴 → DG${wasDg.length ? ', 1스텝 손실' : ''} (9.12e)`);
       alive = alive.filter((u) => !u.dead);
+    }
+    // 9.12f: 적 비전투 유닛·저장소·항공 기지·항구가 있는 헥스는 이동 때처럼 9.14 (공격 가능 유닛이 들어갈 때만)
+    if (alive.some((u) => isCombatUnit(u) && face(u).attackCapable) && enemyNonCombatAt(s, map, h, side)) {
+      logp(s, `  ${h}: 후퇴 경로의 적 비전투 유닛·시설 → 특수 전투 (9.12f, 9.14)`);
+      specializedCombat(s, ctx, h, side, false);
     }
   });
   logp(s, `  후퇴: ${opt.path.join(' → ')}`);
@@ -488,7 +494,7 @@ export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
         if (!pick) { logp(s, `  ${h}: 후퇴 불가 → 남은 옵션을 손실로`); applyStepLosses(s, list, ret, true, took); continue; }
         // 9.12d 따라붙기: 그 헥스의 같은 편 Organic 트럭도 함께 (방어측과 같게)
         const tag = unitsAt(s, h).filter((u) => u.side === list[0]!.side && u.kind === 'transport' && u.organic && !list.includes(u));
-        doRetreat(s, ctx.map, list, pick);
+        doRetreat(s, ctx, list, pick);
         for (const t of tag) t.hex = pick.dest;
         for (const u of list) if (p.overrun) u.moved = true; // 8.1f
       }
@@ -548,7 +554,7 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
       const opts = retreatOptions(s, ctx.map, still, p.defenderHex, ret, p.enemyHexesAtStart);
       const pick = (ch.retreatTo && opts.find((x) => x.dest === ch.retreatTo)) || autoRetreat(opts, p.attackHexes);
       if (!pick) { logp(s, '  후퇴할 곳 없음 → 손실로 대체'); applyStepLosses(s, still, ret, true, took); }
-      else { doRetreat(s, ctx.map, still, pick); for (const t of tag) t.hex = pick.dest; }
+      else { doRetreat(s, ctx, still, pick); for (const t of tag) t.hex = pick.dest; }
     }
   }
   noteEffects(s, p, n0);

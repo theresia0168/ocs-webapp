@@ -2811,3 +2811,22 @@ describe('예비 해제 표시는 그 페이즈 동안만 (5.7b)', () => {
     expect(s.units.find((u) => u.id === 'd')!.released).toBe(false);
   });
 });
+
+describe('후퇴 경로의 적 비전투 유닛·시설 (9.12f)', () => {
+  it('후퇴해 들어간 헥스의 적 보급 저장소는 9.14b 노획표로', () => {
+    const m = synth();
+    const ctx = ctxOf(m);
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '6.05'); a.orientation = 'combat';
+    const d = makeUnit(def('d', 'axis', 'leg', 4, { steps: 2, re: 2 }), '6.06');
+    const s0 = mkState([a, d]);
+    const dest = retreatOptions(s0, m, [s0.units[1]!], '6.06', 1, ['6.05'])[0]!.dest;
+    let s = mkState([a, d], { dumps: [{ id: 'x', side: 'allied', hex: dest, tokens: 8 }] });
+    s.pos = { ...s.pos, playerTurn: 1, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.combat') };
+    s.pending = { kind: 'combat', id: 1, overrun: false, attackerSide: 'allied', defenderHex: '6.06', attackerIds: ['a'], defenderIds: ['d'], enemyHexesAtStart: ['6.05'], attackHexes: ['6.05'], arAttacker: 'a', arDefender: 'd',
+      result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 1 }, text: 'A Do1' }, stage: 'defender', attackerRetreated: false, suppliedAttackers: ['a'], exploitEligible: false, summary: [] };
+    s = Actions.defenderChoice(ctx, s, { optionAsLoss: 0, retreatTo: dest });
+    expect(s.units.find((u) => u.id === 'd')!.hex).toBe(dest);
+    expect(s.dumps.filter((x) => x.side === 'allied' && x.hex === dest).reduce((t, x) => t + x.tokens, 0)).toBe(0);
+    expect(s.log.some((l) => /9\.12f/.test(typeof l === 'string' ? l : JSON.stringify(l)))).toBe(true);
+  });
+});
