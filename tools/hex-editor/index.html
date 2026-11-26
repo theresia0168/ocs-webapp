@@ -673,6 +673,8 @@ const isRiverK = k => k.startsWith('river');
 const riverV = k => k.slice(6) === 'true' ? true : k.slice(6);
 const pathFam = k => isRiverK(k) ? 2 : (k === 'railroad' || k === 'multi') ? 0 : 1;   // 힌트 칸: 0 철도 · 1 도로·소로 · 2 하천
 let pathK = '', pathLastK = 'road', pathErase = false;
+let pathOver = true;   // 덮어쓰기(O): 켬 = 도로↔소로·단선↔복선·하천 등급을 고른 값으로 바꿈 / 끔 = 있던 것은 두고 더하기만 (도로·소로가 같이 있는 헥스변 등)
+try { pathOver = localStorage.getItem('hex-editor-path-over') !== '0'; } catch (e){}
 let pathPts = [], pathSegs = [], pathCur = null, pathHover = null, vg = null, HINTS = null;
 const pathUndo = [];
 let PATH_COST = [0.6, 1.4];   // 헥스변 한 칸 비용: 노선이 확실한 곳 ~ 없을 법한 곳. CB 철도 7~14칸 구간을 시작·끝만으로 26/29 그대로 따라가고, 최단보다 최대 1.17배까지만 돌아감 (0.2/1.8은 2배)
@@ -766,11 +768,11 @@ function applyPath(){
     if (er && !sideMap.has(id)) continue;
     const s = getSide(id, true), was = JSON.stringify(s);
     if (er){ if (isRiverK(k)) delete s.river; else if (pathFam(k) === 0){ delete s.railroad; delete s.multiTrack; } else { delete s.road; delete s.track; } }
-    else if (k === 'road'){ s.road = true; delete s.track; }        // 소로였던 곳도 도로로
-    else if (k === 'track'){ s.track = true; delete s.road; }       // 도로였던 곳도 소로로
-    else if (k === 'railroad'){ s.railroad = true; delete s.multiTrack; }
+    else if (k === 'road'){ s.road = true; if (pathOver) delete s.track; }        // 덮어쓰기: 소로였던 곳도 도로로
+    else if (k === 'track'){ s.track = true; if (pathOver) delete s.road; }       // 덮어쓰기: 도로였던 곳도 소로로
+    else if (k === 'railroad'){ s.railroad = true; if (pathOver) delete s.multiTrack; }   // 끄면 복선은 복선 그대로
     else if (k === 'multi'){ s.railroad = true; s.multiTrack = true; }
-    else s.river = riverV(k);
+    else if (pathOver || !s.river) s.river = riverV(k);   // 끄면 이미 하천인 곳은 등급 그대로
     if (s.review && JSON.stringify(s) !== was) delete s.review;
     sortSide(s);
     if (JSON.stringify(s) !== was){ changed++; touchSide(id); }
@@ -821,21 +823,22 @@ function setPath(k){
   document.getElementById('pathSel').value = k;
   view.classList.toggle('pathing', !!k); updatePathBar(); draw();
 }
+function togglePathOver(){ pathOver = !pathOver; try { localStorage.setItem('hex-editor-path-over', pathOver ? '1' : '0'); } catch (e){} msg(pathOver ? '덮어쓰기 켬: 소로↔도로·단선↔복선·하천 등급을 고른 값으로' : '덮어쓰기 끔: 있던 것은 두고 더하기만'); updatePathBar(); }
 function setErase(v){ pathErase = v; pathCur = null; updatePathBar(); queueDraw(); }
 function updatePathBar(){
   const bar = document.getElementById('pathBar');
   if (!pathK){ bar.style.display = 'none'; return; }
   const ko = PATH_KINDS.find(p => p[0] === pathK)[1], what = isRiverK(pathK) ? '꼭짓점' : '헥스';
-  const n = routeSides(false).length, verb = pathErase ? '<b style="color:#ff4fd8">지우기</b>' : '긋기';
+  const n = routeSides(false).length, verb = pathErase ? '<b style="color:#ff4fd8">지우기</b>' : pathOver ? '긋기(덮어쓰기)' : '긋기(더하기)';
   const txt = !pathPts.length ? `<b>${ko}</b> ${verb} — 시작 ${what}를 누르세요${isRiverK(pathK) ? ' (헥스 모서리, 흰 원)' : ''}`
     : !pathSegs.length ? `<b>${ko}</b> ${verb} — 꺾이는 곳·끝 ${what}를 차례로 누르세요`
     : `<b>${ko}</b> ${verb} ${n}구간 · 경유 ${pathPts.length - 2}곳 — 이어서 누르거나, 마지막 점을 한 번 더(더블클릭) 또는 적용`;
   bar.style.display = 'flex';
   bar.innerHTML = `<span>${txt}</span>${pathSegs.length ? '<button class="sm primary" data-pa="ok">적용 <kbd>Enter</kbd></button>' : ''}` +
     `${pathPts.length > 1 ? '<button class="sm" data-pa="back">한 점 빼기 <kbd>⌫</kbd></button>' : ''}` +
-    `<button class="sm ${pathErase ? 'on' : ''}" data-pa="erase">지우개 <kbd>X</kbd></button><button class="sm" data-pa="undo" ${pathUndo.length ? '' : 'disabled'}>되돌리기 <kbd>Z</kbd></button><button class="sm" data-pa="end">끝 <kbd>Esc</kbd></button>`;
+    `<button class="sm ${pathOver ? 'on' : ''}" data-pa="over" title="켬: 소로↔도로·단선↔복선·하천 등급을 고른 값으로 바꿈 / 끔: 있던 것은 두고 더하기만">덮어쓰기 ${pathOver ? '켬' : '끔'} <kbd>O</kbd></button><button class="sm ${pathErase ? 'on' : ''}" data-pa="erase">지우개 <kbd>X</kbd></button><button class="sm" data-pa="undo" ${pathUndo.length ? '' : 'disabled'}>되돌리기 <kbd>Z</kbd></button><button class="sm" data-pa="end">끝 <kbd>Esc</kbd></button>`;
   const on = (a, f) => { const b = bar.querySelector(`[data-pa="${a}"]`); if (b) b.onclick = f; };
-  on('ok', applyPath); on('back', pathBack); on('erase', () => setErase(!pathErase)); on('undo', undoPath); on('end', () => setPath(''));
+  on('ok', applyPath); on('back', pathBack); on('erase', () => setErase(!pathErase)); on('over', togglePathOver); on('undo', undoPath); on('end', () => setPath(''));
 }
 function pathEsc(){ if (pathPts.length){ pathPts = []; pathSegs = []; pathCur = null; updatePathBar(); draw(); } else setPath(''); }
 function drawPath(){
@@ -1079,6 +1082,7 @@ window.addEventListener('keydown', e => {
   if (pathK && e.key === 'Escape'){ pathEsc(); return; }
   if (pathK && e.key === 'Backspace'){ e.preventDefault(); pathBack(); return; }
   if (pathK && e.key.toLowerCase() === 'x'){ setErase(!pathErase); return; }
+  if (pathK && e.key.toLowerCase() === 'o'){ togglePathOver(); return; }
   if (pathK && e.key === 'Enter'){ e.preventDefault(); applyPath(); return; }
   const n = parseInt(e.key, 10); const ti = n === 0 ? 9 : n - 1; if (!isNaN(n) && ti < TERR.length){ toggleTerrain(TERR[ti][0]); return; }
   const k = e.key.toLowerCase();
