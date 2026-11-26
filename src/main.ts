@@ -982,6 +982,48 @@ function modeMenu(u: Unit): { items: MenuItem[]; note?: string } {
   return { items };
 }
 
+/**
+ * 패널 크기 드래그: 왼쪽·오른쪽 패널 폭(--leftw·--rightw)과 기록 칸 높이(--logh).
+ * 손잡이를 두 번 누르면 기본값. 크기는 이 브라우저에만 기억 (ocs.layout)
+ */
+function setupResizers(onLogDrag: () => void): void {
+  const app = $('app');
+  const LIM = { left: [180, 600], right: [200, 640], log: [80, 0] } as const;
+  const apply = (k: 'left' | 'right' | 'log', v: number | null) => {
+    const prop = k === 'left' ? '--leftw' : k === 'right' ? '--rightw' : '--logh';
+    if (v === null) app.style.removeProperty(prop); else app.style.setProperty(prop, `${Math.round(v)}px`);
+  };
+  const clamp = (k: 'left' | 'right' | 'log', v: number) => Math.max(LIM[k][0], Math.min(k === 'log' ? window.innerHeight * 0.75 : LIM[k][1], v));
+  let saved: Partial<Record<'left' | 'right' | 'log', number>> = {};
+  try { saved = JSON.parse(localStorage.getItem('ocs.layout') ?? '{}') ?? {}; } catch { saved = {}; }
+  for (const k of ['left', 'right', 'log'] as const) if (typeof saved[k] === 'number') apply(k, clamp(k, saved[k]!));
+  const save = () => { try { localStorage.setItem('ocs.layout', JSON.stringify(saved)); } catch { /* 저장소 없음 */ } };
+  for (const h of document.querySelectorAll<HTMLElement>('.rsz')) {
+    const k = h.dataset.rsz as 'left' | 'right' | 'log';
+    h.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      h.setPointerCapture(e.pointerId);
+      const target = k === 'left' ? $('left') : k === 'right' ? $('right') : $('logdock');
+      const start = k === 'log' ? target.getBoundingClientRect().height : target.getBoundingClientRect().width;
+      const x0 = e.clientX, y0 = e.clientY;
+      if (k === 'log') onLogDrag();
+      h.classList.add('drag'); document.body.classList.add('resizing', k === 'log' ? 'row' : 'col');
+      const move = (ev: PointerEvent) => {
+        const d = k === 'left' ? ev.clientX - x0 : k === 'right' ? x0 - ev.clientX : y0 - ev.clientY;
+        const v = clamp(k, start + d);
+        apply(k, v); saved[k] = v;
+      };
+      const up = () => {
+        h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+        h.classList.remove('drag'); document.body.classList.remove('resizing', 'row', 'col');
+        save();
+      };
+      h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+    h.addEventListener('dblclick', () => { apply(k, null); delete saved[k]; save(); });
+  }
+}
+
 function setMulti(on: boolean): void {
   multiMode = on;
   const b = $('zmulti'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
@@ -3361,6 +3403,7 @@ async function main(): Promise<void> {
   const setFold = (c: boolean) => { dock.classList.toggle('collapsed', c); fold.textContent = c ? '▴ 펴기' : '▾ 접기'; try { localStorage.setItem('ocs.logFold', c ? '1' : ''); } catch { /* 저장소 없음 */ } };
   try { setFold(localStorage.getItem('ocs.logFold') === '1'); } catch { setFold(false); }
   fold.onclick = () => setFold(!dock.classList.contains('collapsed'));
+  setupResizers(() => { if (dock.classList.contains('collapsed')) setFold(false); });
   $('zmulti').onclick = () => setMulti(!multiMode);
   const md = $('manualDice') as HTMLInputElement;
   md.checked = manualDice;

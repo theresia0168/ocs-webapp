@@ -8,7 +8,17 @@
   :root { color-scheme:dark; --bg:#16181c; --panel:#202329; --line:#33373f; --ink:#e6e6e6; --muted:#8a8f98; --accent:#ffde3b; }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui, "Malgun Gothic", sans-serif; }
-  #app { display:grid; grid-template-rows:auto 1fr auto; grid-template-columns:290px minmax(0,1fr) 320px; height:100vh; overflow:hidden; }
+  #app { display:grid; grid-template-rows:auto 1fr auto; grid-template-columns:var(--leftw, 290px) minmax(0,1fr) var(--rightw, 320px); height:100vh; overflow:hidden; }
+  /* 패널 크기 드래그 손잡이 (좌·우 폭, 기록 칸 높이) */
+  #left, #right, #logdock { position:relative; }
+  .rsz { position:absolute; z-index:6; touch-action:none; }
+  .rsz::after { content:''; position:absolute; background:transparent; transition:background .12s; }
+  .rsz:hover::after, .rsz.drag::after { background:var(--accent); }
+  .rsz-left { top:0; bottom:0; right:0; width:7px; cursor:col-resize; } .rsz-left::after { top:0; bottom:0; right:0; width:2px; }
+  .rsz-right { top:0; bottom:0; left:0; width:7px; cursor:col-resize; } .rsz-right::after { top:0; bottom:0; left:0; width:2px; }
+  .rsz-log { left:0; right:0; top:0; height:6px; cursor:row-resize; } .rsz-log::after { left:0; right:0; top:0; height:2px; }
+  body.resizing, body.resizing * { user-select:none !important; }
+  body.resizing.col, body.resizing.col * { cursor:col-resize !important; } body.resizing.row, body.resizing.row * { cursor:row-resize !important; }
   #left, #right { grid-row:2 / 4; } main { grid-row:2; grid-column:2; }
   header { grid-column:1/4; display:flex; gap:10px; align-items:center; padding:6px 12px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
   header h1 { font-size:15px; margin:0 8px 0 0; }
@@ -436,9 +446,10 @@
   #zoombar button.on { background:#2f5d8a; border-color:#5d9ad4; }
   #zoombar button { width:36px; height:36px; padding:0; font-size:18px; line-height:1; background:rgba(36,39,46,.92); }
   #mtabs { display:none; }
-  @media (max-width: 1100px) { #app { grid-template-columns:240px minmax(0,1fr) 260px; } }
+  @media (max-width: 1100px) { #app { grid-template-columns:var(--leftw, 240px) minmax(0,1fr) var(--rightw, 260px); } }
   /* 지도 폭이 너무 좁아지기 전에 휴대폰식 탭 화면으로 (예전 760px에서는 800px대 화면의 지도가 150px까지 줄었음) */
   @media (max-width: 900px) {
+    .rsz { display:none; }
     #app { grid-template-columns:1fr; grid-template-rows:auto 1fr; height:calc(100% - 52px - env(safe-area-inset-bottom, 0px)); }
     header { grid-column:1; padding:4px 8px; gap:6px; }
     header h1 { display:none; }
@@ -482,13 +493,13 @@
     <label title="지금 행동하는 진영의 일반 보급 범위 (12.6): 진한 초록 = 보급원에서 직접, 연한 초록 = 사령부 보급, S = 보급원"><input type="checkbox" id="supplyToggle"> 보급 범위</label>
     <label title="주사위를 쓰는 행동은 굴릴 진영이 '주사위 굴리기'를 눌러야 실행 (온라인은 늘 켬)"><input type="checkbox" id="manualDice"> 직접 굴리기</label>
   </header>
-  <aside id="left">
+  <aside id="left"><div class="rsz rsz-left" data-rsz="left" title="끌어서 왼쪽 패널 폭 조절 (두 번 누르면 기본값)"></div>
     <section id="actsec" data-tab="actions"><h2>지금 할 일</h2><div id="actions"></div><div id="tools"></div></section>
     <section id="scensec" data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
   </aside>
   <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="replayBar" hidden></div><div id="flash"></div><div id="pending"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div></main>
-  <section id="logdock" data-tab="log"><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logExport" title="기록(게임 로그 + 채팅)을 글 파일로 내려받기">⤓ 내보내기</button><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div><div id="chatbar" hidden><input id="chatIn" type="text" maxlength="300" placeholder="메시지 입력 후 Enter" autocomplete="off"><button id="chatSend" class="primary">보내기</button></div></section>
-  <aside id="right">
+  <section id="logdock" data-tab="log"><div class="rsz rsz-log" data-rsz="log" title="끌어서 기록 칸 높이 조절 (두 번 누르면 기본값)"></div><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logExport" title="기록(게임 로그 + 채팅)을 글 파일로 내려받기">⤓ 내보내기</button><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div><div id="chatbar" hidden><input id="chatIn" type="text" maxlength="300" placeholder="메시지 입력 후 Enter" autocomplete="off"><button id="chatSend" class="primary">보내기</button></div></section>
+  <aside id="right"><div class="rsz rsz-right" data-rsz="right" title="끌어서 오른쪽 패널 폭 조절 (두 번 누르면 기본값)"></div>
     <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
     <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)</h2><div id="units"></div></section>
     <section id="supsec" data-tab="supply"><h2>보급</h2><div id="supply"></div></section>
