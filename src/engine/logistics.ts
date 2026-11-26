@@ -446,7 +446,7 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
   if (lc.hex !== hex && !(lc.hex && ctx.map.neighbors(lc.hex).includes(hex))) throw new RuleError('상륙정이 그 해안 헥스(또는 인접 바다)에 있어야 함');
   const h = ctx.map.hex(hex)!;
   if (!ctx.map.isLand(hex) || !h.coastal) throw new RuleError('해안 육지 헥스만');
-  if (combatUnitsAt(s, hex, otherSide(lc.side)).length) throw new RuleError('적이 있으면 해안 강습 (18.6) — 미구현');
+  if (combatUnitsAt(s, hex, otherSide(lc.side)).length) throw new RuleError('적 전투 유닛이 있는 해안은 ALT 상륙이 아니라 전투 페이즈의 해안 강습으로 (18.6)');
   const cargo = (lc.cargoUnits ?? []).map((id) => unitById(s, id));
   for (const u of cargo) if (u.mode !== null) u.mode = null; // 18.5c Combat 또는 Move
   // 지형: 가장 어려운 것 (18.5f A)

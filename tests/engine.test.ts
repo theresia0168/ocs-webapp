@@ -2777,3 +2777,19 @@ describe('적 항공 기지·저장소 헥스에 들어가도 이동은 이어�
     expect(s.units[0]!.hex).toBe('5.08');
   });
 });
+
+describe('편제 트럭의 예비 모드 (5.7f)', () => {
+  it('예비면 이동 페이즈 1/4, 해제하면 반응 1/2·돌파 전부 — 일반 트럭은 그대로', () => {
+    const mk = (organic: boolean) => makeUnit({ id: organic ? 'o' : 'r', side: 'axis', name: 'T', kind: 'transport', organic, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } }, points: 1 } as UnitDef, '5.05');
+    const o = mk(true), r = mk(false);
+    expect(effectiveMA(o, 'movement')).toBe(20);
+    o.mode = 'reserve';
+    expect(effectiveMA(o, 'movement')).toBe(5);
+    expect(effectiveMA(o, 'reaction')).toBe(0);
+    o.mode = null; o.released = true;
+    expect(effectiveMA(o, 'reaction')).toBe(10);
+    expect(effectiveMA(o, 'exploitation')).toBe(20);
+    expect(effectiveMA(r, 'movement')).toBe(20);
+    expect(effectiveMA(r, 'reaction')).toBe(0);
+  });
+});

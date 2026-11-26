@@ -253,7 +253,8 @@ export function effectiveMA(u: Unit, phase: MovePhase): number {
   if (printed <= 0) return 0;
   const base = u.maRule?.mult ? Math.round(printed * u.maRule.mult) : printed;
   // 18.4e: DUKW는 수송 포인트로 움직일 때 MA 3배 (카운터의 8은 상륙정 이동력)
-  if (u.kind === 'transport') return phase === 'movement' ? (isDukw(u) ? base * 3 : base) : 0; // 13.2c 수송은 이동 페이즈 (Organic Reserve는 아래)
+  // 13.2c 수송은 이동 페이즈. 5.7f 예외: 예비 모드(또는 거기서 해제된) 편제 트럭은 다른 예비 유닛처럼 — 이동 페이즈 1/4, 반응 1/2, 돌파 전부
+  if (u.kind === 'transport' && !(u.organic && (u.mode === 'reserve' || u.released))) return phase === 'movement' ? (isDukw(u) ? base * 3 : base) : 0;
   switch (phase) {
     case 'movement':
       if (u.mode === 'reserve') return u.maRule?.noReserveMove ? 0 : base / 4;
