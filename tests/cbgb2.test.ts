@@ -9,7 +9,7 @@ import { inTraceSupply, type Ctx } from '../src/engine/supply';
 import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, isNkvdBorder, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -47,6 +47,12 @@ describe('NKVD 국경 연대 (3.5i)', () => {
     const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!;
     ge.name = 'Ge NKVD Bdr 흉내';
     expect(nkvdDefenderAr(s, [ge])).toBeNull(); // 소련 유닛만
+  });
+  it('소모 판정: 국경 연대가 내는 AR은 0, 다른 유닛은 카운터 AR', () => {
+    const { bdr, mate } = setup();
+    expect(nkvdAttritionAr(bdr)).toBe(0);
+    expect(CBGB2_RULES.attritionAr!(mate)).toBe(mate.ar);
+    expect(Math.max(...[bdr, mate].map((u) => CBGB2_RULES.attritionAr!(u)))).toBe(mate.ar); // 스택이면 다른 유닛의 AR
   });
   it('전투 결과: 방어측 옵션은 공격측이 물러났어도 손실로 받고, 국경 연대는 마지막에 잃는다', () => {
     const { s, bdr, mate } = setup();

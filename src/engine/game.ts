@@ -183,6 +183,8 @@ export interface GameRules {
   /** 보충표 (13.5): 국적 그룹별로 주사위 → 결과 */
   replGroups: Record<Side, string[]>;
   rollRepl(side: Side, group: string, roll: number): { air: number; paxOrEq: number; pax: number };
+  /** 소모 판정(12.8c)에서 이 유닛이 내는 AR (없으면 카운터 AR). 예: Case Blue 3.5i NKVD 국경 연대는 0 */
+  attritionAr?(u: Unit): number;
   /** 게임 규칙이 방어측 AR 유닛과 AR 값을 정한다 (없으면 null — 방어측이 고른 유닛·최고 AR). 예: Case Blue 3.5i NKVD 국경 연대.
    *  lossLast = 그 유닛은 헥스에서 마지막으로 손실을 받는다, optionsAsLosses = 방어측 옵션을 모두 스텝 손실로 (공격측이 물러나도 무시 못 함) */
   defenderAr?(s: GameState, defenders: Unit[]): { unitId: string; ar: number; rule: string; lossLast?: boolean; optionsAsLosses?: boolean } | null;

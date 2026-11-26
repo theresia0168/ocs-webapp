@@ -659,7 +659,7 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
   const rollSteps: NoticeStep[] = [];
   for (const u of oos) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
   for (const [hex, list] of byHex) {
-    const ar = Math.max(...list.map((u) => (u.mode === 'strat' ? 0 : u.ar))); // 12.8c
+    const ar = Math.max(...list.map((u) => (u.mode === 'strat' ? 0 : ctx.rules.attritionAr?.(u) ?? u.ar))); // 12.8c
     const steps = list.reduce((a, u) => a + stepsLeft(u), 0);
     const r = roll2d6(s.rng);
     const loss = attritionLoss(ar, r.total, steps);
