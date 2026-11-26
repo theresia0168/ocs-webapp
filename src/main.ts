@@ -1486,16 +1486,15 @@ function airbaseInfo(ab: NonNullable<ReturnType<typeof airbaseAt>>): string {
   const act = planes.filter((a) => a.active).length;
   const img = strip ? '' : `<img src="${esc(counterUrl(`Airbase_${ab.side}_${Math.min(3, Math.max(1, L))}.png`))}" alt="">`;
   const own = !vs || vs === ab.side;
-  const facts = [
-    `정비 ${refitMax}기/페이즈 · 1T${ab.refitted ? ' <b>(이번 페이즈 정비함)</b>' : ''}`,
-    `활성 항공기 한도 ${stackMax}${own ? ` (지금 ${act})` : ''}`,
-    `하역 ${unloadMax}T/이동 단계${ab.unloadedT ? ` (사용 ${ab.unloadedT}T)` : ''}`,
-    strip ? '대공 없음' : `대공 +${L}`,
+  const kv: Array<[string, string]> = [
+    ['정비', `${refitMax}기/페이즈 · 1T${ab.refitted ? ' · <b>이번 페이즈 정비함</b>' : ''}`],
+    ['활성 한도', `${stackMax}기${own ? ` · 지금 <b>${act}</b>` : ''}`],
+    ['하역', `${unloadMax}T/이동 단계${ab.unloadedT ? ` · 사용 ${ab.unloadedT}T` : ''}`],
+    ['대공', strip ? '없음' : `+${L}`],
   ];
-  return `<div class="facil">${img}<div><b>${strip ? '비행장' : '항공 기지'}</b> ${SIDE_KO[ab.side]}${strip ? '' : ` · 레벨 ${L}`} ${ruleTip(strip ? ['15.2'] : ['15.0b', '15.1'])}`
-    + `<div class="muted">${facts.join(' · ')}</div>`
-    + (own ? `<div class="muted">항공기 ${planes.length}기 (활성 ${act} · 비활성 ${planes.length - act})</div>` : '')
-    + `</div></div>`;
+  if (own) kv.push(['항공기', planes.length ? `${planes.length}기 · 활성 ${act}` : '없음']);
+  return `<div class="hxcard">${img || '<span class="hxic">✈</span>'}<div><div class="hxtitle">${strip ? '비행장' : '항공 기지'} <span class="sub">${SIDE_KO[ab.side]}${strip ? '' : ` · 레벨 ${L}`}</span> ${ruleTip(strip ? ['15.2'] : ['15.0b', '15.1'])}</div>`
+    + `<div class="hxkv">${kv.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div></div></div>`;
 }
 
 /** 진영(1.8) 한국어 이름 — 타이틀에 진영이 있을 때만 (예: Sicily II 미군·영연방) */
@@ -1519,23 +1518,42 @@ function hexInfo(hex: HexId): string {
   const t = map.terrain;
   const terr = h.terrains.map((k) => t.hexTerrain[k]?.nameKo ?? k).join(', ');
   const f = h.features;
-  const rows: string[] = [`<div class="hid">${hex}${f.names ? ' · ' + esc(f.names.join(', ')) : ''}</div>`, `<div>지형: ${terr}${f.settlement ? ` · ${f.settlement === 'city' ? '도시' : '마을'}` : ''}</div>`];
+  // 머리: 헥스 번호 배지 + 지명, 그 아래 지형·정착지·통제 칩
+  const chips = [
+    ...h.terrains.map((k) => `<span class="hxchip">${esc(t.hexTerrain[k]?.nameKo ?? k)}</span>`),
+    ...(f.settlement ? [`<span class="hxchip ${f.settlement === 'city' ? 'city' : 'village'}">${f.settlement === 'city' ? '도시' : '마을'}</span>`] : []),
+    ...(game.control[hex] ? [`<span class="hxchip side-${game.control[hex]}" title="철도·헥스 통제 (13.3h)">${SIDE_KO[game.control[hex]!]} 통제</span>`] : []),
+    ...(f.flak ? [`<span class="hxchip flak" title="지도에 인쇄된 대공 (14.4)">대공 +${f.flak}</span>`] : []),
+  ];
+  void terr;
+  const rows: string[] = [`<div class="hxhead"><span class="hxid">${hex}</span>${f.names ? `<span class="hxname">${esc(f.names.join(', '))}</span>` : ''}</div>`, `<div class="hxchips">${chips.join('')}</div>`];
+  const card = (icon: string, title: string, sub: string, kv: Array<[string, string]>, tip = '') =>
+    `<div class="hxcard">${icon}<div><div class="hxtitle">${title}${sub ? ` <span class="sub">${sub}</span>` : ''} ${tip}</div>${kv.length ? `<div class="hxkv">${kv.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>` : ''}</div></div>`;
   const ports = f.ports ?? (f.port ? [f.port] : []);
-  for (const p of ports) rows.push(`<div>항구${p.name ? ' ' + esc(p.name) : ''}: 용량 ${esc(p.capacity)}${game.ports[hex] ? ` · ${game.ports[hex]!.owner ? SIDE_KO[game.ports[hex]!.owner!] : '중립'} · 피해 ${game.ports[hex]!.hits}` : ''}</div>`);
-  if (f.flak) rows.push(`<div>지도 대공 ${f.flak}</div>`);
+  for (const p of ports) {
+    const ps = game.ports[hex];
+    const kv: Array<[string, string]> = [['용량', `${esc(p.capacity)}`]];
+    if (ps) kv.push(['피해', ps.hits ? `<b>${ps.hits}</b>` : '0']);
+    rows.push(card('<span class="hxic">⚓</span>', `항구${p.name ? ' ' + esc(p.name) : ''}`, ps ? (ps.owner ? SIDE_KO[ps.owner] : '중립') : '', kv, ruleTip(['19.0'])));
+  }
   const ab = airbaseAt(game, hex); if (ab) rows.push(airbaseInfo(ab));
-  const hog = hedgehogAt(game, hex); if (hog) rows.push(`<div class="facil"><img src="${esc(counterUrl(`Hedgehog_${Math.min(4, Math.max(1, hog.level))}.png`))}" alt=""><div><b>진지</b> ${SIDE_KO[hog.side]} · 레벨 ${hog.level} ${ruleTip(['16.0'])}<div class="muted">방어 DRM −${hog.level} · 기습 −1 · 중대전차 ${ruleTip(['16.0d', '16.0e'])}</div></div></div>`);
+  const hog = hedgehogAt(game, hex); if (hog) rows.push(card(`<img src="${esc(counterUrl(`Hedgehog_${Math.min(4, Math.max(1, hog.level))}.png`))}" alt="">`, '진지', `${SIDE_KO[hog.side]} · 레벨 ${hog.level}`, [['방어 굴림', `−${hog.level}`], ['기습', '−1'], ['대전차', '중대전차']], ruleTip(['16.0d', '16.0e'])));
   const vsd = viewerSide();
   const dumps = game.dumps.filter((d) => dumpHex(game, d) === hex && d.tokens > 0 && !(vsd && d.side !== vsd && (d.onUnitId || unitsAt(hex).some((u) => u.side === d.side))));
-  for (const d of dumps) rows.push(vsd && d.side !== vsd ? `<div>보급 ${SIDE_KO[d.side]} 저장소 있음 — 양은 비공개 ${ruleTip(['4.9a'])}</div>` : `<div>보급 ${SIDE_KO[d.side]} ${fmtTokens(d.tokens)}${d.onUnitId ? ` (적재: ${esc(game.units.find((u) => u.id === d.onUnitId)?.name ?? d.onUnitId)})` : ''}</div>`);
-  if (game.control[hex]) rows.push(`<div class="muted">철도 통제: ${SIDE_KO[game.control[hex]!]}</div>`);
+  if (dumps.length) {
+    const kv: Array<[string, string]> = dumps.map((d): [string, string] => (vsd && d.side !== vsd
+      ? [SIDE_KO[d.side], `있음 — 양은 비공개 ${ruleTip(['4.9a'])}`]
+      : [SIDE_KO[d.side], `<b>${fmtTokens(d.tokens)}</b>${d.onUnitId ? ` · ${esc(game.units.find((u) => u.id === d.onUnitId)?.name ?? d.onUnitId)}에 적재` : ''}`]));
+    rows.push(card('<span class="hxic">▣</span>', '보급', '', kv, ruleTip(['12.1'])));
+  }
   const sides: string[] = [];
   for (const n of h.neighbors) {
     const s = map.side(hex, n); if (!s) continue;
-    const k = [s.road && '도로', s.track && '소로', s.railroad && '철도', s.river && (s.river === 'major' ? '대하천' : s.river === 'volga' ? '볼가급 하천' : '소하천'), s.lakeSide && '호수 헥스변', s.seaBlocked && '바다막힘'].filter(Boolean).join('·');
-    if (k) sides.push(`${n}: ${k}`);
+    const k = [s.road && '<span class="hxs road">도로</span>', s.track && '<span class="hxs track">소로</span>', s.railroad && `<span class="hxs rail${s.multiTrack ? ' multi' : ''}">${s.multiTrack ? '복선 철도' : '철도'}</span>`,
+      s.river && `<span class="hxs river">${s.river === 'major' ? '대하천' : s.river === 'volga' ? '볼가급 하천' : '소하천'}</span>`, s.lakeSide && '<span class="hxs lake">호수</span>', s.seaBlocked && '<span class="hxs block">바다 막힘</span>'].filter(Boolean).join('');
+    if (k) sides.push(`<div class="hxside"><span>→ ${n}</span>${k}</div>`);
   }
-  if (sides.length) rows.push(`<div class="sides">헥스변 — ${sides.join(' / ')}</div>`);
+  if (sides.length) rows.push(`<details class="hxsides" open><summary>헥스변 ${sides.length}곳</summary>${sides.join('')}</details>`);
   if (h.review?.length) rows.push(`<div class="review">검수: ${esc(h.review.join(', '))}</div>`);
   // 게임 전용 헥스 행동 (Case Blue: Tree Bark Soup·Sausage)
   const acts = ctx.rules.hexActions?.(game, map, hex) ?? [];
