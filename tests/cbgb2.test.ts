@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -293,6 +293,48 @@ describe('항구 (1.7)', () => {
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G29.33');
     set(['CB F55.08'], 'allied');
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G29.33');
+  });
+});
+
+describe('경제 (1.9) — 보급 상태 수정', () => {
+  it('유전: 세 헥스를 모두 차지하고 석유 개발 여단이 유전 헥스에 있을 때 독일 +1씩, 그로즈니는 소련 −1', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    updateControl(s);
+    const c = cbMarkers(s).control!;
+    expect(cbEconomyMods(s, map, 'axis')).toEqual([]);
+    for (const h of [...OIL_MAIKOP, ...OIL_GROZNY]) c[h] = 'axis';
+    expect(cbEconomyMods(s, map, 'axis')).toEqual([]); // 여단이 없으면 효과 없음
+    const u = s.units.find((x) => x.side === 'axis' && onMap(x) && x.kind === 'combat')!;
+    u.name = 'Ge Krasnodar Oil Exploitation Bde'; u.hex = OIL_MAIKOP[0]!;
+    expect(cbEconomyMods(s, map, 'axis').map((m) => m.mod)).toEqual([1, 1]); // 여단 하나가 두 유전에 다 통한다
+    expect(cbEconomyMods(s, map, 'allied')).toEqual([{ name: '그로즈니 유전 상실', mod: -1 }]);
+    c[OIL_GROZNY[0]!] = 'allied';
+    expect(cbEconomyMods(s, map, 'axis').map((m) => m.name)).toEqual(['마이코프 유전']);
+    expect(cbEconomyMods(s, map, 'allied')).toEqual([]);
+  });
+  it('아스트라한·바스쿤차크 철도 −2 (둘 다여도 한 번), GBII만 쓰는 판에는 적용 안 함', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    updateControl(s);
+    const line = baskunchakLine(map);
+    expect(line).toContain('EatG E14.10');
+    cbMarkers(s).control!['CB H59.18'] = 'axis';
+    expect(cbEconomyMods(s, map, 'allied')).toEqual([{ name: '아스트라한 상실', mod: -2 }]);
+    const u = s.units.find((x) => x.side === 'axis' && onMap(x) && x.kind === 'combat')!;
+    u.hex = line[line.length - 1]!;
+    expect(cbEconomyMods(s, map, 'allied')).toEqual([{ name: '바스쿤차크 철도 차단', mod: -2 }]);
+    const g = build('cbgb2-gbii-7-1');
+    updateControl(g);
+    cbMarkers(g).control!['CB H59.18'] = 'axis';
+    expect(cbEconomyMods(g, map, 'allied')).toEqual([]);
+  });
+  it('독일 흑해 해상 수송량 1은 세바스토폴을 가진 뒤에만', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    updateControl(s);
+    const c = cbMarkers(s).control!;
+    for (const h of SEVASTOPOL) c[h] = 'allied';
+    expect(CBGB2_RULES.seaCap(s, 'axis')).toBe(0);
+    for (const h of SEVASTOPOL) c[h] = 'axis';
+    expect(CBGB2_RULES.seaCap(s, 'axis')).toBe(1);
   });
 });
 

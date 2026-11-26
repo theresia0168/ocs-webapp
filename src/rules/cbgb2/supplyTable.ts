@@ -7,8 +7,9 @@ import type { Side } from '../../engine/units';
 import { logp } from '../../engine/game';
 import { roll2d6 } from '../../engine/rng';
 import { cbDate, ym } from './calendar';
-import { cbEdgeSources, cbMap } from './area';
-import { halve, moscowFallen } from './control';
+import { cbEdgeSources, cbMap, cbOutsideArea } from './area';
+import { halve, holder, moscowFallen } from './control';
+import { ASTRAKHAN, BASKUNCHAK, OIL_GROZNY, OIL_MAIKOP, SEVASTOPOL } from './places';
 import { cbScenario, type CbMapSet } from './state';
 import type { CbFeature } from './feature';
 
@@ -47,7 +48,49 @@ export function cbMainEffort(side: Side, y: number, m: number): CbMapSet {
   return 'EatG';
 }
 
-/** 보급 상태 (지도 세트 합계 + 수정). 유전·모스크바·아스트라한 수정은 아직 넣지 않았다 */
+/** 바스쿤차크에서 북쪽으로 가는 철도의 헥스 (1.9 4): 철도 헥스변을 따라 남쪽으로 내려가지 않는 쪽으로만 따라간다 */
+export function baskunchakLine(map: MapData): HexId[] {
+  const start = map.hex(BASKUNCHAK);
+  if (!start) return [];
+  const seen = new Set<HexId>([BASKUNCHAK]), q = [BASKUNCHAK];
+  while (q.length) {
+    const id = q.pop()!, a = map.hex(id)!;
+    for (const n of map.neighbors(id)) {
+      const b = map.hex(n);
+      if (!b || seen.has(n) || !map.side(id, n)?.railroad || b.px.y > a.px.y + 1) continue;
+      seen.add(n); q.push(n);
+    }
+  }
+  return [...seen];
+}
+
+/**
+ * 1.9 경제 (보급표의 'Modifiers to Supply Status'). 플레이 구역 안의 것만 센다.
+ *   독일: 마이코프 유전 +1, 그로즈니 유전 +1 — 그 유전 세 헥스를 모두 차지하고 크라스노다르 석유 개발 여단이 (어느 쪽이든) 유전 헥스에 있을 때.
+ *   소련: 그로즈니 유전(위 조건) −1, 바스쿤차크 철도·아스트라한 −2 (둘 다여도 한 번), 모스크바 함락 −4.
+ * 가정: '차지'는 마지막으로 들어간 쪽(control.ts). 바스쿤차크 철도는 지금 추축 유닛이 그 철도 헥스에 있거나 바스쿤차크를 가진 때.
+ */
+export function cbEconomyMods(s: GameState, map: MapData, side: Side): Array<{ name: string; mod: number }> {
+  const inPlay = (hs: readonly HexId[]) => hs.every((h) => map.hex(h) && !cbOutsideArea(h, s));
+  const axisAll = (hs: readonly HexId[]) => inPlay(hs) && hs.every((h) => holder(s, h) === 'axis');
+  const oilHexes = [...OIL_MAIKOP, ...OIL_GROZNY];
+  const bde = s.units.some((u) => u.side === 'axis' && !u.dead && !!u.hex && oilHexes.includes(u.hex) && /Oil Exploitation/i.test(u.name));
+  const maikop = bde && axisAll(OIL_MAIKOP), grozny = bde && axisAll(OIL_GROZNY);
+  const out: Array<{ name: string; mod: number }> = [];
+  if (side === 'axis') {
+    if (maikop) out.push({ name: '마이코프 유전', mod: 1 });
+    if (grozny) out.push({ name: '그로즈니 유전', mod: 1 });
+    return out;
+  }
+  if (grozny) out.push({ name: '그로즈니 유전 상실', mod: -1 });
+  const line = inPlay([BASKUNCHAK]) ? baskunchakLine(map).filter((h) => !cbOutsideArea(h, s)) : [];
+  const railCut = line.length > 0 && (holder(s, BASKUNCHAK) === 'axis' || s.units.some((u) => u.side === 'axis' && !u.dead && !!u.hex && line.includes(u.hex)));
+  if (railCut || axisAll(ASTRAKHAN)) out.push({ name: railCut ? '바스쿤차크 철도 차단' : '아스트라한 상실', mod: -2 });
+  if (moscowFallen(s)) out.push({ name: '모스크바 함락', mod: -4 });
+  return out;
+}
+
+/** 보급 상태 (지도 세트 합계 + 주공·스탈린그라드 수송 수정). 유전·아스트라한·모스크바 수정은 판의 상태를 봐야 해서 cbEconomyMods가 따로 낸다 */
 export function cbSupplyStatus(side: Side, sets: CbMapSet[], y: number, m: number, d: number, noMain = false): number {
   let st = 0;
   for (const k of sets) st += side === 'axis' ? GE_STATUS[k][gePeriod(y, m)]! : SV_STATUS[k][y <= 1941 ? 0 : 1]!;
@@ -98,7 +141,8 @@ function supplyRoll(s: GameState, side: Side): string[] {
   if (!sc || (!sc.mapSets?.length && fixed === undefined) || sc.spPerTurn?.[side] !== undefined || !d || !map) return [];
   const sets = sc.mapSets ?? [];
   const main = cbMainEffort(side, d[0], d[1]);
-  const status = fixed ?? cbSupplyStatus(side, sets, d[0], d[1], d[2], sc.noMainEffort);
+  const mods = cbEconomyMods(s, map, side);
+  const status = (fixed ?? cbSupplyStatus(side, sets, d[0], d[1], d[2], sc.noMainEffort)) + mods.reduce((a, m) => a + m.mod, 0);
   // 4.7a: 모스크바가 넘어가 있으면 소련 보급표 굴림은 늘 2 (표의 최저 줄)
   const plum = side === 'allied' && moscowFallen(s);
   const r = plum ? 2 : roll2d6(s.rng).total;
@@ -108,12 +152,12 @@ function supplyRoll(s: GameState, side: Side): string[] {
   const who = side === 'axis' ? '추축' : '소련';
   const hex = supplyEntryHex(s, map, side);
   const why = fixed !== undefined ? '시나리오가 정한 칸' : `지도 세트 ${sets.join('·')}, ${sc.noMainEffort ? '주공 없음' : `주공 ${main}${sets.includes(main) ? ' +2' : ''}`}`;
-  const lines = [`보급 상태 ${status} (${why}) · 2d6 = ${r}${plum ? ' (모스크바 함락: 굴리지 않고 2, 4.7a)' : ''} → ${sp} SP${f ? ` (시나리오: ×${f.mult})` : ''}`];
+  const modTxt = mods.map((m) => `, ${m.name} ${m.mod > 0 ? '+' : ''}${m.mod}`).join('');
+  const lines = [`보급 상태 ${status} (${why}${modTxt}) · 2d6 = ${r}${plum ? ' (모스크바 함락: 굴리지 않고 2, 4.7a)' : ''} → ${sp} SP${f ? ` (시나리오: ×${f.mult})` : ''}`];
   if (hex && sp > 0) {
     s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens: sp * 4 });
     lines.push(`${hex}에 놓음 — 지도 가장자리 진입 헥스(1.8). 도시 진입 헥스로 받으려면 직접 옮기세요`);
   } else if (sp > 0) lines.push('놓을 진입 헥스가 없음 — 직접 배치하세요');
-  lines.push('유전·모스크바·아스트라한 수정은 아직 자동으로 넣지 않음');
   logp(s, `${who} 보급표 (1.5): 상태 ${status}, 2d6 ${r} → ${sp} SP${hex ? ` → ${hex}` : ''}`);
   return lines;
 }
@@ -131,11 +175,12 @@ export const cbRailCapOf: GameRules['railCap'] = (s, side) => {
     return side === 'allied' && moscowFallen(s) ? halve(cap) : cap;
 };
 
-/** 해상 수송: 소련 흑해 4(1941)/2(1942 이후) — Case Blue 지도를 쓸 때. 독일 흑해 1은 세바스토폴 점령 조건이라 0으로 둠 (수동). 카스피해 3은 따로 (미구현) */
+/** 해상 수송: 소련 흑해 4(1941)/2(1942 이후) — Case Blue 지도를 쓸 때. 독일 흑해 1은 세바스토폴을 가진 뒤에만 (표의 주). 카스피해 3은 따로 (미구현) */
 export const cbSeaCapOf: GameRules['seaCap'] = (s, side) => {
   const sc = cbScenario(s);
     const d = cbDate(s.pos.turn);
-    if (side !== 'allied' || !sc?.mapSets?.includes('CB') || !d) return 0;
+    if (!sc?.mapSets?.includes('CB') || !d) return 0;
+    if (side === 'axis') return SEVASTOPOL.every((h) => !cbOutsideArea(h, s) && holder(s, h) === 'axis') ? 1 : 0;
     return d[0] <= 1941 ? 4 : 2;
 };
 

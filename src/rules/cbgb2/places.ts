@@ -66,6 +66,9 @@ export const STALINGRAD: readonly HexId[] = [...STALINGRAD_MAJOR, 'EatG D51.33']
 /** 마이코프: J31.30 (시나리오 책 7.12의 'K31.30'은 오기 — K31.30은 빈 초원) */
 export const MAIKOP: readonly HexId[] = ['CB J31.30'];
 /** 유전 헥스 여섯 (지도의 유전 탑 그림을 찾아 정함): 그로즈니 근처 셋, 마이코프 근처 셋 */
+/** 1.9 4·5: 베르흐니 바스쿤차크(북쪽으로 가는 소련 철도의 기점)와 아스트라한 */
+export const BASKUNCHAK: HexId = 'EatG E14.10';
+export const ASTRAKHAN: readonly HexId[] = ['CB H59.18'];
 export const OIL_GROZNY: readonly HexId[] = ['CB K30.08', 'CB K31.10', 'CB K33.10'];
 export const OIL_MAIKOP: readonly HexId[] = ['CB J32.30', 'CB J27.31', 'CB J26.28'];
 const OTHER_CITIES: ReadonlyArray<{ hexes: readonly HexId[]; kind: VpCity['kind'] }> = [
