@@ -341,6 +341,11 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     const wc = cf.units.find((c) => c.name === 'Sv Workers Alert Bde');
     if (wc) cb.workers = { template: { ...unitFromCb(wc, null), noRebuild: true } };
   }
+  // 2.6e 독일 경보 대대·Alarm KG HQ의 본
+  {
+    const bn = cf.units.find((c) => c.name === 'Ge Alert Bn'), kg = cf.units.find((c) => c.name === 'Ge Alarm KG');
+    if (bn && kg) cb.alertTpl = { bn: { ...unitFromCb(bn, null), noRebuild: true }, kg: { ...unitFromCb(kg, null), noRebuild: true } };
+  }
   startDatesInit(s); // 4.1: 10월 1일에 시작하는 판의 첫 턴 이동력
   s.setupGroups = setupGroups;
   s.trainbusting = [];

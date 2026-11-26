@@ -85,7 +85,11 @@ export interface CbMarkers {
   /** 4.1 시작 날짜: 적용하는 턴, 133% MA를 받는 유닛(지도 C에서 시작한 독일 유닛), 끝났는가 */
   startDates?: { turn: number; fast: string[]; done?: boolean };
   /** 3.1 대규모 공세: 선언한 턴들, 남은 추축 경보 대대 굴림(2.6e) */
-  massive?: { turns: number[]; alertRolls: number; /** 남은 횟수 (시나리오 파일의 마커 수) */ left: number; /** 시나리오가 대규모 공세 도중에 시작 (11월 19일 시나리오) */ atStart?: boolean } }
+  massive?: { turns: number[]; alertRolls: number; /** 남은 횟수 (시나리오 파일의 마커 수) */ left: number; /** 시나리오가 대규모 공세 도중에 시작 (11월 19일 시나리오) */ atStart?: boolean;
+    /** 2.6e: 이번 턴 경보 대대 굴림의 결과 — 더 놓을 수 있는 수, 이미 쓴 '곳'(헥스|종류), 새로 놓은 헥스, Alarm KG HQ를 놓을 수 있는가 */
+    alert?: { turn: number; left: number; anchors: string[]; placed: HexId[]; kg: boolean } };
+  /** 2.6e 경보 대대·Alarm KG HQ를 복사해 놓을 본 */
+  alertTpl?: { bn: import('../../engine/units').Unit; kg: import('../../engine/units').Unit } }
 type CbState = GameState & { cb?: CbMarkers };
 /** 읽고 쓰기 (없으면 만든다) */
 export const cbMarkers = (s: GameState): CbMarkers => ((s as CbState).cb ??= { soup: { axis: 0, allied: 0 }, sausages: 0, placed: [] });

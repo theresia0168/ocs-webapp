@@ -9,7 +9,7 @@ import { inTraceSupply, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -21,6 +21,56 @@ const counters = read<any>(D + 'counters.json');
 const index = read<Array<{ id: string; startTurn: number; startDate: string }>>(D + 'scenarios/index.json');
 const ctx: Ctx = { map, rules: CBGB2_RULES };
 afterAll(() => setAxialCoords(null)); // 다른 테스트 파일(Sicily II 열.행 산술)에 영향이 없게
+
+describe('독일 경보 대대 배치 (2.6e)', () => {
+  const ready = () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    for (let n = 0; n < 60 && !(phasingSide(s.pos) === 'axis' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    // 굴림 결과를 직접 넣는다 (대규모 공세 첫 턴, 3개)
+    cbMarkers(s).massive!.alert = { turn: s.pos.turn, left: 3, anchors: [], placed: [], kg: true };
+    return s;
+  };
+  it('독일 HQ·기지·마을에서 3헥스 안에, 한 곳에 하나씩, 굴린 수까지. 첫 턴에는 Alarm KG HQ 하나', () => {
+    const s = ready();
+    expect(currentStep(s.pos).id).toBe('reinforcement');
+    expect(alertCap(s)).toBe(7); // GBII만 쓰는 판
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('2.6e'))!;
+    const hq = s.units.find((u) => u.side === 'axis' && u.kind === 'hq' && onMap(u))!;
+    expect(alertProblem(s, map, hq.hex!)).toBeNull();
+    expect(feat.hexActions!(s, map, hq.hex!).map((a) => a.id)).toEqual(['alert-bn']);
+    feat.actions!['alert-bn']!(s, ctx, hq.hex!);
+    const bn = s.units.filter((u) => u.id.startsWith('alert-'));
+    expect(bn.length).toBe(1);
+    expect(bn[0]).toMatchObject({ hex: hq.hex, side: 'axis', name: 'Ge Alert Bn', dead: false });
+    expect(cbMarkers(s).massive!.alert).toMatchObject({ left: 2, placed: [hq.hex] });
+    // Alarm KG HQ: 새로 놓은 헥스에서만, 한 번
+    expect(feat.hexActions!(s, map, hq.hex!).map((a) => a.id)).toContain('alarm-kg');
+    feat.actions!['alarm-kg']!(s, ctx, hq.hex!);
+    expect(s.units.filter((u) => u.id.startsWith('alarmkg-')).length).toBe(1);
+    expect(() => feat.actions!['alarm-kg']!(s, ctx, hq.hex!)).toThrow(/2\.6e/);
+    // 아무 '곳'도 3헥스 안에 없는 헥스는 불가
+    const lonely = hexes.find((h) => h.id.startsWith('GB ') && !freeAnchor(s, map, h.id, []))!;
+    expect(alertProblem(s, map, lonely.id)).toMatch(/3헥스 안이 아니거나/);
+    // 굴린 수를 다 쓰면 끝
+    cbMarkers(s).massive!.alert!.left = 0;
+    expect(alertProblem(s, map, hq.hex!)).toMatch(/다 놓았음/);
+    // 다음 턴에는 못 놓는다
+    cbMarkers(s).massive!.alert!.left = 2;
+    s.pos = { ...s.pos, turn: s.pos.turn + 1 };
+    expect(alertProblem(s, map, hq.hex!)).toMatch(/굴림이 없음/);
+  });
+  it("한 '곳'은 한 번만: 같은 곳을 다 쓰면 그 둘레에 더 놓을 수 없다", () => {
+    const s = ready();
+    // 다른 곳과 멀리 떨어진 독일 HQ를 찾는다: 그 HQ의 헥스에서 쓸 수 있는 곳을 모두 쓴 뒤에는 불가
+    const hq = s.units.filter((u) => u.side === 'axis' && u.kind === 'hq' && onMap(u));
+    const used: string[] = [];
+    const h0 = hq[0]!.hex!;
+    for (let i = 0; i < 40; i++) { const a = freeAnchor(s, map, h0, used); if (!a) break; used.push(a); }
+    expect(used.length).toBeGreaterThan(0);
+    expect(new Set(used).size).toBe(used.length);
+    expect(freeAnchor(s, map, h0, used)).toBeNull();
+  });
+});
 
 describe('헝가리 대 루마니아 (2.6b)', () => {
   const pair = (s: GameState) => {
