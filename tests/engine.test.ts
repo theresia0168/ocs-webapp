@@ -2793,3 +2793,21 @@ describe('편제 트럭의 예비 모드 (5.7f)', () => {
     expect(effectiveMA(r, 'reaction')).toBe(0);
   });
 });
+
+describe('예비 해제 표시는 그 페이즈 동안만 (5.7b)', () => {
+  it('반응 페이즈에 해제한 유닛은 전투 페이즈로 들어가면 해제됨이 지워짐', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '9.09']);
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '5.05');
+    const d = makeUnit(def('d', 'axis', 'leg', 4), '9.09');
+    let s = mkState([a, d]);
+    s = goto(ctx, s, 're.move');
+    const ax = s.units.find((u) => u.id === 'd')!;
+    expect(phasingSide(s.pos)).toBe('allied'); // 연합 플레이어 턴의 반응 페이즈 = 추축이 움직임
+    ax.mode = 'reserve';
+    s = applyCommand(ctx, s, cmd('releaseReserve', 'd'));
+    expect(s.units.find((u) => u.id === 'd')!.released).toBe(true);
+    s = goto(ctx, s, 'cb.barrage');
+    expect(s.units.find((u) => u.id === 'd')!.released).toBe(false);
+  });
+});

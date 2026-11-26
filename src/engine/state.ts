@@ -135,7 +135,8 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
     case 'mv.breakout': break;
     case 'mv.move': s.railCapUsed[ph!] = 0; s.seaCapUsed[ph!] = 0; s.ferryUsed = {}; break;
     case 'supply': s.supplyPlan = planSupplyPhase(s, ctx, ph!); break; // 처리는 단계를 나갈 때 (플레이어가 후보를 고른 뒤)
-    case 're.move': case 'ex.move': for (const u of s.units) u.released = false; break;
+    // 5.7b: '해제됨'은 그 반응·돌파 페이즈 동안만 — 반응 페이즈가 끝나 전투 페이즈로 들어가면 지움 (표시가 남지 않게)
+    case 're.move': case 'ex.move': case 'cb.barrage': for (const u of s.units) u.released = false; break;
     case 'cb.combat': case 'ex.combat': s.attackedHexes = []; for (const u of s.units) u.attacked = false; break;
     case 'cleanup': {
       let n = 0;
