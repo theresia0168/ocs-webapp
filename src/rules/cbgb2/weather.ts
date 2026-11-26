@@ -43,6 +43,13 @@ export function cbWeatherParse(text: string): CbWeather | null {
   return { north: GROUND_KO.indexOf(m[1]!), south: GROUND_KO.indexOf(m[2]!), limited: m[3] === '제한' };
 }
 
+/** 그 헥스의 지면 상태 번호 (CB_GROUND 순서). 남부 = Case Blue 지도 구역(zone 'CB …'), 그 밖은 북부. 날씨 문자열이 없거나 CB 날씨가 아니면 null */
+export function cbGroundAt(map: MapData, at: string, weather: string | undefined): number | null {
+  const w = weather ? cbWeatherParse(weather) : null;
+  if (!w) return null;
+  return (map.hex(at)?.zone ?? '').startsWith('CB') ? w.south : w.north;
+}
+
 type WeatherRows = Record<string, Record<string, Partial<Record<Mobility, MoveEntry>>>>;
 
 /** 진창 칸의 '8—3'(독일 궤도—소련 궤도) 같은 값에서 진영 몫을 고른다 */
@@ -56,7 +63,8 @@ function sideValue(v: MoveEntry | undefined, side: Side | undefined): MoveEntry 
  * 날씨에 따른 이동 칸 (Terrain Effects on Movement의 Lt Mud·Mud·Frozen 칸). 값은 data/cbgb2/terrain_types.json의 weather.
  *  - 북부 = GBII·EatG 지도 구역, 남부 = Case Blue 지도 구역 (날씨표 North vs South)
  *  - 약한 진창·진창: 그 칸에 값이 있는 지형만 바뀜 (산악·대하천 등은 보통 칸과 같음). 마른 호수 = 개활지 칸
- *  - 보통 결빙: 소하천·늪 결빙 / 강한 결빙: 모든 하천·늪 결빙 (호수·케르치 해협은 헥스 데이터가 물이라 아직 미적용)
+ *  - 보통 결빙: 소하천·늪 결빙 / 강한 결빙: 모든 하천·늪·큰 호수 헥스(1.1g, Frozen Lake 칸) 결빙
+ *  - 호수 헥스변·작은 호수(1.1f)의 결빙과 큰 호수 헥스에 들어가는 것 자체는 water.ts (엔진의 물 훅)
  *  - 약한 결빙은 이동 칸이 보통과 같다 (볼가급 하천의 유빙은 통과 불가로 같음)
  */
 export function installCbWeatherTerrain(map: MapData): void {
@@ -64,14 +72,12 @@ export function installCbWeatherTerrain(map: MapData): void {
   const W = (map.terrain as unknown as { weather?: WeatherRows }).weather;
   if (!W) return;
   map.moveLookup = (_kind, key0, m, at, c) => {
-    const w = c.weather ? cbWeatherParse(c.weather) : null;
-    if (!w) return undefined;
-    const south = (map.hex(at)?.zone ?? '').startsWith('CB');
-    const g = south ? w.south : w.north;
+    const g = cbGroundAt(map, at, c.weather);
+    if (g === null) return undefined;
     const key = key0 === 'drylake' ? 'open' : key0;
     if (g === 1 || g === 2) return sideValue(W[g === 1 ? 'ltMud' : 'mud']?.[key]?.[m], c.side);
     if (g === 4 && (key === 'minorRiver' || key === 'swamp')) return W['frozen']?.[key]?.[m];
-    if (g === 5 && (key === 'minorRiver' || key === 'majorRiver' || key === 'volgaRiver' || key === 'swamp')) return W['frozen']?.[key]?.[m];
+    if (g === 5 && (key === 'minorRiver' || key === 'majorRiver' || key === 'volgaRiver' || key === 'swamp' || key === 'lake')) return W['frozen']?.[key]?.[m];
     return undefined;
   };
 }

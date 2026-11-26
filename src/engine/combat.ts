@@ -2,7 +2,7 @@
 
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
-import type { MapData, TerrainKey } from './mapdata';
+import type { MapData, MoveCtx, TerrainKey } from './mapdata';
 import {
   airbaseAt, combatUnitsAt, dumpHex, hedgehogAt, logp, notify, RuleError, unitById, unitsAt,
   type GameState, type NoticeStep, type PendingCombat,
@@ -42,12 +42,13 @@ function lineToCat(line: string): TerrainCat {
 /** 방어측이 고를 수 있는 헥스 지형 (9.3b, 9.4c) */
 interface TerrainOpt { key: string; label: string; cat: TerrainCat; mods: Record<string, string> }
 
-function hexTerrainOptions(map: MapData, hex: HexId): TerrainOpt[] {
+function hexTerrainOptions(map: MapData, hex: HexId, mc: MoveCtx = {}): TerrainOpt[] {
   const h = map.hex(hex)!;
   const out: TerrainOpt[] = [];
   for (const t of h.terrains) {
-    if (t === 'sea' || t === 'lake') continue;
-    const row = map.terrain.hexTerrain[t as TerrainKey];
+    // 물은 얼어서 들어갈 수 있을 때만 (규칙 훅의 결빙 칸)
+    if ((t === 'sea' || t === 'lake') && !map.frozenWaterHex?.(hex, mc)) continue;
+    const row = map.combatLookup?.('hex', t, hex, mc) ?? map.terrain.hexTerrain[t as TerrainKey];
     if (row) out.push({ key: t, label: row.nameKo, cat: lineToCat(row.combatLine), mods: row.mod });
   }
   if (h.features.settlement) {
@@ -63,8 +64,9 @@ function beachOption(): TerrainOpt {
   return { key: 'beach', label: '해안 강습 명목 헥스변 (×1/2)', cat: 'open', mods: { armor: '[x1/2]', mech: '[x1/2]', other: '[x1/2]' } } as TerrainOpt;
 }
 
-function riverOption(map: MapData, kind: 'minor' | 'major' | 'volga' = 'minor'): TerrainOpt {
-  const row = map.terrain.lineFeatures[kind === 'minor' ? 'minorRiver' : kind === 'major' ? 'majorRiver' : 'volgaRiver'] ?? map.terrain.lineFeatures['minorRiver']!;
+function riverOption(map: MapData, kind: 'minor' | 'major' | 'volga' = 'minor', at?: HexId, mc: MoveCtx = {}): TerrainOpt {
+  const key = kind === 'minor' ? 'minorRiver' : kind === 'major' ? 'majorRiver' : 'volgaRiver';
+  const row = (at && map.combatLookup?.('line', key, at, mc)) || map.terrain.lineFeatures[key] || map.terrain.lineFeatures['minorRiver']!;
   // 'P'(금지) 헥스변 너머 공격은 도로·부교에서만, 효과는 [x1/4] (Case Blue 전투 TEC 각주)
   const mods = Object.fromEntries(Object.entries(row.mod).map(([k, v]) => [k, v === 'P' ? '[x1/4]' : v]));
   return { key: 'river', label: row.nameKo, cat: 'open', mods };
@@ -136,7 +138,8 @@ export interface AttackPlan {
 /** 방어측 지형 선택: 최종 열이 가장 낮아지는 조합 (방어측 최선, 9.4b·c) */
 function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: Unit[], hex: HexId, defSupplied: boolean, beach = false, unsupplied: string[] = []) {
   const defAt = hexAtLevel(s, hex, defenders);
-  const hexOpts = hexTerrainOptions(map, hex);
+  const mc: MoveCtx = { weather: s.weather };
+  const hexOpts = hexTerrainOptions(map, hex, mc);
   const byHex = new Map<HexId, Unit[]>();
   for (const u of attackers) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
   const attackTerrain: Record<HexId, TerrainOpt> = {};
@@ -144,7 +147,9 @@ function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: U
   for (const [ah, list] of byHex) {
     const opts = [...hexOpts];
     const rk = map.riverKind(ah, hex);
-    if (rk) opts.push(riverOption(map, rk));
+    if (rk) opts.push(riverOption(map, rk, hex, mc));
+    // 얼어서 건널 수 있게 된 호수 헥스변: 규칙 훅이 주는 전투 칸 (예: Case Blue 'Frozen Lake Hexside')
+    if (map.side(ah, hex)?.lakeSide && map.waterSideLookup?.(ah, hex, mc) === 'open') { const lr = map.combatLookup?.('line', 'lakeSide', hex, mc); if (lr) opts.push({ key: 'lakeSide', label: lr.nameKo, cat: 'open', mods: lr.mod }); }
     if (beach) opts.push(beachOption());
     let best = opts[0]!, bestV = Infinity;
     for (const o of opts) {
@@ -172,10 +177,10 @@ function validateAttack(s: GameState, ctx: Ctx, attackers: Unit[], hex: HexId, o
     if (u.side !== side) throw new RuleError('같은 진영만');
     if (!canAttack(u)) throw new RuleError(`${u.name}: 공격 불가 (4.4, 9.1e)`);
     if (hexDistance(u.hex!, hex) !== 1) throw new RuleError(`${u.name}: 인접하지 않음`);
-    if (!canEnterForCombat(map, u.hex!, hex, face(u).mobility, overrun)) throw new RuleError(`${u.name}: 이동으로 들어갈 수 없는 헥스는 공격 불가 (9.1f${overrun ? ', 8.1b·c' : ''})`);
+    if (!canEnterForCombat(map, u.hex!, hex, face(u).mobility, overrun, { weather: s.weather, side })) throw new RuleError(`${u.name}: 이동으로 들어갈 수 없는 헥스는 공격 불가 (9.1f${overrun ? ', 8.1b·c' : ''})`);
     if (overrun) {
       // 8.1b: 들어가는 비용은 지형·헥스변에 항공 저지(14.8c)까지 합쳐 3 MP 이하
-      const sc = stepCost(map, u.hex!, hex, face(u).mobility, { noRoad: true });
+      const sc = stepCost(map, u.hex!, hex, face(u).mobility, { noRoad: true, weather: s.weather, side });
       const tb = trainbustCost(s, map, side, hex, face(u).mobility);
       if (sc && sc.cost !== ALL && tb && sc.cost + tb > 3) throw new RuleError(`${u.name}: 항공 저지 구역이라 들어가는 비용이 ${sc.cost + tb} MP — 3 MP를 넘으면 오버런 불가 (8.1b, 14.8c)`);
     }
@@ -839,7 +844,7 @@ export function attackerIssue(s: GameState, ctx: Ctx, u: Unit, hex: HexId): stri
   if (u.mode === 'reserve') return '해제되지 않은 예비 (9.1e)';
   if (u.attacked) return '이번 단계에 이미 공격함 (9.1c)';
   if (step.id === 'ex.combat' && !(u.released || u.mode === 'exploit')) return '돌파 페이즈: 해제된 예비·돌파 모드만 (11.0a)';
-  if (!canEnterForCombat(ctx.map, u.hex!, hex, face(u).mobility, false)) return '이동으로 들어갈 수 없는 헥스 (9.1f)';
+  if (!canEnterForCombat(ctx.map, u.hex!, hex, face(u).mobility, false, { weather: s.weather, side: u.side })) return '이동으로 들어갈 수 없는 헥스 (9.1f)';
   if (u.internal === 'exhausted' && !accessibleDumps(s, ctx, u.side, u.hex!, u).length) return '보급 없음·내부 비축 소진 (12.10c)';
   return null;
 }

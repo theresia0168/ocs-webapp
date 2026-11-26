@@ -78,9 +78,12 @@ export interface StepOpts {
 
 /** from → to 한 칸 이동 비용 (인접 가정). null = 이동 불가 */
 export function stepCost(map: MapData, from: HexId, to: HexId, m: Mobility, o: StepOpts = {}): StepCost | null {
-  if (!map.isLand(to)) return null;
-  const side = map.side(from, to);
   const mc: MoveCtx = { weather: o.weather, side: o.side };
+  if (!map.isLand(to) && !map.frozenWaterHex?.(to, mc)) return null;
+  const side = map.side(from, to);
+  // 물 헥스변: 규칙 훅(결빙·지정 헥스변)이 있으면 그것, 없으면 데이터 표시대로
+  const ws = map.waterSideLookup?.(from, to, mc);
+  const waterBlocked = ws ? ws === 'blocked' : !!(side?.seaBlocked || side?.lakeSide);
 
   let road: StepCost | null = null;
   if (!o.noRoad) {
@@ -93,7 +96,7 @@ export function stepCost(map: MapData, from: HexId, to: HexId, m: Mobility, o: S
   }
 
   let off: StepCost | null = null;
-  if (!side?.seaBlocked && !side?.lakeSide) {
+  if (!waterBlocked) {
     const enter = hexEntryCost(map, to, m, mc);
     const back = hexEntryCost(map, from, m, mc);
     if (enter !== null && back !== null) {
@@ -291,8 +294,8 @@ export function reachable(s: GameState, map: MapData, movers: Unit[], phase: Mov
 }
 
 /** 공격·이동 가능 판정 9.1f: 이 유닛이 from에서 to로 들어갈 수 있는가 (유닛·ZOC 무시) */
-export function canEnterForCombat(map: MapData, from: HexId, to: HexId, m: Mobility, overrun: boolean): boolean {
-  const sc = stepCost(map, from, to, m, { noRoad: overrun });
+export function canEnterForCombat(map: MapData, from: HexId, to: HexId, m: Mobility, overrun: boolean, mc: MoveCtx = {}): boolean {
+  const sc = stepCost(map, from, to, m, { noRoad: overrun, weather: mc.weather, side: mc.side });
   if (!sc) return false;
   if (overrun) return sc.cost !== ALL && sc.cost <= 3; // 8.1b
   return true;

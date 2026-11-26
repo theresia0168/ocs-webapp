@@ -109,6 +109,19 @@ export class MapData {
    */
   moveLookup?: (kind: 'hex' | 'line', key: string, m: Mobility, at: HexId, c: MoveCtx) => MoveEntry | undefined;
 
+  /**
+   * 물 헥스변(lakeSide·seaBlocked) 통행을 규칙이 바꿈 (예: Case Blue의 호수 헥스변 결빙, 규칙서가 지정한 막힌 헥스변).
+   * 'open' = 막지 않음, 'blocked' = 막음(데이터에 표시가 없어도), undefined = 데이터대로. 도로류로 건너는 것은 그대로 됨
+   */
+  waterSideLookup?: (a: HexId, b: HexId, c: MoveCtx) => 'open' | 'blocked' | undefined;
+  /** 전부 물인 헥스가 얼어 들어갈 수 있는지 (예: Case Blue 큰 호수의 강한 결빙). 비용은 moveLookup의 그 지형 칸 */
+  frozenWaterHex?: (id: HexId, c: MoveCtx) => boolean;
+  /**
+   * 전투 칸 바꿔치기 (예: 결빙한 늪·하천·호수 헥스변). kind 'hex' = 헥스 지형, 'line' = 헥스변 특징(minorRiver·majorRiver·volgaRiver·lakeSide).
+   * at = 방어 헥스. undefined = 표의 보통 칸 (lakeSide는 보통 칸이 없어 결빙일 때만 돌려줌)
+   */
+  combatLookup?: (kind: 'hex' | 'line', key: string, at: HexId, c: MoveCtx) => Pick<TerrainRow, 'nameKo' | 'combatLine' | 'mod'> | undefined;
+
   /** 이동 칸 값: 바꿔치기가 있으면 그것, 없으면 표의 보통 칸 */
   moveEntry(kind: 'hex' | 'line', key: string, m: Mobility, at: HexId, c: MoveCtx = {}): MoveEntry | undefined {
     const o = this.moveLookup?.(kind, key, m, at, c);
