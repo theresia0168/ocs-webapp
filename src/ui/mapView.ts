@@ -105,6 +105,7 @@ const CHIP_BG: Record<ChipKind, string> = { mode: 'rgba(30,80,160,0.95)', warn: 
 function unitChips(u: Unit): { t: string; k: ChipKind }[] {
   const out: { t: string; k: ChipKind }[] = [];
   if (u.exploitAr !== undefined && u.mode === 'exploit') out.push({ t: `AR≥${u.exploitAr}`, k: 'mode' });
+  if (u.released) out.push({ t: '해제', k: 'mode' }); // 5.7b: 예비에서 풀려 이번 반응·돌파 페이즈에 움직이고 싸울 수 있음
   if (u.outOfSupply) out.push({ t: '보급부족', k: 'warn' });
   if (u.internal !== 'ok') out.push({ t: u.internal === 'low' ? '탄약부족' : '탄약고갈', k: 'warn' });
   if (u.coastal && !u.loyalty) out.push({ t: '충성?', k: 'warn' });

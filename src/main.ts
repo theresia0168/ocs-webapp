@@ -1636,6 +1636,7 @@ function unitCard(u: Unit): string {
     chip(esc(MODE_KO[modeName(u)] ?? modeName(u)), u.mode === 'dg' ? 'bad' : u.mode ? 'mode' : ''),
     u.outOfSupply && !fogU ? chip('보급 부족', 'bad') : '',
     u.mode === 'exploit' && u.exploitAr !== undefined ? chip(`돌파 최소 AR ${u.exploitAr}`, 'mode') : '',
+    u.released && !fogU ? chip('예비 해제됨', 'mode', '이번 반응·돌파 페이즈에 이동·전투·포격할 수 있음 (5.7b, 7.0a, 11.0a)') : '',
     u.coastal && !fogU ? (u.loyalty ? chip('충성도 통과') : chip('충성도 미검사', 'warn', '첫 전투 때 주사위 1–4면 항복 (2.6b)')) : '',
     u.internal !== 'ok' && !fogU ? chip(esc(INTERNAL_KO[u.internal] ?? u.internal), 'warn') : '',
     (u.fuel !== 'none' || u.hqFuelMarker) && !fogU ? chip('연료 냄', '', '이번 턴 연료를 받음 (12.5)') : '',
