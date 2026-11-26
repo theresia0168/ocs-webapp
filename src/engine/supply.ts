@@ -476,6 +476,14 @@ export function railRoute(s: GameState, ctx: Ctx, side: Side, from: HexId, to: H
   return null;
 }
 
+/**
+ * 13.3c 철도 수송(짐)에 쓰는 하차 가능 헥스: 마을·도시·항구·공병 HQ가 있고, 통제 중이며,
+ * 적 ZOC(무효화 없이)·적 유닛 없는 철도로 보급원까지 이어진 헥스 (확장기지 연결은 짐에는 안 됨)
+ */
+export function railCargoNet(s: GameState, ctx: Ctx, side: Side): { reached: Set<HexId>; detrainable: Set<HexId> } {
+  return railNetwork(s, ctx, side, ctx.rules.supplySources(s, ctx.map, side), false);
+}
+
 /** 철도로 이어진 하차 가능 헥스 (13.3c). negate=true면 일반 보급용(ZOC 무효화 허용) */
 export function railNetwork(s: GameState, ctx: Ctx, side: Side, starts: HexId[], negate: boolean): { reached: Set<HexId>; detrainable: Set<HexId> } {
   const { map } = ctx;

@@ -10,7 +10,7 @@ import {
 import { enemyZoc } from './movement';
 import { d6, roll2d6 } from './rng';
 import { actingSide, currentStep, phasingSide } from './sequence';
-import { accessibleDumps, ensureFuel, payTokens, railNetwork, railRoute, traceSources, inTraceSupply, type Ctx } from './supply';
+import { accessibleDumps, ensureFuel, payTokens, railCargoNet, railNetwork, railRoute, traceSources, inTraceSupply, type Ctx } from './supply';
 import { DUMP_BLOW } from '../rules/ocs43-charts';
 import {
   currentRE, effectiveMA, engineerCapable, face, isCombatUnit, isDukw, onMap, otherSide, transportEquivalent,
@@ -32,11 +32,18 @@ export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: numb
   for (const id of unitIds) { const why = landedTransportBlock(unitById(s, id)); if (why) throw new RuleError(why); }
   const side = phasingSide(s.pos)!;
   const net = railNetwork(s, ctx, side, [from], false);
-  if (!net.detrainable.has(from) && !unitIds.some((id) => unitById(s, id).railRepair)) throw new RuleError('출발 헥스가 하차 가능 헥스가 아님 (13.3c)');
+  // 13.3g C: 철도 보수 유닛만 실으면 아무 철도 헥스에서나 타고 내림. 그 밖에는 13.3c 하차 가능 헥스 — 보급원까지 철도로 이어져야 함
+  const repair = unitIds.length > 0 && unitIds.every((id) => unitById(s, id).railRepair);
+  const onRail = (h: HexId) => ctx.map.neighbors(h).some((n) => ctx.map.side(h, n)?.railroad);
   if (inEnemyZoc(s, ctx.map, side, from) || inEnemyZoc(s, ctx.map, side, to)) throw new RuleError('적 ZOC 안에서는 승차·하차 불가 (13.3e)');
   if (!net.reached.has(to)) throw new RuleError('적 유닛·ZOC 없이 이어진 철도 경로 없음 (13.3e)');
-  if (!net.detrainable.has(to)) throw new RuleError('도착 헥스가 하차 가능 헥스가 아님 (13.3c)');
-  // 하차 가능 헥스 자체가 보급원에 이어져야 함 — 출발이 보급원 쪽이 아니어도 경로만 있으면 허용
+  if (repair) {
+    if (!onRail(from) || !onRail(to)) throw new RuleError('철도 헥스에서만 승차·하차 (13.3g C)');
+  } else {
+    const src = railCargoNet(s, ctx, side);
+    if (!src.detrainable.has(from)) throw new RuleError(net.detrainable.has(from) ? '출발 헥스가 보급원까지 철도로 이어지지 않음 — 하차 가능 헥스가 아님 (13.3c)' : '출발 헥스가 하차 가능 헥스가 아님 (13.3c)');
+    if (!src.detrainable.has(to)) throw new RuleError(net.detrainable.has(to) ? '도착 헥스가 보급원까지 철도로 이어지지 않음 — 하차 가능 헥스가 아님 (13.3c)' : '도착 헥스가 하차 가능 헥스가 아님 (13.3c)');
+  }
   let cost = tokens / 4;
   const units = unitIds.map((id) => unitById(s, id));
   for (const u of units) {

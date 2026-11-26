@@ -14,7 +14,7 @@ import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue,
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
-import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork } from './engine/supply';
+import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet } from './engine/supply';
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit, landedTransportBlock,
@@ -665,7 +665,8 @@ const acting = () => (game.setupPhase ? setupSide(game) : actingSide(game.pos));
 /** 철도 도착 헥스 후보: 출발지에서 적 유닛·ZOC 없이 철도로 이어진 하차 가능 헥스 (13.3c·e) */
 function railTargets(from: HexId, side: Side): HexId[] {
   const net = railNetwork(game, ctx, side, [from], false);
-  return [...net.detrainable].filter((h) => h !== from);
+  const src = railCargoNet(game, ctx, side); // 13.3c: 보급원까지 철도로 이어진 하차 가능 헥스만
+  return [...net.detrainable].filter((h) => h !== from && src.detrainable.has(h));
 }
 const RAIL_PICK = '철도 도착 헥스 — 경로가 전부 복선이면 수송량 1/2, 항공 저지 구역을 지나면 2배 (13.3a)';
 

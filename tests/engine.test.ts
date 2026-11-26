@@ -2379,7 +2379,7 @@ describe('철도 수송량: 복선 1/2·항공 저지 2배는 실제 경로로 (
     const hs = ['2.02', '2.03', '2.04', '2.05', '2.06'];
     const m = synth({}, hs.slice(0, -1).map((h, i) => ({ hexes: [h, hs[i + 1]!] as [string, string], railroad: true, ...(multi[i] ? { multiTrack: true } : {}) })));
     for (const h of ['2.02', '2.06']) m.hex(h)!.features.settlement = 'village' as never;
-    const ctx: Ctx = { map: m, rules: { ...SICILY2_RULES, supplySources: () => [], railCap: () => 10 } };
+    const ctx: Ctx = { map: m, rules: { ...SICILY2_RULES, supplySources: () => ['2.02'], railCap: () => 10 } };
     return { m, ctx };
   };
   it('전부 복선이면 1/2, 한 구간이라도 단선이면 1, 경로에 항공 저지 구역이 있으면 2배, 멀리 있는 저지 마커는 영향 없음', () => {
@@ -2505,5 +2505,22 @@ describe('트럭 적재·하역 (13.2f)', () => {
     expect(() => Actions.loadTruck(s, 'tr', 1)).toThrow(/13\.2f/);
     const c = goto(ctx, base, 'cb.combat');
     expect(() => Actions.loadTruck(c, 'tr', 4)).toThrow(/이동 단계/);
+  });
+});
+
+describe('하차 가능 헥스는 보급원까지 철도로 이어져야 (13.3c)', () => {
+  it('보급원과 끊긴 철도 구간 안에서는 철도 수송 불가', () => {
+    const hs = ['2.02', '2.03', '2.04', '2.05', '2.06'];
+    const m = synth({}, hs.slice(0, -1).map((h, i) => ({ hexes: [h, hs[i + 1]!] as [string, string], railroad: true })));
+    for (const h of ['2.02', '2.06']) m.hex(h)!.features.settlement = 'village' as never;
+    const u = () => { const x = makeUnit(def('t', 'allied', 'truck', 10), '2.02'); x.orientation = 'move'; return x; };
+    // 보급원이 철도와 떨어진 9.09 → 철도 구간이 보급원에 이어지지 않음
+    let ctx: Ctx = { map: m, rules: { ...SICILY2_RULES, supplySources: () => ['9.09'], railCap: () => 10 } };
+    let s = goto(ctx, mkState([u()]), 'mv.move');
+    expect(() => Actions.rail(ctx, s, ['t'], 0, '2.02', '2.06')).toThrow(/보급원까지 철도로/);
+    // 보급원이 철도 위 2.02 → 가능
+    ctx = { map: m, rules: { ...SICILY2_RULES, supplySources: () => ['2.02'], railCap: () => 10 } };
+    s = goto(ctx, mkState([u()]), 'mv.move');
+    expect(Actions.rail(ctx, s, ['t'], 0, '2.02', '2.06').units[0]!.hex).toBe('2.06');
   });
 });
