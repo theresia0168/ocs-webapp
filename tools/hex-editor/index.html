@@ -598,7 +598,9 @@ function draw(){
   document.getElementById('zoomTxt').textContent = Math.round(scale * 100) + '%';
 }
 // ---------- 연결망 보기 (종류별로 이어 그려 끊긴 곳 찾기) ----------
-const NET = [['road','도로'],['track','소로'],['railroad','철도'],['river','하천']];
+// 단선·복선(Case Blue + GBII): 철도 중 한쪽만 보고, 다른 쪽은 흐리게. 끝점 중 다른 쪽 철도로 이어지는 곳은 '바뀌는 곳'(하늘색)
+const NET = [['road','도로'],['track','소로'],['railroad','철도'], ...(TT.multiTrack ? [['single','단선'],['multi','복선']] : []), ['river','하천']];
+const netHas = (s, k) => k === 'single' ? s.railroad && !s.multiTrack : k === 'multi' ? s.railroad && s.multiTrack : s[k];
 const NET_COL = ['#ffd400','#00e5ff','#ff3b3b','#7CFF4F','#ff8c1a','#b388ff','#ffffff','#ff4fd8','#3d8bff','#c8ff00','#ff9fb0','#4fffc4'];
 function buildNet(){
   if (!netMode || !sideDoc){ net = null; return; }
@@ -613,7 +615,7 @@ function buildNet(){
     const n = node('v' + nodes.size, x, y, null); vgrid.set(gx + ',' + gy, n); return n;
   };
   for (const s of sideDoc.hexsides){
-    if (!s[k] && !(k === 'river' && s.lakeSide)) continue;   // 하천은 호수·바다 헥스변으로 이어져도 연결로 봄
+    if (!netHas(s, k) && !(k === 'river' && s.lakeSide)) continue;   // 하천은 호수·바다 헥스변으로 이어져도 연결로 봄
     const a = byId[s.hexes[0]], b = byId[s.hexes[1]]; if (!a || !b) continue;
     let u, v;
     if (k === 'river'){ const g = sideGeom(a, b); u = vtx(...g.p0); v = vtx(...g.p1); }
@@ -628,25 +630,35 @@ function buildNet(){
   // 하천이 바다 헥스에 닿는 끝은 하구이므로 정상
   const atSea = n => nearHexes(n.x, n.y).some(h => isSea(h) && Math.hypot(h.px.x - n.x, h.px.y - n.y) < R * 1.1);
   const ends = [...nodes.values()].filter(n => n.deg === 1 && !(k === 'river' && atSea(n))).sort((p, q) => p.x - q.x || p.y - q.y);
-  net = { edges: edges.map(([u, v, s]) => [u, v, s, color.get(find(u).key)]), ends, comps: comps.length };
+  // 단선·복선 보기: 다른 쪽 철도(흐리게 그림)와, 끝점이 그 철도로 이어지는지
+  let other = [], swap = 0;
+  if (k === 'single' || k === 'multi'){
+    const ok = k === 'single' ? 'multi' : 'single', touch = new Set();
+    for (const s of sideDoc.hexsides){ if (!netHas(s, ok)) continue; const a = byId[s.hexes[0]], b = byId[s.hexes[1]]; if (!a || !b) continue; other.push([a.px, b.px]); touch.add(a.id); touch.add(b.id); }
+    for (const n of ends) if ((n.swap = touch.has(n.key))) swap++;
+  }
+  net = { edges: edges.map(([u, v, s]) => [u, v, s, color.get(find(u).key)]), ends, comps: comps.length, other };
   netIdx = -1;
-  document.getElementById('netInfo').innerHTML = `${NET.find(n => n[0] === k)[1]} ${edges.length}구간 · 연결 덩어리 ${comps.length}개 · 끊긴 끝 <b>${ends.length}</b>곳`;
+  document.getElementById('netInfo').innerHTML = `${NET.find(n => n[0] === k)[1]} ${edges.length}구간 · 연결 덩어리 ${comps.length}개 · 끊긴 끝 <b>${ends.length - swap}</b>곳` +
+    (k === 'single' || k === 'multi' ? ` · <span style="color:#00e5ff">${k === 'single' ? '복선' : '단선'}으로 바뀌는 곳 ${swap}</span>` : '');
 }
 function drawNet(){
   ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(-1e6, -1e6, 2e6, 2e6);
   if (!net) return;
   const w = Math.max(7, 3.5 / scale);
   ctx.lineCap = 'round';
-  for (const [u, v, , col] of net.edges){
+  if (net.other.length){ ctx.beginPath(); for (const [a, b] of net.other){ ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } ctx.lineWidth = w * 0.9; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.stroke(); ctx.lineWidth = w * 0.45; ctx.strokeStyle = 'rgba(230,230,230,.85)'; ctx.setLineDash([w * 1.6, w * 1.1]); ctx.stroke(); ctx.setLineDash([]); }
+  for (const [u, v, s, col] of net.edges){
     ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(v.x, v.y);
     ctx.lineWidth = w + 4 / scale; ctx.strokeStyle = '#000'; ctx.stroke();
     ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
+    if (netMode === 'railroad' && s.multiTrack){ ctx.lineWidth = w * 0.35; ctx.strokeStyle = '#fff'; ctx.stroke(); }   // 철도 전체 보기에서 복선은 가운데 흰 줄
   }
   if (netMode !== 'river' && scale > 0.35) for (const [u, v] of net.edges) for (const n of [u, v]){ ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(n.x, n.y, w * 0.55, 0, 7); ctx.fill(); }
   ctx.lineCap = 'butt';
   net.ends.forEach((n, i) => {
     ctx.beginPath(); ctx.arc(n.x, n.y, netMode === 'river' ? R * 0.28 : R * 0.42, 0, 7);
-    ctx.lineWidth = Math.max(4, 3 / scale) * (i === netIdx ? 2 : 1); ctx.strokeStyle = i === netIdx ? '#ffea00' : '#ff4fd8'; ctx.stroke();
+    ctx.lineWidth = Math.max(4, 3 / scale) * (i === netIdx ? 2 : 1); ctx.strokeStyle = i === netIdx ? '#ffea00' : n.swap ? '#00e5ff' : '#ff4fd8'; ctx.stroke();
   });
 }
 function setNet(k){
@@ -663,7 +675,7 @@ function nextEnd(){
   if (scale < 0.55) scale = 0.55;
   if (n.ref) select(n.ref, true);
   else { ox = view.clientWidth / 2 - n.x * scale; oy = view.clientHeight / 2 - n.y * scale; draw(); }
-  msg(`끊긴 끝 ${netIdx + 1} / ${net.ends.length}`);
+  msg(`${n.swap ? (netMode === 'single' ? '복선으로 바뀌는 곳' : '단선으로 바뀌는 곳') : '끊긴 끝'} ${netIdx + 1} / ${net.ends.length}`);
 }
 // ---------- 경로 긋기: 시작 → 경유지(꺾이는 곳) … → 끝을 차례로 누르면 그 사이 헥스변을 한꺼번에 (하천은 헥스 꼭짓점) ----------
 // 덮어쓰기: 도로↔소로는 서로 바꿔 씀, 철도 단선↔복선도 고른 값으로, 하천은 고른 등급으로. 지우기는 따로 켜는 지우개(X)
