@@ -8,7 +8,7 @@
 //   d) 쓰지 않은 용량은 남겨 두지 못한다 — 조금이라도 쓰면 네 번 가운데 한 번을 쓴 것. f) 해상 수송량을 쓰지 않는다.
 // 쓰는 법 (헥스 정보 칸): 흑해 항구 헥스에서 실을 유닛·SP를 고르고 → 상륙할 해안 헥스에서 '해상 강습 상륙'.
 //   같은 턴에 용량이 남아 있으면 다른 해안 헥스에 더 내릴 수 있다 (한 번의 강습).
-// 가정: 해안 헥스는 지도 데이터에 표시가 없어 물 비율로 본다 — 바다가 아닌 헥스로서 자기 헥스에 물이 조금 있거나 이웃이 바다(또는 거의 물)인 곳.
+// 해안 헥스 = 바다·호수 헥스와 닿아 있는 육지 헥스. 보탬(가정): 해안선이 헥스 안을 지나는 곳(육지 지형인데 물이 섞인 헥스)과 항구 헥스도 해안.
 //   지도 F에서 17행 이북과 지도 G는 아조프해 쪽으로 보고 케르치 조건을 건다 (지도 F 북서쪽의 흑해 해안은 규칙상 어차피 금지).
 //   케르치 해협 헥스는 케르치·타만 항구 헥스로 대신한다 (줄무늬 해협 헥스 데이터가 없음). 싣는 유닛은 이번 페이즈에 움직이지 않은 것.
 // 아직 안 넣은 것: 케르치 해협 결빙(얼면 아조프해 쪽·해협 상륙 불가 — 직접 지킬 것), 적이 가진 항구 헥스의 판정 세부.
@@ -26,11 +26,16 @@ import type { CbFeature } from './feature';
 
 export const SEABORNE_MAX = 4;
 const waterOf = (map: MapData, hex: HexId): number => Number((map.hex(hex)?.features as { water?: number } | undefined)?.water ?? 0);
-const seaLike = (map: MapData, hex: HexId): boolean => { const h = map.hex(hex); return !!h && (h.terrains.includes('sea') || waterOf(map, hex) >= 0.6); };
-/** 해안 헥스인가 (가정: 물 비율로) */
+/** 헥스 전체가 물인 헥스 (바다·호수) */
+const wet = (map: MapData, hex: HexId): boolean => { const h = map.hex(hex); return !!h && (h.terrains.includes('sea') || h.terrains.includes('lake')); };
+/**
+ * 해안 헥스인가: 바다·호수 헥스와 닿아 있는 육지 헥스.
+ * 지도 데이터의 바다·호수는 헥스 전체가 물인 곳만이라, 해안선이 헥스 안을 지나는 곳(육지 지형인데 물이 섞인 헥스)과 항구 헥스도 해안으로 친다 —
+ * 그러지 않으면 노보로시스크·세바스토폴처럼 온전한 바다 헥스와는 한 칸 떨어진 항구가 빠진다.
+ */
 export function isCoast(map: MapData, hex: HexId): boolean {
-  if (!map.hex(hex) || !map.isLand(hex) || seaLike(map, hex)) return false;
-  return waterOf(map, hex) >= 0.05 || map.neighbors(hex).some((n) => seaLike(map, n));
+  if (!map.hex(hex) || wet(map, hex)) return false;
+  return map.neighbors(hex).some((n) => wet(map, n)) || waterOf(map, hex) >= 0.05 || !!cbPortAt(hex);
 }
 
 const st = (s: GameState) => cbPeek(s)?.seaborne;

@@ -314,6 +314,12 @@ describe('해상 강습 (3.2)', () => {
     expect(seaborneLeft(s)).toBe(4);
     expect(seaborneCap(s)).toBe(6);
     expect(isCoast(map, NOVO)).toBe(true);
+    // 해안 = 바다·호수 헥스와 닿은 육지 헥스 (+ 물이 섞인 육지 헥스·항구). 바다 헥스 자체와 내륙은 아님
+    const seaHex = [...map.hexes.values()].find((h) => h.zone === 'CB J' && h.terrains.includes('sea'))!;
+    expect(isCoast(map, seaHex.id)).toBe(false);
+    for (const n of map.neighbors(seaHex.id)) if (map.hex(n) && !map.hex(n)!.terrains.includes('sea') && !map.hex(n)!.terrains.includes('lake')) expect(isCoast(map, n), n).toBe(true);
+    for (const p of CB_PORTS) expect(isCoast(map, p.hex), p.name).toBe(true);
+    expect(isCoast(map, 'CB K30.05')).toBe(false);
     const u = s.units.find((x) => x.side === 'allied' && onMap(x) && x.kind === 'combat' && x.re <= 1)!;
     for (const x of s.units) if (x.hex === NOVO) x.hex = null;
     u.hex = NOVO; u.moved = false; u.mpSpent = 0;
