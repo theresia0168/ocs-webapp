@@ -489,6 +489,19 @@
   .legend { font-size:12px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; margin:0 3px 0 8px; vertical-align:-1px; }
   #zoombar { position:absolute; right:12px; bottom:12px; display:flex; flex-direction:column; gap:4px; z-index:4; }
+  /* 펼친 스택: 지도를 가리지 않게 지도 아래쪽 고정 칸 (지도 확대와 상관없이 같은 크기) */
+  #stackDock { position:absolute; left:12px; right:64px; bottom:12px; margin:0 auto; width:max-content; max-width:calc(100% - 76px); z-index:4;
+    background:rgba(20,22,26,.95); border:2px solid #ffde3b; border-radius:8px; padding:6px 10px 8px; box-shadow:0 6px 18px rgba(0,0,0,.55); }
+  #stackDock .sdh { display:flex; align-items:center; gap:8px; font-size:12px; color:#ddd; margin-bottom:4px; }
+  #stackDock .sdh b { color:#fff; } #stackDock .sdh .muted { font-size:11px; }
+  #stackDock .sdh button { margin-left:auto; padding:1px 8px; }
+  #stackDock .sdrow { display:flex; gap:4px; overflow-x:auto; align-items:flex-end; padding-bottom:2px; }
+  #stackDock .sdg { display:flex; flex-direction:column; gap:2px; }
+  #stackDock .sdg + .sdg { border-left:1px solid rgba(255,255,255,.3); padding-left:6px; margin-left:4px; }
+  #stackDock .sdgl { color:#9fd0ff; font-weight:700; font-size:11px; text-align:center; }
+  #stackDock .sdgi { display:flex; gap:4px; }
+  #stackDock canvas { display:block; cursor:pointer; border-radius:4px; }
+  #stackDock canvas:hover { background:rgba(255,222,59,.18); }
   #zoombar button.on { background:#2f5d8a; border-color:#5d9ad4; }
   #zoombar button { width:36px; height:36px; padding:0; font-size:18px; line-height:1; background:rgba(36,39,46,.92); }
   #viewMenu { position:absolute; right:56px; bottom:12px; z-index:6; width:220px; background:rgba(28,31,36,.97); border:1px solid #4a505b; border-radius:8px; padding:8px 10px; box-shadow:0 8px 24px rgba(0,0,0,.5); display:flex; flex-direction:column; gap:3px; }
@@ -552,7 +565,7 @@
     <section id="actsec" data-tab="actions"><h2>지금 할 일</h2><div id="actions"></div><div id="tools"></div></section>
     <section id="scensec" data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
   </aside>
-  <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="viewBtn" title="지도 표시 켜고 끄기 (V)" aria-label="지도 표시 켜고 끄기" aria-expanded="false">👁</button><button id="chipLevel" aria-label="카운터 상태 표시 양">◉</button><span class="zsep" aria-hidden="true"></span><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="viewMenu" hidden role="dialog" aria-label="지도 표시">
+  <main><canvas id="map"></canvas><div id="stackDock" hidden></div><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="viewBtn" title="지도 표시 켜고 끄기 (V)" aria-label="지도 표시 켜고 끄기" aria-expanded="false">👁</button><button id="chipLevel" aria-label="카운터 상태 표시 양">◉</button><span class="zsep" aria-hidden="true"></span><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="viewMenu" hidden role="dialog" aria-label="지도 표시">
     <div class="vmh">보기·설정 <span>(V)</span></div>
     <div class="vmsec">겹쳐 칠하기</div>
     <label><input type="checkbox" id="zocToggle"> <i class="sw" style="background:rgba(200,40,40,.45)"></i>적 ZOC <small>(4.5)</small></label>

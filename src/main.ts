@@ -976,6 +976,33 @@ function onPlaceClick(place: string, m: ClickMods): void {
   render();
 }
 
+/** 펼친 스택 칸 (지도 아래쪽): 지도 위에 띄우지 않아 이웃 헥스를 가리지 않음. 카운터를 누르면 고르고 접힘 (Ctrl·여러 개 고르기면 그대로) */
+function renderStackDock(): void {
+  const el = document.getElementById('stackDock'); if (!el) return;
+  const hex = view.state.expandedHex;
+  const items = hex ? view.expandedItems() : [];
+  if (!hex || !items.length) { el.hidden = true; el.innerHTML = ''; delete el.dataset.key; return; }
+  el.hidden = false;
+  const kind = view.state.expandedKind ?? 'ground';
+  const unit = kind === 'air' ? '기' : kind === 'ship' ? '척' : '유닛';
+  const pre = kind === 'air' ? 'a' : kind === 'ship' ? 's' : 'u';
+  const key = `${hex}|${kind}|${items.map((it) => it.id + (it.group ?? '')).join(',')}`;
+  if (el.dataset.key !== key) {
+    // 묶음(항모)별로 나눔
+    const groups: Array<{ name?: string; list: typeof items }> = [];
+    for (const it of items) { const last = groups[groups.length - 1]; if (last && last.name === it.group) last.list.push(it); else groups.push({ name: it.group, list: [it] }); }
+    el.innerHTML = `<div class="sdh"><b>${hexLink(hex)} · ${items.length}${unit}</b><span class="muted">누르면 고르고 접힘 · Ctrl = 여러 개</span><button data-act="expand:${hex}" title="접기 (Esc)">✕</button></div>`
+      + `<div class="sdrow">${groups.map((gp) => `<div class="sdg">${gp.name ? `<div class="sdgl">${esc(gp.name)}</div>` : ''}<div class="sdgi">${gp.list.map((it) => `<canvas data-pick="${pre}:${esc(it.id)}" title="${esc(it.name)}"></canvas>`).join('')}</div></div>`).join('')}</div>`;
+    el.dataset.key = key;
+  }
+  paintStackDock();
+}
+function paintStackDock(): void {
+  const el = document.getElementById('stackDock'); if (!el || el.hidden) return;
+  const kind = view.state.expandedKind ?? 'ground';
+  for (const cv of el.querySelectorAll<HTMLCanvasElement>('canvas[data-pick]')) view.paintCounter(cv, kind, cv.dataset.pick!.slice(2));
+}
+
 function onStackDblClick(hex: HexId, kind: 'ground' | 'air' | 'ship' = 'ground', hitId?: string): void {
   const vs = viewerSide();
   if (!map.hex(hex)) return; // 박스·트레이에서는 펼치지 않음
@@ -2895,6 +2922,7 @@ function render(): void {
     retBases: retOverlay(),
     over: overList(),
   };
+  renderStackDock();
   const vs = naturalViewer();
   // 가림을 미루는 중 (앞 플레이어가 결과 알림을 보는 중 — 화면은 앞 플레이어 시점 그대로). 알림을 다 보면 dismissNotice가 가림을 띄운다.
   // 그 사이 차례가 다시 바뀌면 기다릴 진영만 바꾸고, 앞 플레이어에게 돌아오면 가림 없이 그대로
@@ -3601,6 +3629,7 @@ async function ensureTitle(t: TitleDef): Promise<void> {
 function wireView(): void {
   const tip = $('tip');
   view.counterUrl = counterUrl;
+  { let t = 0; view.onCounterImage = () => { if (!t) t = requestAnimationFrame(() => { t = 0; paintStackDock(); }); }; }
   view.onHexClick = onHexClick;
   view.onCounterClick = onCounterClick;
   view.onStackDblClick = onStackDblClick;
@@ -3922,7 +3951,10 @@ async function main(): Promise<void> {
     if (pk) {
       const [kind, id] = [pk.dataset.pick!.slice(0, 1), pk.dataset.pick!.slice(2)];
       const m: ClickMods = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, right: false };
+      // 펼친 스택 칸에서 하나를 고르면 접어서 지도(이동 범위 등)를 가리지 않게 — 여러 개 고르기·전진 유닛 고르기 중에는 그대로
+      const fold = !!pk.closest('#stackDock') && !m.ctrl && !m.shift && !multiMode && game.pending?.stage !== 'advance';
       if (kind === 'u') onCounterClick(id, m); else if (kind === 'a') onAirClick(id, m); else onShipClick(id, m);
+      if (fold && view.state.expandedHex) { view.state.expandedHex = null; render(); }
       return;
     }
     const lt = t.closest<HTMLElement>('[data-logtab]');
