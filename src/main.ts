@@ -1131,11 +1131,13 @@ function renderLossPick(): void {
   el.hidden = false;
   const me = mySide();
   const mine = me === undefined || me === pl.side;
-  const us = game.units.filter((u) => u.hex === pl.hex && u.side === pl.side && !u.dead && isCombatUnit(u));
+  const us = game.units.filter((u) => u.hex === pl.hex && u.side === pl.side && !u.dead && isCombatUnit(u) && (!pl.unitIds || pl.unitIds.includes(u.id)));
   const count = (id: string) => lossQ.filter((x) => x === id).length;
-  el.innerHTML = `<div class="lt">💥 ${hexLink(pl.hex)} 포격 손실 ${pl.n}스텝 (${esc(pl.why)}) — ${SIDE_KO[pl.side]}가 고름 (10.0a)</div>`
+  const attr = !!pl.unitIds;
+  const more = game.pendingLossNext?.length ?? 0;
+  el.innerHTML = `<div class="lt">${attr ? '⚠' : '💥'} ${hexLink(pl.hex)} ${attr ? '보급 부족' : '포격'} 손실 ${pl.n}스텝${attr ? '' : ` (${esc(pl.why)})`} — ${SIDE_KO[pl.side]}가 고름 (${attr ? '12.8b' : '10.0a'})${more ? ` <span class="muted">· 다음 ${more}곳 더</span>` : ''}</div>`
     + (mine
-      ? `<div class="muted">스텝을 잃을 유닛을 ${pl.n}번 누르세요. 같은 유닛을 여러 번 눌러도 됩니다 (포격 손실은 AR 유닛 먼저·고르게 나누기 규칙이 없음, 9.11c)</div>`
+      ? `<div class="muted">스텝을 잃을 유닛을 ${pl.n}번 누르세요. 같은 유닛을 여러 번 눌러도 됩니다 (${attr ? '보급 부족 유닛 중에서 — AR 높은 유닛부터일 필요 없음, 12.8b' : '포격 손실은 AR 유닛 먼저·고르게 나누기 규칙이 없음, 9.11c'})</div>`
         + `<div class="lus">${us.map((u) => { const k = count(u.id), left = stepsLeft(u) - k; return `<button class="lu" data-act="lossq:${u.id}" ${left <= 0 || lossQ.length >= pl.n ? 'disabled' : ''} title="${esc(u.name)}">${thumb(faceImage(u), '')}<span>${esc(u.name)}</span><span class="muted">남은 스텝 ${stepsLeft(u)}${k ? ` → <span class="k">${left}</span>` : ''}</span></button>`; }).join('')}</div>`
         + `<div class="nf">${lossQ.length ? btn('다시 고르기', 'lossq:reset') : ''}${lossQ.length === pl.n ? btn(`손실 ${pl.n}스텝 확정`, 'lossq:go') : `<button disabled>${lossQ.length} / ${pl.n}</button>`}</div>`
       : `<div class="muted">${SIDE_KO[pl.side]} 플레이어가 잃을 유닛을 고르는 중…</div>`);

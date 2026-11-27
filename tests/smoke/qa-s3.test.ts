@@ -10,7 +10,7 @@ import { SICILY2_RULES } from '../../src/rules/sicily2';
 import { autoSetupAll } from '../../src/engine/state';
 import { attackTargets } from '../../src/engine/combat';
 import { onMap, isCombatUnit } from '../../src/engine/units';
-import { pendD, pendL, resolvePendingDrop, resolvePendingLanding } from '../sicily2-helpers';
+import { pendD, pendL, resolvePendingDrop, resolvePendingLanding, autoLoss } from '../sicily2-helpers';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
 function rng(seed: number) { let x = seed; return () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; }; }
@@ -75,7 +75,7 @@ describe('QA 시나리오 3 끝까지', () => {
             if (s.pending) issues.push(`전투 처리 안 끝남 ${s.pending.stage}`);
           }
         }
-        s = tryAct(s, () => advanceStep(ctx, s));
+        s = tryAct(s, () => advanceStep(ctx, autoLoss(ctx, s)));
         const key = JSON.stringify(s.pos);
         if (key === lastKey) { if (++stuck > 30) { issues.push(`진행 멈춤 ${key} ${currentStep(s.pos).id}`); break; } } else { stuck = 0; lastKey = key; }
         for (const d of s.dumps) if (!(d.tokens >= 0)) issues.push(`보급 ${d.id} ${d.tokens}`);

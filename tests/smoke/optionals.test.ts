@@ -7,7 +7,7 @@ import { applyCommand, cmd } from '../../src/engine/commands';
 import { currentStep, phasingSide } from '../../src/engine/sequence';
 import type { Ctx } from '../../src/engine/supply';
 import { SICILY2_RULES } from '../../src/rules/sicily2';
-import { answerIntercept, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from '../sicily2-helpers';
+import { answerIntercept, pendD, pendL, resolvePendingDrop, resolvePendingLanding, autoLoss } from '../sicily2-helpers';
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
 it('선택 규칙을 모두 켠 시나리오 5·6이 10턴까지 멈추지 않고 진행', async () => {
   const { buildSicily2Scenario } = await import('../../src/scenarios/sicily2-build');
@@ -26,7 +26,7 @@ it('선택 규칙을 모두 켠 시나리오 5·6이 10턴까지 멈추지 않�
         const ch = b.args[1] as any; if (ch?.choices?.length) { try { s = applyCommand(ctx, s, cmd('titleCmd', 'garrison', b.args[0] as string, ch.choices[0][1])); } catch (e) { if (!(e instanceof RuleError)) throw e; } }
       }
       for (const td of SICILY2_RULES.titleTodos!(s, ctx)) for (const b of td.buttons) if (b.cmd === 'airborneSkip') s = applyCommand(ctx, s, cmd('titleCmd', 'airborneSkip'));
-      try { s = advanceStep(ctx, s); } catch (e) {
+      try { s = advanceStep(ctx, autoLoss(ctx, s)); } catch (e) {
         if (!(e instanceof RuleError)) throw e;
         const m = `${currentStep(s.pos).id}/${phasingSide(s.pos)}: ${e.message}`; reasons.set(m, (reasons.get(m) ?? 0) + 1);
         if ((reasons.get(m) ?? 0) > 3) break;

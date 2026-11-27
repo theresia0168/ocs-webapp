@@ -6,7 +6,7 @@ import { advanceStep, beginGame, type GameState } from '../../src/engine/state';
 import type { Ctx } from '../../src/engine/supply';
 import { SICILY2_RULES } from '../../src/rules/sicily2';
 import { autoSetupAll } from '../../src/engine/state';
-import { clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from '../sicily2-helpers';
+import { clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding, autoLoss } from '../sicily2-helpers';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
 
@@ -40,7 +40,7 @@ describe('전체 진행 점검', () => {
       for (const p of [...pendD(s)]) s = resolvePendingDrop(ctx, s, p.hex);
       let steps = 0;
       while (!s.over && s.pos.turn <= s.lastTurn && steps < 2000) {
-        try { s = advanceStep(ctx, s); }
+        try { s = advanceStep(ctx, autoLoss(ctx, s)); }
         catch (err) {
           const st = JSON.stringify(s.pos);
           throw new Error(`${e.id} ${st}: ${(err as Error).message}`);

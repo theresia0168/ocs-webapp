@@ -3,6 +3,21 @@ import { applyCommand, cmd } from '../src/engine/commands';
 import type { GameState } from '../src/engine/game';
 import type { Ctx } from '../src/engine/supply';
 import { sicily, sicilyPeek, type PendingDrop, type PendingLanding } from '../src/rules/sicily2/state';
+import { isCombatUnit, stepsLeft } from '../src/engine/units';
+
+/** 손실 고르기 대기(10.0a 포격·12.8b 보급 부족)가 있으면 앞 유닛부터 자동으로 고름 (진행 테스트용) */
+export function autoLoss(ctx: Ctx, s: GameState): GameState {
+  let t = s;
+  for (let i = 0; i < 50 && t.pendingLoss; i++) {
+    const pl = t.pendingLoss;
+    const us = t.units.filter((u) => u.hex === pl.hex && u.side === pl.side && !u.dead && isCombatUnit(u) && (!pl.unitIds || pl.unitIds.includes(u.id)));
+    const left = new Map(us.map((u) => [u.id, stepsLeft(u)]));
+    const ids: string[] = [];
+    while (ids.length < pl.n) { const u = us.find((x) => (left.get(x.id) ?? 0) > 0); if (!u) break; ids.push(u.id); left.set(u.id, left.get(u.id)! - 1); }
+    t = applyCommand(ctx, t, cmd('chooseLoss', ids));
+  }
+  return t;
+}
 
 /** 시나리오 5: 함선 이동(과 소탕)을 마쳤다고 확인 — 그래야 ALT 판정 (규칙서 6.0). 이미 했거나 시나리오 5가 아니면 그대로 */
 export const shipsDone = (ctx: Ctx, s: GameState): GameState => (sicilyPeek(s).s5?.shipsDone === false ? applyCommand(ctx, s, cmd('titleCmd', 's5ShipsDone')) : s);

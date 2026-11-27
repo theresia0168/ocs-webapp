@@ -692,8 +692,14 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
     logp(s, `${hex} 보급 부족 ${list.length}유닛 — 손실 판정 굴림 ${r.total} (AR ${ar}, ${steps}스텝) → ${loss === 'all' ? '전멸' : loss + '스텝'} (12.8b)`);
     const n = loss === 'all' ? steps : loss;
     const before = list.map((u) => ({ u, left: stepsLeft(u) }));
-    applyStepLosses(s, list, n, false);
-    const hurt = before.filter((b) => b.u.dead || stepsLeft(b.u) < b.left).map((b) => `${b.u.name}${b.u.dead ? ' 제거' : ' −1 스텝'}`);
+    // 12.8b: 손실은 소유자가 보급 부족 유닛 중에서 고름 — 고를 것이 있으면(유닛 둘 이상, 다 없어지지 않음) 손실 고르기 대기
+    let waits = false;
+    if (n > 0 && list.length > 1 && steps > n) {
+      const pl = { hex, side, n, why: '보급 부족 손실 (12.8b)', unitIds: list.map((u) => u.id) };
+      if (s.pendingLoss) (s.pendingLossNext ??= []).push(pl); else s.pendingLoss = pl;
+      waits = true;
+    } else applyStepLosses(s, list, n, false);
+    const hurt = waits ? [`${n}스텝 — 잃을 유닛은 소유자가 고름 (12.8b)`] : before.filter((b) => b.u.dead || stepsLeft(b.u) < b.left).map((b) => `${b.u.name}${b.u.dead ? ' 제거' : ' −1 스텝'}`);
     rollSteps.push({ hex, place: `${hex} 보급 부족: ${list.map((u) => u.name).join(', ')}`, dice: r.dice, mod: `AR ${ar} · ${steps}스텝 (12.8b)`, result: loss === 'all' ? '전멸' : loss ? `${loss}스텝 손실` : '손실 없음', detail: hurt.length ? hurt.join(', ') : undefined, severity: loss === 'all' ? 3 : Math.min(3, loss) });
   }
   pruneDumps(s);

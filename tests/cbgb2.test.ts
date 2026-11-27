@@ -5,6 +5,7 @@ import { hexDistance, setAxialCoords } from '../src/engine/hexgrid';
 import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata';
 import { reachable, search, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
+import { autoLoss } from './sicily2-helpers';
 import { inTraceSupply, payDefenseSupply, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
@@ -26,7 +27,7 @@ afterAll(() => setAxialCoords(null)); // 다른 테스트 파일(Sicily II 열.�
 describe('독일 경보 대대 배치 (2.6e)', () => {
   const ready = () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
-    for (let n = 0; n < 60 && !(phasingSide(s.pos) === 'axis' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    for (let n = 0; n < 60 && !(phasingSide(s.pos) === 'axis' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     // 굴림 결과를 직접 넣는다 (대규모 공세 첫 턴, 3개)
     cbMarkers(s).massive!.alert = { turn: s.pos.turn, left: 3, anchors: [], placed: [], kg: true };
     return s;
@@ -302,7 +303,7 @@ describe('해상 강습 (3.2)', () => {
   const NOVO = 'CB J4.33';
   const atMove = () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
-    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     updateControl(s);
     cbMarkers(s).control![NOVO] = 'allied';
     return s;
@@ -462,8 +463,8 @@ describe('파르티잔 (4.4)', () => {
   const atMove = (y: number, m: number, d: number) => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     s.pos.turn = cbTurn(y, m, d);
-    s = advanceStep(ctx, s);
-    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    s = advanceStep(ctx, autoLoss(ctx, s));
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     expect(currentStep(s.pos).id).toBe('mv.move');
     return s;
   };
@@ -477,8 +478,8 @@ describe('파르티잔 (4.4)', () => {
     const pax = s.repls.allied.pax;
     let t = structuredClone(s);
     t.pos.turn = cbTurn(1942, 4, 1);
-    t = advanceStep(ctx, t);
-    for (let n = 0; n < 80 && !(phasingSide(t.pos) === 'allied' && currentStep(t.pos).id === 'reinforcement'); n++) t = advanceStep(ctx, t);
+    t = advanceStep(ctx, autoLoss(ctx, t));
+    for (let n = 0; n < 80 && !(phasingSide(t.pos) === 'allied' && currentStep(t.pos).id === 'reinforcement'); n++) t = advanceStep(ctx, autoLoss(ctx, t));
     feat().onStepEnter!(t);
     expect(partisansLeft(t)).toBe(2);
     expect(t.repls.allied.pax).toBeGreaterThanOrEqual(pax + 2);
@@ -600,8 +601,8 @@ describe('근위 교환 (3.5a)', () => {
     const gd = s.units.find((u) => u.arrivesTurn !== undefined && GUARDS_EXCHANGE_UNITS.includes(u.name) && / RD$/.test(u.name))!;
     expect(gd).toBeTruthy();
     s.pos.turn = gd.arrivesTurn!;
-    s = advanceStep(ctx, s);
-    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    s = advanceStep(ctx, autoLoss(ctx, s));
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     expect(currentStep(s.pos).id).toBe('reinforcement');
     const pool = guardsPool(s);
     expect(pool.map((u) => u.id)).toContain(gd.id);
@@ -627,7 +628,7 @@ describe('근위 교환 (3.5a)', () => {
   });
   it('예외: 공수 군단은 종류·AR 조건 없이 근위 사단으로 — 여단이 모자라면 그만큼 스텝을 잃고 온다', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
-    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     const gd = s.units.find((u) => GUARDS_EXCHANGE_UNITS.includes(u.name) && / RD$/.test(u.name) && u.steps >= 3)!;
     expect(gd).toBeTruthy();
     gd.arrivesTurn = undefined; gd.dead = true; gd.hex = null; gd.noRebuild = true;
@@ -667,8 +668,8 @@ describe('근위 항공기 전환 (3.4e)', () => {
   const atReinf = (y: number, m: number, d: number) => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     s.pos.turn = cbTurn(y, m, d);
-    s = advanceStep(ctx, s);
-    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    s = advanceStep(ctx, autoLoss(ctx, s));
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     expect(currentStep(s.pos).id).toBe('reinforcement');
     return s;
   };
@@ -718,14 +719,14 @@ describe('스키 부대 (3.5j)', () => {
   const act = (s: GameState, id: string, hex: string) => { feat.actions![id]!(s, ctx, hex); return s; };
   const toStep = (s0: GameState, step: (id: string) => boolean) => {
     let s = s0;
-    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && step(currentStep(s.pos).id)); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && step(currentStep(s.pos).id)); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     return s;
   };
   it('스키 대대: 1941/42 겨울 소련 이동 페이즈에 보병 사단의 스텝 하나로 둘, 한도 16(GBII), 다시 흡수', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     expect(skiLimit(s, 'bn')).toBe(16);
     s.pos.turn = cbTurn(1941, 12, 1);
-    s = toStep(advanceStep(ctx, s), (id) => id === 'mv.move');
+    s = toStep(advanceStep(ctx, autoLoss(ctx, s)), (id) => id === 'mv.move');
     expect(skiBnProblem(structuredClone(s), 'GB A1.01')).toMatch(/보병 사단이 있는 헥스/);
     const div = s.units.find((u) => u.side === 'allied' && onMap(u) && / RD$/.test(u.name) && u.steps - u.stepsLost >= 2 && u.ar >= 2)!;
     expect(div).toBeTruthy();
@@ -752,13 +753,13 @@ describe('스키 부대 (3.5j)', () => {
     s.units.push({ ...structuredClone(tpl.bn!), id: 'skibn-t1', hex: hq.hex, dead: false }, { ...structuredClone(tpl.bn!), id: 'skibn-t2', hex: hq.hex, dead: false });
     s.pos.turn = cbTurn(1942, 4, 12);
     const pax = s.repls.allied.pax;
-    s = toStep(advanceStep(ctx, s), (id) => id === 'reinforcement');
+    s = toStep(advanceStep(ctx, autoLoss(ctx, s)), (id) => id === 'reinforcement');
     expect(skiOnMap(s, 'bn')).toBe(0);
     expect(s.repls.allied.pax).toBeGreaterThanOrEqual(pax + 2);
     expect(skiBdeProblem(s, hq.hex!)).toMatch(/겨울에만/);
     // 1942년 11월: 여단
     s.pos.turn = cbTurn(1942, 11, 1);
-    s = toStep(advanceStep(ctx, s), (id) => id === 'reinforcement');
+    s = toStep(advanceStep(ctx, autoLoss(ctx, s)), (id) => id === 'reinforcement');
     const hq2 = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'hq')!;
     s.repls.allied.pax = 1;
     expect(skiLimit(s, 'bde')).toBe(20);
@@ -819,7 +820,7 @@ describe('경제 (1.9) — 보급 상태 수정', () => {
 describe('남쪽 끝 박스 (3.3)', () => {
   const toSovietMove = (id: string) => {
     let s = autoSetupAll(ctx, beginGame(ctx, build(id)));
-    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     expect(currentStep(s.pos).id).toBe('mv.move');
     return s;
   };
@@ -867,7 +868,7 @@ describe('남쪽 끝 박스 (3.3)', () => {
 describe('해상 수송 (19.0, 항구 1.7)', () => {
   it('소련 이동 단계에 흑해 항구 사이로 유닛을 나른다 — 카스피해·아조프해(해협 없이)는 거부', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
-    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     expect(currentStep(s.pos).id).toBe('mv.move');
     expect(CBGB2_RULES.seaCap(s, 'allied')).toBe(5); // 1942년 소련 해상 수송량: 흑해 2 + 카스피해 3 (바다별로 따로 셈)
     const u = s.units.find((x) => x.side === 'allied' && onMap(x) && x.kind === 'combat' && x.re <= 1 && x.steps === 1)!;
@@ -897,7 +898,7 @@ describe('소련 방어선 (4.3)', () => {
   });
   it('인쇄된 진지는 낮춰 없앨 수 없다 — 레벨 2로 올린 것을 1로 낮추는 것은 되고, 보통 진지는 그대로 없앨 수 있다', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
-    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     expect(currentStep(s.pos).id).toBe('mv.move');
     const line = DEFENSE_LINE_HEXES[0]!;
     const plain = s.hedgehogs.find((h) => !isDefenseLine(h.hex) && h.side === 'allied')!.hex; // 카운터로만 놓인 보통 진지
@@ -924,7 +925,7 @@ describe('니콜라예프의 구석 (2.2b)', () => {
   const feat = () => CB_FEATURES.find((f) => f.name.startsWith('2.2'))!;
   it('추축 이동 단계에 F22.35와 EatG B1.26 사이를 MP 없이 건넌다 — 소련은 못 쓰고, 건너편에 소련 유닛이 있으면 불가', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
-    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'axis' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'axis' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     expect(currentStep(s.pos).id).toBe('mv.move');
     const [a, b] = CORNER;
     for (const h of CORNER) expect(map.hex(h), h).toBeTruthy();
@@ -1258,7 +1259,7 @@ describe('Case Blue 보급표 (1.5)·철도 수송량 (1.12a)', () => {
     expect(CBGB2_RULES.railCap(s, 'axis')).toBe(9);
     let steps = 0;
     const turn = s.pos.turn;
-    while (s.pos.turn === turn && steps < 200 && s.log.filter((l) => l.includes('보급표 (1.5)')).length < 2) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); steps++; }
+    while (s.pos.turn === turn && steps < 200 && s.log.filter((l) => l.includes('보급표 (1.5)')).length < 2) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); steps++; }
     const rolls = s.log.filter((l) => l.includes('보급표 (1.5)'));
     expect(rolls.length).toBe(2);
     for (const l of rolls) {
@@ -1349,7 +1350,7 @@ describe('공용 재건표 (1.2d)', () => {
     s = autoSetupAll(ctx, s);
     let n = 0;
     const { currentStep, phasingSide } = await import('../src/engine/sequence');
-    while (currentStep(s.pos).id !== 'reinforcement' && n < 40) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); n++; }
+    while (currentStep(s.pos).id !== 'reinforcement' && n < 40) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); n++; }
     const side = phasingSide(s.pos)!;
     const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && onMap(u));
     const hq = hqs[0]!, dead = { ...hqs[1]!, id: 'deadHq', name: hqs[1]!.name + ' (dead)', dead: true, hex: null };
@@ -1383,7 +1384,7 @@ describe('Tree Bark Soup (1.10)·Sausages (1.11)', () => {
     let s = beginGame(ctx, build(id));
     s = autoSetupAll(ctx, s);
     let n = 0;
-    while (!(currentStep(s.pos).id === 'supply' && phasingSide(s.pos) === want) && n < 60) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); n++; }
+    while (!(currentStep(s.pos).id === 'supply' && phasingSide(s.pos) === want) && n < 60) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); n++; }
     expect(currentStep(s.pos).id).toBe('supply');
     return s;
   };
@@ -1425,7 +1426,7 @@ describe('Tree Bark Soup (1.10)·Sausages (1.11)', () => {
       expect(CBGB2_RULES.alwaysSupplied!(blocked, map, far)).toBe(false);
     }
     // 보급 페이즈를 나가면 효과가 끝난다
-    s = advanceStep(ctx, s);
+    s = advanceStep(ctx, autoLoss(ctx, s));
     expect(CBGB2_RULES.alwaysSupplied!(s, map, unit)).toBe(false);
   }, 60000);
 
@@ -1444,7 +1445,7 @@ describe('Tree Bark Soup (1.10)·Sausages (1.11)', () => {
     expect(cbMarkers(s).sausages).toBe(die >= 4 ? 10 : 9);
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain(city.id);
     expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'sausage2t', city.id)).toThrow(/이미 굴렸음/);
-    s = advanceStep(ctx, s);
+    s = advanceStep(ctx, autoLoss(ctx, s));
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain(city.id);
   }, 60000);
 });
@@ -1459,7 +1460,7 @@ describe('싼 소련 보병 (1.13a)', () => {
   it('Pax를 받은 턴에 Pax 1로 무작위 사단을 완편 재건, 턴에 한 번', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-training-chir-river-battles')));
     let n = 0;
-    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement') && n < 80) { s = advanceStep(ctx, s); n++; }
+    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement') && n < 80) { s = advanceStep(ctx, autoLoss(ctx, s)); n++; }
     const hq = s.units.find((u) => u.side === 'allied' && u.kind === 'hq' && onMap(u))!;
     hq.orientation = 'combat'; hq.mode = null;
     const far = hexes.find((h) => hexDistance(h.id, hq.hex!) > 30)!.id;
@@ -1611,7 +1612,7 @@ describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
 describe('스탈린과 정부 (4.5)', () => {
   const toSovietMove = (id: string) => {
     let s = autoSetupAll(ctx, beginGame(ctx, build(id))), n = 0;
-    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move') && n < 80) { s = advanceStep(ctx, s); n++; }
+    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move') && n < 80) { s = advanceStep(ctx, autoLoss(ctx, s)); n++; }
     return s;
   };
   it('크렘린에서 시작하고 지도 마커로 보인다', () => {
@@ -1921,26 +1922,26 @@ describe('소련 전차 군단 밀집 (3.5c)', () => {
     // 한 유닛을 멀리 떼어 놓고 소련 이동 페이즈를 끝낸다
     const far = hexes.find((h) => h.zone === map.hex(units[0].hex)!.zone && hexDistance(h.id, units[0].hex) === 6 && !s.units.some((u) => u.hex === h.id))!.id;
     let n = 0;
-    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.barrage') && n < 80) { s = advanceStep(ctx, s); n++; }
+    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.barrage') && n < 80) { s = advanceStep(ctx, autoLoss(ctx, s)); n++; }
     const ids = units.map((u) => u.id);
     const home = s.units.find((u) => u.id === ids[0])!.hex!;
     s.units.find((u) => u.id === ids[0])!.hex = far;
-    s = advanceStep(ctx, s); // → 소련 보급 페이즈: 검사
+    s = advanceStep(ctx, autoLoss(ctx, s)); // → 소련 보급 페이즈: 검사
     expect(cbMarkers(s).tankDg).toContain(name);
     expect(s.units.filter((u) => ids.includes(u.id) && onMap(u)).every((u) => u.mode === 'dg')).toBe(true);
     expect(s.log.some((l) => /3\.5c 전차 군단 밀집/.test(l))).toBe(true);
     // 소련 정리 페이즈를 지나 추축 턴으로 넘어가도 DG가 유지된다
-    while (phasingSide(s.pos) === 'allied') s = advanceStep(ctx, s);
-    s = advanceStep(ctx, s);
+    while (phasingSide(s.pos) === 'allied') s = advanceStep(ctx, autoLoss(ctx, s));
+    s = advanceStep(ctx, autoLoss(ctx, s));
     const live = () => s.units.filter((u) => ids.includes(u.id) && onMap(u)); // 떼어 놓은 유닛은 보급이 끊겨 없어질 수 있다
     expect(live().length).toBeGreaterThanOrEqual(2);
     expect(live().every((u) => u.mode === 'dg')).toBe(true);
     // 다시 모으고 다음 소련 이동 페이즈를 끝내면 풀린다
     n = 0;
-    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.barrage') && n < 80) { s = advanceStep(ctx, s); n++; }
+    while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.barrage') && n < 80) { s = advanceStep(ctx, autoLoss(ctx, s)); n++; }
     const moved = s.units.find((u) => u.id === ids[0])!;
     if (onMap(moved)) moved.hex = home;
-    s = advanceStep(ctx, s);
+    s = advanceStep(ctx, autoLoss(ctx, s));
     expect(cbMarkers(s).tankDg).not.toContain(name);
     expect(cbMarkers(s).tankDgUnits).toEqual([]);
   }, 120000);
@@ -2100,7 +2101,7 @@ describe('GBII 승리 점수 (4.6)', () => {
 describe('노동자 경보 부대 (3.5f)', () => {
   const toSovietReaction = (s0: GameState): GameState => {
     let s = autoSetupAll(ctx, beginGame(ctx, s0));
-    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'axis' && currentStep(s.pos).id === 're.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'axis' && currentStep(s.pos).id === 're.move'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     return s;
   };
   it('배치 구역: GBII 48열 동쪽·EatG A25열 동쪽의 도시·마을, Case Blue는 도시만', () => {
@@ -2215,7 +2216,7 @@ describe('소련 보충표 두 번 (1.13b)', () => {
   it('소련 증원 페이즈에, EatG 지도 C에 추축 전투 유닛이 있을 때 턴에 한 번 더 굴린다', () => {
     let s = build('cbgb2-cb-7-3-7-4');
     s = autoSetupAll(ctx, beginGame(ctx, s));
-    for (let n = 0; n < 60 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    for (let n = 0; n < 60 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
     expect(currentStep(s.pos).id).toBe('reinforcement');
     for (const u of s.units) if (u.side === 'axis' && u.hex?.startsWith('EatG C')) u.hex = null;
     expect(secondReplProblem(s)).toMatch(/추축 전투 유닛이 없음/);
@@ -2359,7 +2360,7 @@ describe('1941–42년 겨울 (2.3)', () => {
 describe('대규모 공세 (3.1)', () => {
   const toStep = (s0: any, side: string, id: string) => {
     let s = s0, n = 0;
-    while (!(phasingSide(s.pos) === side && currentStep(s.pos).id === id) && n < 80) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); n++; }
+    while (!(phasingSide(s.pos) === side && currentStep(s.pos).id === id) && n < 80) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); n++; }
     expect(phasingSide(s.pos)).toBe(side); expect(currentStep(s.pos).id).toBe(id);
     return s;
   };
@@ -2378,7 +2379,7 @@ describe('대규모 공세 (3.1)', () => {
     s = toStep(s, 'allied', 'mv.move');
     if (s.pos.turn === s.scenario!.startTurn && s.pos.firstPlayer !== 'allied') {
       expect(massiveProblem(s)).toMatch(/첫 턴/);
-      s = advanceStep(ctx, s);
+      s = advanceStep(ctx, autoLoss(ctx, s));
       s = toStep(s, 'allied', 'mv.move');
     }
     const t = s.pos.turn;
@@ -2391,12 +2392,12 @@ describe('대규모 공세 (3.1)', () => {
     expect(CBGB2_RULES.hexActions!(s, map, anyHex)[0]!.disabled).toMatch(/진행 중/);
     // 이동 → 포격 → 보급 → (반응 건너뜀) → 전투
     const seen: string[] = [];
-    while (s.pos.turn === t && phasingSide(s.pos) === 'allied') { s = advanceStep(ctx, s); seen.push(currentStep(s.pos).id); }
+    while (s.pos.turn === t && phasingSide(s.pos) === 'allied') { s = advanceStep(ctx, autoLoss(ctx, s)); seen.push(currentStep(s.pos).id); }
     expect(seen).toContain('cb.barrage');
     expect(seen.some((x) => x.startsWith('re.'))).toBe(false);
     expect(s.log.some((l) => /건너뜀: 반응 페이즈/.test(l))).toBe(true);
     // 다음 턴: 굴림 없이 소련 선공, 다음 턴에도 선언 불가(진행 중), 그 다음 턴은 가능
-    while (!(s.pos.turn === t + 1 && s.pos.playerTurn === 1)) s = advanceStep(ctx, s);
+    while (!(s.pos.turn === t + 1 && s.pos.playerTurn === 1)) s = advanceStep(ctx, autoLoss(ctx, s));
     expect(s.pos.firstPlayer).toBe('allied');
     expect(s.firstPlayerRolls).toBeUndefined();
     s = toStep(s, 'allied', 'mv.move');
@@ -2405,7 +2406,7 @@ describe('대규모 공세 (3.1)', () => {
     // 둘째 턴에는 반응 페이즈가 있다
     s = toStep(s, 'allied', 're.move');
     expect(s.pos.turn).toBe(t + 1);
-    while (s.pos.turn < t + 3) s = advanceStep(ctx, s);
+    while (s.pos.turn < t + 3) s = advanceStep(ctx, autoLoss(ctx, s));
     expect(s.log.filter((l) => /경보 대대 굴림 \(2\.6e\)/.test(l)).length).toBe(2);
     expect(cbMarkers(s).massive).toMatchObject({ turns: [t], alertRolls: 0, left: 3 });
     s = toStep(s, 'allied', 'mv.move');
@@ -2434,9 +2435,9 @@ describe('대규모 공세 (3.1)', () => {
     expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'flight', anyHex)).toThrow(/첫 턴/);
     const t = s.pos.turn;
     const seen: string[] = [];
-    while (s.pos.turn === t && phasingSide(s.pos) === 'allied') { s = advanceStep(ctx, s); seen.push(currentStep(s.pos).id); }
+    while (s.pos.turn === t && phasingSide(s.pos) === 'allied') { s = advanceStep(ctx, autoLoss(ctx, s)); seen.push(currentStep(s.pos).id); }
     expect(seen.some((x) => x.startsWith('re.'))).toBe(false);
-    while (!(s.pos.turn === t + 1 && s.pos.playerTurn === 1)) s = advanceStep(ctx, s);
+    while (!(s.pos.turn === t + 1 && s.pos.playerTurn === 1)) s = advanceStep(ctx, autoLoss(ctx, s));
     expect(s.pos.firstPlayer).toBe('allied');
   }, 180000);
   it('네 번 쓰면 끝', () => {
@@ -2575,7 +2576,7 @@ describe('Case Blue + GBII 시나리오', () => {
       s = autoSetupAll(ctx, s);
       let steps = 0;
       while (!s.over && s.pos.turn <= s.lastTurn && steps < 600) {
-        try { s = advanceStep(ctx, s); } catch (err) { throw new Error(`${id} ${JSON.stringify(s.pos)}: ${(err as Error).message}`); }
+        try { s = advanceStep(ctx, autoLoss(ctx, s)); } catch (err) { throw new Error(`${id} ${JSON.stringify(s.pos)}: ${(err as Error).message}`); }
         if (s.setupPhase) s = autoSetupAll(ctx, s);
         steps++;
       }

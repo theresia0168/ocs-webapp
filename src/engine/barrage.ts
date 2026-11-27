@@ -121,18 +121,19 @@ export function chooseBarrageLoss(s: GameState, unitIds: string[]): void {
   if (!pl) throw new RuleError('고를 포격 손실이 없음');
   if (unitIds.length !== pl.n) throw new RuleError(`스텝을 잃을 유닛을 ${pl.n}번 고르세요 (같은 유닛을 여러 번 골라도 됨)`);
   const left = new Map<string, number>();
-  for (const u of combatUnitsAt(s, pl.hex, pl.side)) left.set(u.id, stepsLeft(u));
+  for (const u of combatUnitsAt(s, pl.hex, pl.side)) if (!pl.unitIds || pl.unitIds.includes(u.id)) left.set(u.id, stepsLeft(u));
   for (const id of unitIds) {
     const n = left.get(id);
-    if (n === undefined) throw new RuleError('그 헥스의 포격받은 유닛만');
+    if (n === undefined) throw new RuleError(pl.unitIds ? '손실 판정을 받은 유닛만 (보급 부족 유닛 12.8b)' : '그 헥스의 포격받은 유닛만');
     if (n <= 0) throw new RuleError('남은 스텝보다 많이 고름');
     left.set(id, n - 1);
   }
   const names: string[] = [];
   for (const id of unitIds) { const u = s.units.find((x) => x.id === id)!; loseStep(s, u); names.push(u.name); }
-  logp(s, `  포격 손실 ${pl.n}스텝 (${pl.why}): ${names.join(', ')} — 목표 쪽이 고름 (10.0a)`);
-  if (!combatUnitsAt(s, pl.hex, pl.side).length) (s.barrageClearedHexes ??= []).push(pl.hex);
-  s.pendingLoss = null;
+  logp(s, pl.unitIds ? `  ${pl.hex} 보급 부족 손실 ${pl.n}스텝: ${names.join(', ')} — 소유자가 고름 (12.8b)` : `  포격 손실 ${pl.n}스텝 (${pl.why}): ${names.join(', ')} — 목표 쪽이 고름 (10.0a)`);
+  if (!pl.unitIds && !combatUnitsAt(s, pl.hex, pl.side).length) (s.barrageClearedHexes ??= []).push(pl.hex);
+  s.pendingLoss = s.pendingLossNext?.shift() ?? null;
+  if (s.pendingLossNext && !s.pendingLossNext.length) delete s.pendingLossNext;
 }
 
 function colLabel(i: number): string {

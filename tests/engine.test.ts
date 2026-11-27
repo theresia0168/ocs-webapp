@@ -2179,6 +2179,29 @@ describe('공수 강하 계획 (14.10b·c)', () => {
   });
 });
 
+describe('보급 부족 손실은 소유자가 고름 (12.8b)', () => {
+  it('보급 부족 유닛이 둘 이상이면 손실 고르기 대기 — 그 헥스의 보급 부족 유닛만 고를 수 있음', () => {
+    const ctx = ctxOf(synth({}, [], 16));
+    let found: GameState | null = null;
+    for (let seed = 1; seed <= 400 && !found; seed++) {
+      const g = mkState([makeUnit(def('a', 'allied', 'leg', 4, { steps: 3, re: 3, ar: 1 }), '5.14'), makeUnit(def('b', 'allied', 'leg', 4, { steps: 2, re: 2, ar: 1 }), '5.14')]);
+      g.rng.seed = seed;
+      for (const u of g.units) u.outOfSupply = true;
+      runSupplyPhase(g, ctx, 'allied');
+      if (g.pendingLoss) found = g;
+    }
+    expect(found).toBeTruthy();
+    const g = found!;
+    expect(g.pendingLoss!.unitIds).toEqual(['a', 'b']);
+    expect(g.units.every((u) => u.stepsLost === 0)).toBe(true);
+    const ids = Array.from({ length: g.pendingLoss!.n }, (_, i) => (i === 0 ? 'b' : 'a'));
+    const g2 = Actions.chooseLoss(ctx, g, ids);
+    expect(g2.pendingLoss).toBeNull();
+    expect(g2.units.find((u) => u.id === 'b')!.stepsLost).toBe(1);
+    expect(g2.log.some((l) => l.includes('12.8b'))).toBe(true);
+  });
+});
+
 describe('9.14h 항구 노획: 항구가 여럿인 헥스(ports)도 적 항구로 봄', () => {
   it('적 소유 항구 헥스에 들어가면 노획 판정 대상', () => {
     const m = synth();
