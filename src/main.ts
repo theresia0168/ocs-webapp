@@ -2095,7 +2095,26 @@ const hexLinks = (html: string) => html.replace(/(^|[\s(·,:→])(\d{1,2}\.\d{2}
 /** 전투 보급 지정 (12.4: 어느 저장소에서 낼지는 플레이어가). 열쇠(목표·유닛·전투)가 바뀌면 기본값으로 */
 let supKey = '';
 let supPlan: SupplyPlan | null = null;
-let supView: { def: SupplyPlan; max: Record<string, number> } | null = null;
+let supView: { def: SupplyPlan; max: Record<string, number>; rows: SupRow[]; need: number } | null = null;
+/** 보급원을 지도에서: 저장소 헥스를 누를 때마다 그 헥스에서 모자란 만큼(다시 누르면 뺌), 다 차면 창으로 돌아감 */
+function supMapPick(): void {
+  if (!supView) return;
+  const v = supView;
+  const sum = (p: SupplyPlan) => Object.values(p).reduce((a, n) => a + n, 0);
+  const cur = supPlan ?? v.def;
+  const t = (n: number) => (n >= 999 ? '무제한' : fmtTokens(n));
+  startPick(`보급원 — 저장소 헥스를 누르면 거기서 (지정 ${t(sum(cur))} / 필요 ${t(v.need)}, 다시 누르면 뺌, 다른 곳 = 끝)`, new Set(v.rows.map((r) => r.hex)), (h) => {
+    const p: SupplyPlan = { ...(supPlan ?? v.def) };
+    const here = v.rows.filter((r) => r.hex === h);
+    if (here.some((r) => p[r.id])) for (const r of here) delete p[r.id];
+    else {
+      let rest = v.need - sum(p);
+      for (const r of here) { const take = Math.min(r.tokens, Math.max(0, rest)); if (take > 0) { p[r.id] = take; rest -= take; } }
+    }
+    supPlan = p;
+    if (sum(p) < v.need) supMapPick(); else render();
+  });
+}
 type SupRow = { id: string; hex: string; tokens: number; direct: boolean; via: string[] };
 function supplyRows(side: Side, units: Unit[], g: GameState = game): SupRow[] {
   const m = new Map<string, SupRow>();
@@ -2123,11 +2142,11 @@ function defaultDefPlan(side: Side, defs: Unit[], cost: number): SupplyPlan {
 function supplyTable(key: string, rows: SupRow[], def: SupplyPlan, need: number, editable: boolean, what: string): { html: string; ok: boolean; plan: SupplyPlan | undefined } {
   if (supKey !== key) { supKey = key; supPlan = null; }
   const plan = supPlan ?? def;
-  supView = { def, max: Object.fromEntries(rows.map((r) => [r.id, r.tokens])) };
+  supView = { def, max: Object.fromEntries(rows.map((r) => [r.id, r.tokens])), rows, need };
   const sum = Object.values(plan).reduce((a, n) => a + n, 0);
   const ok = sum === need;
   const t = (n: number) => (n >= 999 ? '무제한' : n ? fmtTokens(n) : '0');
-  const html = `<div class="supbox"><div class="suph"><b>${esc(what)}</b> — 지정 <b class="${ok ? '' : 'bad'}">${t(sum)}</b> / 필요 ${t(need)}${editable && supPlan ? ` <button data-act="sup:reset">기본값으로</button>` : ''}</div>`
+  const html = `<div class="supbox"><div class="suph"><b>${esc(what)}</b> — 지정 <b class="${ok ? '' : 'bad'}">${t(sum)}</b> / 필요 ${t(need)}${editable && rows.length ? ` <button data-act="sup:map" title="창을 접고 지도에서 저장소 헥스를 눌러 고름">🗺 지도에서 고르기</button>` : ''}${editable && supPlan ? ` <button data-act="sup:reset">기본값으로</button>` : ''}</div>`
     + (rows.length ? rows.map((r) => `<div class="sprow ${plan[r.id] ? 'on' : ''}">${hexLink(r.hex)}<span class="spsrc">${t(r.tokens)} · ${r.direct ? '직접' : `사령부 ${r.via.map(hexLink).join(', ')}`}</span>`
       + `<span class="spamt">${editable ? `<button data-act="sup:-:${r.id}" ${plan[r.id] ? '' : 'disabled'}>−</button>` : ''}<b>${t(plan[r.id] ?? 0)}</b>${editable ? `<button data-act="sup:+:${r.id}" ${(plan[r.id] ?? 0) < r.tokens ? '' : 'disabled'}>+</button>` : ''}</span></div>`).join('')
       : '<div class="afnote">닿는 저장소 없음</div>')
@@ -2406,6 +2425,9 @@ function renderCombatFight(): void {
         const tip = o - k ? (p.overrun ? '후퇴하면 전진할 수 없고 이번 이동이 끝남 (8.1f, 9.12g B)' : '후퇴하면 전진할 수 없음 (9.12g B)') : '후퇴하지 않으면 방어측이 헥스를 비울 때 전진' + (p.overrun ? ' — 오버런은 필수 (8.0)' : '할 수 있음');
         b.push(btn(o ? `옵션: ${k}스텝 손실 + ${o - k}헥스 후퇴${o - k ? (p.overrun ? ' (전진 불가·이동 끝)' : ' (전진 불가)') : ''}` : '적용', `pa:${k}`, tip));
       }
+      // 공격 스택이 한 헥스면 후퇴 도착지를 지도에서 고를 수 있음 (9.12c)
+      const aHexes = new Set(p.attackerIds.map(U).filter((u) => u && !u.dead).map((u) => u!.hex));
+      if (o && !p.beach && aHexes.size === 1) for (let k = o - 1; k >= 0; k--) b.push(btn(`${o - k}헥스 후퇴 — 도착지를 지도에서`, `papick:${k}`, '후퇴하면 전진할 수 없음 (9.12g B)'));
       btns = (ordering && lossPicked.length ? btn('순서 처음으로', 'cblossreset') : '') + b.join('');
     }
   } else if (p.stage === 'defender') {
@@ -3147,6 +3169,14 @@ async function onAct(a: string): Promise<void> {
     case 'pa': run(cmd('attackerChoice', { optionAsLoss: Number(x), lossOrder })); break;
     case 'pd': run(cmd('defenderChoice', { optionAsLoss: Number(x), lossOrder })); break;
     case 'pdfull': run(cmd('defenderChoice', { applyIgnorableOption: true, optionAsLoss: 0, lossOrder })); break;
+    case 'papick': {
+      const p = game.pending!; const asLoss = Number(x); const n = p.result.attacker.option - asLoss;
+      const atk = p.attackerIds.map(U).filter((u) => u && !u.dead) as Unit[];
+      const opts = atk.length ? retreatOptions(game, map, atk, atk[0]!.hex!, n, [p.defenderHex]) : [];
+      if (!opts.length) { flash('후퇴할 곳 없음 — 그 몫은 손실로'); return; }
+      startPick(`공격측 후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('attackerChoice', { optionAsLoss: asLoss, retreatTo: h, lossOrder })));
+      break;
+    }
     case 'pdpick': {
       const p = game.pending!; const asLoss = Number(x); const n = p.result.defender.option - asLoss;
       const def = p.defenderIds.map(U).filter((u) => u && !u.dead && u.hex === p.defenderHex);
@@ -3209,6 +3239,7 @@ async function onAct(a: string): Promise<void> {
     case 'sup': {
       if (!supView) return;
       if (x === 'reset') { supPlan = null; render(); break; }
+      if (x === 'map') { supPlan = {}; supMapPick(); break; }
       const plan: SupplyPlan = { ...(supPlan ?? supView.def) };
       const cur = plan[y!] ?? 0;
       if (x === '+' && cur < (supView.max[y!] ?? 0)) plan[y!] = cur + 1;

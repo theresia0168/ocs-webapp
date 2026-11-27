@@ -2926,3 +2926,22 @@ describe('방어측 지형 고르기 (9.4b)', () => {
     expect(() => Actions.defSupply(ctx, mk(), true, undefined, undefined, 'swamp')).toThrow(RuleError);
   });
 });
+
+describe('공격측 후퇴 도착지 (9.12c)', () => {
+  it('공격 스택이 한 헥스면 고른 도착지로 후퇴', () => {
+    const m = synth();
+    const ctx = ctxOf(m);
+    const a = makeUnit(def('a', 'allied', 'leg', 4, { steps: 2, re: 2 }), '6.05'); a.orientation = 'combat';
+    const d = makeUnit(def('d', 'axis', 'leg', 4), '6.06');
+    const s0 = mkState([a, d]);
+    const opts = retreatOptions(s0, m, [s0.units[0]!], '6.05', 1, ['6.06']);
+    expect(opts.length).toBeGreaterThan(1);
+    const want = opts[opts.length - 1]!.dest;
+    let s = mkState([a, d]);
+    s.pos = { ...s.pos, playerTurn: 1, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.combat') };
+    s.pending = { kind: 'combat', id: 1, overrun: false, attackerSide: 'allied', defenderHex: '6.06', attackerIds: ['a'], defenderIds: ['d'], enemyHexesAtStart: ['6.05'], attackHexes: ['6.05'], arAttacker: 'a', arDefender: 'd',
+      result: { attacker: { loss: 0, option: 1 }, defender: { loss: 0, option: 0 }, text: 'Ao1 D-' }, stage: 'attacker', attackerRetreated: false, suppliedAttackers: ['a'], exploitEligible: false, summary: [] };
+    s = Actions.attackerChoice(ctx, s, { optionAsLoss: 0, retreatTo: want });
+    expect(s.units.find((u) => u.id === 'a')!.hex).toBe(want);
+  });
+});

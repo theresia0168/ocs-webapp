@@ -499,7 +499,8 @@ export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
       for (const u of left) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
       for (const [h, list] of byHex) {
         const opts = retreatOptions(s, ctx.map, list, h, ret, [p.defenderHex]);
-        const pick = autoRetreat(opts, [p.defenderHex]);
+        // 공격 스택이 한 헥스면 플레이어가 고른 도착지 (9.12c — 후퇴는 각자 자기 유닛), 아니면 자동
+        const pick = (byHex.size === 1 && ch.retreatTo ? opts.find((x) => x.dest === ch.retreatTo) : undefined) ?? autoRetreat(opts, [p.defenderHex]);
         if (!pick) { logp(s, `  ${h}: 후퇴 불가 → 남은 옵션을 손실로`); applyStepLosses(s, list, ret, true, took); continue; }
         // 9.12d 따라붙기: 그 헥스의 같은 편 Organic 트럭도 함께 (방어측과 같게)
         const tag = unitsAt(s, h).filter((u) => u.side === list[0]!.side && u.kind === 'transport' && u.organic && !list.includes(u));
