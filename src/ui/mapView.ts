@@ -6,6 +6,7 @@ import type { MapData } from '../engine/mapdata';
 import type { ReachNode } from '../engine/movement';
 import type { GameState } from '../engine/game';
 import { dumpHex } from '../engine/game';
+import { currentStep } from '../engine/sequence';
 import { stackOrder as fogStackOrder, visibleTopAir } from '../engine/fog';
 import { otherSide as otherSideOf, face, fmtTokens, modeName, onMap, stepsLeft, type Unit } from '../engine/units';
 
@@ -1007,7 +1008,12 @@ export class MapView {
       if (list.length > 1) this.badge(x + S - 2, y + 2, `${list.length}`, '#111', '#ffde3b', 11);
       const onShip = list.reduce((a, sh) => a + g.dumps.filter((d) => d.onUnitId === sh.id).reduce((s2, d) => s2 + d.tokens, 0) + (sh.cargoTokens ?? 0), 0);
       if (onShip > 0 && !this.hidden(top.side)) this.drawCarried(x, y + S, onShip, S);
-      if (list.some((sh) => sh.portDeployed)) this.badge(x + S / 2, y + S + 8, 'LST 항구', '#1f4d7a', '#fff', 12);
+      if (list.some((sh) => sh.portDeployed)) {
+        // 18.4f E: 전환한 페이즈에는 작동 안 함 (보급원·해상 수송은 다음 페이즈부터)
+        const gp = this.state.game?.pos;
+        const fresh = !!gp && list.some((sh) => sh.portDeployed && sh.deployedAt === `${gp.turn}:${gp.playerTurn}:${currentStep(gp).phase}`);
+        this.badge(x + S / 2, y + S + 8, fresh ? 'LST 항구 · 다음 페이즈부터' : 'LST 항구', fresh ? '#555' : '#1f4d7a', '#fff', 12);
+      }
       this.hits.push({ id: `ship:${top.id}`, hex: hx, x, y, w: S, h: S });
     }
   }

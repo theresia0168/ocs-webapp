@@ -9,6 +9,7 @@ import { SICILY2_RULES } from '../src/rules/sicily2';
 import { drawPath, type Ctx } from '../src/engine/supply';
 import { buildSicily2Scenario } from '../src/scenarios/sicily2-build';
 import { pendD, pendL, shipsDone } from './sicily2-helpers';
+import { currentStep } from '../src/engine/sequence';
 
 const read = (p: string) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf-8'));
 
@@ -116,6 +117,10 @@ describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
     const ax = s.units.find((u) => u.side === 'axis' && !u.dead && u.hex && map.hex(u.hex) && u.faces.combat?.attackCapable && !u.coastal)!;
     ax.hex = map.neighbors('55.06').find((h) => map.isLand(h) && !s.units.some((u) => u.hex === h))!; ax.orientation = 'combat'; ax.mode = null; ax.outOfSupply = false;
     expect(SICILY2_RULES.supplySources(s, map, 'allied')).toContain('55.06');
+    // 18.4f E: 전환한 페이즈에는 작동 안 함 — 다음 페이즈부터 보급원
+    lst.deployedAt = `${s.pos.turn}:${s.pos.playerTurn}:${currentStep(s.pos).phase}`;
+    expect(SICILY2_RULES.supplySources(s, map, 'allied')).not.toContain('55.06');
+    lst.deployedAt = 'old';
     // 아군 전투 유닛이 없으면 ZOC가 무효화되지 않아 보급원 아님
     for (const u of s.units) if (u.side === 'allied' && u.hex === '55.06') u.hex = '54.02';
     expect(SICILY2_RULES.supplySources(s, map, 'allied')).not.toContain('55.06');
