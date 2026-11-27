@@ -63,6 +63,7 @@ const REG = {
   toggleSupplySkip: noCtx(toggleSupplySkip), toggleSupplyPrefer: noCtx(toggleSupplyPrefer),
   rail: Actions.rail, sea: Actions.sea, lstPort: Actions.lstPort, ferry: Actions.ferry,
   loadTruck: noCtx(Actions.loadTruck), unloadTruck: Actions.unloadTruck,
+  splitTransport: Actions.splitTransport, combineTransports: Actions.combineTransports,
   makeExtender: Actions.makeExtender, collapseExtender: noCtx(Actions.collapseExtender), blowDump: noCtx(Actions.blowDump),
   moveShip: Actions.moveShip, loadLC: Actions.loadLC, land: Actions.land,
   mergeLC: Actions.mergeLC, splitLC: noCtx(Actions.splitLC), dukwToSea: Actions.dukwToSea, dukwToLand: Actions.dukwToLand,

@@ -2148,11 +2148,13 @@ function selectionActions(): string {
     const single = us.filter((u) => onMap(u) && needsFuel(u) && !hasFuel(game, ctx, u));
     if (single.length && !forms.length) b.push(`<span class="muted">연료 없는 유닛은 움직일 때 1T씩 자동 (12.5c C)</span>`);
   }
+  // 13.2c: 같은 헥스의 수송 포인트를 둘 이상 고르면 합치기
+  if (st.id === 'mv.move' && us.length >= 2 && us.every((u) => u.kind === 'transport' && onMap(u) && u.hex === us[0]!.hex && u.side === acting())) b.push(btn(`수송 포인트 합치기 (${us.reduce((a, u) => a + (u.points ?? 1), 0)}포인트)`, 'tcomb', '13.2c: MP 없이, 같은 종류끼리만 (편제·정규 트럭, 트럭·마차는 따로)'));
   if (us.length === 1) {
     const u = us[0]!;
     if (onMap(u)) {
       if (st.groundMove === 'movement') {
-        if (u.kind === 'transport') b.push(btn('적재', `load:${u.id}`), btn('하역', `unload:${u.id}`), ...(ctx.rules.noExtenders ? [] : [btn('확장기지로 변환', `extender:${u.id}`)]));
+        if (u.kind === 'transport') b.push(btn('적재', `load:${u.id}`), btn('하역', `unload:${u.id}`), ...((u.points ?? 1) > 0.5 && st.id === 'mv.move' ? [btn('나누기', `tsplit:${u.id}`, '13.2c: MP 없이 수송 포인트를 둘로 (실린 짐은 이 카운터에 남음)')] : []), ...(ctx.rules.noExtenders ? [] : [btn('확장기지로 변환', `extender:${u.id}`)]));
         if (u.kind === 'extender') b.push(btn('수송 유닛으로 복귀', `collapse:${u.id}`));
         if (u.orientation === 'move' && u.mode === null) {
           const lb = landedTransportBlock(u); // 4.7d: 상륙정으로 들어온 페이즈엔 다른 수송 불가
@@ -3184,12 +3186,12 @@ function render(): void {
 // ---------------- 버튼 처리 ----------------
 
 /** 페이지 안 대화 상자 (브라우저 prompt·confirm 대신 — Artifact 화면에서는 그 창이 뜨지 않음) */
-function dialog(o: { title: string; text?: string; input?: number; max?: number; chips?: Array<[string, number]>; choices?: Array<[string, string]>; ok?: string }): Promise<string | null> {
+function dialog(o: { title: string; text?: string; input?: number; max?: number; chips?: Array<[string, number]>; choices?: Array<[string, string]>; ok?: string; /** 숫자 입력의 단위·간격 (없으면 보급 토큰 T, 1씩) */ unit?: string; step?: number }): Promise<string | null> {
   return new Promise((done) => {
     const el = $('dialog');
     const choices = o.choices ?? [];
     el.innerHTML = `<div class="dbox" role="dialog" aria-modal="true"><div class="dt">${esc(o.title)}</div>${o.text ? `<div class="dx">${esc(o.text)}</div>` : ''}`
-      + (o.input !== undefined ? `<div class="tokpick"><button data-step="-1" aria-label="1T 빼기">−</button><input id="dlgInput" type="number" min="0" step="1" ${o.max !== undefined ? `max="${o.max}"` : ''} value="${o.input}"><button data-step="1" aria-label="1T 더하기">+</button><span id="dlgFmt" class="muted"></span></div>` : '')
+      + (o.input !== undefined ? `<div class="tokpick"><button data-step="-${o.step ?? 1}" aria-label="빼기">−</button><input id="dlgInput" type="number" min="0" step="${o.step ?? 1}" ${o.max !== undefined ? `max="${o.max}"` : ''} value="${o.input}"><button data-step="${o.step ?? 1}" aria-label="더하기">+</button><span id="dlgFmt" class="muted"></span></div>` : '')
       + (o.chips?.length ? `<div class="btns chips">${o.chips.map(([l, v]) => `<button data-chip="${v}">${esc(l)}</button>`).join('')}</div>` : '')
       + `<div class="btns dfoot"><button data-dlg="__cancel">취소 (Esc)</button>${choices.map(([l, v], i) => `<button class="${i === 0 ? 'primary' : ''}" data-dlg="${esc(v)}">${esc(l)}</button>`).join('')}`
       + (choices.length ? '' : `<button class="primary" data-dlg="__ok">${esc(o.ok ?? '확인')} (Enter)</button>`) + '</div></div>';
@@ -3197,7 +3199,7 @@ function dialog(o: { title: string; text?: string; input?: number; max?: number;
     const inp = el.querySelector<HTMLInputElement>('#dlgInput');
     (inp ?? el.querySelector<HTMLButtonElement>('button.primary'))?.focus();
     inp?.select();
-    const fmtNow = () => { const f = el.querySelector('#dlgFmt'); if (f && inp) f.textContent = `= ${fmtTokens(Math.max(0, Number(inp.value) || 0))}`; };
+    const fmtNow = () => { const f = el.querySelector('#dlgFmt'); if (f && inp) f.textContent = o.unit ? `${Math.max(0, Number(inp.value) || 0)}${o.unit}` : `= ${fmtTokens(Math.max(0, Number(inp.value) || 0))}`; };
     fmtNow(); inp?.addEventListener('input', fmtNow);
     const finish = (v: string | null) => { el.hidden = true; el.innerHTML = ''; window.removeEventListener('keydown', key, true); done(v); };
     const key = (e: KeyboardEvent) => {
@@ -3816,6 +3818,13 @@ async function onAct(a: string): Promise<void> {
       break;
     }
     case 'breakdown': run(cmd('breakdown', x!)); break;
+    case 'tsplit': {
+      const t = U(x!); const p = t.points ?? 1;
+      const v = await dialog({ title: `${t.name} 나누기 (13.2c)`, text: `지금 ${p}포인트 — 떼어 낼 포인트 (0.5 단위). 실린 짐은 남는 쪽에`, input: Math.max(0.5, Math.floor(p / 2 * 2) / 2), max: p - 0.5, unit: '포인트', step: 0.5 });
+      if (v === null) return;
+      run(cmd('splitTransport', x!, Number(v))); break;
+    }
+    case 'tcomb': run(cmd('combineTransports', selUnits().filter((u) => u.kind === 'transport').map((u) => u.id))); break;
     case 'kill': if (await askYes('이 유닛을 제거할까요?', '스택 초과(4.8a)를 풀 때 씁니다', '제거')) run(cmd('eliminateUnit', x!)); break;
     case 'lcload': { const lc0 = game.ships.find((s2) => s2.id === [...selShip][0]); const t = await askTokens('같이 실을 보급', lc0?.hex ? groundTokens(lc0.hex, lc0.side) : null, 0); if (t === null) return; run(cmd('loadLC', [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
     case 'land': if (selHex) run(cmd('land', [...selShip][0]!, selHex!)); break;

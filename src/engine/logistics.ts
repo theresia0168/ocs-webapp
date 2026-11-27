@@ -129,6 +129,49 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
 
 // ---------------- 수송 유닛 (13.2) ----------------
 
+/** 13.2c: 같은 종류의 수송 포인트끼리만 합치고 나눔 — 편제(Organic) 트럭과 정규 트럭은 섞을 수 없음 */
+function sameTransportKind(a: Unit, b: Unit): boolean {
+  return a.side === b.side && a.kind === 'transport' && b.kind === 'transport' && a.faces.move.ma === b.faces.move.ma && a.faces.move.mobility === b.faces.move.mobility
+    && !!a.organic === !!b.organic && (a.formation ?? '') === (b.formation ?? '') && (a.nationality ?? '') === (b.nationality ?? '') && !isDukw(a) && !isDukw(b);
+}
+const carriedT = (s: GameState, id: string) => s.dumps.filter((d) => d.onUnitId === id).reduce((a, d) => a + d.tokens, 0);
+
+/** 13.2c 수송 포인트 나누기: 자기 이동 페이즈에, MP 없이. 나눈 몫은 같은 상태(쓴 MP·이동 끝)로 이어서 움직일 수 있음. 실린 짐은 원래 카운터에 남음 */
+export function splitTransport(s: GameState, id: string, pts: number): void {
+  needStep(s, ['mv.move'], '수송 포인트 나누기는 자기 이동 페이즈에만 (13.2c)');
+  const t = unitById(s, id);
+  if (t.kind !== 'transport' || !onMap(t) || t.side !== phasingSide(s.pos)) throw new RuleError('이 진영의 지도 위 수송 포인트만 (13.2c)');
+  const p = t.points ?? 1;
+  if (!(pts > 0 && pts < p) || (pts * 2) % 1) throw new RuleError(`0.5포인트 단위로, ${p}포인트보다 작게`);
+  if ((p - pts) * 4 + 1e-9 < carriedT(s, t.id)) throw new RuleError(`남는 ${p - pts}포인트에 실린 짐 ${carriedT(s, t.id)}T가 다 들어가지 않음 — 먼저 하역 (13.2c)`);
+  const copy = structuredClone(t);
+  copy.id = `${t.id}_s${s.nextId++}`; copy.points = pts;
+  t.points = p - pts;
+  s.units.push(copy);
+  logp(s, `${t.name}: ${p}포인트 → ${t.points} + ${pts}포인트로 나눔 (13.2c)`);
+}
+
+/** 13.2c 수송 포인트 합치기: 같은 헥스·같은 종류만. 짐은 합친 카운터로, 쓴 MP는 가장 많이 쓴 것 */
+export function combineTransports(s: GameState, ids: string[]): void {
+  needStep(s, ['mv.move'], '수송 포인트 합치기는 자기 이동 페이즈에만 (13.2c)');
+  const us = [...new Set(ids)].map((id) => unitById(s, id));
+  if (us.length < 2) throw new RuleError('합칠 수송 포인트를 둘 이상 고르세요');
+  const keep = us[0]!;
+  if (keep.kind !== 'transport' || !onMap(keep) || keep.side !== phasingSide(s.pos)) throw new RuleError('이 진영의 지도 위 수송 포인트만 (13.2c)');
+  for (const u of us.slice(1)) {
+    if (u.hex !== keep.hex) throw new RuleError('같은 헥스의 수송 포인트만 (13.2c)');
+    if (!sameTransportKind(keep, u)) throw new RuleError(`${u.name}: 다른 종류 — 편제 트럭과 정규 트럭, 트럭과 마차는 합칠 수 없음 (13.2c)`);
+  }
+  keep.points = us.reduce((a, u) => a + (u.points ?? 1), 0);
+  keep.mpSpent = Math.max(...us.map((u) => u.mpSpent));
+  keep.moved = us.some((u) => u.moved);
+  const gone = new Set(us.slice(1).map((u) => u.id));
+  for (const d of s.dumps) if (d.onUnitId && gone.has(d.onUnitId)) d.onUnitId = keep.id;
+  s.units = s.units.filter((u) => !gone.has(u.id));
+  s.activeIds = s.activeIds.filter((id) => !gone.has(id));
+  logp(s, `${us.map((u) => u.name).join(' + ')} → ${keep.name} ${keep.points}포인트로 합침 (13.2c)`);
+}
+
 /** 13.2f: 적재·하역은 트럭이 움직일 수 있을 때 인쇄 MA의 10%(반올림)를 내고 — 자기 이동 단계, 이동을 마치지 않았고 MP가 남아야 함 */
 function truckHandlingCost(s: GameState, t: Unit, what: string): number {
   const st = currentStep(s.pos);
@@ -143,7 +186,7 @@ function truckHandlingCost(s: GameState, t: Unit, what: string): number {
 
 export function loadTruck(s: GameState, truckId: string, tokens: number): void {
   const t = unitById(s, truckId);
-  if (t.kind !== 'transport') throw new RuleError('수송 유닛가 아님');
+  if (t.kind !== 'transport') throw new RuleError('수송 유닛이 아님');
   const cost = truckHandlingCost(s, t, '적재');
   const carried = s.dumps.filter((d) => d.onUnitId === t.id).reduce((a, d) => a + d.tokens, 0);
   if (carried + tokens > (t.points ?? 1) * 4) throw new RuleError(`용량 ${(t.points ?? 1)} SP 초과`);

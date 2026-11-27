@@ -2247,6 +2247,27 @@ describe('보급 부족 손실은 소유자가 고름 (12.8b)', () => {
   });
 });
 
+describe('13.2c 수송 포인트 나누기·합치기', () => {
+  const tr = (id: string, pts: number, hex = '5.05', organic = false) => makeUnit({ id, side: 'allied', name: id, kind: 'transport', points: pts, organic, formation: organic ? 'X' : undefined, faces: { move: { strength: 0, attackCapable: false, ma: 18, mobility: 'truck' } } } as UnitDef, hex, 'move');
+  it('이동 페이즈에 MP 없이 나누고 합침 — 짐은 남는 쪽·합친 쪽으로, 다른 종류·다른 헥스는 거부', () => {
+    const ctx = ctxOf(synth());
+    let s = goto(ctx, mkState([tr('a', 3), tr('b', 1), tr('o', 1, '5.05', true), tr('far', 1, '6.06')], { dumps: [{ id: 'd', side: 'allied', hex: null, tokens: 6, onUnitId: 'a' } as never] }), 'mv.move');
+    expect(() => Actions.splitTransport(ctx, s, 'a', 2.5)).toThrow(/하역/); // 남는 0.5포인트에 짐 6T가 안 들어감
+    s = Actions.splitTransport(ctx, s, 'a', 1);
+    const a = s.units.find((u) => u.id === 'a')!, part = s.units.find((u) => u.id.startsWith('a_s'))!;
+    expect(a.points).toBe(2); expect(part.points).toBe(1); expect(a.mpSpent).toBe(0);
+    expect(s.dumps.find((d) => d.id === 'd')!.onUnitId).toBe('a');
+    expect(() => Actions.combineTransports(ctx, s, ['a', 'o'])).toThrow(/다른 종류/);
+    expect(() => Actions.combineTransports(ctx, s, ['a', 'far'])).toThrow(/같은 헥스/);
+    s = Actions.combineTransports(ctx, s, ['b', part.id, 'a']);
+    const b = s.units.find((u) => u.id === 'b')!;
+    expect(b.points).toBe(4);
+    expect(s.units.some((u) => u.id === 'a' || u.id === part.id)).toBe(false);
+    expect(s.dumps.find((d) => d.id === 'd')!.onUnitId).toBe('b');
+    expect(() => Actions.splitTransport(ctx, goto(ctx, s, 'cb.combat'), 'b', 1)).toThrow(/이동 페이즈/);
+  });
+});
+
 describe('13.8d 공사 반경: 도보 경로로 2헥스 (바다·금지 지형은 못 건넘)', () => {
   it('사이가 바다로 막히면 직선 2헥스라도 공사 불가, 육지로 이어지면 가능', () => {
     const base = synth();

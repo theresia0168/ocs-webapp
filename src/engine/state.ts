@@ -633,6 +633,9 @@ export const Actions = {
   lstPort: (ctx: Ctx, p: GameState, lstId: string) => act(p, (s) => L.convertLstToPort(s, ctx, lstId)),
   ferry: (ctx: Ctx, p: GameState, unitId: string, route: number) => act(p, (s) => L.ferryCross(s, ctx, unitId, route)),
   loadTruck: (p: GameState, id: string, t: number) => act(p, (s) => L.loadTruck(s, id, t)),
+  /** 13.2c 수송 포인트 나누기·합치기 */
+  splitTransport: (_ctx: Ctx, p: GameState, id: string, pts: number) => act(p, (s) => L.splitTransport(s, id, pts)),
+  combineTransports: (_ctx: Ctx, p: GameState, ids: string[]) => act(p, (s) => L.combineTransports(s, ids)),
   unloadTruck: (ctx: Ctx, p: GameState, id: string, t: number) => act(p, (s) => L.unloadTruck(s, ctx.map, id, t)),
   makeExtender: (ctx: Ctx, p: GameState, id: string) => act(p, (s) => L.makeExtender(s, ctx, id)),
   collapseExtender: (p: GameState, id: string) => act(p, (s) => L.collapseExtender(s, id)),
