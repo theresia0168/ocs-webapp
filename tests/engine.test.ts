@@ -10,7 +10,7 @@ import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
 import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, railRoute, runSupplyPhase, type Ctx } from '../src/engine/supply';
 import { dropUnitsAt } from '../src/engine/air';
-import { resolveUnitBarrage } from '../src/engine/barrage';
+import { autoResolveLosses, resolveUnitBarrage } from '../src/engine/barrage';
 import { enemyNonCombatAt } from '../src/engine/game';
 import { oddsColumn, previewAttack, retreatOptions, specializedCombat } from '../src/engine/combat';
 import { enemyZoc } from '../src/engine/movement';
@@ -2250,6 +2250,11 @@ describe('포격 손실은 목표 쪽이 고름 (10.0a)', () => {
     expect(g.units.every((u) => u.stepsLost === 0)).toBe(true); // 아직 안 뗌
     expect(() => applyCommand(ctx, g, cmd('next'))).toThrow(/10\.0a/);
     expect(() => Actions.chooseLoss(ctx, g, ['a'])).toThrow(RuleError); // 손실 수만큼
+    // 옛 기록 리플레이: 손실 고르기 명령이 없으면 예전 자동 규칙으로 적용하고 다음 명령으로
+    const old = structuredClone(g);
+    autoResolveLosses(old);
+    expect(old.pendingLoss).toBeNull();
+    expect(old.units.reduce((x, u) => x + u.stepsLost + (u.dead ? 0 : 0), 0) + old.units.filter((u) => u.dead).length).toBeGreaterThan(0);
     const ids = Array.from({ length: g.pendingLoss!.n }, () => 'a');
     const g2 = Actions.chooseLoss(ctx, g, ids);
     expect(g2.pendingLoss).toBeNull();

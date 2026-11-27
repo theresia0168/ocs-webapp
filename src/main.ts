@@ -10,7 +10,7 @@ import {
 } from './engine/state';
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
-import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
+import { autoResolveLosses, barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
@@ -477,6 +477,8 @@ function replayState(i: number): GameState {
   let k = i; while (k > 0 && !r.marks.has(k)) k--;
   let s = cloneState(r.marks.get(k) ?? r.rec.start);
   for (let j = k; j < i; j++) {
+    // 옛 기록: 손실 고르기(10.0a·12.8b) 명령이 없던 때는 그 자리에서 자동으로 뗐음 — 같게 재현
+    if (s.pendingLoss && r.rec.cmds[j]!.c.t !== 'chooseLoss') { s = cloneState(s); autoResolveLosses(s); }
     s = applyCommand(ctx, s, r.rec.cmds[j]!.c);
     if ((j + 1) % 10 === 0 && !r.marks.has(j + 1)) r.marks.set(j + 1, cloneState(s));
   }

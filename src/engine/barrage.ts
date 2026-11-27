@@ -138,6 +138,19 @@ export function chooseBarrageLoss(s: GameState, unitIds: string[]): void {
   if (s.pendingLossNext && !s.pendingLossNext.length) delete s.pendingLossNext;
 }
 
+/** 옛 기록(손실 고르기 명령이 없던 때)의 리플레이용: 남은 손실 고르기를 예전 자동 규칙(약한 유닛부터)으로 적용 — 주사위 없음 */
+export function autoResolveLosses(s: GameState): void {
+  for (let i = 0; i < 50 && s.pendingLoss; i++) {
+    const pl = s.pendingLoss;
+    const list = combatUnitsAt(s, pl.hex, pl.side).filter((u) => !pl.unitIds || pl.unitIds.includes(u.id));
+    applyStepLosses(s, list, pl.n, false);
+    logp(s, `  ${pl.hex} 손실 ${pl.n}스텝 — 자동 (옛 기록)`);
+    if ((pl.kind ?? 'barrage') === 'barrage' && !combatUnitsAt(s, pl.hex, pl.side).length) (s.barrageClearedHexes ??= []).push(pl.hex);
+    s.pendingLoss = s.pendingLossNext?.shift() ?? null;
+    if (s.pendingLossNext && !s.pendingLossNext.length) delete s.pendingLossNext;
+  }
+}
+
 function colLabel(i: number): string {
   const c = BARRAGE_COLUMNS[i]!;
   if (c.min === -Infinity) return '1↓';
