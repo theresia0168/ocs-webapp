@@ -977,6 +977,8 @@ function onPlaceClick(place: string, m: ClickMods): void {
 }
 
 /** 펼친 스택 칸 (지도 아래쪽): 지도 위에 띄우지 않아 이웃 헥스를 가리지 않음. 카운터를 누르면 고르고 접힘 (Ctrl·여러 개 고르기면 그대로) */
+/** 펼친 스택 칸에서 길게 눌러 메뉴를 열었음 (뒤따르는 탭을 무시) */
+let dockLongFired = false;
 function renderStackDock(): void {
   const el = document.getElementById('stackDock'); if (!el) return;
   const hex = view.state.expandedHex;
@@ -991,7 +993,7 @@ function renderStackDock(): void {
     // 묶음(항모)별로 나눔
     const groups: Array<{ name?: string; list: typeof items }> = [];
     for (const it of items) { const last = groups[groups.length - 1]; if (last && last.name === it.group) last.list.push(it); else groups.push({ name: it.group, list: [it] }); }
-    el.innerHTML = `<div class="sdh"><b>${hexLink(hex)} · ${items.length}${unit}</b><span class="muted">누르면 고르고 접힘 · Ctrl = 여러 개</span><button data-act="expand:${hex}" title="접기 (Esc)">✕</button></div>`
+    el.innerHTML = `<div class="sdh"><b>${hexLink(hex)} · ${items.length}${unit}</b><span class="muted">누르면 고르고 접힘 · Ctrl = 여러 개 · 오른쪽 클릭(길게) = 모드</span><button data-act="expand:${hex}" title="접기 (Esc)">✕</button></div>`
       + `<div class="sdrow">${groups.map((gp) => `<div class="sdg">${gp.name ? `<div class="sdgl">${esc(gp.name)}</div>` : ''}<div class="sdgi">${gp.list.map((it) => `<canvas data-pick="${pre}:${esc(it.id)}" title="${esc(it.name)}"></canvas>`).join('')}</div></div>`).join('')}</div>`;
     el.dataset.key = key;
   }
@@ -3642,6 +3644,25 @@ function wireView(): void {
   view.onCounterClick = onCounterClick;
   view.onStackDblClick = onStackDblClick;
   view.onCounterMenu = onCounterMenu;
+  // 펼친 스택 칸: 오른쪽 클릭(휴대폰은 길게 누르기) = 지도 카운터와 같은 모드 메뉴
+  { const dock = $('stackDock');
+    const menuAt = (t: EventTarget | null, x: number, y: number): boolean => {
+      const pk = (t as HTMLElement | null)?.closest<HTMLElement>('#stackDock [data-pick]');
+      if (!pk || !pk.dataset.pick!.startsWith('u:')) return false;
+      onCounterMenu(pk.dataset.pick!.slice(2), x, y); return true;
+    };
+    dock.addEventListener('contextmenu', (e) => { e.preventDefault(); menuAt(e.target, e.clientX, e.clientY); });
+    let lp: { timer: number; x: number; y: number } | null = null;
+    const cancel = () => { if (lp) { clearTimeout(lp.timer); lp = null; } };
+    dock.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      cancel();
+      const t = e.target, x = e.clientX, y = e.clientY;
+      lp = { x, y, timer: window.setTimeout(() => { lp = null; if (menuAt(t, x, y)) dockLongFired = true; }, 550) };
+    });
+    dock.addEventListener('pointermove', (e) => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) cancel(); });
+    dock.addEventListener('pointerup', cancel); dock.addEventListener('pointercancel', cancel);
+  }
   view.onAirClick = onAirClick;
   view.onShipClick = onShipClick;
   view.onPlaceClick = onPlaceClick;
@@ -3956,6 +3977,7 @@ async function main(): Promise<void> {
     const act = t.closest<HTMLElement>('[data-act]');
     if (act) { closeMenu(); void onAct(act.dataset.act!); return; }
     const pk = t.closest<HTMLElement>('[data-pick]');
+    if (pk && dockLongFired && pk.closest('#stackDock')) { dockLongFired = false; return; } // 길게 눌러 메뉴를 연 뒤의 탭은 고르기가 아님
     if (pk) {
       const [kind, id] = [pk.dataset.pick!.slice(0, 1), pk.dataset.pick!.slice(2)];
       const m: ClickMods = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, right: false };
