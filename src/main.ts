@@ -154,6 +154,22 @@ function combatTargets(): Map<HexId, AttackTarget> {
   if (tgCache?.key !== key) tgCache = { key, v: attackTargets(game, ctx, side) };
   return tgCache.v;
 }
+/** 이동 단계: 고른 스택이 지금 오버런할 수 있는 이웃 적 헥스 (엔진으로 미리 해 봄 — MP·모드·연료·지형 8.1 조건 모두) */
+let ovTgCache: { key: string; v: Set<HexId> } | null = null;
+function overrunTargets(): Set<HexId> {
+  if (!step().groundMove || game.pending || !sel.size) return new Set();
+  const us = selUnits(); const h = us[0]?.hex;
+  if (!h || !map.hex(h) || us.some((u) => u.hex !== h || u.side !== acting())) return new Set();
+  const key = `${history.length}|${game.log.length}|${[...sel].join(',')}`;
+  if (ovTgCache?.key === key) return ovTgCache.v;
+  const out = new Set<HexId>();
+  for (const n of map.neighbors(h)) {
+    if (!combatUnitsAt(game, n, otherSide(us[0]!.side)).length) continue;
+    try { applyCommand(ctx, game, cmd('overrun', [...sel], n, true, undefined)); out.add(n); } catch (e) { if (!(e instanceof RuleError)) throw e; }
+  }
+  ovTgCache = { key, v: out };
+  return out;
+}
 /** 확인 대기 중인 알림 (화면 위 가운데 창, 하나씩) */
 const noticeQ: Notice[] = [];
 
@@ -2921,7 +2937,7 @@ function render(): void {
     range: rangeOverlay(),
     spSources: spNeed()?.sources ?? null,
     fogSide: viewerSide(),
-    attackTargets: game.pending ? null : step().id.endsWith('barrage') ? (selAir.size ? null : new Set(barrageTargets().keys())) : new Set(combatTargets().keys()),
+    attackTargets: game.pending ? null : st.groundMove ? (overrunTargets().size ? overrunTargets() : null) : step().id.endsWith('barrage') ? (selAir.size ? null : new Set(barrageTargets().keys())) : new Set(combatTargets().keys()),
     attackedHexes: step().id === 'cb.combat' || step().id === 'ex.combat' ? new Set(game.attackedHexes) : step().id.endsWith('barrage') ? new Set(game.barragedHexes) : null,
     combatSpent: step().id === 'cb.combat' || step().id === 'ex.combat',
     fueledIds: fueledUnitIds(),

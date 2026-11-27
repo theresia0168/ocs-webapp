@@ -116,6 +116,7 @@ function unitChips(u: Unit): { t: string; k: ChipKind }[] {
   if (u.internal !== 'ok') out.push({ t: u.internal === 'low' ? '탄약부족' : '탄약고갈', k: 'warn' });
   if (u.coastal && !u.loyalty) out.push({ t: '충성?', k: 'warn' });
   if (u.landedMp !== undefined) out.push({ t: '상륙', k: 'act' });
+  if (u.zocHalt) out.push({ t: 'ZOC 정지', k: 'act' }); // 4.5a A: 더 이동은 못 하고 오버런만
   if (u.fired) out.push({ t: '포격함', k: 'act' });
   if (u.constructed) out.push({ t: '공사함', k: 'act' });
   if (u.steps > 1) out.push({ t: `${stepsLeft(u)}/${u.steps}`, k: 'info' });
