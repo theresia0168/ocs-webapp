@@ -31,7 +31,7 @@ const KHERSON_RAIL = 'CB F12.35';
  * 게임 상태를 받는 호출은 그 상태의 시나리오로 구역을 찾는다 — '지금 게임'에 기대지 않으므로 한 번에 여러 판을 다뤄도 섞이지 않는다.
  * 상태 없이 부르는 옛 호출(시나리오를 만드는 도중)만 마지막에 맞춘 구역(current)을 쓴다
  */
-interface PlayArea { hexes: Set<HexId>; sources: Record<Side, HexId[]> }
+interface PlayArea { hexes: Set<HexId> & { half?: ReadonlySet<HexId> }; sources: Record<Side, HexId[]>; half: Set<HexId> }
 /** 북쪽·남쪽 가장자리 (1.6a): 가장자리 헥스 전부와, 그 가운데 철도·도로·소로가 지나는 육지 헥스 */
 interface NsEdge { all: HexId[]; road: HexId[] }
 const nsCache = new Map<string, { north: NsEdge; south: NsEdge }>();
@@ -62,8 +62,51 @@ function computeArea(map: MapData, area: CbArea | undefined, key: string): void 
     if (zones.has(h.zone ?? '') || rects.some((r) => h.px.x >= r.x && h.px.x < r.x + r.w && h.px.y >= r.y && h.px.y < r.y + r.h)) hexes.add(id);
   }
   for (const h of area.hexes ?? []) if (map.hex(h)) hexes.add(h);
-  areaCache.set(key, { hexes, sources: edgeSourcesOf(map, hexes) });
+  const half = zoneEdgeRows(map, zones, hexes);
+  // 화면(지도 보기)이 반쪽 헥스를 반만 밝히고 경계를 일자로 그리도록 집합에 붙여 준다
+  (hexes as Set<HexId> & { half?: ReadonlySet<HexId> }).half = half;
+  areaCache.set(key, { hexes, half, sources: edgeSourcesOf(map, hexes) });
 }
+
+/**
+ * 종이 지도의 위·아래 테두리는 헥스 격자가 아니라 일자다. 지도마다 홀수 열은 xx.01–xx.35가 온전하고, 테두리 선은 맨 윗줄(xx.35)의
+ * 윗변과 맨 아랫줄(xx.01)의 아랫변을 지난다 — 그 선 위에 중심이 놓인 짝수 열 헥스는 반만 지도에 들어온다.
+ * 이웃 지도와 겹치는 줄은 데이터에 한쪽 지도의 이름으로만 들어 있으므로(위쪽 지도의 xx.01 = 아래쪽 지도의 xx.35),
+ * 구역(zone) 이름만으로 고르면 그 줄이 빠진다. 그래서 지도마다 행 번호로 테두리 선의 높이를 구해, 그 사이의 헥스를 모두 넣는다.
+ * hexes에 더하고(상태를 고친다), 테두리 선에 걸쳐 반만 들어오는 헥스의 집합을 돌려준다.
+ * 지도 끝에 따로 넣어 둔 반쪽 헥스(partial)는 건드리지 않는다.
+ */
+function zoneEdgeRows(map: MapData, zones: ReadonlySet<string>, hexes: Set<HexId>): Set<HexId> {
+  const dy = map.grid.dy, TOL = dy / 8; // 지도 이음매에서 격자가 몇 픽셀 어긋나 있다
+  const median = (v: number[]) => { const t = [...v].sort((p, q) => p - q); return t[Math.floor(t.length / 2)]!; };
+  const rects: Array<{ x0: number; x1: number; top: number; bot: number }> = [];
+  for (const z of zones) {
+    const own = [...map.hexes.values()].filter((h) => h.zone === z && !h.partial);
+    const odd = own.filter((h) => h.col % 2 === 1 && h.row >= 1);
+    if (!odd.length) continue;
+    // 테두리 선은 가까운 줄에서 잰다 (지도 그림마다 행 간격이 조금씩 달라, 멀리서 환산하면 몇 픽셀씩 밀린다)
+    const rows = odd.filter((h) => h.row <= 35).map((h) => h.row);
+    const minRow = Math.min(...rows), maxRow = Math.max(...rows);
+    const yRow = (row: number) => median(odd.filter((h) => h.row === row).map((h) => h.px.y));
+    // 온전한 지도는 홀수 열 35행. 겹치는 줄이 이웃 지도의 이름으로 들어가 한 줄 모자랄 수 있고(2행부터, 34행까지), 반 높이 지도는 있는 줄까지만
+    const bot = yRow(minRow) + (minRow <= 2 ? (minRow - 1) * dy : 0) + dy / 2;
+    const top = yRow(maxRow) - (maxRow >= 34 ? (35 - maxRow) * dy : 0) - dy / 2;
+    const xs = own.map((h) => h.px.x);
+    rects.push({ x0: Math.min(...xs) - TOL * 3, x1: Math.max(...xs) + TOL * 3, top, bot });
+  }
+  const half = new Set<HexId>();
+  for (const [id, h] of map.hexes) {
+    if (h.partial) continue;
+    const { x, y } = h.px;
+    const inRects = rects.filter((r) => x >= r.x0 && x <= r.x1 && y >= r.top - TOL && y <= r.bot + TOL);
+    if (!inRects.length) continue;
+    hexes.add(id);
+    // 어느 지도의 안쪽에도 들지 않고 테두리 선 위에 놓인 헥스 = 반쪽
+    if (!inRects.some((r) => y > r.top + TOL && y < r.bot - TOL)) half.add(id);
+  }
+  return half;
+}
+
 
 /** 구역의 서쪽·동쪽 가장자리 보급원 (1.6a·b: 가장자리는 '쓰는 지도' 기준) */
 function edgeSourcesOf(map: MapData, area: ReadonlySet<HexId> | null): Record<Side, HexId[]> {
@@ -71,7 +114,8 @@ function edgeSourcesOf(map: MapData, area: ReadonlySet<HexId> | null): Record<Si
   for (const [id, h] of map.hexes) {
     if (area && !area.has(id)) continue;
     if (!map.isLand(id) || h.partial) continue;
-    // 지도 끝의 반쪽 헥스(partial)는 없는 것으로 친다: 철도·도로는 온전한 헥스까지만 그려져 있다
+    // 지도 끝에 따로 넣은 반쪽 헥스(partial)는 없는 것으로 친다: 철도·도로는 온전한 헥스까지만 그려져 있다.
+    // 테두리 선에 걸친 반쪽 헥스(half)는 지도에 번호가 인쇄된 진짜 헥스라 그대로 센다
     const nb = h.neighbors.filter((n) => (!area || area.has(n)) && !map.hex(n)?.partial);
     if (nb.length >= 6) continue;
     // 이웃이 빠진 방향 = 구역 밖. 서쪽이 비면 서쪽 가장자리, 동쪽이 비면 동쪽 가장자리
@@ -160,6 +204,8 @@ export function cbPlayAreaOf(s: GameState, map: MapData): ReadonlySet<HexId> | n
 
 /** 구역 밖 헥스인가 (지도 일부만 쓰는 시나리오) */
 export const cbOutsideArea = (hex: HexId, s?: GameState): boolean => { const a = areaOf(s); return !!a && !a.hexes.has(hex); };
+/** 구역 테두리에 걸쳐 반만 들어온 헥스인가 (종이 지도의 일자 테두리가 한가운데를 지나는 헥스) */
+export const cbHalfHex = (hex: HexId, s?: GameState): boolean => !!areaOf(s)?.half.has(hex);
 
 /** 항구 용량(T): places.ts의 항구 표. 피해 1마다 1 SP 줄고, 세바스토폴은 지도의 피해 표(8·6·5·3·2 SP)를 따른다 */
 export function cbPortCapacityT(_map: MapData, hex: HexId, hits: number): number {

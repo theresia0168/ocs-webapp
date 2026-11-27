@@ -35,6 +35,7 @@
 import type { GameRules } from '../../engine/game';
 import { notify, RuleError } from '../../engine/game';
 import { cbBaseSupplySources, cbMap, cbOutsideArea, cbPlayAreaOf, cbPortCapacityT } from './area';
+export { cbHalfHex } from './area';
 import { cbDate } from './calendar';
 import type { CbFeature } from './feature';
 import { markersFeature } from './markers';

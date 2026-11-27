@@ -11,7 +11,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, artyRebuildProblem, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -902,6 +902,34 @@ describe('시작 상태의 스택 초과 (4.8a)', () => {
     const box = s.units.filter((u) => u.hex === 'box:소련 자유 배치');
     for (const n of ['Sv 201 Tk Bde', 'Sv 116 Tk Bde', 'Sv 14 Tk Bde', 'Sv 17.Tk 66 Tk Bde', 'Sv 25.Tk 111 Tk Bde']) expect(box.some((u) => u.name === n), n).toBe(true);
     expect(s.log.join(' ')).toMatch(/near Voro/);
+  });
+});
+
+describe('구역의 위·아래 테두리는 일자 (종이 지도의 테두리)', () => {
+  it('지도 E를 쓰고 그 위 지도 D는 안 쓰는 구역 (GBII 5.3): 맨 윗줄 xx.35(위쪽 지도 D의 xx.01)가 들어오고, 그 사이에 낀 헥스는 반쪽으로 들어온다', () => {
+    const s = [...Object.keys(CBGB2_SCENARIOS)].map((id) => build(id)).find((x) => { const z = (x.scenario as { area?: { zones?: string[] } } | undefined)?.area?.zones; return !!z && z.includes('GB E') && !z.includes('GB D'); })!;
+    expect(s).toBeTruthy(); // GBII 5.3 (지도 B·E)
+    const area = CBGB2_RULES.playArea!(s, map)! as ReadonlySet<string> & { half?: ReadonlySet<string> };
+    expect(area.has('GB D1.01')).toBe(true); // = E1.35 (온전한 헥스)
+    expect(area.half!.has('GB D1.01')).toBe(false);
+    expect(area.has('GB D2.01')).toBe(true); // 사이에 낀 헥스 — 테두리 선이 한가운데를 지난다
+    expect(area.half!.has('GB D2.01')).toBe(true);
+    expect(cbHalfHex('GB D2.01', s)).toBe(true);
+    expect(area.has('GB D1.02')).toBe(false); // 그 위는 구역 밖
+    expect(area.has('GB D2.02')).toBe(false);
+    // 반쪽 헥스들의 중심은 모두 같은 높이 (일자 테두리 위)
+    const ys = [...area.half!].map((h) => map.hex(h)!).filter((h) => h.zone === 'GB D').map((h) => h.px.y);
+    expect(ys.length).toBeGreaterThan(8);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(6);
+  });
+  it('구역을 쓰는 모든 시나리오: 반쪽 헥스는 구역 안이고, 한 지도의 반쪽 헥스는 위·아래 한 줄씩뿐', () => {
+    for (const id of Object.keys(CBGB2_SCENARIOS)) {
+      const s = build(id);
+      const area = CBGB2_RULES.playArea!(s, map) as (ReadonlySet<string> & { half?: ReadonlySet<string> }) | null;
+      if (!area?.half) continue;
+      for (const h of area.half) expect(area.has(h), `${id} ${h}`).toBe(true);
+      expect(area.half.size, id).toBeLessThan(area.size / 10);
+    }
   });
 });
 
@@ -1852,8 +1880,9 @@ describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
     const b = build('cbgb2-cb-7-9');
     const src = CBGB2_RULES.supplySources(b, map, 'axis');
     // 책: 지도 범위는 Case Blue 전체 — GBII·EatG 지도의 헥스는 구역 밖이고 보급원도 아니다
-    expect(src.every((h) => h.startsWith('CB '))).toBe(true);
-    expect(CBGB2_RULES.supplySources(b, map, 'allied').every((h) => h.startsWith('CB '))).toBe(true);
+    // (맨 윗줄 xx.35는 위쪽 EatG 지도의 xx.01로 이름 붙어 있을 수 있다 — 이름이 아니라 구역으로 본다)
+    expect(src.every((h) => !CBGB2_RULES.forbiddenHex!('axis', h, b))).toBe(true);
+    expect(CBGB2_RULES.supplySources(b, map, 'allied').every((h) => !CBGB2_RULES.forbiddenHex!('allied', h, b))).toBe(true);
     expect(CBGB2_RULES.forbiddenHex!('axis', 'GB B12.23', b)).toBe(true);
     for (const h of ['CB G21.35', 'CB G40.35', 'CB G45.35']) expect(src, h).toContain(h);
     expect(CBGB2_RULES.supplySources(b, map, 'allied')).not.toContain('CB G21.35');
@@ -2808,13 +2837,15 @@ describe('Case Blue + GBII 시나리오', () => {
 
   it('플레이 구역: GBII 5.1은 지도 C만, 구역 밖은 진입 금지·보급원 아님', () => {
     const s = beginGame(ctx, build('cbgb2-gbii-5-1'));
-    for (const u of s.units.filter(onMap)) expect(map.hex(u.hex!)!.zone, u.name).toBe('GB C');
+    // 구역 = 지도 C와, 맨 윗줄 xx.35(위쪽 지도 B의 xx.01로 이름 붙은 헥스)
+    const inC = (h: string) => !CBGB2_RULES.forbiddenHex!('axis', h, s) && /^(GB [BC]|EatG A)/.test(h);
+    for (const u of s.units.filter(onMap)) expect(inC(u.hex!), u.name).toBe(true);
     expect(CBGB2_RULES.forbiddenHex!('axis', 'GB B10.10')).toBe(true);
     expect(CBGB2_RULES.forbiddenHex!('axis', 'GB C10.10')).toBe(false);
     for (const side of ['axis', 'allied'] as const) {
       const src = CBGB2_RULES.supplySources(s, map, side);
       expect(src.length, side).toBeGreaterThan(0);
-      for (const h of src) expect(map.hex(h)!.zone).toBe('GB C');
+      for (const h of src) expect(inC(h), h).toBe(true);
     }
     // 서쪽 가장자리가 추축, 동쪽 가장자리가 소련
     const ax = CBGB2_RULES.supplySources(s, map, 'axis').map((h) => map.hex(h)!.px.x), sv = CBGB2_RULES.supplySources(s, map, 'allied').map((h) => map.hex(h)!.px.x);

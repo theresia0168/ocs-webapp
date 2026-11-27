@@ -346,7 +346,7 @@ export class MapView {
    * 플레이 구역 지정. inside = 구역 안 헥스 (null·지도 전체면 해제).
    * 화면용 지상 박스(데이터에 적힌 자리)가 구역 테두리 밖에 있으면 구역 왼쪽·오른쪽 바로 옆으로 옮긴다.
    */
-  setPlayArea(key: string, inside: ReadonlySet<HexId> | null): void {
+  setPlayArea(key: string, inside: (ReadonlySet<HexId> & { half?: ReadonlySet<HexId> }) | null): void {
     if (inside && inside.size >= this.map.hexes.size) inside = null;
     if ((this.area?.key ?? null) === (inside ? key : null)) return;
     this.groundBase ??= { ...this.groundBoxes };
@@ -359,14 +359,23 @@ export class MapView {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const id of inside) {
       const h = this.map.hex(id); if (!h) continue;
-      const pts = hexCorners(this.map.grid, h.px.x, h.px.y);
+      let pts = hexCorners(this.map.grid, h.px.x, h.px.y);
+      const nbIds = this.map.neighbors(id).filter((n) => inside!.has(n));
+      const nb = nbIds.map((n) => this.map.hex(n)!.px);
+      // 반쪽 헥스 (종이 지도의 일자 테두리가 한가운데를 지나는 헥스): 구역 쪽 반만 밝히고, 가운데를 지나는 선을 경계로
+      const halfHex = !!inside.half?.has(id);
+      if (halfHex) {
+        const fullNb = nbIds.filter((n) => !inside!.half!.has(n)).map((n) => this.map.hex(n)!.px);
+        const below = fullNb.length ? fullNb.reduce((a, q) => a + q.y, 0) / fullNb.length > h.px.y : true;
+        pts = pts.filter((p) => (below ? p.y >= h.px.y - 0.5 : p.y <= h.px.y + 0.5));
+      }
       pts.forEach((p, i) => (i ? dim.lineTo(p.x, p.y) : dim.moveTo(p.x, p.y))); dim.closePath();
       for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
-      // 경계선: 맞은편 이웃이 구역 밖(또는 없음)인 변
-      const nb = this.map.neighbors(id).filter((n) => inside!.has(n)).map((n) => this.map.hex(n)!.px);
-      for (let k = 0; k < 6; k++) {
-        const a = pts[k]!, b = pts[(k + 1) % 6]!, mx = a.x + b.x - h.px.x, my = a.y + b.y - h.px.y;
-        if (!nb.some((q) => Math.hypot(q.x - mx, q.y - my) < R)) { edge.moveTo(a.x, a.y); edge.lineTo(b.x, b.y); }
+      // 경계선: 맞은편 이웃이 구역 밖(또는 없음)인 변. 반쪽 헥스의 잘린 변(가운데 선)은 늘 경계
+      for (let k = 0; k < pts.length; k++) {
+        const a = pts[k]!, b = pts[(k + 1) % pts.length]!, mx = a.x + b.x - h.px.x, my = a.y + b.y - h.px.y;
+        const cut = halfHex && Math.abs(a.y - h.px.y) < 0.5 && Math.abs(b.y - h.px.y) < 0.5;
+        if (cut || !nb.some((q) => Math.hypot(q.x - mx, q.y - my) < R)) { edge.moveTo(a.x, a.y); edge.lineTo(b.x, b.y); }
       }
     }
     this.area = { key, inside, bbox: [x0, y0, x1, y1], dim, edge };
