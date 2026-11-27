@@ -105,7 +105,14 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   const got = [res.fighter && `전투기 ${res.fighter}`, res.otherAir && `그 밖 항공 ${res.otherAir}`, res.pax && `Pax ${res.pax}`, res.eq && `Eq ${res.eq}`].filter(Boolean).join(', ') || '없음';
   lines.push(`보충표: 2d6 = ${r}${mod} → ${got}${lost ? ` (다른 지도 세트로 간 ${lost}포인트 제외)` : ''}`);
   const onlyCb = sets.length === 1 && sets[0] === 'CB';
-  if (res.truck > 0) lines.push(`트럭 ${res.truck}포인트 증원 — 직접 추가하세요`);
+  if (res.truck > 0) {
+    // 1.13: 트럭 증원은 잃은 것에 한정되지 않는다 — 새 트럭 포인트를 증원 박스에 놓는다 (거기서 평소 증원처럼 배치)
+    const tpl = cbPeek(s)?.truckTpl?.[side];
+    if (tpl) {
+      s.units.push({ ...structuredClone(tpl), id: `repltruck-${s.nextId++}`, points: res.truck, dead: false });
+      lines.push(`트럭 ${res.truck}포인트 증원 — 증원 박스에 놓음 (평소 증원처럼 배치)`);
+    } else lines.push(`트럭 ${res.truck}포인트 증원 — 직접 추가하세요`);
+  }
   if (res.truck < 0 && !onlyCb) lines.push(`트럭 소모: 정규 트럭 ${-res.truck}포인트를 골라 제거하세요 (편제 트럭 제외)`);
   if (res.arty) lines.push(`포병·카츄샤 여단 재건 ${res.arty}개 가능 — 데드 파일에 있을 때만 (수동)`);
   if (res.emergency) lines.push(`비상 증원 풀에서 카운터 ${res.emergency}개 방출 가능 (1.14, 수동)`);

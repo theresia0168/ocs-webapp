@@ -375,6 +375,12 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     const usesCb = rules?.mapSets ? rules.mapSets.includes('CB') : rules?.game !== 'gb2';
     if (usesCb) cb.seaborne = { used: 0, re: 0, loaded: [], tokens: {} };
   }
+  // 1.13 보충표의 트럭 증원에 쓸 본: 진영의 범용 트럭 카운터를 증원 박스에 둔 꼴
+  {
+    const tpl: Partial<Record<Side, Unit>> = {};
+    for (const [side, name] of [['axis', 'Axis Truck'], ['allied', 'Sv Truck']] as const) { const c = cf.units.find((x) => x.name === name); if (c) tpl[side] = unitFromCb(c, CB_ARRIVAL_BOX[side]); }
+    if (tpl.axis || tpl.allied) cb.truckTpl = tpl;
+  }
   // 2.6f 노획 열차의 본 (1942년 2월 1일 전에 시작하는 판만)
   if (d && d[0] * 10000 + d[1] * 100 + d[2] < 19420201) {
     const tpl: Record<string, Unit> = {};

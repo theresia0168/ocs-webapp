@@ -905,6 +905,25 @@ describe('시작 상태의 스택 초과 (4.8a)', () => {
   });
 });
 
+describe('보충표의 트럭 증원 (1.13)', () => {
+  it('보충표에서 트럭이 나오면 그 포인트의 트럭 유닛이 증원 박스에 놓인다', () => {
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('1.13'))!;
+    let hit: GameState | null = null;
+    // 굴림은 난수라, 소련 보충표에서 트럭이 나올 때까지 씨앗을 바꿔 가며 굴린다 (10 이상이면 트럭)
+    for (let seed = 1; seed < 80 && !hit; seed++) {
+      const s = build('cbgb2-cb-7-3-7-4');
+      s.rng = { ...s.rng, seed } as typeof s.rng;
+      const lines = feat.beforeArrivals!(s, 'allied');
+      if (lines.some((l) => /트럭 \d+포인트 증원 — 증원 박스/.test(l))) hit = s;
+    }
+    expect(hit).toBeTruthy();
+    const trucks = hit!.units.filter((u) => u.id.startsWith('repltruck-'));
+    expect(trucks.length).toBe(1);
+    expect([trucks[0]!.kind, trucks[0]!.side, trucks[0]!.hex, trucks[0]!.dead]).toEqual(['transport', 'allied', 'box:소련 증원', false]);
+    expect(trucks[0]!.points).toBeGreaterThanOrEqual(1);
+  });
+});
+
 describe("'Replacement Pax' 카운터는 유닛이 아니라 보충", () => {
   it('어느 시나리오에도 Pax 카운터가 유닛으로 올라가지 않는다. 7.3+7.4의 세바스토폴 Pax 10개는 소련 보충 풀로 — 스택 초과 없음', () => {
     for (const id of Object.keys(CBGB2_SCENARIOS)) expect(build(id).units.filter((u) => /Replacement Pax/.test(u.name)).length, id).toBe(0);
