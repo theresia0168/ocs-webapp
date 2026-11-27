@@ -835,21 +835,31 @@ export function displaceTargets(s: GameState, from: HexId, side: Side, max: numb
   return [...out].sort((a, b) => hexDistance(from, a) - hexDistance(from, b) || a.localeCompare(b));
 }
 
-/** 이탈한 수송 포인트를 옮김 (9.14c) */
-export function chooseDisplace(s: GameState, hex: HexId): void {
+function pushDisplace(s: GameState, pd: NonNullable<GameState['pendingDisplace']>): void {
+  if (s.pendingDisplace) (s.pendingDisplaceNext ??= []).push(pd); else s.pendingDisplace = pd;
+}
+
+/** 이탈 위치를 고름 (9.14c 수송 포인트, 9.14d 확장기지, 9.14f 항공기) */
+export function chooseDisplace(s: GameState, hex: string): void {
   const pd = s.pendingDisplace;
-  if (!pd) throw new RuleError('이탈시킬 수송 포인트가 없음');
-  if (!pd.targets.includes(hex)) throw new RuleError('아군 전투 유닛이 있는 헥스 중에서 (9.14c)');
+  if (!pd) throw new RuleError('이탈시킬 것이 없음');
+  const kind = pd.kind ?? 'transport';
+  if (!pd.targets.includes(hex)) throw new RuleError(kind === 'aircraft' ? '항속 2배 안의 아군 기지 중에서 (9.14f)' : kind === 'extender' ? '특별 보급 범위 안의 일반 보급 헥스 중에서 (9.14d)' : '아군 전투 유닛이 있는 헥스 중에서 (9.14c)');
   const names: string[] = [];
-  for (const id of pd.unitIds) { const t = s.units.find((u) => u.id === id); if (t && !t.dead && t.hex === pd.from) { t.hex = hex; names.push(t.name); } }
-  logp(s, `수송 포인트 노획 (9.14c) ${names.join(', ')}: ${hex}로 이탈 — 소유자가 고름`);
-  s.pendingDisplace = null;
+  if (kind === 'aircraft') {
+    for (const id of pd.aircraftIds ?? []) { const a = s.aircraft.find((x) => x.id === id); if (a && !a.dead) { a.base = hex; a.active = false; names.push(a.name); } }
+    logp(s, `  항공 기지 노획 (9.14f) ${names.join(', ')} → ${hex.startsWith('off:') ? hex.slice(4) : hex} 비활성 — 소유자가 고름`);
+  } else {
+    for (const id of pd.unitIds) { const t = s.units.find((u) => u.id === id); if (t && !t.dead && t.hex === pd.from) { t.hex = hex; names.push(t.name); } }
+    logp(s, kind === 'extender' ? `${names.join(', ')}: 확장기지 붕괴 → ${hex}로 옮겨 수송 포인트로 — 소유자가 고름 (9.14d)` : `수송 포인트 노획 (9.14c) ${names.join(', ')}: ${hex}로 이탈 — 소유자가 고름`);
+  }
+  s.pendingDisplace = s.pendingDisplaceNext?.shift() ?? null;
+  if (s.pendingDisplaceNext && !s.pendingDisplaceNext.length) delete s.pendingDisplaceNext;
 }
 
 /** 옛 기록 리플레이·자동 진행: 가장 가까운 곳으로 (예전과 같음) */
 export function autoDisplace(s: GameState): void {
-  const pd = s.pendingDisplace;
-  if (pd) chooseDisplace(s, pd.targets[0]!);
+  for (let i = 0; i < 50 && s.pendingDisplace; i++) chooseDisplace(s, s.pendingDisplace.targets[0]!);
 }
 
 function displaceHex(s: GameState, map: MapData, from: HexId, side: Side, max: number): HexId | null {
@@ -916,8 +926,8 @@ function captureTransports(s: GameState, ctx: Ctx, group: Unit[], hex: HexId, si
   const left = group.filter((t) => !t.dead && t.side === en && t.hex === hex);
   const tg = displaceTargets(s, hex, en, wagon ? 5 : 10);
   void displaceHex;
-  if (left.length && tg.length > 1 && !s.pendingDisplace) {
-    s.pendingDisplace = { from: hex, side: en, unitIds: left.map((t) => t.id), targets: tg, why: `${wagon ? '마차·노새' : '트럭'} ${wagon ? 5 : 10}헥스 안` };
+  if (left.length && tg.length > 1) {
+    pushDisplace(s, { kind: 'transport', from: hex, side: en, unitIds: left.map((t) => t.id), targets: tg, why: `${wagon ? '마차·노새' : '트럭'} ${wagon ? 5 : 10}헥스 안` });
     lines.push(`${left.map((t) => t.name).join(', ')}: 이탈 — ${en === 'axis' ? '추축' : '연합'}이 갈 곳을 고름 (${tg.length}곳)`);
   } else for (const t of left) {
     const to = tg[0];
@@ -944,14 +954,17 @@ export function specializedCombat(s: GameState, ctx: Ctx, hex: HexId, side: Side
   }
   // 9.14d 확장기지: 노획표를 굴리지 않고 붕괴 — 특별 보급 범위 안의 일반 보급 헥스로 옮겨 수송 포인트로 (손실·노획 없음).
   // 옮길 곳이 없을 때만 그 자리에서 뒤집고 9.14c 노획 판정
+  const exWait = new Set<string>();
   for (const ex of unitsAt(s, hex).filter((u) => u.side === en && u.kind === 'extender')) {
-    const dest = extenderCollapseHexes(s, ctx, ex)[0];
+    const dests = extenderCollapseHexes(s, ctx, ex);
     ex.kind = 'transport';
-    if (dest) { ex.hex = dest; logp(s, `${ex.name}: 확장기지 붕괴 → ${dest}로 옮겨 수송 포인트로 (9.14d)`); }
+    // 옮길 곳이 둘 이상이면 소유자가 고름 (9.14d '아무 헥스로나') — 그동안 노획 판정에서 뺌
+    if (dests.length > 1) { exWait.add(ex.id); pushDisplace(s, { kind: 'extender', from: hex, side: en, unitIds: [ex.id], targets: dests, why: '특별 보급 범위 안의 일반 보급 헥스' }); logp(s, `${ex.name}: 확장기지 붕괴 — 옮길 곳은 소유자가 고름 (9.14d, ${dests.length}곳)`); }
+    else if (dests[0]) { ex.hex = dests[0]; logp(s, `${ex.name}: 확장기지 붕괴 → ${dests[0]}로 옮겨 수송 포인트로 (9.14d)`); }
     else logp(s, `${ex.name}: 확장기지 붕괴 — 옮길 일반 보급 헥스가 없어 그 자리에서 뒤집고 노획 판정 (9.14d)`);
   }
-  // 9.14c 수송 유닛 (옮겨 가지 못한 확장기지 포함)
-  const trans = unitsAt(s, hex).filter((u) => u.side === en && u.kind === 'transport');
+  // 9.14c 수송 유닛 (옮겨 가지 못한 확장기지 포함, 옮길 곳을 고르는 중인 확장기지는 뺌)
+  const trans = unitsAt(s, hex).filter((u) => u.side === en && u.kind === 'transport' && !exWait.has(u.id));
   // 9.14c: 트럭과 마차·노새를 따로 굴려 수송 포인트의 %를 노획, 나머지는 이탈
   for (const wagon of [false, true]) {
     const group = trans.filter((t) => (t.faces.move.ma <= 10) === wagon && !t.dead && t.hex === hex);
@@ -972,9 +985,11 @@ export function specializedCombat(s: GameState, ctx: Ctx, hex: HexId, side: Side
       const roll = roll2d6(s.rng).total + (a.active ? 2 : 0) + (viaAdvance ? 2 : 0);
       if (roll <= AIRBASE_CAPTURE_LOSS_MAX) { a.stepsLost = (a.stepsLost + 1) as 0 | 1 | 2; }
       if (a.stepsLost >= 2) { a.dead = true; a.base = null; logp(s, `  ${a.name} 격파`); continue; }
-      // 항속 2배 안의 아군 기지 (지도·오프맵·항모) 중 가장 가까운 곳으로, 비활성 (9.14f)
-      const dest = captureDisplaceOptions(s, ctx, a, hex)[0];
-      if (dest) { a.base = dest; a.active = false; logp(s, `  ${a.name} → ${dest.startsWith('off:') ? dest.slice(4) : dest} 비활성`); }
+      // 항속 2배 안의 아군 기지 (지도·오프맵·항모) 중 소유자가 고른 곳으로, 비활성 (9.14f) — 하나뿐이면 바로
+      const opts = captureDisplaceOptions(s, ctx, a, hex);
+      a.active = false;
+      if (opts.length > 1) { pushDisplace(s, { kind: 'aircraft', from: hex, side: en, unitIds: [], aircraftIds: [a.id], targets: opts, why: `${a.name} — 항속 2배(${a.range * 2}) 안의 아군 기지` }); logp(s, `  ${a.name}: 옮길 기지는 소유자가 고름 (${opts.length}곳)`); }
+      else if (opts[0]) { a.base = opts[0]; logp(s, `  ${a.name} → ${opts[0].startsWith('off:') ? opts[0].slice(4) : opts[0]} 비활성`); }
       else { a.dead = true; a.base = null; logp(s, `  ${a.name}: 옮길 기지 없음 → 격파`); }
     }
   }

@@ -12,7 +12,7 @@ import { accessibleDumps, inTraceSupply, railRoute, runSupplyPhase, type Ctx } f
 import { dropUnitsAt } from '../src/engine/air';
 import { autoResolveLosses, resolveUnitBarrage } from '../src/engine/barrage';
 import { enemyNonCombatAt } from '../src/engine/game';
-import { oddsColumn, previewAttack, retreatOptions, specializedCombat } from '../src/engine/combat';
+import { chooseDisplace, oddsColumn, previewAttack, retreatOptions, specializedCombat } from '../src/engine/combat';
 import { enemyZoc } from '../src/engine/movement';
 import { loyaltyTests } from '../src/rules/sicily2/loyalty';
 import { COMBAT_TABLE, COMBAT_COLUMNS, parseCombatResult, attritionLoss } from '../src/rules/ocs43-charts';
@@ -2567,9 +2567,14 @@ describe('노획 (9.14b·d)', () => {
     let ctx = ctxOf(m, ['5.08']);
     let s = mkState([ex(), makeUnit(def('a', 'allied', 'leg', 4), '5.04')]);
     specializedCombat(s, ctx, '5.05', 'allied', false);
+    // 옮길 곳이 여럿이면 소유자가 고름 (9.14d) — 그동안 노획 판정에서 빠짐
+    expect(s.pendingDisplace?.kind).toBe('extender');
+    expect(s.units.find((u) => u.id === 'ex')!.hex).toBe('5.05');
+    const to = s.pendingDisplace!.targets[s.pendingDisplace!.targets.length - 1]!;
+    chooseDisplace(s, to);
     let e = s.units.find((u) => u.id === 'ex')!;
     expect(e.kind).toBe('transport');
-    expect(e.hex).not.toBe('5.05');
+    expect(e.hex).toBe(to);
     expect(e.side).toBe('axis');
     // 보급원 없음 → 그 자리에서 뒤집고 노획 판정
     ctx = ctxOf(m, []);
@@ -2596,6 +2601,22 @@ describe('항공 기지 노획 (9.14f)', () => {
     expect(f.base).toBe('5.09');
     expect(f.active).toBe(false);
     expect(s.airbases[0]!.side).toBe('allied');
+  });
+  it('옮길 기지가 둘 이상이면 소유자가 고름 — 항모 대신 다른 지도 기지로', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['2.02']);
+    const s = mkState([makeUnit(def('a', 'allied', 'leg', 4), '5.04')], {
+      airbases: [{ hex: '5.05', side: 'axis', level: 1 }, { hex: '7.07', side: 'axis', level: 1 }],
+      ships: [{ id: 'cv', side: 'axis', name: 'Formidable', kind: 'carrier', hex: '5.09', barrage: 1, barrageDamaged: 1, range: 1, dead: false, damaged: false } as never],
+      aircraft: [{ id: 'f', side: 'axis', name: 'CW CV-F Fighter', airType: 'F', range: 3, full: { airCombat: 3, airCombatParen: false, barrage: 1 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: 0, active: true, base: '5.05', flown: false, dead: false }],
+    });
+    specializedCombat(s, ctx, '5.05', 'allied', false);
+    expect(s.pendingDisplace?.kind).toBe('aircraft');
+    expect([...s.pendingDisplace!.targets].sort()).toEqual(['5.09', '7.07']);
+    expect(s.aircraft[0]!.active).toBe(false);
+    chooseDisplace(s, '7.07');
+    expect(s.aircraft[0]!.base).toBe('7.07');
+    expect(s.pendingDisplace).toBeNull();
   });
 });
 

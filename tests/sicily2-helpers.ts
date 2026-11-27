@@ -8,7 +8,7 @@ import { isCombatUnit, stepsLeft } from '../src/engine/units';
 /** 손실 고르기 대기(10.0a 포격·12.8b 보급 부족)가 있으면 앞 유닛부터 자동으로 고름 (진행 테스트용) */
 export function autoLoss(ctx: Ctx, s: GameState): GameState {
   let t = s;
-  if (t.pendingDisplace) t = applyCommand(ctx, t, cmd('chooseDisplace', t.pendingDisplace.targets[0]!)); // 9.14c: 가장 가까운 곳
+  for (let i = 0; i < 50 && t.pendingDisplace; i++) t = applyCommand(ctx, t, cmd('chooseDisplace', t.pendingDisplace.targets[0]!)); // 9.14c·d·f: 가장 가까운 곳
   for (let i = 0; i < 50 && t.pendingLoss; i++) {
     const pl = t.pendingLoss;
     const us = t.units.filter((u) => u.hex === pl.hex && u.side === pl.side && !u.dead && isCombatUnit(u) && (!pl.unitIds || pl.unitIds.includes(u.id)));

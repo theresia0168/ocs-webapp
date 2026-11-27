@@ -1093,6 +1093,7 @@ function onShipClick(id: string, m: ClickMods): void {
 /** 박스·트레이·오프맵 비행장의 빈 곳 클릭 */
 function onPlaceClick(place: string, m: ClickMods): void {
   if (retClick(place)) return; // 귀환 기지 고르기: 오프맵 기지 칸을 누르면 그 기지로 (14.1c)
+  if (game.pendingDisplace && !replay && game.pendingDisplace.targets.includes(place)) { run(cmd('chooseDisplace', place)); render(); return; } // 9.14f: 오프맵 기지 칸
   if (pick) { const p = pick; pick = null; if (p.targets.has(place as HexId)) p.onPick(place as HexId); else { flash('취소'); render(); } return; }
   const setupAir = [...selAir].filter((id) => game.aircraft.find((a) => a.id === id)?.setup);
   if (setupAir.length && place.startsWith('off:')) {
@@ -1135,10 +1136,14 @@ function renderLossPick(): void {
     el.hidden = false;
     const me0 = mySide();
     const mine0 = me0 === undefined || me0 === pd.side;
-    const names = pd.unitIds.map((id) => game.units.find((u) => u.id === id)?.name).filter(Boolean).join(', ');
-    el.innerHTML = `<div class="lt">🚚 ${hexLink(pd.from)} 수송 포인트 이탈 — ${SIDE_KO[pd.side]}가 갈 곳을 고름 (9.14c)</div>`
-      + `<div class="muted">${esc(names)} · 아군 전투 유닛이 있는 헥스, ${esc(pd.why)} (적 유닛·ZOC·지형과 상관없음). 지도에서 노란 헥스를 눌러도 됩니다</div>`
-      + (mine0 ? `<div class="btns" style="justify-content:center;flex-wrap:wrap">${pd.targets.map((h) => btn(`${h} (${hexDistance(pd.from, h)}헥스)`, `disp:${h}`)).join('')}</div>` : `<div class="muted">${SIDE_KO[pd.side]} 플레이어가 고르는 중…</div>`);
+    const kind = pd.kind ?? 'transport';
+    const names = kind === 'aircraft' ? (pd.aircraftIds ?? []).map((id) => game.aircraft.find((a) => a.id === id)?.name).filter(Boolean).join(', ') : pd.unitIds.map((id) => game.units.find((u) => u.id === id)?.name).filter(Boolean).join(', ');
+    const H = { transport: { ic: '🚚', t: '수송 포인트 이탈', r: '9.14c', n: '아군 전투 유닛이 있는 헥스 (적 유닛·ZOC·지형과 상관없음)' }, extender: { ic: '🚚', t: '확장기지 붕괴', r: '9.14d', n: '그 확장기지의 특별 보급 범위 안에서 지금 일반 보급이 닿는 헥스 — 거기서 수송 포인트로' }, aircraft: { ic: '✈', t: '항공 기지를 잃은 항공기 이탈', r: '9.14f', n: '도착하면 비활성' } }[kind];
+    const more = pd ? (game.pendingDisplaceNext?.length ?? 0) : 0;
+    const dist = (h: string) => (kind === 'aircraft' ? airDistance(ctx, h, pd.from) : hexDistance(pd.from, h));
+    el.innerHTML = `<div class="lt">${H.ic} ${hexLink(pd.from)} ${H.t} — ${SIDE_KO[pd.side]}가 갈 곳을 고름 (${H.r})${more ? ` <span class="muted">· 다음 ${more}건 더</span>` : ''}</div>`
+      + `<div class="muted">${esc(names)} · ${esc(pd.why)}. ${H.n}${kind === 'aircraft' ? '' : '. 지도에서 노란 헥스를 눌러도 됩니다'}</div>`
+      + (mine0 ? `<div class="btns" style="justify-content:center;flex-wrap:wrap">${pd.targets.map((h) => btn(`${h.startsWith('off:') ? esc(placeName(h)) : h} (${dist(h)}헥스)`, `disp:${h}`)).join('')}</div>` : `<div class="muted">${SIDE_KO[pd.side]} 플레이어가 고르는 중…</div>`);
     return;
   }
   const pl = game.pendingLoss;
@@ -3689,7 +3694,7 @@ async function onAct(a: string): Promise<void> {
       atkAr = ch[(Math.max(0, cur) + 1) % ch.length]?.id ?? null; render(); break;
     }
     case 'cbdar': defAr = x!; render(); break;
-    case 'disp': run(cmd('chooseDisplace', x!)); break;
+    case 'disp': run(cmd('chooseDisplace', y ? `${x}:${y}` : x!)); break; // 'off:Malta' 같은 오프맵 기지는 ':'로 나뉨
     case 'lossq':
       if (x === 'reset') lossQ = [];
       else if (x === 'go') { if (run(cmd('chooseLoss', [...lossQ]))) lossQ = []; }
