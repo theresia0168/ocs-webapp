@@ -724,13 +724,13 @@ function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, p
   switch (o.type) {
     case 'barrage':
     case 'hipshoot':
-      resolveUnitBarrage(s, ctx.map, target, en, bp, { fireType: 'air', spotted: hasSpotter(s, ctx.map, target, side, spotterFaction(ctx, mission.find((a) => !isTransport(a))?.nationality ?? mission[0]?.nationality)), shortRange: allShort, strat });
+      resolveUnitBarrage(s, ctx.map, target, en, bp, { fireType: 'air', spotted: hasSpotter(s, ctx.map, target, side, spotterFaction(ctx, mission.find((a) => !isTransport(a))?.nationality ?? mission[0]?.nationality)), shortRange: allShort, strat, firers: mission.map((a) => a.name) });
       break;
     case 'facility':
-      resolveFacilityBarrage(s, ctx, target, bp, o.facility ?? 'airbase', side);
+      resolveFacilityBarrage(s, ctx, target, bp, o.facility ?? 'airbase', side, 'air', mission.map((a) => a.name));
       break;
     case 'trainbusting':
-      resolveFacilityBarrage(s, ctx, target, bp, 'trainbusting', side);
+      resolveFacilityBarrage(s, ctx, target, bp, 'trainbusting', side, 'air', mission.map((a) => a.name));
       break;
     case 'antiship': {
       const t = s.ships.find((x) => x.id === o.shipId && x.hex === target && x.side === en && !x.dead);

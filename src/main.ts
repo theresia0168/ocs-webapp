@@ -166,6 +166,7 @@ function takeNotices(next: GameState, prevLogLen: number | null): void {
   if (own.length || prevLogLen === null || next.pending) return;
   if (!replay && game?.pending && next.lastCombat?.id === game.pending.id) return; // 방금 끝난 전투: 전투 창에 결과
   { const mi = next.lastMission; if (!replay && mi && (mi.logFrom >= prevLogLen || (game?.lastMission?.logFrom === mi.logFrom && !game.lastMission.done))) return; } // 항공 임무: 임무 창이 끝까지 보여 줌
+  { const b = next.lastBarrage; if (!replay && b && b.fire !== 'air' && b.id >= prevLogLen) return; } // 포병·함포 포격: 포격 창이 과정과 결과를 보여 줌
   const fv = replay ? null : viewerSide();
   const fresh = next.log.slice(prevLogLen).filter((l, j) => { const o = next.logPriv?.[prevLogLen + j]; return !(fv && o && o !== fv); }).filter((l) => /굴림|주사위|ALT|성공|실패|격추|명중|대공|손실|전멸|공수/.test(l));
   if (fresh.length) noticeQ.push({ title: '결과', lines: fresh.length > 14 ? [...fresh.slice(0, 14), `… 외 ${fresh.length - 14}건 (기록 참고)`] : fresh, tone: 'roll' });
@@ -2191,9 +2192,34 @@ function combatFightState(): { mode: 'decl'; t: AttackTarget } | { mode: 'ovr'; 
   return null;
 }
 
+/** 닫은 포격 결과 (같은 결과를 다시 띄우지 않게) */
+let brClosed = -1;
+/** 포병·함포 포격 창 (10.0): 포격력 → 시작 열 → 열 이동 → 굴림 → 결과, 닫을 때까지. 항공 포격은 항공 임무 창이 보여 줌 */
+function renderBarrageWindow(el: HTMLElement): boolean {
+  const b = game.lastBarrage;
+  if (!b || replay || b.fire === 'air' || b.id === brClosed) return false;
+  el.hidden = false; el.classList.remove('folded');
+  const fireKo = b.fire === 'naval' ? '함포 사격' : '포병 포격';
+  const tgtKo = b.target === 'units' ? '유닛' : b.target === 'port' ? '항구' : b.target === 'airbase' ? '항공 기지' : '항공 저지';
+  const unitsTable = b.target === 'units';
+  const flow = ['목표', '포격력·보급', unitsTable ? '열 이동' : '시설표', '굴림', '결과', '요약'];
+  el.innerHTML = `<div class="afh"><b>💥 ${fireKo} → ${hexLink(b.hex)} · ${tgtKo}</b><span>${unitsTable ? '10.0a' : '10.0c'}</span></div>`
+    + `<div class="afflow">${flow.map((n, i) => `<span class="${i < 5 ? 'done' : 'cur'}">${i < 5 ? '✓ ' : ''}${n}</span>`).join('<i>›</i>')}</div>`
+    + `<div class="afstat">${SIDE_KO[b.side]} ${fireKo} 끝 — ${esc(b.effect)}</div>`
+    + `<div class="afzone" style="max-width:560px;margin:0 auto;width:100%">`
+    + `<div class="afstep"><div class="aflbl">① 포격력${b.firers.length ? ` · ${esc(b.firers.join(', '))}` : ''}</div><div class="afcalc">${+b.strength.toFixed(2)} → ${esc(b.startCol)} 열</div></div>`
+    + (unitsTable ? `<div class="afstep"><div class="aflbl">② 열 이동 (지형·관측·밀도·진지 …)</div><div class="afres">${b.shifts.length ? b.shifts.map((x) => `<span class="chip ab">${esc(x)}</span>`).join('') : '<span class="chip ok">이동 없음</span>'}</div><div class="afnote">최종 열 <b>${esc(b.col)}</b>${b.spotted === false ? ' · 관측자 없음' : ''}</div></div>` : '')
+    + `<div class="afstep"><div class="aflbl">${unitsTable ? '③ 포격표 굴림 (주사위 2개)' : '② 시설 포격표 굴림 (주사위 1개)'}</div><div class="afdice">${b.dice.map((d) => dieHTML(d, 'landed')).join('')}<span>= <b>${b.dice.reduce((x, y) => x + y, 0)}</b></span></div></div>`
+    + `<div class="afstep"><div class="aflbl">결과</div><div class="afbig">${esc(unitsTable ? (b.result === '-' ? '효과 없음' : b.result) : b.effect)}</div>${unitsTable && b.effect !== b.result ? `<div class="afnote">${esc(b.effect)}</div>` : ''}</div>`
+    + `</div>`
+    + `<div class="afbtns">${btn('닫기', 'brclose')}</div>`;
+  return true;
+}
+
 function renderCombatFight(): void {
   const el = document.getElementById('cbfight'); if (!el) return;
   const cs = combatFightState();
+  if (!cs && renderBarrageWindow(el)) return;
   if (!cs) { el.hidden = true; el.innerHTML = ''; el.classList.remove('folded'); return; }
   el.hidden = false;
   const me = mySide();
@@ -3300,6 +3326,7 @@ async function onAct(a: string): Promise<void> {
     case 'pfold': pendingFoldKey = x === 'close' ? ($('pending').querySelector('h3')?.textContent ?? '결정 대기').trim() : null; render(); break;
     case 'afold': { const ac = game.airCombat ?? game.lastAirCombat; airFoldKey = x === 'close' && ac ? `${game.airCombat ? 'L' : 'D'}|${ac.mission.target}|${ac.initIds.join(',')}` : null; render(); break; }
     case 'airclose': if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); render(); break;
+    case 'brclose': brClosed = game.lastBarrage?.id ?? -1; render(); break;
     case 'mclose': if (game.lastMission) { missionClosed = game.lastMission.logFrom; if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); } render(); break;
     case 'mopen': missionOpen = game.lastMission?.logFrom ?? -1; render(); break;
     case 'mfold': missionOpen = -1; render(); break;
@@ -3553,7 +3580,7 @@ function enterGame(g: GameState, s: typeof session, keep?: { record?: GameRecord
   g = prepareLoaded(ctx, g); // 예전 저장: 항모 탑재기를 항모마다 묶음 (18.2)
   game = g; session = s;
   airFightClosed = g.lastAirCombat ? acKey(g.lastAirCombat) : '';
-  missionClosed = g.lastMission?.logFrom ?? -1; missionOpen = -1; // 불러온 판의 지난 항공 임무 요약은 다시 띄우지 않음
+  missionClosed = g.lastMission?.logFrom ?? -1; missionOpen = -1; brClosed = g.lastBarrage?.id ?? -1; // 불러온 판의 지난 항공 임무 요약은 다시 띄우지 않음
   cbClosed = g.lastCombat?.id ?? -1; // 불러온 판의 지난 전투 결과도 // 불러온 판의 지난 공중전 결과는 다시 띄우지 않음
   if (replay?.timer) clearInterval(replay.timer);
   replay = null;

@@ -56,6 +56,8 @@ export interface BarrageOpts {
   shortRange?: boolean;
   /** 전략 폭격기 포함 (14.1e) */
   strat?: boolean;
+  /** 쏜 유닛·함선·항공기 이름 (화면 기록용) */
+  firers?: string[];
 }
 
 /** 포격표 판정과 적용 (10.0a) */
@@ -64,6 +66,7 @@ export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targe
   const targets = combatUnitsAt(s, hex, targetSide);
   if (!targets.length) throw new RuleError('목표 헥스에 적 전투 유닛 없음');
   let col = colIndex(BARRAGE_COLUMNS, strength);
+  const startCol = col;
   const notes: string[] = [];
   const hog = hedgehogAt(s, hex);
   if (hog) { col -= 1; notes.push('진지 L1'); }
@@ -98,6 +101,7 @@ export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targe
   // 18.6a H: 이 포격으로 방어 유닛이 모두 없어졌으면 기록 (그 헥스로의 해안 강습은 ALT로 해결)
   if (!combatUnitsAt(s, hex, targetSide).length) (s.barrageClearedHexes ??= []).push(hex);
   const line = `포격 ${hex}: 포격력 ${+strength.toFixed(2)}, 열 ${colLabel(col)}${notes.length ? ' (' + notes.join(', ') + ')' : ''}, 굴림 ${r.total} → ${effect === '-' ? '효과 없음' : effect}`;
+  s.lastBarrage = { id: s.log.length, hex, side: otherSide(targetSide), fire: o.fireType === 'naval' ? 'naval' : o.fireType === 'air' ? 'air' : 'artillery', target: 'units', firers: o.firers ?? [], strength, startCol: colLabel(startCol), shifts: notes, col: colLabel(col), dice: [...r.dice], result: res, effect: effect === '-' ? '효과 없음' : effect, spotted };
   logp(s, line);
   return line;
 }
@@ -112,7 +116,7 @@ function colLabel(i: number): string {
 export type FacilityTarget = 'port' | 'airbase' | 'trainbusting';
 
 /** 시설 포격표 (10.0c) */
-export function resolveFacilityBarrage(s: GameState, ctx: Ctx, hex: HexId, strength: number, target: FacilityTarget, bySide: Side): string {
+export function resolveFacilityBarrage(s: GameState, ctx: Ctx, hex: HexId, strength: number, target: FacilityTarget, bySide: Side, fire: 'artillery' | 'naval' | 'air' = 'artillery', firers: string[] = []): string {
   const col = colIndex(FACILITY_COLUMNS, strength);
   const roll = d6(s.rng);
   const res = FACILITY_TABLE[roll - 1]![col]!;
@@ -134,7 +138,9 @@ export function resolveFacilityBarrage(s: GameState, ctx: Ctx, hex: HexId, stren
     const ps = s.ports[hex] ?? (s.ports[hex] = { owner: null, hits: 0, usedT: 0 });
     if (res.hits) { ps.hits = Math.min(4, ps.hits + res.hits); effect = `항구 피해 ${res.hits} → 누적 ${ps.hits} (19.0b)`; }
   }
+  const fc = FACILITY_COLUMNS[col]!, fcl = fc.min === -Infinity ? `${fc.max}↓` : fc.max === Infinity ? `${fc.min}+` : fc.min === fc.max ? `${fc.min}` : `${fc.min}-${fc.max}`;
   const line = `시설 포격 ${hex} (${target}): 포격력 ${+strength.toFixed(2)}, 주사위 ${roll} → ${effect}`;
+  s.lastBarrage = { id: s.log.length, hex, side: bySide, fire, target, firers, strength, startCol: fcl, shifts: [], col: fcl, dice: [roll], result: effect, effect };
   logp(s, line);
   if (target === 'airbase' && res.hits) trimActiveAir(s, hex); // 레벨이 내려가 활성 한도를 넘은 만큼 비활성
   return line;
@@ -168,8 +174,8 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
   logp(s, payBarrageSupply(s, ctx, firers, cost, plan));
   for (const u of firers) u.fired = true;
   s.barragedHexes.push(hex);
-  if (target === 'units') resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)) });
-  else resolveFacilityBarrage(s, ctx, hex, strength, target, side);
+  if (target === 'units') resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), firers: firers.map((u) => u.name) });
+  else resolveFacilityBarrage(s, ctx, hex, strength, target, side, 'artillery', firers.map((u) => u.name));
 }
 
 // ---------------- 함포 (18.3) ----------------
@@ -204,11 +210,11 @@ export function navalBarrage(s: GameState, ctx: Ctx, shipIds: string[], hex: Hex
   if (target === 'units') {
     if (s.barragedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
     s.barragedHexes.push(hex);
-    resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'naval', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, ships[0]!.nationality)) });
+    resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'naval', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, ships[0]!.nationality)), firers: ships.map((x) => x.name) });
   } else {
     if (s.barragedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
     s.barragedHexes.push(hex);
-    resolveFacilityBarrage(s, ctx, hex, strength, target, side);
+    resolveFacilityBarrage(s, ctx, hex, strength, target, side, 'naval', ships.map((x) => x.name));
   }
 }
 
