@@ -72,6 +72,23 @@ describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
     for (const st of withUnits) for (const id of st.unitIds!) expect(st.place).toContain(s.units.find((u) => u.id === id)!.name);
   });
 
+  it('트럭 MP로 적 ZOC에 들어와 멈춘 유닛은 그 헥스에서 오버런할 수 있음 (4.5a A) — 더 이동은 못 함', () => {
+    const st0 = shipsDone(ctx, autoSetupAll(ctx, beginGame(ctx, buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-5b.json'), read('data/sicily2/counters.json'), map, { seed: 12 }))));
+    let s = applyCommand(ctx, st0, cmd('titleCmd', 'landAll'));
+    const id = s.units.find((u) => u.name === 'CW 1 Canadian ID' && !u.dead)!.id;
+    if (s.units.find((u) => u.id === id)!.orientation !== 'move') s = changeMode(ctx, s, id, 'move', null);
+    s = applyCommand(ctx, s, cmd('moveUnits', [id], '55.04'));
+    const u = s.units.find((x) => x.id === id)!;
+    expect(u.zocHalt).toBe(true);
+    expect(u.moved).toBe(false);
+    expect(() => applyCommand(ctx, s, cmd('moveUnits', [id], '54.04'))).toThrow(/4\.5a A/);
+    const after = applyCommand(ctx, s, cmd('overrun', [id], '56.03', true, undefined));
+    expect(after.log.slice(s.log.length).join(' ')).toMatch(/56\.03/);
+    // 방어 유닛이 모두 항복해 ZOC가 없어지면 다시 움직일 수 있음
+    const v = after.units.find((x) => x.id === id)!;
+    if (!after.pending && !after.units.some((x) => x.side === 'axis' && x.hex === '56.03' && !x.dead)) expect(v.zocHalt).toBeFalsy();
+  });
+
   it('상륙정으로 들어온 페이즈에는 철도 수송을 못 씀 (4.7d)', () => {
     let s = applyCommand(ctx, start(), cmd('titleCmd', 'landAll'));
     const u = s.units.find((x) => x.landedMp !== undefined && !x.dead && x.faces.combat && x.mode === null && x.kind !== 'transport')!;

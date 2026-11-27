@@ -2412,7 +2412,15 @@ function renderCombatFight(): void {
     if (mine) {
       const st2 = supplyTable(`O|${cs.hex}|${cs.ids.join(',')}`, supplyRows(aside, simUs, sim), dp.plan, dp.need, true, '공격 보급원');
       supHtml = st2.html; supOk = st2.ok;
-      btns = btn('취소', 'ovcancel') + (supOk ? btn(`⚔ ${cs.hex} 오버런 (3 MP)`, 'ovgo', '연료를 내고 3 MP를 쓴 뒤 방어측이 보급을 낼지 정합니다') : `<button disabled title="보급원에서 낼 양의 합을 맞추세요">⚔ 보급 합을 맞추세요</button>`);
+      // 확정하기 전에 엔진으로 미리 해 봄 — 규칙상 안 되면 이유를 창 안에 (눌러도 아무 일 없는 것처럼 보이지 않게)
+      let why = '';
+      if (supOk) {
+        const key = `O|${cs.hex}|${cs.ids.join(',')}`;
+        try { applyCommand(ctx, game, cmd('overrun', cs.ids, cs.hex, true, supPlan && supKey === key ? supPlan : undefined)); }
+        catch (e) { if (e instanceof RuleError) why = e.message; else throw e; }
+      }
+      if (why) supHtml += `<div class="afstat" style="color:#ff9b8f">⚠ 지금은 오버런할 수 없음: ${esc(why)}</div>`;
+      btns = btn('취소', 'ovcancel') + (why ? `<button disabled title="${esc(why)}">⚔ 오버런 불가</button>` : supOk ? btn(`⚔ ${cs.hex} 오버런 (3 MP)`, 'ovgo', '연료를 내고 3 MP를 쓴 뒤 방어측이 보급을 낼지 정합니다') : `<button disabled title="보급원에서 낼 양의 합을 맞추세요">⚔ 보급 합을 맞추세요</button>`);
     }
     frame(`오버런 선언 → ${hexLink(cs.hex)}`, '8.0', mine ? '보급원을 확인하고 오버런을 확정하세요' : `${SIDE_KO[aside]} 플레이어가 오버런을 준비하는 중…`, left, zone, right, supHtml, btns, `O|${cs.hex}`);
     return;

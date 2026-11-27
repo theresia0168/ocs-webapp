@@ -7,7 +7,7 @@ import {
   airbaseAt, combatUnitsAt, dgHex, dumpHex, enemyNonCombatAt, hedgehogAt, logp, notify, RuleError, unitById, unitsAt,
   type GameState, type NoticeStep, type PendingCombat,
 } from './game';
-import { ALL, canEnterForCombat, enemyZoc, stepCost, trainbustCost } from './movement';
+import { ALL, canEnterForCombat, enemyZoc, negatedHexes, stepCost, trainbustCost } from './movement';
 import { amphibiousLanding } from './logistics';
 import { captureDisplaceOptions } from './air';
 import { d6, roll2d6 } from './rng';
@@ -587,6 +587,12 @@ export function advanceAfterCombat(s: GameState, ctx: Ctx, unitIds: string[]): v
     if (u.dead) continue;
     if (face(u).ma <= 0 && u.faces.move.ma <= 0) continue;
     u.hex = p.defenderHex;
+  }
+  // 오버런 전진 (4.5a A): 들어간 헥스가 무효화되지 않은 적 ZOC면 트럭 유닛은 다시 멈춤(오버런만), 아니면 남은 MP로 계속
+  if (p.overrun) {
+    const zoc = enemyZoc(s, ctx.map, p.attackerSide);
+    const neg = negatedHexes(s, p.attackerSide, new Set(unitIds));
+    for (const id of unitIds) { const u = unitById(s, id); if (!u.dead) u.zocHalt = face(u).mobility === 'truck' && zoc.has(p.defenderHex) && !neg.has(p.defenderHex) ? true : undefined; }
   }
   if (unitIds.length) {
     logp(s, `전진: ${unitIds.map((id) => unitById(s, id).name).join(', ')} → ${p.defenderHex}${p.overrun ? ' (오버런 필수 전진, 8.0·9.12g D)' : ''}`);

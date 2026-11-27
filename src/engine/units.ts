@@ -106,6 +106,8 @@ export interface Unit extends UnitDef {
   /** 이번 페이즈 MP 사용, 이동 완료 여부 (6.1g) */
   mpSpent: number;
   moved: boolean;
+  /** 트럭 MP로 적 ZOC에 들어와 멈춤 (4.5a A): 더 이동할 수 없고 그 헥스에서 오버런만 할 수 있음. 페이즈가 끝나거나 다른 유닛이 움직이면 이동 끝 */
+  zocHalt?: boolean;
   /** 이번 페이즈 시작 때 있던 헥스 (8.1: 함께 시작한 스택만 오버런) */
   phaseStartHex: HexId | null;
   released: boolean;

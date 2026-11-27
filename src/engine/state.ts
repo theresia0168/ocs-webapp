@@ -8,7 +8,7 @@ import {
   type GameRules, type GameState,
   type NoticeStep,
 } from './game';
-import { enemyZoc, pathTo, reachable, type ReachNode } from './movement';
+import { enemyZoc, negatedHexes, pathTo, reachable, type ReachNode } from './movement';
 import { d6, newRng } from './rng';
 import { actingSide, currentStep, nextPos, phasingSide, type TurnPos } from './sequence';
 import { ensureFuel, inTraceSupply, runSupplyPhase, planSupplyPhase, breakout as doBreakout, fuelHq, fuelFormation, fuelUnitsFrom, needsFuel, type Ctx } from './supply';
@@ -83,7 +83,7 @@ function finishActive(s: GameState): void {
 
 function resetPhase(s: GameState): void {
   for (const u of s.units) {
-    u.mpSpent = 0; u.landedMp = undefined; u.transportUsed = undefined; u.moved = false; u.phaseStartHex = u.hex; u.fired = false; u.constructed = false;
+    u.mpSpent = 0; u.zocHalt = undefined; u.landedMp = undefined; u.transportUsed = undefined; u.moved = false; u.phaseStartHex = u.hex; u.fired = false; u.constructed = false;
     if (u.fuel === 'phase') u.fuel = 'none';
   }
   for (const a of s.aircraft) a.flown = false;
@@ -327,7 +327,7 @@ export function moveContext(s: GameState): { phase: 'movement' | 'reaction' | 'e
   return { phase: st.groundMove, side };
 }
 
-export function canMove(s: GameState, u: Unit): { ok: boolean; reason?: string } {
+export function canMove(s: GameState, u: Unit, o: { overrun?: boolean } = {}): { ok: boolean; reason?: string } {
   if (s.pending) return { ok: false, reason: '전투 처리 중' };
   if (s.pendingIntercept) return { ok: false, reason: '요격 결정 대기 중' };
   if (s.airCombat) return { ok: false, reason: '공중전 중' };
@@ -338,6 +338,7 @@ export function canMove(s: GameState, u: Unit): { ok: boolean; reason?: string }
   if (u.side !== ctx.side) return { ok: false, reason: '이 단계에 움직일 수 없는 진영 (6.3a)' };
   if (!onMap(u)) return { ok: false, reason: '지도 위에 없음' };
   if (u.moved) return { ok: false, reason: '이미 이동을 마침 (6.1g)' };
+  if (u.zocHalt && !o.overrun) return { ok: false, reason: '트럭 이동으로 적 ZOC에 들어와 이동 끝 — 이 헥스에서 오버런만 할 수 있음 (4.5a A)' };
   if (u.kind === 'extender') return { ok: false, reason: '확장기지은 이동 불가 (12.7)' };
   if (effectiveMA(u, ctx.phase) <= 0) {
     if (ctx.phase !== 'movement') return { ok: false, reason: '해제된 예비·돌파 모드만 이동 가능 (7.0a, 11.0)' };
@@ -372,7 +373,9 @@ export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexI
     const own = reachable(s, ctx.map, [u], mc.phase, ctx.rules.forbiddenHex).get(to);
     u.hex = to;
     u.mpSpent = own?.spent ?? node.spent;
-    if (halt) u.moved = true;
+    // 4.5a A: 트럭 MP로 적 ZOC에 들어오면 이동을 끝내거나 오버런 — 오버런할 수 있게 '이동 끝'은 다른 유닛이 움직이거나 페이즈가 끝날 때
+    if (halt && node.why === 'zoc') u.zocHalt = true;
+    else if (halt) u.moved = true;
   }
   // 5.8b Strat는 일반 보급 가능한 헥스에서 끝나야 함
   for (const u of units) if (u.mode === 'strat' && !inTraceSupply(s, ctx, u)) throw new RuleError(`${u.name}: 전략 이동 모드는 일반 보급 가능한 헥스에서 끝나야 함 (5.8b)`);
@@ -388,8 +391,8 @@ export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexI
     }
     if (locked.length) logp(s, `  적 ZOC 무효화에 쓴 유닛은 이번 페이즈에 더 움직일 수 없음 (4.5b): ${locked.join(', ')}`);
   }
-  s.activeIds = halt ? [] : unitIds;
-  const why = node.why === 'zoc' ? ' — 적 ZOC 진입으로 정지 (4.5a)' : node.why === 'minimum' ? ' — 최소 1헥스 이동 (6.1c)' : node.why === 'all' ? " — 'All' 지형" : '';
+  s.activeIds = halt && node.why !== 'zoc' ? [] : unitIds;
+  const why = node.why === 'zoc' ? ' — 적 ZOC 진입으로 정지 (4.5a A — 여기서 오버런만 할 수 있음)' : node.why === 'minimum' ? ' — 최소 1헥스 이동 (6.1c)' : node.why === 'all' ? " — 'All' 지형" : '';
   logp(s, `${units.map((u) => u.name).join(', ')}: ${from} → ${to} (${path.length - 1}헥스, MP ${node.spent})${why}`);
   if (enemyNonCombatAt(s, ctx.map, to, units[0]!.side)) C.specializedCombat(s, ctx, to, units[0]!.side, false);
   return s;
@@ -569,9 +572,14 @@ export const Actions = {
   defSupply: (ctx: Ctx, p: GameState, pay: boolean, arDefender?: string, plan?: Record<string, number>, defTerrain?: string) => act(p, (s) => C.defenderSupplyChoice(s, ctx, pay, arDefender, plan, defTerrain)),
   overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false, plan?: Record<string, number>) => act(p, (s) => {
     const mc = moveContext(s); if (!mc) throw new RuleError('오버런은 이동 단계에만 (9.1a)');
-    for (const id of ids) { const c = canMove(s, unitById(s, id)); if (!c.ok) throw new RuleError(c.reason); }
+    for (const id of ids) { const c = canMove(s, unitById(s, id), { overrun: true }); if (!c.ok) throw new RuleError(c.reason); }
     if (s.activeIds.length && !ids.every((id) => s.activeIds.includes(id))) finishActive(s);
     C.overrun(s, ctx, ids, hex, mc.phase, askDefender, plan);
+    // 전투 없이 끝난 오버런 (예: 방어 유닛이 모두 항복 — Sicily II 2.6b): 적 ZOC가 없어졌으면 다시 움직일 수 있음 (4.5a A)
+    if (!s.pending) {
+      const zoc = enemyZoc(s, ctx.map, unitById(s, ids[0]!).side), neg = negatedHexes(s, unitById(s, ids[0]!).side, new Set(ids));
+      for (const id of ids) { const u = unitById(s, id); if (u.zocHalt && (!u.hex || !zoc.has(u.hex) || neg.has(u.hex))) u.zocHalt = undefined; }
+    }
   }),
   attackerChoice: (ctx: Ctx, p: GameState, ch: C.SideChoice) => act(p, (s) => C.attackerChoice(s, ctx, ch)),
   defenderChoice: (ctx: Ctx, p: GameState, ch: C.SideChoice) => act(p, (s) => C.defenderChoice(s, ctx, ch)),
