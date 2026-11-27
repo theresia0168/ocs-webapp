@@ -99,6 +99,8 @@ export interface Unit extends UnitDef {
   stepsLost: number;
   internal: Internal;
   outOfSupply: boolean;
+  /** 지난 보급 페이즈에 일반 보급이 끊겨 지도의 보급 포인트로 먹고 버팀 (12.6c) — 12.8e 첫 턴 면제가 없음 */
+  ateOffMap?: boolean;
   /** 이번 페이즈 MP 사용, 이동 완료 여부 (6.1g) */
   mpSpent: number;
   moved: boolean;

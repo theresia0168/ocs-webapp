@@ -639,7 +639,7 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
   for (const u of units) {
     if (ctx.rules.alwaysSupplied?.(s, ctx.map, u) || inTraceSupply(s, ctx, u, sources)) {
       if (u.outOfSupply) logp(s, `${u.name}: 보급 회복`);
-      u.outOfSupply = false; continue;
+      u.outOfSupply = false; u.ateOffMap = false; continue;
     }
     // 12.6c 보급 포인트로 일반 보급 (전략 이동 모드 불가 12.6e)
     let fed = false;
@@ -661,7 +661,7 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
         }
       }
     }
-    if (fed) { u.outOfSupply = false; continue; }
+    if (fed) { u.outOfSupply = false; u.ateOffMap = true; continue; }
     u.outOfSupply = true;
     oos.push(u);
   }
@@ -737,7 +737,8 @@ export function breakout(s: GameState, ctx: Ctx, u: Unit): string {
   if (!isCombatUnit(u) && u.kind !== 'transport') throw new RuleError('전투 유닛·수송만 가능');
   if (u.faces.move.ma < 1 && (u.faces.combat?.ma ?? 0) < 1) throw new RuleError('인쇄 MA 1 이상이어야 함');
   if (inTraceSupply(s, ctx, u)) throw new RuleError('일반 보급을 받고 있음');
-  const firstTurn = !u.outOfSupply;
+  // 12.8e: 처음 일반 보급이 끊긴 턴만 면제·+1 — 보급 부족 표시가 있거나, 지난 보급 페이즈에 지도에서 먹고 버텼으면 아님
+  const firstTurn = !u.outOfSupply && !u.ateOffMap;
   if (!firstTurn) {
     if (u.kind === 'transport') throw new RuleError('수송 유닛은 첫 턴에만 탈출 가능');
     const friends = s.units.filter((x) => x.side === u.side && onMap(x) && isCombatUnit(x) && x.id !== u.id && inTraceSupply(s, ctx, x));

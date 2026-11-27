@@ -2968,3 +2968,16 @@ describe('굴린 주사위 기록 (화면이 결과를 보여 주게)', () => {
     expect(g.rng.seed).toBe(seed0);
   });
 });
+
+describe('탈출 첫 턴 면제 (12.8e)', () => {
+  it('지난 보급 페이즈에 지도에서 먹고 버틴 유닛은 첫 턴 면제가 없음 — 수송은 불가, 전투 유닛은 15헥스 조건', () => {
+    const m = synth();
+    const ctx = ctxOf(m, []);
+    const tr = makeUnit({ id: 'tr', side: 'allied', name: 'Truck', kind: 'transport', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } } }, '5.05');
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '6.06');
+    const s = mkState([tr, a]);
+    s.units[0]!.ateOffMap = true; s.units[1]!.ateOffMap = true;
+    expect(() => breakout(s, ctx, s.units[0]!)).toThrow(/첫 턴/);
+    expect(() => breakout(s, ctx, s.units[1]!)).toThrow(/12\.8e B/);
+  });
+});
