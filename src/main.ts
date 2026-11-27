@@ -9,7 +9,7 @@ import {
   reachFor, releaseReserve, RuleError, makeCtx, type GameState,
 } from './engine/state';
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
-import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
+import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
@@ -132,6 +132,8 @@ const mySide = (): Side | null | undefined => {
 /** 전투: 고른 AR 유닛 (9.6), 손실 순서 (9.11a) */
 let atkAr: string | null = null;
 let defAr: string | null = null;
+/** 방어측이 고른 방어 지형 (9.4b, null = 가장 유리한 것을 자동으로) */
+let defTer: string | null = null;
 let lossOrder: string[] = [];
 let lossFor = '';
 let tgCache: { key: string; v: Map<HexId, AttackTarget> } | null = null;
@@ -2358,6 +2360,13 @@ function renderCombatFight(): void {
             const d = cur ? atkAr - effectiveAR(cur) : null;
             return `<div class="afnote">공격측이 밝힌 AR <b>${atkAr}</b> (9.6)${cur ? ` · 방어 AR 유닛 ${esc(cur.name)} AR ${effectiveAR(cur)} → DRM ${d! >= 0 ? '+' : ''}${d}` : ''}</div>`
               + (defsAlive.length > 1 ? `<div class="afnote">방어측 AR 유닛 (9.6): 오른쪽 카운터를 눌러 고름 — 기본은 가장 높은 AR. AR 유닛이 첫 스텝 손실을 입음 (9.11c)</div>` : '');
+          })()
+          + (() => {
+            // 9.4b: 방어 지형 고르기 — 헥스에 지형이 둘 이상일 때. 기본 = 방어측에 가장 유리한 것 (판정 때 자동 계산)
+            const ts = defenseTerrainChoices(map, p.defenderHex, game.weather);
+            if (ts.length < 2 || !mine) return '';
+            const chip = (key: string, label: string) => `<button class="${(defTer ?? 'auto') === key ? 'primary' : ''}" data-act="cbter:${esc(key)}">${esc(label)}</button>`;
+            return `<div class="aflbl" style="margin-top:6px">방어 지형 (9.4b)</div><div class="btns" style="justify-content:center">${chip('auto', '가장 유리한 것 (자동)')}${ts.map((t) => chip(t.key, `${t.label} · ${CAT_KO[t.cat] ?? t.cat}`)).join('')}</div>`;
           })())
       + p.summary.map((l) => `<div class="afnote">${hexLinks(esc(redact(l)))}</div>`).join('');
   } else zone = p.summary.map((l) => `<div class="afnote">${hexLinks(esc(redact(l)))}</div>`).join('');
@@ -3187,7 +3196,8 @@ async function onAct(a: string): Promise<void> {
       await step(0);
       break;
     }
-    case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined, x === 'pay' && supKey.startsWith('D|') && supPlan ? supPlan : undefined)); defAr = null; supPlan = null; break;
+    case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined, x === 'pay' && supKey.startsWith('D|') && supPlan ? supPlan : undefined, defTer ?? undefined)); defAr = null; defTer = null; supPlan = null; break;
+    case 'cbter': defTer = x === 'auto' ? null : x!; render(); break;
     case 'ovcancel': ovDecl = null; render(); break;
     case 'ovgo': {
       const d = ovDecl; if (!d) return;

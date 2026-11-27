@@ -42,6 +42,11 @@ function lineToCat(line: string): TerrainCat {
 /** 방어측이 고를 수 있는 헥스 지형 (9.3b, 9.4c) */
 interface TerrainOpt { key: string; label: string; cat: TerrainCat; mods: Record<string, string> }
 
+/** 방어 헥스에서 고를 수 있는 지형 (화면: 방어측이 지형을 고름, 9.4b) */
+export function defenseTerrainChoices(map: MapData, hex: HexId, weather?: string): Array<{ key: string; label: string; cat: TerrainCat }> {
+  return hexTerrainOptions(map, hex, { weather }).map((o) => ({ key: o.key, label: o.label, cat: o.cat }));
+}
+
 function hexTerrainOptions(map: MapData, hex: HexId, mc: MoveCtx = {}): TerrainOpt[] {
   const h = map.hex(hex)!;
   const out: TerrainOpt[] = [];
@@ -136,10 +141,12 @@ export interface AttackPlan {
 }
 
 /** 방어측 지형 선택: 최종 열이 가장 낮아지는 조합 (방어측 최선, 9.4b·c) */
-function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: Unit[], hex: HexId, defSupplied: boolean, beach = false, unsupplied: string[] = []) {
+function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: Unit[], hex: HexId, defSupplied: boolean, beach = false, unsupplied: string[] = [], defTerrainKey?: string) {
   const defAt = hexAtLevel(s, hex, defenders);
   const mc: MoveCtx = { weather: s.weather };
-  const hexOpts = hexTerrainOptions(map, hex, mc);
+  const allOpts = hexTerrainOptions(map, hex, mc);
+  // 9.4b: 방어측이 지형을 골랐으면 그것만 (없으면 방어측에 가장 유리한 것)
+  const hexOpts = defTerrainKey && allOpts.some((o) => o.key === defTerrainKey) ? allOpts.filter((o) => o.key === defTerrainKey) : allOpts;
   const byHex = new Map<HexId, Unit[]>();
   for (const u of attackers) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
   const attackTerrain: Record<HexId, TerrainOpt> = {};
@@ -271,7 +278,7 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
 }
 
 /** 방어측 보급 결정 (9.5 B): 내면 정상, 안 내면 방어력 1/2 */
-export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDefender?: string, plan?: SupplyPlan): void {
+export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDefender?: string, plan?: SupplyPlan, defTerrain?: string): void {
   const p = s.pending;
   if (!p || p.stage !== 'defSupply' || !p.pre) throw new RuleError('방어측 보급 결정 단계가 아님');
   const attackers = p.attackerIds.map((id) => unitById(s, id));
@@ -281,10 +288,11 @@ export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDef
   s.pending = null;
   // 9.6: AR은 공격측이 먼저 밝히고(선언 때), 방어측이 그다음에 고른다
   if (arDefender && !defenders.some((u) => u.id === arDefender)) throw new RuleError('AR 유닛은 전투에 참여하는 유닛이어야 함 (9.6)');
-  resolveAttack(s, ctx, attackers, defenders, p.defenderHex, p.overrun, { arAttacker: pre.arAttacker, arDefender: arDefender ?? pre.arDefender, beach: p.beach?.lcId, defPlan: plan }, summary, !pay);
+  if (defTerrain && !hexTerrainOptions(ctx.map, p.defenderHex, { weather: s.weather }).some((o) => o.key === defTerrain)) throw new RuleError('이 헥스에 없는 지형');
+  resolveAttack(s, ctx, attackers, defenders, p.defenderHex, p.overrun, { arAttacker: pre.arAttacker, arDefender: arDefender ?? pre.arDefender, beach: p.beach?.lcId, defPlan: plan, defTerrain }, summary, !pay);
 }
 
-function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Unit[], hex: HexId, overrun: boolean, opts: { arAttacker?: string; arDefender?: string; beach?: string; defPlan?: SupplyPlan }, summary: string[], withhold: boolean): void {
+function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Unit[], hex: HexId, overrun: boolean, opts: { arAttacker?: string; arDefender?: string; beach?: string; defPlan?: SupplyPlan; defTerrain?: string }, summary: string[], withhold: boolean): void {
   const step = currentStep(s.pos);
   const ds = payDefenseSupply(s, ctx, defenders, withhold, opts.defPlan);
   if (ds.note) summary.push(ds.note);
@@ -298,7 +306,8 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
   const arDv = forcedUnit ? forced!.ar : effectiveAR(arD);
   if (forcedUnit) summary.push(`방어측 AR: ${arD.name} ${arDv} — ${forced!.rule}`);
   // 4) 지형·승산
-  const b = bestDefense(s, ctx.map, attackers, defenders, hex, ds.supplied, !!opts.beach, ds.unsupplied);
+  const b = bestDefense(s, ctx.map, attackers, defenders, hex, ds.supplied, !!opts.beach, ds.unsupplied, opts.defTerrain);
+  if (opts.defTerrain) summary.push(`방어측이 고른 지형: ${b.defTerrain.label} (9.4b)`);
   summary.push(`방어 지형: ${b.defTerrain.label} (${b.cat})` + Object.entries(b.attackTerrain).map(([h, o]) => ` · ${h}→${o.label}`).join(''));
   summary.push(`전투력 ${+b.att.toFixed(2)} : ${+b.def.toFixed(2)} → ${b.oddsLabel}`);
   // 5) DRM

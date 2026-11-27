@@ -566,7 +566,7 @@ export const Actions = {
     if (!ctx.rules.titleCommand) throw new RuleError('이 타이틀에는 그 행동이 없음');
     return act(p, (s) => ctx.rules.titleCommand!(s, ctx, id, args), true);
   },
-  defSupply: (ctx: Ctx, p: GameState, pay: boolean, arDefender?: string, plan?: Record<string, number>) => act(p, (s) => C.defenderSupplyChoice(s, ctx, pay, arDefender, plan)),
+  defSupply: (ctx: Ctx, p: GameState, pay: boolean, arDefender?: string, plan?: Record<string, number>, defTerrain?: string) => act(p, (s) => C.defenderSupplyChoice(s, ctx, pay, arDefender, plan, defTerrain)),
   overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false, plan?: Record<string, number>) => act(p, (s) => {
     const mc = moveContext(s); if (!mc) throw new RuleError('오버런은 이동 단계에만 (9.1a)');
     for (const id of ids) { const c = canMove(s, unitById(s, id)); if (!c.ok) throw new RuleError(c.reason); }

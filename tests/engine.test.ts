@@ -2905,3 +2905,24 @@ describe('항공 임무 기록 (화면이 요격부터 귀환까지 한 창에�
     expect(g2.lastMission?.lines?.some((l) => l.includes('5.08'))).toBe(true);
   });
 });
+
+describe('방어측 지형 고르기 (9.4b)', () => {
+  it('고르지 않으면 가장 유리한 지형, 고르면 그 지형으로 판정', () => {
+    const m = synth({ '5.06': ['open', 'mountain'] });
+    const ctx = ctxOf(m, ['5.05', '5.06']);
+    const mk = () => {
+      const a = makeUnit(def('a', 'allied', 'leg', 4), '5.05');
+      const d = makeUnit(def('d', 'axis', 'leg', 4), '5.06');
+      let g = mkState([a, d], { dumps: [{ id: 'sa', side: 'allied', hex: '5.05', tokens: 8 }, { id: 'sd', side: 'axis', hex: '5.06', tokens: 8 }] });
+      g = goto(ctx, g, 'cb.combat');
+      for (const u of g.units) { u.outOfSupply = false; u.mode = null; }
+      return Actions.attack(ctx, g, ['a'], '5.06', { askDefender: true });
+    };
+    const auto = Actions.defSupply(ctx, mk(), true);
+    expect(auto.pending?.calc?.terrain).toMatch(/산/);
+    const open = Actions.defSupply(ctx, mk(), true, undefined, undefined, 'open');
+    expect(open.pending?.calc?.terrain).toBe('개활지');
+    expect(open.pending?.summary.some((l) => l.includes('9.4b'))).toBe(true);
+    expect(() => Actions.defSupply(ctx, mk(), true, undefined, undefined, 'swamp')).toThrow(RuleError);
+  });
+});
