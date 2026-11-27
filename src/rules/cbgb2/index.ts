@@ -52,6 +52,7 @@ import { cbRebuild } from './rebuild';
 import { redAirBlocked } from './redAirForce';
 import { afterSeaShip, portSourceBlocked, seaRouteBlocked } from './ports';
 import { guardsAirFeature } from './guardsAir';
+import { cornerFeature } from './corner';
 import { fortressFeature, fortressFreeDefense, fortressFreeRefit } from './fortress';
 import { guardsCorpsFeature } from './guardsCorps';
 import { ooaFeature } from './ooa';
@@ -98,6 +99,7 @@ export { SOUTH_BOX, southBoxInPlay, southBoxStars } from './southBox';
 export { abnExchange, exchangeCandidates, exchangePair, guardsPool } from './guardsExchange';
 export { GUARDS_EXCHANGE_UNITS } from './guardsExchangeData';
 export { GUARDS_CORPS } from './guardsCorps';
+export { CORNER, cornerMovers, cornerProblem } from './corner';
 export { fortresses, fortressOf, fortressProblem, FORTRESS_RANGE, KOR_BNS, korAvailable, korProblem } from './fortress';
 export { ooaNotesDue } from './ooa';
 export { partisanBnProblem, partisanBns, partisanRaidProblem, partisanRailCuts, partisanRailProblem, partisansLeft, partisanZone, raidStrength } from './partisans';
@@ -119,7 +121,7 @@ export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
+export const CB_FEATURES: CbFeature[] = [southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }

@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -881,6 +881,32 @@ describe('해상 수송 (19.0, 항구 1.7)', () => {
     expect(() => go('CB G29.33')).toThrow(/케르치 해협/); // 로스토프 (아조프해)
     expect(seaRouteBlocked(s, 'allied', 'CB K54.03', 'CB H59.18')).toBeNull(); // 카스피해끼리
     expect(seaRouteBlocked(s, 'allied', 'box:South Edge', 'CB J4.33')).toBeNull(); // 박스는 간섭하지 않음
+  });
+});
+
+describe('니콜라예프의 구석 (2.2b)', () => {
+  const feat = () => CB_FEATURES.find((f) => f.name.startsWith('2.2'))!;
+  it('추축 이동 단계에 F22.35와 EatG B1.26 사이를 MP 없이 건넌다 — 소련은 못 쓰고, 건너편에 소련 유닛이 있으면 불가', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'axis' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    expect(currentStep(s.pos).id).toBe('mv.move');
+    const [a, b] = CORNER;
+    for (const h of CORNER) expect(map.hex(h), h).toBeTruthy();
+    for (const u of s.units) if (u.hex === a || u.hex === b) u.hex = null;
+    const ge = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat').slice(0, 2);
+    for (const u of ge) { u.hex = a; u.moved = false; u.mpSpent = 0; }
+    expect(feat().hexActions!(s, map, a).map((x) => x.id)).toEqual(['corner:all', 'corner:0', 'corner:1']);
+    expect(feat().hexActions!(s, map, 'CB F21.35')).toEqual([]);
+    feat().actions!['corner:0']!(s, ctx, a);
+    expect([ge[0]!.hex, ge[0]!.mpSpent, ge[0]!.moved, ge[1]!.hex]).toEqual([b, 0, false, a]);
+    feat().actions!['corner:all']!(s, ctx, b); // 되돌아온다
+    expect(ge[0]!.hex).toBe(a);
+    const sv = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat')!;
+    sv.hex = b;
+    expect(cornerProblem(s, a)).toMatch(/소련 유닛/);
+    expect(feat().hexActions!(s, map, a)).toEqual([]);
+    // GBII만 쓰는 판에는 없다
+    expect(cornerProblem(build('cbgb2-gbii-7-1'), a)).toMatch(/플레이 구역/);
   });
 });
 
