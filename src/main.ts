@@ -1336,7 +1336,7 @@ function renderActions(): void {
     + (td.side && (net ? mySide() !== td.side : fogMode === 'curtain' && viewerSide() !== td.side) ? `<div class="muted">${SIDE_KO[td.side]} 플레이어의 결정을 기다리는 중</div>` : (td.buttons.some((b) => b.aircraft) ? `<div class="aircards">${td.buttons.filter((b) => b.aircraft).map((b) => interceptCard(b.aircraft!, `ttodo:${i}:${td.buttons.indexOf(b)}`, td.intercept?.target)).join('')}</div>` : '')
       + `<div class="btns">${td.buttons.map((b, j) => (b.aircraft ? '' : btn(b.label, `ttodo:${i}:${j}`, b.title ?? ''))).join('')}</div>`
     + (td.more ? `<details class="pendlist"><summary class="muted">${esc(td.more.label)}</summary><div class="btns">${td.more.buttons.map((b, j) => btn(b.label, `ttodo:${i}:m${j}`, b.title ?? '')).join('')}</div></details>` : '')
-    + (td.note ? `<div class="muted">${esc(td.note)}</div>` : ''))));
+    + (td.note ? `<details class="todonote"><summary class="muted">설명</summary><div class="muted">${esc(td.note)}</div></details>` : ''))));
   if (st.id === 'firstPlayer') parts.push(`<div>제1플레이어 결정 굴림: 추축 ${game.firstPlayerRolls?.axis ?? '-'}, ${SIDE_KO.allied} ${game.firstPlayerRolls?.allied ?? '-'}</div><div class="btns">${btn('추축 먼저', 'first:axis')}${btn('연합 먼저', 'first:allied')}</div>`);
   if (st.id === 'refit' && side) {
     const bases = new Map<string, Aircraft[]>();
@@ -2833,6 +2833,25 @@ async function confirmFuel(ids: string[]): Promise<boolean> {
   return true; // 유닛마다 1T는 이동할 때 낸다
 }
 
+/** 단축키 목록 (? 키) */
+async function showShortcuts(): Promise<void> {
+  await dialog({ title: '단축키 (?)', ok: '닫기', text: [
+    'N — 다음 단계 (알림이 떠 있으면 다음 알림)',
+    'Ctrl+Z — 되돌리기',
+    'Esc — 선택 해제 · 메뉴 닫기',
+    'Enter / Space — 알림 넘기기 · 주사위 굴리기',
+    '+ / − / 0 — 확대 · 축소 · 전체 보기',
+    'V — 보기·설정 메뉴 (지도 표시 켜고 끄기)',
+    'S — 보급 범위 켜고 끄기',
+    'C — 차트 (전투 결과표·지형표 …)',
+    '? — 이 목록',
+    '',
+    '지도: 카운터 누르기 = 선택 · Ctrl+누르기 = 넣고 빼기 · Shift+누르기 = 스택 전체',
+    '더블클릭 = 스택 펼치기 · 오른쪽 클릭 = 모드 메뉴 · 파란 헥스 누르기 = 이동',
+    '리플레이: ← → 한 수 · Home/End 처음/끝 · Space 자동 재생',
+  ].join('\n') });
+}
+
 async function askYes(title: string, text?: string, ok = '예'): Promise<boolean> {
   return (await dialog({ title, text, ok })) !== null;
 }
@@ -3708,6 +3727,7 @@ async function main(): Promise<void> {
     if (e.key === 'c' || e.key === 'C') { if (!e.ctrlKey && !e.metaKey) showCharts(); }
     if (e.key === 's' || e.key === 'S') { const cb = $('supplyToggle') as HTMLInputElement; cb.checked = !cb.checked; cb.onchange?.(new Event('change')); }
     if (e.key === 'v' || e.key === 'V') { const vm2 = $('viewMenu'); vm2.hidden = !vm2.hidden; $('viewBtn').classList.toggle('on', !vm2.hidden); }
+    if (e.key === '?') void showShortcuts();
   });
   // 개발용: 콘솔에서 상태 확인
   (window as any).ocs = { get game() { return game; }, get map() { return map; }, get view() { return view; }, get ctx() { return ctx; }, accessibleDumps, totalTokens, isCombatUnit };
