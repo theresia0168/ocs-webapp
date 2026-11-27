@@ -1133,11 +1133,12 @@ function renderLossPick(): void {
   const mine = me === undefined || me === pl.side;
   const us = game.units.filter((u) => u.hex === pl.hex && u.side === pl.side && !u.dead && isCombatUnit(u) && (!pl.unitIds || pl.unitIds.includes(u.id)));
   const count = (id: string) => lossQ.filter((x) => x === id).length;
-  const attr = !!pl.unitIds;
+  const kind = pl.kind ?? 'barrage';
+  const K = { barrage: { ic: '💥', name: '포격', rule: '10.0a', note: '포격 손실은 AR 유닛 먼저·고르게 나누기 규칙이 없음, 9.11c' }, attrition: { ic: '⚠', name: '보급 부족', rule: '12.8b', note: '보급 부족 유닛 중에서 — AR 높은 유닛부터일 필요 없음, 12.8b' }, retreat: { ic: '↩', name: '후퇴 중 적 ZOC', rule: '9.12e', note: '적 ZOC에 들어가기 전에 이미 DG였던 후퇴 유닛 중에서, 9.11c 분배 없음' } }[kind];
   const more = game.pendingLossNext?.length ?? 0;
-  el.innerHTML = `<div class="lt">${attr ? '⚠' : '💥'} ${hexLink(pl.hex)} ${attr ? '보급 부족' : '포격'} 손실 ${pl.n}스텝${attr ? '' : ` (${esc(pl.why)})`} — ${SIDE_KO[pl.side]}가 고름 (${attr ? '12.8b' : '10.0a'})${more ? ` <span class="muted">· 다음 ${more}곳 더</span>` : ''}</div>`
+  el.innerHTML = `<div class="lt">${K.ic} ${hexLink(pl.hex)} ${K.name} 손실 ${pl.n}스텝${kind === 'barrage' ? ` (${esc(pl.why)})` : ''} — ${SIDE_KO[pl.side]}가 고름 (${K.rule})${more ? ` <span class="muted">· 다음 ${more}곳 더</span>` : ''}</div>`
     + (mine
-      ? `<div class="muted">스텝을 잃을 유닛을 ${pl.n}번 누르세요. 같은 유닛을 여러 번 눌러도 됩니다 (${attr ? '보급 부족 유닛 중에서 — AR 높은 유닛부터일 필요 없음, 12.8b' : '포격 손실은 AR 유닛 먼저·고르게 나누기 규칙이 없음, 9.11c'})</div>`
+      ? `<div class="muted">스텝을 잃을 유닛을 ${pl.n}번 누르세요. 같은 유닛을 여러 번 눌러도 됩니다 (${K.note})</div>`
         + `<div class="lus">${us.map((u) => { const k = count(u.id), left = stepsLeft(u) - k; return `<button class="lu" data-act="lossq:${u.id}" ${left <= 0 || lossQ.length >= pl.n ? 'disabled' : ''} title="${esc(u.name)}">${thumb(faceImage(u), '')}<span>${esc(u.name)}</span><span class="muted">남은 스텝 ${stepsLeft(u)}${k ? ` → <span class="k">${left}</span>` : ''}</span></button>`; }).join('')}</div>`
         + `<div class="nf">${lossQ.length ? btn('다시 고르기', 'lossq:reset') : ''}${lossQ.length === pl.n ? btn(`손실 ${pl.n}스텝 확정`, 'lossq:go') : `<button disabled>${lossQ.length} / ${pl.n}</button>`}</div>`
       : `<div class="muted">${SIDE_KO[pl.side]} 플레이어가 잃을 유닛을 고르는 중…</div>`);
@@ -3606,13 +3607,13 @@ async function onAct(a: string): Promise<void> {
     case 'rso': run(cmd('resultStep', { kind: 'option', asLoss: Number(x), order: lossOrder })); break;
     case 'rsi': run(cmd('resultStep', { kind: 'ignore' })); break;
     case 'rsok': run(cmd('resultStep', { kind: 'ok' })); break;
-    case 'rsr': run(cmd('resultStep', { kind: 'retreat' })); break;
+    case 'rsr': run(cmd('resultStep', { kind: 'retreat', askLoss: true })); break;
     case 'rsrpick': {
       const p = game.pending!; const isA = p.stage === 'attacker'; const n = p.rs?.ret ?? 0;
       const us = (isA ? p.attackerIds : p.defenderIds).map(U).filter((u) => u && !u.dead && (isA || u.hex === p.defenderHex)) as Unit[];
       const opts = us.length ? retreatOptions(game, map, us, us[0]!.hex!, n, isA ? [p.defenderHex] : p.enemyHexesAtStart) : [];
       if (!opts.length) { flash('후퇴할 곳 없음 — 자동 경로를 누르면 남은 몫은 손실로'); return; }
-      startPick(`${isA ? '공격측' : '방어측'} 후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('resultStep', { kind: 'retreat', to: h })));
+      startPick(`${isA ? '공격측' : '방어측'} 후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('resultStep', { kind: 'retreat', to: h, askLoss: true })));
       break;
     }
     case 'cbter': defTer = x === 'auto' ? null : x!; render(); break;

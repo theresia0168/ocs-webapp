@@ -446,7 +446,10 @@ function autoRetreat(opts: RetreatOption[], awayFrom: HexId[]): RetreatOption | 
 }
 
 /** 유닛 묶음을 경로대로 후퇴시킨다. 9.12a(2헥스째 DG), 9.12e(ZOC), 5.8a(Strat), 9.12b(MA 0), 9.12f(적 비전투 유닛 헥스 = 9.14) */
-function doRetreat(s: GameState, ctx: Ctx, units: Unit[], opt: RetreatOption): void {
+function doRetreat(s: GameState, ctx: Ctx, units: Unit[], opt: RetreatOption, askLoss = false): void {
+  // 9.12e: 적 ZOC 손실은 소유자가 후퇴하던 DG 유닛 중에서 고름 — askLoss면 끝에 모아서 묻고, 아니면(옛 기록·자동) 바로 적용
+  let zocLoss = 0;
+  const zocCand = new Set<Unit>();
   const map = ctx.map;
   const side = units[0]!.side;
   const zoc = enemyZoc(s, map, side);
@@ -467,7 +470,8 @@ function doRetreat(s: GameState, ctx: Ctx, units: Unit[], opt: RetreatOption): v
     if (i === 1) dgHex(s, h, side); // 9.12a·5.10a B: 둘째 헥스에 들어가는 순간 DG — 그 헥스에 원래 있던 아군 전투 유닛도
     if (zoc.has(h)) {
       const wasDg = alive.filter((u) => dgBefore.has(u));
-      if (wasDg.length) applyStepLosses(s, wasDg, 1, false);
+      if (wasDg.length && askLoss) { zocLoss++; for (const u of wasDg) zocCand.add(u); }
+      else if (wasDg.length) applyStepLosses(s, wasDg, 1, false);
       dgHex(s, h, side);
       logp(s, `  ${h}: 적 ZOC로 후퇴 → DG${wasDg.length ? ', 1스텝 손실' : ''} (9.12e)`);
       alive = alive.filter((u) => !u.dead);
@@ -479,6 +483,15 @@ function doRetreat(s: GameState, ctx: Ctx, units: Unit[], opt: RetreatOption): v
     }
   });
   logp(s, `  후퇴: ${opt.path.join(' → ')}`);
+  if (zocLoss) {
+    const cand = [...zocCand].filter((u) => !u.dead);
+    const steps = cand.reduce((a, u) => a + stepsLeft(u), 0);
+    if (cand.length > 1 && steps > zocLoss) {
+      const pl = { hex: opt.dest, side, n: zocLoss, why: '후퇴 중 적 ZOC (9.12e)', unitIds: cand.map((u) => u.id), kind: 'retreat' as const };
+      if (s.pendingLoss) (s.pendingLossNext ??= []).push(pl); else s.pendingLoss = pl;
+      logp(s, `  적 ZOC 손실 ${zocLoss}스텝 — 후퇴하던 DG 유닛 중에서 소유자가 고름 (9.12e)`);
+    } else applyStepLosses(s, cand, zocLoss, false);
+  }
 }
 
 // ---------------- 결과 적용 ----------------
@@ -507,7 +520,7 @@ export type ResultAct =
   | { kind: 'loss'; order?: string[] }
   | { kind: 'option'; asLoss: number; order?: string[] }
   | { kind: 'ignore' }
-  | { kind: 'retreat'; to?: HexId }
+  | { kind: 'retreat'; to?: HexId; askLoss?: boolean }
   | { kind: 'ok' };
 
 function sideAlive(s: GameState, p: PendingCombat, isA: boolean): Unit[] {
@@ -585,7 +598,7 @@ export function resultStep(s: GameState, ctx: Ctx, a: ResultAct): void {
         if (!pick) { logp(s, `  ${h}: 후퇴 불가 → 남은 옵션을 손실로`); applyStepLosses(s, list, ret, true, took); continue; }
         // 9.12d 따라붙기: 그 헥스의 같은 편 Organic 트럭도 함께 (방어측과 같게)
         const tag = unitsAt(s, h).filter((u) => u.side === list[0]!.side && u.kind === 'transport' && u.organic && !list.includes(u));
-        doRetreat(s, ctx, list, pick);
+        doRetreat(s, ctx, list, pick, !!a.askLoss);
         for (const t of tag) t.hex = pick.dest;
         for (const u of list) if (p.overrun) u.moved = true; // 8.1f
       }
@@ -596,7 +609,7 @@ export function resultStep(s: GameState, ctx: Ctx, a: ResultAct): void {
       const opts = retreatOptions(s, ctx.map, left, p.defenderHex, ret, p.enemyHexesAtStart);
       const pick = (a.to && opts.find((x) => x.dest === a.to)) || autoRetreat(opts, p.attackHexes);
       if (!pick) { logp(s, '  후퇴할 곳 없음 → 손실로 대체'); applyStepLosses(s, left, ret, true, took); }
-      else { doRetreat(s, ctx, left, pick); for (const t of tag) t.hex = pick.dest; }
+      else { doRetreat(s, ctx, left, pick, !!a.askLoss); for (const t of tag) t.hex = pick.dest; }
     }
     rs.phase = 'done';
   } else throw new RuleError('이미 끝난 단계');

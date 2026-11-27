@@ -1454,6 +1454,28 @@ describe('한 단계씩 진행하는 전투 (화면): 기습 → 전투 굴림 �
     expect(s3.pending!.calc!.cDice).toHaveLength(2);
     expect(s3.pending!.result.text).not.toBe('');
   });
+  it('9.12e: DG였던 유닛들이 적 ZOC로 후퇴하면 1스텝 손실은 소유자가 고름 (화면의 단계별 후퇴)', () => {
+    const { ctx, s } = setup();
+    let t = Actions.rollCombat(ctx, Actions.rollSurprise(ctx, Actions.defSupply(ctx, s, true, undefined, undefined, undefined, true)));
+    t = structuredClone(t);
+    t.pending!.result = { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 1 }, text: 'Do1' };
+    for (const u of t.units) if (u.side === 'axis') u.mode = 'dg';
+    t = Actions.resultStep(ctx, t, { kind: 'ok' });
+    t = Actions.resultStep(ctx, t, { kind: 'option', asLoss: 0 });
+    const zoc = enemyZoc(t, ctx.map, 'axis');
+    const defs = t.units.filter((u) => u.side === 'axis' && !u.dead);
+    const dest = retreatOptions(t, ctx.map, defs, '5.06', 1, ['5.05']).map((o) => o.dest).find((h) => zoc.has(h));
+    expect(dest).toBeTruthy();
+    t = Actions.resultStep(ctx, t, { kind: 'retreat', to: dest, askLoss: true });
+    expect(t.pendingLoss?.kind).toBe('retreat');
+    expect(t.pendingLoss?.n).toBe(1);
+    expect(t.units.filter((u) => u.side === 'axis').every((u) => u.stepsLost === 0)).toBe(true);
+    t = Actions.chooseLoss(ctx, t, ['d']);
+    expect(t.units.find((u) => u.id === 'd')!.stepsLost).toBe(1);
+    expect(t.units.find((u) => u.id === 'd2')!.stepsLost).toBe(0);
+    expect(t.log.some((l) => l.includes('9.12e') && l.includes('소유자가 고름'))).toBe(true);
+  });
+
   it('L1o2: 손실 먼저 (옵션부터는 거부), 옵션 중 1스텝 손실 → 남은 1헥스 후퇴', () => {
     const { ctx, s } = setup();
     let t = Actions.rollCombat(ctx, Actions.rollSurprise(ctx, Actions.defSupply(ctx, s, true, undefined, undefined, undefined, true)));

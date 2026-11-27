@@ -124,14 +124,16 @@ export function chooseBarrageLoss(s: GameState, unitIds: string[]): void {
   for (const u of combatUnitsAt(s, pl.hex, pl.side)) if (!pl.unitIds || pl.unitIds.includes(u.id)) left.set(u.id, stepsLeft(u));
   for (const id of unitIds) {
     const n = left.get(id);
-    if (n === undefined) throw new RuleError(pl.unitIds ? '손실 판정을 받은 유닛만 (보급 부족 유닛 12.8b)' : '그 헥스의 포격받은 유닛만');
+    if (n === undefined) throw new RuleError(pl.kind === 'attrition' ? '손실 판정을 받은 유닛만 (보급 부족 유닛 12.8b)' : pl.kind === 'retreat' ? '후퇴하던 DG 유닛만 (9.12e)' : '그 헥스의 포격받은 유닛만');
     if (n <= 0) throw new RuleError('남은 스텝보다 많이 고름');
     left.set(id, n - 1);
   }
   const names: string[] = [];
   for (const id of unitIds) { const u = s.units.find((x) => x.id === id)!; loseStep(s, u); names.push(u.name); }
-  logp(s, pl.unitIds ? `  ${pl.hex} 보급 부족 손실 ${pl.n}스텝: ${names.join(', ')} — 소유자가 고름 (12.8b)` : `  포격 손실 ${pl.n}스텝 (${pl.why}): ${names.join(', ')} — 목표 쪽이 고름 (10.0a)`);
-  if (!pl.unitIds && !combatUnitsAt(s, pl.hex, pl.side).length) (s.barrageClearedHexes ??= []).push(pl.hex);
+  logp(s, pl.kind === 'attrition' ? `  ${pl.hex} 보급 부족 손실 ${pl.n}스텝: ${names.join(', ')} — 소유자가 고름 (12.8b)`
+    : pl.kind === 'retreat' ? `  ${pl.hex} 후퇴 중 적 ZOC 손실 ${pl.n}스텝: ${names.join(', ')} — 소유자가 고름 (9.12e)`
+    : `  포격 손실 ${pl.n}스텝 (${pl.why}): ${names.join(', ')} — 목표 쪽이 고름 (10.0a)`);
+  if ((pl.kind ?? 'barrage') === 'barrage' && !combatUnitsAt(s, pl.hex, pl.side).length) (s.barrageClearedHexes ??= []).push(pl.hex);
   s.pendingLoss = s.pendingLossNext?.shift() ?? null;
   if (s.pendingLossNext && !s.pendingLossNext.length) delete s.pendingLossNext;
 }

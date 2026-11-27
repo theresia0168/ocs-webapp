@@ -118,7 +118,8 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   // 10.0a: 포격 손실 고르기가 남았으면 그것부터 (항공 임무의 공중전·귀환 결정과 지도 표시 조정은 그대로 진행할 수 있음)
   if (s.pendingLoss) {
     const t = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;
-    if (!LOSS_OK.has(t)) throw new RuleError(`먼저 ${s.pendingLoss.hex} 포격 손실 ${s.pendingLoss.n}스텝을 낼 유닛을 고르세요 (10.0a — ${s.pendingLoss.side === 'axis' ? '추축' : '연합'})`);
+    const k = s.pendingLoss.kind ?? 'barrage';
+    if (!LOSS_OK.has(t)) throw new RuleError(`먼저 ${s.pendingLoss.hex} ${k === 'attrition' ? '보급 부족' : k === 'retreat' ? '후퇴 중 적 ZOC' : '포격'} 손실 ${s.pendingLoss.n}스텝을 낼 유닛을 고르세요 (${k === 'attrition' ? '12.8b' : k === 'retreat' ? '9.12e' : '10.0a'} — ${s.pendingLoss.side === 'axis' ? '추축' : '연합'})`);
   }
   const actor = actorOf(s, c);
   const n0 = s.log.length;

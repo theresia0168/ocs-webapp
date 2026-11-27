@@ -695,7 +695,7 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
     // 12.8b: 손실은 소유자가 보급 부족 유닛 중에서 고름 — 고를 것이 있으면(유닛 둘 이상, 다 없어지지 않음) 손실 고르기 대기
     let waits = false;
     if (n > 0 && list.length > 1 && steps > n) {
-      const pl = { hex, side, n, why: '보급 부족 손실 (12.8b)', unitIds: list.map((u) => u.id) };
+      const pl = { hex, side, n, why: '보급 부족 손실 (12.8b)', unitIds: list.map((u) => u.id), kind: 'attrition' as const };
       if (s.pendingLoss) (s.pendingLossNext ??= []).push(pl); else s.pendingLoss = pl;
       waits = true;
     } else applyStepLosses(s, list, n, false);

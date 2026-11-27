@@ -267,7 +267,7 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   if (s.pendingIntercept) throw new RuleError('항공 임무: 방어측의 요격 결정을 먼저 기다리세요 (14.5)');
   if (s.airCombat) throw new RuleError('공중전이 진행 중입니다 — 공중전 창에서 먼저 끝내세요 (14.3)');
   if (s.pendingReturn) throw new RuleError('항공 임무: 돌아갈 기지를 먼저 고르세요 (14.1c)');
-  if (s.pendingLoss) throw new RuleError(`${s.pendingLoss.hex} 손실 ${s.pendingLoss.n}스텝을 낼 유닛을 먼저 고르세요 (${s.pendingLoss.unitIds ? '12.8b' : '10.0a'})`);
+  if (s.pendingLoss) throw new RuleError(`${s.pendingLoss.hex} 손실 ${s.pendingLoss.n}스텝을 낼 유닛을 먼저 고르세요 (${LOSS_RULE[s.pendingLoss.kind ?? 'barrage']})`);
   if (s.titleWait) throw new RuleError(s.titleWait.text);
   if (s.setupPhase) throw new RuleError('게임 전 배치를 먼저 끝내세요 (왼쪽 패널의 "배치 완료")');
   if (s.airActivation && !s.airActivation.done) throw new RuleError('시작 배치: 활성 추축 항공 유닛을 먼저 고르고 확정하세요 (왼쪽 패널)');
@@ -327,6 +327,8 @@ export function moveContext(s: GameState): { phase: 'movement' | 'reaction' | 'e
   if (!st.groundMove || !side) return null;
   return { phase: st.groundMove, side };
 }
+
+const LOSS_RULE = { barrage: '10.0a', attrition: '12.8b', retreat: '9.12e' } as const;
 
 export function canMove(s: GameState, u: Unit, o: { overrun?: boolean } = {}): { ok: boolean; reason?: string } {
   if (s.pending) return { ok: false, reason: '전투 처리 중' };
