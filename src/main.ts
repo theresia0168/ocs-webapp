@@ -132,6 +132,17 @@ const mySide = (): Side | null | undefined => {
 
 /** 전투: 고른 AR 유닛 (9.6), 손실 순서 (9.11a) */
 let atkAr: string | null = null;
+/** 오버런 선언의 AR 유닛 (9.6) */
+let ovAr: string | null = null;
+/** AR 유닛 고르기 (9.6) — 공격측이 먼저 밝히고 방어측이 고름. 유닛이 하나면 그 유닛 (표시만) */
+function arPickHtml(units: Unit[], cur: Unit | undefined, kind: 'a' | 'o' | 'd', editable: boolean, head: string): string {
+  const one = units.length === 1;
+  return `<div class="afstep"><div class="aflbl">${head}</div><div class="btns" style="justify-content:center;flex-wrap:wrap">`
+    + units.map((u) => (editable && !one
+      ? `<button class="${u === cur ? 'primary' : ''}" data-act="arpick:${kind}:${u.id}" title="이 유닛의 AR로 기습·전투 DRM을 정함">${u === cur ? '✓ ' : ''}${esc(u.name)} · AR ${effectiveAR(u)}</button>`
+      : `<span class="chip ${u === cur ? 'ok' : ''}">${esc(u.name)} · AR ${effectiveAR(u)}${one ? ' (유닛 하나 — 이 유닛)' : ''}</span>`)).join('')
+    + `</div><div class="afnote">AR 유닛은 전투에 참여하는 유닛 하나. 손실이 나면 이 유닛이 그쪽 첫 스텝을 잃음 (9.6, 9.11c)${editable && !one ? ' · 기본은 가장 높은 AR' : ''}</div></div>`;
+}
 let defAr: string | null = null;
 /** 방어측이 고른 방어 지형 (9.4b, null = 가장 유리한 것을 자동으로) */
 let defTer: string | null = null;
@@ -921,7 +932,7 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
     }
     if (combatUnitsAt(game, hex, otherSide(units[0]!.side)).length && hexDistance(units[0]!.hex!, hex) === 1) {
       // 오버런 선언: 전투 창에서 보급원을 고르고 확정 (8.0)
-      ovDecl = { ids: [...sel], hex }; cbFoldKey = null;
+      ovDecl = { ids: [...sel], hex }; cbFoldKey = null; ovAr = null;
       render();
       return;
     }
@@ -2484,10 +2495,11 @@ function renderCombatFight(): void {
     const simUs = us.map((u) => sim.units.find((x) => x.id === u.id)!);
     const dp = defaultAttackPlan(sim, ctx, simUs);
     const raw = us.reduce((x, u) => x + face(u).strength, 0);
-    const ar = [...us].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0]!;
+    const ar = us.find((u) => u.id === ovAr) ?? [...us].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0]!;
     const total = us.reduce((x, u) => x + Math.max(1, stepsLeft(u)), 0);
     const zone = `<div class="aflbl">오버런 스택 표시 전투력 합</div><div class="afcalc">${raw} : ?</div>`
-      + `<div class="afnote">3 MP를 쓰고 (8.1a) 이동 중 전투 · 기습은 9 이상/6 이하 (오버런) · AR 유닛 ${esc(ar.name)} (AR ${effectiveAR(ar)})</div>`
+      + `<div class="afnote">3 MP를 쓰고 (8.1a) 이동 중 전투 · 기습은 9 이상/6 이하 (오버런)</div>`
+      + arPickHtml(us, ar, 'o', mine, '공격측 AR 유닛 선언 (9.6 — 공격측이 먼저 밝힘)')
       + `<div class="afnote">공격 보급 ${fmtTokens(total)} (스텝당 1T, 12.4)${dp.internal.length ? ` · 닿는 보급이 모자라 내부 비축 사용: ${esc(dp.internal.join(', '))}` : ''}${us.some((u) => needsFuel(u) && !hasFuel(game, ctx, u)) ? ' · 연료(12.5)를 먼저 냄' : ''}</div>`
       + `<div class="afnote">최종 전투력과 방어측 전투력·AR·승산은 판정 때 공개 (4.9b)</div>`;
     let supHtml = '', supOk = true, btns = '';
@@ -2533,7 +2545,8 @@ function renderCombatFight(): void {
         // 4.9b: 방어측 전투력·AR·대전차 효과와 승산은 판정 때 서로 '최종 합'만 공개 — 선언 때는 내 쪽 정보와 공개 정보(지형·진지)만
         const raw = chosen.reduce((x, u) => x + face(u).strength, 0);
         zone = `<div class="aflbl">공격 유닛 표시 전투력 합</div><div class="afcalc">${raw} : ?</div>`
-          + `<div class="afnote">방어 헥스 지형 ${CAT_KO[pv.cat]} (${esc(pv.defTerrain.label)})${pv.hedgehog ? ` · 진지 ${pv.hedgehog}` : ''} · AR 유닛 ${ar ? `${esc(ar.name)} (AR ${effectiveAR(ar)})` : '-'}</div>`
+          + `<div class="afnote">방어 헥스 지형 ${CAT_KO[pv.cat]} (${esc(pv.defTerrain.label)})${pv.hedgehog ? ` · 진지 ${pv.hedgehog}` : ''}</div>`
+          + arPickHtml(chosen, ar, 'a', mine, '공격측 AR 유닛 선언 (9.6 — 공격측이 먼저 밝힘)')
           + `<div class="afnote">지형·강 헥스변·대전차 효과를 넣은 최종 전투력과 방어측 전투력·AR·승산은 판정 때 공개됩니다 (4.9b)</div>${sup}`;
         btns += btn('전투 결과표', `chart:crt:${raw}::${pv.cat}::${pv.hedgehog}`, '전투 결과표 열기 (방어 전투력은 알 수 없음)');
       } catch (e) { zone = `<div class="bad">${esc((e as Error).message)}</div>`; }
@@ -2542,7 +2555,7 @@ function renderCombatFight(): void {
     if (fs && fs.size > 1) zone = `<div class="bad">진영이 섞여 있음 — 한 공격에는 같은 진영만 (Sicily II 1.8a). 한쪽 유닛을 눌러 빼세요</div>` + zone;
     const blocked = t.blocked.length ? `<details class="afnote"><summary>인접했지만 공격할 수 없는 유닛 ${t.blocked.length}</summary>${t.blocked.map((b) => `<div>· ${esc(b.unit.name)} — ${esc(b.why)}</div>`).join('')}</details>` : '';
     if (mine) {
-      if (chosen.length > 1) btns += btn('AR 유닛 바꾸기', 'cbarnext', 'AR 유닛 (9.6): 이 유닛의 AR로 기습·판정 DRM을 정하고 첫 스텝 손실을 입음 (9.11c)');
+      // AR 유닛은 가운데 'AR 유닛 선언' 칸에서 고름 (9.6)
       if (chosen.length < t.eligible.length) btns += btn('전부 넣기', 'atkall');
       btns += btn('목표 취소', 'atkcancel');
       if (chosen.length) btns += supOk ? btn(`⚔ ${t.hex} 공격 (${chosen.length}유닛)`, 'attack', '공격 보급을 낸 뒤 방어측이 보급을 낼지 정합니다 (9.5)') : `<button disabled title="보급원에서 낼 양의 합을 필요한 양에 맞추세요">⚔ 보급 합을 맞추세요</button>`;
@@ -2636,7 +2649,7 @@ function renderCombatFight(): void {
             const cur = defsAlive.find((u) => u.id === curDar);
             const d = cur ? atkAr - effectiveAR(cur) : null;
             return `<div class="afnote">공격측이 밝힌 AR <b>${atkAr}</b> (9.6)${cur ? ` · 방어 AR 유닛 ${esc(cur.name)} AR ${effectiveAR(cur)} → DRM ${d! >= 0 ? '+' : ''}${d}` : ''}</div>`
-              + (defsAlive.length > 1 ? `<div class="afnote">방어측 AR 유닛 (9.6): 오른쪽 카운터를 눌러 고름 — 기본은 가장 높은 AR. AR 유닛이 첫 스텝 손실을 입음 (9.11c)</div>` : '');
+              + arPickHtml(defsAlive.filter((u) => u.hex === p.defenderHex) as Unit[], cur, 'd', mine, `방어측 AR 유닛 (9.6 — 공격측 AR ${atkAr}을 본 뒤 고름)`);
           })()
           + (() => {
             // 9.4b: 방어 지형 고르기 — 헥스에 지형이 둘 이상일 때. 기본 = 방어측에 가장 유리한 것 (판정 때 자동 계산)
@@ -2668,7 +2681,7 @@ function renderCombatFight(): void {
       const st2 = supplyTable(`D|${p.id}`, supplyRows(dside, defsHere), defaultDefPlan(dside, defsHere, p.pre.defCost), p.pre.defCost, true, '방어 보급원');
       below = st2.html + below; defSupOk = st2.ok;
     }
-    status = mine ? `${SIDE_KO[dside]}: 방어 보급을 낼지 고르세요 (9.5)${defsAlive.length > 1 ? ' — AR 유닛은 오른쪽 카운터를 눌러 바꿀 수 있음 (9.6)' : ''}` : wait(dside);
+    status = mine ? `${SIDE_KO[dside]}: ${defsAlive.length > 1 ? 'AR 유닛을 고르고 (9.6) ' : ''}방어 보급을 낼지 고르세요 (9.5)` : wait(dside);
     if (mine && p.pre) {
       const can = p.pre.defAvailT >= p.pre.defCost;
       btns = btn('보급 안 냄 (방어력 ½)', 'dsup:hold') + (can && !defSupOk ? `<button disabled title="보급원에서 낼 양의 합을 맞추세요">보급 합을 맞추세요</button>` : btn(can ? `보급 ${fmtTokens(p.pre.defCost)} 내고 방어` : p.pre.defInternal.length ? '내부 비축으로 방어' : '보급 없음 — 그대로 진행', 'dsup:pay'));
@@ -3523,7 +3536,8 @@ async function onAct(a: string): Promise<void> {
       const d = ovDecl; if (!d) return;
       if (!(await confirmFuel(d.ids))) return;
       const plan = supPlan && supKey === `O|${d.hex}|${d.ids.join(',')}` ? supPlan : undefined;
-      if (run(cmd('overrun', d.ids, d.hex, true, plan))) { ovDecl = null; supPlan = null; selHex = d.hex; }
+      const ar = ovAr && d.ids.includes(ovAr) ? ovAr : [...d.ids].sort((a, b) => effectiveAR(U(b)) - effectiveAR(U(a)))[0];
+      if (run(cmd('overrun', d.ids, d.hex, true, plan, ar))) { ovDecl = null; supPlan = null; selHex = d.hex; ovAr = null; }
       render(); break;
     }
     case 'sup': {
@@ -3572,6 +3586,7 @@ async function onAct(a: string): Promise<void> {
       atkAr = ch[(Math.max(0, cur) + 1) % ch.length]?.id ?? null; render(); break;
     }
     case 'cbdar': defAr = x!; render(); break;
+    case 'arpick': if (x === 'a') atkAr = y!; else if (x === 'o') ovAr = y!; else defAr = y!; render(); break;
     case 'cbloss': {
       // 누른 차례대로 AR 다음 손실 순서 (다시 누르면 뺌)
       const i = lossPicked.indexOf(x!);

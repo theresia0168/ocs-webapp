@@ -789,7 +789,7 @@ function finishCombat(s: GameState): void {
 
 // ---------------- 오버런 (8.0) ----------------
 
-export function overrun(s: GameState, ctx: Ctx, unitIds: string[], target: HexId, phase: 'movement' | 'reaction' | 'exploitation', askDefender = false, supplyPlan?: SupplyPlan): void {
+export function overrun(s: GameState, ctx: Ctx, unitIds: string[], target: HexId, phase: 'movement' | 'reaction' | 'exploitation', askDefender = false, supplyPlan?: SupplyPlan, arAttacker?: string): void {
   const units = unitIds.map((id) => unitById(s, id));
   if (!units.length) throw new RuleError('유닛을 고르세요');
   const hex = units[0]!.hex!;
@@ -806,7 +806,7 @@ export function overrun(s: GameState, ctx: Ctx, unitIds: string[], target: HexId
   for (const u of units) { const n = ensureFuel(s, ctx, u); if (n) logp(s, n); } // 12.5b
   for (const u of units) u.mpSpent += 3; // 8.1a
   s.activeIds = units.map((u) => u.id);
-  declareAttack(s, ctx, unitIds, target, { overrun: true, askDefender, supplyPlan });
+  declareAttack(s, ctx, unitIds, target, { overrun: true, askDefender, supplyPlan, arAttacker }); // 9.6: 공격측이 AR 유닛을 먼저 밝힘
 }
 
 // ---------------- 특수 전투 (9.14) ----------------

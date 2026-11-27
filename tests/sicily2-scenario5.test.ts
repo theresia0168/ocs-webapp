@@ -82,7 +82,8 @@ describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
     expect(u.zocHalt).toBe(true);
     expect(u.moved).toBe(false);
     expect(() => applyCommand(ctx, s, cmd('moveUnits', [id], '54.04'))).toThrow(/4\.5a A/);
-    const after = applyCommand(ctx, s, cmd('overrun', [id], '56.03', true, undefined));
+    const after = applyCommand(ctx, s, cmd('overrun', [id], '56.03', true, undefined, id)); // 9.6: 공격측이 밝힌 AR 유닛
+    if (after.pending) expect(after.pending.pre?.arAttacker).toBe(id);
     expect(after.log.slice(s.log.length).join(' ')).toMatch(/56\.03/);
     // 방어 유닛이 모두 항복해 ZOC가 없어지면 다시 움직일 수 있음
     const v = after.units.find((x) => x.id === id)!;

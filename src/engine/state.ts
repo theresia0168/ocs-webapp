@@ -576,11 +576,11 @@ export const Actions = {
   rollCombat: (_ctx: Ctx, p: GameState) => act(p, (s) => C.rollCombat(s)),
   /** 결과 적용 한 단계 (손실 → 옵션 → 후퇴) */
   resultStep: (ctx: Ctx, p: GameState, a: C.ResultAct) => act(p, (s) => C.resultStep(s, ctx, a)),
-  overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false, plan?: Record<string, number>) => act(p, (s) => {
+  overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false, plan?: Record<string, number>, arAttacker?: string) => act(p, (s) => {
     const mc = moveContext(s); if (!mc) throw new RuleError('오버런은 이동 단계에만 (9.1a)');
     for (const id of ids) { const c = canMove(s, unitById(s, id), { overrun: true }); if (!c.ok) throw new RuleError(c.reason); }
     if (s.activeIds.length && !ids.every((id) => s.activeIds.includes(id))) finishActive(s);
-    C.overrun(s, ctx, ids, hex, mc.phase, askDefender, plan);
+    C.overrun(s, ctx, ids, hex, mc.phase, askDefender, plan, arAttacker);
     // 전투 없이 끝난 오버런 (예: 방어 유닛이 모두 항복 — Sicily II 2.6b): 적 ZOC가 없어졌으면 다시 움직일 수 있음 (4.5a A)
     if (!s.pending) {
       const zoc = enemyZoc(s, ctx.map, unitById(s, ids[0]!).side), neg = negatedHexes(s, unitById(s, ids[0]!).side, new Set(ids));
