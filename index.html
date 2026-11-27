@@ -471,6 +471,13 @@
   #zoombar { position:absolute; right:12px; bottom:12px; display:flex; flex-direction:column; gap:4px; z-index:4; }
   #zoombar button.on { background:#2f5d8a; border-color:#5d9ad4; }
   #zoombar button { width:36px; height:36px; padding:0; font-size:18px; line-height:1; background:rgba(36,39,46,.92); }
+  #viewMenu { position:absolute; right:56px; bottom:12px; z-index:6; width:220px; background:rgba(28,31,36,.97); border:1px solid #4a505b; border-radius:8px; padding:8px 10px; box-shadow:0 8px 24px rgba(0,0,0,.5); display:flex; flex-direction:column; gap:3px; }
+  #viewMenu[hidden] { display:none; }
+  #viewMenu .vmh { font-weight:700; color:var(--ink); margin-bottom:2px; } #viewMenu .vmh span { color:var(--muted); font-weight:400; font-size:12px; }
+  #viewMenu .vmsec { font-size:11px; color:var(--accent); letter-spacing:.04em; margin-top:4px; }
+  #viewMenu label { display:flex; align-items:center; gap:6px; color:var(--ink); font-size:13px; padding:2px 0; cursor:pointer; }
+  #viewMenu label small { color:var(--muted); font-size:11px; }
+  #viewMenu .vmnote { font-size:11px; color:var(--muted); margin-top:4px; }
   #mtabs { display:none; }
   @media (max-width: 1100px) { #app { grid-template-columns:var(--leftw, 240px) minmax(0,1fr) var(--rightw, 260px); } }
   /* 지도 폭이 너무 좁아지기 전에 휴대폰식 탭 화면으로 (예전 760px에서는 800px대 화면의 지도가 150px까지 줄었음) */
@@ -513,17 +520,27 @@
     <button id="undo" title="Ctrl+Z">되돌리기</button>
     <button id="next" class="primary" title="N">다음 단계 ▶</button>
     <button id="fit">전체 보기</button>
-    <label><input type="checkbox" id="grid"> 격자</label>
-    <label><input type="checkbox" id="zocToggle"> 적 ZOC</label>
     <select id="fogMode" title="전장의 안개 (OCS 4.9): 적 스택 속·스텝 손실·내부 비축이 안 보임"><option value="curtain">안개 + 차례 가림</option><option value="on">안개</option><option value="off">안개 끔</option></select>
-    <label title="지금 행동하는 진영의 일반 보급 범위 (12.6): 진한 초록 = 보급원에서 직접, 연한 초록 = 사령부 보급, S = 보급원"><input type="checkbox" id="supplyToggle"> 보급 범위</label>
     <label title="주사위를 쓰는 행동은 굴릴 진영이 '주사위 굴리기'를 눌러야 실행 (온라인은 늘 켬)"><input type="checkbox" id="manualDice"> 직접 굴리기</label>
   </header>
   <aside id="left"><div class="rsz rsz-left" data-rsz="left" title="끌어서 왼쪽 패널 폭 조절 (두 번 누르면 기본값)"></div>
     <section id="actsec" data-tab="actions"><h2>지금 할 일</h2><div id="actions"></div><div id="tools"></div></section>
     <section id="scensec" data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
   </aside>
-  <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="chipLevel" aria-label="카운터 상태 표시 양">◉</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="replayBar" hidden></div><div id="flash"></div><div id="pending"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div></main>
+  <main><canvas id="map"></canvas><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="viewBtn" title="지도 표시 켜고 끄기 (V)" aria-label="지도 표시 켜고 끄기" aria-expanded="false">👁</button><button id="chipLevel" aria-label="카운터 상태 표시 양">◉</button><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="viewMenu" hidden role="dialog" aria-label="지도 표시">
+    <div class="vmh">지도 표시 <span>(V)</span></div>
+    <div class="vmsec">겹쳐 칠하기</div>
+    <label><input type="checkbox" id="zocToggle"> 적 ZOC <small>(4.5)</small></label>
+    <label title="지금 행동하는 진영의 일반 보급 범위 (12.6): 진한 초록 = 보급원에서 직접, 연한 초록 = 사령부 보급, S = 보급원"><input type="checkbox" id="supplyToggle"> 보급 범위 <small>(S)</small></label>
+    <label title="요격 고르기·공수 강하 대기 중 요격할 수 있는 적 전투기의 기지에서 10헥스 (14.4c)"><input type="checkbox" id="vPatrol" checked> 경계 영공 <small>(14.4c)</small></label>
+    <label title="항공 저지 마커가 있는 헥스 (14.8)"><input type="checkbox" id="vTrain" checked> 항공 저지 지대 <small>(14.8)</small></label>
+    <div class="vmsec">글자·표시</div>
+    <label title="이동할 수 있는 헥스에 그 헥스까지 쓰는 MP"><input type="checkbox" id="vReachNum" checked> 이동 범위의 MP 숫자</label>
+    <label title="승점 헥스의 별"><input type="checkbox" id="vVictory" checked> 승점 헥스 별</label>
+    <label title="10 RE를 넘는 헥스의 빨간 점선과 RE 배지 (4.8a)"><input type="checkbox" id="vOver" checked> 스택 초과 경고</label>
+    <label><input type="checkbox" id="grid"> 격자</label>
+    <div class="vmnote">카운터 위 상태 칩 양은 아래 ◉ 버튼</div>
+  </div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="replayBar" hidden></div><div id="flash"></div><div id="pending"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div></main>
   <section id="logdock" data-tab="log"><div class="rsz rsz-log" data-rsz="log" title="끌어서 기록 칸 높이 조절 (두 번 누르면 기본값)"></div><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logExport" title="기록(게임 로그 + 채팅)을 글 파일로 내려받기">⤓ 내보내기</button><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div><div id="chatbar" hidden><input id="chatIn" type="text" maxlength="300" placeholder="메시지 입력 후 Enter" autocomplete="off"><button id="chatSend" class="primary">보내기</button></div></section>
   <aside id="right"><div class="rsz rsz-right" data-rsz="right" title="끌어서 오른쪽 패널 폭 조절 (두 번 누르면 기본값)"></div>
     <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>

@@ -79,6 +79,10 @@ const sel = new Set<string>();      // 지상 유닛
 const selAir = new Set<string>();   // 항공기
 const selShip = new Set<string>();  // 함선
 let showZoc = false;
+/** 지도 표시 켜고 끄기 (지도 표시 메뉴, 이 브라우저에 기억 — ocs.view) */
+type ViewShow = NonNullable<MapView['state']['show']>;
+let viewShow: ViewShow = {};
+try { viewShow = JSON.parse(localStorage.getItem('ocs.view') ?? '{}') as ViewShow; } catch { /* 저장소 없음 */ }
 /** 카운터 위 상태 표시 양 (보기 옵션, 이 브라우저에 기억) */
 let chipLevel: 'all' | 'key' | 'none' = 'all';
 try { const v = localStorage.getItem('ocs.chips'); if (v === 'key' || v === 'none') chipLevel = v; } catch { /* 저장소 없음 */ }
@@ -2645,6 +2649,7 @@ function render(): void {
     reach: st.groundMove && sel.size ? reachFor(ctx, game, [...sel]) : st.groundMove && selShip.size === 1 ? shipReachMap() : null,
     zoc: showZoc ? enemyZoc(game, map, acting() ?? 'allied') : null,
     chipLevel,
+    show: viewShow,
     targets: pick?.targets ?? setupTargets().hexes ?? boxTargets(),
     selectedAir: new Set(selAir),
     selectedShips: new Set(selShip),
@@ -3630,6 +3635,18 @@ async function main(): Promise<void> {
     flash(`상태 표시: ${CL_KO[chipLevel]}`);
   };
   ($('zocToggle') as HTMLInputElement).onchange = (e) => { showZoc = (e.target as HTMLInputElement).checked; render(); };
+  // 지도 표시 메뉴 (👁): 새 항목은 이 브라우저에 기억
+  const VIEW_KEYS: Array<[string, keyof ViewShow]> = [['vPatrol', 'patrol'], ['vTrain', 'train'], ['vReachNum', 'reachNum'], ['vVictory', 'victory'], ['vOver', 'over']];
+  for (const [id, k] of VIEW_KEYS) {
+    const cb = $(id) as HTMLInputElement;
+    cb.checked = viewShow[k] !== false;
+    cb.onchange = () => { viewShow = { ...viewShow, [k]: cb.checked }; try { localStorage.setItem('ocs.view', JSON.stringify(viewShow)); } catch { /* 저장소 없음 */ } view.state.show = viewShow; view.draw(); };
+  }
+  const vm = $('viewMenu'), vb = $('viewBtn');
+  const viewMenuToggle = (open = vm.hidden) => { vm.hidden = !open; vb.classList.toggle('on', open); vb.setAttribute('aria-expanded', String(open)); };
+  vb.onclick = (e) => { e.stopPropagation(); viewMenuToggle(); };
+  document.addEventListener('pointerdown', (e) => { if (!vm.hidden && !vm.contains(e.target as Node) && e.target !== vb) viewMenuToggle(false); });
+  (window as unknown as { __viewMenuToggle: typeof viewMenuToggle }).__viewMenuToggle = viewMenuToggle;
   ($('supplyToggle') as HTMLInputElement).onchange = (e) => { showSupply = (e.target as HTMLInputElement).checked; render(); };
   document.body.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
@@ -3690,6 +3707,7 @@ async function main(): Promise<void> {
     if (e.key === '0') view.fit();
     if (e.key === 'c' || e.key === 'C') { if (!e.ctrlKey && !e.metaKey) showCharts(); }
     if (e.key === 's' || e.key === 'S') { const cb = $('supplyToggle') as HTMLInputElement; cb.checked = !cb.checked; cb.onchange?.(new Event('change')); }
+    if (e.key === 'v' || e.key === 'V') { const vm2 = $('viewMenu'); vm2.hidden = !vm2.hidden; $('viewBtn').classList.toggle('on', !vm2.hidden); }
   });
   // 개발용: 콘솔에서 상태 확인
   (window as any).ocs = { get game() { return game; }, get map() { return map; }, get view() { return view; }, get ctx() { return ctx; }, accessibleDumps, totalTokens, isCombatUnit };

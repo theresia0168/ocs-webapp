@@ -18,6 +18,8 @@ export interface MapViewState {
   /** 클릭 대상 후보 (후퇴 도착지, 철도 도착지 등) */
   targets: Set<HexId> | null;
   showGrid: boolean;
+  /** 지도 표시 켜고 끄기 (없으면 켬): 경계 영공·항공 저지 지대·이동 MP 숫자·승점 별·스택 초과 */
+  show?: { patrol?: boolean; train?: boolean; reachNum?: boolean; victory?: boolean; over?: boolean };
   /** 카운터 위 상태 표시 양: all = 전부, key = 모드·경고만(행동·스텝·연료·MP 숨김), none = 끔 */
   chipLevel?: 'all' | 'key' | 'none';
   /** 더블클릭으로 펼친 스택 */
@@ -655,11 +657,12 @@ export class MapView {
     }
     this.drawAreaShade();
     if (s.zoc) this.fill(s.zoc, 'rgba(200,40,40,0.16)');
-    if (s.game) this.fill(s.game.trainbusting.map((t) => t.hex), 'rgba(160,0,200,0.22)');
+    const on = (k: keyof NonNullable<MapViewState['show']>) => s.show?.[k] !== false;
+    if (s.game && on('train')) this.fill(s.game.trainbusting.map((t) => t.hex), 'rgba(160,0,200,0.22)');
     if (s.reach) {
       for (const n of s.reach.values()) { this.path(n.hex); c.fillStyle = n.stop ? 'rgba(255,170,0,0.35)' : 'rgba(40,160,255,0.30)'; c.fill(); }
       c.font = 'bold 24px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      for (const n of s.reach.values()) {
+      if (on('reachNum')) for (const n of s.reach.values()) {
         const h = this.map.hex(n.hex)!;
         const t = String(+n.spent.toFixed(2));
         c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,0.9)'; c.strokeText(t, h.px.x, h.px.y + 40);
@@ -692,7 +695,7 @@ export class MapView {
       for (const h of s.combatHexes.from) { if (!this.map.hex(h)) continue; this.path(h); c.strokeStyle = 'rgba(255,150,30,0.9)'; c.lineWidth = 4; c.setLineDash([10, 6]); c.stroke(); c.setLineDash([]); }
       if (this.map.hex(s.combatHexes.target)) { this.path(s.combatHexes.target); c.fillStyle = 'rgba(230,40,40,0.22)'; c.fill(); c.strokeStyle = '#ff3b30'; c.lineWidth = 6; c.stroke(); }
     }
-    if (s.patrol) {
+    if (s.patrol && on('patrol')) {
       this.fill(s.patrol.zone, 'rgba(40,130,255,0.26)');
       for (const h of s.patrol.bases) { if (!this.map.hex(h)) continue; this.path(h); c.fillStyle = 'rgba(80,170,255,0.45)'; c.fill(); c.strokeStyle = '#4fb0ff'; c.lineWidth = 7; c.stroke(); }
       if (this.map.hex(s.patrol.target)) { this.path(s.patrol.target); c.fillStyle = 'rgba(230,40,40,0.2)'; c.fill(); c.strokeStyle = '#ff3b30'; c.lineWidth = 6; c.setLineDash([12, 6]); c.stroke(); c.setLineDash([]); }
@@ -704,7 +707,7 @@ export class MapView {
     if (s.selectedHex && this.map.hex(s.selectedHex)) { this.path(s.selectedHex); c.strokeStyle = '#ffde3b'; c.lineWidth = 6; c.stroke(); }
     if (s.game) { this.hits = []; this.drawBoxes(s.game); this.drawFacilities(s.game); this.drawUnits(s.game); this.drawGroundBoxes(s.game); this.drawTray(s.game); this.drawSupplySources(); }
     // 귀환 기지 후보의 거리 표 (카운터 위에)
-    if (s.over) for (const o of s.over) {
+    if (s.over && on('over')) for (const o of s.over) {
       const h = this.map.hex(o.hex); if (!h) continue;
       this.path(o.hex); c.strokeStyle = '#ff3b30'; c.lineWidth = 7; c.setLineDash([10, 6]); c.stroke(); c.setLineDash([]);
       this.badge(h.px.x, h.px.y - 52, `⚠ ${+o.re.toFixed(1)} RE`, '#b00020', '#fff', 13);
@@ -889,7 +892,7 @@ export class MapView {
 
   private drawFacilities(g: GameState): void {
     const L = this.slots();
-    for (const vh of g.victoryHexes ?? []) {
+    for (const vh of this.state.show?.victory === false ? [] : g.victoryHexes ?? []) {
       const h = this.map.hex(vh); if (!h) continue;
       const c = this.ctx, st = L.star;
       c.save(); c.translate(h.px.x + st.x, h.px.y + st.y);
