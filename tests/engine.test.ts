@@ -11,6 +11,7 @@ import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeU
 import { accessibleDumps, inTraceSupply, railRoute, runSupplyPhase, type Ctx } from '../src/engine/supply';
 import { dropUnitsAt } from '../src/engine/air';
 import { resolveUnitBarrage } from '../src/engine/barrage';
+import { enemyNonCombatAt } from '../src/engine/game';
 import { oddsColumn, previewAttack, retreatOptions, specializedCombat } from '../src/engine/combat';
 import { enemyZoc } from '../src/engine/movement';
 import { loyaltyTests } from '../src/rules/sicily2/loyalty';
@@ -2175,6 +2176,17 @@ describe('공수 강하 계획 (14.10b·c)', () => {
     const g3 = Actions.changeDropPlan(g2, 'p', 'delay');
     expect(g3.dropPlans[0]!.turn).toBe(t + 3);
     expect(Actions.changeDropPlan(g3, 'p', 'cancel').dropPlans).toEqual([]);
+  });
+});
+
+describe('9.14h 항구 노획: 항구가 여럿인 헥스(ports)도 적 항구로 봄', () => {
+  it('적 소유 항구 헥스에 들어가면 노획 판정 대상', () => {
+    const m = synth();
+    (m.hex('5.06')!.features as Record<string, unknown>).ports = [{ name: 'A', capacity: '1SP' }, { name: 'B', capacity: '1T' }];
+    const s = mkState([]);
+    s.ports['5.06'] = { owner: 'axis', hits: 0, usedT: 0 };
+    expect(enemyNonCombatAt(s, m, '5.06', 'allied')).toBe(true);
+    expect(enemyNonCombatAt(s, m, '5.06', 'axis')).toBe(false);
   });
 });
 

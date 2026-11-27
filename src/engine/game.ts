@@ -551,7 +551,7 @@ export function enemyNonCombatAt(s: GameState, map: MapData, hex: HexId, side: S
   if (s.airbases.some((b) => b.hex === hex && b.side === en)) return true;
   if (s.ships.some((sh) => sh.hex === hex && sh.side === en && !sh.dead)) return true;
   const port = s.ports[hex];
-  if (port && port.owner === en && map.hex(hex)?.features.port) return true;
+  if (port && port.owner === en && (map.hex(hex)?.features.port || map.hex(hex)?.features.ports)) return true; // 항구가 여럿인 헥스(ports)도 (9.14h)
   return false;
 }
 
