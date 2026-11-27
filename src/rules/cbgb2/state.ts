@@ -62,6 +62,8 @@ export interface CbMarkers {
   repl2Turn?: number;
   /** 2.6b: 이번 턴에 이미 경고한 자리 (헝가리·루마니아 유닛이 함께 있는 헥스·기지) */
   rivalsWarned?: { turn: number; where: string[] };
+  /** 시나리오 파일의 'Replacement Pax' 카운터 가운데 나중에 올 것: 턴 → 진영별 수 (그 턴의 증원 페이즈에 보충 풀로) */
+  paxArrivals?: Record<number, Partial<Record<import('../../engine/units').Side, number>>>;
   /** 2.6h 도착해서 빼 둔 KG Scherer의 유닛 id (놓은 뒤에도 남는다 — 한 번만) */
   scherer?: string;
   /** 2.6g RONA: 대대의 본, 이미 편성한 이름, 추축이 브랸스크를 차지한 달·마지막으로 편성한 달 (연×12+월) */

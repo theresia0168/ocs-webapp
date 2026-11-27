@@ -207,6 +207,8 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   const dumps: Dump[] = [];
   let pooled = 0, approx = 0;
   const start = rules?.startTurn ?? sc.startTurn;
+  const paxNow: Record<Side, number> = { axis: 0, allied: 0 };
+  const paxLater: Record<number, Partial<Record<Side, number>>> = {};
   setCbPlayArea(map, rules?.area, sc.id);
   bindCbMap(map); // 날씨 이동 칸을 꽂고, 보급표가 진입 헥스를 찾을 지도를 기억
   const area = rules?.area ? (h: string) => cbPlayArea()!.has(h) : () => true;
@@ -220,6 +222,13 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     if (L.pool || (L.zone && !L.hex)) { pooled++; continue; }
     if (L.arrives !== undefined && rules?.noReinforcements) continue;
     if (L.hex && !area(L.hex)) { outside++; continue; } // 이 시나리오가 쓰지 않는 지도의 말
+    // 'Replacement Pax' 카운터는 유닛이 아니라 보충이다 — 지도·배치의 것은 보충 풀로, 나중에 올 것은 그 턴에 풀로 (전에는 1 RE 전투 유닛으로 들어와 스택 초과까지 냈다)
+    if (/Replacement Pax$/.test(c.name)) {
+      if (L.dead) continue;
+      if (L.arrives !== undefined && L.arrives > start) { const t = (paxLater[L.arrives] ??= {}); t[c.side] = (t[c.side] ?? 0) + 1; }
+      else paxNow[c.side] += 1;
+      continue;
+    }
     const u = unitFromCb(c, L.hex ?? null);
     u.id = r.id;
     if (r.stepsLost) u.stepsLost = Math.min(r.stepsLost, u.steps - 1);
@@ -343,6 +352,10 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     const wc = cf.units.find((c) => c.name === 'Sv Workers Alert Bde');
     if (wc) cb.workers = { template: { ...unitFromCb(wc, null), noRebuild: true } };
   }
+  // 시나리오 파일의 'Replacement Pax' 카운터: 시작 때의 것은 보충 풀로, 나중 것은 도착 턴에 (paxArrivals.ts)
+  for (const side of ['axis', 'allied'] as const) s.repls[side].pax += paxNow[side];
+  if (Object.keys(paxLater).length) cb.paxArrivals = paxLater;
+  if (paxNow.axis + paxNow.allied) s.log.push(`보충: 시나리오 시작 때의 Pax ${[paxNow.allied && `소련 ${paxNow.allied}`, paxNow.axis && `추축 ${paxNow.axis}`].filter(Boolean).join(', ')} — 보충 풀에`);
   // 3.2 해상 강습: Case Blue 지도(흑해)를 쓰는 판만 — 게임에 네 번
   if (!rules || rules.game !== 'gb2') {
     const usesCb = rules?.mapSets ? rules.mapSets.includes('CB') : rules?.game !== 'gb2';

@@ -885,6 +885,33 @@ describe('해상 수송 (19.0, 항구 1.7)', () => {
   });
 });
 
+describe("'Replacement Pax' 카운터는 유닛이 아니라 보충", () => {
+  it('어느 시나리오에도 Pax 카운터가 유닛으로 올라가지 않는다. 7.3+7.4의 세바스토폴 Pax 10개는 소련 보충 풀로 — 스택 초과 없음', () => {
+    for (const id of Object.keys(CBGB2_SCENARIOS)) expect(build(id).units.filter((u) => /Replacement Pax/.test(u.name)).length, id).toBe(0);
+    const s = build('cbgb2-cb-7-3-7-4');
+    expect(s.repls.allied.pax).toBe(10);
+    const re = s.units.filter((u) => u.hex === 'CB F17.04' && !u.dead).reduce((a, u) => a + u.re, 0);
+    expect(re).toBeLessThanOrEqual(10);
+  });
+  it('도착표에 따라 나중에 올 추축 Pax는 그 턴의 증원 페이즈에 보충 풀로 들어온다', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const table = cbMarkers(s).paxArrivals!;
+    const total = Object.values(table).reduce((a, by) => a + (by.axis ?? 0), 0);
+    expect(total).toBe(47);
+    const first = Math.min(...Object.keys(table).map(Number));
+    const feat = CB_FEATURES.find((f) => f.name === '도착표의 Pax 보충')!;
+    const pax0 = s.repls.axis.pax;
+    s.pos.turn = first - 1;
+    expect(feat.beforeArrivals!(s, 'axis')).toEqual([]);
+    s.pos.turn = first;
+    const n = table[first]!.axis!;
+    expect(feat.beforeArrivals!(s, 'allied')).toEqual([]);
+    expect(feat.beforeArrivals!(s, 'axis').join(' ')).toMatch(new RegExp(`Pax ${n} `));
+    expect(s.repls.axis.pax).toBe(pax0 + n);
+    expect(feat.beforeArrivals!(s, 'axis')).toEqual([]); // 한 번만
+  });
+});
+
 describe('KG Scherer (2.6h)', () => {
   const feat = () => CB_FEATURES.find((f) => f.name.startsWith('2.6h'))!;
   it('도착하면 보통 증원으로 들어오지 않고 빼 둔다. 보급선이 끊긴 추축 유닛이 있는 도시·마을에 한 번 놓는다', () => {
