@@ -545,11 +545,13 @@ export class MapView {
     const f = { hex, color };
     const h = this.map.hex(f.hex); if (!h) return;
     const c = this.ctx, t = (performance.now() % 1400) / 1400;
-    this.path(f.hex); c.fillStyle = f.color.replace('1)', '0.22)'); c.fill();
-    c.lineWidth = 8; c.strokeStyle = f.color; this.path(f.hex); c.stroke();
+    // 색은 '#rrggbb'든 'rgba(…,1)'든 — 안은 옅게만 칠해 헥스 내용(카운터·지형)이 보이게
+    const al = (a: number) => (f.color.startsWith('#') ? `rgba(${parseInt(f.color.slice(1, 3), 16)},${parseInt(f.color.slice(3, 5), 16)},${parseInt(f.color.slice(5, 7), 16)},${a})` : f.color.replace(/[\d.]+\)$/, `${a})`));
+    this.path(f.hex); c.fillStyle = al(0.14); c.fill();
+    c.lineWidth = 8; c.strokeStyle = al(1); this.path(f.hex); c.stroke();
     for (const k of [t, (t + 0.5) % 1]) {
       c.beginPath(); c.arc(h.px.x, h.px.y, 60 + k * 90, 0, Math.PI * 2);
-      c.strokeStyle = f.color.replace('1)', `${(1 - k) * 0.8})`); c.lineWidth = 6; c.stroke();
+      c.strokeStyle = al((1 - k) * 0.8); c.lineWidth = 6; c.stroke();
     }
   }
 

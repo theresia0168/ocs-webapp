@@ -26,6 +26,8 @@ export interface GateView {
   rolling?: boolean;
   /** 굴림 대상 헥스 (굴리기 전에 지도를 거기로 옮겨 강조) */
   hexes?: string[];
+  /** 무엇을 굴리는지 (결과는 빼고, 예: '해안 방어 충성도 검사 (2.6b) — It 206 Div 122 CD') */
+  why?: string[];
 }
 
 export interface Welcome {

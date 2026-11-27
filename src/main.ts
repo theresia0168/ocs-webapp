@@ -240,7 +240,7 @@ function renderNotice(): void {
     el.style.display = 'none';
     // 굴리기 전·굴린 결과를 보는 동안: 굴림 대상 헥스를 강조 (굴리기 창을 열 때 그리로 이동 — syncGateCamera)
     const rh = gate?.hexes?.length ? gate.hexes : rollShow?.hexes?.length ? rollShow.hexes : null;
-    view.setFocus(rh ? { hex: rh[0]!, color: '#ffde3b', more: rh.slice(1) } : gotoFocus ? { hex: gotoFocus, color: '#ffde3b' } : null);
+    view.setFocus(rh ? { hex: rh[0]!, color: 'rgba(255,222,59,1)', more: rh.slice(1) } : gotoFocus ? { hex: gotoFocus, color: 'rgba(255,222,59,1)' } : null);
     if (savedCam && !rh) { view.flyCamera(savedCam); savedCam = null; }
     return;
   }
@@ -391,7 +391,7 @@ function execute(c: Command, issuer: Side | undefined): string | null {
   try {
     if (net || manualDice) {
       const rc = rollCheck(ctx, game, c, issuer);
-      if (rc.rolls) { openGate(c, rc.rollers, issuer); return null; }
+      if (rc.rolls) { openGate(c, rc.rollers, issuer, gateWhy(c, rc.lines)); return null; }
     }
     commit(applyCommand(ctx, game, c), by, c);
     return null;
@@ -565,7 +565,7 @@ function gateLabel(c: Command): string {
   return `${CMD_KO[c.t] ?? '행동'}${hex ? ` → ${hex}` : ''}`;
 }
 
-const gateView = (): GateView | null => (gate ? { label: gate.label, rollers: gate.rollers, pressed: gate.pressed, issuer: gate.issuer, rolling: gate.rolling, hexes: gate.hexes } : null);
+const gateView = (): GateView | null => (gate ? { label: gate.label, rollers: gate.rollers, pressed: gate.pressed, issuer: gate.issuer, rolling: gate.rolling, hexes: gate.hexes, why: gate.why } : null);
 
 /** 굴림 대상 헥스: 타이틀 버튼이 알려 준 것, 아니면 명령 인자 속 헥스 번호 (임무 목표 포함) */
 function gateHexes(c: Command): string[] {
@@ -599,9 +599,44 @@ const canRoll = (g: GateView, side: Side | undefined): boolean =>
   side === undefined ? !g.rolling : !g.rolling && !g.pressed.includes(side) && (g.rollers.includes(side) || (g.rollers.includes('either') && !g.pressed.length));
 const allRolled = (g: GateView): boolean => g.rollers.every((r) => (r === 'either' ? g.pressed.length > 0 : g.pressed.includes(r)));
 
-function openGate(c: Command, rollers: Actor[], issuer: Side | undefined): void {
+/** 무엇을 굴리는지 (미리 해 본 기록에서 — 결과·숫자는 빼고 굴림 이름만). 모르는 굴림은 명령 종류로 */
+function gateWhy(c: Command, lines: string[]): string[] {
+  const out: string[] = [];
+  const add = (t: string) => { if (!out.includes(t)) out.push(t); };
+  const RULES: Array<[RegExp, string | ((m: RegExpMatchArray) => string)]> = [
+    [/충성도 검사 \(2\.6b\) ([^:]+):/, (m) => `해안 방어 충성도 검사 (2.6b) — ${m[1]} (1–4 항복)`],
+    [/첫 플레이어 결정/, '첫 플레이어 결정 (2.3)'],
+    [/날씨 굴림/, '날씨 굴림'],
+    [/보충 굴림/, '보충 굴림'],
+    [/지상 지원 폭격 굴림/, '지상 지원 폭격 횟수 굴림'],
+    [/활성 .*항공 유닛 굴림/, '활성 항공 유닛 수 굴림'],
+    [/요격: /, '요격 (14.5)'],
+    [/대공 사격 굴림/, '대공 사격 (14.4)'],
+    [/공중전: /, '공중전 (14.3)'],
+    [/산개/, '공수 산개 (3.3e)'],
+    [/공수 (성공|실패)/, '공수 강하 성공 굴림 (14.10d)'],
+    [/보급 공수/, '보급 공수 성공 굴림 (14.10d)'],
+    [/ALT/, 'ALT 상륙 굴림 (18.5)'],
+    [/포격력|포격표|포격 →|함포 사격/, '포격 판정 (10.0)'],
+    [/\(3\.2c C\)/, 'LST 복귀 굴림 (3.2c C)'],
+    [/기습/, '기습 판정 (9.8)'],
+    [/전투 굴림/, '전투 굴림 (9.9)'],
+    [/노획/, '노획 굴림 (9.14)'],
+    [/손실 판정/, '보급 부족 손실 판정 (12.8)'],
+    [/탈출/, '포위 탈출 굴림 (12.8e)'],
+    [/항구 피해/, '항구 피해 굴림'],
+  ];
+  for (const l of lines) for (const [re, f] of RULES) { const m = l.match(re); if (m) add(typeof f === 'string' ? f : f(m)); }
+  if (!out.length) {
+    if (c.t === 'attack' || c.t === 'overrun' || c.t === 'defSupply' || c.t === 'beach') add('기습 판정·전투 굴림 (9.8·9.9)');
+    else if (c.t === 'artillery' || c.t === 'naval') add('포격 판정 (10.0)');
+  }
+  return out.length > 4 ? [...out.slice(0, 4), `외 ${out.length - 4}가지`] : out;
+}
+
+function openGate(c: Command, rollers: Actor[], issuer: Side | undefined, why: string[] = []): void {
   rollShow = null;
-  gate = { cmd: c, salts: [], label: gateLabel(c), rollers, pressed: [], issuer: issuer ?? null, hexes: gateHexes(c) };
+  gate = { cmd: c, salts: [], label: gateLabel(c), rollers, pressed: [], issuer: issuer ?? null, hexes: gateHexes(c), why };
   if (net?.role === 'host') net.room.broadcastGate(gateView());
   render();
 }
@@ -721,8 +756,11 @@ function renderGate(): void {
     ? (both ? '양쪽(연합·추축) 굴림 — 한 번 누르면 함께 굴립니다' : `굴리는 쪽: ${g.rollers.map(who).join('·')}`)
     : both ? `${status} — 양쪽 모두 굴려야 진행됩니다` : '';
   const dice = [0, 0].map(() => dieHTML(0, g.rolling ? 'rolling' : 'blank')).join('');
+  const fv = replay ? null : viewerSide();
+  const why = (g.why ?? []).map((w) => fogLogLine(w, fv)); // 안개(4.9a): 상대 지상 유닛 이름은 가림
   el.innerHTML = `<div class="nt">🎲 ${esc(g.label)}<span class="cnt">주사위 굴림</span></div>`
-    + (sub ? `<div class="sp">${esc(sub)}</div>` : '')
+    + (why.length ? `<div class="sp">굴리는 것: ${why.map((w) => `<b>${esc(w)}</b>`).join(' · ')}</div>` : '')
+    + (sub ? `<div class="muted">${esc(sub)}</div>` : '')
     + `<div class="sdice">${dice}${g.rolling ? '<span class="rgw">굴리는 중…</span>' : !mine ? `<span class="rgw">${esc(waitFor)} 플레이어가 굴리기를 기다리는 중…</span>` : ''}</div>`
     + `<div class="nf">${canCancel ? '<button data-roll="cancel">취소</button>' : ''}${mine && !g.rolling ? '<button class="primary" data-roll="go">주사위 굴리기 (Enter)</button>' : ''}</div>`;
   if (g.rolling) spinGateDice(el);
