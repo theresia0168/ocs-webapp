@@ -7,7 +7,7 @@ import { autoSetupAll, finishSetupSide, autoResolveTrivial, advanceSkippingIdle 
 import { engineerReaches, syncDukws } from '../src/engine/logistics';
 import { Actions, advanceStep, beginGame, changeMode, eliminateUnit, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
-import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
+import { transportEquivalent, airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, railRoute, runSupplyPhase, type Ctx } from '../src/engine/supply';
 import { dropUnitsAt } from '../src/engine/air';
 import { autoResolveLosses, resolveUnitBarrage } from '../src/engine/barrage';
@@ -20,7 +20,7 @@ import { SICILY2_RULES } from '../src/rules/sicily2';
 import { demoScenario, DEMO_HEXES } from '../src/scenarios/sicily2-demo';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, setStartActive } from '../src/engine/setup';
 import { applyStepLosses, breakout, payTokens, defaultBarragePlan } from '../src/engine/supply';
-import { shipReach } from '../src/engine/logistics';
+import { shipReach, portCapacityT } from '../src/engine/logistics';
 import { applyCommand, cmd } from '../src/engine/commands';
 import { answerIntercept, clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding, shipsDone } from './sicily2-helpers';
 
@@ -995,6 +995,25 @@ describe('Sicily II 박스 ↔ 지도 (1.2d·1.5b·2.1b, src/rules/sicily2/boxes
     expect(() => applyCommand(ctx, s, cmd('boxToMap', [u.id], [], islandArrivalPorts(s, ctx, 'axis')[0] ?? '52.18'))).toThrow(/증원 페이즈/);
     expect(SICILY2_RULES.titleTrays!(s, null).some((x) => x.place === ISLAND_ARRIVAL_BOX && x.unitIds.includes(u.id))).toBe(true);
     expect(SICILY2_RULES.placeNames![ISLAND_ARRIVAL_BOX]).toMatch(/섬 도착/);
+    // 13.6a: 항구 배치는 그 항구의 남은 용량까지 — 용량을 다 쓴 항구는 후보에서 빠지고 거부
+    const r = structuredClone(s);
+    r.pos = { ...r.pos, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'reinforcement') };
+    if (phasingSide(r.pos) !== 'axis') r.pos.firstPlayer = r.pos.firstPlayer === 'axis' ? 'allied' : 'axis';
+    expect(currentStep(r.pos).id).toBe('reinforcement');
+    const ports = islandArrivalPorts(r, ctx, 'axis');
+    expect(ports.length).toBeGreaterThan(0);
+    const p0 = ports[0]!;
+    r.units.find((x) => x.id === u.id)!.transportRE = 0.5; // 2T짜리로
+    expect(portCapacityT(r, ctx, p0, 'axis')).toBeGreaterThanOrEqual(2);
+    expect(SICILY2_RULES.boxes!.exitTargets(r, ctx, [u.id], [])).toContain(p0);
+    (r.ports[p0] ??= { owner: 'axis', hits: 0, usedT: 0 }).usedT = 9999;
+    expect(SICILY2_RULES.boxes!.exitTargets(r, ctx, [u.id], [])).not.toContain(p0);
+    expect(() => applyCommand(ctx, r, cmd('boxToMap', [u.id], [], p0))).toThrow(/13\.6a/);
+    // 남은 용량이 딱 2T면 놓을 수 있고, 그 용량을 씀
+    r.ports[p0]!.usedT = portCapacityT(r, ctx, p0, 'axis') - 2;
+    const ok = applyCommand(ctx, r, cmd('boxToMap', [u.id], [], p0));
+    expect(ok.units.find((x) => x.id === u.id)!.hex).toBe(p0);
+    expect(ok.ports[p0]!.usedT).toBe(portCapacityT(r, ctx, p0, 'axis'));
   });
   it('시작 배치 범위(6.0)는 Sicily 모듈이 정함: sicily = 이탈리아 끝 제외, toeOrOffmap = 이탈리아 끝 + 오프맵', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
