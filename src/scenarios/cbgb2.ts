@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { CB_PORTS, GUARDS_AIR, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { CB_PORTS, GUARDS_AIR, KOR_BNS, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -342,6 +342,12 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   {
     const wc = cf.units.find((c) => c.name === 'Sv Workers Alert Bde');
     if (wc) cb.workers = { template: { ...unitFromCb(wc, null), noRebuild: true } };
+  }
+  // 2.4 요새: Kor 대대 다섯의 본 (요새를 선언하면 독일 HQ에 준다)
+  {
+    const tpl: Record<string, Unit> = {};
+    for (const name of KOR_BNS) { const c = cf.units.find((x) => x.name === name); if (c) tpl[name] = unitFromCb(c, null); }
+    if (Object.keys(tpl).length) cb.kor = { tpl, hq: [], cut: 0, linked: 0 };
   }
   // 4.4 파르티잔: 달마다의 공격 수 (모듈의 풀 'Soviet Partisan Attack@1 Dec 1941' …)와 대대의 본. GBII 지도를 쓰는 판만
   {

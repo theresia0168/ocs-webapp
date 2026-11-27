@@ -64,6 +64,8 @@ export interface CbMarkers {
   rivalsWarned?: { turn: number; where: string[] };
   /** 2.4 추축이 요새로 선언한 도시 헥스 */
   fortresses?: HexId[];
+  /** 2.4 요새 선언 때 독일 HQ에 주는 Kor 대대: 본(이름 → 유닛), 이미 받은 HQ의 id, 보급선이 끊긴 HQ·이어진 HQ에 준 수 */
+  kor?: { tpl: Record<string, import('../../engine/units').Unit>; hq: string[]; cut: number; linked: number };
   /** 4.4 파르티잔: 달마다의 공격 수 표('연-월' → 수), 지금 달(연×12+월)에 남은 수, 이번 달에 차단한 철도 헥스, 대대의 본 */
   partisans?: { table: Record<string, number>; month: number; left: number; rail: HexId[]; template?: import('../../engine/units').Unit };
   /** 이번 턴에 쓴 해상 수송량(T): 진영·바다별 수송량과 남쪽 끝 박스의 바다별 항구 용량 (1.12a, 3.3) */

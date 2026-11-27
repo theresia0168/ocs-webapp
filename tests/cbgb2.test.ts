@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -327,6 +327,40 @@ describe('요새 (2.4)', () => {
     const linked = { ...ctx, rules: { ...ctx.rules, alwaysSupplied: () => true } };
     expect(CBGB2_RULES.freeDefenseSupply!(s, linked, ge)).toBeNull();
     expect(fortresses(s)).toEqual([]);
+  });
+  it('Kor 대대: 요새가 있으면 보급선이 끊긴 독일 HQ마다 하나, 끊긴 HQ에 준 수만큼 이어진 HQ에도', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    expect(korAvailable(s)).toEqual(KOR_BNS);
+    const hqs = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'hq' && u.name.startsWith('Ge ')).slice(0, 3);
+    expect(hqs.length).toBe(3);
+    const [a, b, c] = hqs as [typeof hqs[0], typeof hqs[0], typeof hqs[0]];
+    // a는 보급선이 끊긴 것으로, b·c는 이어진 것으로 친다
+    const tctx = { ...ctx, rules: { ...ctx.rules, alwaysSupplied: (_s: GameState, _m: MapData, u: { id: string }) => u.id !== a.id } };
+    a.hex = STALINGRAD[0]!;
+    s.dumps = s.dumps.filter((d) => d.side !== 'axis');
+    expect(korProblem(s, tctx, a.hex)).toMatch(/요새가 선언돼/);
+    cbMarkers(s).fortresses = [STALINGRAD[0]!];
+    expect(korProblem(s, tctx, b.hex!)).toMatch(/끊긴 HQ에 준 수만큼/);
+    expect(feat().hexActions!(s, map, a.hex).map((x) => x.id)).toContain('fortress-kor');
+    feat().actions!['fortress-kor']!(s, tctx, a.hex);
+    expect(s.units.filter((u) => u.id.startsWith('kor-')).map((u) => [u.name, u.hex])).toEqual([[KOR_BNS[0], a.hex]]);
+    expect(korProblem(s, tctx, a.hex)).toMatch(/HQ마다 하나/);
+    expect(korAvailable(s).length).toBe(4);
+    feat().actions!['fortress-kor']!(s, tctx, b.hex!); // 끊긴 HQ에 하나 줬으니 이어진 HQ에도 하나
+    expect(korProblem(s, tctx, c.hex!)).toMatch(/끊긴 HQ에 준 수만큼/);
+  });
+  it('전투기 하나 공짜 정비 (2.4 3): 요새 안의 기지에서 전투기 하나만 정비할 때', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    const base = STALINGRAD[0]!;
+    const f = s.aircraft.find((x) => x.side === 'axis' && !x.dead && x.airType === 'F')!;
+    const t = s.aircraft.find((x) => x.side === 'axis' && !x.dead && x.airType !== 'F' && !x.full.airCombatParen === false)!;
+    expect(CBGB2_RULES.freeRefit!(s, ctx, 'axis', base, [f])).toBeNull(); // 요새가 없으면 평소대로
+    cbMarkers(s).fortresses = [base];
+    expect(CBGB2_RULES.freeRefit!(s, ctx, 'axis', base, [f])).toMatch(/전투기 하나 공짜 정비/);
+    expect(CBGB2_RULES.freeRefit!(s, ctx, 'axis', base, [f, f])).toBeNull();
+    if (t) expect(CBGB2_RULES.freeRefit!(s, ctx, 'axis', base, [t])).toBeNull();
+    expect(CBGB2_RULES.freeRefit!(s, ctx, 'allied', base, [f])).toBeNull();
+    expect(CBGB2_RULES.freeRefit!(s, ctx, 'axis', 'GB A1.01', [f])).toBeNull(); // 요새 밖
   });
   it('보급선이 이어진 도시에는 선언할 수 없다. 해제 버튼', () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));

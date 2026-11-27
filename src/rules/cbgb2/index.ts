@@ -97,7 +97,7 @@ export { SOUTH_BOX, southBoxInPlay, southBoxStars } from './southBox';
 export { exchangeCandidates, exchangePair, guardsPool } from './guardsExchange';
 export { GUARDS_EXCHANGE_UNITS } from './guardsExchangeData';
 export { GUARDS_CORPS } from './guardsCorps';
-export { fortresses, fortressOf, fortressProblem, FORTRESS_RANGE } from './fortress';
+export { fortresses, fortressOf, fortressProblem, FORTRESS_RANGE, KOR_BNS, korAvailable, korProblem } from './fortress';
 export { ooaNotesDue } from './ooa';
 export { partisanBnProblem, partisanBns, partisanRaidProblem, partisanRailCuts, partisanRailProblem, partisansLeft, partisanZone, raidStrength } from './partisans';
 export { OOA_NOTES } from './ooaData';
