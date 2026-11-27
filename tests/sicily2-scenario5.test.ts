@@ -6,7 +6,7 @@ import { autoSetupAll, beginGame, changeMode } from '../src/engine/state';
 import { effectiveMA } from '../src/engine/units';
 import { applyCommand, cmd } from '../src/engine/commands';
 import { SICILY2_RULES } from '../src/rules/sicily2';
-import type { Ctx } from '../src/engine/supply';
+import { drawPath, type Ctx } from '../src/engine/supply';
 import { buildSicily2Scenario } from '../src/scenarios/sicily2-build';
 import { pendD, pendL, shipsDone } from './sicily2-helpers';
 
@@ -87,6 +87,18 @@ describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
     // 방어 유닛이 모두 항복해 ZOC가 없어지면 다시 움직일 수 있음
     const v = after.units.find((x) => x.id === id)!;
     if (!after.pending && !after.units.some((x) => x.side === 'axis' && x.hex === '56.03' && !x.dead)) expect(v.zocHalt).toBeFalsy();
+  });
+
+  it('방어 보급 경로 (12.3d·4.5b): 적 전투 유닛 헥스는 모드와 상관없이 못 지나가고, 방어 헥스 자체의 적 ZOC는 방어 유닛이 무효화', () => {
+    const st0 = shipsDone(ctx, autoSetupAll(ctx, beginGame(ctx, buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-5b.json'), read('data/sicily2/counters.json'), map, { seed: 12 }))));
+    const s = applyCommand(ctx, st0, cmd('titleCmd', 'landAll'));
+    // 56.02에 전투 모드 연합 유닛 → 56.03·55.03은 적 ZOC. 56.03은 추축 방어 유닛이 있어 무효화, 55.04는 56.02와 붙어 있지 않음
+    expect(s.units.some((u) => u.hex === '56.02' && u.side === 'allied' && u.orientation === 'combat')).toBe(true);
+    expect(drawPath(s, ctx, 'axis', '49.05', '56.03')?.path.slice(-2)).toEqual(['55.04', '56.03']);
+    // 55.04에 연합 유닛이 있으면 (이동 모드여도) 그 길은 막힘 — 다른 길도 없어 49.05에서 못 받음
+    const c1 = s.units.find((u) => u.name === 'CW 1 Canadian ID')!;
+    c1.hex = '55.04'; c1.orientation = 'move';
+    expect(drawPath(s, ctx, 'axis', '49.05', '56.03')).toBeNull();
   });
 
   it('상륙정으로 들어온 페이즈에는 철도 수송을 못 씀 (4.7d)', () => {
