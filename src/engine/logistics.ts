@@ -557,6 +557,7 @@ export function reduceHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[]
   const hog = hedgehogAt(s, hex);
   if (!hog || hog.side !== side) throw new RuleError('아군 진지 없음 (16.0c)');
   if (hog.changedTurn === s.pos.turn) throw new RuleError('턴당 한 레벨만');
+  if (hog.level - 1 < (ctx.rules.hedgehogFloor?.(s, hex) ?? 0)) throw new RuleError('이 진지는 더 낮출 수 없음 — 파괴할 수 없는 진지');
   hog.level -= 1; hog.changedTurn = s.pos.turn;
   if (hog.level <= 0) s.hedgehogs = s.hedgehogs.filter((h) => h !== hog);
   commitBuilders(b);

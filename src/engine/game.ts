@@ -56,6 +56,8 @@ export interface GameRules {
   portUsable?(hex: HexId, side: Side): boolean;
   /** 게임 규칙이 이 해상 수송 경로를 막는 이유 (없으면 null). 예: Case Blue — 흑해와 카스피해는 이어져 있지 않고, 아조프해는 케르치 해협을 가진 쪽만 */
   seaRouteBlocked?(s: GameState, side: Side, from: string, to: string, loadT?: number): string | null;
+  /** 이 헥스의 진지를 이 레벨 아래로 낮출 수 없다 (없으면 0). 예: Case Blue 4.3 지도에 인쇄된 소련 방어선은 파괴 불가 */
+  hedgehogFloor?(s: GameState, hex: HexId): number;
   /** 방어 전투 보급이 공짜인 타이틀 전용 경우 (공짜면 기록에 남길 글, 아니면 null). 예: Case Blue 2.4 요새 안의 추축 방어 */
   freeDefenseSupply?(s: GameState, ctx: { map: MapData; rules: GameRules }, defenders: Unit[]): string | null;
   /** 항공 정비(15.1)가 공짜인 타이틀 전용 경우 (공짜면 글, 아니면 null). 예: Case Blue 2.4 요새 — 기지마다 전투기 하나 */

@@ -1,0 +1,1385 @@
+{
+ "note": "지도에서 찾은 인쇄된 진지 후보 — find_hedgehogs.py. 가장 가까운 헥스 셋을 함께 적는다",
+ "hedgehogs": [
+  {
+   "board": "GB West",
+   "x": 5212,
+   "y": 3180,
+   "score": 0.68,
+   "hexes": [
+    {
+     "id": "GB A36.05",
+     "d": 23,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A35.06",
+     "d": 86,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A35.05",
+     "d": 87,
+     "terrain": "lightwoods"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 5220,
+   "y": 3062,
+   "score": 0.91,
+   "hexes": [
+    {
+     "id": "GB A36.06",
+     "d": 20,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A35.07",
+     "d": 86,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A36.07",
+     "d": 93,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 5308,
+   "y": 2805,
+   "score": 0.84,
+   "hexes": [
+    {
+     "id": "GB A37.09",
+     "d": 21,
+     "terrain": "lightwoods"
+    },
+    {
+     "id": "GB A36.09",
+     "d": 85,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A36.08",
+     "d": 95,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 5310,
+   "y": 2919,
+   "score": 0.85,
+   "hexes": [
+    {
+     "id": "GB A37.08",
+     "d": 17,
+     "terrain": "lightwoods"
+    },
+    {
+     "id": "GB A36.07",
+     "d": 91,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A36.08",
+     "d": 92,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 5311,
+   "y": 3010,
+   "score": 0.84,
+   "hexes": [
+    {
+     "id": "GB A37.07",
+     "d": 21,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A36.07",
+     "d": 86,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A37.08",
+     "d": 93,
+     "terrain": "lightwoods"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 5220,
+   "y": 3292,
+   "score": 0.91,
+   "hexes": [
+    {
+     "id": "GB A36.04",
+     "d": 16,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A35.04",
+     "d": 90,
+     "terrain": "lightwoods"
+    },
+    {
+     "id": "GB A35.05",
+     "d": 97,
+     "terrain": "lightwoods"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 5309,
+   "y": 3439,
+   "score": 0.82,
+   "hexes": [
+    {
+     "id": "GB A37.03",
+     "d": 18,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A36.03",
+     "d": 88,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A36.02",
+     "d": 93,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 5313,
+   "y": 3348,
+   "score": 0.85,
+   "hexes": [
+    {
+     "id": "GB A37.04",
+     "d": 17,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A36.03",
+     "d": 89,
+     "terrain": "open"
+    },
+    {
+     "id": "GB A37.03",
+     "d": 96,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 5032,
+   "y": 3913,
+   "score": 0.89,
+   "hexes": [
+    {
+     "id": "GB B34.32",
+     "d": 22,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B33.33",
+     "d": 86,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B33.32",
+     "d": 88,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 5035,
+   "y": 3803,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "GB B34.33",
+     "d": 20,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B33.34",
+     "d": 86,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B33.33",
+     "d": 93,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6229,
+   "y": 3758,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "GB B47.34",
+     "d": 19,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.33",
+     "d": 89,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.34",
+     "d": 91,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6230,
+   "y": 3862,
+   "score": 0.87,
+   "hexes": [
+    {
+     "id": "GB B47.33",
+     "d": 18,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.32",
+     "d": 90,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.33",
+     "d": 91,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6231,
+   "y": 3966,
+   "score": 0.89,
+   "hexes": [
+    {
+     "id": "GB B47.32",
+     "d": 17,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.32",
+     "d": 91,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.31",
+     "d": 92,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 7810,
+   "y": 3988,
+   "score": 0.77,
+   "hexes": [
+    {
+     "id": "GB E2.31",
+     "d": 30,
+     "terrain": "lightwoods"
+    },
+    {
+     "id": "GB E2.32",
+     "d": 75,
+     "terrain": "lightwoods"
+    },
+    {
+     "id": "GB E3.32",
+     "d": 92,
+     "terrain": "heavywoods"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4757,
+   "y": 4387,
+   "score": 0.91,
+   "hexes": [
+    {
+     "id": "GB B31.28",
+     "d": 22,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B30.28",
+     "d": 87,
+     "terrain": "heavywoods"
+    },
+    {
+     "id": "GB B30.27",
+     "d": 88,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4759,
+   "y": 4273,
+   "score": 0.91,
+   "hexes": [
+    {
+     "id": "GB B31.29",
+     "d": 22,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B30.29",
+     "d": 84,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B30.28",
+     "d": 95,
+     "terrain": "heavywoods"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 5030,
+   "y": 4022,
+   "score": 0.91,
+   "hexes": [
+    {
+     "id": "GB B34.31",
+     "d": 25,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B33.31",
+     "d": 84,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B33.32",
+     "d": 87,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6230,
+   "y": 4383,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "GB B47.28",
+     "d": 19,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.28",
+     "d": 88,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.27",
+     "d": 93,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6230,
+   "y": 4278,
+   "score": 0.89,
+   "hexes": [
+    {
+     "id": "GB B47.29",
+     "d": 19,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.29",
+     "d": 88,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.28",
+     "d": 93,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6231,
+   "y": 4175,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "GB B47.30",
+     "d": 17,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.30",
+     "d": 90,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.29",
+     "d": 92,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6232,
+   "y": 4071,
+   "score": 0.85,
+   "hexes": [
+    {
+     "id": "GB B47.31",
+     "d": 16,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.31",
+     "d": 92,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.30",
+     "d": 93,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 7511,
+   "y": 4275,
+   "score": 0.8,
+   "hexes": [
+    {
+     "id": "GB B61.29",
+     "d": 24,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B60.29",
+     "d": 83,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B60.28",
+     "d": 91,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 7521,
+   "y": 4381,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "GB B61.28",
+     "d": 14,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B60.28",
+     "d": 92,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B60.27",
+     "d": 99,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 7532,
+   "y": 4173,
+   "score": 0.76,
+   "hexes": [
+    {
+     "id": "GB B61.30",
+     "d": 4,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B61.31",
+     "d": 101,
+     "terrain": "lightwoods"
+    },
+    {
+     "id": "GB B60.30",
+     "d": 102,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 7630,
+   "y": 4119,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "GB B62.30",
+     "d": 7,
+     "terrain": "open"
+    },
+    {
+     "id": "GB E1.31",
+     "d": 99,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B62.31",
+     "d": 100,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 7719,
+   "y": 4041,
+   "score": 0.88,
+   "hexes": [
+    {
+     "id": "GB E1.31",
+     "d": 30,
+     "terrain": "open"
+    },
+    {
+     "id": "GB E1.32",
+     "d": 76,
+     "terrain": "open"
+    },
+    {
+     "id": "GB E2.31",
+     "d": 92,
+     "terrain": "lightwoods"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4391,
+   "y": 4694,
+   "score": 0.76,
+   "hexes": [
+    {
+     "id": "GB B27.25",
+     "d": 22,
+     "terrain": "lightwoods"
+    },
+    {
+     "id": "GB B26.25",
+     "d": 84,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B26.24",
+     "d": 94,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4396,
+   "y": 4588,
+   "score": 0.89,
+   "hexes": [
+    {
+     "id": "GB B27.26",
+     "d": 18,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B26.26",
+     "d": 88,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B27.27",
+     "d": 97,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4496,
+   "y": 4526,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "GB B28.26",
+     "d": 20,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B28.27",
+     "d": 87,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B27.27",
+     "d": 91,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4759,
+   "y": 4490,
+   "score": 0.86,
+   "hexes": [
+    {
+     "id": "GB B31.27",
+     "d": 20,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B30.27",
+     "d": 88,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B30.26",
+     "d": 90,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4766,
+   "y": 4615,
+   "score": 0.91,
+   "hexes": [
+    {
+     "id": "GB B31.26",
+     "d": 22,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B30.25",
+     "d": 86,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B31.25",
+     "d": 88,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4851,
+   "y": 4755,
+   "score": 0.78,
+   "hexes": [
+    {
+     "id": "GB B32.24",
+     "d": 20,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B31.25",
+     "d": 89,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B31.24",
+     "d": 89,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4852,
+   "y": 4653,
+   "score": 0.92,
+   "hexes": [
+    {
+     "id": "GB B32.25",
+     "d": 19,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B31.25",
+     "d": 88,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B31.26",
+     "d": 92,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6227,
+   "y": 4702,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "GB B47.25",
+     "d": 21,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.25",
+     "d": 88,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.24",
+     "d": 88,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6236,
+   "y": 4498,
+   "score": 0.83,
+   "hexes": [
+    {
+     "id": "GB B47.27",
+     "d": 13,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.26",
+     "d": 92,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.27",
+     "d": 99,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6244,
+   "y": 4626,
+   "score": 0.77,
+   "hexes": [
+    {
+     "id": "GB B47.26",
+     "d": 29,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B47.25",
+     "d": 77,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.25",
+     "d": 91,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 7509,
+   "y": 4589,
+   "score": 0.63,
+   "hexes": [
+    {
+     "id": "GB B61.26",
+     "d": 26,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B60.26",
+     "d": 80,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B60.25",
+     "d": 91,
+     "terrain": "lightwoods"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 7518,
+   "y": 4507,
+   "score": 0.89,
+   "hexes": [
+    {
+     "id": "GB B61.27",
+     "d": 22,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B60.26",
+     "d": 85,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B61.26",
+     "d": 92,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4497,
+   "y": 5090,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "GB B28.21",
+     "d": 21,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B28.20",
+     "d": 86,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B27.21",
+     "d": 92,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4583,
+   "y": 5141,
+   "score": 0.89,
+   "hexes": [
+    {
+     "id": "GB B29.21",
+     "d": 22,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B28.20",
+     "d": 87,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B29.20",
+     "d": 88,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4850,
+   "y": 4855,
+   "score": 0.91,
+   "hexes": [
+    {
+     "id": "GB B32.23",
+     "d": 21,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B31.24",
+     "d": 85,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B31.23",
+     "d": 92,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4860,
+   "y": 4968,
+   "score": 0.93,
+   "hexes": [
+    {
+     "id": "GB B32.22",
+     "d": 11,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B31.22",
+     "d": 95,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B31.23",
+     "d": 98,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6231,
+   "y": 4811,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "GB B47.24",
+     "d": 17,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.23",
+     "d": 89,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B46.24",
+     "d": 93,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6329,
+   "y": 4875,
+   "score": 0.86,
+   "hexes": [
+    {
+     "id": "GB B48.23",
+     "d": 19,
+     "terrain": "lightwoods"
+    },
+    {
+     "id": "GB B47.23",
+     "d": 89,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B48.22",
+     "d": 91,
+     "terrain": "heavywoods"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6334,
+   "y": 4986,
+   "score": 0.82,
+   "hexes": [
+    {
+     "id": "GB B48.22",
+     "d": 22,
+     "terrain": "heavywoods"
+    },
+    {
+     "id": "GB B48.21",
+     "d": 85,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B47.22",
+     "d": 92,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6408,
+   "y": 5125,
+   "score": 0.87,
+   "hexes": [
+    {
+     "id": "GB B49.21",
+     "d": 24,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B48.20",
+     "d": 85,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B48.21",
+     "d": 87,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6416,
+   "y": 5030,
+   "score": 0.86,
+   "hexes": [
+    {
+     "id": "GB B49.22",
+     "d": 20,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B48.21",
+     "d": 86,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B49.21",
+     "d": 94,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 7620,
+   "y": 5038,
+   "score": 0.72,
+   "hexes": [
+    {
+     "id": "GB B62.21",
+     "d": 33,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B62.22",
+     "d": 73,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B61.22",
+     "d": 89,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4582,
+   "y": 5226,
+   "score": 0.91,
+   "hexes": [
+    {
+     "id": "GB B29.20",
+     "d": 13,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B28.20",
+     "d": 93,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B28.19",
+     "d": 96,
+     "terrain": "heavywoods"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6407,
+   "y": 5223,
+   "score": 0.9,
+   "hexes": [
+    {
+     "id": "GB B49.20",
+     "d": 25,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B48.20",
+     "d": 82,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B48.19",
+     "d": 88,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6417,
+   "y": 5340,
+   "score": 0.87,
+   "hexes": [
+    {
+     "id": "GB B49.19",
+     "d": 16,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B48.18",
+     "d": 89,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B48.19",
+     "d": 97,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6511,
+   "y": 5398,
+   "score": 0.89,
+   "hexes": [
+    {
+     "id": "GB B50.18",
+     "d": 18,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B49.18",
+     "d": 89,
+     "terrain": "heavywoods"
+    },
+    {
+     "id": "GB B50.17",
+     "d": 94,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6603,
+   "y": 5448,
+   "score": 0.82,
+   "hexes": [
+    {
+     "id": "GB B51.18",
+     "d": 16,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B50.17",
+     "d": 90,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B51.17",
+     "d": 96,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 6701,
+   "y": 5512,
+   "score": 0.91,
+   "hexes": [
+    {
+     "id": "GB B52.17",
+     "d": 22,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B52.16",
+     "d": 84,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B51.17",
+     "d": 91,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4484,
+   "y": 5805,
+   "score": 0.92,
+   "hexes": [
+    {
+     "id": "GB B28.14",
+     "d": 20,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B27.15",
+     "d": 89,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B27.14",
+     "d": 90,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4484,
+   "y": 5691,
+   "score": 0.83,
+   "hexes": [
+    {
+     "id": "GB B28.15",
+     "d": 22,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B27.16",
+     "d": 84,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B27.15",
+     "d": 96,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4582,
+   "y": 5866,
+   "score": 0.82,
+   "hexes": [
+    {
+     "id": "GB B29.14",
+     "d": 15,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B28.13",
+     "d": 91,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B29.13",
+     "d": 99,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4669,
+   "y": 6332,
+   "score": 0.91,
+   "hexes": [
+    {
+     "id": "GB B30.09",
+     "d": 18,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B29.09",
+     "d": 90,
+     "terrain": "heavywoods"
+    },
+    {
+     "id": "GB B29.10",
+     "d": 91,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "GB West",
+   "x": 4676,
+   "y": 6218,
+   "score": 0.81,
+   "hexes": [
+    {
+     "id": "GB B30.10",
+     "d": 14,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B29.11",
+     "d": 92,
+     "terrain": "open"
+    },
+    {
+     "id": "GB B30.11",
+     "d": 97,
+     "terrain": "open"
+    }
+   ]
+  },
+  {
+   "board": "CB SW",
+   "x": 6368,
+   "y": 22352,
+   "score": 1.0,
+   "hexes": [
+    {
+     "id": "CB J8.11",
+     "d": 22,
+     "terrain": "open"
+    },
+    {
+     "id": "CB J9.12",
+     "d": 87,
+     "terrain": "swamp"
+    },
+    {
+     "id": "CB J9.11",
+     "d": 88,
+     "terrain": "open"
+    }
+   ]
+  }
+ ]
+}

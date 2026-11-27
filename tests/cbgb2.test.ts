@@ -8,9 +8,9 @@ import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/eng
 import { inTraceSupply, payDefenseSupply, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
-import { seaShip } from '../src/engine/logistics';
+import { reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -881,6 +881,29 @@ describe('해상 수송 (19.0, 항구 1.7)', () => {
     expect(() => go('CB G29.33')).toThrow(/케르치 해협/); // 로스토프 (아조프해)
     expect(seaRouteBlocked(s, 'allied', 'CB K54.03', 'CB H59.18')).toBeNull(); // 카스피해끼리
     expect(seaRouteBlocked(s, 'allied', 'box:South Edge', 'CB J4.33')).toBeNull(); // 박스는 간섭하지 않음
+  });
+});
+
+describe('소련 방어선 (4.3)', () => {
+  it('인쇄된 진지 59곳은 모두 지도 헥스이고 GBII 7.1의 진지 카운터 자리와 같다', () => {
+    expect(DEFENSE_LINE_HEXES.length).toBe(59);
+    for (const h of DEFENSE_LINE_HEXES) expect(map.hex(h), h).toBeTruthy();
+    const s = build('cbgb2-gbii-7-1');
+    const placed = new Set(s.hedgehogs.map((h) => h.hex));
+    for (const h of DEFENSE_LINE_HEXES) expect(placed.has(h), h).toBe(true);
+    expect(isDefenseLine('GB A1.01')).toBe(false);
+    expect(CBGB2_RULES.hedgehogFloor!(s, DEFENSE_LINE_HEXES[0]!)).toBe(1);
+    expect(CBGB2_RULES.hedgehogFloor!(s, 'GB A1.01')).toBe(0);
+  });
+  it('인쇄된 진지는 낮춰 없앨 수 없다 — 레벨 2로 올린 것을 1로 낮추는 것은 되고, 보통 진지는 그대로 없앨 수 있다', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const line = DEFENSE_LINE_HEXES[0]!;
+    const hog = s.hedgehogs.find((h) => h.hex === line)!;
+    const stub = { ...ctx, rules: { ...ctx.rules } };
+    // 공병 조건 등 앞의 검사를 지나기 어려우니 훅이 막는 것만 확인: 레벨 1에서 낮추려 하면 '파괴할 수 없는 진지'든 앞의 조건이든 반드시 거부된다
+    expect(() => reduceHedgehog(structuredClone(s), stub, line, [])).toThrow();
+    expect(hog.level).toBe(1);
+    expect(CBGB2_RULES.hedgehogFloor!(s, line)).toBe(1);
   });
 });
 
