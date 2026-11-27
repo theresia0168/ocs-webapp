@@ -170,6 +170,7 @@ export function unloadTruck(s: GameState, map: MapData, truckId: string, tokens:
 
 /** 확장기지 생성 (12.7d): 5포인트, MA 절반, 비적재, 전용 트럭 불가, 지금 보급원에 연결돼야 함 */
 export function makeExtender(s: GameState, ctx: Ctx, truckId: string): void {
+  if (ctx.rules.noExtenders) throw new RuleError('이 게임에는 확장기지 카운터가 없음 (12.7 안 씀)');
   const t = unitById(s, truckId);
   if (t.kind !== 'transport' || (t.points ?? 0) < 5) throw new RuleError('5포인트 수송 유닛 필요 (12.7)');
   if (t.organic) throw new RuleError('전용 트럭은 확장기지 불가');

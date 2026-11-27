@@ -2026,7 +2026,7 @@ function selectionActions(): string {
     const u = us[0]!;
     if (onMap(u)) {
       if (st.groundMove === 'movement') {
-        if (u.kind === 'transport') b.push(btn('적재', `load:${u.id}`), btn('하역', `unload:${u.id}`), btn('확장기지로 변환', `extender:${u.id}`));
+        if (u.kind === 'transport') b.push(btn('적재', `load:${u.id}`), btn('하역', `unload:${u.id}`), ...(ctx.rules.noExtenders ? [] : [btn('확장기지로 변환', `extender:${u.id}`)]));
         if (u.kind === 'extender') b.push(btn('수송 유닛으로 복귀', `collapse:${u.id}`));
         if (u.orientation === 'move' && u.mode === null) {
           const lb = landedTransportBlock(u); // 4.7d: 상륙정으로 들어온 페이즈엔 다른 수송 불가
