@@ -203,11 +203,11 @@
   :is(#airfight,#cbfight)[hidden] { display:none; }
   :is(#airfight,#cbfight) .afh { display:flex; justify-content:space-between; align-items:baseline; gap:12px; border-bottom:1px solid rgba(201,162,39,.35); padding-bottom:6px; }
   :is(#airfight,#cbfight) .afh b { font-size:20px; letter-spacing:.5px; } :is(#airfight,#cbfight) .afh span { font-size:13px; color:#b8c4d4; }
-  #cbfight .afflow { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px; margin:2px 0 6px; font-size:12px; color:#7f8ea3; }
-  #cbfight .afflow span { padding:1px 7px; border-radius:10px; border:1px solid #2c3a4d; }
-  #cbfight .afflow span.done { color:#8fd19e; border-color:#2f5a3c; }
-  #cbfight .afflow span.cur { color:#1a1208; background:#ffde3b; border-color:#ffde3b; font-weight:700; }
-  #cbfight .afflow i { font-style:normal; color:#4a5a70; }
+  :is(#cbfight,#airfight) .afflow { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px; margin:2px 0 6px; font-size:12px; color:#7f8ea3; }
+  :is(#cbfight,#airfight) .afflow span { padding:1px 7px; border-radius:10px; border:1px solid #2c3a4d; }
+  :is(#cbfight,#airfight) .afflow span.done { color:#8fd19e; border-color:#2f5a3c; }
+  :is(#cbfight,#airfight) .afflow span.cur { color:#1a1208; background:#ffde3b; border-color:#ffde3b; font-weight:700; }
+  :is(#cbfight,#airfight) .afflow i { font-style:normal; color:#4a5a70; }
   :is(#airfight,#cbfight) .afstat { font-size:15px; text-align:center; color:#ffde7a; min-height:20px; }
   :is(#airfight,#cbfight) .afgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,1.1fr) minmax(0,1fr); gap:14px; align-items:start; }
   :is(#airfight,#cbfight) .afside h4 { margin:0 0 6px; font-size:13px; font-weight:600; } :is(#airfight,#cbfight) .afside.allied h4 { color:#9cc7ff; } :is(#airfight,#cbfight) .afside.axis h4 { color:#d8d8d8; }

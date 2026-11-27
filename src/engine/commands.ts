@@ -118,6 +118,9 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   const r = autoResolveTrivial(ctx, f(ctx, s, ...(c.a as unknown[])));
   if (r !== s) syncCarrierPlanes(ctx, s, r); // 18.2c: 항모 탑재기는 항모를 따라감
   if (r !== s) finishInterrupted(s, r); // 6.1g: 다른 유닛이 움직이기 시작하면 앞 유닛의 이동은 끝
+  // 항공 임무가 요격·공중전·중단 결정·귀환까지 모두 끝났으면 화면 요약용으로 그 기록을 묶어 둠
+  const lm = r !== s ? r.lastMission : null;
+  if (lm && !lm.done && !r.pendingIntercept && !r.airCombat && !r.pendingReturn) r.lastMission = { ...lm, done: true, lines: r.log.slice(lm.logFrom) };
   // 4.9: 비공개 행동이 남긴 기록 줄에 진영 표시 (화면이 상대에게는 요약만 보여 줌). 결과 상태는 새 객체라 여기서 바꿔도 됨
   const inner = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;
   if (actor !== 'either' && PRIVATE_CMDS.has(inner) && r.log.length > n0 && r !== s) {

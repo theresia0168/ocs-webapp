@@ -2890,3 +2890,18 @@ describe('취소된 항공 포격도 헥스의 페이즈당 한 번을 씀 (10.0
     expect(found).toBe(true);
   });
 });
+
+describe('항공 임무 기록 (화면이 요격부터 귀환까지 한 창에서)', () => {
+  it('귀환 기지를 고르기 전에는 진행 중, 고른 뒤에 끝나고 기록을 묶음', () => {
+    const ctx = ctxOf(synth());
+    const b = { id: 'b', side: 'allied' as const, name: 'bomber', airType: 'T' as const, range: 20, full: { airCombat: 0, airCombatParen: true, barrage: 6 }, reduced: { airCombat: 0, airCombatParen: true, barrage: 3 }, stepsLost: 0 as const, active: true, base: '5.01', flown: false, dead: false };
+    const e = makeUnit(def('e', 'axis', 'leg', 4), '5.08');
+    const g = goto(ctx, mkState([e], { aircraft: [b], airbases: [{ hex: '5.01', side: 'allied', level: 1 }, { hex: '5.03', side: 'allied', level: 1 }] } as Partial<GameState>), 'mv.barrage');
+    const g1 = applyCommand(ctx, g, cmd('mission', { type: 'barrage', aircraftIds: ['b'], target: '5.08' }));
+    expect(g1.pendingReturn).toBeTruthy();
+    expect(g1.lastMission).toMatchObject({ type: 'barrage', target: '5.08', done: false });
+    const g2 = applyCommand(ctx, g1, cmd('chooseReturn', { b: '5.03' }));
+    expect(g2.lastMission?.done).toBe(true);
+    expect(g2.lastMission?.lines?.some((l) => l.includes('5.08'))).toBe(true);
+  });
+});

@@ -163,6 +163,7 @@ function takeNotices(next: GameState, prevLogLen: number | null): void {
   noticeQ.push(...own);
   if (own.length || prevLogLen === null || next.pending) return;
   if (!replay && game?.pending && next.lastCombat?.id === game.pending.id) return; // 방금 끝난 전투: 전투 창에 결과
+  { const mi = next.lastMission; if (!replay && mi && (mi.logFrom >= prevLogLen || (game?.lastMission?.logFrom === mi.logFrom && !game.lastMission.done))) return; } // 항공 임무: 임무 창이 끝까지 보여 줌
   const fv = replay ? null : viewerSide();
   const fresh = next.log.slice(prevLogLen).filter((l, j) => { const o = next.logPriv?.[prevLogLen + j]; return !(fv && o && o !== fv); }).filter((l) => /굴림|주사위|ALT|성공|실패|격추|명중|대공|손실|전멸|공수/.test(l));
   if (fresh.length) noticeQ.push({ title: '결과', lines: fresh.length > 14 ? [...fresh.slice(0, 14), `… 외 ${fresh.length - 14}건 (기록 참고)`] : fresh, tone: 'roll' });
@@ -1933,11 +1934,75 @@ function renderSide(): void {
 
 /** 닫은 공중전 결과 (같은 결과를 다시 띄우지 않게) */
 let airFightClosed = '';
+/** 닫은 항공 임무 요약 (임무 식별 = 선언 때 기록 줄 위치), 결정 대기 중에 사용자가 펼친 임무 창 */
+let missionClosed = -1;
+let missionOpen = -1;
+const MISSION_KO: Record<string, string> = { barrage: '포격/폭격', facility: '시설 포격/폭격', trainbusting: '항공 저지', antiship: '대함 포격/폭격', sweep: '전투기 소탕', hipshoot: '힙 샷', transport: '항공 수송', drop: '공수 강하', transfer: '기지 이동' };
+/** 항공 임무 단계 띠: 선언 › 요격 › 공중전 › 중단 여부 › 대공·임무 › 귀환 › 끝 */
+function missionFlow(cur: number): string {
+  const F = ['선언', '요격', '공중전', '중단 여부', '대공·임무 판정', '귀환 기지', '요약'];
+  return `<div class="afflow">${F.map((n, i) => `<span class="${i < cur ? 'done' : i === cur ? 'cur' : ''}">${i < cur ? '✓ ' : ''}${n}</span>`).join('<i>›</i>')}</div>`;
+}
+/** 임무가 진행 중이면 지금 단계 번호 */
+function missionStage(): number {
+  if (game.airCombat) return 2;
+  const pi = game.pendingIntercept;
+  if (pi) return pi.stage === 'abort' ? 3 : 1;
+  if (game.pendingReturn) return 5;
+  return game.lastMission?.done ? 6 : 4;
+}
 const acKey = (ac: AirCombatState) => `${ac.mission.target}|${ac.kind}|${ac.initIds.join(',')}|${ac.rounds.length}`;
+
+/** 항공 임무 창: 공중전 밖의 단계(요격 결정·중단 여부·대공·귀환)와 끝난 뒤 요약 — 사용자가 닫을 때까지 */
+function renderMissionWindow(el: HTMLElement, m: NonNullable<GameState['lastMission']>): void {
+  el.hidden = false;
+  const stage = missionStage();
+  const tgt = m.target, tName = placeName(tgt);
+  const where = map.hex(tgt) ? (tName && tName !== tgt ? `${esc(tName)} (${hexLink(tgt)})` : hexLink(tgt)) : esc(tName);
+  const head = `✈ 항공 임무 · ${esc(MISSION_KO[m.type] ?? m.type)} → ${where}`;
+  const A = (id: string) => game.aircraft.find((a) => a.id === id);
+  const fate = (id: string) => { const a = A(id); return !a || a.dead ? '격추' : a.stepsLost ? '손상' : a.active ? '활성' : '비활성'; };
+  const cards = (ids: string[]) => ids.map((id) => {
+    const a = A(id); const f = a ? a.images?.[a.stepsLost && a.images[1] ? 1 : 0] : null; const t = fate(id);
+    return `<div class="afc ${t === '격추' ? 'dead' : ''}" title="${esc(a?.name ?? id)}${a?.base ? ` · ${esc(placeName(a.base))}` : ''}">${f ? `<img src="${esc(counterUrl(f))}" alt="">` : `<span>${esc(a?.name ?? id)}</span>`}<span class="tag">${t}</span></div>`;
+  }).join('');
+  const ac = game.lastAirCombat && game.lastAirCombat.mission.target === m.target ? game.lastAirCombat : null;
+  const acLine = ac ? `<div class="afnote">공중전 ${ac.rounds.length}라운드: ${ac.rounds.map((r, i) => `${i + 1}R ${r.losses.map((l) => `${esc(l.name)} ${l.killed ? '격추' : l.hit ? '이탈·손실' : '이탈'}`).join(', ') || '손실 없음'}`).join(' · ') || '교전 없음'}</div>` : '';
+  if (!m.done) {
+    // 결정이 창 밖(아래 결정 칸·지도)에 있는 동안은 접힌 막대로 — 지도를 가리지 않게. 펼치면 지금까지의 경과
+    const pi = game.pendingIntercept, pr = game.pendingReturn;
+    const now = pi?.stage === 'abort' ? '임무측: 남은 임무기로 계속할지 정하는 중 (아래 결정 칸)' : pi ? '방어측: 요격할지 정하는 중 (아래 결정 칸·지도의 경계 영공)' : pr ? '돌아갈 기지를 고르는 중 (지도의 초록 기지 또는 아래 결정 칸)' : '진행 중';
+    if (missionOpen !== m.logFrom) {
+      el.classList.add('folded');
+      el.innerHTML = `<span class="foldt">${head} · ${esc(now)}</span>${btn('경과 보기', 'mopen')}`;
+      return;
+    }
+    el.classList.remove('folded');
+    el.innerHTML = `<div class="afh"><b>${head}</b><span>14.2f <button class="foldbtn" data-act="mfold" title="접고 지도에서 고르기">접기 ▾</button></span></div>`
+      + missionFlow(stage) + `<div class="afstat">${esc(now)}</div>`
+      + `<div class="afroster" style="justify-content:center">${cards(m.aircraftIds)}</div>` + acLine
+      + `<div class="afrounds">${game.log.slice(m.logFrom).filter((l) => l.trim()).slice(-12).map((l) => `<div class="afround">${hexLinks(esc(l.trim()))}</div>`).join('')}</div>`;
+    return;
+  }
+  // 끝: 요약 (닫을 때까지)
+  el.classList.remove('folded');
+  const lines = (m.lines ?? []).map((l) => l.trim()).filter(Boolean);
+  const keyLines = lines.filter((l) => /요격|공중전|격추|이탈|대공|명중|DG|손실|포격|노획|파괴|수송|강하|귀환|비활성|취소|결과|→/.test(l));
+  const alive = m.aircraftIds.filter((id) => fate(id) !== '격추').length;
+  const verdict = lines.some((l) => /임무 취소/.test(l)) ? '임무 취소 — 목표에 닿은 기체 없음' : `임무 기체 ${m.aircraftIds.length}기 중 ${alive}기 귀환`;
+  el.innerHTML = `<div class="afh"><b>${head}</b><span>임무 끝</span></div>`
+    + missionFlow(6) + `<div class="afstat">${esc(verdict)}</div>`
+    + `<div class="afroster" style="justify-content:center">${cards(m.aircraftIds)}</div>` + acLine
+    + `<div class="afrounds">${(keyLines.length ? keyLines : lines).slice(0, 24).map((l) => `<div class="afround">${hexLinks(esc(l))}</div>`).join('')}</div>`
+    + `<div class="afbtns">${btn('닫기', 'mclose')}</div>`;
+}
 
 function renderAirFight(): void {
   const el = document.getElementById('airfight'); if (!el) return;
   const live = game.airCombat ?? null;
+  const lm = !replay && game.lastMission && game.lastMission.logFrom !== missionClosed ? game.lastMission : null;
+  // 공중전이 끝났어도 임무가 남았거나(중단 여부·대공·귀환) 끝났으면 임무 창이 이어서 — 요약을 닫을 때까지
+  if (!live && lm) { renderMissionWindow(el, lm); return; }
   const done = !live && game.lastAirCombat && acKey(game.lastAirCombat) !== airFightClosed ? game.lastAirCombat : null;
   const ac = live ?? done;
   if (!ac || replay) { el.hidden = true; el.innerHTML = ''; return; }
@@ -2007,6 +2072,7 @@ function renderAirFight(): void {
   if (airFoldKey === fk) { el.innerHTML = `<span class="foldt">✈ ${title} · ${status}</span>${btn('펼치기', 'afold:open')}`; return; }
   const tgt = ac.mission.target, tName = placeName(tgt);
   el.innerHTML = `<div class="afh"><b>✈ ${title} · ${map.hex(tgt) ? (tName && tName !== tgt ? `${esc(tName)} (${hexLink(tgt)})` : hexLink(tgt)) : esc(tName)}</b><span>14.3e · 공격측이 먼저 고르고 방어측이 맞설 기체를 고름 <button class="foldbtn" data-act="afold:close" title="잠시 접어 두고 지도 보기">접기 ▾</button></span></div>`
+    + (live && lm && !lm.done ? missionFlow(2) : '')
     + `<div class="afstat">${status}</div>`
     + `<div class="afgrid"><div class="afside left ${ac.initSide}"><h4>${initKo} · ${roleKo(ac.initSide)}</h4><div class="afroster">${ac.initIds.map(card).join('')}</div></div>`
     + `<div class="afzone">${zone}</div>`
@@ -3193,6 +3259,9 @@ async function onAct(a: string): Promise<void> {
     case 'pfold': pendingFoldKey = x === 'close' ? ($('pending').querySelector('h3')?.textContent ?? '결정 대기').trim() : null; render(); break;
     case 'afold': { const ac = game.airCombat ?? game.lastAirCombat; airFoldKey = x === 'close' && ac ? `${game.airCombat ? 'L' : 'D'}|${ac.mission.target}|${ac.initIds.join(',')}` : null; render(); break; }
     case 'airclose': if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); render(); break;
+    case 'mclose': if (game.lastMission) { missionClosed = game.lastMission.logFrom; if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); } render(); break;
+    case 'mopen': missionOpen = game.lastMission?.logFrom ?? -1; render(); break;
+    case 'mfold': missionOpen = -1; render(); break;
     case 'mabort': {
       const keep = x === 'all' ? [] : [...document.querySelectorAll<HTMLInputElement>('#pending input[data-mkeep]')].filter((i) => i.checked).map((i) => i.dataset.mkeep!);
       if (!keep.length && game.pendingIntercept?.abort?.when === 'before') { flash('공중전 전에는 적어도 하나는 남아 싸워야 합니다 (14.3d A)'); return; }
@@ -3443,6 +3512,7 @@ function enterGame(g: GameState, s: typeof session, keep?: { record?: GameRecord
   g = prepareLoaded(ctx, g); // 예전 저장: 항모 탑재기를 항모마다 묶음 (18.2)
   game = g; session = s;
   airFightClosed = g.lastAirCombat ? acKey(g.lastAirCombat) : '';
+  missionClosed = g.lastMission?.logFrom ?? -1; missionOpen = -1; // 불러온 판의 지난 항공 임무 요약은 다시 띄우지 않음
   cbClosed = g.lastCombat?.id ?? -1; // 불러온 판의 지난 전투 결과도 // 불러온 판의 지난 공중전 결과는 다시 띄우지 않음
   if (replay?.timer) clearInterval(replay.timer);
   replay = null;

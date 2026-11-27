@@ -338,6 +338,9 @@ export interface GameState {
   lastCombat?: PendingCombat | null;
   /** 방금 끝난 공중전 (화면이 결과를 보여 주는 데만 씀) */
   lastAirCombat?: import('./air').AirCombatState | null;
+  /** 지금(또는 방금) 진행한 항공 임무 하나 — 화면이 요격부터 귀환까지 한 창에서 보여 주고, 끝나면 요약 (화면 전용).
+   *  logFrom = 임무를 선언한 때의 기록 줄 위치(임무 식별), done = 요격·공중전·중단·귀환 결정이 모두 끝남, lines = 끝났을 때의 기록 */
+  lastMission?: { side: Side; type: string; target: string; aircraftIds: string[]; logFrom: number; done: boolean; lines?: string[] } | null;
   /** 타이틀 규칙이 한 진영의 결정을 기다리는 중 (예: Sicily II 시나리오 5 공수 강하의 방어측 요격 선택). 그동안 그 진영의 titleCmd만 받는다 */
   titleWait?: { side: Side; text: string } | null;
   /** 지금 움직이는 유닛·스택 (6.1g: 다른 유닛을 움직이면 이 유닛들의 이동은 끝난다) */

@@ -498,6 +498,8 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
   if (!needMove && !inBarrage) throw new RuleError('이 임무는 포격 단계에만 (14.2e)');
   const phase = step.groundMove ?? (step.id.startsWith('mv') ? 'movement' : step.id.startsWith('re') ? 'reaction' : 'exploitation');
   if (ctx.rules.flightAllowed && !ctx.rules.flightAllowed(s.weather, phase)) throw new RuleError(`날씨(${s.weather})로 비행 불가 (14.1f)`);
+  // 화면용: 이 임무를 요격부터 귀환까지 한 창에서 따라가게 (규칙 판정에는 안 씀). 명령이 거부되면 상태째 버려짐
+  s.lastMission = { side, type: o.type, target: String(o.target ?? ''), aircraftIds: [...o.aircraftIds], logFrom: s.log.length, done: false };
   const planes = o.aircraftIds.map((id) => air(s, id));
   if (!planes.length || planes.length > 4) throw new RuleError('임무 기체는 1–4기 (14.2a)');
   // 14.9: 짐은 출발 전 용량으로 검사 (대공으로 줄어든 몫은 14.4g대로 임무 때 버림)
