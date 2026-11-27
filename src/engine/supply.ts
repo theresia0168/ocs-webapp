@@ -152,8 +152,10 @@ export function accessibleDumps(s: GameState, ctx: Ctx, side: Side, hex: HexId, 
   return out;
 }
 
+/** 닿는 보급의 합 — 같은 저장소가 직접·사령부 경유로 여러 번 나와도 한 번만 (무제한이면 Infinity) */
 export function totalTokens(acc: Access[]): number {
-  return acc.reduce((a, x) => a + x.dump.tokens, 0);
+  const uniq = [...new Map(acc.map((a) => [a.dump.id, a.dump])).values()];
+  return uniq.some((d) => d.unlimited) ? Infinity : uniq.reduce((a, d) => a + d.tokens, 0);
 }
 
 /** 접근 가능한 보급 저장소에서 토큰을 낸다(큰 것부터). 모자라면 false, 아무것도 안 바뀜 */
@@ -245,7 +247,7 @@ export function payAttackSupply(s: GameState, ctx: Ctx, attackers: Unit[], plan?
     if (rem) {
       if (payFromPlan(s, acc, rem, cost)) { notes.push(`${u.name} 전투 보급 ${fmtTokens(cost)}`); continue; }
       // 12.10a: 내부 비축은 보급이 물리적으로 모자랄 때만 — 닿는 곳에 있는데 지정을 안 했으면 다시 고르게
-      if (totalTokens(acc) >= cost || acc.some((a) => a.dump.unlimited)) throw new RuleError(`${u.name}: 지정한 보급으로 ${fmtTokens(cost)}를 낼 수 없음 — 이 유닛이 닿는 저장소에서 더 지정하세요`);
+      if (!organicOnly && totalTokens(acc) >= cost) throw new RuleError(`${u.name}: 지정한 보급으로 ${fmtTokens(cost)}를 낼 수 없음 — 이 유닛이 닿는 저장소에서 더 지정하세요`);
     } else if (acc.length && payTokens(acc, cost)) { notes.push(`${u.name} 전투 보급 ${fmtTokens(cost)}`); continue; }
     // 12.10a: 보급이 물리적으로 모자랄 때만 내부 비축 (Organic만 있으면 예외)
     if (acc.length && totalTokens(acc) > 0 && !organicOnly && u.steps > 1) {
@@ -630,10 +632,10 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
   const logStart = s.log.length;
   const units = s.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u));
   const cache = new Map<string, unknown>(); // 이 페이즈 동안 지도·ZOC는 그대로 — 범위 계산 재사용
-  // 1) 탄약 재비축 (12.10e) — 일반 보급용 소비보다 우선
-  for (const u of units) {
-    if (u.internal === 'ok') continue;
-    if (skip.has(u.id)) { logp(s, `${u.name}: 탄약 재비축 안 함 (플레이어 선택)`); continue; }
+  // 1) 탄약 재비축 (12.10e) — 일반 보급용 소비보다 우선. 할 수 있으면 반드시 (A) — 체크를 푼 유닛은 뒤로 미룰 뿐
+  const low = units.filter((u) => u.internal !== 'ok');
+  const order = [...low.filter((u) => !skip.has(u.id)), ...low.filter((u) => skip.has(u.id))];
+  for (const u of order) {
     const per = 2 * (u.steps > 1 ? Math.max(1, currentRE(u)) : 1);
     const acc = accessibleDumps(s, ctx, side, u.hex!, u, { noOrganic: true, cache });
     if (!acc.length) continue;
@@ -641,6 +643,13 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
     const have = totalTokens(acc);
     if (have >= need) { payTokens(acc, need); u.internal = 'ok'; logp(s, `${u.name}: 탄약 재비축 ${fmtTokens(need)} (12.10e)`); }
     else if (u.internal === 'exhausted' && have >= per) { payTokens(acc, per); u.internal = 'low'; logp(s, `${u.name}: 탄약 고갈 → 탄약 부족 ${fmtTokens(per)}`); }
+  }
+  // 12.10e C: 다 채우지 못해도 닿는 SP는 다 써야 함 — 남은 것은 버려짐 (편제 트럭의 SP는 예외 B)
+  for (const u of order) {
+    if (u.internal === 'ok') continue;
+    const acc = accessibleDumps(s, ctx, side, u.hex!, u, { noOrganic: true, cache });
+    const have = totalTokens(acc);
+    if (have > 0 && have < Infinity) { payTokens(acc, have); logp(s, `${u.name}: 탄약 재비축에 모자란 ${fmtTokens(have)} — 버려짐 (12.10e C)`); }
   }
   // 2) 일반 보급
   const sources = supplyCoverage(s, ctx, side);

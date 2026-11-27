@@ -1714,7 +1714,7 @@ function renderActions(): void {
   const plan = game.supplyPlan;
   if (st.id === 'supply' && plan) {
     const row = (it: { id: string; cost: string }) => { const u = U(it.id); return `<label class="uhead"><input type="checkbox" data-act="skip:${it.id}" ${plan.skip.includes(it.id) ? '' : 'checked'}> <span class="uname ${u.side}">${esc(u.name)}</span> <span class="muted">${esc(u.hex ?? '')} · ${esc(it.cost)}</span></label>`; };
-    parts.push(`<div class="pick">▶ ${SIDE_KO[plan.side]} 보급 페이즈: SP를 쓸 유닛을 고르세요. 체크를 풀면 그 유닛에는 SP를 쓰지 않습니다. '다음 단계'를 누르면 처리합니다.</div>`
+    parts.push(`<div class="pick">▶ ${SIDE_KO[plan.side]} 보급 페이즈: SP를 쓸 유닛을 고르세요. 일반 보급은 체크를 풀면 SP를 쓰지 않고, 탄약 재비축은 의무라 체크를 풀면 순서만 뒤로 밀립니다 (12.10e A — SP가 남으면 결국 씀, 모자란 SP는 버려짐 C). '다음 단계'를 누르면 처리합니다.</div>`
       + (plan.refill.length ? `<div><b>탄약 재비축</b> (12.10e, 탄약 부족 2T·고갈 4T, 다단계는 RE배)</div>${plan.refill.map(row).join('')}` : '<div class="muted">탄약 재비축할 수 있는 유닛 없음</div>')
       + (plan.feed.length ? `<div><b>SP로 일반 보급</b> (12.6c, 일반 보급 범위 밖 유닛)</div>${plan.feed.map(row).join('')}` : '<div class="muted">SP로 일반 보급할 유닛 없음 — 범위 밖 유닛은 손실 판정 (12.8)</div>'));
   }

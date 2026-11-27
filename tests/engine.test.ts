@@ -1673,7 +1673,7 @@ describe('목표 헥스 먼저 전투 화면 (9.1, 9.6)', () => {
 });
 
 describe('보급 페이즈 SP 배분 선택 (6차 5번)', () => {
-  it('후보 목록을 만들고, 체크를 푼 유닛은 탄약 재비축을 하지 않음', async () => {
+  it('후보 목록을 만들고, 체크를 푼 유닛은 탄약 재비축 순서가 뒤로 (12.10e A: 재비축은 의무)', async () => {
     const { toggleSupplySkip } = await import('../src/engine/state');
     const m = synth();
     const ctx: Ctx = { map: m, rules: { ...SICILY2_RULES, supplySources: (_s, _m, side) => (side === 'allied' ? ['1.01'] : []) } };
@@ -1686,8 +1686,8 @@ describe('보급 페이즈 SP 배분 선택 (6차 5번)', () => {
     s = toggleSupplySkip(s, 'b');
     s = advanceStep(ctx, s);
     expect(s.units.find((u) => u.id === 'a')!.internal).toBe('ok');
-    expect(s.units.find((u) => u.id === 'b')!.internal).toBe('low');
-    expect(s.dumps.find((d) => d.id === 'd')!.tokens).toBe(6);
+    expect(s.units.find((u) => u.id === 'b')!.internal).toBe('ok');
+    expect(s.dumps.find((d) => d.id === 'd')!.tokens).toBe(4);
   });
 });
 
@@ -3278,5 +3278,37 @@ describe('1대 1 요격 임무를 끝까지 (요격 → 직접 고르기 → 공
     }
     expect(g.lastMission?.done).toBe(true);
     expect(g.lastMission?.lines?.some((l) => l.includes('공중전'))).toBe(true);
+  });
+});
+
+describe('탄약 재비축 (12.10e)', () => {
+  const hqDef = { id: 'hq', side: 'allied' as const, name: 'HQ', kind: 'hq' as const, faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck' as const, throwRange: 6, throwMobility: 'truck' as const }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck' as const, throwRange: 3, throwMobility: 'truck' as const } } };
+  it('모자란 SP도 써야 함 — 3T면 한 유닛 회복, 남은 1T는 버려짐 (C)', () => {
+    const ctx = ctxOf(synth({}, [], 12));
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '5.05'); a.internal = 'low';
+    const b = makeUnit(def('b', 'allied', 'leg', 4), '5.06'); b.internal = 'low';
+    const g = mkState([a, b], { dumps: [{ id: 'd', side: 'allied', hex: '5.05', tokens: 3 }] });
+    runSupplyPhase(g, ctx, 'allied');
+    expect(g.units.filter((u) => u.internal === 'ok').length).toBe(1);
+    expect(g.dumps.reduce((a, d) => a + d.tokens, 0)).toBe(0);
+    expect(g.log.some((l) => l.includes('12.10e C'))).toBe(true);
+  });
+  it('직접 보급과 사령부 보급으로 같은 저장소가 두 번 닿아도 두 배로 세지 않음', () => {
+    const ctx = ctxOf(synth({}, [], 12));
+    const hq = makeUnit(hqDef, '5.05');
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '5.06'); a.internal = 'low';
+    const g = mkState([hq, a], { dumps: [{ id: 'd', side: 'allied', hex: '5.06', tokens: 1 }] });
+    expect(accessibleDumps(g, ctx, 'allied', '5.06', g.units[1]!).length).toBeGreaterThan(1);
+    runSupplyPhase(g, ctx, 'allied');
+    expect(g.units[1]!.internal).toBe('low'); // 1T로는 회복 못 함 (예전: 2T로 세어 공짜 회복)
+    expect(g.dumps.reduce((a, d) => a + d.tokens, 0)).toBe(0); // 버려짐
+  });
+  it('재비축은 의무 — 체크를 풀어도 SP가 있으면 회복 (A)', () => {
+    const ctx = ctxOf(synth({}, [], 12));
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '5.05'); a.internal = 'exhausted';
+    const g = mkState([a], { dumps: [{ id: 'd', side: 'allied', hex: '5.05', tokens: 4 }] });
+    runSupplyPhase(g, ctx, 'allied', new Set(['a']));
+    expect(g.units[0]!.internal).toBe('ok');
+    expect(g.dumps.reduce((a, d) => a + d.tokens, 0)).toBe(0);
   });
 });
