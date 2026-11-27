@@ -422,8 +422,10 @@ export interface GameState {
   /** 승리 판정 기록: 상황 점수(턴별), 시나리오 표시 */
   vpSituational?: Array<{ turn: number; pts: number }>;
   vpMarks?: Record<string, boolean>;
-  /** 남은(가진) 예비 마커 수 (5.7). 없으면 제한 없음 */
+  /** 예비 마커 (5.7, 5.4a). reservePool이면 가진 마커 전체 — 쓰는 중인 것은 예비 유닛이 있는 헥스 수로 셈.
+   *  옛 저장(reservePool 없음)은 남은 수였음 — 처음 모드를 바꿀 때 전체로 바꿈. 없으면 제한 없음 */
   reserveMarkers?: Partial<Record<Side, number>>;
+  reservePool?: boolean;
   /** 플레이어가 고른 '먼저 낼' 보급 저장소 헥스 (보급 지출은 소유자가 고름) */
   supplyPrefer?: HexId[];
   /** 보급 페이즈 계획: SP를 쓸 수 있는 후보와 플레이어가 뺀 유닛 (단계를 나갈 때 처리) */

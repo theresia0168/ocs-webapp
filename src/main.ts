@@ -25,7 +25,7 @@ import { loadScenario } from './scenarios/vassal';
 import { TITLES, titleById, type PlayMode, type TitleDef } from './titles';
 import { AUTO_SLOT, SAVE_VERSION, newSlotId, writeSave, metaOf, type SaveFile, type SaveMeta } from './saves';
 import { Menu, type NewGameOpts } from './ui/menu';
-import { setupSide, finishSetupSide, bindCtx, autoResolveTrivial, advanceSkippingIdle } from './engine/state';
+import { setupSide, finishSetupSide, bindCtx, autoResolveTrivial, advanceSkippingIdle, reserveMarkersFree } from './engine/state';
 import { placeFromBox, boxToMap, mapToBox, toggleSupplyPrefer, toggleSupplySkip } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
 import type { Notice } from './engine/game';
@@ -1307,7 +1307,7 @@ function modeMenu(u: Unit): { items: MenuItem[]; note?: string } {
     return { items, note: '혼란 모드: 면 방향만 바꿀 수 있음 (5.4). 정리 페이즈에 해제' };
   }
   const inZoc = enemyZoc(game, map, u.side).has(u.hex!);
-  const noMarker = game.reserveMarkers?.[u.side] === 0 && !game.units.some((x) => x.side === u.side && x.hex === u.hex && x.mode === 'reserve');
+  const noMarker = (reserveMarkersFree(game, u.side) ?? 1) <= 0 && !game.units.some((x) => x.side === u.side && x.hex === u.hex && x.mode === 'reserve');
   const zocWhy = (r: string) => (inZoc ? `적 ZOC 안 (${r})` : r === '5.7c' && noMarker ? '남은 예비 마커 없음 (5.7)' : undefined);
   if (hasCombat) items.push({ label: '전투 모드', act: `mode:${u.id}:combat:`, current: curMode === null && u.orientation === 'combat' });
   if (!isTransport) items.push({ label: '이동 모드', act: `mode:${u.id}:move:`, current: curMode === null && u.orientation === 'move' });
@@ -2189,7 +2189,7 @@ function scenarioPanel(): string {
     `<div class="sctitle">${esc(game.scenarioTitle ?? game.scenarioId)}</div>`,
     `<div class="turnbar" title="${turnKo(first)} ~ ${turnKo(last)}"><span class="tb-lab">${turnKo(turn)} <span class="muted">/ ${ctx.rules.turnName ? `${last - first + 1}턴 중 ${turn - first + 1}` : last}</span></span><span class="tb-track"><i style="width:${pct}%"></i></span></div>`,
   ];
-  if (game.reserveMarkers) rows.push(`<div class="chips"><span class="muted">예비 마커 (5.7)</span><span class="schip axis">추축 ${game.reserveMarkers.axis ?? '-'}</span><span class="schip allied">${SIDE_KO.allied} ${game.reserveMarkers.allied ?? '-'}</span></div>`);
+  if (game.reserveMarkers) rows.push(`<div class="chips"><span class="muted">예비 마커 (5.7)</span><span class="schip axis" title="남은 마커 / 가진 마커">추축 ${reserveMarkersFree(game, 'axis') ?? '-'}${game.reservePool && game.reserveMarkers.axis !== undefined ? `/${game.reserveMarkers.axis}` : ''}</span><span class="schip allied" title="남은 마커 / 가진 마커">${SIDE_KO.allied} ${reserveMarkersFree(game, 'allied') ?? '-'}${game.reservePool && game.reserveMarkers.allied !== undefined ? `/${game.reserveMarkers.allied}` : ''}</span></div>`);
   const v = ctx.rules.victory?.evaluate(game, ctx);
   if (v) {
     const sd = v.winner ?? verdictSide(v.verdict);

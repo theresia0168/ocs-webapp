@@ -3375,3 +3375,42 @@ describe('연료 공통 보급원·HQ 한 자리 (12.5c A, 12.5e)', () => {
     expect(hasFuel(g, ctx, g.units[1]!)).toBe(true); // 받은 유닛은 이번 페이즈 동안
   });
 });
+
+describe('예비 마커는 예비 유닛이 있는 헥스 수로 (5.4a·5.7d)', () => {
+  it('전투 결과 등으로 예비가 풀리면 마커가 저절로 돌아옴', async () => {
+    const { reserveMarkersFree } = await import('../src/engine/state');
+    const ctx = ctxOf(synth());
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '2.02');
+    const b = makeUnit(def('b', 'allied', 'leg', 4), '8.08');
+    const c = makeUnit(def('c', 'allied', 'leg', 4), '2.02');
+    let s = mkState([a, b, c]);
+    s.reserveMarkers = { allied: 1 };
+    s = goto(ctx, beginGame(ctx, s), 'mv.move');
+    if (phasingSide(s.pos) !== 'allied') s = goto(ctx, advanceStep(ctx, s), 'mv.move');
+    s = changeMode(ctx, s, 'a', 'combat', 'reserve');
+    expect(reserveMarkersFree(s, 'allied')).toBe(0);
+    s = changeMode(ctx, s, 'c', 'combat', 'reserve'); // 같은 스택은 마커 하나로
+    expect(reserveMarkersFree(s, 'allied')).toBe(0);
+    expect(() => changeMode(ctx, s, 'b', 'combat', 'reserve')).toThrow(/예비 마커/);
+    // 5.7d: 전투 결과로 예비가 풀림 (엔진이 mode만 지움) → 마커가 돌아와 다른 스택에 쓸 수 있음
+    for (const u of s.units) if (u.hex === '2.02') u.mode = null;
+    expect(reserveMarkersFree(s, 'allied')).toBe(1);
+    s = changeMode(ctx, s, 'b', 'combat', 'reserve');
+    expect(reserveMarkersFree(s, 'allied')).toBe(0);
+  });
+  it('옛 저장(남은 수)은 처음 모드를 바꿀 때 전체 수로 바뀜', async () => {
+    const { reserveMarkersFree } = await import('../src/engine/state');
+    const ctx = ctxOf(synth());
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '2.02', 'combat', 'reserve');
+    const b = makeUnit(def('b', 'allied', 'leg', 4), '8.08');
+    let s = mkState([a, b]);
+    s = goto(ctx, beginGame(ctx, s), 'mv.move');
+    if (phasingSide(s.pos) !== 'allied') s = goto(ctx, advanceStep(ctx, s), 'mv.move');
+    delete s.reservePool; s.reserveMarkers = { allied: 1 }; // 예전 방식: a가 하나 쓰고 1개 남음
+    expect(reserveMarkersFree(s, 'allied')).toBe(1);
+    s = changeMode(ctx, s, 'b', 'combat', 'reserve');
+    expect(s.reservePool).toBe(true);
+    expect(s.reserveMarkers!.allied).toBe(2);
+    expect(reserveMarkersFree(s, 'allied')).toBe(0);
+  });
+});

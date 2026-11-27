@@ -66,6 +66,7 @@ export function newGame(i: NewGameInput): GameState {
     repls: { axis: { pax: 0, eq: 0, air: 0, choice: 0 }, allied: { pax: 0, eq: 0, air: 0, choice: 0 } },
     dropPlans: [], pending: null, activeIds: [], log: [], nextId: 1000,
     supplyArrivals: i.supplyArrivals ?? [], breakdownTemplates: i.breakdownTemplates ?? {},
+    reservePool: true,
   };
   logp(s, `게임 시작: ${describeStep(s)}`);
   return s;
@@ -410,6 +411,25 @@ export function endMove(prev: GameState): GameState {
   return s;
 }
 
+/** 5.4a: 예비 마커 하나가 한 스택의 예비 유닛을 모두 덮음 — 쓰는 중인 마커 = 예비 유닛이 있는 헥스 수 */
+export function reserveHexCount(s: GameState, side: Side): number {
+  return new Set(s.units.filter((u) => u.side === side && !u.dead && u.hex && u.mode === 'reserve').map((u) => u.hex!)).size;
+}
+
+/** 남은 예비 마커 (5.7). 제한 없으면 undefined. 전투 결과(5.7d)·혼란·제거로 예비가 풀리면 저절로 돌아옴 */
+export function reserveMarkersFree(s: GameState, side: Side): number | undefined {
+  const t = s.reserveMarkers?.[side];
+  if (t === undefined) return undefined;
+  return s.reservePool ? t - reserveHexCount(s, side) : t;
+}
+
+/** 옛 저장(남은 수)을 전체 수로 */
+function ensureReservePool(s: GameState): void {
+  if (s.reservePool) return;
+  s.reservePool = true;
+  if (s.reserveMarkers) for (const sd of ['axis', 'allied'] as const) if (s.reserveMarkers[sd] !== undefined) s.reserveMarkers[sd] = s.reserveMarkers[sd]! + reserveHexCount(s, sd);
+}
+
 /** 자발적 모드 변경 (5.3, 5.4): 이동 페이즈에서 움직이기 전에만 */
 export function changeMode(ctx: Ctx, prev: GameState, unitId: string, orientation: Orientation, mode: ModeMarker): GameState {
   const s = clone(prev);
@@ -431,14 +451,11 @@ export function changeMode(ctx: Ctx, prev: GameState, unitId: string, orientatio
   if (u.mode === 'exploit') throw new RuleError('돌파 마커는 정리 페이즈에만 제거 (5.4)');
   const inZoc = enemyZoc(s, ctx.map, u.side).has(u.hex!);
   if (mode === 'reserve' && inZoc) throw new RuleError('적 ZOC 안에서는 예비 모드 불가 (5.7c)');
-  // 5.7: 예비 마커 하나가 한 스택(헥스)을 덮는다. 그 헥스에 아직 마커가 없으면 하나 쓴다
-  const markers = s.reserveMarkers?.[u.side];
+  // 5.7: 예비 마커 하나가 한 스택(헥스)을 덮는다. 그 헥스에 아직 마커가 없으면 하나 쓴다 (돌려받기는 헥스 수로 저절로)
+  ensureReservePool(s);
+  const free = reserveMarkersFree(s, u.side);
   const hexHasReserve = (h: HexId | null) => !!h && s.units.some((x) => x.side === u.side && x.hex === h && x.mode === 'reserve' && x.id !== u.id);
-  if (mode === 'reserve' && u.mode !== 'reserve' && markers !== undefined && !hexHasReserve(u.hex)) {
-    if (markers <= 0) throw new RuleError('남은 예비 마커가 없음 (5.7, 시나리오 Reserve Markers)');
-    s.reserveMarkers![u.side] = markers - 1;
-  }
-  if (u.mode === 'reserve' && mode !== 'reserve' && markers !== undefined && !hexHasReserve(u.hex)) s.reserveMarkers![u.side] = markers + 1;
+  if (mode === 'reserve' && u.mode !== 'reserve' && free !== undefined && !hexHasReserve(u.hex) && free <= 0) throw new RuleError('남은 예비 마커가 없음 (5.7, 시나리오 Reserve Markers)');
   if (mode === 'strat') {
     if (ctx.rules.noStratMode?.includes(u.side)) throw new RuleError('이 진영은 전략 이동 모드를 쓸 수 없음 (Sicily II 2.5)');
     if (inZoc) throw new RuleError('적 ZOC 안에서는 전략 이동 모드 불가 (5.8a)');
@@ -461,8 +478,8 @@ export function releaseReserve(prev: GameState, unitId: string): GameState {
   if (u.mode !== 'reserve') throw new RuleError('예비 모드가 아님');
   u.mode = null; u.released = true;
   logp(s, `${u.name}: 예비 모드 해제 (5.7b)`);
-  // 그 스택에 예비 유닛이 더 없으면 마커를 돌려받는다 (5.7)
-  if (s.reserveMarkers && s.reserveMarkers[u.side] !== undefined && !s.units.some((x) => x.side === u.side && x.hex === u.hex && x.mode === 'reserve')) s.reserveMarkers[u.side] = s.reserveMarkers[u.side]! + 1;
+  // 그 스택에 예비 유닛이 더 없으면 마커가 돌아옴 (5.7) — 헥스 수로 셈
+  if (!s.reservePool && s.reserveMarkers && s.reserveMarkers[u.side] !== undefined && !s.units.some((x) => x.side === u.side && x.hex === u.hex && x.mode === 'reserve')) s.reserveMarkers[u.side] = s.reserveMarkers[u.side]! + 1;
   return s;
 }
 
