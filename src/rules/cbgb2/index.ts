@@ -93,7 +93,7 @@ export { WORKER_LIMIT, STALINGRAD_WORKERS, stalingradWorkerProblem, workerHexOk,
 export { moscowRebuildBlocked, withholdArrivals } from './moscow';
 export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { axisHqServes } from './axisHq';
-export { afterSeaShip, kerchFrozen, portSourceBlocked, routeBody, seaCapBy, seaRouteBlocked, seaUsedT, SOUTH_BOX_PORT_T } from './ports';
+export { afterSeaShip, kerchFrozen, rostovRiverOpen, portSourceBlocked, routeBody, seaCapBy, seaRouteBlocked, seaUsedT, SOUTH_BOX_PORT_T } from './ports';
 export { SOUTH_BOX, southBoxInPlay, southBoxStars } from './southBox';
 export { abnExchange, exchangeCandidates, exchangePair, guardsPool } from './guardsExchange';
 export { GUARDS_EXCHANGE_UNITS } from './guardsExchangeData';

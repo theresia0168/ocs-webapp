@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -276,24 +276,24 @@ describe('항구 (1.7)', () => {
     expect(portSourceBlocked(s, 'CB H59.18', 'allied')).toBeNull();
     expect(portSourceBlocked(s, 'CB F24.01', 'axis')).toMatch(/1\.7 1/);
     expect(portSourceBlocked(s, 'CB F24.01', 'allied')).toBeNull();
-    expect(portSourceBlocked(s, 'CB G29.33', 'axis')).toMatch(/1\.7 2/);
-    expect(portSourceBlocked(s, 'CB G29.33', 'allied')).toBeNull(); // 소련이 해협 양쪽을 가짐
+    expect(portSourceBlocked(s, 'CB G21.34', 'axis')).toMatch(/1\.7 2/);
+    expect(portSourceBlocked(s, 'CB G21.34', 'allied')).toBeNull(); // 소련이 해협 양쪽을 가짐
     set(SEVASTOPOL, 'axis');
     expect(portSourceBlocked(s, 'CB F24.01', 'axis')).toBeNull();
     expect(portSourceBlocked(s, 'CB J25.16', 'axis')).toMatch(/1\.7 3/);
     set(['CB J4.33', 'CB J18.23'], 'axis');
     expect(portSourceBlocked(s, 'CB J25.16', 'axis')).toBeNull();
     set([KS[0]!], 'axis'); // 해협을 나눠 가지면 아무도 아조프해 항구를 못 쓴다
-    expect(portSourceBlocked(s, 'CB G29.33', 'axis')).toMatch(/1\.7 2/);
-    expect(portSourceBlocked(s, 'CB G29.33', 'allied')).toMatch(/1\.7 2/);
+    expect(portSourceBlocked(s, 'CB G21.34', 'axis')).toMatch(/1\.7 2/);
+    expect(portSourceBlocked(s, 'CB G21.34', 'allied')).toMatch(/1\.7 2/);
     set(KS, 'axis');
-    expect(portSourceBlocked(s, 'CB G29.33', 'axis')).toBeNull();
+    expect(portSourceBlocked(s, 'CB G21.34', 'axis')).toBeNull();
     expect(portSourceBlocked(s, 'GB A1.01', 'axis')).toBeNull(); // 항구가 아닌 헥스
     // 보급원 목록: 독일이 가진 로스토프 항구는 해협을 가졌을 때만 보급원
-    s.ports['CB G29.33']!.owner = 'axis';
-    expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G29.33');
+    s.ports['CB G21.34']!.owner = 'axis';
+    expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G21.34');
     set([KS[3]!], 'allied');
-    expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G29.33');
+    expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G21.34');
   });
 });
 
@@ -881,6 +881,28 @@ describe('해상 수송 (19.0, 항구 1.7)', () => {
     expect(() => go('CB G29.33')).toThrow(/케르치 해협/); // 로스토프 (아조프해)
     expect(seaRouteBlocked(s, 'allied', 'CB K54.03', 'CB H59.18')).toBeNull(); // 카스피해끼리
     expect(seaRouteBlocked(s, 'allied', 'box:South Edge', 'CB J4.33')).toBeNull(); // 박스는 간섭하지 않음
+  });
+});
+
+describe('로스토프 항구의 강 물길 (1.1i)', () => {
+  it('돈 강 하구의 물길이 적 전투 유닛에 모두 막히면 로스토프 항구를 쓸 수 없다', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    updateControl(s);
+    const R = 'CB G29.33';
+    // 하구 둘레(지도 G 24–31열, 28–35행)를 비운다
+    const delta = (h: string | null) => { const m = h ? /^CB G(\d+)\.(\d+)$/.exec(h) : null; return !!m && +m[1]! >= 23 && +m[1]! <= 31 && +m[2]! >= 28; };
+    for (const u of s.units) if (delta(u.hex)) u.hex = null;
+    expect(rostovRiverOpen(s, 'allied')).toBe(true);
+    expect(rostovRiverOpen(s, 'axis')).toBe(true);
+    // 로스토프 바로 아래 물길(G29.32~G29.33, G28.32~G29.32 …)에 닿는 헥스에 독일 유닛: 소련에게는 모든 물길이 막힌다
+    const ge = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat').slice(0, 2);
+    ge[0]!.hex = 'CB G29.32'; ge[1]!.hex = 'CB G30.32';
+    expect(rostovRiverOpen(s, 'allied')).toBe(false);
+    expect(rostovRiverOpen(s, 'axis')).toBe(true); // 독일에게는 자기 유닛이 막지 않는다
+    for (const h of ['CB F54.10', 'CB F55.10', 'CB F56.10', 'CB F54.09', 'CB F56.09', 'CB F57.10']) cbMarkers(s).control![h] = 'allied';
+    expect(portSourceBlocked(s, R, 'allied')).toMatch(/1\.1i/);
+    expect(seaRouteBlocked(s, 'allied', 'CB G21.34', R)).toMatch(/1\.1i/);
+    expect(portSourceBlocked(s, 'CB G21.34', 'allied')).toBeNull(); // 타간로크는 해당 없음
   });
 });
 

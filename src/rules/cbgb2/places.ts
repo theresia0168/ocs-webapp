@@ -102,6 +102,8 @@ export const CB_PORTS: readonly CbPort[] = [
 const PORT_AT = new Map(CB_PORTS.map((p) => [p.hex, p]));
 export const cbPortAt = (hex: HexId): CbPort | undefined => PORT_AT.get(hex);
 /** 케르치 해협의 줄무늬 헥스 여섯 (1.1h, 지도 F의 그림에서 읽음). 아조프해 항구를 쓰려면 이 헥스를 모두 차지(또는 마지막으로 지나감)해야 한다 (1.7 2) */
+/** 로스토프의 항구 헥스 (1.1i: 돈 강 하구의 물길이 열려 있어야 쓸 수 있다) */
+export const ROSTOV_PORT: HexId = 'CB G29.33';
 export const KERCH_STRAIT_SIDES: readonly HexId[] = ['CB F54.10', 'CB F55.10', 'CB F56.10', 'CB F54.09', 'CB F56.09', 'CB F57.10'];
 export const NOVOROSSIYSK: readonly HexId[] = ['CB J4.33'];
 
