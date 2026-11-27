@@ -514,9 +514,16 @@ const CMD_KO: Partial<Record<Command['t'], string>> = {
   airPick: '공중전 굴림', airAuto: '공중전 굴림', chooseReturn: '귀환 기지', attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정', chooseBaseDefense: '공중전 준비', chooseMissionAbort: '임무기 이탈',
   rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
+  finishSetupSide: '배치 완료', setStartActive: '활성 항공 정하기',
 };
 function gateLabel(c: Command): string {
   if (c.t === 'next') return `다음 단계 — ${locText(describeStep(game))}`;
+  if (c.t === 'titleCmd') {
+    // 타이틀 명령: 할 일 패널의 그 버튼 이름 (예: 'ALT 상륙 9곳 판정')
+    const id = (c.a as unknown[])[0];
+    const b = (ctx.rules.titleTodos?.(game, ctx) ?? []).flatMap((x) => [...x.buttons, ...(x.more?.buttons ?? [])]).find((x) => x.cmd === id);
+    if (b) return b.label.replace(/\s*▶.*$/, '').replace(/\s*—\s*⚠.*$/, '');
+  }
   const a = c.a as unknown[];
   const hex = typeof a[1] === 'string' && /^\d/.test(a[1]) ? a[1] : c.t === 'mission' ? (a[0] as { target?: string })?.target : undefined;
   return `${CMD_KO[c.t] ?? '행동'}${hex ? ` → ${hex}` : ''}`;
@@ -600,23 +607,42 @@ function onRollButton(what: 'go' | 'cancel' | 'ok'): void {
 let rollShow: { label: string; dice: number[] } | null = null;
 function closeRollShow(): void { rollShow = null; renderGate(); }
 
+/** 굴림 카드 자리: 알림 카드(#notice)가 뜨는 곳 (지도 위 가운데, CSS) — 굴린 뒤 결과 알림이 같은 자리에 이어서 뜬다.
+ *  전투·공중전 창이 열렸거나 알림이 이미 떠 있으면 그것을 가리지 않게 아래쪽 */
+function placeGate(el: HTMLElement): void {
+  const fight = !($('cbfight').hidden && $('airfight').hidden);
+  const low = fight || noticeQ.length > 0;
+  el.classList.toggle('low', low); // 아니면 CSS가 #notice와 같은 자리·폭 (같은 부모 안 absolute)
+}
+
+/** 굴리는 중: 빈 주사위가 흔들리며 아무 눈이나 보여 줌 (실제 눈은 결과 알림에서) */
+let gateSpin = 0;
+function spinGateDice(el: HTMLElement): void {
+  window.clearInterval(gateSpin);
+  const dice = [...el.querySelectorAll<HTMLElement>('.die.rolling')];
+  if (!dice.length) return;
+  gateSpin = window.setInterval(() => {
+    if (!gate?.rolling || !el.contains(dice[0]!)) { window.clearInterval(gateSpin); return; }
+    for (const d of dice) d.innerHTML = dieHTML(1 + Math.floor(Math.random() * 6)).replace(/^<span[^>]*>|<\/span>$/g, '');
+  }, 70);
+}
+
 function renderGate(): void {
   const el = document.getElementById('rollGate'); if (!el) return;
   const g = gate;
   if (!g && rollShow) {
     document.body.classList.remove('gating');
-    el.hidden = false; el.className = '';
+    el.hidden = false; placeGate(el);
     const d = rollShow.dice;
-    el.innerHTML = `<div class="rgt">🎲 ${esc(rollShow.label)} — 결과</div>`
-      + (d.length <= 6 ? `<div class="rgdice rgres">${d.map((v) => dieHTML(v, 'landed')).join('')}</div>` : '')
-      + `<div class="rgs">${d.length === 2 ? `합 <b>${d[0]! + d[1]!}</b>` : d.length > 2 ? `주사위 ${d.length}개: ${d.join(' · ')}${d.length > 6 ? '' : ''} — 판정은 기록에서` : ''}</div>`
-      + `<div class="rgb"><button class="primary" data-roll="ok">확인 (Enter)</button></div>`;
+    el.innerHTML = `<div class="nt">🎲 ${esc(rollShow.label)}<span class="cnt">결과</span></div>`
+      + `<div class="sdice">${d.length <= 6 ? d.map((v) => dieHTML(v, 'landed')).join('') : ''}${d.length === 2 ? `<span class="sum">= ${d[0]! + d[1]!}</span>` : d.length > 6 ? `<span class="sp">주사위 ${d.length}개: ${d.join(' · ')} — 판정은 기록에서</span>` : ''}</div>`
+      + `<div class="nf"><button class="primary" data-roll="ok">확인 (Enter)</button></div>`;
     return;
   }
   // 굴리기를 기다리는 동안 전투·공중전 창과 결정 패널의 결정 버튼을 흐리게 잠금 (명령은 run()이 어차피 막음 — 눌리는 것처럼 보이지 않게)
   document.body.classList.toggle('gating', !!g);
-  if (!g) { el.hidden = true; el.innerHTML = ''; return; }
-  el.hidden = false;
+  if (!g) { el.hidden = true; el.innerHTML = ''; window.clearInterval(gateSpin); return; }
+  el.hidden = false; placeGate(el);
   const me = mySide();
   const mine = me === undefined ? !g.rolling : me !== null && canRoll(g, me);
   const who = (r: Side | 'either') => (r === 'either' ? '아무나' : SIDE_KO[r]);
@@ -624,16 +650,16 @@ function renderGate(): void {
   const status = both ? g.rollers.map((r) => `${who(r)} ${r !== 'either' && g.pressed.includes(r) ? '✓' : '…'}`).join(' · ') : '';
   const waitFor = g.rollers.filter((r) => r === 'either' ? !g.pressed.length : !g.pressed.includes(r)).map(who).join('·');
   const canCancel = !g.rolling && !g.pressed.length && (me === undefined || (me !== null && (!g.issuer || g.issuer === me)));
-  el.className = g.rolling ? 'rolling' : '';
-  el.innerHTML = `<div class="rgt">🎲 ${esc(g.label)}</div>`
-    // 핫시트(me === undefined)는 한 번 누르면 굴릴 쪽 모두의 주사위를 함께 굴린다 — 온라인에서만 양쪽이 각자 누름
-    + (me === undefined
-      ? `<div class="rgs">${both ? '양쪽(연합·추축) 굴림 — 한 번 누르면 함께 굴립니다' : `굴리는 쪽: ${esc(g.rollers.map(who).join('·'))}`}</div>`
-      : both ? `<div class="rgs">${esc(status)} — 양쪽 모두 굴려야 진행됩니다</div>` : '')
-    + `<div class="rgdice"><span class="die rg">⚀</span><span class="die rg">⚄</span></div>`
-    + (g.rolling ? '<div class="rgw">굴리는 중…</div>'
-      : mine ? `<div class="rgb"><button class="primary" data-roll="go">주사위 굴리기 (Enter)</button>${canCancel ? '<button data-roll="cancel">취소</button>' : ''}</div>`
-      : `<div class="rgw">${esc(waitFor)} 플레이어가 주사위를 굴리기를 기다리는 중…</div>${canCancel ? '<div class="rgb"><button data-roll="cancel">취소</button></div>' : ''}`);
+  // 핫시트(me === undefined)는 한 번 누르면 굴릴 쪽 모두의 주사위를 함께 굴린다 — 온라인에서만 양쪽이 각자 누름
+  const sub = me === undefined
+    ? (both ? '양쪽(연합·추축) 굴림 — 한 번 누르면 함께 굴립니다' : `굴리는 쪽: ${g.rollers.map(who).join('·')}`)
+    : both ? `${status} — 양쪽 모두 굴려야 진행됩니다` : '';
+  const dice = [0, 0].map(() => dieHTML(0, g.rolling ? 'rolling' : 'blank')).join('');
+  el.innerHTML = `<div class="nt">🎲 ${esc(g.label)}<span class="cnt">주사위 굴림</span></div>`
+    + (sub ? `<div class="sp">${esc(sub)}</div>` : '')
+    + `<div class="sdice">${dice}${g.rolling ? '<span class="rgw">굴리는 중…</span>' : !mine ? `<span class="rgw">${esc(waitFor)} 플레이어가 굴리기를 기다리는 중…</span>` : ''}</div>`
+    + `<div class="nf">${canCancel ? '<button data-roll="cancel">취소</button>' : ''}${mine && !g.rolling ? '<button class="primary" data-roll="go">주사위 굴리기 (Enter)</button>' : ''}</div>`;
+  if (g.rolling) spinGateDice(el);
 }
 
 /** 되돌리기: 핫시트는 그대로. 온라인은 자기 행동이고 그 뒤 주사위를 굴리지 않았을 때만 */

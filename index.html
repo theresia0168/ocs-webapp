@@ -416,17 +416,20 @@
   #replayBar .rpwarn { color:#e0a040; font-size:12px; }
   #replayBar button.on { background:#2f5d8a; }
   body.replaying #next, body.replaying #undo, body.replaying #saveBtn { visibility:hidden; }
-  /* 주사위 직접 굴리기 */
-  #rollGate { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); z-index:40; min-width:300px; max-width:min(520px, calc(100vw - 32px)); background:#20242b; border:1px solid #c9a227; border-radius:10px; padding:12px 16px; box-shadow:0 8px 30px rgba(0,0,0,.5); display:flex; flex-direction:column; gap:8px; align-items:center; text-align:center; }
+  /* 주사위 직접 굴리기: 알림 카드(#notice)와 같은 모양·같은 자리 — 굴린 뒤 결과 알림이 그 자리에 이어서 뜬다 */
+  #rollGate { position:absolute; left:50%; top:10px; transform:translateX(-50%); z-index:40; width:min(520px, calc(100% - 24px));
+    background:rgba(24,26,31,.97); border:1px solid #4a505b; border-top:4px solid var(--accent); border-radius:8px; padding:10px 14px; box-shadow:0 8px 24px rgba(0,0,0,.55); font-size:13px; animation:noticeIn .18s ease-out; }
+  #rollGate.low { position:fixed; top:auto; bottom:6vh; width:min(520px, calc(100vw - 32px)); }
   #rollGate[hidden] { display:none; }
-  #rollGate .rgt { font-weight:700; color:var(--ink); }
-  #rollGate .rgs, #rollGate .rgw { font-size:12px; color:var(--muted); }
-  #rollGate .rgdice { font-size:34px; line-height:1; display:flex; gap:10px; color:#f2e6c2; }
-  #rollGate.rolling .rgdice .rg { animation:rgshake .18s infinite alternate; display:inline-block; }
-  #rollGate.rolling .rgdice .rg:nth-child(2) { animation-delay:.09s; }
-  @keyframes rgshake { from { transform:rotate(-18deg) translateY(-3px); } to { transform:rotate(16deg) translateY(2px); } }
-  #rollGate .rgb { display:flex; gap:8px; }
-  #rollGate .rgb button.primary { font-size:15px; padding:8px 18px; }
+  #rollGate .nt { display:flex; align-items:center; gap:8px; font-weight:700; font-size:14px; margin-bottom:6px; }
+  #rollGate .nt .cnt { margin-left:auto; color:var(--muted); font-weight:400; font-size:12px; white-space:nowrap; }
+  #rollGate .sp { font-size:13px; color:#d7dae0; margin:0 0 4px; }
+  #rollGate .sdice { display:flex; align-items:center; gap:8px; min-height:52px; }
+  #rollGate .sum { font-size:22px; font-weight:700; color:var(--accent); margin-left:4px; }
+  #rollGate .rgw { color:var(--muted); font-size:12px; margin-left:6px; }
+  #rollGate .nf { display:flex; gap:6px; justify-content:flex-end; align-items:center; margin-top:8px; }
+  #rollGate .nf button.primary { font-size:14px; padding:7px 16px; }
+  .die.blank { background:#e9e4d6; }
   #netStatus { font-size:12px; padding:3px 8px; border-radius:6px; border:1px solid #4a505b; color:var(--muted); white-space:nowrap; }
   #netStatus.mine { border-color:#5b9a6b; color:var(--ink); }
   #netStatus.off { border-color:#a05050; }
