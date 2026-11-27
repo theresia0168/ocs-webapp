@@ -5,9 +5,9 @@
 
 import * as A from '../../engine/air';
 import { logp, notify, RuleError, unitById, type GameRules, type GameState, type NoticeStep, type TitleTodo } from '../../engine/game';
-import type { HexId } from '../../engine/hexgrid';
+import { hexDistance, type HexId } from '../../engine/hexgrid';
 import * as L from '../../engine/logistics';
-import { currentStep } from '../../engine/sequence';
+import { currentStep, phasingSide } from '../../engine/sequence';
 import type { Ctx } from '../../engine/supply';
 import { airFace, fmtTokens } from '../../engine/units';
 import { sicily, sicilyPeek, type PendingDrop, type PendingLanding } from './state';
@@ -17,6 +17,7 @@ const pendingD = (s: GameState): PendingDrop[] => sicilyPeek(s).pendingDrops ?? 
 
 /** 대기 중인 상륙을 ALT로 판정 (18.5). s는 복사본 */
 export function resolveLanding(s: GameState, ctx: Ctx, hex: HexId): void {
+  if (sicilyPeek(s).s5?.shipsDone === false) throw new RuleError('먼저 함선 이동(과 전투기 소탕)을 마치세요 — 그 뒤에 ALT 굴림 (규칙서 6.0 시나리오 5)');
   const list = sicily(s).pendingLandings ?? [];
   const i = list.findIndex((x) => x.hex === hex);
   if (i < 0) throw new RuleError('대기 중인 상륙이 없음');
@@ -173,6 +174,7 @@ export const scenario5Commands: Record<string, (s: GameState, ctx: Ctx, args: un
   dropPending: (s, ctx, [hex]) => { resolveDrop(s, ctx, String(hex)); },
   dropIntercept: (s, ctx, [fighterId]) => chooseDropIntercept(s, ctx, fighterId ? String(fighterId) : null),
   allPending: (s, ctx) => resolveAll(s, ctx),
+  s5ShipsDone: (s) => { const x = sicily(s).s5; if (!x) throw new RuleError('시나리오 5 시작 순서가 아님'); x.shipsDone = true; logp(s, '시나리오 5: 함선 이동·전투기 소탕 마침 → ALT 상륙 판정 (규칙서 6.0)'); },
   landAll: (s, ctx) => resolveAll(s, ctx, 'land'),
   dropAll: (s, ctx) => resolveAll(s, ctx, 'drop'),
 };
@@ -183,6 +185,37 @@ export const scenario5Block: NonNullable<GameRules['blockAdvance']> = (s) => {
   if (currentStep(s.pos).id !== 'mv.move' || (!nl && !nd)) return null;
   return `시나리오 5: 상륙 대기 ${nl}곳·공수 강하 대기 ${nd}곳을 먼저 판정하세요 (왼쪽 패널 — 판정하지 않으면 그 유닛과 SP가 지도에 올라오지 못함)`;
 };
+
+/** 상륙 헥스의 사거리 안 연합 함포 합 (ALT 보정과 같은 셈 — index.ts altModifiers) */
+function navalBp(s: GameState, hex: HexId): number {
+  return s.ships.filter((x) => x.side === 'allied' && !x.dead && x.hex && !x.hex.startsWith('box:') && hexDistance(x.hex, hex) <= x.range).reduce((a, x) => a + (x.damaged ? x.barrageDamaged : x.barrage), 0);
+}
+
+/** 시나리오 5 시작 순서 안내 (할 일 패널 맨 위). 배치부터 첫 연합 이동 단계가 끝날 때까지 */
+function roadmap(s: GameState): TitleTodo[] {
+  const x = sicilyPeek(s);
+  if (!x.s5) return [];
+  const sp = s.setupPhase;
+  const inSetup = !!sp && sp.idx < sp.order.length;
+  const first = s.pos.turn === (s.scenario?.startTurn ?? 1) && phasingSide(s.pos) === 'allied' && s.pos.playerTurn === 1;
+  const id = currentStep(s.pos).id;
+  if (!sp && !(first && id === 'mv.move')) return [];
+  const axisIdx = sp ? sp.order.indexOf('axis') : -1;
+  const axisDone = !inSetup || (sp!.idx > axisIdx);
+  const actDone = !sp && !(s.airActivation && !s.airActivation.done);
+  const ls = (x.pendingLandings ?? []).length, ds = (x.pendingDrops ?? []).length;
+  const st: Array<{ text: string; done: boolean; opt?: boolean }> = [
+    { text: `추축 배치: 항공기를 기지에${x.axisDeploy ? ', 4.4 편제 헥스 기록' : ''}`, done: axisDone },
+    { text: '연합 배치: 남은 항공기를 기지에', done: !inSetup },
+    { text: '활성 추축 항공 정하기 (주사위 — 시나리오 특별 규칙)', done: actDone },
+    { text: '함선 이동 (전투기 소탕은 선택)', done: x.s5.shipsDone },
+    { text: `ALT 상륙 판정${ls ? ` ${ls}곳` : ''}`, done: x.s5.shipsDone && !ls },
+    { text: `공수 강하 판정${ds ? ` ${ds}곳` : ''}`, done: x.s5.shipsDone && !ds },
+    { text: '상륙 후 이동(MA 1/2)과 나머지 이동 → 다음 단계', done: false },
+  ];
+  const now = st.findIndex((y) => !y.done);
+  return [{ text: '시나리오 5 시작 순서 (규칙서 6.0)', buttons: [], steps: st.map((y, i) => ({ text: y.text, opt: y.opt, state: y.done ? 'done' : i === now ? 'now' : 'todo' })) }];
+}
 
 export const scenario5Todos: NonNullable<GameRules['titleTodos']> = (s, ctx) => {
   const w = sicilyPeek(s).dropIntercept;
@@ -199,22 +232,39 @@ export const scenario5Todos: NonNullable<GameRules['titleTodos']> = (s, ctx) => 
     }];
   }
   const ls = pendingL(s), ds = pendingD(s);
-  if ((!ls.length && !ds.length) || currentStep(s.pos).id !== 'mv.move' || s.setupPhase) return [];
+  const road = roadmap(s);
+  if ((!ls.length && !ds.length) || currentStep(s.pos).id !== 'mv.move' || s.setupPhase) return road;
   // 규칙서 6.0 시나리오 5: 전투기 소탕·다른 함선 이동을 마친 뒤 ALT 상륙, 추축 F형 전투기를 소탕한 뒤 공수 강하 — 시작하자마자 판정할 필요는 없음
   const threats = ds.map((p) => ({ p, cand: A.interceptCandidates(s, ctx, p.side, p.hex, 'drop') }));
   const allCand = [...new Set(threats.flatMap((x) => x.cand.map((a) => a.id)))];
   const basesOf = (l: { base?: string | null }[]) => [...new Set(l.map((a) => a.base).filter(Boolean))].join('·');
   const threatLine = threats.map(({ p, cand }) => `${p.hex}: ${cand.length ? `요격 가능 추축 전투기 ${cand.length}기 (기지 ${basesOf(cand)})` : '요격 가능 전투기 없음'}`).join(' / ');
   const dropWarn = (n: number) => (n ? ` — ⚠ 요격 가능 ${n}기 남음` : '');
-  const out: TitleTodo[] = [];
+  const out: TitleTodo[] = [...road];
+  const shipsDone = sicilyPeek(s).s5?.shipsDone !== false;
+  if (!shipsDone) {
+    const fire = ls.map((p) => ({ hex: p.hex, bp: navalBp(s, p.hex) }));
+    const ok = fire.filter((f) => f.bp >= 25).length;
+    const at = new Map<string, number>();
+    for (const x of s.ships) if (x.side === 'allied' && !x.dead && x.kind !== 'landingCraft' && x.hex && !x.hex.startsWith('box:') && x.arrivesTurn === undefined) at.set(x.hex, (at.get(x.hex) ?? 0) + 1);
+    const where = [...at].map(([h, n]) => `${h}에 ${n}척`).join(', ');
+    out.push({
+      side: 'allied',
+      text: `▶ 4. 함선 이동: 전함·순양함·구축함을 상륙 해안 가까이 옮기세요 (지금 ${where || '지도 위 함선 없음'}). 상륙 헥스의 사거리 안 함포가 25 이상이면 ALT +1 — 지금 ${ok}/${fire.length}곳`,
+      buttons: [{ label: '함선 이동·소탕 마침 → ALT 판정으로 ▶', title: '규칙서 6.0: 전투기 소탕과 다른 함선 이동을 마친 뒤에 ALT 굴림', cmd: 's5ShipsDone', args: [] }],
+      note: `상륙 헥스별 사거리 안 함포: ${fire.map((f) => `${f.hex} ${f.bp}${f.bp >= 25 ? ' ✓' : ''}`).join(', ')}. 규칙서 6.0: 상륙정은 이미 이동을 마쳤고, 전투기 소탕과 다른 함선 이동을 마친 뒤에 ALT 굴림과 상륙 후 이동을 합니다. 전투기 소탕(14.6)은 선택 — 공수 강하 전에 추축 F형 전투기를 소탕해 두라고 적혀 있습니다. 지금 ${threatLine}`,
+      intercept: allCand.length ? { target: threats.find((x) => x.cand.length)!.p.hex, candidates: allCand } : undefined,
+    });
+    return out;
+  }
   if (ls.length) out.push({
-    text: `▶ 시나리오 5: 상륙정은 이미 이동을 마쳤습니다. ALT 상륙 ${ls.length}곳 판정 (18.5)`,
+    text: `▶ 5. ALT 상륙 ${ls.length}곳 판정 (18.5)`,
     note: '규칙서 6.0: 전투기 소탕과 다른 함선 이동을 마친 뒤에 ALT 굴림과 상륙 후 이동을 합니다',
     buttons: [{ label: `ALT 상륙 ${ls.length}곳 판정 ▶`, title: '3 RE마다 2d6. 한 곳씩 화면을 옮기며 보여 줍니다', cmd: 'landAll', args: [] }],
     more: ls.length > 1 ? { label: '한 곳씩', buttons: ls.map((p) => ({ label: `${p.hex} (${p.unitIds.length}유닛${p.tokens ? `, ${fmtTokens(p.tokens)}` : ''})`, cmd: 'landPending', args: [p.hex] })) } : undefined,
   });
   if (ds.length) out.push({
-    text: `▶ 시나리오 5: 공수 강하 임무 ${ds.length}곳이 화물과 함께 이미 놓여 있습니다. 판정: 요격(14.5) → 대공(14.4) → 산개·성공 굴림(3.3e)`,
+    text: `▶ 6. 공수 강하 ${ds.length}곳 판정 (화물과 함께 이미 놓여 있음): 요격(14.5) → 대공(14.4) → 산개·성공 굴림(3.3e)`,
     buttons: [{ label: `공수 강하 ${ds.length}곳 판정 ▶${dropWarn(allCand.length)}`, cmd: 'dropAll', args: [] }],
     more: ds.length > 1 ? { label: '한 곳씩', buttons: threats.map(({ p, cand }) => ({ label: `${p.hex} (${p.unitIds.length}유닛)${dropWarn(cand.length)}`, cmd: 'dropPending', args: [p.hex] })) } : undefined,
     note: `규칙서 6.0: 이 강하를 판정하기 전에 추축 F형 전투기를 소탕해 둘 필요가 있다고 적혀 있습니다 (전투기 소탕 14.6, 하든 안 하든 플레이어 선택). 지금 ${threatLine}${allCand.length ? ' — 지도에 강조' : ''}. 이동 페이즈를 마치기 전에 판정해야 합니다`,

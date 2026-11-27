@@ -1337,6 +1337,8 @@ function renderActions(): void {
   const ov = overList();
   if (ov.length) parts.push(`<div class="bad">⚠ 스택 초과 (4.8a, 10 RE): ${ov.map((o) => `${hexLink(o.hex)} ${SIDE_KO[o.side]} ${+o.re.toFixed(2)} RE`).join(' · ')} — 단계·페이즈가 끝날 때 10 RE를 넘으면 소유자가 유닛을 골라 제거 (유닛 칸의 '제거'). 이동 중에는 잠시 넘어도 됨</div>`);
   if (pick) parts.push(`<div class="pick">▶ ${esc(pick.label)} — 초록 헥스를 클릭 (다른 곳 클릭 = 취소)</div>`);
+  // 타이틀의 순서 안내 (TitleTodo.steps): 맨 위에 번호 목록
+  for (const td of ctx.rules.titleTodos?.(game, ctx) ?? []) if (td.steps) parts.push(`<div class="roadmap"><div class="muted">${esc(td.text)}</div><ol>${td.steps.map((x) => `<li class="${x.state}">${esc(x.text)}${x.opt ? ' <span class="muted">(선택)</span>' : ''}${x.state === 'done' ? ' ✓' : ''}</li>`).join('')}</ol>${td.note ? `<div class="muted">${esc(td.note)}</div>` : ''}</div>`);
   const sn = spNeed();
   if (sn) {
     const have = sn.direct + sn.viaHq;
@@ -1361,7 +1363,7 @@ function renderActions(): void {
       + `<div class="btns">${btn('선택한 항공기 활성으로', 'act:on')}${btn('비활성으로', 'act:off')}${btn('자동 선택', 'act:auto')}${btn('확정', 'act:ok')}</div>`);
   }
   // 타이틀 전용 할 일 (GameRules.titleTodos — 예: Sicily II 3.3d 공수 BG 교환)
-  (ctx.rules.titleTodos?.(game, ctx) ?? []).forEach((td, i) => parts.push(`<div class="pick">${esc(td.text)}</div>`
+  (ctx.rules.titleTodos?.(game, ctx) ?? []).forEach((td, i) => td.steps ? undefined : parts.push(`<div class="pick">${esc(td.text)}</div>`
     + (td.side && (net ? mySide() !== td.side : fogMode === 'curtain' && viewerSide() !== td.side) ? `<div class="muted">${SIDE_KO[td.side]} 플레이어의 결정을 기다리는 중</div>` : (td.buttons.some((b) => b.aircraft) ? `<div class="aircards">${td.buttons.filter((b) => b.aircraft).map((b) => interceptCard(b.aircraft!, `ttodo:${i}:${td.buttons.indexOf(b)}`, td.intercept?.target)).join('')}</div>` : '')
       + `<div class="btns">${td.buttons.map((b, j) => (b.aircraft ? '' : btn(b.label, `ttodo:${i}:${j}`, b.title ?? ''))).join('')}</div>`
     + (td.more ? `<details class="pendlist"><summary class="muted">${esc(td.more.label)}</summary><div class="btns">${td.more.buttons.map((b, j) => btn(b.label, `ttodo:${i}:m${j}`, b.title ?? '')).join('')}</div></details>` : '')

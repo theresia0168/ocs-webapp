@@ -22,6 +22,8 @@ export interface TitleTodo {
   text: string; note?: string; /** 이 진영만 버튼을 누를 수 있음 (온라인에서 상대에겐 '결정 대기'만) */ side?: Side; buttons: TitleTodoButton[]; /** 접어 둔 버튼 묶음 */ more?: { label: string; buttons: TitleTodoButton[] };
   /** 요격 고르기 (14.5): 화면이 지도에 목표와 후보 요격기의 경계 영공(14.4c)·출격 기지를 강조 */
   intercept?: { target: HexId; candidates: string[] };
+  /** 순서 안내 (예: Sicily II 시나리오 5 시작 순서): 할 일 패널 맨 위에 번호 목록으로. done = 마침, now = 지금, opt = 선택 단계 */
+  steps?: Array<{ text: string; state: 'done' | 'now' | 'todo'; opt?: boolean }>;
 }
 
 /** 게임별 규칙 (Sicily II 등). 공용 규칙 엔진이 여기서 수치를 가져온다. */

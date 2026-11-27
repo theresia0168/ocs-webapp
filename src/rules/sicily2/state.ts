@@ -37,6 +37,8 @@ export interface SicilyState {
   portGarrison?: boolean;
   pendingLandings?: PendingLanding[];
   pendingDrops?: PendingDrop[];
+  /** 시나리오 5 시작 순서: 함선 이동(과 전투기 소탕)을 마쳤다고 확인함 — 그 뒤에 ALT 상륙 (규칙서 6.0). 옛 저장에는 없음(막지 않음) */
+  s5?: { shipsDone: boolean };
   /** 시나리오 5 공수 강하: 방어측 요격 결정 대기 (14.5) — 그 강하 헥스와 고를 수 있는 전투기 */
   dropIntercept?: { hex: HexId; candidates: string[] };
 }

@@ -8,21 +8,34 @@ import { applyCommand, cmd } from '../src/engine/commands';
 import { SICILY2_RULES } from '../src/rules/sicily2';
 import type { Ctx } from '../src/engine/supply';
 import { buildSicily2Scenario } from '../src/scenarios/sicily2-build';
-import { pendD, pendL } from './sicily2-helpers';
+import { pendD, pendL, shipsDone } from './sicily2-helpers';
 
 const read = (p: string) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf-8'));
 
 describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
   const map = new MapData(read('data/sicily2/hexes.json'), read('data/sicily2/hexsides.json'), read('data/sicily2/terrain_types.json'), read('data/sicily2/map_meta.json'));
   const ctx: Ctx = { map, rules: SICILY2_RULES };
-  const start = () => autoSetupAll(ctx, beginGame(ctx, buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-5b.json'), read('data/sicily2/counters.json'), map, { seed: 11 })));
+  const start0 = () => autoSetupAll(ctx, beginGame(ctx, buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-5b.json'), read('data/sicily2/counters.json'), map, { seed: 11 })));
+  const start = () => shipsDone(ctx, start0());
+
+  it('시작 순서: 함선 이동을 마쳤다고 확인하기 전에는 ALT 판정 불가, 순서 안내가 맨 위에', () => {
+    const s = start0();
+    const todos = SICILY2_RULES.titleTodos!(s, ctx);
+    const road = todos.find((t) => t.steps)!;
+    expect(road.steps!.find((x) => x.state === 'now')!.text).toContain('함선 이동');
+    expect(todos.some((t) => t.buttons.some((b) => b.cmd === 's5ShipsDone'))).toBe(true);
+    expect(todos.some((t) => t.buttons.some((b) => b.cmd === 'landAll' || b.cmd === 'dropAll'))).toBe(false);
+    expect(() => applyCommand(ctx, s, cmd('titleCmd', 'landAll'))).toThrow(/함선 이동/);
+    const g = shipsDone(ctx, s);
+    expect(SICILY2_RULES.titleTodos!(g, ctx).find((t) => t.steps)!.steps!.find((x) => x.state === 'now')!.text).toContain('ALT');
+  });
 
   it('상륙·공수가 따로 나뉘고, 공수에는 규칙서의 소탕 안내와 요격기 강조, 상륙만 따로 판정할 수 있다', () => {
     let s = start();
     const todos = SICILY2_RULES.titleTodos!(s, ctx);
     const texts = todos.map((t) => t.text).join('\n');
     expect(todos.map((t) => t.note).join(' ')).toContain('전투기 소탕'); // 디자이너 안내는 메모로만 (필수 단계 아님)
-    expect(todos.every((t) => t.buttons.length > 0)).toBe(true);
+    expect(todos.filter((t) => !t.steps).every((t) => t.buttons.length > 0)).toBe(true);
     expect(todos.some((t) => t.buttons.some((b) => b.cmd === 'landAll'))).toBe(true);
     const drop = todos.find((t) => t.buttons.some((b) => b.cmd === 'dropAll'))!;
     // 이 시드에서는 추축 활성 전투기가 강하 목표를 요격할 수 있음 → 경고와 지도 강조

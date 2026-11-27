@@ -19,7 +19,7 @@ import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActiva
 import { applyStepLosses, breakout, payTokens, defaultBarragePlan } from '../src/engine/supply';
 import { shipReach } from '../src/engine/logistics';
 import { applyCommand, cmd } from '../src/engine/commands';
-import { answerIntercept, clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding } from './sicily2-helpers';
+import { answerIntercept, clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding, shipsDone } from './sicily2-helpers';
 
 const read = <T>(p: string): T => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf-8')) as T;
 const terrain = read<TerrainFile>('data/sicily2/terrain_types.json');
@@ -1346,13 +1346,15 @@ describe('시나리오 5 시작 상태 (규칙서 6.0)', () => {
     const ctx: Ctx = { map, rules: SICILY2_RULES };
     let s = autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 9 })));
     expect(() => advanceStep(ctx, s)).toThrow(/시나리오 5/);
+    const old = structuredClone(s) as any;
+    s = shipsDone(ctx, s);
     const todos = SICILY2_RULES.titleTodos!(s, ctx);
     const nMore = todos.reduce((n, x) => n + (x.more?.buttons.length ?? (x.buttons[0]?.cmd === 'landAll' || x.buttons[0]?.cmd === 'dropAll' ? 1 : 0)), 0);
     expect(nMore).toBe(pendL(s).length + pendD(s).length);
     const trays = SICILY2_RULES.titleTrays!(s, 'axis');
     expect(trays.some((x) => x.place === 'pland:41.07' && !/SP|T$/.test(x.title))).toBe(true); // 적의 SP 양은 숨김
-    // 옛 저장 꼴: 맨 위 칸
-    const old = structuredClone(s) as any;
+    // 옛 저장 꼴: 맨 위 칸, 시작 순서(s5) 없음
+    delete old.sicily.s5;
     old.pendingLandings = old.sicily.pendingLandings; old.pendingDrops = old.sicily.pendingDrops; delete old.sicily.pendingLandings; delete old.sicily.pendingDrops;
     expect(pendL(old).length).toBe(pendL(s).length);
     s = applyCommand(ctx, old, cmd('resolveAllPending'));

@@ -216,6 +216,7 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
   if (rules?.startStep === 'mv.move' && sc.id === 'sicily2-5b') {
     // 상륙정(LC·LST)이나 DUKW가 있는 해안 헥스의 연합 짐 = ALT 굴림만 남은 상륙 (규칙서 6.0 시나리오 5)
     const pendLand: NonNullable<ReturnType<typeof sicily>['pendingLandings']> = (sicily(s).pendingLandings = []);
+    sicily(s).s5 = { shipsDone: false }; // 함선 이동을 마쳤다고 확인한 뒤 ALT (scenario5.ts)
     const landHexes = new Set<string>();
     for (const sh of s.ships) if (sh.side === 'allied' && sh.kind === 'landingCraft' && sh.hex && map.isLand(sh.hex)) landHexes.add(sh.hex);
     for (const u of s.units) if (u.side === 'allied' && /DUKW/.test(u.name) && u.hex && map.isLand(u.hex) && map.hex(u.hex)?.coastal) landHexes.add(u.hex);
