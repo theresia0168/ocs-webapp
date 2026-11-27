@@ -173,6 +173,16 @@ void END;
 /** 증원이 도착해 기다리는 박스 (지도 가장자리 빈 곳에 그림: data/cbgb2/offmap_boxes.json). 1.8 진입 헥스에 수동 배치 */
 export const CB_ARRIVAL_BOX: Record<Side, string> = { axis: 'box:추축 증원', allied: 'box:소련 증원' };
 const FREE_SETUP_BOX: Record<Side, string> = { axis: 'box:추축 자유 배치', allied: 'box:소련 자유 배치' };
+/**
+ * 모듈이 한 헥스에 쌓아 둔 배치 묶음 — 실제로는 그 근처에 펼쳐 놓는 유닛들이라 10 RE 스택 한도를 넘는다.
+ * 자유 배치 박스로 옮기고 어디에 놓는지 알림으로 적는다. book = 시나리오 책에서 확인한 지시, 아니면 가정.
+ */
+export const FREE_STACKS: Record<string, Array<{ hex: string; side: Side; where: string; book?: boolean }>> = {
+  'cbgb2-cb-7-7-7-8': [{ hex: 'GB F8.03', side: 'allied', where: "보로네시 근처 (책 7.7: 'near Voro' — 17·25 전차 군단, 전차 여단 14·201·116)", book: true }],
+  'cbgb2-crimea2': [{ hex: 'CB F17.04', side: 'allied', where: '세바스토폴과 그 둘레 (가정 — 수비대 26.5 RE가 한 헥스에 쌓여 있었음)' }],
+  'cbgb2-cb-7-1-7-2-crimea': [{ hex: 'CB F14.06', side: 'allied', where: 'F14.06과 그 둘레 (가정 — 해안군 13.5 RE가 한 헥스에 쌓여 있었음)' }],
+  'cbgb2-cb-training-stalingrad-relief-operation': [{ hex: 'EatG E1.11', side: 'allied', where: 'EatG E1.11과 그 둘레 (가정 — 2 근위군 21 RE가 한 헥스에 쌓여 있었음)' }],
+};
 
 type Loc = { hex?: string; zone?: string; dead?: boolean; pool?: string; setup?: Side; arrives?: number; arrivesDate?: string; approx?: boolean };
 type CbUnitRec = { counter: number; id: string; loc: Loc; stepsLost?: number; orientation?: 'move'; mode?: 'reserve'; points?: number; loadedT?: number; extender?: boolean };
@@ -207,6 +217,8 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   const dumps: Dump[] = [];
   let pooled = 0, approx = 0;
   const start = rules?.startTurn ?? sc.startTurn;
+  const freeStacks = FREE_STACKS[sc.id] ?? [];
+  const freed: Record<string, number> = {};
   const paxNow: Record<Side, number> = { axis: 0, allied: 0 };
   const paxLater: Record<number, Partial<Record<Side, number>>> = {};
   setCbPlayArea(map, rules?.area, sc.id);
@@ -237,6 +249,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     if (r.points !== undefined && u.kind === 'transport') u.points = r.points || u.points;
     if (L.dead) { u.dead = true; u.hex = null; }
     else if (L.setup) u.hex = FREE_SETUP_BOX[u.side];
+    else if (L.hex && freeStacks.some((f) => f.hex === L.hex && f.side === u.side)) { u.hex = FREE_SETUP_BOX[u.side]; freed[L.hex] = (freed[L.hex] ?? 0) + 1; }
     else if (L.arrives !== undefined) {
       if (L.arrives <= start) u.hex = CB_ARRIVAL_BOX[u.side]; // 시작 턴 증원: 박스에서 바로 배치
       else { u.arrivesTurn = L.arrives; u.hex = CB_ARRIVAL_BOX[u.side]; }
@@ -246,6 +259,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     units.push(u);
     if (r.loadedT) dumps.push({ id: `D_${u.id}`, side: u.side, hex: null, tokens: r.loadedT < 0 ? Math.round((u.points ?? 1) * 4) : r.loadedT, onUnitId: u.id });
   }
+  for (const f of freeStacks) if (freed[f.hex]) notes.push(`${f.side === 'axis' ? '추축' : '소련'} 유닛 ${freed[f.hex]}개는 자유 배치 박스에서 놓음 — ${f.where}`);
   if (pooled) notes.push(`오프맵 풀·보조 구역의 유닛 ${pooled}개는 올리지 않음 (분견대 풀, 경보 부대, 비상 증원 등 — 수동)`);
   if (outside) notes.push(`플레이 구역 밖에 놓인 유닛 ${outside}개 제외`);
   if (approx) notes.push(`도착 날짜를 달의 첫 턴으로 둔 증원 ${approx}개 (도착표 날짜 머리글을 못 읽은 달)`);

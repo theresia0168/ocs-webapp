@@ -12,7 +12,7 @@ import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
 import { CBGB2_RULES, CB_PORTS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
-import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
+import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
@@ -886,20 +886,22 @@ describe('해상 수송 (19.0, 항구 1.7)', () => {
 });
 
 describe('시작 상태의 스택 초과 (4.8a)', () => {
-  it('스택 초과로 시작하는 곳은 알려진 네 곳뿐 — 모듈이 한 헥스에 쌓아 둔 배치 묶음 (백로그: 책의 배치 지시대로 풀어 놓기)', () => {
-    // 여기에 새 항목이 생기면 시나리오 변환이 유닛이 아닌 카운터를 유닛으로 올렸거나(Replacement Pax의 예) 배치가 틀어진 것
-    const known: Record<string, string> = {
-      'cbgb2-cb-training-stalingrad-relief-operation': 'EatG E1.11', // 2 근위군 (도착 묶음)
-      'cbgb2-crimea2': 'CB F17.04', // 세바스토폴 수비대
-      'cbgb2-cb-7-1-7-2-crimea': 'CB F14.06', // 해안군
-      'cbgb2-cb-7-7-7-8': 'GB F8.03', // 전차 군단 둘
-    };
+  it('어느 시나리오도 스택 초과로 시작하지 않는다 — 모듈이 한 헥스에 쌓아 둔 배치 묶음은 자유 배치 박스로', () => {
+    // 여기에 걸리면 시나리오 변환이 유닛이 아닌 카운터를 유닛으로 올렸거나(Replacement Pax의 예) 배치 묶음이 한 헥스에 쌓인 것
     const found: Record<string, string> = {};
     for (const id of Object.keys(CBGB2_SCENARIOS)) {
       const ov = overstacked(build(id));
-      if (ov.length) found[id] = ov.map((o) => o.hex).sort().join(' ');
+      if (ov.length) found[id] = ov.map((o) => `${o.hex} ${o.re}`).sort().join(', ');
     }
-    expect(found).toEqual(known);
+    expect(found).toEqual({});
+  });
+  it("7.7 + 7.8: 'near Voro'의 전차 여단 11개는 GB F8.03에 쌓이지 않고 소련 자유 배치 박스에서 시작한다", () => {
+    const s = build('cbgb2-cb-7-7-7-8');
+    expect(FREE_STACKS['cbgb2-cb-7-7-7-8']![0]!.book).toBe(true);
+    expect(s.units.filter((u) => u.hex === 'GB F8.03' && u.side === 'allied').length).toBe(0);
+    const box = s.units.filter((u) => u.hex === 'box:소련 자유 배치');
+    for (const n of ['Sv 201 Tk Bde', 'Sv 116 Tk Bde', 'Sv 14 Tk Bde', 'Sv 17.Tk 66 Tk Bde', 'Sv 25.Tk 111 Tk Bde']) expect(box.some((u) => u.name === n), n).toBe(true);
+    expect(s.log.join(' ')).toMatch(/near Voro/);
   });
 });
 
