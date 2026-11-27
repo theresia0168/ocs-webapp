@@ -11,7 +11,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -882,6 +882,50 @@ describe('해상 수송 (19.0, 항구 1.7)', () => {
     expect(() => go('CB G29.33')).toThrow(/케르치 해협/); // 로스토프 (아조프해)
     expect(seaRouteBlocked(s, 'allied', 'CB K54.03', 'CB H59.18')).toBeNull(); // 카스피해끼리
     expect(seaRouteBlocked(s, 'allied', 'box:South Edge', 'CB J4.33')).toBeNull(); // 박스는 간섭하지 않음
+  });
+});
+
+describe('RONA (2.6g)', () => {
+  const feat = () => CB_FEATURES.find((f) => f.name.startsWith('2.6g'))!;
+  it('추축이 브랸스크를 차지한 다음 달부터 달의 첫 턴마다 하나씩 편성된다 — 넷까지', () => {
+    const s = build('cbgb2-gbii-7-1');
+    updateControl(s);
+    const c = cbMarkers(s).control!;
+    expect(ronaLeft(s)).toEqual(RONA_BNS);
+    // 소련이 갖고 있는 동안에는 아무 일도 없다
+    c[BRYANSK] = 'allied';
+    s.pos.turn = cbTurn(1941, 11, 1);
+    expect(feat().beforeArrivals!(s, 'axis')).toEqual([]);
+    // 11월 중순에 차지 → 그 달에는 없고, 12월 1일에 첫 대대
+    c[BRYANSK] = 'axis';
+    s.pos.turn = cbTurn(1941, 11, 15);
+    expect(feat().beforeArrivals!(s, 'axis')).toEqual([]);
+    s.pos.turn = cbTurn(1941, 12, 1);
+    expect(feat().beforeArrivals!(s, 'allied')).toEqual([]);
+    expect(feat().beforeArrivals!(s, 'axis').join(' ')).toMatch(/I RONA Sec Bn/);
+    expect(feat().beforeArrivals!(s, 'axis')).toEqual([]); // 한 달에 하나
+    s.pos.turn = cbTurn(1941, 12, 5);
+    expect(feat().beforeArrivals!(s, 'axis')).toEqual([]); // 달의 첫 턴에만
+    for (const [y, m] of [[1942, 1], [1942, 2], [1942, 3], [1942, 4]] as const) { s.pos.turn = cbTurn(y, m, 1); feat().beforeArrivals!(s, 'axis'); }
+    const rona = s.units.filter((u) => u.id.startsWith('rona-'));
+    expect(rona.map((u) => u.name)).toEqual(RONA_BNS);
+    expect(rona.every((u) => u.hex === BRYANSK && u.side === 'axis')).toBe(true);
+    expect(ronaLeft(s)).toEqual([]);
+  });
+  it('이미 지도에 있는 대대는 다시 편성하지 않는다. RONA 유닛 5헥스 안에는 파르티잔 공격 불가', () => {
+    const s = build('cbgb2-cb-7-3-7-4'); // 넷이 모두 지도에 있는 판
+    expect(ronaLeft(s)).toEqual([]);
+    let t = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    t.pos.turn = cbTurn(1942, 7, 1);
+    t = advanceStep(ctx, autoLoss(ctx, t));
+    for (let n = 0; n < 80 && !(phasingSide(t.pos) === 'allied' && currentStep(t.pos).id === 'mv.move'); n++) { t = advanceStep(ctx, autoLoss(ctx, t)); if (t.setupPhase) t = autoSetupAll(ctx, t); }
+    const pf = CB_FEATURES.find((f) => f.name.startsWith('4.4'))!;
+    const rail = [...map.hexes.values()].find((h) => h.zone?.startsWith('GB') && partisanZone(map, h.id) && map.neighbors(h.id).some((n) => map.side(h.id, n)?.railroad))!.id;
+    expect(pf.hexActions!(t, map, rail).map((a) => a.id)).toContain('partisan-rail');
+    const ge = t.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!;
+    ge.name = 'Ge I RONA Sec Bn'; ge.hex = rail;
+    expect(() => pf.actions!['partisan-rail']!(structuredClone(t), ctx, rail)).toThrow(/RONA/);
+    expect(pf.hexActions!(t, map, rail).map((a) => a.id)).not.toContain('partisan-rail');
   });
 });
 

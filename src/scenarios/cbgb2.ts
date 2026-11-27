@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { CB_PORTS, GUARDS_AIR, KOR_BNS, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { CB_PORTS, GUARDS_AIR, KOR_BNS, RONA_BNS, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -347,6 +347,12 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   if (!rules || rules.game !== 'gb2') {
     const usesCb = rules?.mapSets ? rules.mapSets.includes('CB') : rules?.game !== 'gb2';
     if (usesCb) cb.seaborne = { used: 0, re: 0, loaded: [], tokens: {} };
+  }
+  // 2.6g RONA: 대대 넷의 본 (추축이 브랸스크를 차지한 다음 달부터 달마다 하나씩 편성)
+  {
+    const tpl: Record<string, Unit> = {};
+    for (const name of RONA_BNS) { const c = cf.units.find((x) => x.name === name); if (c) tpl[name] = unitFromCb(c, null); }
+    if (Object.keys(tpl).length) cb.rona = { tpl, formed: [] };
   }
   // 2.4 요새: Kor 대대 다섯의 본 (요새를 선언하면 독일 HQ에 준다)
   {

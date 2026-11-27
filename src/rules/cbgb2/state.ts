@@ -62,6 +62,8 @@ export interface CbMarkers {
   repl2Turn?: number;
   /** 2.6b: 이번 턴에 이미 경고한 자리 (헝가리·루마니아 유닛이 함께 있는 헥스·기지) */
   rivalsWarned?: { turn: number; where: string[] };
+  /** 2.6g RONA: 대대의 본, 이미 편성한 이름, 추축이 브랸스크를 차지한 달·마지막으로 편성한 달 (연×12+월) */
+  rona?: { tpl: Record<string, import('../../engine/units').Unit>; formed: string[]; capturedYm?: number; lastYm?: number };
   /** 3.2 해상 강습: 쓴 횟수(게임에 4번), 마지막으로 쓴 턴과 그 턴에 내린 RE, 실어 둔 짐(그 턴의 유닛 id·항구별 보급 토큰) */
   seaborne?: { used: number; turn?: number; re: number; loadTurn?: number; loaded: string[]; tokens: Record<HexId, number> };
   /** 2.4 추축이 요새로 선언한 도시 헥스 */

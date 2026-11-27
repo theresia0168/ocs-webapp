@@ -14,7 +14,7 @@
 import type { GameState } from '../../engine/game';
 import { airbaseAt, logp, RuleError } from '../../engine/game';
 import { resolveFacilityBarrage } from '../../engine/barrage';
-import type { HexId } from '../../engine/hexgrid';
+import { hexDistance, type HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { currentStep, phasingSide } from '../../engine/sequence';
 import type { Unit } from '../../engine/units';
@@ -58,6 +58,8 @@ function common(s: GameState, map: MapData, hex: HexId): string | null {
   if (phasingSide(s.pos) !== 'allied' || !currentStep(s.pos).id.startsWith('mv.')) return '파르티잔 공격은 소련 이동 페이즈에 (4.4)';
   if (partisansLeft(s) < 1) return '이번 달에 남은 파르티잔 공격이 없음 (4.4)';
   if (!partisanZone(map, hex)) return `GBII 지도의 늪·울창한 숲 헥스에서 ${PARTISAN_RANGE}헥스 안에서만 (4.4)`;
+  // 2.6g: RONA 유닛에서 5헥스 안에는 파르티잔 공격 불가
+  if (s.units.some((u) => !u.dead && !!u.hex && !u.hex.startsWith('box:') && / RONA /.test(u.name) && hexDistance(u.hex, hex) <= 5)) return 'RONA 유닛에서 5헥스 안에는 파르티잔 공격을 할 수 없음 (2.6g)';
   return null;
 }
 export function partisanRailProblem(s: GameState, map: MapData, hex: HexId): string | null {
