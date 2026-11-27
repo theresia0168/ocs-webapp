@@ -569,7 +569,13 @@ export const Actions = {
     if (!ctx.rules.titleCommand) throw new RuleError('이 타이틀에는 그 행동이 없음');
     return act(p, (s) => ctx.rules.titleCommand!(s, ctx, id, args), true);
   },
-  defSupply: (ctx: Ctx, p: GameState, pay: boolean, arDefender?: string, plan?: Record<string, number>, defTerrain?: string) => act(p, (s) => C.defenderSupplyChoice(s, ctx, pay, arDefender, plan, defTerrain)),
+  defSupply: (ctx: Ctx, p: GameState, pay: boolean, arDefender?: string, plan?: Record<string, number>, defTerrain?: string, stepwise?: boolean) => act(p, (s) => C.defenderSupplyChoice(s, ctx, pay, arDefender, plan, defTerrain, !!stepwise)),
+  /** 기습 굴림 (9.8) — 한 단계씩 진행하는 전투 */
+  rollSurprise: (_ctx: Ctx, p: GameState) => act(p, (s) => C.rollSurprise(s)),
+  /** 전투 굴림 (9.9) */
+  rollCombat: (_ctx: Ctx, p: GameState) => act(p, (s) => C.rollCombat(s)),
+  /** 결과 적용 한 단계 (손실 → 옵션 → 후퇴) */
+  resultStep: (ctx: Ctx, p: GameState, a: C.ResultAct) => act(p, (s) => C.resultStep(s, ctx, a)),
   overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false, plan?: Record<string, number>) => act(p, (s) => {
     const mc = moveContext(s); if (!mc) throw new RuleError('오버런은 이동 단계에만 (9.1a)');
     for (const id of ids) { const c = canMove(s, unitById(s, id), { overrun: true }); if (!c.ok) throw new RuleError(c.reason); }

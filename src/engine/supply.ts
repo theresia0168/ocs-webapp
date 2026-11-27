@@ -4,7 +4,7 @@ import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData, Mobility } from './mapdata';
 import { combatUnitsAt, dumpHex, logp, notify, RuleError, type NoticeStep, unitsAt, type GameRules, type GameState } from './game';
-import { enemyZoc, negatedHexes, search } from './movement';
+import { enemyZoc, negatedHexes, pathTo, search } from './movement';
 import { d6, roll2d6 } from './rng';
 import { attritionLoss } from '../rules/ocs43-charts';
 import {
@@ -47,6 +47,16 @@ function throwArea(s: GameState, map: MapData, hq: Unit, z: ZocCtx): Set<HexId> 
   const out = new Set(r);
   for (const h of r) for (const n of map.neighbors(h)) out.add(n);
   return out;
+}
+
+/** 화면용: 저장소에서 소비 헥스까지 직접 보급 경로 (12.3a — 저장소나 그 인접 헥스에서 5 MP 차량, 적 ZOC는 무효화된 곳만 4.5a B). 없으면 null */
+export function drawPath(s: GameState, ctx: Ctx, side: Side, dumpHexId: HexId, to: HexId): { path: HexId[]; mp: number } | null {
+  const z = zctx(s, ctx.map, side);
+  const r = search(s, ctx.map, { side, mobility: 'truck', maxMP: DRAW_MP, starts: [dumpHexId, ...ctx.map.neighbors(dumpHexId)].filter((h) => ctx.map.hex(h)), zocMode: 'block', zoc: z.zoc, negated: z.negated, enterEnemyNonCombat: true, trainbusting: false, unitRules: false });
+  const n = r.get(to);
+  if (!n) return null;
+  const path = pathTo(r, to);
+  return { path: path[0] === dumpHexId ? path : [dumpHexId, ...path], mp: n.spent };
 }
 
 /** 화면용: 이 저장소 헥스에서 직접 보급 범위 (5 MP 차량 + 인접, 12.3) */

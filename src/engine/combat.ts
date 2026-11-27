@@ -278,7 +278,7 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
 }
 
 /** 방어측 보급 결정 (9.5 B): 내면 정상, 안 내면 방어력 1/2 */
-export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDefender?: string, plan?: SupplyPlan, defTerrain?: string): void {
+export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDefender?: string, plan?: SupplyPlan, defTerrain?: string, stepwise = false): void {
   const p = s.pending;
   if (!p || p.stage !== 'defSupply' || !p.pre) throw new RuleError('방어측 보급 결정 단계가 아님');
   const attackers = p.attackerIds.map((id) => unitById(s, id));
@@ -289,10 +289,10 @@ export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDef
   // 9.6: AR은 공격측이 먼저 밝히고(선언 때), 방어측이 그다음에 고른다
   if (arDefender && !defenders.some((u) => u.id === arDefender)) throw new RuleError('AR 유닛은 전투에 참여하는 유닛이어야 함 (9.6)');
   if (defTerrain && !hexTerrainOptions(ctx.map, p.defenderHex, { weather: s.weather }).some((o) => o.key === defTerrain)) throw new RuleError('이 헥스에 없는 지형');
-  resolveAttack(s, ctx, attackers, defenders, p.defenderHex, p.overrun, { arAttacker: pre.arAttacker, arDefender: arDefender ?? pre.arDefender, beach: p.beach?.lcId, defPlan: plan, defTerrain }, summary, !pay);
+  resolveAttack(s, ctx, attackers, defenders, p.defenderHex, p.overrun, { arAttacker: pre.arAttacker, arDefender: arDefender ?? pre.arDefender, beach: p.beach?.lcId, defPlan: plan, defTerrain, stepwise }, summary, !pay);
 }
 
-function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Unit[], hex: HexId, overrun: boolean, opts: { arAttacker?: string; arDefender?: string; beach?: string; defPlan?: SupplyPlan; defTerrain?: string }, summary: string[], withhold: boolean): void {
+function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Unit[], hex: HexId, overrun: boolean, opts: { arAttacker?: string; arDefender?: string; beach?: string; defPlan?: SupplyPlan; defTerrain?: string; stepwise?: boolean }, summary: string[], withhold: boolean): void {
   const step = currentStep(s.pos);
   const ds = payDefenseSupply(s, ctx, defenders, withhold, opts.defPlan);
   if (ds.note) summary.push(ds.note);
@@ -313,24 +313,6 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
   // 5) DRM
   const hog = hedgehogAt(s, hex);
   const drm = effectiveAR(arA) - arDv;
-  // 6) 기습 (9.8)
-  const sr = roll2d6(s.rng);
-  const sMod = sr.total + drm - (hog ? 1 : 0);
-  const th = overrun ? SURPRISE.overrun : SURPRISE.regular;
-  let col = b.col;
-  let sTxt = '기습 없음', sSev = 0, shift = 0;
-  const sDice: number[] = [...sr.dice];
-  if (sMod >= th.attacker) { const sh = d6(s.rng); shift = sh; col = Math.min(COMBAT_COLUMNS[b.cat].length - 1, col + sh); sTxt = `공격측 기습 → ${sh}열 오른쪽 (주사위 ${sh})`; sSev = 1; summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 공격측 기습, ${sh}열 오른쪽`); }
-  else if (sMod <= th.defender) { const sh = d6(s.rng); shift = sh; col = Math.max(0, col - sh); sTxt = `방어측 기습 → ${sh}열 왼쪽 (주사위 ${sh})`; sSev = 2; summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 방어측 기습, ${sh}열 왼쪽`); }
-  else summary.push(`기습 굴림 ${sr.total}${fmt(drm - (hog ? 1 : 0))}=${sMod} → 기습 없음`);
-  // 7) 전투 판정 (9.9)
-  const cr = roll2d6(s.rng);
-  const mod = cr.total + drm - (hog?.level ?? 0);
-  const row = Math.max(1, Math.min(15, mod)) - 1;
-  const text = COMBAT_TABLE[row]![col]!;
-  const res = parseCombatResult(text);
-  const colLabel = colName(b.cat, col);
-  summary.push(`전투 굴림 ${cr.total}${fmt(drm)}${hog ? ` −${hog.level}(진지)` : ''} = ${mod}, ${colLabel} 열 → ${text}`);
 
   // 9.13b 돌파 가능 조건
   const hexes = [...b.byHex.keys()];
@@ -339,7 +321,6 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
 
   for (const u of attackers) if (!overrun) u.attacked = true;
   if (!overrun) s.attackedHexes.push(hex);
-  for (const d of defenders) if (d.mode === 'reserve') { /* 5.7d: 결과를 받으면 해제 — 아래 적용 시 */ }
 
   const p: PendingCombat = {
     kind: 'combat', id: s.nextId++, overrun, attackerSide: attackers[0]!.side, defenderHex: hex,
@@ -347,25 +328,68 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
     enemyHexesAtStart: [...new Set(attackers.map((u) => u.hex!))],
     attackHexes: hexes, arAttacker: arA.id, arDefender: arD.id,
     ...(forcedUnit ? { defenderRule: { rule: forced!.rule, lossLast: forced!.lossLast, optionsAsLosses: forced!.optionsAsLosses } } : {}),
-    result: res, stage: 'attacker', attackerRetreated: false,
+    result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 0 }, text: '' }, stage: 'surprise', attackerRetreated: false,
     suppliedAttackers: attackers.map((u) => u.id), exploitEligible, summary,
     beach: opts.beach ? { lcId: opts.beach } : undefined,
     calc: {
       att: +b.att.toFixed(2), def: +b.def.toFixed(2), odds: b.oddsLabel, cat: b.cat, terrain: b.defTerrain.label, supplied: ds.supplied,
       arA: { id: arA.id, ar: effectiveAR(arA) }, arD: { id: arD.id, ar: arDv }, drm, hog: hog?.level ?? 0,
-      sDice, sMod, surprise: sSev === 1 ? 'atk' : sSev === 2 ? 'def' : null, shift, colLabel, cDice: [...cr.dice], cMod: mod,
+      sDice: [], sMod: 0, surprise: null, shift: 0, colLabel: colName(b.cat, b.col), cDice: [], cMod: 0, col: b.col,
     },
     effects: [],
   };
   s.pending = p;
-  // 결과 알림 (시작 굴림과 같은 방식: 헥스로 이동하며 한 단계씩)
+  // 화면은 한 단계씩: 기습 굴림(9.8)으로 열을 확정한 뒤 전투 굴림(9.9). 옛 기록·테스트는 한 번에
+  if (opts.stepwise) { logp(s, `${overrun ? '오버런' : '공격'}: ${attackers.map((u) => u.name).join(', ')} → ${hex} — 전투비 ${b.oddsLabel}, 기습 굴림 대기 (9.8)`); return; }
+  rollSurprise(s);
+  rollCombat(s);
+}
+
+/** 기습 굴림 (9.8): 2d6 + DRM(진지 −1). 공격측·방어측 기습이면 1d6만큼 열 이동 → 최종 열 확정 */
+export function rollSurprise(s: GameState): void {
+  const p = s.pending;
+  if (!p || p.stage !== 'surprise' || !p.calc) throw new RuleError('기습 굴림 단계가 아님');
+  const c = p.calc;
+  const cat = c.cat as TerrainCat;
+  const sr = roll2d6(s.rng);
+  const hogL = c.hog ? 1 : 0;
+  const sMod = sr.total + c.drm - hogL;
+  const th = p.overrun ? SURPRISE.overrun : SURPRISE.regular;
+  let col = c.col ?? 0, shift = 0, surprise: 'atk' | 'def' | null = null;
+  if (sMod >= th.attacker) { shift = d6(s.rng); col = Math.min(COMBAT_COLUMNS[cat].length - 1, col + shift); surprise = 'atk'; p.summary.push(`기습 굴림 ${sr.total}${fmt(c.drm - hogL)}=${sMod} → 공격측 기습, ${shift}열 오른쪽`); }
+  else if (sMod <= th.defender) { shift = d6(s.rng); col = Math.max(0, col - shift); surprise = 'def'; p.summary.push(`기습 굴림 ${sr.total}${fmt(c.drm - hogL)}=${sMod} → 방어측 기습, ${shift}열 왼쪽`); }
+  else p.summary.push(`기습 굴림 ${sr.total}${fmt(c.drm - hogL)}=${sMod} → 기습 없음`);
+  Object.assign(c, { sDice: [...sr.dice], sMod, surprise, shift, col, colLabel: colName(cat, col) });
+  p.stage = 'combatRoll';
+}
+
+/** 전투 굴림 (9.9): 2d6 + DRM(진지 −레벨), 확정한 열에서 결과 → 공격측 결과 단계 */
+export function rollCombat(s: GameState): void {
+  const p = s.pending;
+  if (!p || p.stage !== 'combatRoll' || !p.calc) throw new RuleError('전투 굴림 단계가 아님');
+  const c = p.calc;
+  const col = c.col ?? 0;
+  const cr = roll2d6(s.rng);
+  const mod = cr.total + c.drm - c.hog;
+  const row = Math.max(1, Math.min(15, mod)) - 1;
+  const text = COMBAT_TABLE[row]![col]!;
+  const res = parseCombatResult(text);
+  p.summary.push(`전투 굴림 ${cr.total}${fmt(c.drm)}${c.hog ? ` −${c.hog}(진지)` : ''} = ${mod}, ${c.colLabel} 열 → ${text}`);
+  Object.assign(c, { cDice: [...cr.dice], cMod: mod });
+  p.result = res;
+  p.stage = 'attacker';
+  p.rs = undefined;
+  // 결과 알림 (리플레이용 — 화면은 전투 창이 보여 줌)
+  const hex = p.defenderHex;
+  const sTxt = c.surprise === 'atk' ? `공격측 기습 → ${c.shift}열 오른쪽` : c.surprise === 'def' ? `방어측 기습 → ${c.shift}열 왼쪽` : '기습 없음';
   const side = (r: { loss: number; option: number; exploit?: number; dg?: boolean }) => [r.loss ? `손실 ${r.loss}` : '', r.option ? `옵션 ${r.option}` : '', r.exploit ? `돌파 e${r.exploit}` : '', r.dg ? 'DG' : ''].filter(Boolean).join(' · ') || '없음';
-  notify(s, `${overrun ? '오버런' : '전투'} — ${hex}`, summary, 'roll', [
-    { hex, place: `기습 굴림 (9.8) · ${b.oddsLabel}`, dice: sDice, mod: `AR ${arA.name} ${effectiveAR(arA)} − ${arD.name} ${arDv} = ${fmt(drm) || '±0'}${hog ? ', 진지 −1' : ''}`, result: sTxt, detail: `전투력 ${+b.att.toFixed(2)} : ${+b.def.toFixed(2)}${ds.supplied ? '' : ' (방어측 보급 없음 ½)'} · ${b.defTerrain.label}`, severity: sSev },
-    { hex, place: `전투 굴림 (9.9) · ${colLabel} 열`, dice: [...cr.dice], mod: `DRM ${fmt(drm) || '±0'}${hog ? ` −${hog.level}(진지)` : ''} = ${mod}`, result: text, detail: `공격측: ${side(res.attacker)} / 방어측: ${side(res.defender)}`, severity: res.attacker.loss || res.attacker.option > res.defender.option ? 2 : res.defender.loss ? 0 : 1 },
+  notify(s, `${p.overrun ? '오버런' : '전투'} — ${hex}`, p.summary, 'roll', [
+    { hex, place: `기습 굴림 (9.8) · ${c.odds}`, dice: c.sDice, mod: `AR ${c.arA.ar} − ${c.arD.ar} = ${fmt(c.drm) || '±0'}${c.hog ? ', 진지 −1' : ''}`, result: sTxt, detail: `전투력 ${c.att} : ${c.def}${c.supplied ? '' : ' (방어측 보급 없음 ½)'} · ${c.terrain}`, severity: c.surprise === 'atk' ? 1 : c.surprise === 'def' ? 2 : 0 },
+    { hex, place: `전투 굴림 (9.9) · ${c.colLabel} 열`, dice: [...cr.dice], mod: `DRM ${fmt(c.drm) || '±0'}${c.hog ? ` −${c.hog}(진지)` : ''} = ${mod}`, result: text, detail: `공격측: ${side(res.attacker)} / 방어측: ${side(res.defender)}`, severity: res.attacker.loss || res.attacker.option > res.defender.option ? 2 : res.defender.loss ? 0 : 1 },
   ]);
-  logp(s, `${overrun ? '오버런' : '공격'}: ${attackers.map((u) => u.name).join(', ')} → ${hex}`);
-  for (const l of summary) logp(s, '  ' + l);
+  const atk = p.attackerIds.map((id) => unitById(s, id));
+  logp(s, `${p.overrun ? '오버런' : '공격'}: ${atk.map((u) => u.name).join(', ')} → ${hex}`);
+  for (const l of p.summary) logp(s, '  ' + l);
 }
 
 const fmt = (n: number) => (n === 0 ? '' : n > 0 ? `+${n}` : `${n}`);
@@ -478,29 +502,86 @@ function lossOrdered(list: Unit[], arId: string, order?: string[]): Unit[] {
   return ar ? [ar, ...rest] : rest;
 }
 
-export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
+/** 결과 적용 한 단계 (화면): 손실(L) → 옵션 중 손실로 낼 수 → 남은 옵션만큼 후퇴 (9.10·9.11·9.12) */
+export type ResultAct =
+  | { kind: 'loss'; order?: string[] }
+  | { kind: 'option'; asLoss: number; order?: string[] }
+  | { kind: 'ignore' }
+  | { kind: 'retreat'; to?: HexId }
+  | { kind: 'ok' };
+
+function sideAlive(s: GameState, p: PendingCombat, isA: boolean): Unit[] {
+  return isA ? p.attackerIds.map((id) => unitById(s, id)).filter((u) => !u.dead)
+    : p.defenderIds.map((id) => unitById(s, id)).filter((u) => !u.dead && u.hex === p.defenderHex);
+}
+function sideOrdered(s: GameState, p: PendingCombat, isA: boolean, order?: string[]): Unit[] {
+  let ordered = lossOrdered(sideAlive(s, p, isA), isA ? p.arAttacker : p.arDefender, order);
+  // 게임 규칙이 정한 AR 유닛은 마지막에 손실 (예: Case Blue 3.5i)
+  if (!isA && p.defenderRule?.lossLast) { const ar = ordered.find((u) => u.id === p.arDefender); if (ar) ordered = [...ordered.filter((u) => u !== ar), ar]; }
+  return ordered;
+}
+/** 방어측 옵션을 무시할 수 있는가 (9.10c: 공격측이 후퇴했거나 전멸) */
+export function defenderOptionIgnorable(s: GameState, p: PendingCombat): boolean {
+  if (p.defenderRule?.optionsAsLosses) return false;
+  return p.attackerRetreated || !p.attackerIds.some((id) => !unitById(s, id).dead);
+}
+function rsOf(s: GameState, p: PendingCombat): NonNullable<PendingCombat['rs']> {
+  if (p.rs && p.rs.stage === p.stage) return p.rs;
+  const isA = p.stage === 'attacker';
+  const r = isA ? p.result.attacker : p.result.defender;
+  if (!isA) {
+    // 결과를 받으면 예비 해제 (5.7d), DG (9.12a) — 손실보다 먼저
+    if (r.loss || r.option || (r as { dg?: boolean }).dg) for (const u of sideAlive(s, p, false)) if (u.mode === 'reserve') u.mode = null;
+    if ((r as { dg?: boolean }).dg) { dgHex(s, p.defenderHex, otherSide(p.attackerSide)); logp(s, '방어측 DG (9.12a)'); }
+  }
+  p.rs = { stage: p.stage as 'attacker' | 'defender', phase: r.loss ? 'loss' : 'option', took: {} };
+  return p.rs;
+}
+
+export function resultStep(s: GameState, ctx: Ctx, a: ResultAct): void {
   const p = s.pending;
-  if (!p || p.stage !== 'attacker') throw new RuleError('공격측 결과 단계가 아님');
+  if (!p || (p.stage !== 'attacker' && p.stage !== 'defender')) throw new RuleError('결과 적용 단계가 아님');
   const n0 = s.log.length;
-  const atk = p.attackerIds.map((id) => unitById(s, id)).filter((u) => !u.dead);
-  const ordered = lossOrdered(atk, p.arAttacker, ch.lossOrder);
-  const r = p.result.attacker;
-  const took = new Map<string, number>(); // 9.11c: L 손실과 옵션 손실을 한 분배로
-  if (r.loss) { logp(s, `공격측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true, took); }
-  const o = r.option;
-  if (o > 0) {
-    const asLoss = p.beach ? o : Math.max(0, Math.min(o, ch.optionAsLoss ?? o)); // 18.6a C: 해안 강습은 옵션 전부 손실
-    if (asLoss) { logp(s, `공격측 옵션 ${asLoss}스텝 손실`); applyStepLosses(s, ordered.filter((u) => !u.dead), asLoss, true, took); }
-    const ret = o - asLoss;
-    const left = ordered.filter((u) => !u.dead);
-    if (ret > 0 && left.length) {
+  const isA = p.stage === 'attacker';
+  const who = isA ? '공격측' : '방어측';
+  const rs = rsOf(s, p);
+  const r = isA ? p.result.attacker : p.result.defender;
+  const took = new Map(Object.entries(rs.took));
+  if (rs.phase === 'loss') {
+    if (a.kind !== 'loss') throw new RuleError(`${who}: 먼저 손실 L${r.loss}을 적용 (9.10a)`);
+    logp(s, `${who} 손실 L${r.loss}`);
+    applyStepLosses(s, sideOrdered(s, p, isA, a.order), r.loss, true, took);
+    rs.phase = r.option > 0 && sideAlive(s, p, isA).length ? 'option' : 'done';
+  } else if (rs.phase === 'option') {
+    const o = r.option;
+    if (o === 0 || !sideAlive(s, p, isA).length) {
+      if (a.kind !== 'ok' && a.kind !== 'option') throw new RuleError('적용할 옵션이 없음');
+      rs.phase = 'done';
+    } else if (a.kind === 'ignore') {
+      if (isA || !defenderOptionIgnorable(s, p)) throw new RuleError('옵션을 무시할 수 없음 (9.10c)');
+      logp(s, `방어측 옵션 ${o} 무시 (9.10c)`);
+      rs.phase = 'done';
+    } else {
+      if (a.kind !== 'option') throw new RuleError(`${who}: 옵션 ${o} — 몇 스텝을 손실로 낼지 고르세요 (9.10b)`);
+      const forcedRule = isA ? (p.beach ? '해안 강습 18.6a C' : '') : p.defenderRule?.optionsAsLosses ? p.defenderRule.rule : '';
+      const k = forcedRule ? o : Math.max(0, Math.min(o, Math.floor(a.asLoss)));
+      if (k) { logp(s, `${who} 옵션 ${k}스텝 손실${forcedRule && !isA ? ` — ${forcedRule}` : ''}`); applyStepLosses(s, sideOrdered(s, p, isA, a.order), k, true, took); }
+      rs.asLoss = k;
+      rs.ret = o - k;
+      rs.phase = rs.ret > 0 && sideAlive(s, p, isA).length ? 'retreat' : 'done';
+    }
+  } else if (rs.phase === 'retreat') {
+    if (a.kind !== 'retreat') throw new RuleError(`${who}: ${rs.ret}헥스 후퇴 (9.12)`);
+    const ret = rs.ret ?? 0;
+    const left = sideAlive(s, p, isA);
+    if (isA) {
       p.attackerRetreated = true;
       const byHex = new Map<HexId, Unit[]>();
       for (const u of left) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
       for (const [h, list] of byHex) {
         const opts = retreatOptions(s, ctx.map, list, h, ret, [p.defenderHex]);
         // 공격 스택이 한 헥스면 플레이어가 고른 도착지 (9.12c — 후퇴는 각자 자기 유닛), 아니면 자동
-        const pick = (byHex.size === 1 && ch.retreatTo ? opts.find((x) => x.dest === ch.retreatTo) : undefined) ?? autoRetreat(opts, [p.defenderHex]);
+        const pick = (byHex.size === 1 && a.to ? opts.find((x) => x.dest === a.to) : undefined) ?? autoRetreat(opts, [p.defenderHex]);
         if (!pick) { logp(s, `  ${h}: 후퇴 불가 → 남은 옵션을 손실로`); applyStepLosses(s, list, ret, true, took); continue; }
         // 9.12d 따라붙기: 그 헥스의 같은 편 Organic 트럭도 함께 (방어측과 같게)
         const tag = unitsAt(s, h).filter((u) => u.side === list[0]!.side && u.kind === 'transport' && u.organic && !list.includes(u));
@@ -509,14 +590,53 @@ export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
         for (const u of list) if (p.overrun) u.moved = true; // 8.1f
       }
       if (p.overrun) s.activeIds = [];
+    } else {
+      // 9.12d 따라붙기: 같은 헥스의 Organic 트럭
+      const tag = unitsAt(s, p.defenderHex).filter((u) => u.side === left[0]!.side && u.kind === 'transport' && u.organic);
+      const opts = retreatOptions(s, ctx.map, left, p.defenderHex, ret, p.enemyHexesAtStart);
+      const pick = (a.to && opts.find((x) => x.dest === a.to)) || autoRetreat(opts, p.attackHexes);
+      if (!pick) { logp(s, '  후퇴할 곳 없음 → 손실로 대체'); applyStepLosses(s, left, ret, true, took); }
+      else { doRetreat(s, ctx, left, pick); for (const t of tag) t.hex = pick.dest; }
     }
-    // 9.10d 돌파: 옵션 전부를 손실로 냈을 때만
-    if (r.exploit && p.exploitEligible && !p.attackerRetreated && asLoss === o) grantExploit(s, p, r.exploit);
-  } else if (r.exploit && p.exploitEligible) grantExploit(s, p, r.exploit);
-  p.stage = 'defender';
-  // 9.10c: 공격측이 전멸했거나 후퇴하면 방어측 옵션 무시 가능
-  if (!ordered.some((u) => !u.dead)) logp(s, '공격측 전멸');
+    rs.phase = 'done';
+  } else throw new RuleError('이미 끝난 단계');
+  rs.took = Object.fromEntries(took);
   noteEffects(s, p, n0);
+  if (rs.phase === 'done') finishSide(s, ctx, p, isA);
+}
+
+function finishSide(s: GameState, ctx: Ctx, p: PendingCombat, isA: boolean): void {
+  const rs = p.rs;
+  p.rs = undefined;
+  if (isA) {
+    const r = p.result.attacker;
+    // 9.10d 돌파: 옵션 전부를 손실로 냈을 때만
+    if (r.exploit && p.exploitEligible && !p.attackerRetreated && (r.option === 0 || rs?.asLoss === r.option)) grantExploit(s, p, r.exploit);
+    if (!p.attackerIds.some((id) => !unitById(s, id).dead)) logp(s, '공격측 전멸');
+    p.stage = 'defender';
+    return;
+  }
+  const n0 = s.log.length;
+  const empty = combatUnitsAt(s, p.defenderHex, otherSide(p.attackerSide)).length === 0;
+  const canAdvance = empty && !p.attackerRetreated && p.suppliedAttackers.some((id) => !unitById(s, id).dead);
+  p.stage = canAdvance ? 'advance' : 'done';
+  noteEffects(s, p, n0);
+  if (p.beach) { finishBeach(s, ctx, p, empty); return; }
+  if (p.overrun && canAdvance) advanceAfterCombat(s, ctx, p.suppliedAttackers.filter((id) => !unitById(s, id).dead)); // 9.12g D
+  if (p.stage === 'done') finishCombat(s);
+}
+
+/** 한 번에 적용 (옛 기록·테스트·자동 진행): 손실 → 옵션(기본 전부 손실) → 후퇴 */
+export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
+  const p = s.pending;
+  if (!p || p.stage !== 'attacker') throw new RuleError('공격측 결과 단계가 아님');
+  const o = p.result.attacker.option;
+  for (let guard = 0; guard < 5 && s.pending === p && p.stage === 'attacker'; guard++) {
+    const ph = rsOf(s, p).phase;
+    if (ph === 'loss') resultStep(s, ctx, { kind: 'loss', order: ch.lossOrder });
+    else if (ph === 'option') resultStep(s, ctx, o ? { kind: 'option', asLoss: ch.optionAsLoss ?? o, order: ch.lossOrder } : { kind: 'ok' });
+    else if (ph === 'retreat') resultStep(s, ctx, { kind: 'retreat', to: ch.retreatTo });
+  }
 }
 
 /** 결과 적용 중 남은 기록을 전투 창에 보여 줄 수 있게 모은다 */
@@ -533,47 +653,20 @@ function grantExploit(s: GameState, p: PendingCombat, e: number): void {
   }
 }
 
+/** 한 번에 적용 (옛 기록·테스트·자동 진행): DG → 손실 → 옵션(기본: 무시 가능하면 무시, 아니면 전부 후퇴) → 후퇴 */
 export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
   const p = s.pending;
   if (!p || p.stage !== 'defender') throw new RuleError('방어측 결과 단계가 아님');
-  const n0 = s.log.length;
-  const def = p.defenderIds.map((id) => unitById(s, id)).filter((u) => !u.dead && u.hex === p.defenderHex);
-  let ordered = lossOrdered(def, p.arDefender, ch.lossOrder);
-  // 게임 규칙이 정한 AR 유닛은 마지막에 손실 (예: Case Blue 3.5i)
-  if (p.defenderRule?.lossLast) { const ar = ordered.find((u) => u.id === p.arDefender); if (ar) ordered = [...ordered.filter((u) => u !== ar), ar]; }
-  const r = p.result.defender;
-  const anyResult = r.loss || r.option || r.dg;
-  if (anyResult) for (const u of def) if (u.mode === 'reserve') u.mode = null; // 5.7d
-  if (r.dg) { dgHex(s, p.defenderHex, otherSide(p.attackerSide)); logp(s, '방어측 DG (9.12a)'); }
-  const took = new Map<string, number>();
-  if (r.loss) { logp(s, `방어측 손실 L${r.loss}`); applyStepLosses(s, ordered, r.loss, true, took); }
-  const attackersLeft = p.attackerIds.some((id) => !unitById(s, id).dead);
-  const mustLose = !!p.defenderRule?.optionsAsLosses; // 옵션을 모두 손실로, 무시도 못 함
-  const ignorable = !mustLose && (p.attackerRetreated || !attackersLeft);
-  let o = r.option;
-  if (o && ignorable && !ch.applyIgnorableOption) { logp(s, `방어측 옵션 ${o} 무시 (9.10c)`); o = 0; }
-  if (o > 0) {
-    const left = ordered.filter((u) => !u.dead);
-    const asLoss = mustLose ? o : Math.max(0, Math.min(o, ch.optionAsLoss ?? 0));
-    if (asLoss) { logp(s, `방어측 옵션 ${asLoss}스텝 손실${mustLose ? ` — ${p.defenderRule!.rule}` : ''}`); applyStepLosses(s, left, asLoss, true, took); }
-    const ret = o - asLoss;
-    const still = left.filter((u) => !u.dead);
-    if (ret > 0 && still.length) {
-      // 9.12d 따라붙기: 같은 헥스의 Organic 트럭
-      const tag = unitsAt(s, p.defenderHex).filter((u) => u.side === still[0]!.side && u.kind === 'transport' && u.organic);
-      const opts = retreatOptions(s, ctx.map, still, p.defenderHex, ret, p.enemyHexesAtStart);
-      const pick = (ch.retreatTo && opts.find((x) => x.dest === ch.retreatTo)) || autoRetreat(opts, p.attackHexes);
-      if (!pick) { logp(s, '  후퇴할 곳 없음 → 손실로 대체'); applyStepLosses(s, still, ret, true, took); }
-      else { doRetreat(s, ctx, still, pick); for (const t of tag) t.hex = pick.dest; }
-    }
+  for (let guard = 0; guard < 5 && s.pending === p && p.stage === 'defender'; guard++) {
+    const ph = rsOf(s, p).phase;
+    const o = p.result.defender.option;
+    if (ph === 'loss') resultStep(s, ctx, { kind: 'loss', order: ch.lossOrder });
+    else if (ph === 'option') {
+      if (!o || !sideAlive(s, p, false).length) resultStep(s, ctx, { kind: 'ok' });
+      else if (defenderOptionIgnorable(s, p) && !ch.applyIgnorableOption) resultStep(s, ctx, { kind: 'ignore' });
+      else resultStep(s, ctx, { kind: 'option', asLoss: ch.optionAsLoss ?? 0, order: ch.lossOrder });
+    } else if (ph === 'retreat') resultStep(s, ctx, { kind: 'retreat', to: ch.retreatTo });
   }
-  noteEffects(s, p, n0);
-  const empty = combatUnitsAt(s, p.defenderHex, otherSide(p.attackerSide)).length === 0;
-  const canAdvance = empty && !p.attackerRetreated && p.suppliedAttackers.some((id) => !unitById(s, id).dead);
-  p.stage = canAdvance ? 'advance' : 'done';
-  if (p.beach) { finishBeach(s, ctx, p, empty); return; }
-  if (p.overrun && canAdvance) advanceAfterCombat(s, ctx, p.suppliedAttackers.filter((id) => !unitById(s, id).dead)); // 9.12g D
-  if (p.stage === 'done') finishCombat(s);
 }
 
 /** 전투 후 전진 (9.12g). 오버런은 필수 */

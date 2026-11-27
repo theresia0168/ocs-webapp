@@ -14,7 +14,7 @@ import { barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue,
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
-import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet } from './engine/supply';
+import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet, drawPath } from './engine/supply';
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit, landedTransportBlock,
@@ -37,6 +37,7 @@ import { ferryRoutesFor, ferryStatus, lcLoad, overstacked, shipReach, shipSpeed,
 import type { ReachNode } from './engine/movement';
 import type { CounterFile } from './scenarios/counters';
 import { actorOf, applyCommand, cmd, mayIssue, mixSeed, rollCheck, type Actor, type Command, type ModeItem } from './engine/commands';
+import { SURPRISE } from './rules/ocs43-charts';
 import { APP_VERSION, GuestRoom, HostRoom, type GateView, type Seat, type SeatInfo } from './net/room';
 import { CHAT_LEN, CHAT_MAX, cloneState, logText, type ChatMsg, type GameRecord } from './record';
 
@@ -392,7 +393,7 @@ function execute(c: Command, issuer: Side | undefined): string | null {
   try {
     if (net || manualDice) {
       const rc = rollCheck(ctx, game, c, issuer);
-      if (rc.rolls) { openGate(c, rc.rollers, issuer, gateWhy(c, rc.lines), rc.dice); return null; }
+      if (rc.rolls) { openGate(c, rc.rollers, issuer, gateWhy(c, rc.lines), c.t === 'rollSurprise' ? 2 : rc.dice); return null; }
     }
     commit(applyCommand(ctx, game, c), by, c);
     return null;
@@ -552,7 +553,8 @@ const CMD_KO: Partial<Record<Command['t'], string>> = {
   rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
   finishSetupSide: '배치 완료', setStartActive: '활성 항공 정하기',
-  defSupply: '전투 판정', attackerChoice: '공격측 결과', defenderChoice: '방어측 결과', advance: '전진',
+  defSupply: '방어 보급', attackerChoice: '공격측 결과', defenderChoice: '방어측 결과', advance: '전진',
+  rollSurprise: '기습 굴림', rollCombat: '전투 굴림', resultStep: '결과 적용',
 };
 function gateLabel(c: Command): string {
   if (c.t === 'next') return `다음 단계 — ${locText(describeStep(game))}`;
@@ -563,7 +565,7 @@ function gateLabel(c: Command): string {
     if (b) return b.label.replace(/\s*▶.*$/, '').replace(/\s*—\s*⚠.*$/, '');
   }
   const a = c.a as unknown[];
-  const inCombat = ['defSupply', 'attackerChoice', 'defenderChoice', 'advance'].includes(c.t) && game.pending;
+  const inCombat = ['defSupply', 'rollSurprise', 'rollCombat', 'resultStep', 'attackerChoice', 'defenderChoice', 'advance'].includes(c.t) && game.pending;
   const hex = inCombat ? game.pending!.defenderHex : typeof a[1] === 'string' && /^\d/.test(a[1]) ? a[1] : c.t === 'mission' ? (a[0] as { target?: string })?.target : undefined;
   return `${CMD_KO[c.t] ?? '행동'}${inCombat && game.pending!.overrun ? ' (오버런)' : ''}${hex ? ` → ${hex}` : ''}`;
 }
@@ -579,7 +581,7 @@ function gateHexes(c: Command): string[] {
   }
   const out = new Set<string>();
   const add = (v: unknown) => { if (typeof v === 'string' && !v.startsWith('off:') && map.hex(v)) out.add(v); };
-  if (['defSupply', 'attackerChoice', 'defenderChoice', 'advance'].includes(c.t) && game.pending) add(game.pending.defenderHex); // 진행 중인 전투의 방어 헥스
+  if (['defSupply', 'rollSurprise', 'rollCombat', 'resultStep', 'attackerChoice', 'defenderChoice', 'advance'].includes(c.t) && game.pending) add(game.pending.defenderHex); // 진행 중인 전투의 방어 헥스
   for (const v of a) {
     add(v);
     if (Array.isArray(v)) v.forEach(add);
@@ -631,6 +633,8 @@ function gateWhy(c: Command, lines: string[]): string[] {
     [/항구 피해/, '항구 피해 굴림'],
   ];
   for (const l of lines) for (const [re, f] of RULES) { const m = l.match(re); if (m) add(typeof f === 'string' ? f : f(m)); }
+  if (c.t === 'rollSurprise') return ['기습 판정 (9.8) — 기습이면 열 이동 주사위 1개 더'];
+  if (c.t === 'rollCombat') return [`전투 굴림 (9.9) — ${game.pending?.calc?.colLabel ?? ''} 열`];
   if (!out.length) {
     if (c.t === 'attack' || c.t === 'overrun' || c.t === 'defSupply' || c.t === 'beach') add('기습 판정·전투 굴림 (9.8·9.9)');
     else if (c.t === 'artillery' || c.t === 'naval') add('포격 판정 (10.0)');
@@ -670,7 +674,7 @@ function resolveGate(): void {
     // 굴린 눈을 확인할 때까지 보여 줌 (휙 지나가지 않게) — 단계별 주사위 알림이나 전투·공중전·포격 창이 이미 눈을 보여 주면 그쪽에 맡김
     const shown = (next.notices ?? []).some((n) => n.tone === 'roll' && n.steps?.length)
       || !!next.airCombat || (!!next.lastAirCombat && next.lastAirCombat !== game.lastAirCombat)
-      || (!!next.pending?.calc && next.pending.id !== game.pending?.id) || (!!next.lastCombat && next.lastCombat !== game.lastCombat)
+      || (!!next.pending?.calc && (next.pending.id !== game.pending?.id || next.pending.stage !== game.pending?.stage)) || (!!next.lastCombat && next.lastCombat !== game.lastCombat)
       || (!!next.lastBarrage && next.lastBarrage.id !== game.lastBarrage?.id && next.lastBarrage.fire !== 'air');
     if (next.lastRolls?.length && !shown) rollShow = { label: g.label, dice: next.lastRolls, hexes: g.hexes };
     commit(next, actorOf(game, c2), c2);
@@ -2309,12 +2313,16 @@ function supMapPick(): void {
     if (sum(p) < v.need) supMapPick(); else render();
   });
 }
-type SupRow = { id: string; hex: string; tokens: number; direct: boolean; via: string[] };
+type SupRow = { id: string; hex: string; tokens: number; direct: boolean; via: string[]; route?: string };
 function supplyRows(side: Side, units: Unit[], g: GameState = game): SupRow[] {
   const m = new Map<string, SupRow>();
   for (const u of units) for (const a of accessibleDumps(g, ctx, side, u.hex!, u)) {
     const r = m.get(a.dump.id) ?? m.set(a.dump.id, { id: a.dump.id, hex: dumpHex(g, a.dump) ?? '?', tokens: a.dump.unlimited ? 999 : a.dump.tokens, direct: false, via: [] }).get(a.dump.id)!;
-    if (!a.via) r.direct = true;
+    if (!a.via) {
+      r.direct = true;
+      // 실제로 지나는 경로 (12.3a: 저장소·인접 헥스에서 5 MP 차량 — 적 ZOC는 무효화된 곳만, 4.5a B)
+      if (!r.route && map.hex(r.hex) && map.hex(u.hex!)) { const dp = drawPath(g, ctx, side, r.hex, u.hex!); if (dp) r.route = `${dp.path.join(' › ')} (${dp.mp} MP)`; }
+    }
     else { const hq = g.units.find((x) => x.id === a.via); if (hq?.hex && !r.via.includes(hq.hex)) r.via.push(hq.hex); }
   }
   return [...m.values()].sort((a, b) => a.tokens - b.tokens);
@@ -2341,7 +2349,7 @@ function supplyTable(key: string, rows: SupRow[], def: SupplyPlan, need: number,
   const ok = sum === need;
   const t = (n: number) => (n >= 999 ? '무제한' : n ? fmtTokens(n) : '0');
   const html = `<div class="supbox"><div class="suph"><b>${esc(what)}</b> — 지정 <b class="${ok ? '' : 'bad'}">${t(sum)}</b> / 필요 ${t(need)}${editable && rows.length ? ` <button data-act="sup:map" title="창을 접고 지도에서 저장소 헥스를 눌러 고름">🗺 지도에서 고르기</button>` : ''}${editable && supPlan ? ` <button data-act="sup:reset">기본값으로</button>` : ''}</div>`
-    + (rows.length ? rows.map((r) => `<div class="sprow ${plan[r.id] ? 'on' : ''}">${hexLink(r.hex)}<span class="spsrc">${t(r.tokens)} · ${r.direct ? '직접' : `사령부 ${r.via.map(hexLink).join(', ')}`}</span>`
+    + (rows.length ? rows.map((r) => `<div class="sprow ${plan[r.id] ? 'on' : ''}">${hexLink(r.hex)}<span class="spsrc">${t(r.tokens)} · ${r.direct ? `직접${r.route ? ` <span class="muted" title="적 ZOC는 아군 전투 유닛이 있는 헥스에서만 지나감 (4.5a B·4.5b). 이동·혼란 모드 유닛은 ZOC가 없음 (4.5)">경로 ${hexLinks(esc(r.route))}</span>` : ''}` : `사령부 ${r.via.map(hexLink).join(', ')}`}</span>`
       + `<span class="spamt">${editable ? `<button data-act="sup:-:${r.id}" ${plan[r.id] ? '' : 'disabled'}>−</button>` : ''}<b>${t(plan[r.id] ?? 0)}</b>${editable ? `<button data-act="sup:+:${r.id}" ${(plan[r.id] ?? 0) < r.tokens ? '' : 'disabled'}>+</button>` : ''}</span></div>`).join('')
       : '<div class="afnote">닿는 저장소 없음</div>')
     + `<div class="afnote">기본은 ★ 표시한 저장소 → 작은 저장소부터 (큰 SP를 덜 쪼갬). 헥스 번호를 누르면 지도에서 보여 줍니다</div></div>`;
@@ -2437,8 +2445,8 @@ function renderCombatFight(): void {
   };
   const side = (cls: string, s: Side, role: string, body: string) => `<div class="afside ${cls} ${s}"><h4>${SIDE_KO[s]} · ${role}</h4><div class="afroster">${body}</div></div>`;
   // 전투 진행 단계 띠: 지금 어디쯤인지 (지난 단계 ✓, 지금 단계 강조)
-  const FLOW = ['선언', '방어 보급', '판정', '공격측 결과', '방어측 결과', '전진', '끝'];
-  const flowBar = (cur: number, overrun: boolean) => `<div class="afflow">${FLOW.map((n, i) => `<span class="${i < cur ? 'done' : i === cur ? 'cur' : ''}">${i < cur ? '✓ ' : ''}${i === 5 && overrun ? '필수 전진' : n}</span>`).join('<i>›</i>')}</div>`;
+  const FLOW = ['선언', '방어 보급', '기습', '전투 판정', '공격측 결과', '방어측 결과', '전진', '끝'];
+  const flowBar = (cur: number, overrun: boolean) => `<div class="afflow">${FLOW.map((n, i) => `<span class="${i < cur ? 'done' : i === cur ? 'cur' : ''}">${i < cur ? '✓ ' : ''}${i === 6 && overrun ? '필수 전진' : n}</span>`).join('<i>›</i>')}</div>`;
   let flowHtml = '';
   const frame = (title: string, rule: string, status: string, left: string, zone: string, right: string, below: string, btns: string, fk: string) => {
     const forced = !!pick; // 지도에서 고르는 중 (후퇴 도착지 등) — 창을 접어 지도를 보여 줌
@@ -2541,11 +2549,13 @@ function renderCombatFight(): void {
   const mine = live && isMine(actor);
   const kindKo = p.beach ? '해안 강습' : p.overrun ? '오버런' : '전투';
   const r = p.result, c = p.calc;
-  flowHtml = flowBar(!live ? 6 : ({ defSupply: 1, attacker: 3, defender: 4, advance: 5, done: 6 } as Record<string, number>)[p.stage] ?? 2, p.overrun);
-  // 손실을 정하는 쪽: 그 쪽 카운터를 눌러 순서
+  flowHtml = flowBar(!live ? 7 : ({ defSupply: 1, surprise: 2, combatRoll: 3, attacker: 4, defender: 5, advance: 6, done: 7 } as Record<string, number>)[p.stage] ?? 2, p.overrun);
+  // 결과 적용의 지금 단계 (엔진 p.rs — 아직 시작 전이면 손실이 있으면 '손실', 없으면 '옵션')
+  const phaseOf = (st: 'attacker' | 'defender') => (p.rs?.stage === st ? p.rs.phase : (st === 'attacker' ? r.attacker.loss : r.defender.loss) ? 'loss' : 'option');
+  // 손실을 정하는 쪽: 그 쪽 카운터를 눌러 순서 (이번 단계에서 잃는 스텝 수만큼)
   let lossSide: 'a' | 'd' | null = null, lossIds: string[] = [], lossN = 0, lossAr = '';
-  if (live && mine && p.stage === 'attacker') { lossSide = 'a'; lossIds = p.attackerIds.filter((id) => !U(id).dead); lossN = r.attacker.loss + r.attacker.option; lossAr = p.arAttacker; }
-  if (live && mine && p.stage === 'defender') { lossSide = 'd'; lossIds = p.defenderIds.filter((id) => { const u = U(id); return u && !u.dead && u.hex === p.defenderHex; }); lossN = r.defender.loss + r.defender.option; lossAr = p.arDefender; }
+  if (live && mine && p.stage === 'attacker') { const ph = phaseOf('attacker'); lossSide = 'a'; lossIds = p.attackerIds.filter((id) => !U(id).dead); lossN = ph === 'loss' ? r.attacker.loss : ph === 'option' ? r.attacker.option : 0; lossAr = p.arAttacker; }
+  if (live && mine && p.stage === 'defender') { const ph = phaseOf('defender'); lossSide = 'd'; lossIds = p.defenderIds.filter((id) => { const u = U(id); return u && !u.dead && u.hex === p.defenderHex; }); lossN = ph === 'loss' ? r.defender.loss : ph === 'option' ? r.defender.option : 0; lossAr = p.arDefender; }
   const ordering = !!lossSide && lossN >= 2 && lossIds.length > 1;
   if (ordering) ensureLoss(lossIds, lossAr);
   const orderOf = (id: string) => (id === lossAr ? 1 : lossOrder.indexOf(id) + 2);
@@ -2589,10 +2599,20 @@ function renderCombatFight(): void {
   if (c) {
     const sum = (d: number[]) => d.reduce((x, y) => x + y, 0);
     const sTxt = c.surprise === 'atk' ? `공격측 기습! ${c.shift}열 오른쪽 →` : c.surprise === 'def' ? `← 방어측 기습! ${c.shift}열 왼쪽` : '기습 없음';
+    const th = p.overrun ? SURPRISE.overrun : SURPRISE.regular;
+    const drmTxt = `${c.drm >= 0 ? '+' : '−'} ${Math.abs(c.drm)}`;
     zone = `<div class="afstep"><div class="aflbl">① 전투비 (9.7)</div><div class="afcalc">${c.att} : ${c.def} → ${esc(c.odds)}</div><div class="afnote">${CAT_KO[c.cat] ?? c.cat} · ${esc(c.terrain)}${c.supplied ? '' : ' · 방어측 보급 없음 (방어력 ½)'}${c.hog ? ` · 진지 ${c.hog}` : ''}</div></div>`
-      + `<div class="afstep"><div class="aflbl">② 기습 (9.8) · AR ${c.arA.ar} − ${c.arD.ar} = DRM ${c.drm >= 0 ? '+' : ''}${c.drm}</div><div class="afdice">${c.sDice.map((d) => dieHTML(d, 'landed')).join('')}<span>${sum(c.sDice)} ${c.drm >= 0 ? '+' : '−'} ${Math.abs(c.drm)}${c.hog ? ' − 1' : ''} = <b>${c.sMod}</b></span></div><div class="afres"><span class="chip ${c.surprise === 'atk' ? 'ok' : c.surprise === 'def' ? 'hit' : 'ab'}">${sTxt}</span></div></div>`
-      + `<div class="afstep"><div class="aflbl">③ 전투 판정 (9.9) · ${esc(c.colLabel)} 열</div><div class="afdice">${c.cDice.map((d) => dieHTML(d, 'landed')).join('')}<span>${sum(c.cDice)} ${c.drm >= 0 ? '+' : '−'} ${Math.abs(c.drm)}${c.hog ? ` − ${c.hog}` : ''} = <b>${c.cMod}</b></span></div><div class="afbig">${esc(r.text)}</div></div>`
-      + `<div class="afsplit"><div><div class="aflbl">공격측</div><div class="afres">${chipsOf(r.attacker, 'hit')}</div></div><div><div class="aflbl">방어측</div><div class="afres">${chipsOf(r.defender, 'ok')}</div></div></div>`;
+      + `<div class="afstep"><div class="aflbl">② 기습 (9.8) · AR ${c.arA.ar} − ${c.arD.ar} = DRM ${c.drm >= 0 ? '+' : ''}${c.drm}</div>`
+      + (c.sDice.length
+        ? `<div class="afdice">${c.sDice.map((d) => dieHTML(d, 'landed')).join('')}<span>${sum(c.sDice)} ${drmTxt}${c.hog ? ' − 1' : ''} = <b>${c.sMod}</b></span></div><div class="afres">${c.shift ? `<span class="afdice" title="기습 열 이동 주사위 (9.8)">${dieHTML(c.shift, 'landed')}</span>` : ''}<span class="chip ${c.surprise === 'atk' ? 'ok' : c.surprise === 'def' ? 'hit' : 'ab'}">${sTxt}</span></div><div class="afnote">최종 열 <b>${esc(c.colLabel)}</b>${c.shift ? ` (전투비 열에서 ${c.surprise === 'atk' ? '오른쪽' : '왼쪽'}으로 ${c.shift}열)` : ''}</div>`
+        : `<div class="afnote">2d6 ${drmTxt}${c.hog ? ' − 1(진지)' : ''}: <b>${th.attacker} 이상</b> 공격측 기습 (1d6열 오른쪽) · <b>${th.defender} 이하</b> 방어측 기습 (1d6열 왼쪽)${p.overrun ? ' — 오버런' : ''}</div>`)
+      + `</div>`
+      + (c.sDice.length ? `<div class="afstep"><div class="aflbl">③ 전투 판정 (9.9) · ${esc(c.colLabel)} 열</div>`
+        + (c.cDice.length
+          ? `<div class="afdice">${c.cDice.map((d) => dieHTML(d, 'landed')).join('')}<span>${sum(c.cDice)} ${drmTxt}${c.hog ? ` − ${c.hog}` : ''} = <b>${c.cMod}</b></span></div><div class="afbig">${esc(r.text)}</div>`
+          : `<div class="afnote">2d6 ${drmTxt}${c.hog ? ` − ${c.hog}(진지)` : ''} → ${esc(c.colLabel)} 열에서 결과</div>`)
+        + `</div>` : '')
+      + (c.cDice.length ? `<div class="afsplit"><div><div class="aflbl">공격측</div><div class="afres">${chipsOf(r.attacker, 'hit')}</div></div><div><div class="aflbl">방어측</div><div class="afres">${chipsOf(r.defender, 'ok')}</div></div></div>` : '');
   } else if (p.stage === 'defSupply' && p.pre) {
     const pre = p.pre, can = pre.defAvailT >= pre.defCost;
     zone = `<div class="aflbl">방어측 보급 결정 (9.5)</div>`
@@ -2644,31 +2664,47 @@ function renderCombatFight(): void {
       const can = p.pre.defAvailT >= p.pre.defCost;
       btns = btn('보급 안 냄 (방어력 ½)', 'dsup:hold') + (can && !defSupOk ? `<button disabled title="보급원에서 낼 양의 합을 맞추세요">보급 합을 맞추세요</button>` : btn(can ? `보급 ${fmtTokens(p.pre.defCost)} 내고 방어` : p.pre.defInternal.length ? '내부 비축으로 방어' : '보급 없음 — 그대로 진행', 'dsup:pay'));
     }
-  } else if (p.stage === 'attacker') {
-    const o = r.attacker.option;
-    status = mine ? `${SIDE_KO[aside]}(공격측): ${r.attacker.loss || o ? '결과를 적용하세요' : '결과 확인'}${ordering ? ' — 왼쪽 카운터를 눌러 손실 순서 (번호 = 스텝을 잃는 차례, AR 유닛이 첫 번째)' : ''}` : wait(aside);
-    if (mine) {
-      const b: string[] = [];
-      if (p.beach) b.push(btn(o ? `옵션 ${o}스텝 모두 손실 (해안 강습 18.6a C)` : '적용', `pa:${o}`));
-      else for (let k = o; k >= 0; k--) {
-        const tip = o - k ? (p.overrun ? '후퇴하면 전진할 수 없고 이번 이동이 끝남 (8.1f, 9.12g B)' : '후퇴하면 전진할 수 없음 (9.12g B)') : '후퇴하지 않으면 방어측이 헥스를 비울 때 전진' + (p.overrun ? ' — 오버런은 필수 (8.0)' : '할 수 있음');
-        b.push(btn(o ? `옵션: ${k}스텝 손실 + ${o - k}헥스 후퇴${o - k ? (p.overrun ? ' (전진 불가·이동 끝)' : ' (전진 불가)') : ''}` : '적용', `pa:${k}`, tip));
+  } else if (p.stage === 'surprise') {
+    status = mine ? `${SIDE_KO[aside]}(공격측): 기습 굴림 (9.8) — 기습이면 열을 옮겨 최종 전투비를 정합니다` : wait(aside);
+    if (mine) btns = btn('🎲 기습 굴리기 (9.8)', 'srl', '2d6 + DRM — 기습이면 1d6만큼 열 이동');
+  } else if (p.stage === 'combatRoll') {
+    status = mine ? `${SIDE_KO[aside]}(공격측): ${c?.surprise ? '기습으로 열이 옮겨졌습니다' : '기습 없음'} — ${esc(c?.colLabel ?? '')} 열에서 전투 굴림 (9.9)` : wait(aside);
+    if (mine) btns = btn(`🎲 전투 굴리기 (9.9) · ${c?.colLabel ?? ''} 열`, 'crl');
+  } else if (p.stage === 'attacker' || p.stage === 'defender') {
+    // 결과 적용: 손실(L) → 옵션 중 손실로 낼 수 → 남은 옵션만큼 후퇴 (9.10·9.11·9.12) — 한 단계씩
+    const isA = p.stage === 'attacker';
+    const st = isA ? 'attacker' : 'defender';
+    const rr = isA ? r.attacker : r.defender;
+    const sd = isA ? aside : dside;
+    const who = `${SIDE_KO[sd]}(${isA ? '공격측' : '방어측'})`;
+    const ph = phaseOf(st);
+    const o = rr.option;
+    const alive = (isA ? p.attackerIds : p.defenderIds).map(U).filter((u) => u && !u.dead && (isA || u.hex === p.defenderHex));
+    const pre = !isA && p.overrun && !p.attackerRetreated ? '<span class="muted">방어측이 헥스를 비우면 오버런 유닛은 모두 자동으로 들어갑니다 (8.0)</span><br>' : '';
+    const order = ordering ? ` — ${isA ? '왼쪽' : '오른쪽'} 카운터를 눌러 손실 순서 (번호 = 스텝을 잃는 차례, AR 유닛이 첫 번째 9.11c)` : '';
+    const reset = ordering && lossPicked.length ? btn('순서 처음으로', 'cblossreset') : '';
+    if (ph === 'loss') {
+      status = pre + (mine ? `${who}: ① 손실 L${rr.loss} 먼저 적용 (9.10a)${o ? ` — 그다음 옵션 ${o}` : ''}${order}` : wait(sd));
+      if (mine) btns = reset + btn(`손실 ${rr.loss}스텝 적용`, 'rsl');
+    } else if (ph === 'option' && o > 0 && alive.length) {
+      const forced = isA ? !!p.beach : !!p.defenderRule?.optionsAsLosses;
+      const ignorable = !isA && (p.attackerRetreated || !p.attackerIds.some((id) => !U(id).dead)) && !p.defenderRule?.optionsAsLosses;
+      const tip = isA ? (p.overrun ? '후퇴하면 전진할 수 없고 이번 이동이 끝남 (8.1f, 9.12g B)' : '후퇴하면 전진할 수 없음 (9.12g B)') : '';
+      status = pre + (mine ? `${who}: ② 옵션 ${o} — 몇 스텝을 손실로 낼지 고르세요. 나머지는 그만큼 후퇴 (9.10b)${forced ? ` · ${isA ? '해안 강습은 옵션 전부 손실 (18.6a C)' : esc(p.defenderRule!.rule)}` : ''}${ignorable ? ' · 공격측이 후퇴(또는 전멸)해 옵션을 무시할 수 있음 (9.10c)' : ''}${order}` : wait(sd));
+      if (mine) {
+        const b: string[] = [];
+        if (ignorable) b.push(btn('옵션 무시 (9.10c)', 'rsi'));
+        for (let k = forced ? o : 0; k <= o; k++) b.push(btn(k === o ? `손실 ${k}스텝 (후퇴 없음)` : `손실 ${k}스텝 → ${o - k}헥스 후퇴`, `rso:${k}`, o - k ? tip : ''));
+        btns = reset + b.join('');
       }
-      // 공격 스택이 한 헥스면 후퇴 도착지를 지도에서 고를 수 있음 (9.12c)
-      const aHexes = new Set(p.attackerIds.map(U).filter((u) => u && !u.dead).map((u) => u!.hex));
-      if (o && !p.beach && aHexes.size === 1) for (let k = o - 1; k >= 0; k--) b.push(btn(`${o - k}헥스 후퇴 — 도착지를 지도에서`, `papick:${k}`, '후퇴하면 전진할 수 없음 (9.12g B)'));
-      btns = (ordering && lossPicked.length ? btn('순서 처음으로', 'cblossreset') : '') + b.join('');
-    }
-  } else if (p.stage === 'defender') {
-    const o = r.defender.option;
-    const def = p.defenderIds.map(U).filter((u) => u && !u.dead && u.hex === p.defenderHex);
-    status = (p.overrun && !p.attackerRetreated ? '<span class="muted">방어측이 헥스를 비우면 오버런 유닛은 모두 자동으로 들어갑니다 (8.0)</span><br>' : '') + (mine ? `${SIDE_KO[dside]}(방어측): ${r.defender.loss || o || r.defender.dg ? '결과를 적용하세요' : '결과 확인'}${p.attackerRetreated && o ? ' — 공격측이 후퇴해 옵션을 무시할 수 있음 (9.10c)' : ''}${ordering ? ' — 오른쪽 카운터를 눌러 손실 순서' : ''}` : wait(dside));
-    if (mine) {
-      const b: string[] = [];
-      for (let k = 0; k <= o; k++) b.push(btn(o ? `옵션: ${k}스텝 손실 + ${o - k}헥스 후퇴${o - k ? ' (자동 경로)' : ''}` : '적용', `pd:${k}`));
-      if (o && def.length) for (let k = 0; k < o; k++) b.push(btn(`${o - k}헥스 후퇴 — 도착지를 지도에서`, `pdpick:${k}`));
-      if (o && p.attackerRetreated) b.push(btn('옵션 그대로 이행', 'pdfull'));
-      btns = (ordering && lossPicked.length ? btn('순서 처음으로', 'cblossreset') : '') + b.join('');
+    } else if (ph === 'retreat') {
+      const n = p.rs?.ret ?? 0;
+      const hexes = new Set(alive.map((u) => u!.hex));
+      status = pre + (mine ? `${who}: ③ ${n}헥스 후퇴 (9.12) — 도착지를 지도에서 고르거나 자동 경로` : wait(sd));
+      if (mine) btns = (hexes.size === 1 ? btn(`🗺 도착지를 지도에서 (${n}헥스)`, 'rsrpick') : '') + btn('자동 경로로 후퇴', 'rsr');
+    } else {
+      status = pre + (mine ? `${who}: ${rr.loss || o || (rr as { dg?: boolean }).dg ? '남은 결과 없음' : '결과 없음'} — 확인` : wait(sd));
+      if (mine) btns = btn('확인', 'rsok');
     }
   } else if (p.stage === 'advance') {
     const can = p.suppliedAttackers.map(U).filter((u) => u && !u.dead);
@@ -3456,7 +3492,22 @@ async function onAct(a: string): Promise<void> {
       await step(0);
       break;
     }
-    case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined, x === 'pay' && supKey.startsWith('D|') && supPlan ? supPlan : undefined, defTer ?? undefined)); defAr = null; defTer = null; supPlan = null; break;
+    case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined, x === 'pay' && supKey.startsWith('D|') && supPlan ? supPlan : undefined, defTer ?? undefined, true)); defAr = null; defTer = null; supPlan = null; break;
+    case 'srl': run(cmd('rollSurprise')); break;
+    case 'crl': run(cmd('rollCombat')); break;
+    case 'rsl': run(cmd('resultStep', { kind: 'loss', order: lossOrder })); break;
+    case 'rso': run(cmd('resultStep', { kind: 'option', asLoss: Number(x), order: lossOrder })); break;
+    case 'rsi': run(cmd('resultStep', { kind: 'ignore' })); break;
+    case 'rsok': run(cmd('resultStep', { kind: 'ok' })); break;
+    case 'rsr': run(cmd('resultStep', { kind: 'retreat' })); break;
+    case 'rsrpick': {
+      const p = game.pending!; const isA = p.stage === 'attacker'; const n = p.rs?.ret ?? 0;
+      const us = (isA ? p.attackerIds : p.defenderIds).map(U).filter((u) => u && !u.dead && (isA || u.hex === p.defenderHex)) as Unit[];
+      const opts = us.length ? retreatOptions(game, map, us, us[0]!.hex!, n, isA ? [p.defenderHex] : p.enemyHexesAtStart) : [];
+      if (!opts.length) { flash('후퇴할 곳 없음 — 자동 경로를 누르면 남은 몫은 손실로'); return; }
+      startPick(`${isA ? '공격측' : '방어측'} 후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('resultStep', { kind: 'retreat', to: h })));
+      break;
+    }
     case 'cbter': defTer = x === 'auto' ? null : x!; render(); break;
     case 'ovcancel': ovDecl = null; render(); break;
     case 'ovgo': {

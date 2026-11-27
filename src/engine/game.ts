@@ -245,7 +245,9 @@ export interface PendingCombat {
   defenderRule?: { rule: string; lossLast?: boolean; optionsAsLosses?: boolean };
   result: { attacker: { loss: number; option: number; exploit?: number }; defender: { loss: number; option: number; dg?: boolean }; text: string };
   /** 진행 단계 */
-  stage: 'defSupply' | 'attacker' | 'defender' | 'advance' | 'done';
+  stage: 'defSupply' | 'surprise' | 'combatRoll' | 'attacker' | 'defender' | 'advance' | 'done';
+  /** 결과 적용 단계 (한 단계씩 — 화면): 손실(L) → 옵션 중 손실로 낼 수 → 남은 옵션만큼 후퇴. stage가 바뀌면 새로 */
+  rs?: { stage: 'attacker' | 'defender'; phase: 'loss' | 'option' | 'retreat' | 'done'; took: Record<string, number>; asLoss?: number; ret?: number };
   /** defSupply 단계: 방어측 결정 뒤 이어서 쓸 값 */
   pre?: { arAttacker?: string; arDefender?: string; defCost: number; defAvailT: number; defInternal: string[] };
   attackerRetreated: boolean;
@@ -269,6 +271,8 @@ export interface CombatCalc {
   sDice: number[]; sMod: number; surprise: 'atk' | 'def' | null; shift: number;
   /** 전투 굴림 (9.9) */
   colLabel: string; cDice: number[]; cMod: number;
+  /** 지금 열 (기습 전에는 전투비 열, 뒤에는 기습으로 옮긴 열) */
+  col?: number;
 }
 
 export type Pending = PendingCombat;

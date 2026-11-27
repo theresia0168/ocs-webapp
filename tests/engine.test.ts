@@ -1425,6 +1425,57 @@ describe('전장의 안개: 기록 줄의 비공개 표시 (4.9)', () => {
   });
 });
 
+describe('한 단계씩 진행하는 전투 (화면): 기습 → 전투 굴림 → 손실 → 옵션 손실 → 후퇴', () => {
+  const setup = () => {
+    const ctx = ctxOf(synth());
+    const a = makeUnit(def('a', 'allied', 'leg', 4, { steps: 2, re: 2 }), '5.05');
+    const d = makeUnit(def('d', 'axis', 'leg', 4, { steps: 4, re: 2 }), '5.06');
+    const d2 = makeUnit(def('d2', 'axis', 'leg', 4, { steps: 2, re: 1 }), '5.06');
+    let s = mkState([a, d, d2], { dumps: [{ id: 'sp', side: 'allied', hex: '5.05', tokens: 8 }, { id: 'xs', side: 'axis', hex: '5.06', tokens: 8 }] });
+    s = goto(ctx, s, 'cb.combat');
+    s = Actions.attack(ctx, s, ['a'], '5.06', { askDefender: true });
+    return { ctx, s };
+  };
+  it('방어 보급 뒤 기습 굴림 대기 — 주사위를 굴리지 않음. 기습으로 열을 정한 뒤에 전투 굴림', () => {
+    const { ctx, s } = setup();
+    const s1 = Actions.defSupply(ctx, s, true, undefined, undefined, undefined, true);
+    expect(s1.pending!.stage).toBe('surprise');
+    expect(s1.rng.seed).toBe(s.rng.seed);
+    expect(s1.pending!.calc!.sDice).toEqual([]);
+    expect(() => Actions.rollCombat(ctx, s1)).toThrow(RuleError);
+    const s2 = Actions.rollSurprise(ctx, s1);
+    expect(s2.pending!.stage).toBe('combatRoll');
+    expect(s2.pending!.calc!.sDice).toHaveLength(2);
+    expect(s2.pending!.calc!.cDice).toEqual([]);
+    const s3 = Actions.rollCombat(ctx, s2);
+    expect(s3.pending!.stage).toBe('attacker');
+    expect(s3.pending!.calc!.cDice).toHaveLength(2);
+    expect(s3.pending!.result.text).not.toBe('');
+  });
+  it('L1o2: 손실 먼저 (옵션부터는 거부), 옵션 중 1스텝 손실 → 남은 1헥스 후퇴', () => {
+    const { ctx, s } = setup();
+    let t = Actions.rollCombat(ctx, Actions.rollSurprise(ctx, Actions.defSupply(ctx, s, true, undefined, undefined, undefined, true)));
+    t = structuredClone(t);
+    t.pending!.result = { attacker: { loss: 0, option: 0 }, defender: { loss: 1, option: 2 }, text: 'DL1o2' };
+    t = Actions.resultStep(ctx, t, { kind: 'ok' }); // 공격측: 결과 없음
+    expect(t.pending!.stage).toBe('defender');
+    expect(() => Actions.resultStep(ctx, t, { kind: 'option', asLoss: 1 })).toThrow(/손실/);
+    t = Actions.resultStep(ctx, t, { kind: 'loss', order: ['d2'] });
+    const lost = (g: GameState) => g.units.filter((u) => u.side === 'axis').reduce((x, u) => x + u.stepsLost, 0);
+    expect(lost(t)).toBe(1);
+    expect(t.pending!.rs!.phase).toBe('option');
+    t = Actions.resultStep(ctx, t, { kind: 'option', asLoss: 1, order: ['d2'] });
+    expect(lost(t)).toBe(2);
+    expect(t.pending!.rs!.phase).toBe('retreat');
+    expect(t.pending!.rs!.ret).toBe(1);
+    expect(t.units.every((u) => u.side !== 'axis' || u.dead || u.hex === '5.06')).toBe(true); // 아직 후퇴 전
+    t = Actions.resultStep(ctx, t, { kind: 'retreat' });
+    const dd = t.units.filter((u) => u.side === 'axis' && !u.dead);
+    expect(dd.every((u) => u.hex !== '5.06' && hexDistance(u.hex!, '5.06') === 1)).toBe(true);
+    expect(t.pending?.stage ?? 'done').not.toBe('defender');
+  });
+});
+
 describe('전투 보급 저장소 지정 (12.4: 어느 저장소에서 낼지는 플레이어가)', () => {
   const setup = () => {
     const m = synth();
