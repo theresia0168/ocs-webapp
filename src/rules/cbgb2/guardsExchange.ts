@@ -9,7 +9,9 @@
 //   버튼은 풀에서 가장 먼저 온 근위 유닛과 이 헥스의 가장 약한 적격 유닛(AR 낮은 것, 스텝을 많이 잃은 것)을 짝짓는다 —
 //   다른 근위 유닛을 쓰려면 '다음 근위 유닛' 버튼으로 차례를 넘긴다.
 // 4.7c: 모스크바 함락 중에는 AR 4 근위 유닛으로는 바꿀 수 없다 (풀에 남는다).
-// 아직 안 넣은 것: 공수 군단(여단 셋)을 근위 사단으로 바꾸는 예외. 3.5b 근위 군단 교환은 guardsCorps.ts.
+// 예외: 여단 셋짜리 공수 군단은 종류·AR 조건 없이 근위 사단으로 바꿀 수 있다 — 여단이 모자라면 모자란 여단 하나에 스텝 하나를 잃고 온다.
+//   가정: 그 헥스에 있는 그 군단의 여단을 모두 쓰고, 같은 군단의 여단이 지도 다른 곳에 살아 있으면 안 된다 (모자란 것은 죽은 여단만).
+// 3.5b 근위 군단 교환은 guardsCorps.ts.
 
 import type { GameState } from '../../engine/game';
 import { logp, RuleError } from '../../engine/game';
@@ -51,6 +53,26 @@ export function exchangePair(s: GameState, hex: HexId): [Unit, Unit] | null {
   return null;
 }
 
+/** 공수 군단의 번호 ('Sv 4 Abn Corps 7 Bde' → 4). 공수 군단 여단이 아니면 null */
+const abnCorpsOf = (u: Unit): string | null => /^Sv (\d+) Abn Corps \d+ Bde$/.exec(u.name)?.[1] ?? null;
+/**
+ * 이 헥스에서 할 수 있는 공수 군단 → 근위 사단 교환: [근위 사단, 쓰는 여단들, 모자란 여단 수] (없으면 null).
+ * 풀의 첫 근위 소총 사단과, 이 헥스에 여단이 있고 다른 곳에는 살아 있는 여단이 없는 군단을 짝짓는다.
+ */
+export function abnExchange(s: GameState, hex: HexId): [Unit, Unit[], number] | null {
+  const fallen = moscowFallen(s);
+  const gd = guardsPool(s).find((g) => kindOf(g.name) === 'rd' && !(fallen && g.ar >= 4));
+  if (!gd) return null;
+  const here = s.units.filter((u) => u.side === 'allied' && !u.dead && u.hex === hex && abnCorpsOf(u) !== null);
+  for (const corps of new Set(here.map((u) => abnCorpsOf(u)!))) {
+    const elsewhere = s.units.some((u) => abnCorpsOf(u) === corps && !u.dead && (u.arrivesTurn !== undefined || (!!u.hex && u.hex !== hex)));
+    if (elsewhere) continue;
+    const bdes = here.filter((u) => abnCorpsOf(u) === corps);
+    return [gd, bdes, Math.max(0, 3 - bdes.length)];
+  }
+  return null;
+}
+
 const inPhase = (s: GameState): boolean => phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement';
 
 /** 증원 페이즈 시작: 이번 턴까지 올 교환 근위 유닛을 도착 전에 빼서 교환 풀에 넣는다 */
@@ -74,10 +96,12 @@ export const guardsExchangeFeature: CbFeature = {
   beforeArrivals: hold,
   hexActions(s, _map, hex) {
     if (!inPhase(s) || !guardsPool(s).length) return [];
+    const abn = abnExchange(s, hex);
+    const abnBtn = abn ? [{ id: 'gd-exchange-abn', label: `근위 교환: ${abnCorpsOf(abn[1][0]!)} 공수 군단 → ${abn[0].name.replace(/^Sv /, '')}`, title: `이 헥스의 공수 군단 여단 ${abn[1].length}개를 데드 파일로 보내고 ${abn[0].name}를 놓는다 — 종류·AR 조건 없음${abn[2] ? `, 여단 ${abn[2]}개가 모자라 스텝 ${abn[2]}개를 잃고 옴` : ''} (3.5a 예외)` }] : [];
     const p = exchangePair(s, hex);
-    if (!p) return [];
+    if (!p) return abnBtn;
     const [gd, old] = p;
-    const out = [{ id: 'gd-exchange', label: `근위 교환: ${old.name.replace(/^Sv /, '')} → ${gd.name.replace(/^Sv /, '')}`, title: `이 헥스의 ${old.name}(AR ${old.ar})를 데드 파일로 보내고 ${gd.name}(AR ${gd.ar})를 그 자리에 놓는다 — 스텝 손실·내부 비축·보급 끊김·DG는 물려받음 (3.5a)` }];
+    const out = [...abnBtn, { id: 'gd-exchange', label: `근위 교환: ${old.name.replace(/^Sv /, '')} → ${gd.name.replace(/^Sv /, '')}`, title: `이 헥스의 ${old.name}(AR ${old.ar})를 데드 파일로 보내고 ${gd.name}(AR ${gd.ar})를 그 자리에 놓는다 — 스텝 손실·내부 비축·보급 끊김·DG는 물려받음 (3.5a)` }];
     if (guardsPool(s).filter((g) => !(moscowFallen(s) && g.ar >= 4) && exchangeCandidates(s, hex, g).length).length > 1) out.push({ id: 'gd-exchange-next', label: '다음 근위 유닛', title: '이 헥스에서 쓸 수 있는 다른 근위 유닛으로 차례를 넘긴다 (풀의 순서만 바꿈)' });
     return out;
   },
@@ -94,6 +118,20 @@ export const guardsExchangeFeature: CbFeature = {
       const cb = cbMarkers(s);
       cb.guardsPool = (cb.guardsPool ?? []).filter((id) => id !== gd.id);
       logp(s, `소련 근위 교환 (3.5a): ${hex}의 ${old.name} → ${gd.name}. 뺀 유닛은 데드 파일로 — 다음 소련 턴부터 재건 가능 (풀 ${cb.guardsPool.length}개 남음)`);
+    },
+    'gd-exchange-abn'(s, _ctx, hex) {
+      if (!inPhase(s)) throw new RuleError('근위 교환은 소련 증원 페이즈에 (3.5a)');
+      const x = abnExchange(s, hex);
+      if (!x) throw new RuleError('이 헥스에 근위 사단으로 바꿀 공수 군단이 없음 — 같은 군단의 여단이 다른 곳에 살아 있으면 안 되고, 풀에 근위 소총 사단이 있어야 함 (3.5a)');
+      const [gd, bdes, missing] = x;
+      const lead = bdes[0]!;
+      gd.dead = false; gd.noRebuild = undefined; gd.hex = hex; gd.phaseStartHex = hex;
+      gd.stepsLost = Math.min(missing, gd.steps - 1);
+      gd.orientation = lead.orientation; gd.mode = lead.mode; gd.internal = lead.internal; gd.outOfSupply = lead.outOfSupply;
+      for (const b of bdes) { b.dead = true; b.hex = null; }
+      const cb = cbMarkers(s);
+      cb.guardsPool = (cb.guardsPool ?? []).filter((id) => id !== gd.id);
+      logp(s, `소련 근위 교환 (3.5a 예외): ${hex}의 ${abnCorpsOf(lead)} 공수 군단 여단 ${bdes.length}개 → ${gd.name}${missing ? ` (여단 ${missing}개가 모자라 스텝 ${gd.stepsLost}개 손실)` : ''}. 풀 ${cb.guardsPool.length}개 남음`);
     },
     'gd-exchange-next'(s, _ctx, hex) {
       const p = exchangePair(s, hex);

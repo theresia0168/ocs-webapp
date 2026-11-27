@@ -94,7 +94,7 @@ export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { axisHqServes } from './axisHq';
 export { afterSeaShip, portSourceBlocked, routeBody, seaCapBy, seaRouteBlocked, seaUsedT, SOUTH_BOX_PORT_T } from './ports';
 export { SOUTH_BOX, southBoxInPlay, southBoxStars } from './southBox';
-export { exchangeCandidates, exchangePair, guardsPool } from './guardsExchange';
+export { abnExchange, exchangeCandidates, exchangePair, guardsPool } from './guardsExchange';
 export { GUARDS_EXCHANGE_UNITS } from './guardsExchangeData';
 export { GUARDS_CORPS } from './guardsCorps';
 export { fortresses, fortressOf, fortressProblem, FORTRESS_RANGE, KOR_BNS, korAvailable, korProblem } from './fortress';

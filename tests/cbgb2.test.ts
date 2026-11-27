@@ -10,7 +10,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -541,6 +541,30 @@ describe('근위 교환 (3.5a)', () => {
     expect([old.dead, old.hex, old.noRebuild]).toEqual([true, null, undefined]);
     expect(guardsPool(s)).toEqual([]);
     expect(feat().hexActions!(s, map, hex)).toEqual([]);
+  });
+  it('예외: 공수 군단은 종류·AR 조건 없이 근위 사단으로 — 여단이 모자라면 그만큼 스텝을 잃고 온다', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    const gd = s.units.find((u) => GUARDS_EXCHANGE_UNITS.includes(u.name) && / RD$/.test(u.name) && u.steps >= 3)!;
+    expect(gd).toBeTruthy();
+    gd.arrivesTurn = undefined; gd.dead = true; gd.hex = null; gd.noRebuild = true;
+    cbMarkers(s).guardsPool = [gd.id];
+    const tpl = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat')!;
+    s.units = s.units.filter((u) => !/^Sv 4 Abn Corps /.test(u.name));
+    const hex = tpl.hex!;
+    const mk = (name: string, patch: Partial<typeof tpl> = {}) => { const u = { ...structuredClone(tpl), id: `t-${name}`, name, hex, ar: 0, ...patch }; s.units.push(u); return u; };
+    const b1 = mk('Sv 4 Abn Corps 7 Bde'), b2 = mk('Sv 4 Abn Corps 8 Bde');
+    const b3 = mk('Sv 4 Abn Corps 214 Bde', { hex: 'GB A10.10' }); // 다른 곳에 살아 있으면 안 된다
+    expect(abnExchange(s, hex)).toBeNull();
+    b3.dead = true; b3.hex = null;
+    const x = abnExchange(s, hex)!;
+    expect([x[0].id, x[1].length, x[2]]).toEqual([gd.id, 2, 1]);
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('3.5a'))!;
+    expect(feat.hexActions!(s, map, hex).map((a) => a.id)).toContain('gd-exchange-abn');
+    feat.actions!['gd-exchange-abn']!(s, ctx, hex);
+    expect([gd.dead, gd.hex, gd.stepsLost, gd.noRebuild]).toEqual([false, hex, 1, undefined]);
+    expect([b1.dead, b2.dead]).toEqual([true, true]);
+    expect(guardsPool(s)).toEqual([]);
   });
   it('전차 여단은 전차 여단과만 바꾼다', () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
