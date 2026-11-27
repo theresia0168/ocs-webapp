@@ -340,6 +340,8 @@ export interface GameState {
   lastAirCombat?: import('./air').AirCombatState | null;
   /** 지금(또는 방금) 진행한 항공 임무 하나 — 화면이 요격부터 귀환까지 한 창에서 보여 주고, 끝나면 요약 (화면 전용).
    *  logFrom = 임무를 선언한 때의 기록 줄 위치(임무 식별), done = 요격·공중전·중단·귀환 결정이 모두 끝남, lines = 끝났을 때의 기록 */
+  /** 마지막 명령에서 굴린 주사위 눈 (화면 전용: 굴린 뒤 확인할 때까지 보여 줌) */
+  lastRolls?: number[] | null;
   /** 방금 한 포격 판정 (화면 전용: 포격 창이 과정을 단계별로 보여 줌). id = 판정 때 기록 줄 위치 */
   lastBarrage?: { id: number; hex: string; side: Side; fire: 'artillery' | 'naval' | 'air'; target: 'units' | 'port' | 'airbase' | 'trainbusting'; firers: string[]; strength: number; startCol: string; shifts: string[]; col: string; dice: number[]; result: string; effect: string; spotted?: boolean } | null;
   lastMission?: { side: Side; type: string; target: string; aircraftIds: string[]; logFrom: number; done: boolean; lines?: string[] } | null;

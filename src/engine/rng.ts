@@ -1,6 +1,10 @@
 // 재현 가능한 주사위. 상태(seed)를 GameState에 넣어 되돌리기·리플레이·네트워크 대전에서 같은 결과가 나오게 한다.
 
-export interface RngState { seed: number }
+export interface RngState {
+  seed: number;
+  /** 화면용: 이 명령에서 나온 주사위 눈 (명령 처리 중에만 붙였다가 떼어 GameState.lastRolls로) */
+  trace?: number[];
+}
 
 /** mulberry32 */
 function next(r: RngState): number {
@@ -12,7 +16,9 @@ function next(r: RngState): number {
 }
 
 export function d6(r: RngState): number {
-  return 1 + Math.floor(next(r) * 6);
+  const v = 1 + Math.floor(next(r) * 6);
+  r.trace?.push(v);
+  return v;
 }
 
 export function roll2d6(r: RngState): { total: number; dice: [number, number] } {

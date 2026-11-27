@@ -86,7 +86,7 @@ const REG = {
 function runRolled(c: Ctx, s: GameState, salt: number, inner: unknown): GameState {
   if (!isCommand(inner) || inner.t === 'rolled' || typeof salt !== 'number') throw new RuleError('잘못된 굴림 명령');
   const f = REG[inner.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
-  return f(c, { ...s, rng: { seed: mixSeed(s.rng.seed, salt) } }, ...(inner.a as unknown[]));
+  return f(c, { ...s, rng: { seed: mixSeed(s.rng.seed, salt), ...(s.rng.trace ? { trace: s.rng.trace } : {}) } }, ...(inner.a as unknown[]));
 }
 
 /** 시드에 값 섞기 (32비트 해시) */
@@ -116,7 +116,14 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   const actor = actorOf(s, c);
   const n0 = s.log.length;
   // 고를 것이 없는 전투 단계도 자동으로 넘기지 않음 — 전투 창에서 '결과 확인'·'보급 없음'을 눌러 절차를 끝까지 보게 (autoResolveTrivial은 테스트·도구용으로 남김)
-  const r = f(ctx, s, ...(c.a as unknown[]));
+  // 이 명령에서 굴린 주사위 눈을 모아 둠 (화면이 결과를 보여 주게) — 판정에는 안 씀
+  const s2: GameState = { ...s, rng: { seed: s.rng.seed, trace: [] } };
+  const r0 = f(ctx, s2, ...(c.a as unknown[]));
+  if (r0 === s2) return s;
+  const r = r0;
+  const tr = r.rng.trace;
+  delete r.rng.trace;
+  r.lastRolls = tr && tr.length ? tr : null;
   if (r !== s) syncCarrierPlanes(ctx, s, r); // 18.2c: 항모 탑재기는 항모를 따라감
   if (r !== s) finishInterrupted(s, r); // 6.1g: 다른 유닛이 움직이기 시작하면 앞 유닛의 이동은 끝
   // 항공 임무가 요격·공중전·중단 결정·귀환까지 모두 끝났으면 화면 요약용으로 그 기록을 묶어 둠

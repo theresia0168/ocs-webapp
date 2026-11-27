@@ -528,6 +528,7 @@ const canRoll = (g: GateView, side: Side | undefined): boolean =>
 const allRolled = (g: GateView): boolean => g.rollers.every((r) => (r === 'either' ? g.pressed.length > 0 : g.pressed.includes(r)));
 
 function openGate(c: Command, rollers: Actor[], issuer: Side | undefined): void {
+  rollShow = null;
   gate = { cmd: c, salts: [], label: gateLabel(c), rollers, pressed: [], issuer: issuer ?? null };
   if (net?.role === 'host') net.room.broadcastGate(gateView());
   render();
@@ -553,7 +554,16 @@ function resolveGate(): void {
   gate = null;
   const salt = g.salts.reduce((a, b) => mixSeed(a, b), 0x5eed);
   const c2 = cmd('rolled', salt, g.cmd);
-  try { commit(applyCommand(ctx, game, c2), actorOf(game, c2), c2); } catch (e) {
+  try {
+    const next = applyCommand(ctx, game, c2);
+    // 굴린 눈을 확인할 때까지 보여 줌 (휙 지나가지 않게) — 단계별 주사위 알림이나 전투·공중전·포격 창이 이미 눈을 보여 주면 그쪽에 맡김
+    const shown = (next.notices ?? []).some((n) => n.tone === 'roll' && n.steps?.length)
+      || !!next.airCombat || (!!next.lastAirCombat && next.lastAirCombat !== game.lastAirCombat)
+      || (!!next.pending?.calc && next.pending.id !== game.pending?.id) || (!!next.lastCombat && next.lastCombat !== game.lastCombat)
+      || (!!next.lastBarrage && next.lastBarrage.id !== game.lastBarrage?.id && next.lastBarrage.fire !== 'air');
+    if (next.lastRolls?.length && !shown) rollShow = { label: g.label, dice: next.lastRolls };
+    commit(next, actorOf(game, c2), c2);
+  } catch (e) {
     if (!(e instanceof RuleError)) throw e;
     flash(e.message); render();
   }
@@ -572,7 +582,8 @@ function cancelGate(side: Side | undefined): string | null {
 }
 
 /** 내 화면의 굴림 버튼·취소 */
-function onRollButton(what: 'go' | 'cancel'): void {
+function onRollButton(what: 'go' | 'cancel' | 'ok'): void {
+  if (what === 'ok') { closeRollShow(); return; }
   if (!gate) return;
   const me = mySide();
   if (me === null) return;
@@ -585,9 +596,23 @@ function onRollButton(what: 'go' | 'cancel'): void {
   if (err) flash(err);
 }
 
+/** 방금 굴린 주사위 (직접 굴리기): 확인할 때까지 실제 눈을 보여 줌 */
+let rollShow: { label: string; dice: number[] } | null = null;
+function closeRollShow(): void { rollShow = null; renderGate(); }
+
 function renderGate(): void {
   const el = document.getElementById('rollGate'); if (!el) return;
   const g = gate;
+  if (!g && rollShow) {
+    document.body.classList.remove('gating');
+    el.hidden = false; el.className = '';
+    const d = rollShow.dice;
+    el.innerHTML = `<div class="rgt">🎲 ${esc(rollShow.label)} — 결과</div>`
+      + (d.length <= 6 ? `<div class="rgdice rgres">${d.map((v) => dieHTML(v, 'landed')).join('')}</div>` : '')
+      + `<div class="rgs">${d.length === 2 ? `합 <b>${d[0]! + d[1]!}</b>` : d.length > 2 ? `주사위 ${d.length}개: ${d.join(' · ')}${d.length > 6 ? '' : ''} — 판정은 기록에서` : ''}</div>`
+      + `<div class="rgb"><button class="primary" data-roll="ok">확인 (Enter)</button></div>`;
+    return;
+  }
   // 굴리기를 기다리는 동안 전투·공중전 창과 결정 패널의 결정 버튼을 흐리게 잠금 (명령은 run()이 어차피 막음 — 눌리는 것처럼 보이지 않게)
   document.body.classList.toggle('gating', !!g);
   if (!g) { el.hidden = true; el.innerHTML = ''; return; }
@@ -2004,9 +2029,9 @@ function renderAirFight(): void {
   const el = document.getElementById('airfight'); if (!el) return;
   const live = game.airCombat ?? null;
   const lm = !replay && game.lastMission && game.lastMission.logFrom !== missionClosed ? game.lastMission : null;
-  // 공중전이 끝났어도 임무가 남았거나(중단 여부·대공·귀환) 끝났으면 임무 창이 이어서 — 요약을 닫을 때까지
-  if (!live && lm) { renderMissionWindow(el, lm); return; }
   const done = !live && game.lastAirCombat && acKey(game.lastAirCombat) !== airFightClosed ? game.lastAirCombat : null;
+  // 공중전이 끝나면 먼저 그 결과(마지막 라운드 주사위 포함)를 '다음'을 누를 때까지 보여 주고, 그다음 임무 창이 이어서 — 요약을 닫을 때까지
+  if (!live && !done && lm) { renderMissionWindow(el, lm); return; }
   const ac = live ?? done;
   if (!ac || replay) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
@@ -2081,7 +2106,7 @@ function renderAirFight(): void {
     + `<div class="afzone">${zone}</div>`
     + `<div class="afside right ${otherSide(ac.initSide)}"><h4>${otherKo} · ${roleKo(otherSide(ac.initSide))}</h4><div class="afroster">${ac.otherIds.map(card).join('')}</div></div></div>`
     + (rounds ? `<div class="afrounds">${rounds}</div>` : '')
-    + `<div class="afbtns">${autoBtn}${live ? '' : btn('닫기', 'airclose')}</div>`;
+    + `<div class="afbtns">${autoBtn}${live ? '' : btn(lm ? (lm.done ? '임무 요약 ▶' : '다음 ▶ (임무 계속)') : '닫기', 'airclose')}</div>`;
 }
 
 // ---------------- 지상 전투 창 (9.0) ----------------
@@ -3808,7 +3833,7 @@ async function main(): Promise<void> {
   document.body.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     const rb = t.closest<HTMLElement>('[data-roll]');
-    if (rb) { onRollButton(rb.dataset.roll as 'go' | 'cancel'); return; }
+    if (rb) { onRollButton(rb.dataset.roll as 'go' | 'cancel' | 'ok'); return; }
     const nb = t.closest<HTMLElement>('[data-notice]');
     if (nb) { dismissNotice(nb.dataset.notice as 'one' | 'next' | 'skip' | 'all'); return; }
     const ap = t.closest<HTMLElement>('[data-air-pick]'); // 공중전 창: 카운터를 눌러 고르기 (14.3e)
@@ -3851,6 +3876,7 @@ async function main(): Promise<void> {
       return;
     }
     if (gate && e.key === 'Enter' && !noticeQ.length) { e.preventDefault(); onRollButton('go'); return; }
+    if (!gate && rollShow && (e.key === 'Enter' || e.key === 'Escape') && !noticeQ.length) { e.preventDefault(); closeRollShow(); return; }
     if (replay && !noticeQ.length) {
       const k = e.key === 'ArrowRight' ? 'next' : e.key === 'ArrowLeft' ? 'prev' : e.key === 'Home' ? 'first' : e.key === 'End' ? 'last' : e.key === ' ' ? 'play' : '';
       if (k) { e.preventDefault(); onReplayButton(k); return; }

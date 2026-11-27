@@ -2950,3 +2950,21 @@ describe('공격측 후퇴 도착지 (9.12c)', () => {
     expect(s.units.find((u) => u.id === 'a')!.hex).toBe(want);
   });
 });
+
+describe('굴린 주사위 기록 (화면이 결과를 보여 주게)', () => {
+  it('주사위를 쓰는 명령 뒤 lastRolls에 눈이 남고, 쓰지 않는 명령은 비움', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05', '5.06']);
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '5.05');
+    const d = makeUnit(def('d', 'axis', 'leg', 4), '5.06');
+    let g = mkState([a, d], { dumps: [{ id: 'sa', side: 'allied', hex: '5.05', tokens: 8 }] });
+    g = goto(ctx, g, 'cb.combat');
+    for (const u of g.units) { u.outOfSupply = false; u.mode = null; }
+    const seed0 = g.rng.seed;
+    const g1 = applyCommand(ctx, g, cmd('attack', ['a'], '5.06', { askDefender: false }));
+    expect(g1.lastRolls?.length).toBeGreaterThanOrEqual(4); // 기습 2 + 전투 2
+    expect(g1.lastRolls!.every((v) => v >= 1 && v <= 6)).toBe(true);
+    expect(g1.rng.trace).toBeUndefined();
+    expect(g.rng.seed).toBe(seed0);
+  });
+});
