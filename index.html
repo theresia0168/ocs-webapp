@@ -144,6 +144,18 @@
   .help { font-size:12px; color:var(--muted); line-height:1.6; }
   #tip { position:fixed; pointer-events:none; background:rgba(0,0,0,.8); color:#fff; padding:3px 7px; border-radius:4px; font-size:12px; display:none; z-index:10; }
   /* 오류 알림은 전투·공중전 창(z 25)·대화상자 위에도 보이게 */
+  /* 포격 손실 고르기 (10.0a) — 결과 창 위에도 보이게, 화면 아래쪽 */
+  #lossPick { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:36; width:min(560px, calc(100% - 24px)); max-height:60vh; overflow-y:auto; background:rgba(24,26,31,.98); border:2px solid #d0503f; border-radius:10px; padding:10px 14px; box-shadow:0 10px 30px rgba(0,0,0,.6); font-size:13px; }
+  #lossPick[hidden] { display:none; }
+  #lossPick .lt { font-weight:700; font-size:14px; margin-bottom:6px; }
+  #lossPick .lus { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:6px 0; }
+  #lossPick .lu { display:flex; flex-direction:column; align-items:center; gap:2px; width:96px; background:#2b2f37; border:2px solid transparent; border-radius:6px; padding:4px; cursor:pointer; color:inherit; font:inherit; font-size:11px; }
+  #lossPick .lu > span:nth-of-type(1) { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #lossPick .lu:hover { border-color:#d0503f; }
+  #lossPick .lu img { width:56px; height:56px; border-radius:4px; }
+  #lossPick .lu .k { font-weight:800; color:#ffb3ad; }
+  #lossPick .lu[disabled] { opacity:.45; cursor:default; }
+  #lossPick .nf { display:flex; gap:6px; justify-content:flex-end; margin-top:6px; }
   #flash { position:fixed; left:50%; bottom:24px; z-index:40; transform:translateX(-50%); background:#8a2433; color:#fff; padding:6px 12px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none; }
   #flash.show { opacity:1; }
   #flash.info { background:#24364a; white-space:pre-line; }
@@ -591,7 +603,7 @@
       <div><i class="sw" style="background:rgba(240,200,40,.5)"></i>사령부 보급 범위 · 노란 테두리 = 고른 것</div>
       <div><i class="sw" style="background:#b00020"></i>스택 초과 (빨간 점선 + RE)</div>
     </details>
-  </div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="replayBar" hidden></div><div id="flash"></div><div id="pending"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div></main>
+  </div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="replayBar" hidden></div><div id="flash"></div><div id="pending"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div><div id="lossPick" hidden role="dialog" aria-live="polite"></div></main>
   <section id="logdock" data-tab="log"><div class="rsz rsz-log" data-rsz="log" title="끌어서 기록 칸 높이 조절 (두 번 누르면 기본값)"></div><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logExport" title="기록(게임 로그 + 채팅)을 글 파일로 내려받기">⤓ 내보내기</button><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div><div id="chatbar" hidden><input id="chatIn" type="text" maxlength="300" placeholder="메시지 입력 후 Enter" autocomplete="off"><button id="chatSend" class="primary">보내기</button></div></section>
   <aside id="right"><div class="rsz rsz-right" data-rsz="right" title="끌어서 오른쪽 패널 폭 조절 (두 번 누르면 기본값)"></div>
     <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>

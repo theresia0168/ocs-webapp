@@ -49,7 +49,7 @@ const REG = {
   // 전투
   attack: Actions.attack, beach: Actions.beach, defSupply: Actions.defSupply,
   attackerChoice: Actions.attackerChoice, defenderChoice: Actions.defenderChoice, advance: Actions.advance,
-  rollSurprise: Actions.rollSurprise, rollCombat: Actions.rollCombat, resultStep: Actions.resultStep,
+  rollSurprise: Actions.rollSurprise, rollCombat: Actions.rollCombat, resultStep: Actions.resultStep, chooseLoss: Actions.chooseLoss,
   // 옛 기보 호환: Sicily II 3.3d 명령은 이제 titleCmd('airborneTrade'·'airborneSkip') — 옛 이름은 넘겨 주기만
   tradeAirborne: (c: Ctx, s: GameState, extraId: string, deadId: string, port: HexId) => Actions.titleCmd(c, s, 'airborneTrade', extraId, deadId, port),
   skipAirborneTrade: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'airborneSkip'),
@@ -109,11 +109,17 @@ export const isCommand = (x: unknown): x is Command =>
   !!x && typeof x === 'object' && typeof (x as Command).t === 'string' && Object.hasOwn(REG, (x as Command).t) && Array.isArray((x as Command).a);
 
 /** 명령 실행 → 새 상태 (규칙 위반이면 RuleError). 고를 것이 없는 전투 단계는 바로 처리 (되돌리기 한 번에 묶임) */
+const LOSS_OK = new Set<string>(['chooseLoss', 'airPick', 'airAuto', 'chooseReturn', 'chooseIntercept', 'chooseBaseDefense', 'chooseMissionAbort', 'setPortHits', 'setShipping', 'setGroundSupport', 'toggleSupplyPrefer']);
 export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   if (!isCommand(c)) throw new RuleError('알 수 없는 명령');
   const f = REG[c.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
   // 18.2: 아직 항모에 안 묶인 탑재기(이전 저장·시작 배치)는 명령 전에 묶어 둠 — 첫 명령(정비 등)부터 항모 기지로
   if (unattachedCarrierPlanes(s)) { const t = JSON.parse(JSON.stringify(s)) as GameState; syncCarrierPlanes(ctx, t, t); s = t; }
+  // 10.0a: 포격 손실 고르기가 남았으면 그것부터 (항공 임무의 공중전·귀환 결정과 지도 표시 조정은 그대로 진행할 수 있음)
+  if (s.pendingLoss) {
+    const t = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;
+    if (!LOSS_OK.has(t)) throw new RuleError(`먼저 ${s.pendingLoss.hex} 포격 손실 ${s.pendingLoss.n}스텝을 낼 유닛을 고르세요 (10.0a — ${s.pendingLoss.side === 'axis' ? '추축' : '연합'})`);
+  }
   const actor = actorOf(s, c);
   const n0 = s.log.length;
   // 고를 것이 없는 전투 단계도 자동으로 넘기지 않음 — 전투 창에서 '결과 확인'·'보급 없음'을 눌러 절차를 끝까지 보게 (autoResolveTrivial은 테스트·도구용으로 남김)
@@ -196,6 +202,7 @@ export type Actor = Side | 'either';
 export function actorOf(s: GameState, c: Command): Actor {
   if (c.t === 'rolled') return isCommand(c.a[1]) ? actorOf(s, c.a[1]) : 'either';
   if (c.t === 'airAuto') return c.a[0]; // 자기 진영의 고르기만 자동으로
+  if (c.t === 'chooseLoss' && s.pendingLoss) return s.pendingLoss.side; // 10.0a: 포격 손실은 목표 쪽이 고름
   if (s.airCombat) return airCombatWaiting(s)?.side ?? 'either'; // 14.3e: 고를 차례인 쪽
   if (s.pendingReturn) return s.pendingReturn.side; // 14.1c: 임무측이 귀환 기지를 고름
   if (s.pendingIntercept) return s.pendingIntercept.stage === 'abort' ? s.pendingIntercept.side : otherSide(s.pendingIntercept.side); // 14.5 요격은 방어측, 14.3d 임무기 이탈은 임무측이 고름

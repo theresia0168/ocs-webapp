@@ -6,11 +6,11 @@ import type { MapData, TerrainKey } from './mapdata';
 import { airbaseAt, combatUnitsAt, dgHex, hedgehogAt, logp, trimActiveAir, RuleError, unitById, type GameState } from './game';
 import { d6, roll2d6 } from './rng';
 import { currentStep, actingSide } from './sequence';
-import { applyStepLosses, payBarrageSupply, type Ctx, type SupplyPlan } from './supply';
+import { applyStepLosses, loseStep, payBarrageSupply, type Ctx, type SupplyPlan } from './supply';
 import {
   BARRAGE_COLUMNS, BARRAGE_TABLE, densityShift, FACILITY_COLUMNS, FACILITY_TABLE, shipToShore,
 } from '../rules/ocs43-charts';
-import { currentRE, face, isCombatUnit, isMultiShip, onMap, otherSide, type Side, type Unit } from './units';
+import { currentRE, face, isCombatUnit, isMultiShip, onMap, otherSide, stepsLeft, type Side, type Unit } from './units';
 
 export type FireType = 'artillery' | 'air' | 'naval';
 
@@ -92,18 +92,47 @@ export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targe
   }
   let effect = res;
   const dgAll = () => { dgHex(s, hex, targetSide); };
+  // 10.0a: 스텝 손실은 목표 쪽 플레이어가 유닛을 고름 — 고를 것이 있으면(유닛 둘 이상, 다 없어지지 않음) 손실 고르기 대기
+  const takeLoss = (n: number, why: string): boolean => {
+    const alive = targets.filter((u) => !u.dead);
+    const steps = alive.reduce((a, u) => a + stepsLeft(u), 0);
+    if (alive.length > 1 && steps > n && !s.pendingLoss) { s.pendingLoss = { hex, side: targetSide, n, why }; return true; }
+    applyStepLosses(s, targets, n, false);
+    return false;
+  };
+  let waits = false;
   if (res === 'DG') dgAll();
   else if (res === '1/2') {
     const die = d6(s.rng);
-    if (die >= 4) { applyStepLosses(s, targets, 1, false); effect = `1/2 (주사위 ${die}: 1스텝 + DG)`; } else effect = `1/2 (주사위 ${die}: DG만)`;
-    dgAll();
-  } else if (/^\d$/.test(res)) { applyStepLosses(s, targets, Number(res), false); dgAll(); }
+    if (die >= 4) { dgAll(); waits = takeLoss(1, '포격 1/2'); effect = `1/2 (주사위 ${die}: 1스텝 + DG)`; } else { effect = `1/2 (주사위 ${die}: DG만)`; dgAll(); }
+  } else if (/^\d$/.test(res)) { dgAll(); waits = takeLoss(Number(res), `포격 ${res}`); }
+  if (waits) effect += ' — 잃을 유닛은 목표 쪽이 고름 (10.0a)';
   // 18.6a H: 이 포격으로 방어 유닛이 모두 없어졌으면 기록 (그 헥스로의 해안 강습은 ALT로 해결)
-  if (!combatUnitsAt(s, hex, targetSide).length) (s.barrageClearedHexes ??= []).push(hex);
+  else if (!combatUnitsAt(s, hex, targetSide).length) (s.barrageClearedHexes ??= []).push(hex);
   const line = `포격 ${hex}: 포격력 ${+strength.toFixed(2)}, 열 ${colLabel(col)}${notes.length ? ' (' + notes.join(', ') + ')' : ''}, 굴림 ${r.total} → ${effect === '-' ? '효과 없음' : effect}`;
   s.lastBarrage = { id: s.log.length, hex, side: otherSide(targetSide), fire: o.fireType === 'naval' ? 'naval' : o.fireType === 'air' ? 'air' : 'artillery', target: 'units', firers: o.firers ?? [], strength, startCol: colLabel(startCol), shifts: notes, col: colLabel(col), dice: [...r.dice], result: res, effect: effect === '-' ? '효과 없음' : effect, spotted };
   logp(s, line);
   return line;
+}
+
+/** 포격 손실 고르기 (10.0a): 목표 쪽이 스텝을 잃을 유닛을 손실 수만큼 (같은 유닛을 여러 번 골라도 됨) */
+export function chooseBarrageLoss(s: GameState, unitIds: string[]): void {
+  const pl = s.pendingLoss;
+  if (!pl) throw new RuleError('고를 포격 손실이 없음');
+  if (unitIds.length !== pl.n) throw new RuleError(`스텝을 잃을 유닛을 ${pl.n}번 고르세요 (같은 유닛을 여러 번 골라도 됨)`);
+  const left = new Map<string, number>();
+  for (const u of combatUnitsAt(s, pl.hex, pl.side)) left.set(u.id, stepsLeft(u));
+  for (const id of unitIds) {
+    const n = left.get(id);
+    if (n === undefined) throw new RuleError('그 헥스의 포격받은 유닛만');
+    if (n <= 0) throw new RuleError('남은 스텝보다 많이 고름');
+    left.set(id, n - 1);
+  }
+  const names: string[] = [];
+  for (const id of unitIds) { const u = s.units.find((x) => x.id === id)!; loseStep(s, u); names.push(u.name); }
+  logp(s, `  포격 손실 ${pl.n}스텝 (${pl.why}): ${names.join(', ')} — 목표 쪽이 고름 (10.0a)`);
+  if (!combatUnitsAt(s, pl.hex, pl.side).length) (s.barrageClearedHexes ??= []).push(pl.hex);
+  s.pendingLoss = null;
 }
 
 function colLabel(i: number): string {

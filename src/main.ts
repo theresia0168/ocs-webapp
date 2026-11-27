@@ -1110,6 +1110,28 @@ function onPlaceClick(place: string, m: ClickMods): void {
 }
 
 /** 펼친 스택 칸 (지도 아래쪽): 지도 위에 띄우지 않아 이웃 헥스를 가리지 않음. 카운터를 누르면 고르고 접힘 (Ctrl·여러 개 고르기면 그대로) */
+/** 포격 손실 고르기 (10.0a): 목표 쪽 플레이어가 손실 수만큼 유닛을 누름 (같은 유닛 여러 번 가능) */
+let lossQ: string[] = [];
+let lossQKey = '';
+function renderLossPick(): void {
+  const el = document.getElementById('lossPick'); if (!el) return;
+  const pl = game.pendingLoss;
+  if (!pl || replay) { el.hidden = true; el.innerHTML = ''; lossQ = []; return; }
+  const key = `${pl.hex}|${pl.side}|${pl.n}|${game.log.length}`;
+  if (key !== lossQKey) { lossQKey = key; lossQ = []; }
+  el.hidden = false;
+  const me = mySide();
+  const mine = me === undefined || me === pl.side;
+  const us = game.units.filter((u) => u.hex === pl.hex && u.side === pl.side && !u.dead && isCombatUnit(u));
+  const count = (id: string) => lossQ.filter((x) => x === id).length;
+  el.innerHTML = `<div class="lt">💥 ${hexLink(pl.hex)} 포격 손실 ${pl.n}스텝 (${esc(pl.why)}) — ${SIDE_KO[pl.side]}가 고름 (10.0a)</div>`
+    + (mine
+      ? `<div class="muted">스텝을 잃을 유닛을 ${pl.n}번 누르세요. 같은 유닛을 여러 번 눌러도 됩니다 (포격 손실은 AR 유닛 먼저·고르게 나누기 규칙이 없음, 9.11c)</div>`
+        + `<div class="lus">${us.map((u) => { const k = count(u.id), left = stepsLeft(u) - k; return `<button class="lu" data-act="lossq:${u.id}" ${left <= 0 || lossQ.length >= pl.n ? 'disabled' : ''} title="${esc(u.name)}">${thumb(faceImage(u), '')}<span>${esc(u.name)}</span><span class="muted">남은 스텝 ${stepsLeft(u)}${k ? ` → <span class="k">${left}</span>` : ''}</span></button>`; }).join('')}</div>`
+        + `<div class="nf">${lossQ.length ? btn('다시 고르기', 'lossq:reset') : ''}${lossQ.length === pl.n ? btn(`손실 ${pl.n}스텝 확정`, 'lossq:go') : `<button disabled>${lossQ.length} / ${pl.n}</button>`}</div>`
+      : `<div class="muted">${SIDE_KO[pl.side]} 플레이어가 잃을 유닛을 고르는 중…</div>`);
+}
+
 /** 펼친 스택 칸에서 길게 눌러 메뉴를 열었음 (뒤따르는 탭을 무시) */
 let dockLongFired = false;
 function renderStackDock(): void {
@@ -3112,6 +3134,7 @@ function render(): void {
     over: overList(),
   };
   renderStackDock();
+  renderLossPick();
   const vs = naturalViewer();
   // 가림을 미루는 중 (앞 플레이어가 결과 알림을 보는 중 — 화면은 앞 플레이어 시점 그대로). 알림을 다 보면 dismissNotice가 가림을 띄운다.
   // 그 사이 차례가 다시 바뀌면 기다릴 진영만 바꾸고, 앞 플레이어에게 돌아오면 가림 없이 그대로
@@ -3636,6 +3659,11 @@ async function onAct(a: string): Promise<void> {
       atkAr = ch[(Math.max(0, cur) + 1) % ch.length]?.id ?? null; render(); break;
     }
     case 'cbdar': defAr = x!; render(); break;
+    case 'lossq':
+      if (x === 'reset') lossQ = [];
+      else if (x === 'go') { if (run(cmd('chooseLoss', [...lossQ]))) lossQ = []; }
+      else if (game.pendingLoss && lossQ.length < game.pendingLoss.n) lossQ.push(x!);
+      render(); break;
     case 'arpick': if (x === 'a') atkAr = y!; else if (x === 'o') ovAr = y!; else defAr = y!; render(); break;
     case 'cbloss': {
       // 누른 차례대로 AR 다음 손실 순서 (다시 누르면 뺌)

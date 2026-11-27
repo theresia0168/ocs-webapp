@@ -574,6 +574,8 @@ export const Actions = {
   rollSurprise: (_ctx: Ctx, p: GameState) => act(p, (s) => C.rollSurprise(s)),
   /** 전투 굴림 (9.9) */
   rollCombat: (_ctx: Ctx, p: GameState) => act(p, (s) => C.rollCombat(s)),
+  /** 포격 손실 고르기 (10.0a, 목표 쪽) */
+  chooseLoss: (_ctx: Ctx, p: GameState, ids: string[]) => act(p, (s) => B.chooseBarrageLoss(s, ids), true),
   /** 결과 적용 한 단계 (손실 → 옵션 → 후퇴) */
   resultStep: (ctx: Ctx, p: GameState, a: C.ResultAct) => act(p, (s) => C.resultStep(s, ctx, a)),
   overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false, plan?: Record<string, number>, arAttacker?: string) => act(p, (s) => {

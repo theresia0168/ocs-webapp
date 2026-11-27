@@ -10,6 +10,7 @@ import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
 import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, railRoute, runSupplyPhase, type Ctx } from '../src/engine/supply';
 import { dropUnitsAt } from '../src/engine/air';
+import { resolveUnitBarrage } from '../src/engine/barrage';
 import { oddsColumn, previewAttack, retreatOptions, specializedCombat } from '../src/engine/combat';
 import { enemyZoc } from '../src/engine/movement';
 import { loyaltyTests } from '../src/rules/sicily2/loyalty';
@@ -2174,6 +2175,29 @@ describe('공수 강하 계획 (14.10b·c)', () => {
     const g3 = Actions.changeDropPlan(g2, 'p', 'delay');
     expect(g3.dropPlans[0]!.turn).toBe(t + 3);
     expect(Actions.changeDropPlan(g3, 'p', 'cancel').dropPlans).toEqual([]);
+  });
+});
+
+describe('포격 손실은 목표 쪽이 고름 (10.0a)', () => {
+  it('유닛이 둘 이상이면 손실 고르기 대기 — 그동안 다른 행동은 막히고, 고른 유닛이 스텝을 잃음 (같은 유닛 두 번도 가능)', () => {
+    const ctx = ctxOf(synth({}, [], 12));
+    let found: GameState | null = null;
+    for (let seed = 1; seed <= 300 && !found; seed++) {
+      const g = mkState([makeUnit(def('a', 'axis', 'leg', 4, { steps: 3, re: 3 }), '5.06'), makeUnit(def('b', 'axis', 'leg', 4, { steps: 2, re: 2 }), '5.06')]);
+      g.rng.seed = seed;
+      resolveUnitBarrage(g, ctx.map, '5.06', 'axis', 40, { fireType: 'artillery', spotted: true });
+      if (g.pendingLoss && g.pendingLoss.n >= 2) found = g;
+    }
+    expect(found).toBeTruthy();
+    const g = found!;
+    expect(g.units.every((u) => u.stepsLost === 0)).toBe(true); // 아직 안 뗌
+    expect(() => applyCommand(ctx, g, cmd('next'))).toThrow(/10\.0a/);
+    expect(() => Actions.chooseLoss(ctx, g, ['a'])).toThrow(RuleError); // 손실 수만큼
+    const ids = Array.from({ length: g.pendingLoss!.n }, () => 'a');
+    const g2 = Actions.chooseLoss(ctx, g, ids);
+    expect(g2.pendingLoss).toBeNull();
+    expect(g2.units.find((u) => u.id === 'a')!.stepsLost).toBe(ids.length);
+    expect(g2.units.find((u) => u.id === 'b')!.stepsLost).toBe(0);
   });
 });
 

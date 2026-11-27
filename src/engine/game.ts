@@ -328,6 +328,8 @@ export interface GameState {
   repls: Record<Side, { pax: number; eq: number; air: number; choice: number }>;
   /** 보충을 국적 그룹별로 따로 받는 타이틀(GameRules.replGroupOf, 예: Sicily II 1.7a 진영별)의 그룹 풀. 그 그룹 유닛만 재건에 쓴다 */
   replsGroup?: Record<string, { pax: number; eq: number; air: number; choice: number }>;
+  /** 포격 손실 고르기 대기 (10.0a: 목표 쪽 플레이어가 어느 유닛이 스텝을 잃을지 고름 — 9.11c 분배는 적용 안 됨) */
+  pendingLoss?: { hex: HexId; side: Side; n: number; why: string } | null;
   /** 공수 강하 계획 (14.10b) */
   dropPlans: Array<{ unitId: string; hex: HexId; turn: number }>;
   /** 진지·기지 공사 기록: 헥스 → 턴 */
