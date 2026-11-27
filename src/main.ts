@@ -2787,7 +2787,7 @@ function renderCombatFight(): void {
     const outcome = !alive.length ? '공격측 전멸'
       : alive.some((u) => u.hex === p.defenderHex) ? `공격 유닛이 ${p.defenderHex}로 전진${p.overrun ? ' (오버런 필수 전진, 8.0)' : ''}`
       : p.attackerRetreated ? `공격측 후퇴 — 전진 없음${p.overrun ? ', 이번 이동 끝 (8.1f)' : ''}`
-      : combatUnitsAt(game, p.defenderHex, dside).length ? `방어측이 ${p.defenderHex}를 지킴${p.overrun ? ' — 남은 MP로 이어서 이동·오버런 가능' : ''}` : '전진하지 않음';
+      : combatUnitsAt(game, p.defenderHex, dside).length ? `방어측이 ${p.defenderHex} 헥스를 지킴${p.overrun ? ' — 남은 MP로 이어서 이동·오버런 가능' : ''}` : '전진하지 않음';
     status = `${kindKo} 끝 — ${esc(r.text)} · ${esc(outcome)}`;
     btns = btn('닫기', 'cbclose');
   } else if (p.stage === 'defSupply') {
@@ -2846,7 +2846,7 @@ function renderCombatFight(): void {
   } else if (p.stage === 'advance') {
     const can = p.suppliedAttackers.map(U).filter((u) => u && !u.dead);
     const n = can.filter((u) => sel.has(u.id)).length;
-    status = mine ? `${p.defenderHex}가 비었습니다 — 전진할 유닛을 누르세요 (9.12g, 지도에서 눌러도 됨)` : wait(aside);
+    status = mine ? `${p.defenderHex} 헥스가 비었습니다 — 전진할 유닛을 누르세요 (9.12g, 지도에서 눌러도 됨)` : wait(aside);
     if (mine) btns = btn('전진 안 함', 'adv:none') + btn('전부 전진', 'adv:all') + (n ? btn(`고른 유닛 전진 (${n})`, 'adv:sel') : '');
   }
   frame(`${kindKo} → ${hexLink(p.defenderHex)}`, p.beach ? '18.6' : p.overrun ? '8.0 · 9.0' : '9.0', status, left, zone, right, below, btns, `${live ? 'L' : 'D'}|${p.id}|${p.stage}`);
@@ -2986,7 +2986,7 @@ function renderPendingInner(): void {
     parts.push(`<div class="btns">${b.join('')}</div>`);
   } else if (p.stage === 'advance') {
     const can = p.suppliedAttackers.map((id) => U(id)).filter((u) => u && !u.dead);
-    parts.push(`<div>방어 헥스 ${p.defenderHex}가 비었습니다. 전진할 유닛을 고르세요 (9.12g — 지도에서 클릭해도 됨)</div>`
+    parts.push(`<div>방어 헥스 ${p.defenderHex}에 아무도 없습니다. 전진할 유닛을 고르세요 (9.12g — 지도에서 클릭해도 됨)</div>`
       + can.map((u) => `<label class="uhead"><input type="checkbox" data-sel="${u.id}" ${sel.has(u.id) ? 'checked' : ''}> ${thumb(faceImage(u))} <span class="uname ${u.side}">${esc(u.name)}</span> <span class="muted">${u.hex}</span></label>`).join('')
       + `<div class="btns">${btn(`고른 유닛 전진 (${can.filter((u) => sel.has(u.id)).length})`, 'adv:sel')}${btn('전부 전진', 'adv:all')}${btn('전진 안 함', 'adv:none')}</div>`);
   }
