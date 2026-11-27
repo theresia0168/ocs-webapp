@@ -54,6 +54,10 @@ export interface GameRules {
   portUsable?(hex: HexId, side: Side): boolean;
   /** 게임 규칙이 이 해상 수송 경로를 막는 이유 (없으면 null). 예: Case Blue — 흑해와 카스피해는 이어져 있지 않고, 아조프해는 케르치 해협을 가진 쪽만 */
   seaRouteBlocked?(s: GameState, side: Side, from: string, to: string, loadT?: number): string | null;
+  /** 방어 전투 보급이 공짜인 타이틀 전용 경우 (공짜면 기록에 남길 글, 아니면 null). 예: Case Blue 2.4 요새 안의 추축 방어 */
+  freeDefenseSupply?(s: GameState, ctx: { map: MapData; rules: GameRules }, defenders: Unit[]): string | null;
+  /** 항공 정비(15.1)가 공짜인 타이틀 전용 경우 (공짜면 글, 아니면 null). 예: Case Blue 2.4 요새 — 기지마다 전투기 하나 */
+  freeRefit?(s: GameState, ctx: { map: MapData; rules: GameRules }, side: Side, base: string, planes: Aircraft[]): string | null;
   /** 이 진영의 철도 수송을 항공 저지처럼 두 배로 만드는 타이틀 전용 헥스 (13.3a의 ×2와 겹치지 않음). 예: Case Blue 4.4 파르티잔의 철도 차단 */
   railInterdicted?(s: GameState, side: Side): HexId[];
   /** 해상 수송이 끝난 뒤 (s는 복사본). 타이틀이 바다별 수송량·박스 항구 용량을 따로 셀 때 쓴다 (예: Case Blue 흑해·카스피해) */

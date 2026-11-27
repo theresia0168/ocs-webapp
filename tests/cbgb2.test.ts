@@ -5,12 +5,12 @@ import { hexDistance, setAxialCoords } from '../src/engine/hexgrid';
 import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata';
 import { reachable, search, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
-import { inTraceSupply, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
+import { inTraceSupply, payDefenseSupply, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -293,6 +293,50 @@ describe('항구 (1.7)', () => {
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G29.33');
     set(['CB F55.08'], 'allied');
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G29.33');
+  });
+});
+
+describe('요새 (2.4)', () => {
+  const feat = () => CB_FEATURES.find((f) => f.name.startsWith('2.4'))!;
+  it('보급선이 끊긴 추축 유닛이 있는 도시에서만 선언. 요새 안의 방어 전투 보급은 공짜, 보급선이 이어지면 요새가 없어진다', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    const city = STALINGRAD[0]!;
+    expect(map.hex(city)!.features.settlement).toMatch(/City/);
+    // 스탈린그라드에 추축 유닛을 고립시켜 둔다 (소련 뒤쪽 — 보급선 없음)
+    const ge = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat' && u.steps >= 2).slice(0, 2);
+    for (const u of s.units) if (u.hex === city) u.hex = null;
+    for (const u of ge) { u.hex = city; u.orientation = 'combat'; u.mode = null; u.internal = 'ok'; }
+    s.dumps = s.dumps.filter((d) => d.side !== 'axis');
+    expect(inTraceSupply(s, ctx, ge[0]!)).toBe(false);
+    expect(fortressProblem(s, ctx, 'CB K30.05')).toMatch(/대도시·소도시/);
+    expect(feat().hexActions!(s, map, city).map((a) => a.id)).toEqual(['fortress']);
+    // 선언 전: 보급이 없으니 내부 비축을 쓴다
+    const before = payDefenseSupply(structuredClone(s), ctx, structuredClone(ge), false);
+    expect(before.note).toMatch(/내부 비축/);
+    feat().actions!.fortress!(s, ctx, city);
+    expect(fortresses(s)).toEqual([city]);
+    expect(fortressOf(s, city)).toBe(city);
+    expect(feat().hexActions!(s, map, city).map((a) => a.id)).toEqual(['fortress-end']);
+    const after = payDefenseSupply(s, ctx, ge, false);
+    expect(after).toEqual({ supplied: true, note: expect.stringMatching(/방어 전투 보급 공짜 \(2\.4 4\)/) });
+    expect(ge.every((u) => u.internal === 'ok')).toBe(true);
+    // 소련 방어에는 해당 없음
+    const sv = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat')!;
+    expect(CBGB2_RULES.freeDefenseSupply!(s, ctx, [sv])).toBeNull();
+    // 보급선이 다시 이어지면 (늘 보급으로 치면) 요새가 없어진다
+    const linked = { ...ctx, rules: { ...ctx.rules, alwaysSupplied: () => true } };
+    expect(CBGB2_RULES.freeDefenseSupply!(s, linked, ge)).toBeNull();
+    expect(fortresses(s)).toEqual([]);
+  });
+  it('보급선이 이어진 도시에는 선언할 수 없다. 해제 버튼', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    const linked = { ...ctx, rules: { ...ctx.rules, alwaysSupplied: () => true } };
+    const u = s.units.find((x) => x.side === 'axis' && onMap(x) && x.kind === 'combat')!;
+    u.hex = STALINGRAD[0]!;
+    expect(fortressProblem(s, linked, STALINGRAD[0]!)).toMatch(/보급선이 끊긴 추축 유닛/);
+    cbMarkers(s).fortresses = [STALINGRAD[0]!];
+    feat().actions!['fortress-end']!(s, ctx, STALINGRAD[0]!);
+    expect(fortresses(s)).toEqual([]);
   });
 });
 

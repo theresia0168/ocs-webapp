@@ -52,6 +52,7 @@ import { cbRebuild } from './rebuild';
 import { redAirBlocked } from './redAirForce';
 import { afterSeaShip, portSourceBlocked, seaRouteBlocked } from './ports';
 import { guardsAirFeature } from './guardsAir';
+import { fortressFeature, fortressFreeDefense, fortressFreeRefit } from './fortress';
 import { guardsCorpsFeature } from './guardsCorps';
 import { ooaFeature } from './ooa';
 import { partisanRailCuts, partisansFeature } from './partisans';
@@ -96,6 +97,7 @@ export { SOUTH_BOX, southBoxInPlay, southBoxStars } from './southBox';
 export { exchangeCandidates, exchangePair, guardsPool } from './guardsExchange';
 export { GUARDS_EXCHANGE_UNITS } from './guardsExchangeData';
 export { GUARDS_CORPS } from './guardsCorps';
+export { fortresses, fortressOf, fortressProblem, FORTRESS_RANGE } from './fortress';
 export { ooaNotesDue } from './ooa';
 export { partisanBnProblem, partisanBns, partisanRaidProblem, partisanRailCuts, partisanRailProblem, partisansLeft, partisanZone, raidStrength } from './partisans';
 export { OOA_NOTES } from './ooaData';
@@ -115,7 +117,7 @@ export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
+export const CB_FEATURES: CbFeature[] = [southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
@@ -198,6 +200,8 @@ export const CBGB2_RULES: GameRules = {
   portCapacityT: cbPortCapacityT,
   seaRouteBlocked, // 1.7: 같은 바다의 항구끼리만, 바다별 수송량, 남쪽 끝 박스 항구 3 SP
   afterSeaShip,
+  freeDefenseSupply: fortressFreeDefense, // 2.4 4
+  freeRefit: fortressFreeRefit, // 2.4 3
   railInterdicted: (s, side) => (side === 'axis' ? partisanRailCuts(s) : []), // 4.4 1: 파르티잔이 차단한 철도 헥스를 지나는 추축 철도 수송은 두 배
   // 3.3 남쪽 끝 박스: 소련 유닛이 별 헥스와 오가는 박스, 해상 수송의 출발·도착지
   boxes: southBoxes,

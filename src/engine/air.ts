@@ -160,11 +160,14 @@ export function refit(s: GameState, ctx: Ctx, base: string, aircraftIds: string[
   if (enemyZoc(s, ctx.map, side).has(base) && !negatedHexes(s, side).has(base)) throw new RuleError('적 ZOC 안 기지는 정비 불가 (15.1C)');
   const activeNow = s.aircraft.filter((a) => a.base === base && a.active && !a.dead).length;
   if (activeNow + planes.length > activeLimit(s, base)) throw new RuleError(`활성 항공기 한도 ${activeLimit(s, base)} (14.2a)`);
-  const acc = accessibleDumps(s, ctx, side, base, null);
-  if (!payTokens(acc, 1)) throw new RuleError('정비 1T를 받을 보급 저장소 없음 (15.1B)');
+  const free = ctx.rules.freeRefit?.(s, ctx, side, base, planes) ?? null;
+  if (!free) {
+    const acc = accessibleDumps(s, ctx, side, base, null);
+    if (!payTokens(acc, 1)) throw new RuleError('정비 1T를 받을 보급 저장소 없음 (15.1B)');
+  }
   ab.refitted = true;
   for (const a of planes) a.active = true;
-  logp(s, `${base}: ${planes.map((a) => a.name).join(', ')} 정비 (1T)`);
+  logp(s, `${base}: ${planes.map((a) => a.name).join(', ')} 정비 (${free ?? '1T'})`);
 }
 
 // ---------------- 감소한 항공기 통합 (13.9 4) ----------------

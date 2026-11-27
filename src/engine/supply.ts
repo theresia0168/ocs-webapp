@@ -257,6 +257,7 @@ export function payAttackSupply(s: GameState, ctx: Ctx, attackers: Unit[], plan?
 export function payDefenseSupply(s: GameState, ctx: Ctx, defenders: Unit[], withhold: boolean, plan?: SupplyPlan): { supplied: boolean; note: string; /** 보급 받은 스택 안에서도 보급 없이 싸우는 유닛 (12.10c: 내부 비축이 고갈된 유닛) */ unsupplied?: string[] } {
   if (!defenders.length) return { supplied: true, note: '' };
   if (withhold) return { supplied: false, note: '방어측 전투 보급 보류 → 1/2 (9.5 B)' };
+  { const free = ctx.rules.freeDefenseSupply?.(s, ctx, defenders); if (free) return { supplied: true, note: free }; }
   const re = defenders.reduce((a, u) => a + currentRE(u), 0);
   const cost = re <= 1 ? 1 : 2;
   const side = defenders[0]!.side;
