@@ -1,6 +1,6 @@
 // 지도 캔버스: 이동·확대, 헥스 강조, 유닛·보급 저장소·시설·항공기·함선 표시. 게임 규칙은 모른다.
 
-import { hexCorners, hexId, pixelToHex } from '../engine/hexgrid';
+import { hexCorners, hexId, hexRadius, pixelToHex } from '../engine/hexgrid';
 import type { HexId } from '../engine/hexgrid';
 import type { MapData } from '../engine/mapdata';
 import type { ReachNode } from '../engine/movement';
@@ -857,6 +857,28 @@ export class MapView {
   }
 
   /** 시설 카운터 (그림이 없으면 글자 배지) */
+  /**
+   * 한 헥스 안의 고정 자리 (평평한 윗변 헥스, 반지름 R = 63px 기준을 지도 격자에 맞춰 늘이고 줄임).
+   * 모든 자리가 그 헥스 안에 들어가 이웃 헥스의 것과 겹치지 않는다:
+   *  가운데 = 지상 스택(함선도 같은 자리), 왼쪽 꼭짓점 = 보급 저장소, 오른쪽 꼭짓점 = 항공기,
+   *  아래 왼쪽 = 진지, 아래 오른쪽 = 항공 기지, 위 띠 = 승점 별·항구 피해·게임 마커
+   */
+  private slots() {
+    const k = hexRadius(this.map.grid) / 63.27;
+    const sq = (S: number, x: number, y: number) => ({ S: S * k, x: x * k, y: y * k });
+    return {
+      k,
+      ground: sq(56, -28, -36),
+      sp: sq(30, -60, -21),
+      air: sq(30, 30, -21),
+      hog: sq(28, -30, 24),
+      ab: sq(28, 2, 24),
+      marker: sq(30, -15, -55),
+      star: { x: -24 * k, y: -42 * k, r: 11 * k },
+      port: { x: 16 * k, y: -44 * k },
+    };
+  }
+
   private drawFacilityCounter(img: string, x: number, y: number, S: number, side: 'allied' | 'axis', fallback: string): void {
     const c = this.ctx, im = this.counterImage(img);
     if (!im) { this.badge(x + S / 2, y + S / 2, fallback, SIDE_INK[side], '#fff', 12); return; }
@@ -866,27 +888,28 @@ export class MapView {
   }
 
   private drawFacilities(g: GameState): void {
+    const L = this.slots();
     for (const vh of g.victoryHexes ?? []) {
       const h = this.map.hex(vh); if (!h) continue;
-      const c = this.ctx;
-      c.save(); c.translate(h.px.x, h.px.y + 42);
+      const c = this.ctx, st = L.star;
+      c.save(); c.translate(h.px.x + st.x, h.px.y + st.y);
       c.beginPath();
-      for (let i = 0; i < 10; i++) { const r = i % 2 ? 7 : 16, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(r * Math.cos(a), r * Math.sin(a)); }
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? st.r * 0.45 : st.r, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(r * Math.cos(a), r * Math.sin(a)); }
       c.closePath(); c.fillStyle = '#ffd21f'; c.fill(); c.strokeStyle = '#5a3d00'; c.lineWidth = 2; c.stroke(); c.restore();
     }
     // 진지 (16.0)·항공 기지 (15.0) 카운터: 헥스 아래쪽 왼편·오른편, 유닛 스택 밑에 깔린다
-    for (const hh of g.hedgehogs) { const h = this.map.hex(hh.hex); if (h) this.drawFacilityCounter(`Hedgehog_${Math.min(4, Math.max(1, hh.level))}.png`, h.px.x - 56, h.px.y + 8, 40, hh.side, `진지${hh.level}`); }
+    for (const hh of g.hedgehogs) { const h = this.map.hex(hh.hex); if (h) this.drawFacilityCounter(`Hedgehog_${Math.min(4, Math.max(1, hh.level))}.png`, h.px.x + L.hog.x, h.px.y + L.hog.y, L.hog.S, hh.side, `진지${hh.level}`); }
     for (const b of g.airbases) {
       const h = this.map.hex(b.hex); if (!h) continue;
-      if (b.strip) this.badge(h.px.x + 34, h.px.y + 38, '비행장', SIDE_INK[b.side], '#fff', 12);
-      else this.drawFacilityCounter(`Airbase_${b.side}_${Math.min(3, Math.max(1, b.level))}.png`, h.px.x + 16, h.px.y + 8, 40, b.side, `✈${b.level}`);
+      if (b.strip) this.badge(h.px.x + L.ab.x + L.ab.S / 2, h.px.y + L.ab.y + L.ab.S / 2, '비행장', SIDE_INK[b.side], '#fff', 11);
+      else this.drawFacilityCounter(`Airbase_${b.side}_${Math.min(3, Math.max(1, b.level))}.png`, h.px.x + L.ab.x, h.px.y + L.ab.y, L.ab.S, b.side, `✈${b.level}`);
     }
     // 게임 규칙의 마커 (헥스 위쪽 가운데)
     for (const m of g.mapMarkers ?? []) {
       if ((m.turn !== undefined && m.turn !== g.pos.turn) || (m.playerTurn !== undefined && m.playerTurn !== g.pos.playerTurn)) continue;
-      const h = this.map.hex(m.hex); if (h) this.drawFacilityCounter(m.image, h.px.x - 30, h.px.y - 74, 60, m.side, m.label);
+      const h = this.map.hex(m.hex); if (h) this.drawFacilityCounter(m.image, h.px.x + L.marker.x, h.px.y + L.marker.y, L.marker.S, m.side, m.label);
     }
-    for (const [hex, p] of Object.entries(g.ports)) { const h = this.map.hex(hex); if (h && p.hits) this.badge(h.px.x, h.px.y - 58, `항구피해${p.hits}`, '#8a2433', '#fff', 12); }
+    for (const [hex, p] of Object.entries(g.ports)) { const h = this.map.hex(hex); if (h && p.hits) this.badge(h.px.x + L.port.x, h.px.y + L.port.y, `피해${p.hits}`, '#8a2433', '#fff', 11); }
     // 보급 저장소
     const dumps = new Map<string, number>();
     for (const d of g.dumps) {
@@ -897,23 +920,25 @@ export class MapView {
     for (const [k, t] of dumps) {
       const [hx, side] = k.split('|'); const h = this.map.hex(hx!); if (!h) continue;
       // 4.9a: 적 저장소는 있다는 것만 보이고 양은 모른다
-      if (this.hidden(side as 'allied' | 'axis')) { this.drawHiddenSp(h.px.x - 74, h.px.y - 66, 40, side as 'allied' | 'axis'); continue; }
-      this.drawSpStack(h.px.x - 74, h.px.y - 66, t, side as 'allied' | 'axis', 40);
-      this.hits.push({ id: `spd:${hx}|${side}`, hex: hx!, x: h.px.x - 76, y: h.px.y - 86, w: 64, h: 66 });
+      const sx = h.px.x + L.sp.x, sy = h.px.y + L.sp.y;
+      if (this.hidden(side as 'allied' | 'axis')) { this.drawHiddenSp(sx, sy, L.sp.S, side as 'allied' | 'axis'); continue; }
+      this.drawSpStack(sx, sy, t, side as 'allied' | 'axis', L.sp.S, 4 * L.k);
+      this.hits.push({ id: `spd:${hx}|${side}`, hex: hx!, x: sx - 2, y: sy - 14 * L.k, w: L.sp.S + 16 * L.k, h: L.sp.S + 16 * L.k });
     }
     // SP를 쓸 수 있는 저장소 강조 + 클릭 영역
     for (const src of this.state.spSources ?? []) {
       const h = this.map.hex(src.hex); if (!h) continue;
       const c = this.ctx, col = src.direct ? 'rgba(60,220,120,1)' : 'rgba(250,200,40,1)';
+      const spx = h.px.x + L.sp.x + L.sp.S / 2, spy = h.px.y + L.sp.y + L.sp.S / 2;
       for (const q of src.hqHexes) {
         const hq = this.map.hex(q); if (!hq) continue;
         c.setLineDash([14, 10]); c.strokeStyle = 'rgba(250,200,40,0.9)'; c.lineWidth = 5;
-        c.beginPath(); c.moveTo(h.px.x - 52, h.px.y - 44); c.lineTo(hq.px.x, hq.px.y); c.stroke(); c.setLineDash([]);
+        c.beginPath(); c.moveTo(spx, spy); c.lineTo(hq.px.x, hq.px.y); c.stroke(); c.setLineDash([]);
       }
       c.lineWidth = 6; c.strokeStyle = col;
-      c.beginPath(); c.arc(h.px.x - 52, h.px.y - 44, 40, 0, Math.PI * 2); c.stroke();
-      if (src.preferred) { c.fillStyle = '#ffde3b'; c.font = 'bold 30px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('★', h.px.x - 52, h.px.y - 96); }
-      this.hits.push({ id: `sp:${src.hex}`, hex: src.hex, x: h.px.x - 92, y: h.px.y - 84, w: 80, h: 80 });
+      c.beginPath(); c.arc(spx, spy, L.sp.S * 0.85, 0, Math.PI * 2); c.stroke();
+      if (src.preferred) { c.fillStyle = '#ffde3b'; c.font = `bold ${Math.round(22 * L.k)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('★', spx, spy - L.sp.S * 1.05); }
+      this.hits.push({ id: `sp:${src.hex}`, hex: src.hex, x: spx - L.sp.S, y: spy - L.sp.S, w: L.sp.S * 2, h: L.sp.S * 2 });
     }
     // 지도 위 기지의 항공기: 지상 스택처럼 맨 위 한 장 + 가장자리 두께 + 개수 (헥스를 누르면 전부 보임)
     // 항모(18.2)가 여럿인 헥스도 지도에는 스택 하나 (헥스 밖으로 넘치지 않게) — 더블클릭해 펼치면 항모별로 나뉨
@@ -926,7 +951,7 @@ export class MapView {
       // 맨 위: 선택한 것 > 활동 > 비활동
       const rank = (a: (typeof list0)[number]) => (sel?.has(a.id) ? 2 : a.active ? 1 : 0);
       const top = enemy ? visibleTopAir(list0)! : [...list0].sort((a, b) => rank(a) - rank(b)).at(-1)!;
-      const S = 40, x = h.px.x + 12, y = h.px.y - 62;
+      const S = L.air.S, x = h.px.x + L.air.x, y = h.px.y + L.air.y;
       if (this.isExpanded(hx, 'air')) { this.placeholder(x, y, S); continue; }
       if (list0.length > 1) this.drawEdges(x, y, S, list0.length, top.side);
       const im = this.counterImage(top.images?.[top.stepsLost && top.images[1] ? 1 : 0]);
@@ -946,7 +971,7 @@ export class MapView {
       // 맨 위: 선택한 것 > 전투 함선(항모·순양함 …) > 상륙정
       const rank = (sh: (typeof list)[number]) => (sel?.has(sh.id) ? 2 : sh.kind === 'landingCraft' ? 0 : 1);
       const top = [...list].sort((a, b) => rank(a) - rank(b)).at(-1)!;
-      const S = 56, x = h.px.x - 28, y = h.px.y - 28;
+      const S = L.ground.S, x = h.px.x + L.ground.x, y = h.px.y + L.ground.y;
       if (this.isExpanded(hx, 'ship')) { this.placeholder(x, y, S); continue; }
       if (list.length > 1) this.drawEdges(x, y, S, list.length, top.side);
       const im = this.counterImage(top.images?.[top.damaged && top.images[1] ? 1 : 0]);
@@ -1189,8 +1214,10 @@ export class MapView {
     for (const hx of sup.sources) {
       const h = this.map.hex(hx); if (!h) continue;
       const c = this.ctx;
-      c.beginPath(); c.arc(h.px.x + 34, h.px.y + 30, 17, 0, Math.PI * 2); c.fillStyle = '#1f6b2a'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
-      c.fillStyle = '#fff'; c.font = 'bold 18px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('S', h.px.x + 34, h.px.y + 31);
+      // 헥스 아래 가운데 (자기 헥스 안 — 이웃 헥스와 겹치지 않게)
+      const k = hexRadius(this.map.grid) / 63.27, sx = h.px.x, sy = h.px.y + 40 * k, r = 13 * k;
+      c.beginPath(); c.arc(sx, sy, r, 0, Math.PI * 2); c.fillStyle = '#1f6b2a'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
+      c.fillStyle = '#fff'; c.font = `bold ${Math.round(15 * k)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('S', sx, sy + 1);
     }
   }
 
@@ -1265,18 +1292,18 @@ export class MapView {
     const c = this.ctx;
     const byHex = new Map<HexId, Unit[]>();
     for (const u of g.units) if (onMap(u)) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
-    const S = 64;
+    const L = this.slots(), S = L.ground.S;
     for (const [hex, list0] of byHex) {
       const h = this.map.hex(hex); if (!h) continue;
       if (this.isExpanded(hex, 'ground')) {
         // 펼쳐진 스택은 원래 자리에 흐린 자리표시만
-        c.strokeStyle = 'rgba(255,222,59,0.9)'; c.setLineDash([6, 4]); c.lineWidth = 3; c.strokeRect(h.px.x - S / 2, h.px.y - S / 2 - 8, S, S); c.setLineDash([]);
+        c.strokeStyle = 'rgba(255,222,59,0.9)'; c.setLineDash([6, 4]); c.lineWidth = 3; c.strokeRect(h.px.x + L.ground.x, h.px.y + L.ground.y, S, S); c.setLineDash([]);
         continue;
       }
       const list = this.stackOrder(list0);
       const top = list[list.length - 1]!;
       const fogged = this.hidden(top.side);
-      const x0 = h.px.x - S / 2, y0 = h.px.y - S / 2 - 8;
+      const x0 = h.px.x + L.ground.x, y0 = h.px.y + L.ground.y;
       // 스택은 맨 위 카운터만, 아래는 가장자리로 두께만 (더블클릭 = 펼치기)
       if (list.length > 1) this.drawEdges(x0, y0, S, list.length, top.side);
       this.drawCounter(top, x0, y0, S, true, list.length === 1 && !fogged, fogged);
