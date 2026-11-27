@@ -1007,7 +1007,7 @@ export function dropUnitsAt(s: GameState, ctx: Ctx, side: Side, target: HexId, u
         u.dead = true; u.hex = null;
         const why = !land ? '지도 밖' : !ctx.map.isLand(land) ? '바다' : '적 전투 유닛';
         logp(s, `  ${u.name} 산개 ${scatterDice.join(', ')} → ${land ?? '지도 밖'} (${why}) → 제거 (3.3e)`);
-        steps.push({ hex: land ?? target, place: `${u.name} 산개`, dice: scatterDice, mod: '방향 1–6 = 북·북동·남동·남·남서·북서', result: '제거', detail: `${land ?? '지도 밖'}: ${why}`, severity: 3 });
+        steps.push({ hex: land ?? target, unitIds: [u.id], place: `${u.name} 산개`, dice: scatterDice, mod: '방향 1–6 = 북·북동·남동·남·남서·북서', result: '제거', detail: `${land ?? '지도 밖'}: ${why}`, severity: 3 });
         ctx.rules.onAirDrop?.(s, u);
         continue;
       }
@@ -1020,7 +1020,7 @@ export function dropUnitsAt(s: GameState, ctx: Ctx, side: Side, target: HexId, u
     const mods = [glider(u) && `글라이더 +${AIR_DROP_SUCCESS.gliderDRM}`, sideDrm && `진영 ${sideDrm}`, lucky && '제자리 +1 (3.3e)'].filter(Boolean).join(', ');
     if (enemyHere || r < needHere) { u.dead = true; u.hex = null; logp(s, `  ${u.name} 공수 실패 (${r} < ${needHere})`); }
     else { u.hex = land!; u.moved = true; u.transportUsed = 'air'; logp(s, `  ${u.name} 공수 성공 → ${land} (${r})`); }
-    steps.push({ hex: land!, place: `${u.name}${scatterDice.length ? ` 산개 ${scatterDice.join('·')} → ${land}` : ` → ${land}`}`, dice: roll.dice, mod: `성공 ${needHere} 이상${mods ? ' · ' + mods : ''}`, result: u.dead ? '실패 → 제거' : '착지 성공', severity: u.dead ? 3 : 0 });
+    steps.push({ hex: land!, unitIds: [u.id], place: `${u.name}${scatterDice.length ? ` 산개 ${scatterDice.join('·')} → ${land}` : ` → ${land}`}`, dice: roll.dice, mod: `성공 ${needHere} 이상${mods ? ' · ' + mods : ''}`, result: u.dead ? '실패 → 제거' : '착지 성공', severity: u.dead ? 3 : 0 });
     ctx.rules.onAirDrop?.(s, u);
   }
   if (steps.length) notify(s, `공수 강하 → ${target}`, steps.map((x) => `${x.place}: ${x.result}`), 'roll', steps);

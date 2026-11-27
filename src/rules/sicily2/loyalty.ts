@@ -26,7 +26,7 @@ export function loyaltyTests(s: GameState, units: Unit[]): void {
       book[key] = res;
       const names = group.map((x) => x.name).join(', ');
       logp(s, `충성도 검사 (2.6b) ${u.name}: 주사위 ${r} → ${res === 'passed' ? '정상 전투' : '항복'}${group.length > 1 ? ` — 편제 전체 적용: ${names}` : ''}`);
-      steps.push({ hex: hex ?? undefined, place: `${u.name}${u.formation ? ` (${u.formation} 편제)` : ''}`, dice: [r], mod: '1–4 항복, 5–6 정상 (2.6b)', result: res === 'passed' ? '정상 전투' : '항복 → 데드 파일', detail: group.length > 1 ? `편제의 해안 방어 유닛 ${group.length}개 모두 같은 결과` : undefined, severity: res === 'passed' ? 0 : 3 });
+      steps.push({ hex: hex ?? undefined, unitIds: group.map((x) => x.id), place: `${u.name}${u.formation ? ` (${u.formation} 편제)` : ''}`, dice: [r], mod: '1–4 항복, 5–6 정상 (2.6b)', result: res === 'passed' ? '정상 전투' : '항복 → 데드 파일', detail: group.length > 1 ? `편제의 해안 방어 유닛 ${group.length}개 모두 같은 결과` : undefined, severity: res === 'passed' ? 0 : 3 });
     }
     for (const x of group) {
       if (res === 'passed') x.loyalty = 'passed';

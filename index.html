@@ -155,6 +155,17 @@
   /* 내용이 길면 창 안에서 스크롤, 버튼 줄은 늘 아래에 보이게 */
   #notice .nf { display:flex; gap:6px; justify-content:flex-end; margin-top:8px; position:sticky; bottom:-10px; padding:8px 0 10px; background:linear-gradient(transparent, rgba(24,26,31,.97) 30%); }
   #notice .sp { font-size:15px; font-weight:700; color:#fff; margin:0 0 4px; }
+  /* 굴림 대상 유닛 카운터 */
+  #notice .scnts { display:flex; flex-wrap:wrap; align-items:center; gap:6px; max-width:260px; }
+  #notice .scnt { position:relative; display:inline-block; line-height:0; border-radius:4px; box-shadow:0 2px 6px rgba(0,0,0,.6); }
+  #notice .scnt img { transition:filter .3s; }
+  #notice .scnt img { width:60px; height:60px; border-radius:4px; display:block; }
+  #notice .scnt b { display:inline-block; line-height:1.3; padding:4px 6px; background:#2b2f37; border-radius:4px; font-size:12px; }
+  #notice .scnt.dead:not(.pend) img { filter:grayscale(1) brightness(.55); }
+  #notice .scnt.dead:not(.pend)::after { content:'✕'; position:absolute; inset:0; display:grid; place-items:center; color:#ff5b4f; font-size:44px; font-weight:900; line-height:1; text-shadow:0 0 4px #000; }
+  #notice .scnts.mini { display:inline-flex; gap:3px; margin:0 6px 0 0; vertical-align:middle; max-width:none; }
+  #notice .scnts.mini .scnt img { width:28px; height:28px; }
+  #notice .scnts.mini .scnt.dead::after { font-size:22px; }
   #notice .srow { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:2px 0 4px; }
   #notice .srow .sreveal { flex:1; min-width:120px; }
   #notice .sdice { display:flex; align-items:center; gap:8px; min-height:48px; }

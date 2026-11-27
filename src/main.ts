@@ -204,6 +204,18 @@ function focusPoint(): { x: number; y: number } {
   return { x: x / m.width, y: y / m.height };
 }
 
+/** 굴림 대상 유닛의 카운터 (공수 강하·ALT·충성도 …). 안개(4.9a)로 이름을 가리는 적 지상 유닛은 그리지 않음. 제거되면 결과가 나온 뒤 흐리게 ✕ */
+function stepCounters(st: { unitIds?: string[] }, fv: Side | null, fresh: boolean, mini = false): string {
+  const us = (st.unitIds ?? []).map((id) => game.units.find((u) => u.id === id)).filter((u): u is Unit => !!u && !(fv && u.side !== fv));
+  if (!us.length) return '';
+  const MAX = mini ? 4 : 8;
+  const cells = us.slice(0, MAX).map((u) => {
+    const f = faceImage(u);
+    return `<span class="scnt${u.dead ? ' dead' : ''}${u.dead && fresh ? ' pend' : ''}" title="${esc(u.name)}${u.dead ? ' — 제거' : ''}">${f ? `<img src="${esc(counterUrl(f))}" alt="">` : `<b>${esc(u.name)}</b>`}</span>`;
+  }).join('');
+  return `<div class="scnts${mini ? ' mini' : ''}">${cells}${us.length > MAX ? `<span class="muted">외 ${us.length - MAX}</span>` : ''}</div>`;
+}
+
 function renderNotice(): void {
   const el = $('notice');
   if (game.notices?.length) takeNotices(game, null);
@@ -225,8 +237,8 @@ function renderNotice(): void {
     const fresh = rolledKey !== key;
     el.innerHTML = `<div class="nt">${icon} ${esc(fz(n.title))}<span class="cnt">${noticeStep + 1} / ${steps.length}</span></div>`
       + `<div class="sp">${esc(fz(st.place))}</div>`
-      // 주사위와 결과를 한 줄에 (팝업을 낮게 해서 지도 강조가 가리지 않게)
-      + `<div class="srow"><div class="sdice">${st.dice.map((d) => dieHTML(d, fresh ? 'rolling' : '')).join('')}${st.dice.length > 1 ? `<span class="sum ${fresh ? 'hide' : ''}">= ${st.dice.reduce((a, b) => a + b, 0)}</span>` : ''}</div>`
+      // 카운터·주사위·결과를 한 줄에 (팝업을 낮게 해서 지도 강조가 가리지 않게)
+      + `<div class="srow">${stepCounters(st, fv, fresh)}<div class="sdice">${st.dice.map((d) => dieHTML(d, fresh ? 'rolling' : '')).join('')}${st.dice.length > 1 ? `<span class="sum ${fresh ? 'hide' : ''}">= ${st.dice.reduce((a, b) => a + b, 0)}</span>` : ''}</div>`
       + `<div class="sreveal ${fresh ? 'hide' : ''}"><div class="sres sev${sev}">${esc(fz(st.result))}</div>${st.mod ? `<div class="smod">${esc(fz(st.mod))}</div>` : ''}</div></div>`
       + (st.detail ? `<div class="sreveal sdet ${fresh ? 'hide' : ''}">${esc(fz(st.detail))}</div>` : '')
       + `<div class="dots">${steps.map((s2, i) => `<i class="${i < noticeStep ? `done sev${Math.min(3, s2.severity ?? 0)}` : i === noticeStep ? 'cur' : ''}"></i>`).join('')}</div>`
@@ -247,6 +259,7 @@ function renderNotice(): void {
         }
         dice.forEach((d, i) => { d.outerHTML = dieHTML(st.dice[i]!, 'landed'); });
         el.querySelectorAll('.hide').forEach((x) => x.classList.remove('hide'));
+        el.querySelectorAll('.scnt.pend').forEach((x) => x.classList.remove('pend'));
       };
       spin();
     }
@@ -256,7 +269,7 @@ function renderNotice(): void {
   if (savedCam) { view.flyCamera(savedCam); savedCam = null; } // 단계 보기 전 화면으로
   // 요약 (단계가 있었으면 표로)
   const body = steps.length
-    ? `<table class="ntab">${steps.map((s2) => `<tr><td>${esc(fz(s2.place))}</td><td class="dd">${s2.dice.map((d) => dieHTML(d, 'mini')).join('')}</td><td><span class="chip sev${Math.min(3, s2.severity ?? 0)}">${esc(fz(s2.result))}</span></td></tr>`).join('')}</table>`
+    ? `<table class="ntab">${steps.map((s2) => `<tr><td>${stepCounters(s2, fv, false, true)}${esc(fz(s2.place))}</td><td class="dd">${s2.dice.map((d) => dieHTML(d, 'mini')).join('')}</td><td><span class="chip sev${Math.min(3, s2.severity ?? 0)}">${esc(fz(s2.result))}</span></td></tr>`).join('')}</table>`
       + n.lines.filter((l) => !steps.some((s2) => l.includes(s2.place.split(' ')[0]!))).slice(0, 3).map((l) => `<div class="nl muted">${esc(fz(l))}</div>`).join('')
     : n.intro ? introCard(n) : n.lines.map((l) => `<div class="nl">${rich(fz(l))}</div>`).join('');
   el.innerHTML = `<div class="nt">${icon} ${esc(fz(n.title))}${steps.length ? '<span class="cnt">요약</span>' : ''}</div>${body}`

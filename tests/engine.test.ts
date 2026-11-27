@@ -754,6 +754,7 @@ describe('Sicily II 2.6b 해안 방어 유닛 충성도 검사', () => {
       loyaltyTests(s, div.filter((u) => !u.dead));
       expect(s.log.length).toBe(n); // 게임당 한 번
       expect(s.notices!.some((x) => x.title.includes('충성도'))).toBe(true);
+      expect(s.notices!.find((x) => x.title.includes('충성도'))!.steps![0]!.unitIds).toEqual(div.map((u) => u.id));
     }
     expect(outcomes.size).toBe(2); // 여러 시드에서 항복·정상 둘 다 나옴
   });

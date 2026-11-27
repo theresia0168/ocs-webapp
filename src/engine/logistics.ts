@@ -439,7 +439,7 @@ export function loadLandingCraft(s: GameState, ctx: Ctx, lcId: string, unitIds: 
 }
 
 /** 상륙 (18.5): ALT 굴림 — 이동 페이즈, 해안 헥스, 적 전투 유닛 없는 곳 */
-export interface AltRoll { dice: number[]; total: number; drm: number; mods: string; terrain: string; res: 'ok' | 'mixed' | 'fail'; units: string[]; killed: string[] }
+export interface AltRoll { dice: number[]; total: number; drm: number; mods: string; terrain: string; res: 'ok' | 'mixed' | 'fail'; units: string[]; killed: string[]; unitIds: string[] }
 export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o: { anyStep?: boolean } = {}): { loads: number; lost: number; rolls: AltRoll[]; lostT: number; keptT: number } {
   if (!o.anyStep) needStep(s, ['mv.move'], 'ALT 상륙은 이동 페이즈에만 (18.5d)'); // 18.6b 해안 강습을 ALT로 해결할 때는 전투 페이즈
   const lc = s.ships.find((x) => x.id === lcId);
@@ -476,7 +476,7 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
       for (const u of shuffled.slice(0, kill)) { u.dead = true; logp(s, `  ✖ ${u.name}`); }
       landed = g.filter((u) => !u.dead);
     }
-    rolls.push({ dice: [...rr.dice], total: r, drm, mods: mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', '), terrain: key, res, units: g.map((u) => u.name), killed: g.filter((u) => u.dead).map((u) => u.name) });
+    rolls.push({ dice: [...rr.dice], total: r, drm, mods: mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', '), terrain: key, res, units: g.map((u) => u.name), unitIds: g.map((u) => u.id), killed: g.filter((u) => u.dead).map((u) => u.name) });
     for (const u of landed) {
       u.hex = hex;
       if (res !== 'ok') u.mode = 'dg';

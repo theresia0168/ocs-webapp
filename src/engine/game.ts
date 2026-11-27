@@ -563,6 +563,8 @@ export interface NoticeStep {
   detail?: string;
   /** 0 = 무해 … 3 = 심각 (색) */
   severity?: number;
+  /** 이 굴림의 대상 유닛 (화면이 카운터 그림으로 보여 줌) */
+  unitIds?: string[];
 }
 export interface Notice { title: string; lines: string[]; tone?: 'info' | 'roll' | 'warn'; steps?: NoticeStep[]; /** 시나리오 소개 (화면에서 카드로) */ intro?: boolean }
 export function notify(s: GameState, title: string, lines: string[], tone: Notice['tone'] = 'info', steps?: NoticeStep[]): void {

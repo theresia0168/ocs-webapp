@@ -63,6 +63,15 @@ describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
     expect(() => changeMode(ctx, moved, u.id, u.orientation, null)).toThrow(/5\.4/);
   });
 
+  it('ALT 판정 알림의 단계마다 그 굴림의 유닛 id (화면이 카운터로 보여 줌)', () => {
+    const s = applyCommand(ctx, start(), cmd('titleCmd', 'landAll'));
+    const steps = (s.notices ?? []).filter((n) => n.title.startsWith('ALT')).flatMap((n) => n.steps ?? []);
+    expect(steps.length).toBeGreaterThan(0);
+    const withUnits = steps.filter((st) => st.unitIds?.length);
+    expect(withUnits.length).toBeGreaterThan(0);
+    for (const st of withUnits) for (const id of st.unitIds!) expect(st.place).toContain(s.units.find((u) => u.id === id)!.name);
+  });
+
   it('상륙정으로 들어온 페이즈에는 철도 수송을 못 씀 (4.7d)', () => {
     let s = applyCommand(ctx, start(), cmd('titleCmd', 'landAll'));
     const u = s.units.find((x) => x.landedMp !== undefined && !x.dead && x.faces.combat && x.mode === null && x.kind !== 'transport')!;

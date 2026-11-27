@@ -56,7 +56,7 @@ export function resolveLanding(s: GameState, ctx: Ctx, hex: HexId): void {
   const RES_KO = { ok: '성공', mixed: '혼합 — 상륙정 파괴, 유닛 DG', fail: '실패 — 상륙정과 화물 절반 이상 파괴, 유닛 DG' } as const;
   const TER_KO: Record<string, string> = { open: '개활지', village: '마을', lowhills: '낮은 구릉', hills: '구릉', rough: '험지·산지', city: '도시', port: '항구' };
   const steps: NoticeStep[] = alt.rolls.map((r, k) => ({
-    hex, place: `${hex} 상륙 (ALT${alt.rolls.length > 1 ? ` ${k + 1}/${alt.rolls.length}` : ''}) · ${r.units.join(', ') || '보급만'}`,
+    hex, unitIds: r.unitIds, place: `${hex} 상륙 (ALT${alt.rolls.length > 1 ? ` ${k + 1}/${alt.rolls.length}` : ''}) · ${r.units.join(', ') || '보급만'}`,
     dice: r.dice, mod: `${r.drm ? `수정 ${r.drm > 0 ? '+' : ''}${r.drm}${r.mods ? ` (${r.mods})` : ''} = ${r.total}` : `= ${r.total}`} · ALT 표 ${TER_KO[r.terrain] ?? r.terrain}`,
     result: RES_KO[r.res], detail: [r.killed.length ? `제거: ${r.killed.join(', ')}` : '', k === alt.rolls.length - 1 && (alt.keptT || alt.lostT) ? `보급: 상륙정에 남음 ${alt.keptT}T${alt.lostT ? `, 상실 ${alt.lostT}T` : ''}` : ''].filter(Boolean).join(' · ') || undefined,
     severity: r.res === 'ok' ? 0 : r.res === 'mixed' ? 2 : 3,
