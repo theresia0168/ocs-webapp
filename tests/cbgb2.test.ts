@@ -11,7 +11,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -1108,12 +1108,12 @@ describe('니콜라예프 오프맵 항공 기지 (2.2a)', () => {
     expect(r(map, NIKOLAYEV, 'GB A1.01')).toBe(Infinity);
     expect(CBGB2_RULES.placeNames![`off:${NIKOLAYEV}`]).toMatch(/니콜라예프/);
   });
-  it('남쪽 끝 박스의 항공 기지 (3.3): 소련 전용, 거리는 원 안의 별 헥스 K50.01·K55.01에서 — 박스가 구역 밖인 판에서는 닿지 않는다', () => {
+  it('남쪽 끝 박스의 항공 기지 (3.3): 소련 전용, 거리는 원 안의 별 헥스(J47.01·J51.01·K50.01·K55.01)에서 — 박스가 구역 밖인 판에서는 닿지 않는다', () => {
     build('cbgb2-cb-7-3-7-4');
     const r = CBGB2_RULES.offMapBaseRange!;
     expect(r(map, 'South Edge', 'CB K55.01')).toBe(0);
     expect(r(map, 'South Edge', 'CB K50.06')).toBe(5);
-    expect(r(map, 'South Edge', 'CB K11.01')).toBeGreaterThan(30); // 별만 있는(지상 전용) 헥스는 기준이 아니다
+    expect(r(map, 'South Edge', 'CB K11.01')).toBeGreaterThan(10); // 별만 있는(지상 전용) 헥스는 기준이 아니다 — 가장 가까운 원 안의 별(J51.01)에서 센다
     expect(CBGB2_RULES.offMapRefitLimit!['South Edge']).toBe(12);
     expect(CBGB2_RULES.placeNames!['off:South Edge']).toMatch(/항공 기지/);
     build('cbgb2-gbii-7-1');
@@ -1796,6 +1796,13 @@ describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
     expect(CBGB2_RULES.forbiddenHex!('axis', 'CB H15.01', a)).toBe(false); // 이음매 헥스도 구역 안
     expect(CBGB2_RULES.supplySources(a, map, 'allied').sort()).toEqual([...SOUTH_EDGE_STARS_K, 'CB H45.01', 'CB K46.28', 'CB K47.23', 'CB K54.03'].sort()); // 별 표시 여섯 + K45.35 + 카스피해 항구 셋
     for (const h of SOUTH_EDGE_STARS_K) expect(map.hex(h), h).toBeTruthy();
+    // 지도 J의 별 헥스 둘(원 안의 별)도 지도에 있고, 합본에서는 박스 출입 헥스·소련 보급원이다
+    for (const h of SOUTH_EDGE_STARS_J) expect(map.hex(h), h).toBeTruthy();
+    const full = build('cbgb2-cb-7-3-7-4');
+    for (const h of SOUTH_EDGE_STARS_J) { for (const u of full.units) if (u.hex === h && u.side === 'axis') u.hex = null; }
+    expect(southBoxStars(full)).toEqual(expect.arrayContaining([...SOUTH_EDGE_STARS_J]));
+    expect(CBGB2_RULES.supplySources(full, map, 'allied')).toEqual(expect.arrayContaining([...SOUTH_EDGE_STARS_J]));
+    expect(CBGB2_RULES.offMapBaseRange!(map, 'South Edge', 'CB J47.01')).toBe(0);
     const b = build('cbgb2-cb-7-9');
     const src = CBGB2_RULES.supplySources(b, map, 'axis');
     // 책: 지도 범위는 Case Blue 전체 — GBII·EatG 지도의 헥스는 구역 밖이고 보급원도 아니다

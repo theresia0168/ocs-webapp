@@ -7,7 +7,7 @@ import { hexDistance } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import type { Side } from '../../engine/units';
 import { cbScenario, type CbArea } from './state';
-import { applyCbPlaces, cbPortAt, SOUTH_EDGE_STARS_K } from './places';
+import { applyCbPlaces, cbPortAt, SOUTH_EDGE_STARS } from './places';
 import { installCbWeatherTerrain } from './weather';
 import { installCbWater } from './water';
 
@@ -183,7 +183,7 @@ export function cbBaseSupplySources(s: GameState, map: MapData, side: Side): Hex
     // 1.6a: 북쪽(일멘호 동쪽)·남쪽 가장자리의 철도·도로 헥스 — 그 가장자리 가까이의 독일 보병 사단보다 동쪽만
     if (side === 'allied') for (const h of sovietNorthSouthSources(s, map)) out.add(h);
     // 1.6a: 남쪽 끝 박스로 이어지는 별 표시 헥스도 소련 보급원 (독일 전투 유닛이 차지하면 아님)
-    if (side === 'allied') for (const h of SOUTH_EDGE_STARS_K) if (inArea(h) && !s.units.some((u) => u.side === 'axis' && u.hex === h && !u.dead && u.kind === 'combat')) out.add(h);
+    if (side === 'allied') for (const h of SOUTH_EDGE_STARS) if (inArea(h) && !s.units.some((u) => u.side === 'axis' && u.hex === h && !u.dead && u.kind === 'combat')) out.add(h);
     // 1.6b: Case Blue 지도만 쓰는 판에서는 G21.35도 독일 보급원
     const sets = cbScenario(s)?.mapSets;
     if (side === 'axis' && sets?.length === 1 && sets[0] === 'CB' && inArea(CB_ONLY_AXIS_SOURCE) && !s.units.some((u) => u.side === 'allied' && u.hex === CB_ONLY_AXIS_SOURCE && !u.dead && u.kind === 'combat')) out.add(CB_ONLY_AXIS_SOURCE);
