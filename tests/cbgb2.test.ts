@@ -270,7 +270,8 @@ describe('항구 (1.7)', () => {
     updateControl(s);
     const c = cbMarkers(s).control!;
     const set = (hexes: readonly string[], side: 'axis' | 'allied') => { for (const h of hexes) c[h] = side; };
-    set(SEVASTOPOL, 'allied'); set(['CB J4.33', 'CB J18.23', 'CB F52.10', 'CB F55.08'], 'allied');
+    const KS = ['CB F54.10', 'CB F55.10', 'CB F56.10', 'CB F54.09', 'CB F56.09', 'CB F57.10']; // 케르치 해협의 줄무늬 헥스
+    set(SEVASTOPOL, 'allied'); set(['CB J4.33', 'CB J18.23', ...KS], 'allied');
     expect(portSourceBlocked(s, 'CB H59.18', 'axis')).toMatch(/1\.7 4/);
     expect(portSourceBlocked(s, 'CB H59.18', 'allied')).toBeNull();
     expect(portSourceBlocked(s, 'CB F24.01', 'axis')).toMatch(/1\.7 1/);
@@ -282,16 +283,16 @@ describe('항구 (1.7)', () => {
     expect(portSourceBlocked(s, 'CB J25.16', 'axis')).toMatch(/1\.7 3/);
     set(['CB J4.33', 'CB J18.23'], 'axis');
     expect(portSourceBlocked(s, 'CB J25.16', 'axis')).toBeNull();
-    set(['CB F52.10'], 'axis'); // 해협을 나눠 가지면 아무도 아조프해 항구를 못 쓴다
+    set([KS[0]!], 'axis'); // 해협을 나눠 가지면 아무도 아조프해 항구를 못 쓴다
     expect(portSourceBlocked(s, 'CB G29.33', 'axis')).toMatch(/1\.7 2/);
     expect(portSourceBlocked(s, 'CB G29.33', 'allied')).toMatch(/1\.7 2/);
-    set(['CB F55.08'], 'axis');
+    set(KS, 'axis');
     expect(portSourceBlocked(s, 'CB G29.33', 'axis')).toBeNull();
     expect(portSourceBlocked(s, 'GB A1.01', 'axis')).toBeNull(); // 항구가 아닌 헥스
     // 보급원 목록: 독일이 가진 로스토프 항구는 해협을 가졌을 때만 보급원
     s.ports['CB G29.33']!.owner = 'axis';
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).toContain('CB G29.33');
-    set(['CB F55.08'], 'allied');
+    set([KS[3]!], 'allied');
     expect(CBGB2_RULES.supplySources(s, map, 'axis')).not.toContain('CB G29.33');
   });
 });
@@ -353,7 +354,7 @@ describe('해상 강습 (3.2)', () => {
     cbMarkers(s).control![NOVO] = 'axis';
     expect(seaborneCap(s)).toBe(3);
     const g = [...map.hexes.values()].find((h) => h.zone === 'CB G' && isCoast(map, h.id) && !s.units.some((u) => u.hex === h.id) && !CB_PORTS.some((p) => p.hex === h.id))!.id;
-    for (const x of s.units) if (x.hex === 'CB F52.10' || x.hex === 'CB F55.08') x.hex = null;
+    for (const x of s.units) if (x.hex && ['CB F54.10', 'CB F55.10', 'CB F56.10', 'CB F54.09', 'CB F56.09', 'CB F57.10'].includes(x.hex)) x.hex = null;
     expect(seaborneLandProblem(s, map, g)).toMatch(/케르치 해협 헥스에서 10헥스 안/);
     expect(seaborneLandProblem(s, map, 'GB A1.01')).toMatch(/지도 F·G·J/);
     const inland = [...map.hexes.values()].find((h) => h.zone === 'CB J' && map.isLand(h.id) && !isCoast(map, h.id))!.id;
@@ -859,7 +860,7 @@ describe('해상 수송 (19.0, 항구 1.7)', () => {
     expect(ok.units.find((x) => x.id === u.id)!.hex).toBe('CB J18.23');
     expect(ok.seaCapUsed.allied).toBeGreaterThan(0);
     expect(() => go('CB H59.18')).toThrow(/다른 바다/); // 아스트라한 (카스피해)
-    cbMarkers(s).control!['CB F52.10'] = 'axis'; // 케르치는 독일 손에
+    cbMarkers(s).control!['CB F54.10'] = 'axis'; // 해협 헥스 하나가 독일 손에
     expect(() => go('CB G29.33')).toThrow(/케르치 해협/); // 로스토프 (아조프해)
     expect(seaRouteBlocked(s, 'allied', 'CB K54.03', 'CB H59.18')).toBeNull(); // 카스피해끼리
     expect(seaRouteBlocked(s, 'allied', 'box:South Edge', 'CB J4.33')).toBeNull(); // 박스는 간섭하지 않음

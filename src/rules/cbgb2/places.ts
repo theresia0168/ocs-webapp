@@ -93,7 +93,7 @@ const P = (name: string, hex: string, cap: number | '1T' | '2T', sea: CbSea, byH
 export const CB_PORTS: readonly CbPort[] = [
   P('Kherson', 'F13.33', 3, 'blackF'), P('Novosofiyevka', 'F8.27', 1, 'blackF'), P('Khorly', 'F19.25', 1, 'blackF'), P('Yevpatoriya', 'F17.13', 1, 'blackF'),
   P("Sevastopol'", 'F17.04', 8, 'blackF', [8, 6, 5, 3, 2]), P('Yalta', 'F24.01', 1, 'blackF'), P('Alushta', 'F29.04', '1T', 'blackF'), P('Sudak', 'F35.06', '1T', 'blackF'),
-  P('Feodosiya', 'F40.07', 1, 'blackF'), P('Kysh Burun', 'F51.09', '2T', 'blackF'), P('Kerch', 'F52.10', 2, 'blackF'), P("Taman'", 'F55.08', 1, 'blackF'),
+  P('Feodosiya', 'F40.07', 1, 'blackF'), P('Kamysh Burun', 'F51.09', '2T', 'blackF'), P('Kerch', 'F52.10', 2, 'blackF'), P("Taman'", 'F55.08', 1, 'blackF'),
   P('Temryuk', 'F62.08', 1, 'azov'), P('Osypenko', 'F59.29', 1, 'azov'), P("Mariupol'", 'G6.33', 2, 'azov'), P('Kamenevatskaya', 'G9.23', 1, 'azov'),
   P('Primorsko-Akhtarskaya', 'G11.18', 1, 'azov'), P('Taganrog', 'G21.34', 2, 'azov'), P('Azov', 'G27.31', 1, 'azov'), P('Rostov', 'G29.33', 4, 'azov'),
   P('Novorossiysk', 'J4.33', 3, 'blackJ'), P('Tuapse', 'J18.23', 1, 'blackJ'), P('Sochi', 'J25.16', 2, 'blackJ'), P('Sukhumi', 'J39.07', 1, 'blackJ'),
@@ -101,8 +101,8 @@ export const CB_PORTS: readonly CbPort[] = [
 ];
 const PORT_AT = new Map(CB_PORTS.map((p) => [p.hex, p]));
 export const cbPortAt = (hex: HexId): CbPort | undefined => PORT_AT.get(hex);
-/** 케르치 해협의 양쪽 (아조프해 항구를 쓰려면 둘 다 가져야 한다 — 줄무늬 해협 헥스 데이터가 없어 양쪽 항구 헥스로 대신하는 가정) */
-export const KERCH_STRAIT_SIDES: readonly HexId[] = ['CB F52.10', 'CB F55.08'];
+/** 케르치 해협의 줄무늬 헥스 여섯 (1.1h, 지도 F의 그림에서 읽음). 아조프해 항구를 쓰려면 이 헥스를 모두 차지(또는 마지막으로 지나감)해야 한다 (1.7 2) */
+export const KERCH_STRAIT_SIDES: readonly HexId[] = ['CB F54.10', 'CB F55.10', 'CB F56.10', 'CB F54.09', 'CB F56.09', 'CB F57.10'];
 export const NOVOROSSIYSK: readonly HexId[] = ['CB J4.33'];
 
 export function applyCbPlaces(map: MapData): void {
