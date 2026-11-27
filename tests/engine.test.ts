@@ -2983,3 +2983,31 @@ describe('탈출 첫 턴 면제 (12.8e)', () => {
     expect(() => breakout(s, ctx, s.units[1]!)).toThrow(/12\.8e B/);
   });
 });
+
+describe('1대 1 요격 임무를 끝까지 (요격 → 직접 고르기 → 공중전 → 귀환 → 임무 기록 끝)', () => {
+  it('엔진이 대신 굴리지 않고, 양쪽이 고른 뒤 끝나며 임무 기록이 닫힘', () => {
+    const ctx = ctxOf(synth());
+    const b = { id: 'b', side: 'allied' as const, name: 'bomber', airType: 'T' as const, range: 20, full: { airCombat: 1, airCombatParen: true, barrage: 6 }, reduced: { airCombat: 0, airCombatParen: true, barrage: 3 }, stepsLost: 0 as const, active: true, base: '5.01', flown: false, dead: false };
+    const f = { id: 'f', side: 'axis' as const, name: 'fighter', airType: 'F' as const, range: 20, full: { airCombat: 3, airCombatParen: false, barrage: 1 }, reduced: { airCombat: 2, airCombatParen: false, barrage: 1 }, stepsLost: 0 as const, active: true, base: '5.11', flown: false, dead: false };
+    const e = makeUnit(def('e', 'axis', 'leg', 4), '5.08');
+    let g = goto(ctx, mkState([e], { aircraft: [b, f], airbases: [{ hex: '5.01', side: 'allied', level: 1 }, { hex: '5.11', side: 'axis', level: 1 }] } as Partial<GameState>), 'mv.barrage');
+    g = applyCommand(ctx, g, cmd('mission', { type: 'barrage', aircraftIds: ['b'], target: '5.08' }));
+    expect(g.pendingIntercept?.candidates).toEqual(['f']);
+    g = applyCommand(ctx, g, cmd('chooseIntercept', 'f'));
+    expect(g.airCombat).toBeTruthy(); // 1대 1이어도 멈춤
+    expect(g.airCombat!.rounds.length).toBe(0);
+    g = applyCommand(ctx, g, cmd('airPick', 'f'));
+    expect(g.airCombat?.rounds.length ?? 0).toBe(0); // 방어측이 아직 안 고름
+    g = applyCommand(ctx, g, cmd('airPick', 'b'));
+    expect(g.airCombat).toBeFalsy();
+    expect(g.lastAirCombat?.rounds.length).toBe(1);
+    // 남은 결정(중단 여부·귀환)을 끝까지
+    for (let i = 0; i < 6 && !g.lastMission?.done; i++) {
+      if (g.pendingIntercept?.stage === 'abort') g = applyCommand(ctx, g, cmd('chooseMissionAbort', g.pendingIntercept.candidates));
+      else if (g.pendingReturn) g = applyCommand(ctx, g, cmd('chooseReturn', {}));
+      else break;
+    }
+    expect(g.lastMission?.done).toBe(true);
+    expect(g.lastMission?.lines?.some((l) => l.includes('공중전'))).toBe(true);
+  });
+});
