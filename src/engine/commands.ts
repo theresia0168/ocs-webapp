@@ -49,7 +49,7 @@ const REG = {
   // 전투
   attack: Actions.attack, beach: Actions.beach, defSupply: Actions.defSupply,
   attackerChoice: Actions.attackerChoice, defenderChoice: Actions.defenderChoice, advance: Actions.advance,
-  rollSurprise: Actions.rollSurprise, rollCombat: Actions.rollCombat, resultStep: Actions.resultStep, chooseLoss: Actions.chooseLoss,
+  rollSurprise: Actions.rollSurprise, rollCombat: Actions.rollCombat, resultStep: Actions.resultStep, chooseLoss: Actions.chooseLoss, chooseDisplace: Actions.chooseDisplace,
   // 옛 기보 호환: Sicily II 3.3d 명령은 이제 titleCmd('airborneTrade'·'airborneSkip') — 옛 이름은 넘겨 주기만
   tradeAirborne: (c: Ctx, s: GameState, extraId: string, deadId: string, port: HexId) => Actions.titleCmd(c, s, 'airborneTrade', extraId, deadId, port),
   skipAirborneTrade: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'airborneSkip'),
@@ -115,6 +115,11 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   const f = REG[c.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
   // 18.2: 아직 항모에 안 묶인 탑재기(이전 저장·시작 배치)는 명령 전에 묶어 둠 — 첫 명령(정비 등)부터 항모 기지로
   if (unattachedCarrierPlanes(s)) { const t = JSON.parse(JSON.stringify(s)) as GameState; syncCarrierPlanes(ctx, t, t); s = t; }
+  // 9.14c: 수송 포인트 이탈 위치 고르기가 남았으면 그것부터
+  if (s.pendingDisplace) {
+    const t = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;
+    if (t !== 'chooseDisplace' && !['setPortHits', 'setShipping', 'setGroundSupport', 'toggleSupplyPrefer'].includes(t)) throw new RuleError(`먼저 ${s.pendingDisplace.from}의 수송 포인트가 이탈할 곳을 고르세요 (9.14c — ${s.pendingDisplace.side === 'axis' ? '추축' : '연합'})`);
+  }
   // 10.0a: 포격 손실 고르기가 남았으면 그것부터 (항공 임무의 공중전·귀환 결정과 지도 표시 조정은 그대로 진행할 수 있음)
   if (s.pendingLoss) {
     const t = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;
@@ -204,6 +209,7 @@ export function actorOf(s: GameState, c: Command): Actor {
   if (c.t === 'rolled') return isCommand(c.a[1]) ? actorOf(s, c.a[1]) : 'either';
   if (c.t === 'airAuto') return c.a[0]; // 자기 진영의 고르기만 자동으로
   if (c.t === 'chooseLoss' && s.pendingLoss) return s.pendingLoss.side; // 10.0a: 포격 손실은 목표 쪽이 고름
+  if (c.t === 'chooseDisplace' && s.pendingDisplace) return s.pendingDisplace.side; // 9.14c: 이탈 위치는 소유자
   if (s.airCombat) return airCombatWaiting(s)?.side ?? 'either'; // 14.3e: 고를 차례인 쪽
   if (s.pendingReturn) return s.pendingReturn.side; // 14.1c: 임무측이 귀환 기지를 고름
   if (s.pendingIntercept) return s.pendingIntercept.stage === 'abort' ? s.pendingIntercept.side : otherSide(s.pendingIntercept.side); // 14.5 요격은 방어측, 14.3d 임무기 이탈은 임무측이 고름

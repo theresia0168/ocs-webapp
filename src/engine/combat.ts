@@ -824,6 +824,34 @@ export function overrun(s: GameState, ctx: Ctx, unitIds: string[], target: HexId
 
 // ---------------- 특수 전투 (9.14) ----------------
 
+/** 9.14c 이탈할 수 있는 헥스 (아군 전투 유닛이 있는 헥스, max 이내) — 가까운 순 */
+export function displaceTargets(s: GameState, from: HexId, side: Side, max: number): HexId[] {
+  const out = new Set<HexId>();
+  for (const u of s.units) {
+    if (u.side !== side || !onMap(u) || !isCombatUnit(u)) continue;
+    const d = hexDistance(from, u.hex!);
+    if (d > 0 && d <= max) out.add(u.hex!);
+  }
+  return [...out].sort((a, b) => hexDistance(from, a) - hexDistance(from, b) || a.localeCompare(b));
+}
+
+/** 이탈한 수송 포인트를 옮김 (9.14c) */
+export function chooseDisplace(s: GameState, hex: HexId): void {
+  const pd = s.pendingDisplace;
+  if (!pd) throw new RuleError('이탈시킬 수송 포인트가 없음');
+  if (!pd.targets.includes(hex)) throw new RuleError('아군 전투 유닛이 있는 헥스 중에서 (9.14c)');
+  const names: string[] = [];
+  for (const id of pd.unitIds) { const t = s.units.find((u) => u.id === id); if (t && !t.dead && t.hex === pd.from) { t.hex = hex; names.push(t.name); } }
+  logp(s, `수송 포인트 노획 (9.14c) ${names.join(', ')}: ${hex}로 이탈 — 소유자가 고름`);
+  s.pendingDisplace = null;
+}
+
+/** 옛 기록 리플레이·자동 진행: 가장 가까운 곳으로 (예전과 같음) */
+export function autoDisplace(s: GameState): void {
+  const pd = s.pendingDisplace;
+  if (pd) chooseDisplace(s, pd.targets[0]!);
+}
+
 function displaceHex(s: GameState, map: MapData, from: HexId, side: Side, max: number): HexId | null {
   // 가장 가까운 아군 전투 유닛 헥스 (max 이내), 없으면 null
   let best: HexId | null = null, bd = Infinity;
@@ -884,10 +912,15 @@ function captureTransports(s: GameState, ctx: Ctx, group: Unit[], hex: HexId, si
       need = 0;
     }
   }
-  // 남은 것은 이탈 (트럭 10헥스, 마차 5헥스)
-  for (const t of group) {
-    if (t.dead || t.side !== en || t.hex !== hex) continue;
-    const to = displaceHex(s, ctx.map, hex, en, wagon ? 5 : 10);
+  // 남은 것은 이탈 (트럭 10헥스, 마차 5헥스) — 어디로 갈지는 소유자가 고름 (갈 곳이 둘 이상이면 고르기 대기)
+  const left = group.filter((t) => !t.dead && t.side === en && t.hex === hex);
+  const tg = displaceTargets(s, hex, en, wagon ? 5 : 10);
+  void displaceHex;
+  if (left.length && tg.length > 1 && !s.pendingDisplace) {
+    s.pendingDisplace = { from: hex, side: en, unitIds: left.map((t) => t.id), targets: tg, why: `${wagon ? '마차·노새' : '트럭'} ${wagon ? 5 : 10}헥스 안` };
+    lines.push(`${left.map((t) => t.name).join(', ')}: 이탈 — ${en === 'axis' ? '추축' : '연합'}이 갈 곳을 고름 (${tg.length}곳)`);
+  } else for (const t of left) {
+    const to = tg[0];
     if (to) { t.hex = to; lines.push(`${t.name}: ${to}로 이탈`); }
     else { t.dead = true; t.hex = null; for (const d of s.dumps.filter((x) => x.onUnitId === t.id)) d.tokens = 0; lines.push(`${t.name}: 이탈할 곳 없음 → 제거`); }
   }

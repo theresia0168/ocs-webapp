@@ -342,6 +342,8 @@ export interface GameState {
   pendingLoss?: PendingLoss | null;
   /** 다음에 고를 손실 (예: 보급 페이즈에 여러 헥스가 손실 판정 — 12.8b 소유자가 고름) */
   pendingLossNext?: PendingLoss[];
+  /** 9.14c 수송 포인트 이탈: 소유자가 옮길 헥스를 고름 (아군 전투 유닛이 있는 헥스, 트럭 10·마차 5헥스 안) */
+  pendingDisplace?: { from: HexId; side: Side; unitIds: string[]; targets: HexId[]; why: string } | null;
   /** 공수 강하 계획 (14.10b) */
   dropPlans: Array<{ unitId: string; hex: HexId; turn: number }>;
   /** 진지·기지 공사 기록: 헥스 → 턴 */

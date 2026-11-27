@@ -9,7 +9,7 @@ import {
   reachFor, releaseReserve, RuleError, makeCtx, type GameState,
 } from './engine/state';
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
-import { attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
+import { autoDisplace, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { autoResolveLosses, barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
@@ -479,6 +479,7 @@ function replayState(i: number): GameState {
   for (let j = k; j < i; j++) {
     // 옛 기록: 손실 고르기(10.0a·12.8b) 명령이 없던 때는 그 자리에서 자동으로 뗐음 — 같게 재현
     if (s.pendingLoss && r.rec.cmds[j]!.c.t !== 'chooseLoss') { s = cloneState(s); autoResolveLosses(s); }
+    if (s.pendingDisplace && r.rec.cmds[j]!.c.t !== 'chooseDisplace') { s = cloneState(s); autoDisplace(s); } // 9.14c 옛 기록: 가장 가까운 곳
     s = applyCommand(ctx, s, r.rec.cmds[j]!.c);
     if ((j + 1) % 10 === 0 && !r.marks.has(j + 1)) r.marks.set(j + 1, cloneState(s));
   }
@@ -928,6 +929,8 @@ function startPick(label: string, targets: Iterable<HexId>, onPick: (h: HexId) =
 
 function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, right: false }): void {
   if (retClick(hex)) return;
+  // 9.14c 이탈 위치 고르기: 강조된 헥스를 누르면 그리로
+  if (game.pendingDisplace && !replay && game.pendingDisplace.targets.includes(hex)) { run(cmd('chooseDisplace', hex)); render(); return; }
   if (pick) {
     const p = pick; pick = null;
     if (p.targets.has(hex)) p.onPick(hex); else { flash('취소'); render(); }
@@ -1126,6 +1129,18 @@ let lossQ: string[] = [];
 let lossQKey = '';
 function renderLossPick(): void {
   const el = document.getElementById('lossPick'); if (!el) return;
+  // 9.14c 수송 포인트 이탈: 소유자가 갈 헥스를 고름 (지도에서 강조된 헥스를 누르거나 아래 버튼)
+  const pd = game.pendingDisplace;
+  if (pd && !replay) {
+    el.hidden = false;
+    const me0 = mySide();
+    const mine0 = me0 === undefined || me0 === pd.side;
+    const names = pd.unitIds.map((id) => game.units.find((u) => u.id === id)?.name).filter(Boolean).join(', ');
+    el.innerHTML = `<div class="lt">🚚 ${hexLink(pd.from)} 수송 포인트 이탈 — ${SIDE_KO[pd.side]}가 갈 곳을 고름 (9.14c)</div>`
+      + `<div class="muted">${esc(names)} · 아군 전투 유닛이 있는 헥스, ${esc(pd.why)} (적 유닛·ZOC·지형과 상관없음). 지도에서 노란 헥스를 눌러도 됩니다</div>`
+      + (mine0 ? `<div class="btns" style="justify-content:center;flex-wrap:wrap">${pd.targets.map((h) => btn(`${h} (${hexDistance(pd.from, h)}헥스)`, `disp:${h}`)).join('')}</div>` : `<div class="muted">${SIDE_KO[pd.side]} 플레이어가 고르는 중…</div>`);
+    return;
+  }
   const pl = game.pendingLoss;
   if (!pl || replay) { el.hidden = true; el.innerHTML = ''; lossQ = []; return; }
   const key = `${pl.hex}|${pl.side}|${pl.n}|${game.log.length}`;
@@ -3129,7 +3144,7 @@ function render(): void {
     zoc: showZoc ? enemyZoc(game, map, acting() ?? 'allied') : null,
     chipLevel,
     show: viewShow,
-    targets: pick?.targets ?? setupTargets().hexes ?? boxTargets(),
+    targets: pick?.targets ?? (game.pendingDisplace && !replay ? new Set(game.pendingDisplace.targets) : null) ?? setupTargets().hexes ?? boxTargets(),
     selectedAir: new Set(selAir),
     selectedShips: new Set(selShip),
     targetBoxes: setupTargets().places ?? (pick && [...pick.targets].some((t) => t.startsWith('off:')) ? new Set([...pick.targets].filter((t) => t.startsWith('off:'))) : null), // 임무 목표 고르기: 오프맵 기지 박스도 강조
@@ -3674,6 +3689,7 @@ async function onAct(a: string): Promise<void> {
       atkAr = ch[(Math.max(0, cur) + 1) % ch.length]?.id ?? null; render(); break;
     }
     case 'cbdar': defAr = x!; render(); break;
+    case 'disp': run(cmd('chooseDisplace', x!)); break;
     case 'lossq':
       if (x === 'reset') lossQ = [];
       else if (x === 'go') { if (run(cmd('chooseLoss', [...lossQ]))) lossQ = []; }

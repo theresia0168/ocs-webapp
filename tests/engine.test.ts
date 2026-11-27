@@ -829,6 +829,29 @@ describe('Sicily II 1.6b·c 수송 포인트 노획', () => {
   });
 });
 
+describe('9.14c 수송 포인트 이탈은 소유자가 갈 곳을 고름', () => {
+  it('아군 전투 유닛이 있는 헥스가 둘 이상이면 고르기 대기 — 그동안 다른 행동은 막히고, 고른 헥스로 이탈', () => {
+    const ctx = ctxOf(synth());
+    let found: GameState | null = null;
+    for (let seed = 1; seed <= 60 && !found; seed++) {
+      const tr = makeUnit({ id: 'tr', side: 'axis', name: 'Truck', kind: 'transport', faces: { move: { strength: 0, attackCapable: false, ma: 18, mobility: 'truck' } }, points: 3 } as UnitDef, '5.05');
+      const g = mkState([tr, makeUnit(def('x1', 'axis', 'leg', 4), '5.08'), makeUnit(def('x2', 'axis', 'leg', 4), '8.05')]);
+      g.rng.seed = seed;
+      specializedCombat(g, ctx, '5.05', 'allied', false);
+      if (g.pendingDisplace) found = g;
+    }
+    expect(found).toBeTruthy();
+    const g = found!;
+    expect(g.pendingDisplace!.side).toBe('axis');
+    expect(g.pendingDisplace!.targets.sort()).toEqual(['5.08', '8.05']);
+    expect(() => applyCommand(ctx, g, cmd('next'))).toThrow(/9\.14c/);
+    expect(() => Actions.chooseDisplace(ctx, g, '6.06')).toThrow(RuleError);
+    const g2 = Actions.chooseDisplace(ctx, g, '8.05');
+    expect(g2.pendingDisplace).toBeNull();
+    expect(g2.units.filter((u) => u.kind === 'transport' && u.side === 'axis' && !u.dead).every((u) => u.hex === '8.05')).toBe(true);
+  });
+});
+
 describe('Sicily II 3.3 연합 공수', () => {
   it('SP만 규칙(2.3b, 3.3c), 계획 생략(3.3b), 3.3d 미달 사단 철수', async () => {
     const dr = SICILY2_RULES.airDrop!;

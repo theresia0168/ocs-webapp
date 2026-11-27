@@ -267,6 +267,7 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   if (s.pendingIntercept) throw new RuleError('항공 임무: 방어측의 요격 결정을 먼저 기다리세요 (14.5)');
   if (s.airCombat) throw new RuleError('공중전이 진행 중입니다 — 공중전 창에서 먼저 끝내세요 (14.3)');
   if (s.pendingReturn) throw new RuleError('항공 임무: 돌아갈 기지를 먼저 고르세요 (14.1c)');
+  if (s.pendingDisplace) throw new RuleError(`${s.pendingDisplace.from}의 수송 포인트가 이탈할 곳을 먼저 고르세요 (9.14c)`);
   if (s.pendingLoss) throw new RuleError(`${s.pendingLoss.hex} 손실 ${s.pendingLoss.n}스텝을 낼 유닛을 먼저 고르세요 (${LOSS_RULE[s.pendingLoss.kind ?? 'barrage']})`);
   if (s.titleWait) throw new RuleError(s.titleWait.text);
   if (s.setupPhase) throw new RuleError('게임 전 배치를 먼저 끝내세요 (왼쪽 패널의 "배치 완료")');
@@ -577,6 +578,8 @@ export const Actions = {
   rollSurprise: (_ctx: Ctx, p: GameState) => act(p, (s) => C.rollSurprise(s)),
   /** 전투 굴림 (9.9) */
   rollCombat: (_ctx: Ctx, p: GameState) => act(p, (s) => C.rollCombat(s)),
+  /** 9.14c 수송 포인트 이탈 위치 (소유자) */
+  chooseDisplace: (_ctx: Ctx, p: GameState, hex: HexId) => act(p, (s) => C.chooseDisplace(s, hex), true),
   /** 포격 손실 고르기 (10.0a, 목표 쪽) */
   chooseLoss: (_ctx: Ctx, p: GameState, ids: string[]) => act(p, (s) => B.chooseBarrageLoss(s, ids), true),
   /** 결과 적용 한 단계 (손실 → 옵션 → 후퇴) */
@@ -731,7 +734,7 @@ export function advanceSkippingIdle(ctx: Ctx, prev: GameState): GameState {
   let logged = false;
   for (let i = 0; i < 3; i++) {
     const st = currentStep(s.pos), side = actingSide(s.pos);
-    if ((st.id !== 're.move' && st.id !== 're.barrage') || !side || s.pending || s.pendingLoss || !reactionIdle(ctx, s, side)) break;
+    if ((st.id !== 're.move' && st.id !== 're.barrage') || !side || s.pending || s.pendingLoss || s.pendingDisplace || !reactionIdle(ctx, s, side)) break;
     if (!logged) logp(s, `반응 페이즈: ${sideKo(side)}에 반응할 것이 없어 넘김 (예비 모드 유닛·활성 항공기·함선·포격 대상·위협받는 저장소 없음, 7.0)`);
     logged = true;
     s = advanceStep(ctx, s);
