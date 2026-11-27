@@ -8,7 +8,8 @@ import { syncDukws } from '../src/engine/logistics';
 import { Actions, advanceStep, beginGame, changeMode, eliminateUnit, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
 import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
-import { accessibleDumps, inTraceSupply, railRoute, type Ctx } from '../src/engine/supply';
+import { accessibleDumps, inTraceSupply, railRoute, runSupplyPhase, type Ctx } from '../src/engine/supply';
+import { dropUnitsAt } from '../src/engine/air';
 import { oddsColumn, previewAttack, retreatOptions, specializedCombat } from '../src/engine/combat';
 import { enemyZoc } from '../src/engine/movement';
 import { loyaltyTests } from '../src/rules/sicily2/loyalty';
@@ -2112,13 +2113,45 @@ describe('공수 강하 계획 (14.10b·c)', () => {
     expect(currentStep(g.pos).id).toBe('refit');
     const t = g.pos.turn;
     expect(() => Actions.planDrop(g, 'p', '5.06', t + 1)).toThrow(/14\.10b/);
-    expect(() => Actions.planDrop(g, 'l', '5.06', t + 2)).toThrow(/14\.10a/);
+    // 공수 표시가 없는 전투 유닛도 글라이더 강하용으로 계획할 수 있음 (14.10a 예외 — 전투 유닛 공수는 모두 계획 14.10b)
+    expect(Actions.planDrop(g, 'l', '5.06', t + 2).dropPlans).toHaveLength(1);
+    const trk = makeUnit(def('tk', 'allied', 'truck', 12, { kind: 'transport', points: 1 }), '5.03', 'move');
+    expect(() => Actions.planDrop(goto(ctx, mkState([trk]), 'refit'), 'tk', '5.06', t + 2)).toThrow(/14\.10a/);
     const g2 = Actions.planDrop(g, 'p', '5.06', t + 2);
     expect(g2.dropPlans).toEqual([{ unitId: 'p', hex: '5.06', turn: t + 2 }]);
     expect(() => Actions.planDrop(g2, 'p', '5.07', t + 3)).toThrow(RuleError);
     const g3 = Actions.changeDropPlan(g2, 'p', 'delay');
     expect(g3.dropPlans[0]!.turn).toBe(t + 3);
     expect(Actions.changeDropPlan(g3, 'p', 'cancel').dropPlans).toEqual([]);
+  });
+});
+
+describe('공수 강하 결과 (14.10d·12.6h)', () => {
+  it('적 비전투 유닛만 있는 헥스에 내리면 9.14 노획, 내린 턴에는 일반 보급 추적이 필요 없음', () => {
+    const ctx = ctxOf(synth({}, [], 16));
+    let landed: GameState | null = null;
+    for (let seed = 1; seed <= 40 && !landed; seed++) {
+      const g = mkState([makeUnit(def('p', 'allied', 'leg', 4, { para: true }), null)], { dumps: [{ id: 'ed', side: 'axis', hex: '5.14', tokens: 4 }] });
+      g.rng.seed = seed;
+      const u = g.units[0]!;
+      dropUnitsAt(g, ctx, 'allied', '5.14', [u], () => false);
+      if (!u.dead) landed = g;
+    }
+    expect(landed).toBeTruthy();
+    const g = landed!;
+    expect(g.units[0]!.hex).toBe('5.14');
+    expect(g.units[0]!.moved).toBe(true);
+    expect(g.dumps.find((d) => d.id === 'ed')?.tokens ?? 0).toBe(0); // 9.14b: 적 저장소는 노획·파괴
+    expect(g.log.some((l) => l.includes('9.14b'))).toBe(true);
+    // 12.6h: 보급원에서 먼 헥스지만 이번 턴에 내렸으니 보급 부족이 아님
+    expect(inTraceSupply(g, ctx, g.units[0]!)).toBe(false);
+    runSupplyPhase(g, ctx, 'allied');
+    expect(g.units[0]!.outOfSupply).toBe(false);
+    expect(g.log.some((l) => l.includes('12.6h'))).toBe(true);
+    // 다음 턴에는 면제 없음 (노획한 보급은 치워 먹고 버티기 12.6c도 없게)
+    g.pos.turn += 1; g.dumps = [];
+    runSupplyPhase(g, ctx, 'allied');
+    expect(g.units[0]!.outOfSupply).toBe(true);
   });
 });
 

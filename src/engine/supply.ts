@@ -637,6 +637,10 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
   const credit = new Map<string, number>(); // 보급 저장소별 남은 RE 배급 (1T = 2 RE)
   const oos: Unit[] = [];
   for (const u of units) {
+    if (u.droppedTurn === s.pos.turn && !ctx.rules.alwaysSupplied?.(s, ctx.map, u) && !inTraceSupply(s, ctx, u, sources)) {
+      logp(s, `${u.name}: 이번 턴 공수 강하 — 일반 보급 추적 필요 없음 (12.6h)`);
+      u.outOfSupply = false; continue;
+    }
     if (ctx.rules.alwaysSupplied?.(s, ctx.map, u) || inTraceSupply(s, ctx, u, sources)) {
       if (u.outOfSupply) logp(s, `${u.name}: 보급 회복`);
       u.outOfSupply = false; u.ateOffMap = false; continue;

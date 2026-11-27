@@ -2,11 +2,12 @@
 
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
-import { activeAirAt, activeAirLimit, airbaseAt, combatUnitsAt, dumpsAt, logp, RuleError, unitById, unitsAt, type GameRules, type GameState, notify, type NoticeStep } from './game';
+import { activeAirAt, activeAirLimit, airbaseAt, combatUnitsAt, dumpsAt, enemyNonCombatAt, logp, RuleError, unitById, unitsAt, type GameRules, type GameState, notify, type NoticeStep } from './game';
 import { enemyZoc, negatedHexes } from './movement';
 import { d6, roll2d6 } from './rng';
 import { actingSide, currentStep } from './sequence';
 import { accessibleDumps, payTokens, type Ctx } from './supply';
+import { specializedCombat } from './combat';
 import { hasSpotter, resolveFacilityBarrage, resolveUnitBarrage, antiShip, spotterFaction } from './barrage';
 import {
   AIR_DROP_SUCCESS, AIR_LOSS_DIE, airCombatResult, FLAK_KILL, MISSION_LOSS,
@@ -976,6 +977,8 @@ function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: 
     if (!payTokens(acc, o.cargoTokens)) throw new RuleError('출발 기지에 보급 부족');
     let ok = 0;
     for (let i = 0; i < o.cargoTokens; i++) { const r = roll2d6(s.rng).total; if (!enemyCombat && r >= need) ok++; }
+    // 14.10d: 적 비전투 유닛만 있는 헥스에 내리면 9.14 특수 전투 (노획·제거)
+    if (ok && enemyNonCombatAt(s, ctx.map, target, side)) specializedCombat(s, ctx, target, side, false);
     if (ok) s.dumps.push({ id: `D${s.nextId++}`, side, hex: target, tokens: ok, movedBy: 'air' });
     logp(s, `  보급 공수 ${o.cargoTokens}T 중 ${ok}T 성공`);
   }
@@ -1019,7 +1022,12 @@ export function dropUnitsAt(s: GameState, ctx: Ctx, side: Side, target: HexId, u
     const enemyHere = combatUnitsAt(s, land!, otherSide(side)).length > 0;
     const mods = [glider(u) && `글라이더 +${AIR_DROP_SUCCESS.gliderDRM}`, sideDrm && `진영 ${sideDrm}`, lucky && '제자리 +1 (3.3e)'].filter(Boolean).join(', ');
     if (enemyHere || r < needHere) { u.dead = true; u.hex = null; logp(s, `  ${u.name} 공수 실패 (${r} < ${needHere})`); }
-    else { u.hex = land!; u.moved = true; u.transportUsed = 'air'; logp(s, `  ${u.name} 공수 성공 → ${land} (${r})`); }
+    else {
+      u.hex = land!; u.moved = true; u.transportUsed = 'air'; u.droppedTurn = s.pos.turn;
+      logp(s, `  ${u.name} 공수 성공 → ${land} (${r})`);
+      // 14.10d: 적 비전투 유닛(보급·수송·항공 기지 …)만 있는 헥스면 9.14 특수 전투
+      if (enemyNonCombatAt(s, ctx.map, land!, side)) specializedCombat(s, ctx, land!, side, false);
+    }
     steps.push({ hex: land!, unitIds: [u.id], place: `${u.name}${scatterDice.length ? ` 산개 ${scatterDice.join('·')} → ${land}` : ` → ${land}`}`, dice: roll.dice, mod: `성공 ${needHere} 이상${mods ? ' · ' + mods : ''}`, result: u.dead ? '실패 → 제거' : '착지 성공', severity: u.dead ? 3 : 0 });
     ctx.rules.onAirDrop?.(s, u);
   }
@@ -1044,7 +1052,8 @@ export function planDrop(s: GameState, unitId: string, hex: HexId, turn: number,
   s.dropPlans = s.dropPlans.filter((p) => p.turn >= s.pos.turn); // 날짜가 지난 계획은 없어짐
   const u = unitById(s, unitId);
   if (u.side !== actingSide(s.pos) || u.dead) throw new RuleError('지금 정비 페이즈인 진영의 유닛만');
-  if (!u.para) throw new RuleError(`${u.name}: 공수 표시 유닛만 계획 (14.10a — 글라이더 강하는 계획 없이 항공 수송처럼)`);
+  // 14.10a: 공수 표시 유닛, 또는 글라이더로 내릴 항공 수송 가능 전투 유닛 — 전투 유닛의 공수 강하는 모두 계획이 필요 (14.10b)
+  if (!u.para && !isCombatUnit(u)) throw new RuleError(`${u.name}: 전투 유닛만 계획 (14.10a·b — 보급 공수는 계획 없이)`);
   if (!Number.isInteger(turn) || turn < s.pos.turn + 2) throw new RuleError('적어도 2턴 앞서 계획 (14.10b)');
   if (turn > s.lastTurn) throw new RuleError(`마지막 턴(${s.lastTurn}) 뒤로는 계획할 수 없음`);
   if (s.dropPlans.some((p) => p.unitId === unitId)) throw new RuleError('이미 다른 공수 강하 계획에 있음 (14.10b)');
