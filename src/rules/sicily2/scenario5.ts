@@ -260,12 +260,12 @@ export const scenario5Todos: NonNullable<GameRules['titleTodos']> = (s, ctx) => 
   if (ls.length) out.push({
     text: `▶ 5. ALT 상륙 ${ls.length}곳 판정 (18.5)`,
     note: '규칙서 6.0: 전투기 소탕과 다른 함선 이동을 마친 뒤에 ALT 굴림과 상륙 후 이동을 합니다',
-    buttons: [{ label: `ALT 상륙 ${ls.length}곳 판정 ▶`, title: '3 RE마다 2d6. 한 곳씩 화면을 옮기며 보여 줍니다', cmd: 'landAll', args: [] }],
+    buttons: [{ label: `ALT 상륙 ${ls.length}곳 판정 ▶`, title: '3 RE마다 2d6. 한 곳씩 화면을 옮기며 보여 줍니다', cmd: 'landAll', args: [], hexes: ls.map((p) => p.hex) }],
     more: ls.length > 1 ? { label: '한 곳씩', buttons: ls.map((p) => ({ label: `${p.hex} (${p.unitIds.length}유닛${p.tokens ? `, ${fmtTokens(p.tokens)}` : ''})`, cmd: 'landPending', args: [p.hex] })) } : undefined,
   });
   if (ds.length) out.push({
     text: `▶ 6. 공수 강하 ${ds.length}곳 판정 (화물과 함께 이미 놓여 있음): 요격(14.5) → 대공(14.4) → 산개·성공 굴림(3.3e)`,
-    buttons: [{ label: `공수 강하 ${ds.length}곳 판정 ▶${dropWarn(allCand.length)}`, cmd: 'dropAll', args: [] }],
+    buttons: [{ label: `공수 강하 ${ds.length}곳 판정 ▶${dropWarn(allCand.length)}`, cmd: 'dropAll', args: [], hexes: ds.map((p) => p.hex) }],
     more: ds.length > 1 ? { label: '한 곳씩', buttons: threats.map(({ p, cand }) => ({ label: `${p.hex} (${p.unitIds.length}유닛)${dropWarn(cand.length)}`, cmd: 'dropPending', args: [p.hex] })) } : undefined,
     note: `규칙서 6.0: 이 강하를 판정하기 전에 추축 F형 전투기를 소탕해 둘 필요가 있다고 적혀 있습니다 (전투기 소탕 14.6, 하든 안 하든 플레이어 선택). 지금 ${threatLine}${allCand.length ? ' — 지도에 강조' : ''}. 이동 페이즈를 마치기 전에 판정해야 합니다`,
     // 지도에 강하 목표와 요격 가능한 추축 전투기의 기지·경계 영공 강조

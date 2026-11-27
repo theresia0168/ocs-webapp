@@ -188,11 +188,11 @@ function focusPoint(): { x: number; y: number } {
   const m = $('map').getBoundingClientRect();
   if (!m.width || !m.height) return { x: 0.5, y: 0.64 };
   const pad = 46; // 강조 고리 반지름 정도
-  const obstacles = ['notice', 'pending', 'zoombar'].map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e && getComputedStyle(e).display !== 'none')
+  const obstacles = ['notice', 'rollGate', 'pending', 'zoombar'].map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e && getComputedStyle(e).display !== 'none')
     .map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height)
     .map((r) => ({ l: r.left - m.left - pad, t: r.top - m.top - pad, r: r.right - m.left + pad, b: r.bottom - m.top + pad }));
-  const n = document.getElementById('notice')!.getBoundingClientRect();
-  const top = Math.max(0, n.bottom - m.top), prefX = m.width / 2, prefY = Math.min(m.height * 0.9, top + (m.height - top) / 2);
+  const tops = ['notice', 'rollGate'].map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e && !e.hidden && getComputedStyle(e).display !== 'none').map((e) => e.getBoundingClientRect().bottom);
+  const top = Math.max(0, (tops.length ? Math.max(...tops) : m.top) - m.top), prefX = m.width / 2, prefY = Math.min(m.height * 0.9, top + (m.height - top) / 2);
   let best: [number, number] | null = null, bestD = Infinity;
   for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) {
     const x = (m.width * i) / 12, y = (m.height * j) / 12;
@@ -220,7 +220,14 @@ function renderNotice(): void {
   const el = $('notice');
   if (game.notices?.length) takeNotices(game, null);
   const n = noticeQ[0];
-  if (!n) { el.style.display = 'none'; view.setFocus(gotoFocus ? { hex: gotoFocus, color: '#ffde3b' } : null); if (savedCam) { view.flyCamera(savedCam); savedCam = null; } return; }
+  if (!n) {
+    el.style.display = 'none';
+    // 굴리기 전·굴린 결과를 보는 동안: 굴림 대상 헥스를 강조 (굴리기 창을 열 때 그리로 이동 — syncGateCamera)
+    const rh = gate?.hexes?.length ? gate.hexes : rollShow?.hexes?.length ? rollShow.hexes : null;
+    view.setFocus(rh ? { hex: rh[0]!, color: '#ffde3b', more: rh.slice(1) } : gotoFocus ? { hex: gotoFocus, color: '#ffde3b' } : null);
+    if (savedCam && !rh) { view.flyCamera(savedCam); savedCam = null; }
+    return;
+  }
   el.className = n.tone ?? 'info';
   el.style.display = 'block';
   const cnt = noticeQ.length > 1 ? `<span class="cnt">알림 ${noticeQ.length}개 남음</span>` : '';
@@ -243,7 +250,7 @@ function renderNotice(): void {
       + (st.detail ? `<div class="sreveal sdet ${fresh ? 'hide' : ''}">${esc(fz(st.detail))}</div>` : '')
       + `<div class="dots">${steps.map((s2, i) => `<i class="${i < noticeStep ? `done sev${Math.min(3, s2.severity ?? 0)}` : i === noticeStep ? 'cur' : ''}"></i>`).join('')}</div>`
       + `<div class="nf"><button data-notice="skip" title="Esc">결과 한꺼번에 보기</button><button class="primary" data-notice="next">${noticeStep + 1 < steps.length ? '다음 ▶' : '요약 보기'} (Enter)</button></div>${cnt}`;
-    if (fresh && noticeStep === 0 && steps.some((x) => x.hex)) savedCam = view.getCamera();
+    if (fresh && noticeStep === 0 && steps.some((x) => x.hex)) savedCam ??= view.getCamera(); // 굴리기 전에 옮겼으면 그 전 화면으로 돌아감
     if (st.hex) { if (fresh) { const f = focusPoint(); view.flyTo(st.hex, 0.5, f.y, 650, f.x); } view.setFocus({ hex: st.hex, color: SEV_COLOR[sev]! }); } else view.setFocus(null);
     if (fresh) {
       rolledKey = key;
@@ -542,14 +549,43 @@ function gateLabel(c: Command): string {
   return `${CMD_KO[c.t] ?? '행동'}${hex ? ` → ${hex}` : ''}`;
 }
 
-const gateView = (): GateView | null => (gate ? { label: gate.label, rollers: gate.rollers, pressed: gate.pressed, issuer: gate.issuer, rolling: gate.rolling } : null);
+const gateView = (): GateView | null => (gate ? { label: gate.label, rollers: gate.rollers, pressed: gate.pressed, issuer: gate.issuer, rolling: gate.rolling, hexes: gate.hexes } : null);
+
+/** 굴림 대상 헥스: 타이틀 버튼이 알려 준 것, 아니면 명령 인자 속 헥스 번호 (임무 목표 포함) */
+function gateHexes(c: Command): string[] {
+  const a = c.a as unknown[];
+  if (c.t === 'titleCmd') {
+    const b = (ctx.rules.titleTodos?.(game, ctx) ?? []).flatMap((x) => [...x.buttons, ...(x.more?.buttons ?? [])]).find((x) => x.cmd === a[0]);
+    if (b?.hexes?.length) return b.hexes;
+  }
+  const out = new Set<string>();
+  const add = (v: unknown) => { if (typeof v === 'string' && !v.startsWith('off:') && map.hex(v)) out.add(v); };
+  for (const v of a) {
+    add(v);
+    if (Array.isArray(v)) v.forEach(add);
+    else if (v && typeof v === 'object') add((v as { target?: unknown }).target);
+  }
+  return [...out];
+}
+/** 굴리기 창이 열리면 대상 헥스로 지도를 옮김 (같은 굴림에 한 번) */
+let gateFlown = '';
+function syncGateCamera(): void {
+  const hx = gate?.hexes;
+  const key = gate && hx?.length ? `${gate.label}|${hx.join(',')}` : '';
+  if (!key) { gateFlown = ''; return; }
+  if (key === gateFlown || noticeQ.length) return;
+  gateFlown = key;
+  savedCam ??= view.getCamera();
+  const f = focusPoint();
+  view.flyToHexes(hx!, 0.5, f.y, 650, f.x);
+}
 const canRoll = (g: GateView, side: Side | undefined): boolean =>
   side === undefined ? !g.rolling : !g.rolling && !g.pressed.includes(side) && (g.rollers.includes(side) || (g.rollers.includes('either') && !g.pressed.length));
 const allRolled = (g: GateView): boolean => g.rollers.every((r) => (r === 'either' ? g.pressed.length > 0 : g.pressed.includes(r)));
 
 function openGate(c: Command, rollers: Actor[], issuer: Side | undefined): void {
   rollShow = null;
-  gate = { cmd: c, salts: [], label: gateLabel(c), rollers, pressed: [], issuer: issuer ?? null };
+  gate = { cmd: c, salts: [], label: gateLabel(c), rollers, pressed: [], issuer: issuer ?? null, hexes: gateHexes(c) };
   if (net?.role === 'host') net.room.broadcastGate(gateView());
   render();
 }
@@ -581,7 +617,7 @@ function resolveGate(): void {
       || !!next.airCombat || (!!next.lastAirCombat && next.lastAirCombat !== game.lastAirCombat)
       || (!!next.pending?.calc && next.pending.id !== game.pending?.id) || (!!next.lastCombat && next.lastCombat !== game.lastCombat)
       || (!!next.lastBarrage && next.lastBarrage.id !== game.lastBarrage?.id && next.lastBarrage.fire !== 'air');
-    if (next.lastRolls?.length && !shown) rollShow = { label: g.label, dice: next.lastRolls };
+    if (next.lastRolls?.length && !shown) rollShow = { label: g.label, dice: next.lastRolls, hexes: g.hexes };
     commit(next, actorOf(game, c2), c2);
   } catch (e) {
     if (!(e instanceof RuleError)) throw e;
@@ -617,7 +653,7 @@ function onRollButton(what: 'go' | 'cancel' | 'ok'): void {
 }
 
 /** 방금 굴린 주사위 (직접 굴리기): 확인할 때까지 실제 눈을 보여 줌 */
-let rollShow: { label: string; dice: number[] } | null = null;
+let rollShow: { label: string; dice: number[]; hexes?: string[] } | null = null;
 function closeRollShow(): void { rollShow = null; renderGate(); }
 
 /** 굴림 카드 자리: 알림 카드(#notice)가 뜨는 곳 (지도 위 가운데, CSS) — 굴린 뒤 결과 알림이 같은 자리에 이어서 뜬다.
@@ -643,6 +679,7 @@ function spinGateDice(el: HTMLElement): void {
 function renderGate(): void {
   const el = document.getElementById('rollGate'); if (!el) return;
   const g = gate;
+  requestAnimationFrame(syncGateCamera); // 창 자리가 잡힌 뒤 피해서 이동
   if (!g && rollShow) {
     document.body.classList.remove('gating');
     el.hidden = false; placeGate(el);

@@ -489,6 +489,20 @@ export class MapView {
     this.flyCamera({ scale: s1, ox: r.width * xFrac - h.px.x * s1, oy: r.height * yFrac - h.px.y * s1 }, ms);
   }
 
+  /** 여러 헥스가 다 보이게 이동·확대 (한 곳이면 flyTo와 같음). xFrac·yFrac = 가운데를 둘 화면 위치 */
+  flyToHexes(ids: HexId[], scale = 0.5, yFrac = 0.64, ms = 650, xFrac = 0.5): void {
+    const ps = ids.map((id) => this.map.hex(id)?.px).filter((p): p is { x: number; y: number } => !!p);
+    if (!ps.length) return;
+    if (ps.length === 1) { this.flyTo(ids[0]!, scale, yFrac, ms, xFrac); return; }
+    const r = this.canvas.getBoundingClientRect();
+    const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y), pad = 160;
+    const w = Math.max(...xs) - Math.min(...xs) + 2 * pad, hh = Math.max(...ys) - Math.min(...ys) + 2 * pad;
+    const fitW = r.width * Math.min(xFrac, 1 - xFrac) * 2, fitH = r.height * Math.min(yFrac, 1 - yFrac) * 2;
+    const s1 = Math.max(0.08, Math.min(scale, fitW / w, fitH / hh));
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    this.flyCamera({ scale: s1, ox: r.width * xFrac - cx * s1, oy: r.height * yFrac - cy * s1 }, ms);
+  }
+
   getCamera(): { scale: number; ox: number; oy: number } { return { scale: this.scale, ox: this.ox, oy: this.oy }; }
 
   /** 화면 위치·배율로 부드럽게 이동 */
@@ -507,10 +521,10 @@ export class MapView {
     requestAnimationFrame(tick);
   }
 
-  /** 알림 단계에서 강조하는 헥스 (맥박 치는 고리) */
-  focus: { hex: HexId; color: string } | null = null;
+  /** 알림 단계에서 강조하는 헥스 (맥박 치는 고리). more = 같이 강조할 헥스 (굴리기 전 대상 여러 곳) */
+  focus: { hex: HexId; color: string; more?: HexId[] } | null = null;
   private pulseOn = false;
-  setFocus(f: { hex: HexId; color: string } | null): void {
+  setFocus(f: { hex: HexId; color: string; more?: HexId[] } | null): void {
     this.focus = f;
     if (f && !this.pulseOn) {
       this.pulseOn = true;
@@ -521,7 +535,11 @@ export class MapView {
   }
 
   private drawFocus(): void {
-    const f = this.focus; if (!f) return;
+    const f0 = this.focus; if (!f0) return;
+    for (const hex of [f0.hex, ...(f0.more ?? [])]) this.drawFocusAt(hex, f0.color);
+  }
+  private drawFocusAt(hex: HexId, color: string): void {
+    const f = { hex, color };
     const h = this.map.hex(f.hex); if (!h) return;
     const c = this.ctx, t = (performance.now() % 1400) / 1400;
     this.path(f.hex); c.fillStyle = f.color.replace('1)', '0.22)'); c.fill();

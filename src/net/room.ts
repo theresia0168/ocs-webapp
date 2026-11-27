@@ -24,6 +24,8 @@ export interface GateView {
   /** 행동을 낸 진영 (취소할 수 있음) */
   issuer: Side | null;
   rolling?: boolean;
+  /** 굴림 대상 헥스 (굴리기 전에 지도를 거기로 옮겨 강조) */
+  hexes?: string[];
 }
 
 export interface Welcome {
