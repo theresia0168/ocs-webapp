@@ -2247,6 +2247,26 @@ describe('보급 부족 손실은 소유자가 고름 (12.8b)', () => {
   });
 });
 
+describe('12.7d 확장기지 전환·복귀', () => {
+  const t5 = (hex: string) => makeUnit({ id: 't5', side: 'allied', name: 'Truck5', kind: 'transport', points: 5, faces: { move: { strength: 0, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 6 } } } as UnitDef, hex, 'move');
+  it('이동 페이즈에 MA 절반을 내고, 보급원에 이어지는 곳에서만 — 다 움직였으면 불가, 복귀도 MA 절반', () => {
+    const c0 = ctxOf(synth({}, [], 16), ['5.02']);
+    const ctx: Ctx = { ...c0, rules: { ...c0.rules, noExtenders: false } }; // Sicily II에는 확장기지 카운터가 없음 — 코어 규칙만 시험
+    let s = goto(ctx, mkState([t5('5.06')]), 'mv.move');
+    expect(() => Actions.makeExtender(ctx, goto(ctx, mkState([t5('5.06')]), 'cb.combat'), 't5')).toThrow(/이동 페이즈/);
+    const tired = structuredClone(s); tired.units[0]!.mpSpent = 7;
+    expect(() => Actions.makeExtender(ctx, tired, 't5')).toThrow(/절반/);
+    const far = goto(ctx, mkState([t5('5.15')]), 'mv.move');
+    expect(() => Actions.makeExtender(ctx, far, 't5')).toThrow(/연결할 수 없음/);
+    s = Actions.makeExtender(ctx, s, 't5');
+    expect(s.units[0]!.kind).toBe('extender');
+    expect(s.units[0]!.mpSpent).toBe(6);
+    s = Actions.collapseExtender(s, 't5');
+    expect(s.units[0]!.kind).toBe('transport');
+    expect(s.units[0]!.mpSpent).toBe(12);
+  });
+});
+
 describe('13.2c 수송 포인트 나누기·합치기', () => {
   const tr = (id: string, pts: number, hex = '5.05', organic = false) => makeUnit({ id, side: 'allied', name: id, kind: 'transport', points: pts, organic, formation: organic ? 'X' : undefined, faces: { move: { strength: 0, attackCapable: false, ma: 18, mobility: 'truck' } } } as UnitDef, hex, 'move');
   it('이동 페이즈에 MP 없이 나누고 합침 — 짐은 남는 쪽·합친 쪽으로, 다른 종류·다른 헥스는 거부', () => {

@@ -218,24 +218,31 @@ export function makeExtender(s: GameState, ctx: Ctx, truckId: string): void {
   if (t.kind !== 'transport' || (t.points ?? 0) < 5) throw new RuleError('5포인트 수송 유닛 필요 (12.7)');
   if (t.organic) throw new RuleError('전용 트럭은 확장기지 불가');
   if (s.dumps.some((d) => d.onUnitId === t.id && d.tokens > 0)) throw new RuleError('먼저 하역 (12.7d)');
+  extenderHalfMA(s, t, '확장기지 전환');
+  // 12.7d: 지금 일반 보급원에 연결될 수 있는 헥스에서만 — 확장기지로 놓아 보고 보급원 목록에 들어가는지 (12.7a·b: 범위는 MP 경로)
   t.kind = 'extender';
-  if (!inTraceSupply(s, ctx, t, traceSources(s, ctx, t.side))) {
-    // 확장기지 자신은 아직 보급원이 아니므로 범위 안에 보급원이 있는지로 판단
-    const src = traceSources(s, ctx, t.side);
-    t.kind = 'transport';
-    if (![...src].some((h) => hexDistance(h, t.hex!) <= (t.faces.move.throwRange ?? t.faces.move.ma))) throw new RuleError('지금 보급원에 연결할 수 없음 (12.7d)');
-    t.kind = 'extender';
-  }
+  if (!traceSources(s, ctx, t.side).has(t.hex!)) { t.kind = 'transport'; throw new RuleError('지금 보급원·하차 가능 헥스에 연결할 수 없음 (12.7d)'); }
   t.mpSpent += t.faces.move.ma / 2;
   logp(s, `${t.name}: 확장기지 전환 (12.7)`);
 }
 
 export function collapseExtender(s: GameState, exId: string): void {
   const t = unitById(s, exId);
-  if (t.kind !== 'extender') throw new RuleError('확장기지이 아님');
+  if (t.kind !== 'extender') throw new RuleError('확장기지가 아님');
+  extenderHalfMA(s, t, '수송 포인트로 복귀');
   t.kind = 'transport';
   t.mpSpent += t.faces.move.ma / 2;
-  logp(s, `${t.name}: 수송 유닛로 복귀 (12.7d)`);
+  logp(s, `${t.name}: 수송 포인트로 복귀 (12.7d)`);
+}
+
+/** 12.7d: 확장기지 전환·복귀는 MA의 절반 — 자기 이동 단계에, 이동을 마치지 않았고 MP가 절반 이상 남아야 함 */
+function extenderHalfMA(s: GameState, t: Unit, what: string): void {
+  const st = currentStep(s.pos);
+  if (st.groundMove !== 'movement') throw new RuleError(`${what}은 자기 이동 페이즈에만 (12.7d)`);
+  if (t.side !== actingSide(s.pos)) throw new RuleError(`${what}: 이 단계에 움직일 수 없는 진영`);
+  if (t.moved) throw new RuleError(`${t.name}: 이미 이동을 마침 (6.1g)`);
+  const left = effectiveMA({ ...t, kind: 'transport' } as Unit, 'movement') - t.mpSpent;
+  if (left + 1e-9 < t.faces.move.ma / 2) throw new RuleError(`${t.name}: ${what}에 MA의 절반(${t.faces.move.ma / 2} MP) 필요 — 남은 MP ${+Math.max(0, left).toFixed(2)} (12.7d)`);
 }
 
 /** 보급 저장소 파괴 (12.11a): 자기 이동 단계에서, 헥스당 페이즈 1번 */
