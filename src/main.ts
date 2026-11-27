@@ -17,7 +17,7 @@ import type { Ctx } from './engine/supply';
 import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet, drawPath } from './engine/supply';
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
-  type Aircraft, type Side, type Unit, landedTransportBlock,
+  type Aircraft, type Side, type Unit, landedTransportBlock, hasZoc,
 } from './engine/units';
 import { loadCounters } from './scenarios/counters';
 import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView';
@@ -1834,6 +1834,14 @@ function hexInfo(hex: HexId): string {
   return rows.join('');
 }
 
+/** ZOC 있음/없음과 이유 (4.5: 공격 가능·전투 모드·보급 부족 아님만 ZOC, 돌파 모드는 예외로 있음) — 혼란·이동 모드는 ZOC가 없음을 카드에서 바로 알게 */
+function zocChip(u: Unit, chip: (t: string, cls?: string, tip?: string) => string): string {
+  if (!isCombatUnit(u) || !u.hex || !map.hex(u.hex)) return '';
+  if (hasZoc(u)) return chip('ZOC 있음', '', '주위 6헥스의 적 트럭 이동·보급로·철도 등을 막음 (4.5a). 그 헥스에 적 전투 유닛이 있으면 무효화 (4.5b)');
+  const why = !face(u).attackCapable ? '공격 불가 유닛' : u.outOfSupply ? '보급 부족' : u.mode === 'dg' ? '혼란(DG) 모드' : u.mode === 'reserve' ? '예비 모드' : u.mode === 'strat' ? '전략 이동 모드' : u.orientation !== 'combat' ? '이동 모드' : '';
+  return chip(`ZOC 없음${why ? ` · ${why}` : ''}`, 'muted', 'ZOC는 공격 가능한 전투 모드 유닛만 가짐 (돌파 모드 포함), 보급 부족이면 없음 (4.5). 혼란(DG)은 따로인 모드라 ZOC가 없음 (5.10)');
+}
+
 function unitCard(u: Unit): string {
   const mc = moveContext(game);
   const f = face(u);
@@ -1860,6 +1868,7 @@ function unitCard(u: Unit): string {
   const chips = [
     chip(esc(MODE_KO[modeName(u)] ?? modeName(u)), u.mode === 'dg' ? 'bad' : u.mode ? 'mode' : ''),
     u.outOfSupply && !fogU ? chip('보급 부족', 'bad') : '',
+    fogU ? '' : zocChip(u, chip), // 안개(4.9a): 상대 보급 상태가 드러나지 않게
     u.mode === 'exploit' && u.exploitAr !== undefined ? chip(`돌파 최소 AR ${u.exploitAr}`, 'mode') : '',
     u.released && !fogU ? chip('예비 해제됨', 'mode', '이번 반응·돌파 페이즈에 이동·전투·포격할 수 있음 (5.7b, 7.0a, 11.0a)') : '',
     u.coastal && !fogU ? (u.loyalty ? chip('충성도 통과') : chip('충성도 미검사', 'warn', '첫 전투 때 주사위 1–4면 항복 (2.6b)')) : '',
