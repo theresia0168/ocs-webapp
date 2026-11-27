@@ -11,7 +11,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -882,6 +882,38 @@ describe('해상 수송 (19.0, 항구 1.7)', () => {
     expect(() => go('CB G29.33')).toThrow(/케르치 해협/); // 로스토프 (아조프해)
     expect(seaRouteBlocked(s, 'allied', 'CB K54.03', 'CB H59.18')).toBeNull(); // 카스피해끼리
     expect(seaRouteBlocked(s, 'allied', 'box:South Edge', 'CB J4.33')).toBeNull(); // 박스는 간섭하지 않음
+  });
+});
+
+describe('KG Scherer (2.6h)', () => {
+  const feat = () => CB_FEATURES.find((f) => f.name.startsWith('2.6h'))!;
+  it('도착하면 보통 증원으로 들어오지 않고 빼 둔다. 보급선이 끊긴 추축 유닛이 있는 도시·마을에 한 번 놓는다', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    const k = s.units.find((u) => u.name === SCHERER)!;
+    expect(k.arrivesTurn).toBe(cbTurn(1941, 11, 1));
+    expect(feat().beforeArrivals!(s, 'axis')).toEqual([]); // 아직 날이 아님
+    s.pos.turn = cbTurn(1941, 11, 1);
+    expect(feat().beforeArrivals!(s, 'allied')).toEqual([]);
+    expect(feat().beforeArrivals!(s, 'axis').join(' ')).toMatch(/KG Scherer를 쓸 수 있음/);
+    expect([k.arrivesTurn, k.dead, k.hex, k.noRebuild]).toEqual([undefined, true, null, true]);
+    expect(schererWaiting(s)!.id).toBe(k.id);
+    // 스탈린그라드 같은 소련 뒤쪽의 도시에 추축 유닛을 고립시켜 둔다 (GBII 지도의 도시: 브랸스크)
+    const town = BRYANSK;
+    for (const u of s.units) if (u.hex === town) u.hex = null;
+    const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!;
+    ge.hex = town;
+    const cut = { ...ctx, rules: { ...ctx.rules, alwaysSupplied: undefined, supplySources: () => [] } };
+    const linked = { ...ctx, rules: { ...ctx.rules, alwaysSupplied: () => true } };
+    expect(schererProblem(s, linked, town)).toMatch(/보급선을 끊은 곳에만/);
+    expect(schererProblem(s, cut, 'GB A1.01')).toMatch(/도시·마을/);
+    expect(feat().hexActions!(s, map, town).map((a) => a.id)).toEqual(['scherer']);
+    feat().actions!.scherer!(s, cut, town);
+    expect([k.dead, k.hex, k.noRebuild, k.faces.move.ma]).toEqual([false, town, true, 0]);
+    expect(schererWaiting(s)).toBeUndefined();
+    expect(feat().hexActions!(s, map, town)).toEqual([]);
+    // 없어져도 다시 놓을 수 없다
+    k.dead = true; k.hex = null;
+    expect(feat().beforeArrivals!(s, 'axis')).toEqual([]);
   });
 });
 

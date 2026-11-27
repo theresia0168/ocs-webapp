@@ -118,6 +118,7 @@ Case Blue · GBII 전용 규칙은 모두 `src/rules/cbgb2/`에, 시나리오 �
 | `alertUnits` | 2.6e 독일 경보 대대·Alarm KG HQ 배치 (굴림은 `massive`, 여기서는 HQ·기지·마을에서 3헥스 안에 한 곳에 하나씩 놓기, 동시 한도 20/7) |
 | (엔진 `UnitDef.pontoon`) | 3.5h 소련 부교 유닛: 시나리오 생성 때 'Sv Pontoon' 카운터에 표시 — 전투 모드·DG면 자기 헥스의 모든 하천 헥스변(볼가급 포함) 이동 비용 없음. 모듈 없이 엔진의 이동 탐색이 처리 |
 | `defenseLines` | 4.3 소련 방어선: 지도에 인쇄된 레벨 1 진지 59곳(그림에서 찾음 — `tools/cbgb2/find_hedgehogs.py`)은 레벨 1 아래로 낮출 수 없음 (엔진 훅 `hedgehogFloor`) |
+| `scherer` | 2.6h KG Scherer: 도착하면 보통 증원에서 빼 두었다가, 보급선이 끊긴 추축 유닛이 있는 도시·마을 헥스에 한 번 놓음 (움직일 수 없고 재건 불가) |
 | `rona` | 2.6g RONA: 추축이 브랸스크를 차지한 다음 달부터 달의 첫 턴마다 보안 대대 하나씩(넷) 브랸스크에 편성. RONA 유닛 5헥스 안의 파르티잔 금지는 `partisans` |
 | `corner` | 2.2b 구석: 추축 지상 유닛이 Case Blue F22.35와 EatG B1.26 사이를 MP 없이 건넘 |
 | `seaborne` | 3.2 해상 강습: 게임에 네 번, 소련 이동 페이즈에 흑해 항구에서 유닛·SP를 싣고 Case Blue 지도 F·G·J의 빈 해안 헥스에 내림 (용량 6 RE, 노보로시스크를 잃으면 3 RE) |
