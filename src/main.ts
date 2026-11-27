@@ -568,7 +568,7 @@ const CMD_KO: Partial<Record<Command['t'], string>> = {
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
   finishSetupSide: '배치 완료', setStartActive: '활성 항공 정하기',
   defSupply: '방어 보급', attackerChoice: '공격측 결과', defenderChoice: '방어측 결과', advance: '전진',
-  rollSurprise: '기습 굴림', rollCombat: '전투 굴림', resultStep: '결과 적용',
+  moveUnits: '이동', rollSurprise: '기습 굴림', rollCombat: '전투 굴림', resultStep: '결과 적용',
 };
 function gateLabel(c: Command): string {
   if (c.t === 'next') return `다음 단계 — ${locText(describeStep(game))}`;
@@ -1141,7 +1141,7 @@ function renderLossPick(): void {
     const H = { transport: { ic: '🚚', t: '수송 포인트 이탈', r: '9.14c', n: '아군 전투 유닛이 있는 헥스 (적 유닛·ZOC·지형과 상관없음)' }, extender: { ic: '🚚', t: '확장기지 붕괴', r: '9.14d', n: '그 확장기지의 특별 보급 범위 안에서 지금 일반 보급이 닿는 헥스 — 거기서 수송 포인트로' }, aircraft: { ic: '✈', t: '항공 기지를 잃은 항공기 이탈', r: '9.14f', n: '도착하면 비활성' } }[kind];
     const more = pd ? (game.pendingDisplaceNext?.length ?? 0) : 0;
     const dist = (h: string) => (kind === 'aircraft' ? airDistance(ctx, h, pd.from) : hexDistance(pd.from, h));
-    el.innerHTML = `<div class="lt">${H.ic} ${hexLink(pd.from)} ${H.t} — ${SIDE_KO[pd.side]}가 갈 곳을 고름 (${H.r})${more ? ` <span class="muted">· 다음 ${more}건 더</span>` : ''}</div>`
+    el.innerHTML = `<div class="lt">${H.ic} ${hexLink(pd.from)} ${H.t} — ${SIDE_KO[pd.side]}이 갈 곳을 고름 (${H.r})${more ? ` <span class="muted">· 다음 ${more}건 더</span>` : ''}</div>`
       + `<div class="muted">${esc(names)} · ${esc(pd.why)}. ${H.n}${kind === 'aircraft' ? '' : '. 지도에서 노란 헥스를 눌러도 됩니다'}</div>`
       + (mine0 ? `<div class="btns" style="justify-content:center;flex-wrap:wrap">${pd.targets.map((h) => btn(`${h.startsWith('off:') ? esc(placeName(h)) : h} (${dist(h)}헥스)`, `disp:${h}`)).join('')}</div>` : `<div class="muted">${SIDE_KO[pd.side]} 플레이어가 고르는 중…</div>`);
     return;
@@ -1158,7 +1158,7 @@ function renderLossPick(): void {
   const kind = pl.kind ?? 'barrage';
   const K = { barrage: { ic: '💥', name: '포격', rule: '10.0a', note: '포격 손실은 AR 유닛 먼저·고르게 나누기 규칙이 없음, 9.11c' }, attrition: { ic: '⚠', name: '보급 부족', rule: '12.8b', note: '보급 부족 유닛 중에서 — AR 높은 유닛부터일 필요 없음, 12.8b' }, retreat: { ic: '↩', name: '후퇴 중 적 ZOC', rule: '9.12e', note: '적 ZOC에 들어가기 전에 이미 DG였던 후퇴 유닛 중에서, 9.11c 분배 없음' } }[kind];
   const more = game.pendingLossNext?.length ?? 0;
-  el.innerHTML = `<div class="lt">${K.ic} ${hexLink(pl.hex)} ${K.name} 손실 ${pl.n}스텝${kind === 'barrage' ? ` (${esc(pl.why)})` : ''} — ${SIDE_KO[pl.side]}가 고름 (${K.rule})${more ? ` <span class="muted">· 다음 ${more}곳 더</span>` : ''}</div>`
+  el.innerHTML = `<div class="lt">${K.ic} ${hexLink(pl.hex)} ${K.name} 손실 ${pl.n}스텝${kind === 'barrage' ? ` (${esc(pl.why)})` : ''} — ${SIDE_KO[pl.side]}이 고름 (${K.rule})${more ? ` <span class="muted">· 다음 ${more}곳 더</span>` : ''}</div>`
     + (mine
       ? `<div class="muted">스텝을 잃을 유닛을 ${pl.n}번 누르세요. 같은 유닛을 여러 번 눌러도 됩니다 (${K.note})</div>`
         + `<div class="lus">${us.map((u) => { const k = count(u.id), left = stepsLeft(u) - k; return `<button class="lu" data-act="lossq:${u.id}" ${left <= 0 || lossQ.length >= pl.n ? 'disabled' : ''} title="${esc(u.name)}">${thumb(faceImage(u), '')}<span>${esc(u.name)}</span><span class="muted">남은 스텝 ${stepsLeft(u)}${k ? ` → <span class="k">${left}</span>` : ''}</span></button>`; }).join('')}</div>`
@@ -3248,7 +3248,7 @@ function showSpMenu(id: string, clientX: number, clientY: number): void {
   let html = '';
   if (id.startsWith('spd:')) {
     const [hex, sd] = id.slice(4).split('|') as [HexId, Side];
-    if (sd !== side) { flash(side ? '적 보급 저장소' : '지금 행동하는 진영이 없음'); return; }
+    if (sd !== side) { if (side) onHexClick(hex); else flash('지금 행동하는 진영이 없음'); return; } // 적 저장소를 누르면 그 헥스를 누른 것처럼 (이동·노획·공격)
     const tot = groundTokens(hex, sd);
     const trucks = unitsAt(hex).filter((u) => u.side === sd && u.kind === 'transport' && truckRoom(u) > 0);
     html = `<div class="mh"><div><b>${hex} 보급 ${fmtTokens(tot)}</b><div class="muted">끌어서 트럭에 놓으면 싣기, 다른 헥스에 놓으면 철도·해상 수송</div></div></div>`
@@ -3257,7 +3257,7 @@ function showSpMenu(id: string, clientX: number, clientY: number): void {
       + b((game.supplyPrefer ?? []).includes(hex) ? '★ 먼저 쓰기 해제' : '★ 이 저장소부터 쓰기', `spprefer:${hex}`, '공격·연료 등 SP를 낼 때 이 저장소부터 (6차 3번)');
   } else {
     const u = U(id.slice(4)); if (!u?.hex) return;
-    if (u.side !== side) { flash('적 트럭'); return; }
+    if (u.side !== side) { onHexClick(u.hex); return; } // 적 트럭의 짐 표시를 누르면 그 헥스를 누른 것처럼 (이동해 들어가 노획 9.14c 등)
     html = `<div class="mh"><div><b>${esc(u.name)} 적재 ${fmtTokens(carriedTokens(u.id))}</b><div class="muted">끌어서 트럭이 있는 헥스에 놓아도 내림</div></div></div>`
       + b(`${u.hex}에 내리기 (13.2f)`, `unload:${u.id}`) + (truckRoom(u) > 0 ? b(`더 싣기 (빈 칸 ${fmtTokens(truckRoom(u))})`, `load:${u.id}`) : '');
   }
