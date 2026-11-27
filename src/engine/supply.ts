@@ -380,19 +380,39 @@ function independent(u: Unit): boolean {
   return !u.formation && u.steps <= 1; // 3.2f
 }
 
+/** 12.5e: 이 유닛에 연료를 던져 줄 수 있는, 연료를 낸 HQ (이번 페이즈에 이미 던진 자리가 있으면 그 자리에서) */
+function hqFuelFor(s: GameState, ctx: Ctx, u: Unit): Unit | null {
+  if (!(independent(u) || u.kind === 'hq')) return null;
+  const z = zctx(s, ctx.map, u.side);
+  for (const hq of s.units) {
+    if (hq.side !== u.side || hq.kind !== 'hq' || !hq.hqFuelMarker || !onMap(hq)) continue;
+    if (hq.id === u.id) return hq;
+    const at = s.hqFuelFrom?.[hq.id];
+    if (throwArea(s, ctx.map, at && at !== hq.hex ? { ...hq, hex: at } : hq, z).has(u.hex!)) return hq;
+  }
+  return null;
+}
+
+/** 12.5c A: 편제 연료의 공통 보급원에 닿는가 (그 HQ의 보급 범위, 또는 그 저장소의 직접 보급 범위). 보급원을 적지 않은 옛 저장은 모두 */
+function reachesFormationFuel(s: GameState, ctx: Ctx, u: Unit): boolean {
+  const src = s.formationFuelSrc?.[`${u.side}|${u.formation}`];
+  if (!src) return true;
+  const z = zctx(s, ctx.map, u.side);
+  if (src.hq) {
+    const hq = s.units.find((x) => x.id === src.hq);
+    return !!hq && onMap(hq) && (hq.id === u.id || (hqMaySupply(hq, u, ctx) && throwArea(s, ctx.map, hq, z).has(u.hex!)));
+  }
+  const d = src.dump ? s.dumps.find((x) => x.id === src.dump) : undefined;
+  const dh = (d && dumpHex(s, d)) ?? src.hex;
+  return !!dh && (dh === u.hex || hexDistance(dh, u.hex!) <= 1 || drawArea(s, ctx.map, u.side, dh, 'truck', z).has(u.hex!));
+}
+
 /** 이미 연료가 있는가 (단일 유닛·편제·HQ 방식) */
 export function hasFuel(s: GameState, ctx: Ctx, u: Unit): boolean {
   if (!needsFuel(u)) return true;
   if (u.fuel !== 'none') return true;
-  if (u.formation && s.fueledFormations[u.side].includes(u.formation)) return true;
-  if (independent(u) || u.kind === 'hq') {
-    const z = zctx(s, ctx.map, u.side);
-    for (const hq of s.units) {
-      if (hq.side !== u.side || hq.kind !== 'hq' || !hq.hqFuelMarker || !onMap(hq)) continue;
-      if (hq.id === u.id || throwArea(s, ctx.map, hq, z).has(u.hex!)) return true; // 12.5e
-    }
-  }
-  return false;
+  if (u.formation && s.fueledFormations[u.side].includes(u.formation) && reachesFormationFuel(s, ctx, u)) return true;
+  return !!hqFuelFor(s, ctx, u);
 }
 
 /** 단일 유닛 방식 1T (12.5c C). 실패하면 RuleError */
@@ -430,19 +450,35 @@ export function fuelHq(s: GameState, ctx: Ctx, hq: Unit): string {
 export function fuelFormation(s: GameState, ctx: Ctx, side: Side, formation: string): string {
   const members = s.units.filter((u) => u.side === side && u.formation === formation && onMap(u));
   if (!members.length) throw new RuleError('편제 유닛 없음');
-  for (const m of members) {
-    const acc = accessibleDumps(s, ctx, side, m.hex!, m);
-    if (payTokens(acc, 4)) {
-      s.fueledFormations[side].push(formation);
-      return `${formation} 포메이션 연료 1SP (12.5c A)`;
+  // 공통 보급원(같은 HQ의 던지기, 또는 같은 저장소의 직접 보급) 중 연료가 필요한 유닛에 가장 많이 닿는 곳에서 1 SP
+  const need = members.filter((m) => needsFuel(m));
+  const cands = new Map<string, { src: { hq?: string; dump?: string; hex?: HexId }; dumps: Map<string, Dump>; who: Set<string> }>();
+  for (const m of need.length ? need : members) {
+    for (const a of accessibleDumps(s, ctx, side, m.hex!, m)) {
+      const k = a.via ? `h:${a.via}` : `d:${a.dump.id}`;
+      let c = cands.get(k);
+      if (!c) { c = { src: a.via ? { hq: a.via } : { dump: a.dump.id, hex: dumpHex(s, a.dump) ?? undefined }, dumps: new Map(), who: new Set() }; cands.set(k, c); }
+      c.dumps.set(a.dump.id, a.dump); c.who.add(m.id);
     }
   }
-  throw new RuleError(`${formation}: 1 SP를 받을 보급 저장소 없음`);
+  const ok = [...cands.values()].filter((c) => totalTokens([...c.dumps.values()].map((d) => ({ dump: d, via: null }))) >= 4).sort((a, b) => b.who.size - a.who.size);
+  const best = ok[0];
+  if (!best) throw new RuleError(`${formation}: 1 SP를 받을 보급 저장소 없음`);
+  payTokens([...best.dumps.values()].map((d) => ({ dump: d, via: best.src.hq ?? null })), 4);
+  s.fueledFormations[side].push(formation);
+  (s.formationFuelSrc ??= {})[`${side}|${formation}`] = best.src;
+  const out = need.filter((m) => !best.who.has(m.id));
+  const via = best.src.hq ? `${s.units.find((x) => x.id === best.src.hq)?.name ?? 'HQ'} 경유` : `${best.src.hex ?? ''} 저장소 직접`;
+  return `${formation} 포메이션 연료 1SP — ${via} (12.5c A)${out.length ? ` · 이 보급원에 닿지 않는 ${out.map((m) => m.name).join(', ')}은 움직일 때 1T씩 (단일 유닛)` : ''}`;
 }
 
 /** 움직이기 직전 자동 연료: 있으면 그대로, 없으면 1T */
 export function ensureFuel(s: GameState, ctx: Ctx, u: Unit): string | null {
-  if (hasFuel(s, ctx, u)) return null;
+  if (!needsFuel(u) || u.fuel !== 'none') return null;
+  if (u.formation && s.fueledFormations[u.side].includes(u.formation) && reachesFormationFuel(s, ctx, u)) return null;
+  // 12.5e: 보급 범위는 움직이기 시작할 때 셈 — 받은 유닛은 이번 페이즈 동안 연료가 있고, HQ는 이 자리에서만 던짐
+  const hq = hqFuelFor(s, ctx, u);
+  if (hq) { if (hq.id !== u.id) { (s.hqFuelFrom ??= {})[hq.id] ??= hq.hex!; u.fuel = 'phase'; } return null; }
   return fuelSingle(s, ctx, u);
 }
 

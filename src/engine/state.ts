@@ -86,6 +86,7 @@ function resetPhase(s: GameState): void {
     u.mpSpent = 0; u.zocHalt = undefined; u.landedMp = undefined; u.transportUsed = undefined; u.moved = false; u.phaseStartHex = u.hex; u.fired = false; u.constructed = false;
     if (u.fuel === 'phase') u.fuel = 'none';
   }
+  delete s.hqFuelFrom; // 12.5e: 페이즈마다 한 자리
   for (const a of s.aircraft) a.flown = false;
   for (const sh of s.ships) { sh.firedPhase = false; sh.mpSpent = 0; sh.moveDone = false; }
   s.activeShipId = undefined;
@@ -147,6 +148,7 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
         u.hqFuelMarker = false; u.released = false;
       }
       s.fueledFormations[ph!] = [];
+      if (s.formationFuelSrc) for (const k of Object.keys(s.formationFuelSrc)) if (k.startsWith(`${ph}|`)) delete s.formationFuelSrc[k];
       const before = s.trainbusting.length;
       s.trainbusting = s.trainbusting.filter((t) => t.bySide === ph); // 비페이즈측이 놓은 마커 제거 (2.3)
       for (const sh of s.ships) if (sh.side === ph) sh.dg = false; // 18.1d

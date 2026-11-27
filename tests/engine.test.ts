@@ -3312,3 +3312,31 @@ describe('탄약 재비축 (12.10e)', () => {
     expect(g.dumps.reduce((a, d) => a + d.tokens, 0)).toBe(0);
   });
 });
+
+describe('연료 공통 보급원·HQ 한 자리 (12.5c A, 12.5e)', () => {
+  const hqDef = { id: 'hq', side: 'allied' as const, name: 'HQ', kind: 'hq' as const, faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck' as const, throwRange: 4, throwMobility: 'truck' as const }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck' as const, throwRange: 2, throwMobility: 'truck' as const } } };
+  it('편제 연료는 공통 보급원에 닿는 유닛만 — 나머지는 1T씩', async () => {
+    const { fuelFormation, hasFuel } = await import('../src/engine/supply');
+    const ctx = ctxOf(synth({}, [], 20));
+    const a = makeUnit(def('a', 'allied', 'track', 8, { formation: 'X' }), '3.03');
+    const b = makeUnit(def('b', 'allied', 'track', 8, { formation: 'X' }), '17.17');
+    const g = mkState([a, b], { dumps: [{ id: 'd1', side: 'allied', hex: '3.03', tokens: 4 }, { id: 'd2', side: 'allied', hex: '17.17', tokens: 2 }] });
+    const note = fuelFormation(g, ctx, 'allied', 'X');
+    expect(note).toContain('12.5c A');
+    expect(hasFuel(g, ctx, g.units[0]!)).toBe(true);
+    expect(hasFuel(g, ctx, g.units[1]!)).toBe(false); // 다른 저장소에서만 닿음
+  });
+  it('연료를 낸 HQ는 페이즈에 한 자리에서만 던짐', async () => {
+    const { fuelHq, hasFuel, ensureFuel } = await import('../src/engine/supply');
+    const ctx = ctxOf(synth({}, [], 20));
+    const hq = makeUnit(hqDef, '3.03');
+    const a = makeUnit(def('a', 'allied', 'track', 8), '4.04');
+    const b = makeUnit(def('b', 'allied', 'track', 8), '15.14');
+    const g = mkState([hq, a, b], { dumps: [{ id: 'd1', side: 'allied', hex: '3.03', tokens: 8 }] });
+    fuelHq(g, ctx, g.units[0]!);
+    expect(ensureFuel(g, ctx, g.units[1]!)).toBeNull(); // HQ 출발 자리에서 던짐 → 자리 고정
+    g.units[0]!.hex = '15.15'; // HQ가 움직임
+    expect(hasFuel(g, ctx, g.units[2]!)).toBe(false); // 도착 자리에서는 못 던짐
+    expect(hasFuel(g, ctx, g.units[1]!)).toBe(true); // 받은 유닛은 이번 페이즈 동안
+  });
+});

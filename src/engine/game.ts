@@ -337,6 +337,10 @@ export interface GameState {
   weather: string;
   /** 연료를 낸 편제 (12.5c A) */
   fueledFormations: Record<Side, string[]>;
+  /** 12.5c A 편제 연료의 공통 보급원 (`side|편제` → 던진 HQ 또는 직접 보급한 저장소). 여기 닿지 않는 편제 유닛은 단일 유닛 방식 */
+  formationFuelSrc?: Record<string, { hq?: string; dump?: string; hex?: HexId }>;
+  /** 12.5e 연료를 낸 HQ가 이번 페이즈에 연료를 던지는 자리 (처음 쓴 순간의 HQ 헥스 — 움직인 HQ는 출발 또는 도착 한 곳만) */
+  hqFuelFrom?: Record<string, HexId>;
   railCapUsed: Record<Side, number>;
   seaCapUsed: Record<Side, number>;
   /** 이번 페이즈 일반 포격을 받은 헥스 (10.0e A) */

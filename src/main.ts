@@ -2142,7 +2142,7 @@ function selectionActions(): string {
     const forms = [...new Set(us.filter((u) => onMap(u) && u.formation && needsFuel(u)).map((u) => u.formation!))];
     for (const f of forms) {
       const done = game.fueledFormations[side!]?.includes(f);
-      b.push(done ? `<button disabled title="이번 페이즈 연료 있음">⛽ ${esc(f)} 연료 있음</button>` : btn(`⛽ ${f} 포메이션 연료 1SP`, `fuelform:${f}`, '12.5c A: 포메이션 전체가 이번 페이즈 연료'));
+      b.push(done ? `<button disabled title="다음 아군 정리 페이즈까지 연료 있음 (12.5c A) — 공통 보급원에 닿지 않는 유닛은 1T씩">⛽ ${esc(f)} 연료 있음</button>` : btn(`⛽ ${f} 포메이션 연료 1SP`, `fuelform:${f}`, '12.5c A: 포메이션 전체가 이번 페이즈 연료'));
     }
     for (const u of us.filter((x) => x.kind === 'hq' && onMap(x))) b.push(u.hqFuelMarker ? `<button disabled>⛽ ${esc(u.name)} 연료 있음</button>` : btn(`⛽ ${u.name} 사령부 연료 1SP`, `fuelhq:${u.id}`, '12.5c B: 보급 범위 안 독립 유닛 무료'));
     const single = us.filter((u) => onMap(u) && needsFuel(u) && !hasFuel(game, ctx, u));
