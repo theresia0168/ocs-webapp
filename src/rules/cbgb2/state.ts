@@ -62,6 +62,8 @@ export interface CbMarkers {
   repl2Turn?: number;
   /** 2.6b: 이번 턴에 이미 경고한 자리 (헝가리·루마니아 유닛이 함께 있는 헥스·기지) */
   rivalsWarned?: { turn: number; where: string[] };
+  /** 3.2 해상 강습: 쓴 횟수(게임에 4번), 마지막으로 쓴 턴과 그 턴에 내린 RE, 실어 둔 짐(그 턴의 유닛 id·항구별 보급 토큰) */
+  seaborne?: { used: number; turn?: number; re: number; loadTurn?: number; loaded: string[]; tokens: Record<HexId, number> };
   /** 2.4 추축이 요새로 선언한 도시 헥스 */
   fortresses?: HexId[];
   /** 2.4 요새 선언 때 독일 HQ에 주는 Kor 대대: 본(이름 → 유닛), 이미 받은 HQ의 id, 보급선이 끊긴 HQ·이어진 HQ에 준 수 */

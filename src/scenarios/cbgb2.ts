@@ -343,6 +343,11 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     const wc = cf.units.find((c) => c.name === 'Sv Workers Alert Bde');
     if (wc) cb.workers = { template: { ...unitFromCb(wc, null), noRebuild: true } };
   }
+  // 3.2 해상 강습: Case Blue 지도(흑해)를 쓰는 판만 — 게임에 네 번
+  if (!rules || rules.game !== 'gb2') {
+    const usesCb = rules?.mapSets ? rules.mapSets.includes('CB') : rules?.game !== 'gb2';
+    if (usesCb) cb.seaborne = { used: 0, re: 0, loaded: [], tokens: {} };
+  }
   // 2.4 요새: Kor 대대 다섯의 본 (요새를 선언하면 독일 HQ에 준다)
   {
     const tpl: Record<string, Unit> = {};
