@@ -58,6 +58,8 @@ export interface CbMarkers {
   soup: Record<Side, number>; sausages: number; placed: Array<{ kind: 'soup' | 'sausage'; side: Side; hex: HexId; turn: number; pt: number; /** 1.11a 굴림을 했음 */ rolled?: boolean }>;
   /** 1.13a 싼 소련 보병: 보충표에서 Pax를 받은 턴, 이미 쓴 턴 */
   cheap?: { paxTurn: number; usedTurn: number };
+  /** 1.13 보충표의 포병·카츄샤 여단 재건: 받은 턴과 남은 수 (그 증원 페이즈에만 쓸 수 있다) */
+  artyRepl?: { turn: number; left: number };
   /** 1.13b 소련 보충표 두 번째 굴림을 한 턴 */
   repl2Turn?: number;
   /** 2.6b: 이번 턴에 이미 경고한 자리 (헝가리·루마니아 유닛이 함께 있는 헥스·기지) */

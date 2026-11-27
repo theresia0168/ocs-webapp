@@ -49,6 +49,21 @@ export function cbCheapDivision(u: { name: string; nationality?: string; ar?: nu
   const k = `${c.strength}-${u.ar ?? 0}-${c.ma}`;
   return k === '12-2-2' || k === '11-1-1' || k === '10-0-1';
 }
+/** 보충표의 재건 대상: 데드 파일의 소련 포병·카츄샤 여단 (1.13) */
+const artyPool = (s: GameState) => s.units.filter((u) => u.side === 'allied' && u.dead && !u.noRebuild && u.kind === 'artillery' && /(Arty|Katyusha|Katy) Bde/.test(u.name));
+/** 포병 여단 재건을 이 헥스에 못 하는 이유 (null = 가능) */
+export function artyRebuildProblem(s: GameState, map: MapData, hex: HexId): string | null {
+  if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'reinforcement') return '소련 증원 페이즈에만 (1.13)';
+  const a = cbPeek(s)?.artyRepl;
+  if (!a || a.turn !== s.pos.turn || a.left < 1) return '이번 턴 보충표에서 받은 포병 재건이 없음 (1.13)';
+  if (!artyPool(s).length) return '데드 파일에 포병·카츄샤 여단이 없음 (1.13)';
+  if (!map.hex(hex)) return '지도 헥스가 아님';
+  if (enemyZoc(s, map, 'allied').has(hex)) return '적 ZOC 안에서는 재건 불가 (4.5a K)';
+  if (!s.units.some((h) => h.side === 'allied' && h.kind === 'hq' && onMap(h) && hexDistance(h.hex!, hex) <= 2 && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg'))) return '2헥스 안에 전투 모드 HQ 필요 (13.5a)';
+  return null;
+}
+const ARTY_MAX = 8;
+
 const cheapPool = (s: GameState) => s.units.filter((u) => u.side === 'allied' && u.dead && !u.noRebuild && cbCheapDivision(u as never));
 /** 싼 재건을 이 헥스에 못 하는 이유 (null = 가능) */
 export function cheapProblem(s: GameState, map: MapData, hex: HexId): string | null {
@@ -114,7 +129,11 @@ function rollCbRepls(s: GameState, side: Side): string[] {
     } else lines.push(`트럭 ${res.truck}포인트 증원 — 직접 추가하세요`);
   }
   if (res.truck < 0 && !onlyCb) lines.push(`트럭 소모: 정규 트럭 ${-res.truck}포인트를 골라 제거하세요 (편제 트럭 제외)`);
-  if (res.arty) lines.push(`포병·카츄샤 여단 재건 ${res.arty}개 가능 — 데드 파일에 있을 때만 (수동)`);
+  if (res.arty && side === 'allied') {
+    const cb = cbMarkers(s);
+    cb.artyRepl = { turn: s.pos.turn, left: (cb.artyRepl?.turn === s.pos.turn ? cb.artyRepl.left : 0) + res.arty };
+    lines.push(artyPool(s).length ? `포병·카츄샤 여단 재건 ${res.arty}개 가능 — 전투 모드 HQ 2헥스 안의 헥스를 골라 '포병 여단 재건' (이번 증원 페이즈에만, 데드 파일 후보 ${artyPool(s).length}개)` : `포병·카츄샤 여단 재건 ${res.arty}개 — 데드 파일에 포병·카츄샤 여단이 없어 쓸 수 없음`);
+  }
   if (res.emergency) lines.push(`비상 증원 풀에서 카운터 ${res.emergency}개 방출 가능 (1.14, 수동)`);
   if (res.fighter + res.otherAir) lines.push(side === 'axis' ? '항공 보충은 받는 즉시 써야 함: 전투기 = Bf109·Fw190, 그 밖 = Ju88·He111·Ju87' : '항공 보충은 받는 즉시 써야 함. 재건 불가: SB-2, I-15, I-16, G-2, TB-3, Su-2');
   logp(s, `${who} 보충표 (1.13): 2d6 ${r}${mod} → ${got}`);
@@ -138,9 +157,11 @@ export const replsFeature: CbFeature = {
     if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'reinforcement') return [];
     // 1.13a: 재건할 수 있는 곳(전투 모드 HQ 2헥스 안)에서만 보인다
     const second = secondReplProblem(s) ? [] : [{ id: 'repl2', label: '보충표 한 번 더 (1.13b)', title: '추축 전투 유닛이 돈 강 북쪽, EatG C7.26과 C46.07 사이(양 끝 포함)에 있으면 소련은 보충표를 두 번 굴린다. 조건을 직접 확인하고 누르세요 — 턴에 한 번' }];
+    // 1.13: 보충표에서 받은 포병·카츄샤 여단 재건 — 데드 파일의 여단마다 버튼
+    const arty = artyRebuildProblem(s, map, hex) ? [] : artyPool(s).slice(0, ARTY_MAX).map((u, i) => ({ id: `arty-rebuild:${i}`, label: `포병 여단 재건: ${u.name.replace(/^Sv /, '')} (남은 ${cbPeek(s)!.artyRepl!.left})`, title: '보충표에서 받은 재건으로 이 데드 파일의 포병·카츄샤 여단을 완편으로 이 헥스에 (1.13)' }));
     const bad = cheapProblem(s, map, hex);
-    if (bad && /HQ 필요|증원 페이즈|지도 헥스|Pax를 받지|소총 사단이 없음/.test(bad)) return second;
-    return [...second, { id: 'cheap', label: `싼 보병 사단 재건 (Pax 1, 후보 ${cheapPool(s).length}개)`, title: '데드 파일의 12-2-2·11-1-1·10-0-1 소총 사단 가운데 하나를 무작위로 골라 완편으로 이 헥스에. 턴에 한 번 (1.13a)', disabled: bad ?? undefined }];
+    if (bad && /HQ 필요|증원 페이즈|지도 헥스|Pax를 받지|소총 사단이 없음/.test(bad)) return [...second, ...arty];
+    return [...second, ...arty, { id: 'cheap', label: `싼 보병 사단 재건 (Pax 1, 후보 ${cheapPool(s).length}개)`, title: '데드 파일의 12-2-2·11-1-1·10-0-1 소총 사단 가운데 하나를 무작위로 골라 완편으로 이 헥스에. 턴에 한 번 (1.13a)', disabled: bad ?? undefined }];
   },
   actions: {
     repl2(s) {
@@ -152,6 +173,16 @@ export const replsFeature: CbFeature = {
       logp(s, '소련: 보충표 두 번째 굴림 (1.13b — 추축 전투 유닛이 돈 강 북쪽에 있음)');
       notify(s, '소련 보충표 두 번째 굴림 (1.13b)', lines, 'roll');
     },
+    ...Object.fromEntries(Array.from({ length: ARTY_MAX }, (_, i) => [`arty-rebuild:${i}`, (s: GameState, ctx: { map: MapData }, hex: HexId) => {
+      const bad = artyRebuildProblem(s, ctx.map, hex);
+      if (bad) throw new RuleError(bad);
+      const u = artyPool(s)[i];
+      if (!u) throw new RuleError('그 여단은 데드 파일에 없음');
+      u.dead = false; u.hex = hex; u.stepsLost = 0; u.mode = null; u.internal = 'ok'; u.outOfSupply = false;
+      const a = cbMarkers(s).artyRepl!;
+      a.left -= 1;
+      logp(s, `소련: 보충표의 포병 재건 (1.13) — ${u.name} → ${hex} (완편, 남은 재건 ${a.left})`);
+    }])),
     cheap(s, ctx, hex) {
     const bad = cheapProblem(s, ctx.map, hex);
     if (bad) throw new RuleError(bad);

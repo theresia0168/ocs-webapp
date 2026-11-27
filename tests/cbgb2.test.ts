@@ -11,7 +11,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, artyRebuildProblem, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -902,6 +902,33 @@ describe('시작 상태의 스택 초과 (4.8a)', () => {
     const box = s.units.filter((u) => u.hex === 'box:소련 자유 배치');
     for (const n of ['Sv 201 Tk Bde', 'Sv 116 Tk Bde', 'Sv 14 Tk Bde', 'Sv 17.Tk 66 Tk Bde', 'Sv 25.Tk 111 Tk Bde']) expect(box.some((u) => u.name === n), n).toBe(true);
     expect(s.log.join(' ')).toMatch(/near Voro/);
+  });
+});
+
+describe('보충표의 포병 여단 재건 (1.13)', () => {
+  it('보충표에서 받은 재건으로 데드 파일의 포병·카츄샤 여단을 HQ 근처에 완편으로 되살린다 — 그 증원 페이즈에만', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'reinforcement'); n++) { s = advanceStep(ctx, autoLoss(ctx, s)); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    expect(currentStep(s.pos).id).toBe('reinforcement');
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('1.13'))!;
+    const hq = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'hq' && u.orientation === 'combat' && u.mode === null && !s.units.some((x) => x.side === 'axis' && x.hex && hexDistance(x.hex, u.hex!) <= 2))!;
+    expect(hq).toBeTruthy();
+    const art = s.units.find((u) => u.side === 'allied' && u.kind === 'artillery' && /(Arty|Katyusha|Katy) Bde/.test(u.name))!;
+    expect(art).toBeTruthy();
+    for (const u of s.units) if (u.side === 'allied' && u.dead && u.kind === 'artillery') u.noRebuild = true; // 후보는 하나만
+    art.dead = true; art.hex = null; art.stepsLost = 0; art.noRebuild = undefined;
+    expect(artyRebuildProblem(s, map, hq.hex!)).toMatch(/받은 포병 재건이 없음/);
+    cbMarkers(s).artyRepl = { turn: s.pos.turn, left: 1 };
+    expect(artyRebuildProblem(s, map, hq.hex!)).toBeNull();
+    expect(artyRebuildProblem(s, map, 'CB K30.05')).toBeTruthy(); // HQ가 멀다
+    expect(feat.hexActions!(s, map, hq.hex!).map((a) => a.id)).toContain('arty-rebuild:0');
+    feat.actions!['arty-rebuild:0']!(s, ctx, hq.hex!);
+    expect([art.dead, art.hex, art.stepsLost]).toEqual([false, hq.hex, 0]);
+    expect(cbMarkers(s).artyRepl!.left).toBe(0);
+    expect(artyRebuildProblem(s, map, hq.hex!)).toMatch(/받은 포병 재건이 없음/);
+    // 다음 턴에는 못 쓴다
+    cbMarkers(s).artyRepl = { turn: s.pos.turn - 1, left: 2 };
+    expect(artyRebuildProblem(s, map, hq.hex!)).toMatch(/받은 포병 재건이 없음/);
   });
 });
 
