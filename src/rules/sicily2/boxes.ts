@@ -51,7 +51,7 @@ function exitTargets(s: GameState, ctx: Ctx, unitIds: string[], shipIds: string[
   const st = currentStep(s.pos);
   const us = unitIds.map((id) => s.units.find((u) => u.id === id)).filter((u): u is NonNullable<typeof u> => !!u);
   if (us.length && us.every((u) => u.hex === AXIS_WAIT_BOX)) return deployExitTargets(s, ctx, unitIds); // 4.4
-  if (us.length && us.every((u) => u.hex === ISLAND_ARRIVAL_BOX) && st.id === 'reinforcement') return islandArrivalPorts(s, ctx, side).filter((h) => us.every((u) => portUseT(s, ctx, h, side, [u]) !== null)); // 13.6a·19.0a
+  if (us.length && us.every((u) => u.hex === ISLAND_ARRIVAL_BOX) && st.id === 'reinforcement') return islandArrivalPorts(s, ctx, side).filter((h) => portUseT(s, ctx, h, side, us) !== null); // 13.6a·19.0a: 고른 유닛을 모두 합쳐서
   if (us.length && us.every((u) => u.hex === TOE_BOX) && st.groundMove) return [...ctx.map.hexes.keys()].filter((h) => isToeHex(ctx, h));
   if (shipIds.some((id) => s.ships.find((x) => x.id === id)?.hex === FF_BOX) && st.groundMove) return [...ctx.map.hexes.keys()].filter((h) => ctx.map.hex(h)!.features.nrp);
   return null;
