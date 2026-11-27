@@ -896,14 +896,27 @@ describe('소련 방어선 (4.3)', () => {
     expect(CBGB2_RULES.hedgehogFloor!(s, 'GB A1.01')).toBe(0);
   });
   it('인쇄된 진지는 낮춰 없앨 수 없다 — 레벨 2로 올린 것을 1로 낮추는 것은 되고, 보통 진지는 그대로 없앨 수 있다', () => {
-    const s = build('cbgb2-gbii-7-1');
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    for (let n = 0; n < 80 && !(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move'); n++) { s = advanceStep(ctx, s); if (s.setupPhase) s = autoSetupAll(ctx, s); }
+    expect(currentStep(s.pos).id).toBe('mv.move');
     const line = DEFENSE_LINE_HEXES[0]!;
-    const hog = s.hedgehogs.find((h) => h.hex === line)!;
-    const stub = { ...ctx, rules: { ...ctx.rules } };
-    // 공병 조건 등 앞의 검사를 지나기 어려우니 훅이 막는 것만 확인: 레벨 1에서 낮추려 하면 '파괴할 수 없는 진지'든 앞의 조건이든 반드시 거부된다
-    expect(() => reduceHedgehog(structuredClone(s), stub, line, [])).toThrow();
-    expect(hog.level).toBe(1);
-    expect(CBGB2_RULES.hedgehogFloor!(s, line)).toBe(1);
+    const plain = s.hedgehogs.find((h) => !isDefenseLine(h.hex) && h.side === 'allied')!.hex; // 카운터로만 놓인 보통 진지
+    const workers = s.units.filter((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat' && u.re >= 1 && u.steps >= 2).slice(0, 3);
+    const put = (u: typeof workers[0], hex: string) => { for (const x of s.units) if (x.hex === hex && x.side === 'axis') x.hex = null; u.hex = hex; u.orientation = 'combat'; u.mode = null; u.mpSpent = 0; u.moved = false; u.constructed = false; };
+    for (const h of s.hedgehogs) { h.side = 'allied'; h.changedTurn = undefined; }
+    // 인쇄된 진지: 레벨 1에서는 낮출 수 없다 (공사 조건은 모두 갖춘 상태 — 거부 이유가 4.3이어야 한다)
+    put(workers[0]!, line);
+    expect(() => reduceHedgehog(structuredClone(s), ctx, line, [workers[0]!.id])).toThrow(/파괴할 수 없는 진지/);
+    // 레벨 2로 올라가 있으면 1까지는 낮출 수 있다
+    const t = structuredClone(s);
+    t.hedgehogs.find((h) => h.hex === line)!.level = 2;
+    reduceHedgehog(t, ctx, line, [workers[0]!.id]);
+    expect(t.hedgehogs.find((h) => h.hex === line)!.level).toBe(1);
+    // 보통 진지는 낮추면 없어진다
+    put(workers[1]!, plain);
+    reduceHedgehog(s, ctx, plain, [workers[1]!.id]);
+    expect(s.hedgehogs.some((h) => h.hex === plain)).toBe(false);
+    expect(s.hedgehogs.some((h) => h.hex === line)).toBe(true);
   });
 });
 
