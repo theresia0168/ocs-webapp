@@ -28,6 +28,8 @@ export interface GateView {
   hexes?: string[];
   /** 무엇을 굴리는지 (결과는 빼고, 예: '해안 방어 충성도 검사 (2.6b) — It 206 Div 122 CD') */
   why?: string[];
+  /** 굴리는 주사위 수 */
+  dice?: number;
 }
 
 export interface Welcome {

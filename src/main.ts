@@ -337,6 +337,7 @@ function dismissNotice(how: 'one' | 'next' | 'skip' | 'all' = 'next'): void {
   else { noticeQ.shift(); noticeStep = 0; }
   renderNotice();
   if (!noticeQ.length && curtainWaiting) { const w = curtainWaiting; viewerHold = null; if (naturalViewer() === w) { showCurtain(w); lastViewer = w; } else curtainWaiting = null; render(); }
+  else if (!noticeQ.length) render(); // 결과를 다 확인했으면 기다리던 다음 절차 창(전투·공중전 등)을 띄움
 }
 /** 고른 오프맵 박스·기지 ('box:Tunisia', 'off:Malta') */
 let selBox: string | null = null;
@@ -391,7 +392,7 @@ function execute(c: Command, issuer: Side | undefined): string | null {
   try {
     if (net || manualDice) {
       const rc = rollCheck(ctx, game, c, issuer);
-      if (rc.rolls) { openGate(c, rc.rollers, issuer, gateWhy(c, rc.lines)); return null; }
+      if (rc.rolls) { openGate(c, rc.rollers, issuer, gateWhy(c, rc.lines), rc.dice); return null; }
     }
     commit(applyCommand(ctx, game, c), by, c);
     return null;
@@ -551,6 +552,7 @@ const CMD_KO: Partial<Record<Command['t'], string>> = {
   rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
   finishSetupSide: '배치 완료', setStartActive: '활성 항공 정하기',
+  defSupply: '전투 판정', attackerChoice: '공격측 결과', defenderChoice: '방어측 결과', advance: '전진',
 };
 function gateLabel(c: Command): string {
   if (c.t === 'next') return `다음 단계 — ${locText(describeStep(game))}`;
@@ -561,11 +563,12 @@ function gateLabel(c: Command): string {
     if (b) return b.label.replace(/\s*▶.*$/, '').replace(/\s*—\s*⚠.*$/, '');
   }
   const a = c.a as unknown[];
-  const hex = typeof a[1] === 'string' && /^\d/.test(a[1]) ? a[1] : c.t === 'mission' ? (a[0] as { target?: string })?.target : undefined;
-  return `${CMD_KO[c.t] ?? '행동'}${hex ? ` → ${hex}` : ''}`;
+  const inCombat = ['defSupply', 'attackerChoice', 'defenderChoice', 'advance'].includes(c.t) && game.pending;
+  const hex = inCombat ? game.pending!.defenderHex : typeof a[1] === 'string' && /^\d/.test(a[1]) ? a[1] : c.t === 'mission' ? (a[0] as { target?: string })?.target : undefined;
+  return `${CMD_KO[c.t] ?? '행동'}${inCombat && game.pending!.overrun ? ' (오버런)' : ''}${hex ? ` → ${hex}` : ''}`;
 }
 
-const gateView = (): GateView | null => (gate ? { label: gate.label, rollers: gate.rollers, pressed: gate.pressed, issuer: gate.issuer, rolling: gate.rolling, hexes: gate.hexes, why: gate.why } : null);
+const gateView = (): GateView | null => (gate ? { label: gate.label, rollers: gate.rollers, pressed: gate.pressed, issuer: gate.issuer, rolling: gate.rolling, hexes: gate.hexes, why: gate.why, dice: gate.dice } : null);
 
 /** 굴림 대상 헥스: 타이틀 버튼이 알려 준 것, 아니면 명령 인자 속 헥스 번호 (임무 목표 포함) */
 function gateHexes(c: Command): string[] {
@@ -576,6 +579,7 @@ function gateHexes(c: Command): string[] {
   }
   const out = new Set<string>();
   const add = (v: unknown) => { if (typeof v === 'string' && !v.startsWith('off:') && map.hex(v)) out.add(v); };
+  if (['defSupply', 'attackerChoice', 'defenderChoice', 'advance'].includes(c.t) && game.pending) add(game.pending.defenderHex); // 진행 중인 전투의 방어 헥스
   for (const v of a) {
     add(v);
     if (Array.isArray(v)) v.forEach(add);
@@ -634,9 +638,9 @@ function gateWhy(c: Command, lines: string[]): string[] {
   return out.length > 4 ? [...out.slice(0, 4), `외 ${out.length - 4}가지`] : out;
 }
 
-function openGate(c: Command, rollers: Actor[], issuer: Side | undefined, why: string[] = []): void {
+function openGate(c: Command, rollers: Actor[], issuer: Side | undefined, why: string[] = [], dice = 2): void {
   rollShow = null;
-  gate = { cmd: c, salts: [], label: gateLabel(c), rollers, pressed: [], issuer: issuer ?? null, hexes: gateHexes(c), why };
+  gate = { cmd: c, salts: [], label: gateLabel(c), rollers, pressed: [], issuer: issuer ?? null, hexes: gateHexes(c), why, dice };
   if (net?.role === 'host') net.room.broadcastGate(gateView());
   render();
 }
@@ -755,7 +759,9 @@ function renderGate(): void {
   const sub = me === undefined
     ? (both ? '양쪽(연합·추축) 굴림 — 한 번 누르면 함께 굴립니다' : `굴리는 쪽: ${g.rollers.map(who).join('·')}`)
     : both ? `${status} — 양쪽 모두 굴려야 진행됩니다` : '';
-  const dice = [0, 0].map(() => dieHTML(0, g.rolling ? 'rolling' : 'blank')).join('');
+  // 실제로 굴리는 주사위 수만큼 (1개짜리 굴림은 1개). 많으면 6개까지 그리고 개수를 적음
+  const nd = Math.max(1, g.dice ?? 2);
+  const dice = Array.from({ length: Math.min(nd, 6) }, () => dieHTML(0, g.rolling ? 'rolling' : 'blank')).join('') + (nd > 6 ? `<span class="rgw">주사위 ${nd}개 — 결과는 한 곳씩 보여 줍니다</span>` : '');
   const fv = replay ? null : viewerSide();
   const why = (g.why ?? []).map((w) => fogLogLine(w, fv)); // 안개(4.9a): 상대 지상 유닛 이름은 가림
   el.innerHTML = `<div class="nt">🎲 ${esc(g.label)}<span class="cnt">주사위 굴림</span></div>`
@@ -2188,6 +2194,7 @@ function renderMissionWindow(el: HTMLElement, m: NonNullable<GameState['lastMiss
 
 function renderAirFight(): void {
   const el = document.getElementById('airfight'); if (!el) return;
+  if (noticeQ.length && !replay) { el.hidden = true; return; } // 굴림 결과 알림을 먼저 확인
   const live = game.airCombat ?? null;
   const lm = !replay && game.lastMission && game.lastMission.logFrom !== missionClosed ? game.lastMission : null;
   const done = !live && game.lastAirCombat && acKey(game.lastAirCombat) !== airFightClosed ? game.lastAirCombat : null;
@@ -2404,6 +2411,8 @@ function renderBarrageWindow(el: HTMLElement): boolean {
 
 function renderCombatFight(): void {
   const el = document.getElementById('cbfight'); if (!el) return;
+  // 굴림 결과 알림을 먼저: 확인할 때까지 다음 절차 창을 띄우지 않음 (창이 알림을 가려 결과를 못 보던 것)
+  if (noticeQ.length && !replay) { el.hidden = true; return; }
   const cs = combatFightState();
   if (!cs && renderBarrageWindow(el)) return;
   if (!cs) { el.hidden = true; el.innerHTML = ''; el.classList.remove('folded'); return; }
