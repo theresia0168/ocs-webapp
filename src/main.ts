@@ -859,6 +859,64 @@ function railTargets(from: HexId, side: Side): HexId[] {
 }
 const RAIL_PICK = '철도 도착 헥스 — 경로가 전부 복선이면 수송량 1/2, 항공 저지 구역을 지나면 2배 (13.3a)';
 
+/** 이 임무로 갈 수 있는 목표 (항속 안 + 임무 종류별 목표 조건). 후보가 많지 않으면 엔진으로 미리 해 봐서 안 되는 곳은 뺌 */
+function missionTargets(type: MissionType, ids: string[]): string[] {
+  const side = acting(); if (!side) return [];
+  const planes = ids.map((id) => game.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a && !!a.base);
+  if (!planes.length) return [];
+  const en = otherSide(side);
+  const mult = type === 'transfer' ? 2 : 1; // 14.11: 기지 이동은 항속 두 배
+  const reach = (h: string) => planes.every((a) => airDistance(ctx, a.base!, h) <= a.range * mult);
+  const onMapHexes = () => [...map.hexes.keys()];
+  const ownBoxes = (ctx.rules.offMapBases?.[side] ?? []).map((b) => `off:${b}`);
+  const enemyUnitHexes = () => [...new Set(game.units.filter((u) => u.side === en && !u.dead && u.hex && map.hex(u.hex) && isCombatUnit(u)).map((u) => u.hex!))];
+  let cand: string[];
+  switch (type) {
+    case 'barrage': case 'hipshoot': cand = enemyUnitHexes(); break;
+    case 'facility': cand = [...new Set([...game.airbases.filter((b) => b.side === en).map((b) => b.hex), ...onMapHexes().filter((h) => (map.hex(h)!.features.port || map.hex(h)!.features.ports) && (game.ports[h]?.owner ? game.ports[h]!.owner === en : game.control[h] === en))])]; break;
+    case 'antiship': cand = [...new Set(game.ships.filter((x) => x.side === en && !x.dead && x.hex && map.hex(x.hex)).map((x) => x.hex!))]; break;
+    case 'sweep': cand = [...new Set(game.aircraft.filter((a) => a.side === en && !a.dead && a.base && map.hex(a.base)).map((a) => a.base!))]; break;
+    case 'transport': cand = [...game.airbases.filter((b) => b.side === side).map((b) => b.hex), ...ownBoxes]; break;
+    case 'transfer': cand = [...new Set([...game.airbases.filter((b) => b.side === side).map((b) => b.hex), ...game.ships.filter((x) => x.side === side && !x.dead && x.hex && x.kind === 'carrier').map((x) => x.hex!), ...ownBoxes])]; break;
+    default: cand = onMapHexes().filter((h) => map.isLand(h)); // 항공 저지·공수 강하: 육지 헥스
+  }
+  cand = cand.filter((h) => !planes.some((a) => a.base === h && type === 'transfer') && reach(h));
+  // 짐이 정해지지 않은 수송·공수, 후보가 너무 많은 것은 항속만 — 나머지는 확정할 때 엔진이 다시 검사
+  if (type === 'transport' || type === 'drop' || cand.length > 80) return cand;
+  return cand.filter((h) => {
+    const o: Parameters<typeof Actions.mission>[2] = { type, aircraftIds: ids, target: h };
+    if (type === 'facility') o.facility = game.airbases.some((b) => b.hex === h && b.side === en) ? 'airbase' : 'port';
+    if (type === 'antiship') o.shipId = game.ships.find((x) => x.hex === h && x.side === en && !x.dead)?.id;
+    try { applyCommand(ctx, game, cmd('mission', o)); return true; } catch (e) { if (e instanceof RuleError) return false; throw e; }
+  });
+}
+
+/** 고른 목표로 임무 (시설 종류·대함 목표·수송 짐은 여기서 묻기) */
+async function flyMissionTo(type: MissionType, ids: string[], tgt: string): Promise<void> {
+  const side = acting(); if (!side) return;
+  const o: Parameters<typeof Actions.mission>[2] = { type, aircraftIds: ids, target: tgt };
+  if (type === 'facility') {
+    const hasAb = game.airbases.some((b) => b.hex === tgt && b.side !== side), hasPort = !!(map.hex(tgt)?.features.port || map.hex(tgt)?.features.ports);
+    const f = hasAb && hasPort ? await dialog({ title: `시설 포격/폭격 목표 — ${tgt}`, choices: [['항구', 'port'], ['항공 기지', 'airbase']] }) : hasAb ? 'airbase' : 'port';
+    if (!f) { render(); return; }
+    o.facility = f as 'port' | 'airbase';
+  }
+  if (type === 'antiship') {
+    const ships = game.ships.filter((s2) => s2.hex === tgt && s2.side !== side && !s2.dead);
+    const sid = ships.length > 1 ? await dialog({ title: `대함 목표 — ${tgt}`, choices: ships.map((x): [string, string] => [x.name, x.id]) }) : ships[0]?.id;
+    if (!sid) { flash('목표 함선 없음'); render(); return; }
+    o.shipId = sid;
+  }
+  if (type === 'transport' || type === 'drop') {
+    const base = game.aircraft.find((p) => p.id === ids[0])?.base;
+    const t = tgt.startsWith('off:') ? 0 : await askTokens('수송할 보급 (유닛은 체크된 지상 유닛)', base ? groundTokens(base, side) : null, 0); if (t === null) { render(); return; }
+    o.cargoTokens = t; o.cargoUnitIds = selUnits().filter((u) => u.hex === base || (base && u.hex === ctx.rules.airBaseBox?.[base])).map((u) => u.id);
+  }
+  selHex = tgt.startsWith('off:') ? selHex : tgt;
+  if (run(cmd('mission', o))) selAir.clear();
+  render();
+}
+
 function startPick(label: string, targets: Iterable<HexId>, onPick: (h: HexId) => void): void {
   pick = { label, targets: new Set(targets), onPick };
   render();
@@ -1030,7 +1088,7 @@ function onShipClick(id: string, m: ClickMods): void {
 /** 박스·트레이·오프맵 비행장의 빈 곳 클릭 */
 function onPlaceClick(place: string, m: ClickMods): void {
   if (retClick(place)) return; // 귀환 기지 고르기: 오프맵 기지 칸을 누르면 그 기지로 (14.1c)
-  if (pick) { pick = null; flash('취소'); render(); return; }
+  if (pick) { const p = pick; pick = null; if (p.targets.has(place as HexId)) p.onPick(place as HexId); else { flash('취소'); render(); } return; }
   const setupAir = [...selAir].filter((id) => game.aircraft.find((a) => a.id === id)?.setup);
   if (setupAir.length && place.startsWith('off:')) {
     if (run(cmd('assignSetupBase', setupAir, place))) selAir.clear();
@@ -1642,7 +1700,7 @@ function renderActions(): void {
       if (a && b && !consolidateAirIssue(a, b)) parts.push(`<div class="btns">${btn(`항공기 통합: ${a.name} + ${b.name} → 완편 1기`, `consolAir:${a.id}:${b.id}`, '13.9 (4): 같은 종류·수치·상태의 감소한 항공기 둘이 같은 기지에 있으면 어느 페이즈든 완편 하나로 (다른 하나는 죽은 유닛 더미로)')}</div>`);
     }
     // 날씨(14.1f)·타이틀 제한(예: Case Blue 3.4b)으로 안 되는 임무는 버튼을 미리 끄고 이유를 보여 줌
-    const tgt0 = selHex ?? (selBox?.startsWith('off:') ? selBox : null);
+    const tgt0 = null; // 목표는 임무를 고른 뒤 지도에서
     const whys = new Map<string, string>();
     const airBtns = opts.map(([k, l]) => {
       const why = missionPrecheck(game, ctx, k, [...selAir], tgt0);
@@ -1651,7 +1709,7 @@ function renderActions(): void {
       return `<button disabled title="${esc(why)}">${esc(l)}</button>`;
     }).join('');
     const airWhy = [...whys].map(([w, ls]) => `<div class="muted">${esc(ls)}: ${esc(w)}</div>`).join('');
-    parts.push(`<div>항공 임무 (${selAir.size}기) → 목표 ${selHex ?? (selBox?.startsWith('off:') ? esc(placeName(selBox)) + (ctx.rules.airBaseBox?.[selBox] ? ' (기지 이동·항공 수송)' : ' (기지 이동만)') : '헥스 또는 오프맵 기지 박스 선택')}</div><div class="btns">${airBtns}</div>${airWhy}`);
+    parts.push(`<div>항공 임무 (${selAir.size}기) — 임무를 고르면 지도에 갈 수 있는 목표가 강조되고, 그중 하나를 누르면 됩니다</div><div class="btns">${airBtns}</div>${airWhy}`);
   }
   // 함선 선택
   if (selShip.size === 1) {
@@ -3037,7 +3095,7 @@ function render(): void {
     targets: pick?.targets ?? setupTargets().hexes ?? boxTargets(),
     selectedAir: new Set(selAir),
     selectedShips: new Set(selShip),
-    targetBoxes: setupTargets().places,
+    targetBoxes: setupTargets().places ?? (pick && [...pick.targets].some((t) => t.startsWith('off:')) ? new Set([...pick.targets].filter((t) => t.startsWith('off:'))) : null), // 임무 목표 고르기: 오프맵 기지 박스도 강조
     supply: supplyOverlay(),
     range: rangeOverlay(),
     spSources: spNeed()?.sources ?? null,
@@ -3439,20 +3497,12 @@ async function onAct(a: string): Promise<void> {
     }
     case 'nav': run(cmd('naval', [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;
     case 'air': {
-      // 목표: 지도 헥스, 또는 (기지 이동이면) 고른 오프맵 항공 기지 박스
-      const tgt = selHex ?? (selBox?.startsWith('off:') ? selBox : null);
-      if (!tgt) { flash('목표 헥스(기지 이동이면 오프맵 기지 박스도)를 먼저 선택'); return; }
-      const type = x as MissionType;
-      const o: Parameters<typeof Actions.mission>[2] = { type, aircraftIds: [...selAir], target: tgt };
-      if (type === 'facility') { const f = await dialog({ title: '시설 포격/폭격 목표', choices: [['항구', 'port'], ['항공 기지', 'airbase']] }); if (!f) return; o.facility = f as 'port' | 'airbase'; }
-      if (type === 'antiship') { const t = game.ships.find((s2) => s2.hex === selHex && s2.side !== side && !s2.dead); if (!t) { flash('목표 함선 없음'); return; } o.shipId = t.id; }
-      if (type === 'transport' || type === 'drop') {
-        const base = game.aircraft.find((p) => p.id === [...selAir][0])?.base;
-        const t = tgt.startsWith('off:') ? 0 : await askTokens('수송할 보급 (유닛은 체크된 지상 유닛)', base ? groundTokens(base, side) : null, 0); if (t === null) return;
-        o.cargoTokens = t; o.cargoUnitIds = selUnits().filter((u) => u.hex === base || (base && u.hex === ctx.rules.airBaseBox?.[base])).map((u) => u.id);
-      }
-      if (run(cmd('mission', o))) selAir.clear();
-      render(); break;
+      // 임무를 먼저 고르고, 지도에서 목표를 고름 — 갈 수 있는 목표(항속·목표 조건)만 강조. 기지 이동·항공 수송은 오프맵 기지 박스도
+      const type = x as MissionType, ids = [...selAir];
+      const ts = missionTargets(type, ids);
+      if (!ts.length) { flash(`${TYPE_KO_AIR[type] ?? type}: 갈 수 있는 목표가 없음 (항속·목표 조건)`); return; }
+      startPick(`${TYPE_KO_AIR[type] ?? type} 목표 — 강조된 ${ts.length}곳 중`, ts, (h) => { void flyMissionTo(type, ids, h); });
+      break;
     }
     case 'pa': run(cmd('attackerChoice', { optionAsLoss: Number(x), lossOrder })); break;
     case 'pd': run(cmd('defenderChoice', { optionAsLoss: Number(x), lossOrder })); break;
