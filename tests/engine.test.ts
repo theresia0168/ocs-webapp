@@ -2871,3 +2871,22 @@ describe('ZOC 무효화에 쓴 유닛 (4.5b)', () => {
     expect(s.units.find((u) => u.id === 'f')!.moved).toBe(true);
   });
 });
+
+describe('취소된 항공 포격도 헥스의 페이즈당 한 번을 씀 (10.0e A)', () => {
+  it('대공으로 임무기가 모두 격파·이탈해도 같은 헥스는 이번 페이즈에 다시 포격 불가', () => {
+    const ctx = ctxOf(synth());
+    let found = false;
+    for (let seed = 1; seed <= 400 && !found; seed++) {
+      const b = { id: 'b', side: 'allied' as const, name: 'bomber', airType: 'T' as const, range: 20, full: { airCombat: 0, airCombatParen: true, barrage: 6 }, reduced: { airCombat: 0, airCombatParen: true, barrage: 3 }, stepsLost: 1 as const, active: true, base: '5.01', flown: false, dead: false };
+      const e = makeUnit(def('e', 'axis', 'leg', 4), '5.08');
+      let g = goto(ctx, mkState([e], { aircraft: [b], airbases: [{ hex: '5.01', side: 'allied', level: 1 }], hedgehogs: [{ hex: '5.08', side: 'axis', level: 4 }] } as Partial<GameState>), 'mv.barrage');
+      g.rng = { seed: seed * 7919 };
+      g = Actions.mission(ctx, g, { type: 'barrage', aircraftIds: ['b'], target: '5.08' });
+      if (!g.log.some((l) => /임무 취소/.test(String(l)))) continue;
+      found = true;
+      expect(g.barragedHexes).toContain('5.08');
+      expect(g.log.some((l) => String(l).startsWith('포격 5.08'))).toBe(false);
+    }
+    expect(found).toBe(true);
+  });
+});

@@ -707,6 +707,8 @@ export function chooseReturn(s: GameState, ctx: Ctx, choices: Record<string, str
 function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, planes: Aircraft[], target: HexId, hadEnemy: boolean, interceptor: Aircraft | null | 'auto'): void {
   const en = otherSide(side);
   if (o.type === 'trainbusting' && !s.barragedHexes.includes(`tb:${target}`)) s.barragedHexes.push(`tb:${target}`); // 14.8: 성공·실패·취소와 상관없이 그 헥스의 이번 페이즈 한 번
+  // 10.0e A: 선언한 포격 임무는 대공·요격으로 모두 격파·이탈해도 그 헥스의 페이즈당 포격 한 번을 씀 (힙 샷은 예외)
+  if ((o.type === 'barrage' || o.type === 'facility') && !s.barragedHexes.includes(target)) s.barragedHexes.push(target);
   let mission = [...planes];
   const abort = (a: Aircraft) => { returnToBase(s, ctx, a, target, false); mission = mission.filter((x) => x !== a); };
   if (!isOffMap(target)) mission = defendMission(s, ctx, side, mission, target, o.type, interceptor, abort);
@@ -720,11 +722,9 @@ function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, p
   switch (o.type) {
     case 'barrage':
     case 'hipshoot':
-      if (o.type === 'barrage') s.barragedHexes.push(target);
       resolveUnitBarrage(s, ctx.map, target, en, bp, { fireType: 'air', spotted: hasSpotter(s, ctx.map, target, side, spotterFaction(ctx, mission.find((a) => !isTransport(a))?.nationality ?? mission[0]?.nationality)), shortRange: allShort, strat });
       break;
     case 'facility':
-      s.barragedHexes.push(target);
       resolveFacilityBarrage(s, ctx, target, bp, o.facility ?? 'airbase', side);
       break;
     case 'trainbusting':
