@@ -4,7 +4,7 @@ import { hexCenter, hexDistance, hexId, neighborCoords, pixelToHex, SICILY2_GRID
 import { MapData, type HexRecord, type HexsideRecord, type TerrainFile, type TerrainKey } from '../src/engine/mapdata';
 import { reachable, stepCost } from '../src/engine/movement';
 import { autoSetupAll, finishSetupSide, autoResolveTrivial, advanceSkippingIdle } from '../src/engine/state';
-import { syncDukws } from '../src/engine/logistics';
+import { engineerReaches, syncDukws } from '../src/engine/logistics';
 import { Actions, advanceStep, beginGame, changeMode, eliminateUnit, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
 import { airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
@@ -2244,6 +2244,19 @@ describe('보급 부족 손실은 소유자가 고름 (12.8b)', () => {
     expect(g2.pendingLoss).toBeNull();
     expect(g2.units.find((u) => u.id === 'b')!.stepsLost).toBe(1);
     expect(g2.log.some((l) => l.includes('12.8b'))).toBe(true);
+  });
+});
+
+describe('13.8d 공사 반경: 도보 경로로 2헥스 (바다·금지 지형은 못 건넘)', () => {
+  it('사이가 바다로 막히면 직선 2헥스라도 공사 불가, 육지로 이어지면 가능', () => {
+    const base = synth();
+    const mid = base.neighbors('5.05').filter((n) => base.neighbors('5.07').includes(n));
+    expect(mid.length).toBeGreaterThan(0);
+    const sea = synth(Object.fromEntries(mid.map((h) => [h, ['sea' as TerrainKey]])));
+    const s = mkState([]);
+    expect(engineerReaches(s, ctxOf(base), '5.05', '5.07')).toBe(true);
+    expect(engineerReaches(s, ctxOf(sea), '5.05', '5.07')).toBe(false);
+    expect(engineerReaches(s, ctxOf(base), '5.05', '5.08')).toBe(false); // 3헥스
   });
 });
 

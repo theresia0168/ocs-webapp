@@ -7,7 +7,7 @@ import type { MapData } from './mapdata';
 import {
   airbaseAt, combatUnitsAt, dumpsAt, hedgehogAt, logp, notify, RuleError, stackRE, trimActiveAir, unitById, unitsAt, type GameState,
 } from './game';
-import { enemyZoc } from './movement';
+import { enemyZoc, stepCost } from './movement';
 import { d6, roll2d6 } from './rng';
 import { actingSide, currentStep, phasingSide } from './sequence';
 import { accessibleDumps, ensureFuel, payTokens, railCargoNet, railNetwork, railRoute, traceSources, inTraceSupply, type Ctx } from './supply';
@@ -510,6 +510,24 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
 
 // ---------------- 공사 (13.8d, 15.3, 15.4, 16.0, 19.0) ----------------
 
+/** 13.8d: 공사 반경 2헥스 — 적 ZOC는 무시, 지형은 도보(Leg) MP 경로처럼 (바다·금지 지형·헥스변은 못 건넘) */
+export function engineerReaches(s: GameState, ctx: Ctx, from: HexId, to: HexId, radius = 2): boolean {
+  if (from === to) return true;
+  if (hexDistance(from, to) > radius) return false;
+  let frontier = [from];
+  const seen = new Set([from]);
+  for (let d = 0; d < radius; d++) {
+    const next: HexId[] = [];
+    for (const h of frontier) for (const n of ctx.map.neighbors(h)) {
+      if (seen.has(n) || !stepCost(ctx.map, h, n, 'leg', { weather: s.weather })) continue;
+      if (n === to) return true;
+      seen.add(n); next.push(n);
+    }
+    frontier = next;
+  }
+  return false;
+}
+
 function builders(s: GameState, ctx: Ctx, hex: HexId, ids: string[], allowRE: boolean): { engineer?: Unit; units: Unit[] } {
   needStep(s, ['mv.move'], '공사는 이동 페이즈에만 (13.8d)');
   const side = phasingSide(s.pos)!;
@@ -519,9 +537,9 @@ function builders(s: GameState, ctx: Ctx, hex: HexId, ids: string[], allowRE: bo
     if (u.side !== side || !onMap(u)) throw new RuleError(`${u.name}: 사용 불가`);
     if (u.mpSpent > 0 || u.moved || u.constructed) throw new RuleError(`${u.name}: 움직였거나 이미 작업함 (13.8d)`);
   }
-  const eng = units.find((u) => engineerCapable(u) && hexDistance(u.hex!, hex) <= 2);
+  const eng = units.find((u) => engineerCapable(u) && engineerReaches(s, ctx, u.hex!, hex));
   if (eng) return { engineer: eng, units: [eng] };
-  if (!allowRE) throw new RuleError('2헥스 안 공병 능력 유닛(HQ·공병, 전투 모드) 필요 (13.8)');
+  if (!allowRE) throw new RuleError(units.some((u) => engineerCapable(u) && hexDistance(u.hex!, hex) <= 2) ? '공병 능력 유닛에서 도보로 2헥스 안에 닿지 않음 — 바다·금지 지형은 못 건넘 (13.8d)' : '2헥스 안 공병 능력 유닛(HQ·공병, 전투 모드) 필요 (13.8)');
   const here = units.filter((u) => u.hex === hex && isCombatUnit(u) && u.orientation === 'combat' && u.mode === null);
   const re = here.reduce((a, u) => a + currentRE(u), 0);
   if (re < 1) throw new RuleError('그 헥스의 전투 모드 유닛 1 RE 이상 또는 Engineer 필요 (16.0b)');
