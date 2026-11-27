@@ -66,7 +66,7 @@ import { schererFeature } from './scherer';
 import { seaborneFeature } from './seaborne';
 import { trainsFeature } from './trains';
 import { skiFeature } from './ski';
-import { SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southBoxes, southBoxFeature, southBoxFriendly } from './southBox';
+import { SOUTH_AIR, SOUTH_AIR_REFIT, SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southAirRange, southBoxes, southBoxFeature, southBoxFriendly } from './southBox';
 import { replsFeature } from './repls';
 import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases } from './rivals';
 import { sovietArtilleryBlocked } from './sovietArtillery';
@@ -101,7 +101,7 @@ export { moscowRebuildBlocked, withholdArrivals } from './moscow';
 export { SOVIET_DROP_RANGE, sovietDropBlocked } from './airdrop';
 export { axisHqServes } from './axisHq';
 export { afterSeaShip, kerchFrozen, rostovRiverOpen, portSourceBlocked, routeBody, seaCapBy, seaRouteBlocked, seaUsedT, SOUTH_BOX_PORT_T } from './ports';
-export { SOUTH_BOX, southBoxInPlay, southBoxStars } from './southBox';
+export { SOUTH_AIR, SOUTH_AIR_ENTRIES, SOUTH_BOX, southAirRange, southBoxInPlay, southBoxStars } from './southBox';
 export { abnExchange, exchangeCandidates, exchangePair, guardsPool } from './guardsExchange';
 export { GUARDS_EXCHANGE_UNITS } from './guardsExchangeData';
 export { GUARDS_CORPS } from './guardsCorps';
@@ -224,10 +224,10 @@ export const CBGB2_RULES: GameRules = {
   unlimitedSupplyBox: southBoxFriendly,
   placeNames: { ...SOUTH_BOX_NAMES, ...NIKOLAYEV_NAMES },
   placeHelp: { ...SOUTH_BOX_HELP, ...NIKOLAYEV_HELP },
-  // 2.2a 니콜라예프 오프맵 항공 기지 (추축)
-  offMapBases: NIKOLAYEV_BASES,
-  offMapBaseRange: nikolayevRange,
-  offMapRefitLimit: NIKOLAYEV_REFIT,
+  // 오프맵 항공 기지: 2.2a 니콜라예프 (추축), 3.3 남쪽 끝 박스 (소련)
+  offMapBases: { axis: NIKOLAYEV_BASES.axis, allied: [SOUTH_AIR] },
+  offMapBaseRange: (map, base, target) => (base === SOUTH_AIR ? southAirRange(map, base, target) : nikolayevRange(map, base, target)),
+  offMapRefitLimit: { ...NIKOLAYEV_REFIT, [SOUTH_AIR]: SOUTH_AIR_REFIT },
   // 4.6 GBII 승리 점수
   victory: cbVictory,
 };

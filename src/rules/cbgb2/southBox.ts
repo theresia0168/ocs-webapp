@@ -6,11 +6,14 @@
 // 엔진의 박스 훅(GameRules.boxes)과 '아군 박스' 훅(unlimitedSupplyBox)에 꽂는다.
 // 가정: 이 '평소 이동'은 소련 자기 이동 단계(이동·돌파·반응의 이동 단계)에 하고, 박스를 드나든 유닛은 그 단계의 이동을 마친 것으로 한다.
 // 박스 항구의 3 SP 용량과 바다 구분은 ports.ts (seaRouteBlocked).
-// 아직 안 넣은 것: 철도로 박스 드나들기, 박스의 항공기,
+// 박스의 항공 기지: 지도에 레벨 3 기지 둘이 인쇄돼 있고 정비는 공짜 (3.3 'refit aircraft for free'). 엔진의 오프맵 항공 기지로 넣는다 —
+//   박스까지는 거리를 쓰지 않으므로 거리는 '항공·지상' 연결 헥스(지도에 원 안의 별: K50.01·K55.01)에서 센다. 소련 전용.
+//   가정: 정비 한도는 레벨 3 기지 둘 × 레벨당 2기 = 페이즈에 12기.
+// 아직 안 넣은 것: 철도로 박스 드나들기, 박스 항공 기지의 수용 한도,
 //   박스에서의 재건(HQ 노릇)·무료 항공 정비, 증원을 박스로 받기.
 
 import { logp, RuleError, unitById, type GameRules, type GameState } from '../../engine/game';
-import type { HexId } from '../../engine/hexgrid';
+import { hexDistance, type HexId } from '../../engine/hexgrid';
 import { actingSide, currentStep } from '../../engine/sequence';
 import type { Side, Unit } from '../../engine/units';
 import { cbOutsideArea } from './area';
@@ -19,6 +22,11 @@ import { cbMarkers, cbPeek } from './state';
 import type { CbFeature } from './feature';
 
 export const SOUTH_BOX = 'box:South Edge';
+/** 박스의 오프맵 항공 기지 이름 ('off:South Edge') */
+export const SOUTH_AIR = 'South Edge';
+/** 항공·지상 연결 헥스 (지도에 원 안의 별) — 박스의 항공기는 여기서 거리를 센다 */
+export const SOUTH_AIR_ENTRIES: readonly HexId[] = ['CB K50.01', 'CB K55.01'];
+export const SOUTH_AIR_REFIT = 12;
 
 /** 박스가 이 판에 있는가: 별 헥스가 플레이 구역 안에 하나라도 있을 때 */
 export const southBoxInPlay = (s: GameState): boolean => SOUTH_EDGE_STARS_K.some((h) => !cbOutsideArea(h, s));
@@ -77,8 +85,17 @@ export const southBoxes: NonNullable<GameRules['boxes']> = {
 /** 박스는 소련의 '아군 박스': 해상 수송의 출발·도착지로 쓸 수 있고(3 SP 항구 둘), 그 안의 유닛은 늘 보급 */
 export const southBoxFriendly: NonNullable<GameRules['unlimitedSupplyBox']> = (s, place, side) => place === SOUTH_BOX && side === 'allied' && southBoxInPlay(s);
 
-export const SOUTH_BOX_NAMES: Record<string, string> = { [SOUTH_BOX]: '남쪽 끝 박스 (South Edge Box)' };
+/** 박스의 항공 기지 ↔ 지도 헥스의 거리: 구역 안의 항공·지상 연결 헥스에서 센다 */
+export const southAirRange: NonNullable<GameRules['offMapBaseRange']> = (map, base, target) => {
+  if (base !== SOUTH_AIR) return Infinity;
+  let best = Infinity;
+  for (const e of SOUTH_AIR_ENTRIES) if (map.hex(e) && !cbOutsideArea(e)) best = Math.min(best, hexDistance(e, target));
+  return best;
+};
+
+export const SOUTH_BOX_NAMES: Record<string, string> = { [SOUTH_BOX]: '남쪽 끝 박스 (South Edge Box)', [`off:${SOUTH_AIR}`]: '남쪽 끝 박스의 항공 기지' };
 export const SOUTH_BOX_HELP: Record<string, string> = {
+  [`off:${SOUTH_AIR}`]: '소련 전용 오프맵 항공 기지 (3.3) — 레벨 3 기지 둘, 정비 공짜(페이즈에 12기까지). 거리는 원 안의 별 헥스(K50.01·K55.01)에서 셈',
   [SOUTH_BOX]: '소련 전용 (3.3). 지도 남쪽 끝의 별 표시 헥스와 평소 이동으로 오감 — MA를 쓰지 않고, 한 턴에 들어가거나 나오거나 하나만. 박스의 유닛은 늘 보급. 흑해·카스피해의 3 SP 항구로 해상 수송 가능',
 };
 

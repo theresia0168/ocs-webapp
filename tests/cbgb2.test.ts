@@ -1095,7 +1095,7 @@ describe('소련 방어선 (4.3)', () => {
 
 describe('니콜라예프 오프맵 항공 기지 (2.2a)', () => {
   it('추축만 쓰는 오프맵 기지. 거리는 EatG B1.25·CB F25.35에서 세고, 두 헥스가 구역 밖인 판에서는 닿지 않는다', () => {
-    expect(CBGB2_RULES.offMapBases).toEqual({ axis: [NIKOLAYEV], allied: [] });
+    expect(CBGB2_RULES.offMapBases).toEqual({ axis: [NIKOLAYEV], allied: ['South Edge'] });
     expect(CBGB2_RULES.offMapRefitLimit![NIKOLAYEV]).toBe(12);
     for (const h of NIKOLAYEV_ENTRIES) expect(map.hex(h), h).toBeTruthy();
     build('cbgb2-cb-7-3-7-4'); // 합본: 두 기준 헥스가 모두 구역 안
@@ -1107,6 +1107,19 @@ describe('니콜라예프 오프맵 항공 기지 (2.2a)', () => {
     build('cbgb2-gbii-7-1'); // GBII만: 닿지 않는다
     expect(r(map, NIKOLAYEV, 'GB A1.01')).toBe(Infinity);
     expect(CBGB2_RULES.placeNames![`off:${NIKOLAYEV}`]).toMatch(/니콜라예프/);
+  });
+  it('남쪽 끝 박스의 항공 기지 (3.3): 소련 전용, 거리는 원 안의 별 헥스 K50.01·K55.01에서 — 박스가 구역 밖인 판에서는 닿지 않는다', () => {
+    build('cbgb2-cb-7-3-7-4');
+    const r = CBGB2_RULES.offMapBaseRange!;
+    expect(r(map, 'South Edge', 'CB K55.01')).toBe(0);
+    expect(r(map, 'South Edge', 'CB K50.06')).toBe(5);
+    expect(r(map, 'South Edge', 'CB K11.01')).toBeGreaterThan(30); // 별만 있는(지상 전용) 헥스는 기준이 아니다
+    expect(CBGB2_RULES.offMapRefitLimit!['South Edge']).toBe(12);
+    expect(CBGB2_RULES.placeNames!['off:South Edge']).toMatch(/항공 기지/);
+    build('cbgb2-gbii-7-1');
+    expect(r(map, 'South Edge', 'GB A1.01')).toBe(Infinity);
+    const b = read<{ offMapAirfields: Record<string, number[]> }>(D + 'map_boxes.json');
+    expect(b.offMapAirfields['South Edge']!.length).toBe(4);
   });
   it('화면 칸 자료: map_boxes.json에 니콜라예프 칸이 지도 그림 안에 있다', () => {
     const b = read<{ offMapAirfields: Record<string, number[]> }>(D + 'map_boxes.json');
