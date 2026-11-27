@@ -10,7 +10,7 @@ import { airCombatWaiting, syncCarrierPlanes, unattachedCarrierPlanes } from './
 import { otherSide, type Side } from './units';
 import { actingSide } from './sequence';
 import {
-  Actions, advanceSkippingIdle, autoResolveTrivial, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
+  Actions, advanceSkippingIdle, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
   placeFromBox, releaseReserve, RuleError, setupSide, toggleSupplyPrefer, toggleSupplySkip,
 } from './state';
 import { assignSetupBase, autoAssignSetup, autoStartActive, confirmStartActive, setStartActive } from './setup';
@@ -115,7 +115,8 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   if (unattachedCarrierPlanes(s)) { const t = JSON.parse(JSON.stringify(s)) as GameState; syncCarrierPlanes(ctx, t, t); s = t; }
   const actor = actorOf(s, c);
   const n0 = s.log.length;
-  const r = autoResolveTrivial(ctx, f(ctx, s, ...(c.a as unknown[])));
+  // 고를 것이 없는 전투 단계도 자동으로 넘기지 않음 — 전투 창에서 '결과 확인'·'보급 없음'을 눌러 절차를 끝까지 보게 (autoResolveTrivial은 테스트·도구용으로 남김)
+  const r = f(ctx, s, ...(c.a as unknown[]));
   if (r !== s) syncCarrierPlanes(ctx, s, r); // 18.2c: 항모 탑재기는 항모를 따라감
   if (r !== s) finishInterrupted(s, r); // 6.1g: 다른 유닛이 움직이기 시작하면 앞 유닛의 이동은 끝
   // 항공 임무가 요격·공중전·중단 결정·귀환까지 모두 끝났으면 화면 요약용으로 그 기록을 묶어 둠

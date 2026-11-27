@@ -2194,7 +2194,12 @@ describe('공중전 전 자발적 이탈 (14.3d A)', () => {
     expect(g1.pendingIntercept?.stage).toBe('base');
     expect(() => Actions.chooseBaseDefense(ctx, g1, [])).toThrow(/14\.3d/);
     expect(() => Actions.chooseIntercept(ctx, g1, null)).toThrow(RuleError);
-    const g2 = Actions.chooseBaseDefense(ctx, g1, ['d1']);
+    let g2 = Actions.chooseBaseDefense(ctx, g1, ['d1']);
+    // 1대 1이어도 공중전 창에서 양쪽이 기체를 직접 내보냄 (자동으로 굴리지 않음)
+    expect(g2.airCombat).toBeTruthy();
+    expect(g2.log.some((l) => l.includes('공중전:'))).toBe(false);
+    g2 = Actions.airPick(ctx, g2, 'm');
+    g2 = Actions.airPick(ctx, g2, 'd1');
     // 공중전 뒤 살아남은 임무기가 있으면 임무측이 계속할지 정함 (14.3d C)
     expect(!g2.pendingIntercept || g2.pendingIntercept.stage === 'abort').toBe(true);
     expect(g2.aircraft.find((a) => a.id === 'd2')!.active).toBe(false);

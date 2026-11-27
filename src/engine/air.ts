@@ -313,7 +313,8 @@ function startAirCombat(s: GameState, ctx: Ctx, kind: AirCombatState['kind'], in
   stepAirCombat(s, ctx);
 }
 
-/** 고를 것이 하나뿐이거나 자동인 쪽은 대신 고르고, 둘 다 고르면 라운드를 굴린다. 누가 골라야 하면 멈춤 */
+/** '나머지 자동'을 고른 쪽만 대신 고르고, 둘 다 고르면 라운드를 굴린다. 누가 골라야 하면 멈춤 — 고를 기체가 하나뿐이어도
+ *  공중전 창에서 그 기체를 직접 내보내게 (1대 1도 절차를 건너뛰지 않음) */
 function stepAirCombat(s: GameState, ctx: Ctx): void {
   for (let i = 0; i < 60; i++) {
     const ac = s.airCombat; if (!ac) return;
@@ -322,13 +323,13 @@ function stepAirCombat(s: GameState, ctx: Ctx): void {
     const atkC = r.atk.filter((a) => !airFace(a).airCombatParen).sort(byRating);
     if (ac.pickAtk && !atkC.some((a) => a.id === ac.pickAtk)) ac.pickAtk = undefined;
     if (!ac.pickAtk) {
-      if (atkC.length === 1 || ac.auto.includes(r.atkSide)) ac.pickAtk = atkC[0]!.id;
+      if (ac.auto.includes(r.atkSide)) ac.pickAtk = atkC[0]!.id;
       else return;
     }
     const defC = [...r.def].sort(byRating);
     if (ac.pickDef && !defC.some((a) => a.id === ac.pickDef)) ac.pickDef = undefined;
     if (!ac.pickDef) {
-      if (defC.length === 1 || ac.auto.includes(otherSide(r.atkSide))) ac.pickDef = defC[0]!.id;
+      if (ac.auto.includes(otherSide(r.atkSide))) ac.pickDef = defC[0]!.id;
       else return;
     }
     resolveAirRound(s, ctx, ac, air(s, ac.pickAtk), air(s, ac.pickDef), r.atkSide);
