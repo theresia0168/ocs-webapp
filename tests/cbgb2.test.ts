@@ -11,7 +11,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -929,6 +929,55 @@ describe("'Replacement Pax' 카운터는 유닛이 아니라 보충", () => {
     expect(feat.beforeArrivals!(s, 'axis').join(' ')).toMatch(new RegExp(`Pax ${n} `));
     expect(s.repls.axis.pax).toBe(pax0 + n);
     expect(feat.beforeArrivals!(s, 'axis')).toEqual([]); // 한 번만
+  });
+});
+
+describe('노획 열차 (2.6f)', () => {
+  const feat = () => CB_FEATURES.find((f) => f.name.startsWith('2.6f'))!;
+  const trains = (s: GameState) => s.units.filter((u) => / Train$/.test(u.name) && !u.dead && !!u.hex);
+  it('독일 유닛이 처음 들어간 헥스에 생긴다 — 한 번만. 소련 유닛이 들어오면 파괴, 1942년 2월 1일 모두 제거', () => {
+    const s = build('cbgb2-gbii-7-1');
+    s.units = s.units.filter((u) => !/ Train$/.test(u.name));
+    cbMarkers(s).trains!.made = [];
+    const t = TRAINS[0]!; // 브랸스크
+    for (const u of s.units) if (u.hex === t.hex) u.hex = null;
+    feat().onStepEnter!(s);
+    expect(trains(s)).toEqual([]);
+    const ge = s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat' && u.nationality === 'German')!;
+    ge.hex = t.hex;
+    feat().onStepEnter!(s);
+    expect(trains(s).map((u) => [u.name, u.hex, u.points, u.kind])).toEqual([[t.name, t.hex, 0.5, 'transport']]);
+    feat().onStepEnter!(s);
+    expect(trains(s).length).toBe(1); // 한 번만
+    // 지도 밖(이 판은 GBII만)의 크라스노그라드·멜리토폴 열차는 생기지 않는다
+    expect(cbMarkers(s).trains!.made).toEqual([t.name]);
+    // 소련 유닛이 그 헥스에 들어오면 파괴 — 다시 생기지 않는다
+    const tr = trains(s)[0]!;
+    ge.hex = null;
+    const sv = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat')!;
+    sv.hex = t.hex;
+    feat().onStepEnter!(s);
+    expect([tr.dead, tr.hex]).toEqual([true, null]);
+    sv.hex = null; ge.hex = t.hex;
+    feat().onStepEnter!(s);
+    expect(trains(s)).toEqual([]);
+    // 1942년 2월 1일: 남은 열차 제거
+    const s2 = build('cbgb2-gbii-7-1');
+    s2.units = s2.units.filter((u) => !/ Train$/.test(u.name));
+    cbMarkers(s2).trains!.made = [];
+    const g2 = s2.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat' && u.nationality === 'German')!;
+    for (const u of s2.units) if (u.hex === t.hex) u.hex = null;
+    g2.hex = t.hex;
+    feat().onStepEnter!(s2);
+    expect(trains(s2).length).toBe(1);
+    s2.pos.turn = cbTurn(1942, 2, 1);
+    feat().onStepEnter!(s2);
+    expect(trains(s2)).toEqual([]);
+    expect(cbMarkers(s2).trains!.done).toBe(true);
+  });
+  it('1942년 2월 1일 뒤에 시작하는 판에는 열차가 없다', () => {
+    expect(cbMarkers(build('cbgb2-cb-7-3-7-4')).trains).toBeUndefined();
+    expect(cbMarkers(build('cbgb2-gbii-7-1')).trains).toBeTruthy();
   });
 });
 
