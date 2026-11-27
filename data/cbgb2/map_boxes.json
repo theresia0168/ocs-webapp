@@ -1,0 +1,16 @@
+{
+ "_note": "Case Blue + GBII 지도 위 보조 칸 (합본 지도 좌표 [x0,y0,x1,y1]). 지금은 니콜라예프 박스(2.2a)의 항공 기지 칸만 — 지도 F 북서쪽 구석에 인쇄된 'Nikolayev Box'의 Airbase 1·2 칸을 하나로 묶음",
+ "turnTrack": {
+  "turns": [],
+  "cells": []
+ },
+ "portDamageTables": {},
+ "offMapAirfields": {
+  "Nikolayev": [
+   1697,
+   15853,
+   2620,
+   16041
+  ]
+ }
+}

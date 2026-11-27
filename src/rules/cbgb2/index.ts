@@ -58,6 +58,7 @@ import { fortressFeature, fortressFreeDefense, fortressFreeRefit } from './fortr
 import { guardsCorpsFeature } from './guardsCorps';
 import { ooaFeature } from './ooa';
 import { partisanRailCuts, partisansFeature } from './partisans';
+import { NIKOLAYEV_BASES, NIKOLAYEV_HELP, NIKOLAYEV_NAMES, NIKOLAYEV_REFIT, nikolayevRange } from './nikolayev';
 import { paxArrivalsFeature } from './paxArrivals';
 import { guardsExchangeFeature } from './guardsExchange';
 import { ronaFeature } from './rona';
@@ -108,6 +109,7 @@ export { CORNER, cornerMovers, cornerProblem } from './corner';
 export { DEFENSE_LINE_HEXES, isDefenseLine } from './defenseLines';
 export { fortresses, fortressOf, fortressProblem, FORTRESS_RANGE, KOR_BNS, korAvailable, korProblem } from './fortress';
 export { ooaNotesDue } from './ooa';
+export { NIKOLAYEV, NIKOLAYEV_ENTRIES, nikolayevRange } from './nikolayev';
 export { partisanBnProblem, partisanBns, partisanRaidProblem, partisanRailCuts, partisanRailProblem, partisansLeft, partisanZone, raidStrength } from './partisans';
 export { OOA_NOTES } from './ooaData';
 export { GUARDS_AIR, guardsAirPool, guardsAirProblem } from './guardsAir';
@@ -220,8 +222,12 @@ export const CBGB2_RULES: GameRules = {
   // 3.3 남쪽 끝 박스: 소련 유닛이 별 헥스와 오가는 박스, 해상 수송의 출발·도착지
   boxes: southBoxes,
   unlimitedSupplyBox: southBoxFriendly,
-  placeNames: SOUTH_BOX_NAMES,
-  placeHelp: SOUTH_BOX_HELP,
+  placeNames: { ...SOUTH_BOX_NAMES, ...NIKOLAYEV_NAMES },
+  placeHelp: { ...SOUTH_BOX_HELP, ...NIKOLAYEV_HELP },
+  // 2.2a 니콜라예프 오프맵 항공 기지 (추축)
+  offMapBases: NIKOLAYEV_BASES,
+  offMapBaseRange: nikolayevRange,
+  offMapRefitLimit: NIKOLAYEV_REFIT,
   // 4.6 GBII 승리 점수
   victory: cbVictory,
 };
