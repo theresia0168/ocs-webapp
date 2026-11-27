@@ -106,6 +106,24 @@ describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
     expect(dp?.path.slice(-2)).toEqual(['55.03', '56.03']);
   });
 
+  it('연합 보급원 (3.1a·19.0e·18.4f D): LST 항구는 적 ZOC여도 아군 전투 유닛이 있으면 보급원 (4.5a F), 1T 항구(스코글리티 43.05)는 보급원 아님', () => {
+    const st0 = shipsDone(ctx, autoSetupAll(ctx, beginGame(ctx, buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-5b.json'), read('data/sicily2/counters.json'), map, { seed: 12 }))));
+    const s = applyCommand(ctx, st0, cmd('titleCmd', 'landAll'));
+    const lst = s.ships.find((x) => x.side === 'allied' && /LST/.test(x.name) && !x.dead)!;
+    lst.hex = '55.06'; lst.portDeployed = true; lst.deployedAt = 'old';
+    const al = s.units.find((u) => u.side === 'allied' && u.hex && map.hex(u.hex) && !u.dead && u.faces.combat?.attackCapable)!;
+    al.hex = '55.06';
+    const ax = s.units.find((u) => u.side === 'axis' && !u.dead && u.hex && map.hex(u.hex) && u.faces.combat?.attackCapable && !u.coastal)!;
+    ax.hex = map.neighbors('55.06').find((h) => map.isLand(h) && !s.units.some((u) => u.hex === h))!; ax.orientation = 'combat'; ax.mode = null; ax.outOfSupply = false;
+    expect(SICILY2_RULES.supplySources(s, map, 'allied')).toContain('55.06');
+    // 아군 전투 유닛이 없으면 ZOC가 무효화되지 않아 보급원 아님
+    for (const u of s.units) if (u.side === 'allied' && u.hex === '55.06') u.hex = '54.02';
+    expect(SICILY2_RULES.supplySources(s, map, 'allied')).not.toContain('55.06');
+    // 1T 항구는 연합 소유여도 보급원 아님 (19.0e: 1 SP 미만)
+    s.ports['43.05'] = { owner: 'allied', hits: 0, usedT: 0 };
+    expect(SICILY2_RULES.supplySources(s, map, 'allied')).not.toContain('43.05');
+  });
+
   it('상륙정으로 들어온 페이즈에는 철도 수송을 못 씀 (4.7d)', () => {
     let s = applyCommand(ctx, start(), cmd('titleCmd', 'landAll'));
     const u = s.units.find((x) => x.landedMp !== undefined && !x.dead && x.faces.combat && x.mode === null && x.kind !== 'transport')!;

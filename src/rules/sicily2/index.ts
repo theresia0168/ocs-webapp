@@ -9,7 +9,7 @@ import type { HexId } from '../../engine/hexgrid';
 import { hexDistance } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { logp, RuleError, type GameRules, type GameState, type NoticeStep } from '../../engine/game';
-import { enemyZoc } from '../../engine/movement';
+import { enemyZoc, negatedHexes } from '../../engine/movement';
 import { d6 } from '../../engine/rng';
 import { currentStep } from '../../engine/sequence';
 import * as V from './victory';
@@ -76,7 +76,9 @@ function supplySources(s: GameState, map: MapData, side: Side): HexId[] {
   const sc = s.scenario;
   const out: HexId[] = [...(sc?.supplySources?.[side] ?? [])];
   if (sc?.portsAreSources?.[side] === false) return out;
-  const zoc = enemyZoc(s, map, side);
+  // 4.5a F: 항구를 통한 일반 보급은 적 ZOC를 무효화할 수 있음 — 그 헥스에 아군 전투 유닛이 있으면 (4.5b). 페리(2.2b)만 무효화 불가
+  const zocRaw = enemyZoc(s, map, side), neg = negatedHexes(s, side);
+  const zoc = { has: (h: HexId) => zocRaw.has(h) && !neg.has(h) };
   for (const id of USABLE_PORTS[side]) {
     if (isToe(map, id)) continue; // 이탈리아 끝의 보급은 섬에서 못 씀 (1.2d) — 이탈리아 끝 유닛은 alwaysSupplied
     const owner = s.ports[id]?.owner ?? null;
@@ -95,7 +97,7 @@ function supplySources(s: GameState, map: MapData, side: Side): HexId[] {
     // 2.2b 페리: 시칠리아 쪽 페리 항구가 적 ZOC 밖이면 작동 (ZOC 무효화 불가)
     for (const [id, h] of map.hexes) {
       if (!h.features.ferryPort || isToe(map, id) || !map.isLand(id)) continue;
-      if (zoc.has(id) || s.control[id] === 'allied') continue;
+      if (zocRaw.has(id) || s.control[id] === 'allied') continue;
       if (!out.includes(id)) out.push(id);
     }
   }

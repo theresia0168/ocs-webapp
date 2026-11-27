@@ -2,7 +2,7 @@ import { loadOptionalJSON } from './loadData';
 import { loadMapData, type MapData } from './engine/mapdata';
 import type { HexId } from './engine/hexgrid';
 import { hexDistance } from './engine/hexgrid';
-import { enemyZoc, reachable } from './engine/movement';
+import { enemyZoc, negatedHexes, reachable } from './engine/movement';
 import { currentStep, actingSide, phasingSide, PLAYER_TURN, PRE_TURN } from './engine/sequence';
 import {
   Actions, advanceStep, beginGame, prepareLoaded, canMove, changeMode, describeStep, endMove, eliminateUnit, moveContext, moveUnits,
@@ -1110,6 +1110,15 @@ function onPlaceClick(place: string, m: ClickMods): void {
 }
 
 /** 펼친 스택 칸 (지도 아래쪽): 지도 위에 띄우지 않아 이웃 헥스를 가리지 않음. 카운터를 누르면 고르고 접힘 (Ctrl·여러 개 고르기면 그대로) */
+/** 이 항구(또는 LST 항구)가 그 진영의 보급원인지, 아니면 왜 아닌지 (19.0e·4.5a F·18.4f E·타이틀 규칙) */
+function portSourceWhy(hex: HexId, side: Side, lst = false): string {
+  if (ctx.rules.supplySources(game, map, side).includes(hex)) return '<b>예</b>';
+  if (!lst && ctx.rules.portCapacityT(map, hex, game.ports[hex]?.hits ?? 0) < 4) return '아님 — 용량 1 SP 미만 (19.0e)';
+  if (enemyZoc(game, map, side).has(hex) && !negatedHexes(game, side).has(hex)) return '아님 — 적 ZOC (그 헥스에 아군 전투 유닛이 있으면 무효화, 4.5a F)';
+  if (lst) return '아님 — 전환한 페이즈에는 작동 안 함 (18.4f E)';
+  return '아님 — 게임 규칙 (예: 쓸 수 있는 항구 범위·시나리오)';
+}
+
 /** 포격 손실 고르기 (10.0a): 목표 쪽 플레이어가 손실 수만큼 유닛을 누름 (같은 유닛 여러 번 가능) */
 let lossQ: string[] = [];
 let lossQKey = '';
@@ -1738,7 +1747,7 @@ function renderActions(): void {
     const sh = game.ships.find((x) => x.id === [...selShip][0])!;
     if (sh.dukwUnitId) parts.push(`<div class="muted">상륙정으로 움직이는 DUKW (18.4e) · 바다 이동 ${+(8 - sh.mpSpent).toFixed(2)}헥스 남음 · 용량 ${sh.capacity ?? 1}${sh.cargoTokens ? ` · 보급 ${fmtTokens(sh.cargoTokens)}` : ''}${sh.cargoUnits?.length ? ` · 유닛 ${sh.cargoUnits.map((id) => esc(U(id)?.name ?? id)).join(', ')}` : ''}</div><div class="btns">${btn('뭍으로 — 수송 포인트로 (선택 헥스, ALT)', 'dukwland', '18.4e A: 해안 육지 헥스에서 ALT 굴림. 실패·혼합이면 DUKW와 실린 보급을 잃음. 성공이면 남은 이동 x3로 계속. 실린 유닛이 있으면 먼저 상륙')}${btn('선택 헥스 유닛 적재 (항구)', 'lcload', '18.4c·18.4e B: 항구에서, 이동 모드·Leg MA 10 이하 전투 유닛과 SP')}${sh.cargoUnits?.length ? btn('유닛 상륙 (선택 헥스, ALT)', 'land') : ''}</div>`);
     else if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(lcInfo(sh) + `<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
-    if (sh.portDeployed) parts.push('<div class="muted">LST 항구 (1 SP, 보급원, 18.4f)</div>');
+    if (sh.portDeployed && sh.hex) parts.push(`<div class="muted">LST 항구 (1 SP, 18.4f D) · 보급원: ${portSourceWhy(sh.hex, sh.side, true)}</div>`);
     // 해안 강습 (18.6): 전투 단계, 실린 유닛이 있고, 같은·인접 해안 헥스에 적 전투 유닛
     if (st.id === 'cb.combat' && sh.kind === 'landingCraft' && !sh.portDeployed && sh.hex && sh.side === side && sh.cargoUnits?.length) {
       const cleared = (h: HexId) => !!game.barrageClearedHexes?.includes(h) && !combatUnitsAt(game, h, otherSide(side)).length; // 18.6a H
@@ -1898,6 +1907,7 @@ function hexInfo(hex: HexId): string {
     const ps = game.ports[hex];
     const kv: Array<[string, string]> = [['용량', `${esc(p.capacity)}`]];
     if (ps) kv.push(['피해', ps.hits ? `<b>${ps.hits}</b>` : '0']);
+    if (ps?.owner) kv.push(['보급원', portSourceWhy(hex, ps.owner)]);
     rows.push(card('<span class="hxic">⚓</span>', `항구${p.name ? ' ' + esc(p.name) : ''}`, ps ? (ps.owner ? SIDE_KO[ps.owner] : '중립') : '', kv, ruleTip(['19.0'])));
   }
   const ab = airbaseAt(game, hex); if (ab) rows.push(airbaseInfo(ab));
