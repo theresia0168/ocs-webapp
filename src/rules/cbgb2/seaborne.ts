@@ -11,7 +11,8 @@
 // 해안 헥스 = 바다·호수 헥스와 닿아 있는 육지 헥스. 보탬(가정): 해안선이 헥스 안을 지나는 곳(육지 지형인데 물이 섞인 헥스)과 항구 헥스도 해안.
 //   지도 F에서 17행 이북과 지도 G는 아조프해 쪽으로 보고 케르치 조건을 건다 (지도 F 북서쪽의 흑해 해안은 규칙상 어차피 금지).
 //   케르치 해협 헥스는 지도의 줄무늬 헥스 여섯 (places.ts). 싣는 유닛은 이번 페이즈에 움직이지 않은 것.
-// 아직 안 넣은 것: 케르치 해협 결빙(얼면 아조프해 쪽·해협 상륙 불가 — 직접 지킬 것), 적이 가진 항구 헥스의 판정 세부.
+//   케르치 해협이 얼면(ports.ts kerchFrozen) 아조프해 쪽과 해협 헥스에는 내릴 수 없다 (3.2 b·g).
+// 아직 안 넣은 것: 적이 가진 항구 헥스의 판정 세부.
 
 import type { GameState } from '../../engine/game';
 import { dumpsAt, logp, RuleError } from '../../engine/game';
@@ -21,6 +22,7 @@ import { currentStep, phasingSide } from '../../engine/sequence';
 import { transportEquivalent, type Unit } from '../../engine/units';
 import { holder } from './control';
 import { cbPortAt, KERCH_STRAIT_SIDES, NOVOROSSIYSK } from './places';
+import { cbWeatherParse } from './weather';
 import { cbMarkers, cbPeek } from './state';
 import type { CbFeature } from './feature';
 
@@ -69,6 +71,8 @@ export function seaborneLandProblem(s: GameState, map: MapData, hex: HexId): str
   if (s.units.some((u) => !u.dead && u.hex === hex)) return '비어 있는 헥스에만 (3.2 b)';
   if (cbPortAt(hex) && holder(s, hex) === 'allied') return '소련이 가진 항구는 평소 해상 수송으로 — 해상 강습은 항구가 없거나 적이 가진 항구에 (3.2)';
   const azov = m[1] === 'G' || (m[1] === 'F' && Number(m[3]) >= 17);
+  const frozen = cbWeatherParse(s.weather)?.south === 5; // 케르치 해협 결빙 (가정: 남부 강한 결빙)
+  if (frozen && (azov || KERCH_STRAIT_SIDES.includes(hex))) return '케르치 해협이 얼어 있어 아조프해 쪽과 해협 헥스에는 상륙할 수 없음 (3.2 b·g)';
   if (azov && !KERCH_STRAIT_SIDES.some((k) => hexDistance(k, hex) <= 10 && s.units.some((u) => u.side === 'allied' && !u.dead && u.hex === k && u.kind === 'combat')))
     return m[1] === 'F' ? '지도 F의 흑해 해안은 xx.17보다 남쪽만, 아조프해 쪽은 소련 전투 유닛이 있는 케르치 해협 헥스에서 10헥스 안만 (3.2 b)' : '아조프해 쪽은 소련 전투 유닛이 있는 케르치 해협 헥스에서 10헥스 안만 (3.2 b)';
   const cargo = seaborneCargo(s);

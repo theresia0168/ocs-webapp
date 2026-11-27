@@ -11,7 +11,8 @@
 // 가정: 아무도 들어간 적 없는 해협 헥스는 소련 것으로 본다 (control.ts의 기본값) — 독일이 케르치를 가진 채 시작하는 판은 직접 확인.
 // 해상 수송량은 바다마다 따로 센다 (표의 'Rail and Sea Caps'): 소련 흑해 4/2 SP·카스피해 3 SP, 독일 흑해 1 SP.
 // 남쪽 끝 박스(3.3)는 흑해·카스피해에 3 SP 항구가 하나씩 — 박스를 드나드는 수송은 상대편 항구의 바다로 치고 그 항구 용량을 센다.
-// 아직 안 넣은 것: 케르치 해협이 얼면 아조프해 항구는 못 쓴다.
+// 케르치 해협이 얼면 아조프해 항구는 쓸 수 없다 (1.7의 Important Note) — 보급원도, 해상 수송도.
+// 가정: 해협은 큰 호수처럼 남부 날씨가 강한 결빙(Deep Freeze)일 때 언다 (1.1h '얼면 Frozen Lake처럼' — 어는 조건은 규칙에 따로 없음).
 
 import type { GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
@@ -20,6 +21,11 @@ import { cbDate } from './calendar';
 import { holder } from './control';
 import { cbPortAt, KERCH_STRAIT_SIDES, NOVOROSSIYSK, SEVASTOPOL, TUAPSE } from './places';
 import { cbMarkers, cbPeek } from './state';
+import { cbWeatherParse } from './weather';
+
+/** 케르치 해협이 얼었는가 (가정: 남부 날씨가 강한 결빙일 때) */
+export const kerchFrozen = (s: GameState): boolean => cbWeatherParse(s.weather)?.south === 5;
+const FROZEN = '케르치 해협이 얼어 아조프해 항구는 쓸 수 없음 (1.7)';
 
 export type SeaBody = 'black' | 'caspian';
 const body = (sea: string): SeaBody => (sea === 'caspian' ? 'caspian' : 'black'); // 아조프해는 해협으로 흑해와 이어진다
@@ -53,6 +59,7 @@ export const seaUsedT = (s: GameState, side: Side, b: SeaBody): number => usedT(
 export function seaRouteBlocked(s: GameState, side: Side, from: string, to: string, loadT = 0): string | null {
   const a = cbPortAt(from), b = cbPortAt(to);
   if (a && b && body(a.sea) !== body(b.sea)) return `${a.name}와 ${b.name}는 다른 바다 — 흑해·아조프해와 카스피해는 배로 이어져 있지 않음`;
+  if ((a?.sea === 'azov' || b?.sea === 'azov') && kerchFrozen(s)) return FROZEN;
   if ((a?.sea === 'azov' || b?.sea === 'azov') && !all(s, KERCH_STRAIT_SIDES, side)) return '아조프해 항구를 드나드는 해상 수송은 케르치 해협의 양쪽을 모두 가진 쪽만 (1.7 2)';
   const rb = routeBody(from, to);
   if (!rb) return null;
@@ -88,6 +95,6 @@ export function portSourceBlocked(s: GameState, hex: HexId, side: Side): string 
     case 'caspian': return side === 'allied' ? null : '카스피해 항구는 소련만 (1.7 4)';
     case 'blackF': return side === 'allied' || all(s, SEVASTOPOL, 'axis') ? null : '지도 F의 흑해 항구: 독일은 세바스토폴을 차지한 뒤에만 (1.7 1)';
     case 'blackJ': return side === 'allied' || (all(s, SEVASTOPOL, 'axis') && all(s, NOVOROSSIYSK, 'axis') && all(s, TUAPSE, 'axis')) ? null : '지도 J의 흑해 항구: 독일은 세바스토폴·노보로시스크·투압세를 모두 가진 뒤에만 (1.7 3)';
-    case 'azov': return all(s, KERCH_STRAIT_SIDES, side) ? null : '아조프해 항구: 케르치 해협의 양쪽을 모두 가진 쪽만 (1.7 2)';
+    case 'azov': return kerchFrozen(s) ? FROZEN : all(s, KERCH_STRAIT_SIDES, side) ? null : '아조프해 항구: 케르치 해협의 양쪽을 모두 가진 쪽만 (1.7 2)';
   }
 }
