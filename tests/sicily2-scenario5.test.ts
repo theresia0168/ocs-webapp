@@ -99,6 +99,10 @@ describe('시나리오 5 상륙·공수 할 일 (규칙서 6.0)', () => {
     const c1 = s.units.find((u) => u.name === 'CW 1 Canadian ID')!;
     c1.hex = '55.04'; c1.orientation = 'move';
     expect(drawPath(s, ctx, 'axis', '49.05', '56.03')).toBeNull();
+    // 보낸 판처럼 56.02·54.02의 연합 유닛이 상륙 뒤 혼란(DG)이면 ZOC가 없음 (4.5: ZOC는 전투 모드만, DG는 따로인 모드 5.10) → 55.03을 지나 56.03으로
+    for (const u of s.units) if ((u.hex === '56.02' || u.hex === '54.02') && u.side === 'allied') u.mode = 'dg';
+    const dp = drawPath(s, ctx, 'axis', '49.05', '56.03');
+    expect(dp?.path.slice(-2)).toEqual(['55.03', '56.03']);
   });
 
   it('상륙정으로 들어온 페이즈에는 철도 수송을 못 씀 (4.7d)', () => {
