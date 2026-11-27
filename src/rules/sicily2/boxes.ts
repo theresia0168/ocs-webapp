@@ -23,6 +23,13 @@ function portRoomT(s: GameState, ctx: Ctx, hex: HexId, side: Side): number {
   return portCapacityT(s, ctx, hex, side) - (s.ports[hex]?.usedT ?? 0);
 }
 const loadT = (us: Unit[]) => us.reduce((a, u) => a + transportEquivalent(u) * 4, 0);
+/** 13.6a + 19.0a: 남은 용량 안이면 그만큼, 아니면 이번 페이즈에 아무도 안 쓴 용량 > 0 항구에 큰 유닛 하나만 (전체 용량을 씀). 놓을 수 없으면 null */
+function portUseT(s: GameState, ctx: Ctx, hex: HexId, side: Side, us: Unit[]): number | null {
+  const need = loadT(us), room = portRoomT(s, ctx, hex, side);
+  if (need <= room + 1e-9) return need;
+  const cap = portCapacityT(s, ctx, hex, side);
+  return us.length === 1 && cap > 0 && !(s.ports[hex]?.usedT ?? 0) ? cap : null;
+}
 
 export function islandArrivalPorts(s: GameState, ctx: Ctx, side: Side): HexId[] {
   const zoc = enemyZoc(s, ctx.map, side);
@@ -44,7 +51,7 @@ function exitTargets(s: GameState, ctx: Ctx, unitIds: string[], shipIds: string[
   const st = currentStep(s.pos);
   const us = unitIds.map((id) => s.units.find((u) => u.id === id)).filter((u): u is NonNullable<typeof u> => !!u);
   if (us.length && us.every((u) => u.hex === AXIS_WAIT_BOX)) return deployExitTargets(s, ctx, unitIds); // 4.4
-  if (us.length && us.every((u) => u.hex === ISLAND_ARRIVAL_BOX) && st.id === 'reinforcement') return islandArrivalPorts(s, ctx, side).filter((h) => portRoomT(s, ctx, h, side) + 1e-9 >= loadT(us)); // 13.6a
+  if (us.length && us.every((u) => u.hex === ISLAND_ARRIVAL_BOX) && st.id === 'reinforcement') return islandArrivalPorts(s, ctx, side).filter((h) => us.every((u) => portUseT(s, ctx, h, side, [u]) !== null)); // 13.6a·19.0a
   if (us.length && us.every((u) => u.hex === TOE_BOX) && st.groundMove) return [...ctx.map.hexes.keys()].filter((h) => isToeHex(ctx, h));
   if (shipIds.some((id) => s.ships.find((x) => x.id === id)?.hex === FF_BOX) && st.groundMove) return [...ctx.map.hexes.keys()].filter((h) => ctx.map.hex(h)!.features.nrp);
   return null;
@@ -70,11 +77,11 @@ function exit(s: GameState, ctx: Ctx, unitIds: string[], shipIds: string[], hex:
     if (u.hex === ISLAND_ARRIVAL_BOX) {
       if (st.id !== 'reinforcement') throw new RuleError('섬 도착 증원은 자기 증원 페이즈에 배치 (2.1b)');
       if (!islandArrivalPorts(s, ctx, u.side).includes(hex)) throw new RuleError('적 ZOC 밖의 사용 가능한 아군 항구에만 (2.1b, 1.2c)');
-      const need = loadT([u]), room = portRoomT(s, ctx, hex, u.side);
-      if (need > room + 1e-9) throw new RuleError(`${hex} 항구의 남은 용량 ${Math.max(0, room)}T — ${u.name}은 ${need}T 필요 (13.6a: 항구 배치 증원은 그 항구의 지금 용량까지)`);
+      const need = loadT([u]), use = portUseT(s, ctx, hex, u.side, [u]);
+      if (use === null) throw new RuleError(`${hex} 항구의 남은 용량 ${Math.max(0, portRoomT(s, ctx, hex, u.side))}T — ${u.name}은 ${need}T 필요 (13.6a: 항구 배치 증원은 그 항구의 지금 용량까지. 용량보다 큰 유닛은 그 페이즈에 아무도 안 쓴 항구에 하나만, 19.0a)`);
       const ps = s.ports[hex] ?? (s.ports[hex] = { owner: u.side, hits: 0, usedT: 0 });
-      ps.usedT += need;
-      logp(s, `증원 배치: ${u.name} → ${hex} (2.1b, 항구 용량 ${need}T 사용 13.6a)`);
+      ps.usedT += use;
+      logp(s, `증원 배치: ${u.name} → ${hex} (2.1b, 항구 용량 ${use}T 사용 13.6a${use < need ? ` — 용량보다 큰 유닛이라 전체 용량, 이번 페이즈 이 항구의 유일한 하역 19.0a` : ''})`);
       u.hex = hex; u.phaseStartHex = hex;
     } else if (u.hex === TOE_BOX) {
       if (st.groundMove !== 'movement' && st.groundMove !== 'exploitation' && st.groundMove !== 'reaction') throw new RuleError('이탈리아 끝 박스에서 나가기는 자기 이동 단계에 (1.2d)');

@@ -111,7 +111,12 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
   const capTo = isBox(to) ? Infinity : portCapacityT(s, ctx, to, side) - (s.ports[to]?.usedT ?? 0);
   const single = units.length === 1 && !tokens; // 19.0a 큰 유닛 하나는 전체 용량으로
   if (!single && (load > capFrom || load > capTo)) throw new RuleError(`항구 용량 부족 (출발 ${capFrom}T, 도착 ${capTo}T, 필요 ${load}T)`);
-  if (single && (capFrom <= 0 || capTo <= 0)) throw new RuleError('항구 용량 0');
+  // 19.0a: 용량보다 큰 유닛 하나는, 그 페이즈에 아무도 안 쓴 용량 > 0 항구에서 전체 용량을 써서 (그 항구의 유일한 싣기·내리기)
+  for (const [p, c] of [[from, capFrom], [to, capTo]] as const) {
+    if (!single || isBox(p) || load <= c) continue;
+    if (portCapacityT(s, ctx, p, side) <= 0) throw new RuleError(`${p}: 항구 용량 0`);
+    if (s.ports[p]?.usedT) throw new RuleError(`${p}: 용량보다 큰 유닛은 그 페이즈에 아무도 쓰지 않은 항구에서만 (19.0a)`);
+  }
   const cap = ctx.rules.seaCap(s, side) * 4 - s.seaCapUsed[side] * 4;
   if (load > cap) throw new RuleError(`해상 수송량 부족 (남음 ${cap}T)`);
   if (tokens) {
@@ -119,7 +124,7 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
     if (!payTokens(acc, tokens)) throw new RuleError('출발 항구 보급 부족');
     s.dumps.push({ id: `D${s.nextId++}`, side, hex: to, tokens, movedBy: 'sea' });
   }
-  for (const p of [from, to]) { if (isBox(p)) continue; const ps = s.ports[p] ?? (s.ports[p] = { owner: side, hits: 0, usedT: 0 }); ps.usedT += single ? Infinity : load; }
+  for (const p of [from, to]) { if (isBox(p)) continue; const ps = s.ports[p] ?? (s.ports[p] = { owner: side, hits: 0, usedT: 0 }); const c = portCapacityT(s, ctx, p, side); ps.usedT += single && load > c - ps.usedT ? c : load; } // 19.0a 큰 유닛 하나는 전체 용량 (예전 Infinity는 저장하면 null이 됨)
   s.seaCapUsed[side] += load / 4;
   ctx.rules.afterSeaShip?.(s, side, from, to, load);
   for (const u of units) { u.hex = to; u.moved = true; u.phaseStartHex = to; u.transportUsed = 'sea'; }

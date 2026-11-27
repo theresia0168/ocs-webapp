@@ -1014,6 +1014,16 @@ describe('Sicily II 박스 ↔ 지도 (1.2d·1.5b·2.1b, src/rules/sicily2/boxes
     const ok = applyCommand(ctx, r, cmd('boxToMap', [u.id], [], p0));
     expect(ok.units.find((x) => x.id === u.id)!.hex).toBe(p0);
     expect(ok.ports[p0]!.usedT).toBe(portCapacityT(r, ctx, p0, 'axis'));
+    // 19.0a: 용량보다 큰 유닛 하나는 아무도 안 쓴 항구에 전체 용량으로 — 그 뒤엔 그 항구에 더 못 놓음
+    const b = structuredClone(r);
+    b.ports[p0]!.usedT = 0;
+    b.units.find((x) => x.id === u.id)!.transportRE = 4; // 16T > 항구 용량
+    expect(SICILY2_RULES.boxes!.exitTargets(b, ctx, [u.id], [])).toContain(p0);
+    const big = applyCommand(ctx, b, cmd('boxToMap', [u.id], [], p0));
+    expect(big.ports[p0]!.usedT).toBe(portCapacityT(b, ctx, p0, 'axis'));
+    expect(big.log.some((l) => l.includes('19.0a'))).toBe(true);
+    b.ports[p0]!.usedT = 1;
+    expect(SICILY2_RULES.boxes!.exitTargets(b, ctx, [u.id], [])).not.toContain(p0);
   });
   it('시작 배치 범위(6.0)는 Sicily 모듈이 정함: sicily = 이탈리아 끝 제외, toeOrOffmap = 이탈리아 끝 + 오프맵', async () => {
     const { buildSicily2Scenario: buildScenario } = await import('../src/scenarios/sicily2-build');
