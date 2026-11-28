@@ -7,7 +7,7 @@ import type { Side } from '../../engine/units';
 import { logp } from '../../engine/game';
 import { roll2d6 } from '../../engine/rng';
 import { cbDate, ym } from './calendar';
-import { cbEdgeSources, cbMap, cbOutsideArea } from './area';
+import { cbEdgeSources, cbEntryEdges, cbMap, cbOutsideArea } from './area';
 import { halve, holder, moscowFallen } from './control';
 import { ASTRAKHAN, BASKUNCHAK, OIL_GROZNY, OIL_MAIKOP, SEVASTOPOL } from './places';
 import { cbScenario, type CbMapSet } from './state';
@@ -122,7 +122,11 @@ export function cbRailCap(side: Side, sets: CbMapSet[], y: number, m: number, no
 
 /** 새 SP가 놓일 곳: 1.8의 '지도 가장자리 철도·도로 헥스' 가운데 아군 사령부에 가장 가깝고 적이 없는 곳 (도시 진입 헥스 선택은 수동) */
 function supplyEntryHex(s: GameState, map: MapData, side: Side): HexId | null {
-  const src = cbEdgeSources(map, s)[side].filter((h) => !s.units.some((u) => u.side !== side && u.hex === h && !u.dead));
+  // 보급원이기도 한 진입 헥스를 먼저 (철도가 닿는 곳), 없으면 진입 가장자리 아무 곳
+  const free = (h: HexId) => !s.units.some((u) => u.side !== side && u.hex === h && !u.dead);
+  const entry = new Set(cbEntryEdges(map, s)[side]);
+  let src = cbEdgeSources(map, s)[side].filter((h) => entry.has(h) && free(h));
+  if (!src.length) src = [...entry].filter(free);
   if (!src.length) return null;
   const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && u.hex && !u.dead && map.hex(u.hex));
   if (!hqs.length) return src[0]!;
@@ -192,7 +196,8 @@ export function cbSupplyEntryHexes(s: GameState, map: MapData, side: Side): HexI
   const free = (h: HexId) => !!map.hex(h) && !s.units.some((u) => u.side !== side && u.hex === h && !u.dead);
   const best = supplyEntryHex(s, map, side);
   const cities = openCities(s, map, side).flatMap((c) => c.hexes);
-  return [...new Set([...(best ? [best] : []), ...cities, ...cbEdgeSources(map, s)[side]])].filter(free);
+  // 가장자리는 1.8a 8·1.8b 12의 진입 가장자리 (추축 서쪽·소련 동쪽의 철도·도로 헥스) — 보급원(1.6)과 다르다
+  return [...new Set([...(best ? [best] : []), ...cities, ...cbEntryEdges(map, s)[side]])].filter(free);
 }
 
 /** 1.12a 철도 수송량: 지도 세트별 값 + 주공 보너스. 엔진은 수송량이 하나라 쓰는 세트의 합계로 둔다 (세트별 한도·목적지 세트 규칙은 수동) */

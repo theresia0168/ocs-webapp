@@ -196,6 +196,34 @@ function edgeSources(map: MapData, s?: GameState): Record<Side, HexId[]> {
   return o;
 }
 export const cbEdgeSources = edgeSources;
+
+/**
+ * 1.8a 8·1.8b 12 증원(유닛·SP) 진입 가장자리: 추축은 서쪽, 소련은 동쪽 지도 가장자리의 철도·도로(소로 포함) 헥스.
+ * 보급원(1.6)과 다르다 — 추축 보급원은 서쪽 가장자리의 철도 헥스뿐이지만, 진입은 도로·소로 헥스로도 된다.
+ * 소련의 북쪽·남쪽 가장자리 보급원은 진입 헥스가 아니다.
+ */
+const entryEdgeCache = new WeakMap<object, Record<Side, HexId[]>>();
+export function cbEntryEdges(map: MapData, s?: GameState): Record<Side, HexId[]> {
+  const area = areaOf(s)?.hexes ?? null;
+  const key: object = area ?? map;
+  const hit = entryEdgeCache.get(key);
+  if (hit) return hit;
+  const out: Record<Side, HexId[]> = { axis: [], allied: [] };
+  for (const [id, h] of map.hexes) {
+    if ((area && !area.has(id)) || !map.isLand(id) || h.partial) continue;
+    const nb = h.neighbors.filter((n) => (!area || area.has(n)) && !map.hex(n)?.partial);
+    if (nb.length >= 6) continue;
+    let west = true, east = true;
+    for (const n of nb) { const o = map.hex(n); if (!o) continue; if (o.px.x < h.px.x - 40) west = false; if (o.px.x > h.px.x + 40) east = false; }
+    if (!west && !east) continue;
+    const sides = nb.map((n) => map.side(id, n));
+    if (!sides.some((x) => x?.railroad || x?.road || x?.track)) continue;
+    if (west) out.axis.push(id);
+    if (east) out.allied.push(id);
+  }
+  entryEdgeCache.set(key, out);
+  return out;
+}
 /** 이 게임의 플레이 구역 (GameRules.playArea 훅 — 지도 화면이 구역 밖을 어둡게 그림). 불러온 판도 시나리오에 맞춰 구역을 다시 정한다 */
 export function cbPlayAreaOf(s: GameState, map: MapData): ReadonlySet<HexId> | null {
   bindCbMap(map);
