@@ -2042,6 +2042,8 @@ function unitCard(u: Unit): string {
     // 이번 페이즈에 한 일 — 수송 수단 제한(4.7d) 같은 이유를 미리 알 수 있게
     const did = [
       u.landedMp !== undefined ? chip('상륙함', 'warn', '이번 페이즈에 상륙정으로 들어옴 — 철도·해상·항공 수송 불가 (4.7d)') : '',
+      u.transportUsed ? chip(({ rail: '철도로 옮김', sea: '해상 수송으로 옮김', ferry: '페리로 옮김', air: '항공 수송으로 옮김' } as const)[u.transportUsed], '', '이번 페이즈에 다른 수송 수단은 쓸 수 없음 (4.7d)') : '',
+      u.zocHalt ? chip('적 ZOC에서 정지', 'warn', '트럭 이동은 적 ZOC에 들어가면 멈춤 — 이 페이즈에는 오버런만 (4.5a A)') : '',
       u.moved ? chip('이동 끝', '', '다른 유닛이 움직이기 시작했거나 이동을 마침 (6.1g)') : '',
       u.attacked ? chip('공격함') : '', u.fired ? chip('포격함') : '', u.constructed ? chip('공사함') : '',
     ].filter(Boolean);
