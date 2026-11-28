@@ -1641,6 +1641,10 @@ describe('Case Blue 보급표 (1.5)·철도 수송량 (1.12a)', () => {
     if (it) {
       expect(it.hexes.length).toBeGreaterThan(1);
       expect(it.hexes).toEqual(cbSupplyEntryHexes(s, map, side));
+      // 알림은 놓을 곳을 도시 이름과 가장자리 헥스로 나눠 보여 준다
+      const note = s.notices?.flatMap((n) => n.lines) ?? [];
+      expect(note.some((l) => /^· 놓을 곳 \d+곳 가운데 고름$/.test(l))).toBe(true);
+      expect(note.some((l) => /^· 지도 가장자리: /.test(l))).toBe(true);
       expect(it.hexes.every((h) => map.hex(h)!.zone!.startsWith('GB') && !s.units.some((u) => u.side !== side && u.hex === h && !u.dead))).toBe(true);
       expect(() => advanceStep(ctx, s)).toThrow(/놓을 곳을 먼저/);
       // 고른 곳에 나눠 놓는다

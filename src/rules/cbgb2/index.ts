@@ -127,7 +127,7 @@ export { CB_PORTS, cbPortAt, type CbPort } from './places';
 export { ALERT_RANGE, alertCap, alertProblem, freeAnchor } from './alertUnits';
 export { rivalsMissionBlocked, rivalsOnCombat, rivalViolations } from './rivals';
 export { cbSupplyEntryHexes } from './supplyTable';
-setSupplyEntryCities((s, map, side) => cbEntryPoints(s, map, side).filter((p) => p.open).flatMap((p) => p.hexes)); // 1.8: 받은 SP는 열린 진입 도시에도 놓을 수 있다
+setSupplyEntryCities((s, map, side) => cbEntryPoints(s, map, side).filter((p) => p.open).map((p) => ({ name: p.name, hexes: p.hexes }))); // 1.8: 받은 SP는 열린 진입 도시에도 놓을 수 있다
 export { cbEntryPoints, eastEdgeRail, entryLines, railLinked, type EntryPoint } from './entry';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
 export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicTotals, usesStrategic, type StrategicChoice } from './strategic';

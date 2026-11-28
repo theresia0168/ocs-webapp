@@ -164,7 +164,15 @@ function supplyRoll(s: GameState, side: Side): string[] {
   const places = sp > 0 ? cbSupplyEntryHexes(s, map, side) : [];
   if (sp > 0) queueSupply(s, side, sp * 4, `${who} 보급표 1.5`, places);
   if (places.length > 1) {
-    lines.splice(1, 0, `· 놓을 곳 ${places.length}곳 가운데 고름 — 지도 가장자리 진입 헥스와 열린 진입 도시`);
+    // 어디가 어디인지 한눈에: 열린 진입 도시는 이름과 함께, 나머지는 지도 가장자리 헥스
+    const city = new Map<HexId, string>();
+    for (const c of openCities(s, map, side)) for (const h of c.hexes) city.set(h, c.name);
+    const inCity = places.filter((h) => city.has(h)), edge = places.filter((h) => !city.has(h));
+    const cut = (hs: string[]) => `${hs.slice(0, 6).join(', ')}${hs.length > 6 ? ` … 외 ${hs.length - 6}곳` : ''}`;
+    const extra: string[] = [`· 놓을 곳 ${places.length}곳 가운데 고름`];
+    if (inCity.length) extra.push(`· 열린 진입 도시: ${cut(inCity.map((h) => `${city.get(h)} ${h}`))}`);
+    if (edge.length) extra.push(`· 지도 가장자리: ${cut(edge)}`);
+    lines.splice(1, 0, ...extra);
     lines.push(`▶ 받은 ${sp} SP를 놓을 곳 고르기: 지도의 초록 헥스를 누르거나 할 일 칸에서 (나눠 놓아도 됨)`);
   } else if (places.length === 1) lines.splice(1, 0, `· 놓인 곳: ${places[0]} (지도 가장자리 진입 헥스)`);
   else if (sp > 0) lines.push('▶ 놓을 진입 헥스가 없어 받은 SP를 잃음: 필요하면 직접 추가');
@@ -178,12 +186,12 @@ function supplyRoll(s: GameState, side: Side): string[] {
  * 첫째는 아군 사령부에 가장 가까운 가장자리 헥스 (자동 진행이 쓰는 곳)
  */
 // 열린 진입 도시의 헥스는 entry.ts가 안다 — 기능 모듈은 서로를 모르므로 index.ts가 이어 준다
-let openCities: (s: GameState, map: MapData, side: Side) => HexId[] = () => [];
+let openCities: (s: GameState, map: MapData, side: Side) => Array<{ name: string; hexes: HexId[] }> = () => [];
 export const setSupplyEntryCities = (f: typeof openCities): void => { openCities = f; };
 export function cbSupplyEntryHexes(s: GameState, map: MapData, side: Side): HexId[] {
   const free = (h: HexId) => !!map.hex(h) && !s.units.some((u) => u.side !== side && u.hex === h && !u.dead);
   const best = supplyEntryHex(s, map, side);
-  const cities = openCities(s, map, side);
+  const cities = openCities(s, map, side).flatMap((c) => c.hexes);
   return [...new Set([...(best ? [best] : []), ...cities, ...cbEdgeSources(map, s)[side]])].filter(free);
 }
 
