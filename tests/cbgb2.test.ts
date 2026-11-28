@@ -976,6 +976,23 @@ describe('보충표의 포병 여단 재건 (1.13)', () => {
   });
 });
 
+describe('증원 진입 도시 (1.8b 1·9)', () => {
+  it('모스크바는 동쪽으로 나가는 철도가 이어져 있으면 열리고, 그 철도가 끊기면 닫힌다', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    const mos = () => cbEntryPoints(s, map, 'allied').find((p) => p.rule === '1.8b 1')!;
+    expect(mos()).toMatchObject({ name: '모스크바', open: true });
+    expect(mos().hexes.length).toBe(7);
+    expect(cbSupplyEntryHexes(s, map, 'allied')).toEqual(expect.arrayContaining(mos().hexes));
+    // 독일이 모스크바 헥스 하나를 가지면 닫힌다
+    const ge = s.units.find((u) => u.side === 'axis' && u.kind === 'combat' && onMap(u))!;
+    ge.hex = mos().hexes[0]!;
+    cbMarkers(s).control = { ...(cbMarkers(s).control ?? {}), [ge.hex]: 'axis' };
+    expect(mos().open).toBe(false);
+    // GBII만 쓰는 판에는 아스트라한이 나오지 않는다
+    expect(cbEntryPoints(s, map, 'allied').some((p) => p.rule === '1.8b 9')).toBe(false);
+  });
+});
+
 describe('규칙 번호 이름표', () => {
   it('Case Blue + GBII 판의 규칙 번호 툴팁에는 이 타이틀의 이름이 뜬다 — 기능이 내건 절 번호는 모두 이름이 있다', async () => {
     const { ruleTitle } = await import('../src/ui/ruleTitles');
@@ -1439,7 +1456,7 @@ describe('증원 진입 도시의 복선 연결 (1.8a·b)', () => {
     cbMarkers(s).control!['GB C40.10'] = 'allied';
     expect(cbEntryPoints(s, map, 'axis').find((p) => p.name === '쿠르스크')).toMatchObject({ open: false, why: '독일이 가지고 있지 않음' });
     const sv = cbEntryPoints(s, map, 'allied');
-    expect(sv.map((p) => p.name)).toEqual(['보로네시']);
+    expect(sv.map((p) => p.name)).toEqual(['모스크바', '보로네시']);
     expect(eastEdgeRail(map, 'GB').every((h) => /^GB [DEF]26\./.test(h))).toBe(true);
     expect(eastEdgeRail(map, 'GB').length).toBeGreaterThan(3);
     // Case Blue 지도만 쓰는 판에는 GBII·EatG 도시가 나오지 않는다
@@ -1447,12 +1464,12 @@ describe('증원 진입 도시의 복선 연결 (1.8a·b)', () => {
     updateControl(only);
     expect(cbEntryPoints(only, map, 'axis')).toEqual([]); // 1.8a 9: 도시가 아니라 철도 수송량·F13.34·G21.35
     expect(entryLines(only, map, 'axis').join(' ')).toMatch(/1\.8a 9.*F13\.34·G21\.35/);
-    expect(cbEntryPoints(only, map, 'allied').map((p) => p.name)).toEqual(['살스크', '엘리스타']);
+    expect(cbEntryPoints(only, map, 'allied').map((p) => p.name)).toEqual(['아스트라한', '살스크', '엘리스타']);
     // 합본에는 하리코프·로스토프도 나온다
     const c = build('cbgb2-cb-7-3-7-4');
     updateControl(c);
     expect(cbEntryPoints(c, map, 'axis').map((p) => p.name)).toContain('하리코프');
-    expect(cbEntryPoints(c, map, 'allied').map((p) => p.name)).toEqual(['하리코프', '살스크', '엘리스타', '프롤로보', '보로네시']);
+    expect(cbEntryPoints(c, map, 'allied').map((p) => p.name)).toEqual(['모스크바', '아스트라한', '하리코프', '살스크', '엘리스타', '프롤로보', '보로네시']);
     expect(entryLines(c, map, 'allied').join(' ')).toMatch(/엘리스타 열림\(턴당 3 RE까지\)/);
     // 독일 유닛이 차지하면 닫힘
     c.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!.hex = 'CB H16.19';

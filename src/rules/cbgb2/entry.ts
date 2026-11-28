@@ -7,7 +7,9 @@
 //   도시는 그 진영이 가지고 있어야 하고, 철도 연결은 철도 수송을 쓸 수 있는 길이어야 한다 (적 ZOC·적 유닛·적이 가진 헥스를 지나지 못함).
 // 여기서는 '지금 열려 있는가'만 답한다 (순수 판정) — 증원을 실제로 어디에 놓는지는 아직 플레이어가 지킨다.
 //   1.8b 7)·8)·11) 살스크·엘리스타·프롤로보: 독일 유닛이 없으면 열림 — 1.8c의 제한(턴당 6 RE·3 RE)은 알림에 적기만 한다.
-// 아직 안 넣은 것: 1.8a 6) 폴타바(EatG A1.25), 8) 지도 가장자리, 1.8b 1)–3)·6)·9)·10)·12), 1.8c 제한을 실제로 세기.
+//   1.8b 1) 모스크바 — GBII 지도 D·E의 동쪽으로 나가는 철도로  9) 아스트라한 — 소련이 가지고 있으면 (보급원이기도)
+// 지도 가장자리(1.8a 8·1.8b 12)는 area.ts의 cbEntryEdges.
+// 아직 안 넣은 것: 1.8a 6) 폴타바(EatG A1.25 — 도시 헥스 데이터가 없음), 1.8b 2)·3)·6)·10), 1.8c 제한을 실제로 세기.
 // 가정: '동쪽 지도 가장자리'는 그 지도 세트에서 열 번호가 가장 큰 줄(GBII는 지도 D·E·F의 26열, EatG는 지도 E의 26열)의 철도 헥스.
 //       하리코프의 5)는 C1.11까지 복선으로 이어지는지만 본다 (그 길이 쿠르스크·코노토프를 지나는지는 따로 보지 않음 — 복선이 그 길뿐이라).
 
@@ -19,7 +21,7 @@ import { enemyZoc } from '../../engine/movement';
 import type { Side } from '../../engine/units';
 import { cbOutsideArea } from './area';
 import { holder } from './control';
-import { KHARKOV, KONOTOP, KURSK, ROSTOV, SMOLENSK, VELIKIYE_LUKI, VORONEZH } from './places';
+import { ASTRAKHAN, KHARKOV, KONOTOP, KURSK, MOSCOW, ROSTOV, SMOLENSK, VELIKIYE_LUKI, VORONEZH } from './places';
 import { cbScenario } from './state';
 
 /** 철도로 이어져 있는가 (철도 수송을 쓸 수 있는 길로). doubleOnly면 복선 헥스변만 탄다 */
@@ -85,6 +87,8 @@ export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoin
     add('1.8a 5', '하리코프', KHARKOV, kharkov, gb ? '쿠르스크·코노토프를 거쳐 C1.11로 가는 복선' : 'EatG A35.35로 북쪽으로 나가는 철도');
     add('1.8a 7', '로스토프', ROSTOV, () => held(KHARKOV) && kharkov() && railLinked(s, map, side, ROSTOV, KHARKOV, false), '하리코프까지 철도 + 하리코프가 열려 있음');
   } else {
+    add('1.8b 1', '모스크바', MOSCOW, () => railLinked(s, map, side, MOSCOW, eastEdgeRail(map, 'GB').filter((h) => /^GB [DE]/.test(h)), false), '지도 D·E의 동쪽으로 나가는 철도');
+    add('1.8b 9', '아스트라한', ASTRAKHAN, () => true, '소련이 가지고 있음');
     add('1.8b 4', '하리코프', KHARKOV, () => railLinked(s, map, side, KHARKOV, eastEdgeRail(map, 'EatG'), false), '동쪽 지도 가장자리와 철도');
     // 1.8b 7·8·11과 1.8c: 살스크·엘리스타·프롤로보는 보급원이면서 제한 진입점 (턴당 6 RE, 가장자리와 철도로 이어지지 않으면 3 RE — 엘리스타는 늘 3 RE)
     const limited = (rule: string, name: string, hex: HexId, cap: string) => {
