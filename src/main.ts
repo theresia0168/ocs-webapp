@@ -1719,7 +1719,14 @@ function renderActions(): void {
     const anyAir = game.aircraft.some((a) => a.setup && game.setupGroups?.[a.setup]?.side === ssd) || pend.length > 0;
     const resFree = reserveMarkersFree(game, ssd);
     const trayUnits = (ctx.rules.titleTrays?.(game, ssd) ?? []).some((t) => t.side === ssd && t.unitIds.length);
-    parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: ${anyAir ? '지도 아래 칸의 항공기를 초록 기지(헥스)나 초록 테두리 오프맵 기지로 끌어다 놓거나, 고르고 클릭. Shift+클릭 = 그 묶음 전체. ' : ''}${trayUnits ? '지도 아래 대기 칸의 유닛도 초록 헥스로 끌어다 놓거나 고르고 클릭. ' : ''}지상 유닛의 시작 모드(전투·이동·예비·전략 이동)는 유닛을 고르고 오른쪽 '모드' 버튼 또는 오른쪽 클릭으로 정함${resFree !== undefined ? ` — 남은 예비 마커 ${resFree}` : ''} (적 ZOC 안에서는 예비·전략 이동 불가)</div>`
+    // 한 줄에 한 정보: 차례 → 항공기 놓기 → 대기 칸 유닛 → 시작 모드
+    const how = [
+      anyAir ? '항공기: 지도 아래 칸에서 초록 기지(헥스)·초록 테두리 오프맵 기지로 끌어다 놓기 (또는 고르고 클릭, Shift+클릭 = 그 묶음 전체)' : '',
+      trayUnits ? '대기 칸 유닛: 초록 헥스로 끌어다 놓기 (또는 고르고 클릭)' : '',
+      `시작 모드(전투·이동·예비·전략 이동): 유닛을 고르고 오른쪽 '모드' 버튼 또는 오른쪽 클릭 — 적 ZOC 안에서는 예비·전략 이동 불가`,
+      resFree !== undefined ? `남은 예비 마커: <b>${resFree}</b>` : '',
+    ].filter(Boolean);
+    parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례</div><ul class="howto">${how.map((x) => `<li>${x}</li>`).join('')}</ul>`
       + (!anyAir ? '' : pend.length ? [...groups].map(([k, n]) => `<div>· ${esc(game.setupGroups?.[k]?.label ?? k)}: ${n}기 ${btn('묶음 전체 고르기', `setupsel:${k}`)}</div><div class="setupstrip">${pend.filter((a) => a.setup === k).map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`).join('')}</div>`).join('')
         + (selAir.size ? `<div class="muted">${selAir.size}기 고름 → 지도의 초록 기지(또는 초록 테두리 오프맵 기지)를 누르세요</div>` : '') : `<div class="ok">${SIDE_KO[ssd]} 항공기를 모두 놓았습니다</div>`)
       + `<div class="btns">${pend.length ? btn('남은 항공기 자동 배치', 'autosetup', '오프맵 기지가 허용되면 오프맵, 아니면 기지 순서대로 활성 한도(4 + 기지 레벨, 14.2a)까지 채워 나눠 놓음') : ''}${btn(`${SIDE_KO[ssd]} 배치 완료 → ${next ? `${SIDE_KO[next]} 차례` : game.scenario?.axisAirActivation ? '활성 항공 굴림' : '게임 시작'}`, 'setupdone')}</div>`);
