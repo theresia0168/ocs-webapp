@@ -1559,7 +1559,8 @@ function rich(text: string): string {
   let h = esc(text.replace(/\b(?:box|off|setup|pland|pdrop):[A-Za-z0-9][A-Za-z0-9 .:_-]*[A-Za-z0-9]/g, (m) => placeName(m).replace(/ \([^)]*\)$/, '')));
   // 규칙 번호는 본문에서 빼고 작은 ⓘ 툴팁으로 (마우스를 올리거나 누르면 '규칙 1.10a — 항구 피해')
   // 규칙 번호 = 소수점 아래 한 자리, 또는 글자가 붙은 것. 소수점 아래 두 자리이고 글자가 없으면 헥스 번호 (5.15)
-  const RULE = /(?:(?:Sicily II|OCS|규칙서) )?\d{1,2}\.(?:\d[a-z]?|\d{2}[a-z])(?: [A-Ha-h](?![가-힣A-Za-z]))?(?![\d])/g;
+  // 수량(MP 1.5, 1.5 SP, 0.5 RE, ×1.5 …)은 규칙 번호가 아님 — 앞뒤에 단위가 붙으면 빼서 숫자가 그대로 보이게
+  const RULE = /(?<!(?:MP|MA|SP|RE|AR|DRM|x|×|[+\-−=\/]) ?)(?<![\d.])(?:(?:Sicily II|OCS|규칙서) )?\d{1,2}\.(?:\d[a-z]?|\d{2}[a-z])(?: [A-Ha-h](?![가-힣A-Za-z]))?(?![\d])(?! ?(?:SP|RE|MP|T\b|포인트|헥스|배|기\b|턴))/g;
   // 줄 머리의 규칙 번호도 같은 기준 (소수점 아래 두 자리이고 글자가 없으면 헥스 번호 — '31.25 …'는 헥스)
   h = h.replace(/^(\d{1,2}\.(?:\d[a-z]?|\d{2}[a-z]))\s/, (_m, r: string) => `${ruleTip([r])} `);
   h = h.replace(/\(([^()]{0,60})\)/g, (m, inner: string) => {
@@ -1831,7 +1832,7 @@ function renderActions(): void {
   }
   if (st.id === 'supply') parts.push('<div class="muted">처리 순서: 탄약 재비축(12.10e) → 일반 보급 확인(12.6, 안 되면 SP로 일반 보급 12.6c) → 보급 부족 유닛 손실 판정(12.8). 결과는 알림 창과 카운터의 \'보급부족\' 표시. 헤더의 \'보급 범위\'로 범위를 볼 수 있음</div>');
   // 이동 단계: 고른 것이 없으면 무엇을 하는지 먼저 (보급 들여오기 안내 등 다른 줄이 있어도)
-  if (st.groundMove && side && phasingSide(game.pos) === side && !sel.size && !selAir.size && !selShip.size && !parts.some((x) => x.includes('class="pick"'))) parts.push(`<div class="pick">▶ 움직일 유닛을 고르세요 (갈 수 있는 헥스가 파랗게) — 다 움직였으면 '다음 단계 ▶'</div>`);
+  if (canMoveAny() && phasingSide(game.pos) === side && !sel.size && !selAir.size && !selShip.size && !parts.some((x) => x.includes('class="pick"'))) parts.push(`<div class="pick">▶ 움직일 유닛을 고르세요 (갈 수 있는 헥스가 파랗게) — 다 움직였으면 '다음 단계 ▶'</div>`);
   if (st.id === 'mv.move' && phasingSide(game.pos) === acting()) parts.push(`<div class="muted">보급 들여오기: 박스(${Object.entries(ctx.rules.supplyBoxes ?? {}).filter(([p, sd]) => sd === acting() && p.startsWith('box:')).map(([p]) => p.slice(4)).join(', ')})를 클릭 → '해상 수송' (남은 수송량 ${fmtTokens(Math.max(0, ctx.rules.seaCap(game, acting()!) * 4 - game.seaCapUsed[acting()!] * 4))}), 또는 오프맵 기지의 수송기로 항공 수송</div>`);
   // 전투
   if ((st.id === 'cb.combat' || st.id === 'ex.combat') && side && !game.pending) {
@@ -1856,7 +1857,8 @@ function renderActions(): void {
         const near = game.units.filter((u) => u.side === side && onMap(u) && (face(u).barrage ?? 0) > 0 && hexDistance(u.hex!, selHex!) <= (u.range ?? 0) + 2);
         parts.push(`<div><b>${selHex}</b>: 포격할 수 없음 — ${why}</div>` + near.map((u) => `<div class="muted">· ${esc(u.name)} — ${esc(artilleryIssue(game, u, selHex!) ?? '')}</div>`).join(''));
       }
-      parts.push(`<div class="pick">▶ 빨간 테두리 = 포병·함포로 쏠 수 있는 적 헥스 ${bts.size}곳. 클릭하면 사거리 안 포병·함선이 모두 골라집니다${game.barragedHexes.length ? ` · 회색 = 이번 페이즈에 포격받은 헥스 (10.0e A)` : ''}. 항공 임무는 항공기를 먼저 고르세요</div>`);
+      if (!bts.size) parts.push(`<div class="muted">포병·함포로 쏠 수 있는 적 헥스 없음${game.barragedHexes.length ? ' (이미 포격받은 헥스 제외, 10.0e A)' : ''} — 항공 임무는 항공기를 먼저 고르세요. 할 것이 없으면 '다음 단계 ▶'</div>`);
+      else parts.push(`<div class="pick">▶ 빨간 테두리 = 포병·함포로 쏠 수 있는 적 헥스 ${bts.size}곳. 클릭하면 사거리 안 포병·함선이 모두 골라집니다${game.barragedHexes.length ? ` · 회색 = 이번 페이즈에 포격받은 헥스 (10.0e A)` : ''}. 항공 임무는 항공기를 먼저 고르세요</div>`);
     }
   }
   // 항공 임무
@@ -1900,11 +1902,12 @@ function renderActions(): void {
   if (st.id === 'cleanup') parts.push('<div class="muted">정리 페이즈 자동 처리됨</div>');
   if (!parts.length) {
     // 할 일이 따로 없을 때: 무엇을 하면 되는지 먼저 한 줄, 조작법은 접어서 한 줄에 하나씩
-    const head = side && st.groundMove
+    const mv = canMoveAny();
+    const head = mv
       ? `▶ 움직일 유닛을 고르세요 (갈 수 있는 헥스가 파랗게) — 다 움직였으면 '다음 단계 ▶'`
-      : `이 단계에서 할 일이 없습니다 — '다음 단계 ▶'`;
+      : st.groundMove ? `이 단계에 움직일 수 있는 유닛이 없습니다 — '다음 단계 ▶'` : `이 단계에서 할 일이 없습니다 — '다음 단계 ▶'`;
     const keys = ['카운터 클릭 = 선택', 'Ctrl+클릭 = 추가/빼기', 'Shift+클릭 = 스택(박스) 전체', '더블클릭 = 스택 펼치기', '파란 헥스 클릭(또는 오른쪽 클릭) = 이동', '오른쪽 클릭 = 모드', 'Esc = 선택 해제'];
-    parts.push(`<div class="${side && st.groundMove ? 'pick' : 'muted'}">${head}</div><details class="todonote"><summary class="muted">조작법</summary><ul class="howto">${keys.map((k) => `<li>${k}</li>`).join('')}</ul></details>`);
+    parts.push(`<div class="${mv ? 'pick' : 'muted'}">${head}</div><details class="todonote"><summary class="muted">조작법</summary><ul class="howto">${keys.map((k) => `<li>${k}</li>`).join('')}</ul></details>`);
   }
   $('actions').innerHTML = parts.join('');
 }
@@ -3611,6 +3614,12 @@ function titleChipMap(): Map<string, { t: string; k: 'act' | 'warn' }[]> | null 
 }
 
 /** 지도에 '연료' 표시를 붙일 유닛: 연료가 필요한데 이미 있는 유닛(단일 유닛 1T·편제·사령부 방식, 12.5c)과 연료 마커를 놓은 HQ */
+/** 지금 이동 단계에서 아직 움직일 수 있는 아군 유닛이 있는가 (이 페이즈의 MA − 쓴 MP > 0) — '움직일 유닛을 고르세요' 안내용 */
+function canMoveAny(): boolean {
+  const mc = moveContext(game);
+  if (!mc || (acting() && acting() !== mc.side)) return false;
+  return game.units.some((u) => onMap(u) && u.side === mc.side && !u.moved && !u.hex!.includes(':') && effectiveMA(u, mc.phase) - (Number.isFinite(u.mpSpent) ? u.mpSpent : Infinity) > 0);
+}
 /** 움직이기 시작했고 아직 이동을 마치지 않은 유닛의 남은 MP (지도 카운터 'MP n') — 안개면 상대 유닛은 지도가 숨김 */
 function mpLeftMap(): Map<string, number> | null {
   const mc = moveContext(game);
