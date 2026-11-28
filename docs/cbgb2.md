@@ -61,6 +61,14 @@ python tools/cbgb2/build_counters.py "<모듈>" tools/cbgb2/piece_index.json ocr
 - 도착표(OOA) 위의 말은 날짜 머리글('1—', '5—' …) 줄을 그림에서 찾아 도착 턴을 매긴다. 머리글 수가 그 달 턴 수와 안 맞는 쪽(변형 FoM 표 등)은 달의 첫 턴으로 두고 `approx` 표시.
   시나리오용 쪽지(Blank Page)는 날짜 라벨('15 Aug' 등) 아래의 말을 그 날짜로.
 - 증원은 지도 가장자리의 '추축 증원'·'소련 증원' 박스에 도착한다. 규칙 1.8의 진입 헥스에 **수동 배치**(박스의 유닛을 고르고 헥스 클릭).
+- 모듈의 'Allied Set Up'·'Axis Set Up' 창: 헥스가 정해지지 않은 시작 유닛·항공기가 묶음으로 놓여 있고, 묶음마다 라벨 말에 놓는 조건이 적혀 있다.
+  `python tools/cbgb2/setup_labels.py "<모듈>"`이 그 라벨을 시나리오 파일의 `loc.label`로 옮긴다 (**build_scenarios.py를 다시 돌린 뒤에는 이것도 다시**).
+  - 지상 유닛은 '자유 배치' 박스로 가고 게임 전 배치에서 놓는다 (`src/rules/cbgb2/freeSetup.ts` — 박스의 유닛을 고르면 놓을 수 있는 헥스가 강조됨).
+    라벨의 갈래: 지켜야 하는 조건('w/ any Russian unit', 'Stacked w/ any unit on Map B, N of B22.06', 'Any hex' 등 — 다 놓아야 배치를 마침) /
+    앱이 가릴 수 없는 조건('Flexible Forces', 'N of Donets, at least 5 leg MP from enemy units' 등 — 글만 보여 줌) /
+    'Orphan units'(모듈이 놓을 곳을 찾지 못한 유닛 — 놓지 않아도 됨. 이름과 시나리오 책 대조로 추정한 뜻).
+  - 항공기는 'Air units: GB II'·'Air units: EatG & CB' 같은 라벨이면 그 지도 세트의 기지에만 놓는 배치 묶음이 된다. 'Orphan units'·'Optional play continuation' 항공기는 올리지 않는다.
+  - 자동 배치는 지도 위 기지를 먼저 채운다 (엔진 `autoSetupMapFirst`) — 오프맵 기지(니콜라예프·남쪽 끝 박스)는 지도 위 기지가 없거나 다 찼을 때만. 이 판의 지도에 닿지 않는 오프맵 기지는 후보에서 빠진다.
 - 올리지 않은 것: 오프맵 풀(분견대 풀, 경보 부대, 비상 증원), 철도 종점(Railhead) 마커, 경계선·헥스 채움 마커, Sausage·Tree Bark Soup·대규모 공세 마커(개수는 `pools`에 있음).
 - GBII 시나리오 정보(첫·마지막 턴, 선공, 배치 순서, 승리 조건)는 `GBII-Reprint-Scenarios.pdf`에서. **Case Blue·Crimea·합본 시나리오는 시나리오 책이 자료에 없어** 마지막 턴·선공·승리 조건이 가정값이다 (`src/scenarios/cbgb2.ts`에 표시).
 
