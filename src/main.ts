@@ -944,6 +944,55 @@ function startPick(label: string, targets: Iterable<HexId>, onPick: (h: HexId) =
 
 // ---------------- 클릭 ----------------
 
+const NO_MODS: ClickMods = { ctrl: false, shift: false, right: false };
+/** 끌기 시작: 그 카운터가 아직 고른 것이 아니면 그것만 고름 (이미 여러 개 골랐고 그중 하나면 그대로 함께) */
+function dragPickStart(id: string): void {
+  if (id.startsWith('air:')) { const a = id.slice(4); if (!selAir.has(a)) onAirClick(a, NO_MODS); }
+  else if (id.startsWith('ship:')) { const x = id.slice(5); if (!selShip.has(x)) onShipClick(x, NO_MODS); }
+  else if (!sel.has(id)) onCounterClick(id, NO_MODS);
+}
+/** 놓기: 박스·오프맵 기지면 그곳, 아니면 헥스를 누른 것과 같음 */
+function dragDrop(_id: string, hex: HexId | null, place: string | null): void {
+  if (place) onPlaceClick(place, NO_MODS);
+  else if (hex) onHexClick(hex, NO_MODS);
+  render();
+}
+
+/** 화면 칸(대기 칸 그림·헥스 칸 목록·펼친 스택)의 카운터를 지도로 끌어다 놓기 */
+let htmlDrag: { id: string; sx: number; sy: number; moved: boolean; ghost: HTMLImageElement | null } | null = null;
+let suppressPickClick = false;
+function setupHtmlDrag(): void {
+  const idOf = (pk: HTMLElement) => { const [k, id] = [pk.dataset.pick!.slice(0, 1), pk.dataset.pick!.slice(2)]; return k === 'a' ? `air:${id}` : k === 's' ? `ship:${id}` : id; };
+  // 그림의 브라우저 기본 끌기(드래그 이미지)는 끔 — 우리 끌기만
+  document.addEventListener('dragstart', (e) => { if ((e.target as HTMLElement).closest?.('[data-pick]')) e.preventDefault(); });
+  document.addEventListener('pointerdown', (e) => {
+    const pk = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]');
+    if (!pk || e.button !== 0 || e.pointerType === 'touch') return; // 휴대폰은 지금처럼 고르고 누르기
+    htmlDrag = { id: idOf(pk), sx: e.clientX, sy: e.clientY, moved: false, ghost: null };
+  });
+  document.addEventListener('pointermove', (e) => {
+    const d = htmlDrag; if (!d) return;
+    if (!d.moved) {
+      if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) < 8) return;
+      d.moved = true;
+      dragPickStart(d.id); render();
+      const g = document.createElement('img');
+      g.src = counterUrl(view.ghostImage(d.id) ?? '');
+      g.style.cssText = 'position:fixed;width:52px;height:52px;pointer-events:none;opacity:.85;z-index:60;border-radius:3px;box-shadow:0 4px 12px rgba(0,0,0,.5)';
+      document.body.appendChild(g); d.ghost = g;
+    }
+    if (d.ghost) { d.ghost.style.left = `${e.clientX - 26}px`; d.ghost.style.top = `${e.clientY - 26}px`; }
+  });
+  document.addEventListener('pointerup', (e) => {
+    const d = htmlDrag; htmlDrag = null;
+    if (!d || !d.moved) return;
+    d.ghost?.remove();
+    suppressPickClick = true; setTimeout(() => { suppressPickClick = false; }, 0);
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el && el.id === 'map') dragDrop(d.id, view.hexAt(e.clientX, e.clientY), view.placeAtClient(e.clientX, e.clientY));
+  });
+}
+
 function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, right: false }): void {
   if (retClick(hex)) return;
   // 9.14c 이탈 위치 고르기: 강조된 헥스를 누르면 그리로
@@ -1669,7 +1718,8 @@ function renderActions(): void {
     const next = game.setupPhase!.order[game.setupPhase!.idx + 1];
     const anyAir = game.aircraft.some((a) => a.setup && game.setupGroups?.[a.setup]?.side === ssd) || pend.length > 0;
     const resFree = reserveMarkersFree(game, ssd);
-    parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: ${anyAir ? '지도 아래 칸의 항공기를 고르고 초록 기지(헥스) 또는 초록 테두리 오프맵 기지를 클릭. Shift+클릭 = 그 묶음 전체. ' : ''}지상 유닛의 시작 모드(전투·이동·예비·전략 이동)는 유닛을 고르고 오른쪽 '모드' 버튼 또는 오른쪽 클릭으로 정함${resFree !== undefined ? ` — 남은 예비 마커 ${resFree}` : ''} (적 ZOC 안에서는 예비·전략 이동 불가)</div>`
+    const trayUnits = (ctx.rules.titleTrays?.(game, ssd) ?? []).some((t) => t.side === ssd && t.unitIds.length);
+    parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: ${anyAir ? '지도 아래 칸의 항공기를 초록 기지(헥스)나 초록 테두리 오프맵 기지로 끌어다 놓거나, 고르고 클릭. Shift+클릭 = 그 묶음 전체. ' : ''}${trayUnits ? '지도 아래 대기 칸의 유닛도 초록 헥스로 끌어다 놓거나 고르고 클릭. ' : ''}지상 유닛의 시작 모드(전투·이동·예비·전략 이동)는 유닛을 고르고 오른쪽 '모드' 버튼 또는 오른쪽 클릭으로 정함${resFree !== undefined ? ` — 남은 예비 마커 ${resFree}` : ''} (적 ZOC 안에서는 예비·전략 이동 불가)</div>`
       + (!anyAir ? '' : pend.length ? [...groups].map(([k, n]) => `<div>· ${esc(game.setupGroups?.[k]?.label ?? k)}: ${n}기 ${btn('묶음 전체 고르기', `setupsel:${k}`)}</div><div class="setupstrip">${pend.filter((a) => a.setup === k).map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`).join('')}</div>`).join('')
         + (selAir.size ? `<div class="muted">${selAir.size}기 고름 → 지도의 초록 기지(또는 초록 테두리 오프맵 기지)를 누르세요</div>` : '') : `<div class="ok">${SIDE_KO[ssd]} 항공기를 모두 놓았습니다</div>`)
       + `<div class="btns">${pend.length ? btn('남은 항공기 자동 배치', 'autosetup', '오프맵 기지가 허용되면 오프맵, 아니면 기지 순서대로 활성 한도(4 + 기지 레벨, 14.2a)까지 채워 나눠 놓음') : ''}${btn(`${SIDE_KO[ssd]} 배치 완료 → ${next ? `${SIDE_KO[next]} 차례` : game.scenario?.axisAirActivation ? '활성 항공 굴림' : '게임 시작'}`, 'setupdone')}</div>`);
@@ -4069,6 +4119,9 @@ function wireView(): void {
   view.onAirClick = onAirClick;
   view.onShipClick = onShipClick;
   view.onPlaceClick = onPlaceClick;
+  // 끌어다 놓기: 박스·대기 칸의 카운터를 끌면 그것을 고르고, 놓은 헥스(또는 박스)를 누른 것과 같게 — 배치·박스에서 나가기·이동 모두
+  view.onCounterDragStart = dragPickStart;
+  view.onCounterDrop = dragDrop;
   view.onSpClick = (hex) => run(cmd('toggleSupplyPrefer', hex));
   view.onSpMenu = (id, x, y) => showSpMenu(id, x, y);
   view.onSpDrop = (from, toId, toHex, x, y) => { void spDrop(from, toId, toHex, x, y); };
@@ -4369,8 +4422,10 @@ async function main(): Promise<void> {
   document.addEventListener('pointerdown', (e) => { if (!vm.hidden && !vm.contains(e.target as Node) && e.target !== vb) viewMenuToggle(false); });
   (window as unknown as { __viewMenuToggle: typeof viewMenuToggle }).__viewMenuToggle = viewMenuToggle;
   ($('supplyToggle') as HTMLInputElement).onchange = (e) => { showSupply = (e.target as HTMLInputElement).checked; render(); };
+  setupHtmlDrag();
   document.body.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
+    if (suppressPickClick && t.closest('[data-pick]')) return; // 끌어다 놓은 뒤의 클릭은 고르기가 아님
     const rb = t.closest<HTMLElement>('[data-roll]');
     if (rb) { onRollButton(rb.dataset.roll as 'go' | 'cancel' | 'ok'); return; }
     const nb = t.closest<HTMLElement>('[data-notice]');

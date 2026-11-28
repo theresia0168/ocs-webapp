@@ -174,6 +174,16 @@ export class MapView {
   /** SP를 끌어다 놓기: 출발(spd:/spc:), 놓은 곳의 카운터 id(없으면 null)와 헥스 */
   onSpDrop: (from: string, toId: string | null, toHex: HexId | null, clientX: number, clientY: number) => void = () => {};
   private spDrag: { id: string; sx: number; sy: number; wx: number; wy: number; moved: boolean } | null = null;
+  /** 박스·대기 칸의 카운터(지상 유닛·항공기)를 끌어 지도 헥스(또는 박스)에 놓기 — 끌기 시작하면 고르고, 놓으면 그곳을 누른 것과 같음 */
+  onCounterDragStart: (id: string) => void = () => {};
+  onCounterDrop: (id: string, hex: HexId | null, place: string | null) => void = () => {};
+  private cDrag: { id: string; sx: number; sy: number; wx: number; wy: number; moved: boolean; m: ClickMods } | null = null;
+  /** 지금 끌고 있는 카운터의 그림 (화면 쪽 칸에서 끌 때도 지도 위에 그림) */
+  dragGhost: { img: string | null; wx: number; wy: number } | null = null;
+  /** 화면 좌표의 박스·대기 칸 (지도 헥스가 아니면) */
+  placeAtClient(cx: number, cy: number): string | null { const [wx, wy] = this.world(cx, cy); return this.placeAt(wx, wy); }
+  /** 화면 좌표 → 지도 좌표 (끄는 그림용) */
+  mapPoint(cx: number, cy: number): { x: number; y: number } { return this.toMap(cx, cy); }
   /** 지상 유닛 오프맵 박스 (data/sicily2/offmap_boxes.json) */
   groundBoxes: Record<string, Rect> = {};
   /** 트레이 칸 (main이 상태에서 만들어 줌) */
@@ -198,6 +208,8 @@ export class MapView {
       // SP 더미·트럭 적재분: 끌어서 옮기거나 클릭해서 메뉴
       const sh = e.button === 0 ? this.counterAt(e.clientX, e.clientY) : null;
       if (sh && (sh.id.startsWith('spd:') || sh.id.startsWith('spc:'))) { this.spDrag = { id: sh.id, sx: e.clientX, sy: e.clientY, wx, wy, moved: false }; return; }
+      // 박스·대기 칸·오프맵 기지의 카운터는 끌어서 놓을 수 있음 (지도 위 카운터는 지금처럼 지도 끌기)
+      if (sh && !sh.id.startsWith('sp') && !sh.id.startsWith('ship:') && sh.hex.includes(':')) { this.cDrag = { id: sh.id, sx: e.clientX, sy: e.clientY, wx, wy, moved: false, m: { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, right: false } }; return; }
       this.drag = { x: e.clientX, y: e.clientY, ox: this.ox, oy: this.oy, moved: false };
     });
     canvas.addEventListener('pointermove', (e) => {
@@ -206,6 +218,12 @@ export class MapView {
         const d = this.spDrag;
         if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 6) { d.moved = true; canvas.style.cursor = 'grabbing'; }
         if (d.moved) { const p = this.toMap(e.clientX, e.clientY); d.wx = p.x; d.wy = p.y; this.draw(); }
+        return;
+      }
+      if (this.cDrag) {
+        const d = this.cDrag;
+        if (!d.moved && Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 6) { d.moved = true; canvas.style.cursor = 'grabbing'; this.onCounterDragStart(d.id); }
+        if (d.moved) { const p = this.toMap(e.clientX, e.clientY); d.wx = p.x; d.wy = p.y; this.dragGhost = { img: this.ghostImage(d.id), wx: p.x, wy: p.y }; this.draw(); this.onHover(this.hexAt(e.clientX, e.clientY), e.clientX, e.clientY); }
         return;
       }
       if (this.drag) {
@@ -223,6 +241,13 @@ export class MapView {
         const i = mk ? mk.cells.findIndex((r) => inRect(r, wx, wy)) : -1;
         if (mk && i >= 0) mk.drop(i);
         this.draw(); return;
+      }
+      if (this.cDrag) {
+        const d = this.cDrag; this.cDrag = null; canvas.style.cursor = ''; this.dragGhost = null;
+        if (!d.moved) { if (d.id.startsWith('air:')) this.onAirClick(d.id.slice(4), d.m); else this.onCounterClick(d.id, d.m); return; }
+        this.draw();
+        this.onCounterDrop(d.id, this.hexAt(e.clientX, e.clientY), this.placeAt(wx, wy));
+        return;
       }
       if (this.spDrag) {
         const sd = this.spDrag; this.spDrag = null; canvas.style.cursor = '';
@@ -673,6 +698,14 @@ export class MapView {
     for (const id of ids) if (this.map.hex(id)) { this.path(id); this.ctx.fill(); }
   }
 
+  /** 끄는 카운터의 그림 이름 (지상 유닛은 보이는 면, 항공기는 손상 면) */
+  ghostImage(id: string): string | null {
+    const g = this.state.game; if (!g) return null;
+    if (id.startsWith('air:')) { const a = g.aircraft.find((x) => x.id === id.slice(4)); return a?.images?.[a.stepsLost ? 1 : 0] ?? null; }
+    const u = g.units.find((x) => x.id === id); if (!u) return null;
+    return (u.orientation === 'move' && u.faces.combat && u.images?.[1]) ? u.images[1] : u.images?.[0] ?? null;
+  }
+
   draw(): void {
     const c = this.ctx, s = this.state;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -747,6 +780,12 @@ export class MapView {
     }
     if (s.retBases) for (const b of s.retBases.bases) { const h = this.map.hex(b.hex); if (h) this.badge(h.px.x, h.px.y + 46, `${b.hex === s.retBases.chosen ? '✓ ' : ''}${b.dist}헥스`, b.hex === s.retBases.chosen ? '#ffde3b' : '#1f7a45', b.hex === s.retBases.chosen ? '#1a1208' : '#fff', 13); }
     this.drawFocus();
+    if (this.dragGhost) {
+      const im = this.counterImage(this.dragGhost.img), S = 56;
+      c.globalAlpha = 0.85;
+      if (im) c.drawImage(im, this.dragGhost.wx - S / 2, this.dragGhost.wy - S / 2, S, S); else { c.fillStyle = '#ddd'; c.fillRect(this.dragGhost.wx - S / 2, this.dragGhost.wy - S / 2, S, S); }
+      c.globalAlpha = 1;
+    }
     if (this.spDrag?.moved) {
       const im = this.counterImage('SP_1.png'), S = 44;
       c.globalAlpha = 0.85;
