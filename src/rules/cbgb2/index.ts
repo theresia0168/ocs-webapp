@@ -234,6 +234,14 @@ export const CBGB2_RULES: GameRules = {
   // 넣어 두면 자동 배치가 항공기를 닿을 수 없는 박스로 보낸다
   setupBases: (s, ctx, where, own, off) => {
     const live = off.filter((b) => (b === `off:${SOUTH_AIR}` ? southBoxInPlay(s) : b === `off:${NIKOLAYEV}` ? nikolayevInPlay(ctx.map, s) : true));
+    // 모듈의 'Air units: GB II' 같은 묶음: 그 지도 세트의 기지에만. 오프맵 기지는 니콜라예프(EatG·Case Blue 쪽)·남쪽 끝(Case Blue 쪽)
+    if (where.startsWith('set:')) {
+      const sets = where.slice(4).split('+');
+      const setOf = (h: string) => (h.startsWith('GB ') ? 'GBII' : h.startsWith('EatG ') ? 'EatG' : 'CB');
+      const on = own.filter((h) => sets.includes(setOf(h)));
+      const offOk = live.filter((b) => (b === `off:${NIKOLAYEV}` ? sets.includes('EatG') || sets.includes('CB') : b === `off:${SOUTH_AIR}` ? sets.includes('CB') : false));
+      return on.length || offOk.length ? [...on, ...offOk] : [...live, ...own]; // 그 세트에 기지가 하나도 없으면 아무 곳 (막히지 않게)
+    }
     const t = mmdSetupBases(s, ctx, where, own, live) ?? rivalsSetupBases(s, ctx, where, own, live); // 3.4c MMD 항공기의 배치·도착 기지
     if (t || live.length === off.length || where === 'carrier') return t;
     return where === 'offmap' && live.length ? live : [...live, ...own];

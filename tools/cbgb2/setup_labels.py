@@ -7,7 +7,8 @@ build_scenarios.py를 다시 돌린 뒤에는 이 도구도 다시 돌릴 것.
 
 사용: python tools/cbgb2/setup_labels.py "<모듈 폴더>"
   한 창 안에서 유닛은 자기보다 위에 있는 라벨 가운데 가장 가까운 것에 속한다 (라벨이 묶음의 머리글).
-  지상 유닛만 (항공기는 엔진의 시작 배치가 따로 다룬다). 같은 카운터가 여러 라벨 아래에 있으면 파일의 유닛 순서대로 나눠 준다.
+  지상 유닛과 항공기 모두 (항공기의 'Air units: GB II' 같은 라벨은 시작 배치 묶음을 지도 세트별로 나누는 데 쓴다).
+  같은 카운터가 여러 라벨 아래에 있으면 파일의 유닛 순서대로 나눠 준다.
 """
 import glob
 import json
@@ -39,6 +40,7 @@ def main():
     mod = sys.argv[1]
     counters = json.load(open(os.path.join(ROOT, 'data', 'cbgb2', 'counters.json'), encoding='utf-8'))
     ground = {c['gpid']: c['n'] for c in counters['units']}
+    air = {c['gpid']: c['n'] for c in counters['aircraft']}
     out = {}
     for f in sorted(glob.glob(f'{mod}/*.vsav')):
         base = os.path.basename(f)[:-5]
@@ -53,17 +55,19 @@ def main():
         for mp, side in (('Allied Set Up', 'allied'), ('Axis Set Up', 'axis')):
             here = [p for p in ps if p['map'] == mp]
             labels = sorted(((p['y'], label_text(raw_of.get(p['id'], '')) or '') for p in here if p['name'] == 'Label'), key=lambda t: t[0])
-            groups = [{'label': t, 'counters': {}} for _, t in labels]
+            groups = [{'label': t, 'counters': {}, 'air': {}} for _, t in labels]
             for p in here:
-                n = ground.get(p['gpid'])
-                if n is None or p['name'] == 'Label':
+                if p['name'] == 'Label':
+                    continue
+                key, n = ('counters', ground.get(p['gpid'])) if p['gpid'] in ground else ('air', air.get(p['gpid']))
+                if n is None:
                     continue
                 above = [i for i, (y, _) in enumerate(labels) if y <= p['y']]
                 if not above:
                     continue
                 g = groups[above[-1]]
-                g['counters'][str(n)] = g['counters'].get(str(n), 0) + 1
-            groups = [g for g in groups if g['counters']]
+                g[key][str(n)] = g[key].get(str(n), 0) + 1
+            groups = [g for g in groups if g['counters'] or g['air']]
             if groups:
                 sides[side] = groups
         if sides:
@@ -75,25 +79,26 @@ def main():
             print('  (시나리오 파일 없음)', sid)
             continue
         sc = json.load(open(path, encoding='utf-8'))
-        left = {side: [(g['label'], dict(g['counters'])) for g in gs] for side, gs in sides.items()}
-        for u in sc['units']:
-            loc = u.get('loc') or {}
-            side = loc.get('setup')
-            loc.pop('label', None)
-            if not side:
-                continue
-            for label, cnt in left.get(side, []):
-                k = str(u['counter'])
-                if cnt.get(k, 0) > 0:
-                    cnt[k] -= 1
-                    loc['label'] = label
-                    changed += 1
-                    break
+        for field, key in (('units', 'counters'), ('aircraft', 'air')):
+            left = {side: [(g['label'], dict(g[key])) for g in gs] for side, gs in sides.items()}
+            for u in sc[field]:
+                loc = u.get('loc') or {}
+                side = loc.get('setup')
+                loc.pop('label', None)
+                if not side:
+                    continue
+                for label, cnt in left.get(side, []):
+                    k = str(u['counter'])
+                    if cnt.get(k, 0) > 0:
+                        cnt[k] -= 1
+                        loc['label'] = label
+                        changed += 1
+                        break
         with open(path, 'w', encoding='utf-8') as fp:
             json.dump(sc, fp, ensure_ascii=False, separators=(',', ':'))
         for side, gs in sides.items():
             for g in gs:
-                print(f"  {sid} {side}: {g['label']!r} × {sum(g['counters'].values())}")
+                print(f"  {sid} {side}: {g['label']!r} × 지상 {sum(g['counters'].values())} · 항공 {sum(g['air'].values())}")
     print('labelled', changed, 'units in', len(out), 'scenarios')
 
 

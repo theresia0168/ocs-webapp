@@ -1,4 +1,5 @@
 // Case Blue + GBII: 데이터가 엔진에 올라가는지, 시나리오가 끝까지 진행되는지 점검
+import { airSetsOfLabel } from '../src/scenarios/cbgb2';
 import { cbPaxAvailable, cbTakePax } from '../src/rules/cbgb2/state';
 import { holder } from '../src/rules/cbgb2/control';
 import { applyCommand, cmd } from '../src/engine/commands';
@@ -2637,6 +2638,42 @@ describe('자유 배치 — 모듈의 Set Up 라벨', () => {
   });
 });
 
+describe('항공기 시작 배치 — 모듈의 Set Up 라벨', () => {
+  it("합본 7.3+7.4: 'Air units: GB II'는 GBII 지도의 기지에만, 'Air units: EatG & CB'는 그쪽 기지(와 니콜라예프)에만", async () => {
+    const { allowedBases } = await import('../src/engine/setup');
+    let s = beginGame(ctx, build('cbgb2-cb-7-3-7-4'));
+    const groups = s.setupGroups ?? {};
+    const gb = groups['air-axis-GBII'], south = groups['air-axis-EatG+CB'];
+    expect(gb?.label).toMatch(/GBII 지도의 아군 항공 기지 \(모듈: Air units: GB II\)/);
+    expect(south?.label).toMatch(/EatG·Case Blue 지도의 아군 항공 기지/);
+    const bGb = allowedBases(s, ctx, gb!), bSouth = allowedBases(s, ctx, south!);
+    expect(bGb.length).toBeGreaterThan(0);
+    expect(bGb.every((b) => b.startsWith('GB '))).toBe(true);
+    expect(bSouth.every((b) => b.startsWith('EatG ') || b.startsWith('CB ') || b === 'off:Nikolayev')).toBe(true);
+    expect(bSouth).toContain('off:Nikolayev');
+    // 자동 배치: GBII 묶음의 항공기는 모두 GBII 지도의 기지에
+    const ids = s.aircraft.filter((a) => a.setup === 'air-axis-GBII' || a.setup === 'air-allied-GBII').map((a) => a.id);
+    expect(ids.length).toBeGreaterThan(20);
+    s = autoSetupAll(ctx, s);
+    expect(s.aircraft.filter((a) => ids.includes(a.id) && !a.dead).every((a) => a.base?.startsWith('GB '))).toBe(true);
+  });
+  it("'Orphan units'·'Optional play continuation' 라벨의 항공기는 올리지 않는다", () => {
+    const file = JSON.parse(readFileSync(D + 'scenarios/cbgb2-cb-7-3-7-4.json', 'utf8'));
+    const orphan = (file.aircraft as any[]).filter((a) => a.loc?.setup && /orphan/i.test(a.loc.label ?? ''));
+    expect(orphan.length).toBe(13); // 소련 6 + 5, 추축 2
+    const s = build('cbgb2-cb-7-3-7-4');
+    const have = new Set(s.aircraft.map((a) => a.id));
+    expect(orphan.every((a) => !have.has(a.id))).toBe(true);
+  });
+  it('라벨 → 지도 세트', () => {
+    expect(airSetsOfLabel('Air units: GB II')).toEqual(['GBII']);
+    expect(airSetsOfLabel('Air units: EatG & CB')).toEqual(['EatG', 'CB']);
+    expect(airSetsOfLabel('Air units: CB')).toEqual(['CB']);
+    expect(airSetsOfLabel('Air units')).toBeNull();
+    expect(airSetsOfLabel('Any Axis air base')).toBeNull();
+  });
+});
+
 describe('닿지 않는 오프맵 항공 기지는 배치 후보에서 빠진다', () => {
   it('GBII만 쓰는 판(5.3): 니콜라예프 박스가 후보에 없고, 자동 배치한 추축 항공기는 모두 지도 위 기지에 놓인다', async () => {
     const { allowedBases } = await import('../src/engine/setup');
@@ -2650,8 +2687,10 @@ describe('닿지 않는 오프맵 항공 기지는 배치 후보에서 빠진다
   it('Case Blue 지도를 쓰는 판에서는 니콜라예프가 그대로 후보', async () => {
     const { allowedBases } = await import('../src/engine/setup');
     const s = beginGame(ctx, build('cbgb2-cb-7-3-7-4'));
-    const g = Object.values(s.setupGroups ?? {}).find((x) => x.side === 'axis' && x.where !== 'carrier');
-    if (g) expect(allowedBases(s, ctx, g)).toContain('off:Nikolayev');
+    // 니콜라예프는 EatG·Case Blue 쪽 기지라, 그쪽 묶음과 세트를 가리지 않는 묶음의 후보
+    const g = Object.values(s.setupGroups ?? {}).find((x) => x.side === 'axis' && (x.where === 'any' || /EatG|CB/.test(x.where)));
+    expect(g).toBeTruthy();
+    expect(allowedBases(s, ctx, g!)).toContain('off:Nikolayev');
   });
 });
 

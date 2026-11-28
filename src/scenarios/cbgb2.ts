@@ -183,6 +183,15 @@ export const FREE_STACKS: Record<string, Array<{ hex: string; side: Side; where:
   'cbgb2-cb-training-stalingrad-relief-operation': [{ hex: 'EatG E1.11', side: 'allied', where: 'EatG E1.11과 그 둘레 (가정 — 2 근위군 21 RE가 한 헥스에 쌓여 있었음)' }],
 };
 
+/** 모듈의 항공기 Set Up 라벨 → 놓을 수 있는 지도 세트 ('Air units: EatG & CB' → EatG, CB). 세트를 가리지 않는 라벨은 null */
+const SET_NAME: Record<string, string> = { GBII: 'GBII', EatG: 'EatG', CB: 'Case Blue' };
+export function airSetsOfLabel(label: string): string[] | null {
+  const m = /^Air units: (.+)$/i.exec(label);
+  if (!m) return null;
+  const sets = m[1]!.split(/\s*&\s*/).map((x) => (/^GB ?II$/i.test(x) ? 'GBII' : /^EatG$/i.test(x) ? 'EatG' : /^CB$/i.test(x) ? 'CB' : ''));
+  return sets.length && sets.every(Boolean) ? sets : null;
+}
+
 type Loc = { hex?: string; zone?: string; dead?: boolean; pool?: string; setup?: Side; /** 모듈의 Set Up 창에서 이 유닛이 놓인 묶음의 라벨 (놓는 조건) */ label?: string; arrives?: number; arrivesDate?: string; approx?: boolean };
 type CbUnitRec = { counter: number; id: string; loc: Loc; stepsLost?: number; orientation?: 'move'; mode?: 'reserve'; points?: number; loadedT?: number; extender?: boolean };
 interface CbScenarioFile extends Omit<ScenarioFile, 'units'> {
@@ -277,21 +286,31 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
 
   const setupGroups: Record<string, SetupGroup> = {};
   const aircraft: Aircraft[] = [];
+  const orphanAir: Partial<Record<Side, number>> = {};
   for (const r of sc.aircraft) {
     const c = airN.get(r.counter);
     if (!c) continue;
     const L = (r.loc ?? {}) as Loc;
     if (L.pool || (L.zone && !L.hex)) continue;
     if (L.arrives !== undefined && rules?.noReinforcements) continue;
+    // 모듈의 Set Up 창 라벨: 'Orphan units'(놓을 곳을 찾지 못한 것)·'Optional play continuation'은 시작 항공기가 아니다 — 올리지 않는다
+    if (L.setup && L.label && /orphan|optional play/i.test(L.label)) { orphanAir[c.side as Side] = (orphanAir[c.side as Side] ?? 0) + 1; continue; }
     const a = aircraftFromCounter(c, r.base);
     a.id = r.id;
     a.stepsLost = r.reduced ? 1 : 0;
     a.active = !r.inactive;
     if (L.dead) { a.dead = true; a.base = null; }
     else if (L.arrives !== undefined && L.arrives > start) { a.arrivesTurn = L.arrives; a.base = null; a.setup = isMmd(a.name) ? 'arr-mmd' : RIVAL[a.nationality ?? ''] ? `arr-${RIVAL[a.nationality!]}` : `arr-${a.side}`; }
-    else if (!a.base) { a.base = null; a.setup = isMmd(a.name) ? 'air-mmd' : RIVAL[a.nationality ?? ''] ? `air-${RIVAL[a.nationality!]}` : `air-${a.side}`; }
+    else if (!a.base) {
+      a.base = null;
+      // 'Air units: GB II'·'Air units: EatG & CB' 같은 라벨: 그 지도 세트의 기지에 놓는 묶음 (MMD·헝가리·루마니아 묶음이 먼저)
+      const sets = L.label ? airSetsOfLabel(L.label) : null;
+      a.setup = isMmd(a.name) ? 'air-mmd' : RIVAL[a.nationality ?? ''] ? `air-${RIVAL[a.nationality!]}` : sets ? `air-${a.side}-${sets.join('+')}` : `air-${a.side}`;
+      if (sets && !isMmd(a.name) && !RIVAL[a.nationality ?? '']) setupGroups[a.setup] = { side: a.side, where: `set:${sets.join('+')}`, label: `${sets.map((x) => SET_NAME[x]).join('·')} 지도의 아군 항공 기지 (모듈: ${L.label})` };
+    }
     aircraft.push(a);
   }
+  for (const side of ['axis', 'allied'] as const) if (orphanAir[side]) notes.push(`${side === 'axis' ? '추축' : '소련'} 항공기 ${orphanAir[side]}기는 올리지 않음 — 모듈이 놓을 곳을 찾지 못한 것(Orphan units)이거나 선택 진행용`);
   for (const side of ['axis', 'allied'] as const) {
     setupGroups[`air-${side}`] = { side, where: 'any', label: '아군 항공 기지 아무 곳' };
     setupGroups[`arr-${side}`] = { side, where: 'any', label: '항공 증원 — 아군 항공 기지 아무 곳' };
