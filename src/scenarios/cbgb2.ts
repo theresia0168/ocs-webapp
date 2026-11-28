@@ -261,7 +261,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   for (const side of ['axis', 'allied'] as const) {
     const n = units.filter((u) => u.hex === FREE_SETUP_BOX[side]).length - freeStacks.filter((f) => f.side === side).reduce((a, f) => a + (freed[f.hex] ?? 0), 0);
     const rule = FREE_SETUP_RULES[sc.id]?.[side];
-    if (n > 0) notes.push(`${side === 'axis' ? '추축' : '소련'} 자유 배치 유닛 ${n}개: 게임 전 배치에서 헥스를 고르고 정보 칸의 '자유 배치' 버튼으로 놓음${rule ? ` — ${rule.text}` : ''}`);
+    if (n > 0) notes.push(`${side === 'axis' ? '추축' : '소련'} 자유 배치 유닛 ${n}개: 게임 전 배치에서 자유 배치 박스의 유닛을 고른 뒤 지도의 강조된 헥스를 눌러 놓음${rule ? ` — ${rule.text}` : ''}`);
   }
   for (const f of freeStacks) if (freed[f.hex]) notes.push(`${f.side === 'axis' ? '추축' : '소련'} 유닛 ${freed[f.hex]}개는 자유 배치 박스에서 놓음 — ${f.where}`);
   if (pooled) notes.push(`오프맵 풀·보조 구역의 유닛 ${pooled}개는 올리지 않음 (분견대 풀, 경보 부대, 비상 증원 등 — 수동)`);

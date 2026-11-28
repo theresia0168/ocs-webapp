@@ -84,7 +84,7 @@ import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
 import { tk24Feature } from './tk24';
-import { freeSetupAuto, freeSetupBlock, freeSetupFeature } from './freeSetup';
+import { freeSetupAuto, freeSetupBlock, freeSetupExit, freeSetupFeature, freeSetupTargets, freeSetupTodo, isFreeSetupPick } from './freeSetup';
 export { FREE_SETUP_BOX, FREE_SETUP_RULES, freeSetupLeft, freeSetupProblem } from './freeSetup';
 export { TK24_ENTRY, TK24_UNITS, tk24EastTrigger, tk24Problem } from './tk24';
 import { cbWeatherParse, rollCbWeather } from './weather';
@@ -228,6 +228,7 @@ export const CBGB2_RULES: GameRules = {
   buildLimit: hedgehogLimit, // 3.5k
   // 자유 배치 (freeSetup.ts): 책의 조건을 아는 시나리오는 다 놓아야 그 진영의 배치를 마친다. 자동 배치는 조건에 맞는 헥스에 고르게
   setupBlock: (s, side) => freeSetupBlock(s, side),
+  titleTodos: (s) => freeSetupTodo(s),
   autoSetupTitle: (s, side) => freeSetupAuto(s, cbMap(), side),
   // 시작 배치·도착 기지. 이 판의 지도에 닿지 않는 오프맵 기지(GBII만 쓰는 판의 니콜라예프, Case Blue 남쪽 끝이 없는 판의 남쪽 끝 박스)는 뺀다 —
   // 넣어 두면 자동 배치가 항공기를 닿을 수 없는 박스로 보낸다
@@ -274,7 +275,13 @@ export const CBGB2_RULES: GameRules = {
   freeRefit: fortressFreeRefit, // 2.4 3
   railInterdicted: (s, side) => (side === 'axis' ? partisanRailCuts(s) : []), // 4.4 1: 파르티잔이 차단한 철도 헥스를 지나는 추축 철도 수송은 두 배
   // 3.3 남쪽 끝 박스: 소련 유닛이 별 헥스와 오가는 박스, 해상 수송의 출발·도착지
-  boxes: southBoxes,
+  // 박스 → 지도: 자유 배치 박스의 유닛은 게임 전 배치에서 고른 헥스에 (freeSetup.ts), 남쪽 끝 박스는 3.3
+  boxes: {
+    entryBoxes: southBoxes.entryBoxes,
+    exitTargets: (s, ctx, unitIds, shipIds) => (shipIds.length ? null : freeSetupTargets(s, ctx.map, unitIds)) ?? southBoxes.exitTargets(s, ctx, unitIds, shipIds),
+    exit: (s, ctx, unitIds, shipIds, hex) => (!shipIds.length && isFreeSetupPick(s, unitIds) ? freeSetupExit(s, ctx.map, unitIds, hex) : southBoxes.exit(s, ctx, unitIds, shipIds, hex)),
+    enter: (s, ctx, unitIds, shipIds, box) => southBoxes.enter(s, ctx, unitIds, shipIds, box),
+  },
   unlimitedSupplyBox: southBoxFriendly,
   placeNames: { ...SOUTH_BOX_NAMES, ...NIKOLAYEV_NAMES },
   placeHelp: { ...SOUTH_BOX_HELP, ...NIKOLAYEV_HELP },

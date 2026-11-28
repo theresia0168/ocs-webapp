@@ -2529,7 +2529,6 @@ describe('자유 배치 (시나리오 시작)', () => {
     expect(setupSide(s)).toBe('axis');
     for (const a of s.aircraft) if (a.setup) a.setup = undefined; // 항공기는 여기서 보지 않는다
     expect(() => finishSetupSide(s, ctx)).toThrow(/자유 배치 박스의 유닛 9개/);
-    const feat = CB_FEATURES.find((f) => f.name.startsWith('자유 배치'))!;
     const u = freeSetupLeft(s, 'axis')[0]!;
     const ge = s.units.find((x) => x.side === 'axis' && onMap(x) && x.hex!.startsWith('GB B') && x.kind === 'combat')!;
     const empty = [...map.hexes.keys()].find((h) => h.startsWith('GB B') && map.isLand(h) && !s.units.some((x) => x.hex === h) && CBGB2_RULES.playArea!(s, map)!.has(h))!;
@@ -2537,12 +2536,24 @@ describe('자유 배치 (시나리오 시작)', () => {
     expect(freeSetupProblem(s, map, u, ge.hex!)).toBeNull();
     expect(freeSetupProblem(s, map, u, empty)).toMatch(/지도 B의 다른 독일 유닛/);
     if (geE) expect(freeSetupProblem(s, map, u, geE.hex!)).toMatch(/지도 B/);
-    const acts = feat.hexActions!(s, map, ge.hex!);
-    expect(acts.length).toBe(3); // 이름별 버튼: AG, Flak, 포병 그룹(남은 7)
-    expect(acts.some((a) => /Arty Grp \(남은 7\)/.test(a.label))).toBe(true);
-    expect(feat.hexActions!(s, map, empty)).toEqual([]);
-    feat.actions![acts[0]!.id]!(s, ctx, ge.hex!);
+    // 할 일 칸에 안내가 뜬다
+    expect(CBGB2_RULES.titleTodos!(s, ctx).map((t) => t.text).join(' ')).toMatch(/자유 배치 9개 남음 — '추축 자유 배치' 박스의 유닛을 고르고/);
+    // 박스에서 유닛을 고르면 놓을 수 있는 헥스가 강조되고, 그 헥스를 누르면 놓인다 (boxToMap 명령)
+    const targets = CBGB2_RULES.boxes!.exitTargets(s, ctx, [u.id], [])!;
+    expect(targets).toContain(ge.hex);
+    expect(targets).not.toContain(empty);
+    expect(targets.every((h) => h.startsWith('GB B'))).toBe(true);
+    expect(() => applyCommand(ctx, s, cmd('boxToMap', [u.id], [], empty))).toThrow(/지도 B의 다른 독일 유닛/);
+    s = applyCommand(ctx, s, cmd('boxToMap', [u.id], [], ge.hex!));
+    expect(s.units.find((x) => x.id === u.id)!.hex).toBe(ge.hex);
     expect(freeSetupLeft(s, 'axis').length).toBe(8);
+    // 여러 개를 함께 골라 한 번에 — 스택 한도를 넘으면 통째로 안 된다
+    const two = freeSetupLeft(s, 'axis').slice(0, 2).map((x) => x.id);
+    s = applyCommand(ctx, s, cmd('boxToMap', two, [], ge.hex!));
+    expect(freeSetupLeft(s, 'axis').length).toBe(6);
+    // 상대(소련)의 박스 유닛은 지금 못 놓는다
+    const sv = freeSetupLeft(s, 'allied')[0];
+    if (sv) expect(CBGB2_RULES.boxes!.exitTargets(s, ctx, [sv.id], [])).toEqual([]);
     // 자동 배치: 남은 것을 조건에 맞는 헥스에 — 스택 한도를 넘지 않는다
     s = autoSetupAll(ctx, s);
     expect(freeSetupLeft(s, 'axis')).toEqual([]);
