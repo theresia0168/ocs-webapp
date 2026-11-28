@@ -690,9 +690,12 @@ function pressRoll(side: Side | undefined, salt: number): string | null {
   return null;
 }
 
+/** 굴림 대기 중인 명령이 실제로 적용된 뒤 할 화면 정리 (예: 공격 선언 지우기). 취소·실패하면 버림 */
+let afterGate: (() => void) | null = null;
 function resolveGate(): void {
   const g = gate; if (!g) return;
   gate = null;
+  const after = afterGate; afterGate = null;
   const salt = g.salts.reduce((a, b) => mixSeed(a, b), 0x5eed);
   const c2 = cmd('rolled', salt, g.cmd);
   try {
@@ -703,6 +706,7 @@ function resolveGate(): void {
       || (!!next.pending?.calc && (next.pending.id !== game.pending?.id || next.pending.stage !== game.pending?.stage)) || (!!next.lastCombat && next.lastCombat !== game.lastCombat)
       || (!!next.lastBarrage && next.lastBarrage.id !== game.lastBarrage?.id && next.lastBarrage.fire !== 'air');
     if (next.lastRolls?.length && !shown) rollShow = { label: g.label, dice: next.lastRolls, hexes: g.hexes };
+    after?.();
     commit(next, actorOf(game, c2), c2);
   } catch (e) {
     if (!(e instanceof RuleError)) throw e;
@@ -716,7 +720,7 @@ function cancelGate(side: Side | undefined): string | null {
   const g = gate; if (!g) return null;
   if (g.rolling || g.pressed.length) return '이미 굴리기 시작해서 취소할 수 없습니다';
   if (side !== undefined && g.issuer && g.issuer !== side) return '행동을 낸 쪽만 취소할 수 있습니다';
-  gate = null;
+  gate = null; afterGate = null;
   if (net?.role === 'host') net.room.broadcastGate(null);
   render();
   return null;
@@ -3781,7 +3785,9 @@ async function onAct(a: string): Promise<void> {
       const ar = atkAr && ids.includes(atkAr) ? atkAr : [...ids].sort((a, b) => effectiveAR(U(b)) - effectiveAR(U(a)))[0];
       // 보급원 표에서 바꾼 지불 (선언 창의 열쇠가 이 목표·유닛과 같을 때만), 없으면 엔진 기본
       const plan = supPlan && supKey === `A|${selHex}|${ids.join(',')}` ? supPlan : undefined;
-      if (run(cmd('attack', ids, selHex!, { askDefender: true, arAttacker: ar, supplyPlan: plan }))) { sel.clear(); atkAr = null; defAr = null; supPlan = null; }
+      // 직접 굴리기로 굴림 대기가 열리면 선언(고른 유닛·AR·보급원)은 굴림이 적용될 때까지 그대로 — 그동안 창이 '공격할 유닛을 누르세요 (0/2)'로 돌아가 보이던 것, 취소하면 다시 고르던 것
+      const clearDecl = () => { sel.clear(); atkAr = null; defAr = null; supPlan = null; };
+      if (run(cmd('attack', ids, selHex!, { askDefender: true, arAttacker: ar, supplyPlan: plan }))) { if (gate) afterGate = clearDecl; else clearDecl(); }
       render(); break;
     }
     case 'selall': {
@@ -4262,7 +4268,7 @@ function enterGame(g: GameState, s: typeof session, keep?: { record?: GameRecord
   // 기보: 불러온 저장에 있으면 이어서, 없으면 지금 상태부터 새로 (참가자는 null)
   record = keep && 'record' in keep ? keep.record ?? null : { app: APP_VERSION, start: cloneState(g), cmds: [] };
   chat = keep?.chat ? [...keep.chat] : []; chatUnread = 0;
-  history.length = 0; histBy.length = 0; ver = 0; netWaiting = false; gate = null; noticeQ.length = 0; noticeStep = 0; sel.clear(); selAir.clear(); selShip.clear(); pick = null; selHex = null; selBox = null;
+  history.length = 0; histBy.length = 0; ver = 0; netWaiting = false; gate = null; noticeQ.length = 0; noticeStep = 0; afterGate = null; sel.clear(); selAir.clear(); selShip.clear(); pick = null; selHex = null; selBox = null;
   lastViewer = null; viewerHold = null; curtainWaiting = null;
   view.state.expandedHex = null;
   $('titleName').textContent = title.name;
@@ -4325,7 +4331,7 @@ async function joinOnline(code: string): Promise<string> {
     if (history.length > 300) { history.shift(); histBy.shift(); }
     m.game.notices = m.notices;
     takeNotices(m.game, m.undo ? null : prevLen);
-    game = m.game; ver = m.ver; netWaiting = false; gate = null;
+    game = m.game; ver = m.ver; netWaiting = false; gate = null; afterGate = null;
     if (m.undo) pick = null;
     pruneSelection(); render();
   };
