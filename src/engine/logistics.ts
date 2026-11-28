@@ -207,7 +207,9 @@ export function unloadTruck(s: GameState, map: MapData, truckId: string, tokens:
   if (t.organic) throw new RuleError('전용 트럭은 지도에 내릴 수 없음 (13.2g A)');
   const cost = truckHandlingCost(s, t, '하역');
   const hex = t.hex!;
-  const ok = combatUnitsAt(s, hex, t.side).length > 0 || !!map.hex(hex)?.features.port || !!airbaseAt(s, hex) || dumpsAt(s, hex, t.side).some((d) => !d.onUnitId);
+  // 13.2f: 항구는 항구가 여럿인 헥스(ports)와 펼친 LST 항구(18.4f D)도
+  const port = !!map.hex(hex)?.features.port || !!map.hex(hex)?.features.ports || !!lstPortAt(s, hex, t.side);
+  const ok = combatUnitsAt(s, hex, t.side).length > 0 || port || !!airbaseAt(s, hex) || dumpsAt(s, hex, t.side).some((d) => !d.onUnitId);
   if (!ok) throw new RuleError('아군 전투 유닛·항구·기지·지상 보급 저장소가 있는 헥스에만 하역 (13.2f)');
   const acc = s.dumps.filter((d) => d.onUnitId === t.id).map((d) => ({ dump: d, via: null }));
   if (!payTokens(acc, tokens)) throw new RuleError('실린 보급 부족');

@@ -3591,3 +3591,18 @@ describe('탈출 성공 유닛은 스텝 손실만 남김 (12.8e)', () => {
     expect(ok).toBe(true);
   });
 });
+
+describe('하역할 수 있는 항구 헥스 (13.2f)', () => {
+  it('항구가 여럿인 헥스(ports)에도 하역', () => {
+    const map = synth({}, [], 12);
+    (map.hex('5.05')!.features as any).ports = [{ name: 'A', capacity: 2 }];
+    const ctx = ctxOf(map);
+    const tr = makeUnit({ id: 't', side: 'allied', name: 'Truck', kind: 'transport', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 12, mobility: 'truck' } } } as UnitDef, '5.05', 'move');
+    let s = goto(ctx, mkState([tr], { dumps: [{ id: 'c', side: 'allied', hex: null, tokens: 4, onUnitId: 't' }] }), 'mv.move');
+    s = Actions.unloadTruck(ctx, s, 't', 2);
+    expect(s.dumps.find((d) => d.hex === '5.05')?.tokens).toBe(2);
+    const t2 = structuredClone(tr); t2.hex = '7.07';
+    const s2 = goto(ctx, mkState([t2], { dumps: [{ id: 'c', side: 'allied', hex: null, tokens: 4, onUnitId: 't' }] }), 'mv.move');
+    expect(() => Actions.unloadTruck(ctx, s2, 't', 2)).toThrow(/13\.2f/);
+  });
+});
