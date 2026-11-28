@@ -2,19 +2,6 @@
 // 1~6장은 Sicily II 특별 규칙과 OCS 4.3 기본 규칙의 번호가 겹친다. 이 앱에서 쓰는 맥락에 맞추고, 둘 다 쓰이는 번호는 함께 적는다.
 // 확신이 없는 번호는 넣지 않는다 (툴팁은 '규칙 X'만).
 
-const SICILY: Record<string, string> = {
-  '1.2a': '철도 수송량', '1.2c': '쓸 수 있는 항구 (진영별 범위)', '1.2d': '이탈리아 끝(The Toe)',
-  '1.4': '오프맵 박스', '1.4a': '박스와 지도 사이 이동', '1.4b': '오프맵 항공 기지', '1.5b': 'NRP·Floating Forces',
-  '1.6b': '노획 제한', '1.6c': '노획 반올림', '1.8a': '진영 협력: 전투·포격', '1.8b': '진영 협력: 항공 임무', '1.8c': '진영 협력: 사령부',
-  '1.9a': '지상 지원(GS) 폭격 횟수', '1.9c': '전략 폭격기', '1.10a': '항구 피해 (시작 굴림)',
-  '2.1b': '추축 증원', '2.2a': '추축 해상 수송', '2.2b': '메시나 페리', '2.3b': '추축 공수는 SP만', '2.6b': '해안 방어 유닛 충성도',
-  '3.1a': '연합 보급원', '3.1b': '연합 증원', '3.2a': '연합 해상 수송', '3.2b': 'Floating Forces 박스', '3.2c': '상륙 특별 규칙 (LST 복귀 등)',
-  '3.2d': 'Floating Forces 해상 수송 불가', '3.2e': '튀니지 박스 상륙정 불가',
-  '3.3b': '연합 공수 계획 생략', '3.3c': '공수 작전 종료 (7월 14일 뒤)', '3.3d': '쓰지 않으면 잃는다 · BG 교환', '3.3e': '공수 산개',
-  '4.1': '29 PG 방출 (선택)', '4.3': '공수 가정 (선택)', '4.4': '46사단·Alpi G (선택)', '6.0': '시나리오',
-  '5.1a': '조기 종료', '5.1b': '시간 점수', '5.1c': '집계 점수', '5.1d': '상황 점수', '5.2': '승리 판정',
-};
-
 const OCS: Record<string, string> = {
   '2.2': '턴 순서', '2.3': '턴 순서 설명',
   '4.4': '공격 가능 유닛', '4.5': 'ZOC', '4.5a': 'ZOC 무효화', '4.8a': '스택 한도', '4.8b': '스택 순서', '4.9': '전장의 안개', '4.9a': '보이는 것', '4.9b': '전투 때 공개',
@@ -44,13 +31,15 @@ const OCS: Record<string, string> = {
   '19.0': '항구·해상 수송', '19.0e': '항구 보급원', '19.0f': '해상 수송',
 };
 
-/** 규칙 번호의 짧은 이름. 앞에 'Sicily II'·'OCS'가 붙으면 그쪽, 아니면 이 앱의 쓰임새대로 (겹치면 둘 다) */
-export function ruleTitle(ref: string): string {
-  const m = /^(Sicily II |OCS )?(\d{1,2}\.\d{1,2}[a-z]?)/.exec(ref.trim());
+/** 규칙 번호의 짧은 이름. 앞에 타이틀 이름(예: 'Sicily II')·'OCS'가 붙으면 그쪽, 아니면 지금 타이틀의 쓰임새대로 (겹치면 둘 다).
+ *  title = 지금 타이틀의 규칙 이름표 (GameRules.ruleNames) — 다른 타이틀의 이름이 같은 번호에 붙지 않게 */
+export function ruleTitle(ref: string, title?: { label: string; short?: string; names: Record<string, string> }): string {
+  const m = /^([A-Za-z][A-Za-z+ ]*? |OCS )?(\d{1,2}\.\d{1,2}[a-z]?)/.exec(ref.trim());
   if (!m) return `규칙 ${ref}`;
   const num = m[2]!, src = m[1]?.trim();
-  const s = SICILY[num], o = OCS[num];
+  const s = title && (!src || src === title.label) ? title.names[num] : undefined, o = src && src !== 'OCS' ? undefined : OCS[num];
+  const tl = title?.short ?? title?.label ?? '';
   const rest = ref.trim().slice(m[0].length).trim();
-  const name = src === 'Sicily II' ? s : src === 'OCS' ? o : s && o ? `${s} (시칠리아) / ${o} (OCS)` : s ? `${s} (시칠리아)` : o ? `${o} (OCS)` : '';
+  const name = src && src !== 'OCS' ? s : src === 'OCS' ? o : s && o ? `${s} (${tl}) / ${o} (OCS)` : s ? `${s} (${tl})` : o ? `${o} (OCS)` : '';
   return `규칙 ${src ? src + ' ' : ''}${num}${rest ? ' ' + rest : ''}${name ? ' — ' + name : ''}`;
 }

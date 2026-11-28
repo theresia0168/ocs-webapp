@@ -1500,9 +1500,9 @@ function rich(text: string): string {
     const rest = inner.replace(RULE, '').replace(/^[\s,·]+|[\s,·]+$/g, '').replace(/\s*[,·]\s*[,·]\s*/g, ', ');
     return rest ? `(${rest}${ruleTip(refs)})` : ruleTip(refs);
   });
-  // 헥스 번호 (31.25, 9.13, 여러 지도 게임은 'GB E2.23'·'EatG B10.10'처럼 지도 이름이 붙음 — 지도에 있는 헥스만) — 규칙 번호(1.10a, 18.5)와 겹치지 않게: 소수점 뒤 두 자리, 뒤에 글자·숫자 없음
+  // 헥스 번호 (31.25, 9.13, 여러 지도 게임은 — 지도에 없는 번호(CB의 규칙 1.13 등)는 링크 안 함 — 'GB E2.23'·'EatG B10.10'처럼 지도 이름이 붙음 — 지도에 있는 헥스만) — 규칙 번호(1.10a, 18.5)와 겹치지 않게: 소수점 뒤 두 자리, 뒤에 글자·숫자 없음
   // 태그 안(ⓘ 툴팁의 title·data-tip 속성 등)은 건드리지 않고 글자 부분만
-  h = h.split(/(<[^>]*>)/).map((part) => (part.startsWith('<') ? part : part.replace(/(^|[\s(·,:→])((?:[A-Za-z]{2,5} [A-Z])?\d{1,2}\.\d{2})(?![\d.a-z])/g, (m, pre: string, id: string) => (/^\d/.test(id) || ctx?.map.hex(id) ? `${pre}<a href="#" class="hexref" data-goto="${id}">${id}</a>` : m)))).join('');
+  h = h.split(/(<[^>]*>)/).map((part) => (part.startsWith('<') ? part : part.replace(/(^|[\s(·,:→])((?:[A-Za-z]{2,5} [A-Z])?\d{1,2}\.\d{2})(?![\d.a-z])/g, (m, pre: string, id: string) => (ctx?.map.hex(id) ? `${pre}<a href="#" class="hexref" data-goto="${id}">${id}</a>` : m)))).join('');
   // 굴림 숫자
   h = h.replace(/(굴림|주사위) (\d{1,2})(?=[\s+\-−=,)→]|$)/g, '$1 <b class="dnum">$2</b>');
   // 줄 머리의 유닛 이름 (진영 색)
@@ -1610,7 +1610,7 @@ function renderLog(): void {
 
 /** 규칙 번호 툴팁 아이콘 */
 function ruleTip(refs: string[]): string {
-  const t = refs.map((r) => ruleTitle(r.replace(/^규칙서 /, ''))).join('\n');
+  const t = refs.map((r) => ruleTitle(r.replace(/^규칙서 /, ''), ctx?.rules.ruleNames)).join('\n');
   return `<i class="rtip" tabindex="0" title="${esc(t)}" data-tip="${esc(t)}">i</i>`;
 }
 

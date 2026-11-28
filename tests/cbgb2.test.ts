@@ -11,7 +11,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -970,6 +970,33 @@ describe('보충표의 포병 여단 재건 (1.13)', () => {
     // 다음 턴에는 못 쓴다
     cbMarkers(s).artyRepl = { turn: s.pos.turn - 1, left: 2 };
     expect(artyRebuildProblem(s, map, hq.hex!)).toMatch(/받은 포병 재건이 없음/);
+  });
+});
+
+describe('보충표의 독일 트럭 소모 (1.13)', () => {
+  it('정규 트럭이 있는 헥스의 버튼으로 1포인트씩 없앤다 — 편제 트럭은 제외, 다 없애면 버튼이 사라진다', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-5-2')));
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('1.13'))!;
+    const truck = s.units.find((u) => u.side === 'axis' && u.kind === 'transport' && !u.organic && onMap(u) && u.faces.move.mobility === 'truck' && !/Wagon/i.test(u.name))!;
+    expect(truck).toBeTruthy();
+    const hex = truck.hex!;
+    for (const u of s.units) if (u !== truck && u.hex === hex && u.kind === 'transport') u.hex = null; // 이 헥스의 트럭은 하나만
+    truck.points = 2;
+    s.dumps.push({ id: 'Dtest', side: 'axis', hex: null, tokens: 4, onUnitId: truck.id });
+    expect(truckLossProblem(s, hex)).toMatch(/트럭 소모가 없음/);
+    expect(feat.hexActions!(s, map, hex).map((a) => a.id)).not.toContain('truck-loss');
+    cbMarkers(s).truckLoss = 2;
+    expect(feat.hexActions!(s, map, hex).map((a) => a.id)).toContain('truck-loss');
+    feat.actions!['truck-loss']!(s, ctx, hex);
+    expect([truck.points, truck.dead, cbMarkers(s).truckLoss]).toEqual([1, false, 1]);
+    feat.actions!['truck-loss']!(s, ctx, hex);
+    expect([truck.dead, truck.hex, cbMarkers(s).truckLoss]).toEqual([true, null, undefined]);
+    // 실었던 짐은 그 헥스에 내려놓는다
+    expect(s.dumps.find((d) => d.id === 'Dtest')).toMatchObject({ hex, onUnitId: undefined });
+    expect(() => feat.actions!['truck-loss']!(s, ctx, hex)).toThrow(/트럭 소모가 없음/);
+    // 편제 트럭만 있는 헥스에는 버튼이 없다
+    const org = s.units.find((u) => u.side === 'axis' && u.kind === 'transport' && u.organic && onMap(u));
+    if (org) { cbMarkers(s).truckLoss = 1; expect(truckLossProblem(s, org.hex!) === null).toBe(s.units.some((u) => u !== org && u.hex === org.hex && u.side === 'axis' && u.kind === 'transport' && !u.organic && !u.dead)); }
   });
 });
 

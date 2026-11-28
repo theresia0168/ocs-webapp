@@ -28,6 +28,8 @@ export interface TitleTodo {
 
 /** 게임별 규칙 (Sicily II 등). 공용 규칙 엔진이 여기서 수치를 가져온다. */
 export interface GameRules {
+  /** 이 타이틀 규칙 번호의 짧은 이름 (툴팁). label = 규칙서 앞에 붙는 이름('Sicily II'), short = 괄호 안 표시('시칠리아') */
+  ruleNames?: { label: string; short?: string; names: Record<string, string> };
   id: string;
   name: string;
   /** 게임 전용 헥스 행동 (예: Case Blue의 Tree Bark Soup·Sausage 마커 놓기). 헥스 정보 칸에 버튼으로 나온다. disabled = 못 하는 이유 */

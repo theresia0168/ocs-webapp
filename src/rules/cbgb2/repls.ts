@@ -65,6 +65,15 @@ export function artyRebuildProblem(s: GameState, map: MapData, hex: HexId): stri
 }
 const ARTY_MAX = 8;
 
+/** 보충표의 트럭 소모로 없앨 수 있는 트럭: 지도 위 추축의 정규(편제가 아닌) 트럭 */
+const lossTrucks = (s: GameState, hex: HexId) => s.units.filter((u) => u.side === 'axis' && u.kind === 'transport' && !u.organic && !u.dead && u.hex === hex && u.faces.move.mobility === 'truck' && !/Wagon/i.test(u.name));
+/** 트럭 소모를 이 헥스에서 못 하는 이유 (null = 가능) */
+export function truckLossProblem(s: GameState, hex: HexId): string | null {
+  if (!(cbPeek(s)?.truckLoss ?? 0)) return '보충표에서 나온 트럭 소모가 없음 (1.13)';
+  if (!lossTrucks(s, hex).length) return '이 헥스에 추축의 정규 트럭이 없음 (편제 트럭은 제외)';
+  return null;
+}
+
 const cheapPool = (s: GameState) => s.units.filter((u) => u.side === 'allied' && u.dead && !u.noRebuild && cbCheapDivision(u as never));
 /** 싼 재건을 이 헥스에 못 하는 이유 (null = 가능) */
 export function cheapProblem(s: GameState, map: MapData, hex: HexId): string | null {
@@ -135,7 +144,11 @@ function rollCbRepls(s: GameState, side: Side): string[] {
       lines.push(`▶ 할 일 — 트럭 ${res.truck}포인트 증원 — 증원 박스에 놓음 (평소 증원처럼 배치)`);
     } else lines.push(`▶ 할 일 — 트럭 ${res.truck}포인트 증원 — 직접 추가`);
   }
-  if (res.truck < 0 && !onlyCb) lines.push(`▶ 할 일 — 트럭 소모: 정규 트럭 ${-res.truck}포인트를 골라 제거 (편제 트럭 제외)`);
+  if (res.truck < 0 && !onlyCb) {
+    const cb = cbMarkers(s);
+    cb.truckLoss = (cb.truckLoss ?? 0) - res.truck;
+    lines.push(`▶ 할 일 — 트럭 소모 ${-res.truck}포인트: 정규 트럭이 있는 헥스를 골라 '트럭 소모' 버튼 (편제 트럭 제외${cb.truckLoss > -res.truck ? `, 밀린 것까지 ${cb.truckLoss}포인트` : ''})`);
+  }
   if (res.arty && side === 'allied') {
     const cb = cbMarkers(s);
     cb.artyRepl = { turn: s.pos.turn, left: (cb.artyRepl?.turn === s.pos.turn ? cb.artyRepl.left : 0) + res.arty };
@@ -161,7 +174,9 @@ export const replsFeature: CbFeature = {
   name: '1.13 보충표',
   beforeArrivals: rollCbRepls,
   hexActions(s, map, hex) {
-    if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'reinforcement') return [];
+    // 1.13: 독일 트럭 소모 — 다 없앨 때까지 정규 트럭이 있는 헥스에 버튼
+    const loss = truckLossProblem(s, hex) ? [] : [{ id: 'truck-loss', label: `트럭 소모: 이 헥스의 트럭 1포인트 제거 (남은 ${cbPeek(s)!.truckLoss})`, title: '보충표의 트럭 소모 (1.13): 정규 트럭 1포인트를 없앤다. 다 없어진 트럭 유닛의 짐은 그 헥스에 내려놓는다' }];
+    if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'reinforcement') return loss;
     // 1.13a: 재건할 수 있는 곳(전투 모드 HQ 2헥스 안)에서만 보인다
     const second = secondReplProblem(s) ? [] : [{ id: 'repl2', label: '보충표 한 번 더 (1.13b)', title: '추축 전투 유닛이 돈 강 북쪽, EatG C7.26과 C46.07 사이(양 끝 포함)에 있으면 소련은 보충표를 두 번 굴린다. 조건을 직접 확인하고 누르세요 — 턴에 한 번' }];
     // 1.13: 보충표에서 받은 포병·카츄샤 여단 재건 — 데드 파일의 여단마다 버튼
@@ -171,6 +186,25 @@ export const replsFeature: CbFeature = {
     return [...second, ...arty, { id: 'cheap', label: `싼 보병 사단 재건 (Pax 1, 후보 ${cheapPool(s).length}개)`, title: '데드 파일의 12-2-2·11-1-1·10-0-1 소총 사단 가운데 하나를 무작위로 골라 완편으로 이 헥스에. 턴에 한 번 (1.13a)', disabled: bad ?? undefined }];
   },
   actions: {
+    'truck-loss'(s, _ctx, hex) {
+      const bad = truckLossProblem(s, hex);
+      if (bad) throw new RuleError(bad);
+      // 짐을 덜 실은 트럭부터 (짐을 버리는 일이 적게)
+      const load = (id: string) => s.dumps.filter((d) => d.onUnitId === id).reduce((a, d) => a + d.tokens, 0);
+      const u = lossTrucks(s, hex).sort((a, b) => load(a.id) - load(b.id))[0]!;
+      const pts = u.points ?? 1;
+      const cb = cbMarkers(s);
+      cb.truckLoss = cb.truckLoss! - 1;
+      if (pts <= 1) {
+        for (const d of s.dumps) if (d.onUnitId === u.id) { d.onUnitId = undefined; d.hex = hex; }
+        u.dead = true; u.hex = null;
+        logp(s, `추축: 보충표의 트럭 소모 (1.13) — ${u.name} 제거 (${hex}, 남은 소모 ${cb.truckLoss})`);
+      } else {
+        u.points = pts - 1;
+        logp(s, `추축: 보충표의 트럭 소모 (1.13) — ${u.name} 1포인트 손실 (남은 ${u.points}포인트, ${hex}, 남은 소모 ${cb.truckLoss})`);
+      }
+      if (!cb.truckLoss) cb.truckLoss = undefined;
+    },
     repl2(s) {
       const bad = secondReplProblem(s);
       if (bad) throw new RuleError(bad);

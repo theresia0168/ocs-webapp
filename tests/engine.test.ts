@@ -3464,3 +3464,13 @@ describe('게임 전 배치에서 시작 모드 정하기', () => {
   });
 });
 const onMapUnit = (u: Unit) => !!u.hex && !u.hex.startsWith('box:') && !u.hex.startsWith('off:') && !u.dead;
+
+describe('규칙 툴팁 이름은 지금 타이틀 것만', () => {
+  it('다른 타이틀에서는 같은 번호에 Sicily II 이름이 붙지 않음', async () => {
+    const { ruleTitle } = await import('../src/ui/ruleTitles');
+    expect(ruleTitle('1.8a', SICILY2_RULES.ruleNames)).toMatch(/진영 협력.*시칠리아/);
+    expect(ruleTitle('1.8a')).toBe('규칙 1.8a');
+    expect(ruleTitle('4.5')).toMatch(/ZOC \(OCS\)/);
+    expect(ruleTitle('Sicily II 1.2c', SICILY2_RULES.ruleNames)).toMatch(/항구/);
+  });
+});

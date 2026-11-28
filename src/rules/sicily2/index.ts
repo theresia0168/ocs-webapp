@@ -32,6 +32,7 @@ const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonC
 const WAIT_ANSWERS = ['dropIntercept'];
 import { PORT_DAMAGE_PCT } from '../ocs43-charts';
 import type { Side, Unit } from '../../engine/units';
+import { SICILY2_RULE_NAMES } from './ruleNames';
 
 /** '4' → 16T, '2+2T' → 10T, '3T' → 3T */
 function capToT(c: string): number {
@@ -238,6 +239,7 @@ function beforeArrivals(s: GameState, side: Side): { title: string; lines: strin
 }
 
 export const SICILY2_RULES: GameRules = {
+  ruleNames: { label: 'Sicily II', short: '시칠리아', names: SICILY2_RULE_NAMES },
   id: 'sicily2',
   name: 'Sicily II',
   supplySources,
