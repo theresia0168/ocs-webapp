@@ -3468,6 +3468,9 @@ describe('게임 전 배치에서 시작 모드 정하기', () => {
     const zoc = enemyZoc(s, map, sd);
     const mine = s.units.find((u) => u.side === sd && onMapUnit(u) && u.kind === 'combat' && u.faces.combat && !zoc.has(u.hex!) && u.mode === null)!;
     const theirs = s.units.find((u) => u.side !== sd && onMapUnit(u) && u.kind === 'combat')!;
+    // 5.7g·16.0f: 진지 헥스에서는 예비 모드로 시작할 수 없음
+    const hog = { ...s, hedgehogs: [...s.hedgehogs, { hex: mine.hex!, side: sd, level: 1 } as GameState['hedgehogs'][number]] };
+    expect(() => changeMode(ctx, hog, mine.id, 'combat', 'reserve')).toThrow(/5\.7g/);
     s = changeMode(ctx, s, mine.id, 'combat', 'reserve');
     expect(s.units.find((u) => u.id === mine.id)!.mode).toBe('reserve');
     expect(s.log.at(-1)).toMatch(/시작 모드/);

@@ -463,6 +463,9 @@ export function changeMode(ctx: Ctx, prev: GameState, unitId: string, orientatio
   if (u.mode === 'exploit') throw new RuleError('돌파 마커는 정리 페이즈에만 제거 (5.4)');
   const inZoc = enemyZoc(s, ctx.map, u.side).has(u.hex!);
   if (mode === 'reserve' && inZoc) throw new RuleError('적 ZOC 안에서는 예비 모드 불가 (5.7c)');
+  // 5.7g·16.0f: 예비 모드 유닛은 진지 헥스에서 페이즈를 끝낼 수 없다 — 게임 전 배치에서는 움직여 빠질 기회가 없으므로 바로 막음
+  // (게임 중에는 이동 단계 끝에 검사 — 예비로 바꾼 뒤 진지 밖으로 움직일 수 있음)
+  if (setup && mode === 'reserve' && hedgehogAt(s, u.hex!)) throw new RuleError('진지가 있는 헥스에서는 예비 모드로 시작할 수 없음 (5.7g, 16.0f)');
   // 5.7: 예비 마커 하나가 한 스택(헥스)을 덮는다. 그 헥스에 아직 마커가 없으면 하나 쓴다 (돌려받기는 헥스 수로 저절로)
   ensureReservePool(s);
   const free = reserveMarkersFree(s, u.side);
