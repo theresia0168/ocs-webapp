@@ -2231,11 +2231,12 @@ describe('어뢰 폭격기 (18.3e)·트럭 재건 (13.5e)', () => {
     const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 3, throwMobility: 'truck' } } }, '5.05');
     const truck = makeUnit({ id: 'tr', side: 'allied', name: 'Truck', kind: 'transport', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } } }, null); truck.dead = true;
     const wagon = makeUnit({ id: 'wg', side: 'allied', name: 'Wagon', kind: 'transport', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 8, mobility: 'leg' } } }, null); wagon.dead = true;
-    let g = goto(ctx, mkState([hq, truck, wagon, replAt('5.05', 'eq')]), 'reinforcement');
+    let g = goto(ctx, mkState([hq, truck, wagon]), 'reinforcement');
+    g.repls.allied = { pax: 0, eq: 1, choice: 0, air: 0 };
     expect(() => Actions.rebuild(ctx, g, 'wg', '5.05')).toThrow(/13\.5e/);
     const g2 = Actions.rebuild(ctx, g, 'tr', '5.05');
     expect(g2.units.find((u) => u.id === 'tr')!.dead).toBe(false);
-    expect(g2.units.some((u) => u.kind === 'repl')).toBe(false); // Eq 카운터를 씀
+    expect(g2.repls.allied.eq).toBe(0); // Sicily II는 보충 카운터 없이 받은 수로
   });
 });
 
@@ -2879,7 +2880,8 @@ describe('재건 헥스 (13.5a)', () => {
     hq.orientation = 'combat';
     const inf = makeUnit(def('inf', 'allied', 'leg', 4), null); inf.dead = true;
     const en = makeUnit(def('en', 'axis', 'leg', 4), '6.06');
-    const g = goto(ctx, mkState([hq, inf, en, replAt('5.05', 'pax')]), 'reinforcement');
+    const g = goto(ctx, mkState([hq, inf, en]), 'reinforcement');
+    g.repls.allied = { pax: 9, eq: 9, choice: 9, air: 0 };
     expect(() => Actions.rebuild(ctx, g, 'inf', '5.06')).toThrow(/육지/);
     expect(() => Actions.rebuild(ctx, g, 'inf', '6.06')).toThrow(/적 유닛/);
     expect(Actions.rebuild(ctx, g, 'inf', '5.05').units.find((u) => u.id === 'inf')!.hex).toBe('5.05');
@@ -3630,8 +3632,16 @@ describe('노획한 수송 포인트의 이동 (13.2i)', () => {
 });
 
 describe('보충 카운터 (13.5, 21.7)', () => {
-  it('받은 Pax를 보급받는 사령부 헥스에 카운터로 놓고, 그 헥스에서 재건에 씀', () => {
-    const ctx = ctxOf(synth(), ['5.05']);
+  it('받은 Pax를 증원 진입점에 카운터로 놓고(21.7을 쓰는 타이틀은 보급받는 사령부 헥스도), 그 헥스에서 재건에 씀', () => {
+    const base = ctxOf(synth(), ['5.05']);
+    const entry = (_s: GameState, _c: unknown, side: string) => (side === 'allied' ? ['1.05'] : null);
+    // 21.7을 쓰지 않으면 증원 진입점(1.05)만 — 사령부 헥스는 안 됨
+    const plain: Ctx = { ...base, rules: { ...base.rules, replCounters: true, replEntryHexes: entry as never, revisedRebuilds: false } };
+    const p0 = goto(plain, mkState([makeUnit(def('x', 'allied', 'leg', 4), '9.09')]), 'reinforcement');
+    p0.repls.allied = { pax: 1, eq: 0, choice: 0, air: 0 };
+    expect(() => applyCommand(plain, p0, cmd('placeRepl', 'pax', '5.05'))).toThrow(/증원 진입점/);
+    expect(applyCommand(plain, p0, cmd('placeRepl', 'pax', '1.05')).units.some((u) => u.kind === 'repl' && u.hex === '1.05')).toBe(true);
+    const ctx: Ctx = { ...base, rules: { ...base.rules, replCounters: true, replEntryHexes: entry as never, revisedRebuilds: true } };
     const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 3, throwMobility: 'truck' } } } as UnitDef, '5.05');
     const inf = makeUnit(def('inf', 'allied', 'leg', 4), null); inf.dead = true;
     let g = goto(ctx, mkState([hq, inf]), 'reinforcement');

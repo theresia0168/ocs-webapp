@@ -321,6 +321,8 @@ export const SICILY2_RULES: GameRules = {
     return { eq: 0, pax: 1 }; // 스텝당
   },
   replsExpireEndOfPhase: true,
+  // 보충 카운터를 쓰지 않음: 카운터 시트에 보충 카운터가 없고, 받은 턴에만 쓰며(보충표 '저장 불가'), 1.7a가 21.7(사령부에서 바로)을 정함 — 받은 수로 바로 재건
+  replCounters: false,
   offMapBaseRange,
   offMapBases: AEP_BASES,
   offMapRefitLimit: OFFMAP_REFIT,

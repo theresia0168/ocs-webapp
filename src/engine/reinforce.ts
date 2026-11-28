@@ -227,12 +227,14 @@ function payRebuild(pool: GameState['repls'][Side], need: { eq: number; pax: num
 export type ReplKind = 'pax' | 'eq';
 const replCountersOn = (ctx: Ctx) => ctx.rules.replCounters !== false;
 
-/** 보충 카운터를 놓을 수 있는 헥스: 타이틀이 정하면 그것, 아니면 21.7 — 일반 보급을 받는 아군 사령부 헥스 (보충 그룹이 있으면 그 그룹을 맡는 사령부) */
+/**
+ * 보충 카운터를 놓을 수 있는 헥스: 그 타이틀의 증원 진입점(13.5, GameRules.replEntryHexes)
+ * + 선택 규칙 21.7을 쓰는 타이틀(GameRules.revisedRebuilds)이면 일반 보급을 받는 아군 사령부 헥스 (보충 그룹이 있으면 그 그룹을 맡는 사령부)
+ */
 export function replEntryHexes(s: GameState, ctx: Ctx, side: Side, group?: string): HexId[] {
-  const custom = ctx.rules.replEntryHexes?.(s, ctx, side, group);
-  if (custom) return custom;
+  const out = new Set<HexId>(ctx.rules.replEntryHexes?.(s, ctx, side, group) ?? []);
+  if (!ctx.rules.revisedRebuilds) return [...out].sort();
   const cov = supplyCoverage(s, ctx, side);
-  const out = new Set<HexId>();
   for (const hq of s.units) {
     if (hq.side !== side || hq.kind !== 'hq' || !onMap(hq) || !hq.hex || hq.hex.startsWith('box:')) continue;
     if (group && ctx.rules.replGroupOf && ctx.rules.replGroupOf(hq.nationality) !== group) continue;
@@ -248,7 +250,7 @@ export function placeRepl(s: GameState, ctx: Ctx, kind: ReplKind, hex: HexId, gr
   const side = phasingSide(s.pos)!;
   const pool = group ? (s.replsGroup ??= {})[group] : s.repls[side];
   if (!pool) throw new RuleError('받은 보충이 없음');
-  if (!replEntryHexes(s, ctx, side, group).includes(hex)) throw new RuleError(ctx.rules.replEntryHexes ? '이 헥스에는 보충을 놓을 수 없음' : '보충은 일반 보급을 받는 아군 사령부 헥스에 놓음 (21.7)');
+  if (!replEntryHexes(s, ctx, side, group).includes(hex)) throw new RuleError(`보충은 증원 진입점에 놓음 (13.5)${ctx.rules.revisedRebuilds ? ' — 또는 일반 보급을 받는 아군 사령부 헥스 (선택 규칙 21.7)' : ''}`);
   if (pool[kind] > 0) pool[kind] -= 1;
   else if (pool.choice > 0) pool.choice -= 1;
   else throw new RuleError(`받은 ${kind === 'pax' ? 'Pax' : 'Eq'} 보충이 없음`);
@@ -263,7 +265,7 @@ export function placeRepl(s: GameState, ctx: Ctx, kind: ReplKind, hex: HexId, gr
   const u = makeUnit(def, hex, 'move');
   u.replGroup = group; u.phaseStartHex = hex; u.moved = true; // 들어온 페이즈에는 움직이지 않음
   s.units.push(u);
-  logp(s, `보충 배치: ${u.name} → ${hex} (13.5${ctx.rules.replEntryHexes ? '' : ', 21.7 사령부 헥스'})`);
+  logp(s, `보충 배치: ${u.name} → ${hex} (13.5)`);
 }
 
 /** 재건에 쓸 이 헥스의 보충 카운터 (13.5a: 이동 모드, 같은 헥스). 그룹이 있으면 그 그룹 것만 */

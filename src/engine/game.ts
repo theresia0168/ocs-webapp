@@ -223,8 +223,10 @@ export interface GameRules {
    * false면 예전처럼 숫자 풀에서 바로 씀 (타이틀이 아직 카운터 방식으로 옮기지 않았을 때)
    */
   replCounters?: boolean;
-  /** 보충 카운터를 놓을 수 있는 헥스 (없으면 21.7: 일반 보급을 받는 아군 사령부 헥스) */
+  /** 보충 카운터가 들어오는 헥스 = 그 타이틀의 증원 진입점 (13.5: 보충은 그 턴 증원에 더해짐). 없으면 놓을 곳 없음 */
   replEntryHexes?(s: GameState, ctx: { map: MapData; rules: GameRules }, side: Side, group?: string): HexId[] | null;
+  /** 선택 규칙 21.7 (Revised Rebuilds)을 쓰는 타이틀: 보충이 일반 보급을 받는 아군 사령부 헥스에도 들어올 수 있음. 기본 false */
+  revisedRebuilds?: boolean;
   /** 보충 카운터의 모양 (이름·그림·국적·수치). 없으면 기본: 전투력 0(공격 가능)·도보 MA 5·1/4 RE */
   replTemplate?(side: Side, kind: 'pax' | 'eq', group?: string): Partial<import('./units').UnitDef>;
   /** 보충은 저장 불가 (Sicily II) */
