@@ -98,6 +98,7 @@ describe('명령 (온라인·리플레이)', () => {
   });
   it('직접 굴리기: 굴린 사람의 값(salt)이 주사위에 섞이고, 같은 값이면 같은 결과', () => {
     let s = start('sicily2-1a', 5);
+    while (s.setupPhase) s = applyCommand(ctx, s, cmd('finishSetupSide')); // 게임 전 배치(시작 모드)
     // 주사위를 쓰는 '다음 단계'가 나올 때까지
     let i = 0;
     while (!rollCheck(ctx, s, cmd('next')).rolls && i++ < 200) s = applyCommand(ctx, s, cmd('next'));

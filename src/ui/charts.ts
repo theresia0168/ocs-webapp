@@ -8,7 +8,7 @@ import {
 import { combatForecast, oddsColumn } from '../engine/combat';
 import type { TerrainFile, TerrainRow } from '../engine/mapdata';
 
-export type ChartTab = 'crt' | 'tec' | 'barrage' | 'misc' | 'orig';
+export type ChartTab = 'crt' | 'tec' | 'barrage' | 'misc' | 'orig' | 'reinf';
 export interface CrtPreset { att?: number; def?: number; cat?: TerrainCat; drm?: number; hedgehog?: number; overrun?: boolean }
 export interface ChartEnv {
   terrain: TerrainFile;
@@ -18,11 +18,13 @@ export interface ChartEnv {
   crt?: CrtPreset;
   /** 지금 고른 헥스의 지형 키 (지형표에서 강조) */
   hexTerrains?: string[];
+  /** 증원표 (게임 상태에서 만든 HTML — 게임이 없으면 없음) */
+  reinforcements?: () => string;
 }
 
 const CATS: TerrainCat[] = ['xclose', 'vclose', 'close', 'open'];
 const CAT_KO: Record<TerrainCat, string> = { open: '개방', close: '경장해', vclose: '중장해', xclose: '대장해' };
-const TABS: Array<[ChartTab, string]> = [['crt', '전투 결과표'], ['tec', '지형 효과표'], ['barrage', '포격표'], ['misc', '그 밖의 표'], ['orig', '원본 차트']];
+const TABS: Array<[ChartTab, string]> = [['crt', '전투 결과표'], ['tec', '지형 효과표'], ['barrage', '포격표'], ['misc', '그 밖의 표'], ['reinf', '증원표'], ['orig', '원본 차트']];
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const ratio = (r: number) => (r >= 1 ? `${r}:1` : `1:${Math.round(1 / r)}`);
@@ -65,6 +67,8 @@ export function openCharts(e: ChartEnv): void {
 function onClick(ev: Event): void {
   const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-ch]');
   if (ev.target === root) { closeCharts(); return; }
+  // 증원표의 헥스 링크: 차트를 닫고 지도에서 보기 (이동은 바깥의 공통 처리가 함)
+  if ((ev.target as HTMLElement).closest('[data-act^="hexgo:"], [data-goto]')) { closeCharts(); return; }
   if (!t) return;
   const [k, v] = t.dataset.ch!.split(':') as [string, string];
   if (k === 'close') closeCharts();
@@ -100,7 +104,7 @@ function showPickedColumn(): void {
 
 function render(): void {
   if (!root || !env) return;
-  const tabs = TABS.map(([id, label]) => `<button data-ch="tab:${id}" class="${state.tab === id ? 'on' : ''}">${label}</button>`).join('');
+  const tabs = TABS.filter(([id]) => id !== 'reinf' || env!.reinforcements).map(([id, label]) => `<button data-ch="tab:${id}" class="${state.tab === id ? 'on' : ''}">${label}</button>`).join('');
   root.innerHTML = `<div class="chbox" role="dialog" aria-label="차트"><div class="chhead"><b>차트</b><div class="chtabs">${tabs}</div><button class="chx" data-ch="close" title="닫기 (Esc)" aria-label="닫기">✕</button></div><div class="chbody">${body()}</div></div>`;
   if (state.tab === 'orig' && !origIndex) void loadOrig();
   if (state.tab === 'crt') showPickedColumn();
@@ -113,6 +117,7 @@ function body(): string {
     case 'barrage': return barrageTab();
     case 'misc': return miscTab();
     case 'orig': return origTab();
+    case 'reinf': return env?.reinforcements?.() ?? '<div class="muted">게임을 시작하면 증원표를 볼 수 있습니다</div>';
   }
 }
 

@@ -3442,3 +3442,25 @@ describe('5.7d 결과를 받은 스택의 예비 마커', () => {
     expect(hit).toBe(true);
   });
 });
+
+describe('게임 전 배치에서 시작 모드 정하기', () => {
+  it('배치하는 진영은 지상 유닛을 예비 등으로 — 상대 유닛·배치가 끝난 뒤에는 안 됨', async () => {
+    const { buildSicily2Scenario } = await import('../src/scenarios/sicily2-build');
+    const { setupSide } = await import('../src/engine/state');
+    const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
+    const ctx: Ctx = { map, rules: SICILY2_RULES };
+    let s = beginGame(ctx, buildSicily2Scenario(read<any>('data/sicily2/scenarios/sicily2-1a.json'), read<any>('data/sicily2/counters.json'), map, { seed: 3 }));
+    expect(s.setupPhase).toBeTruthy(); // 항공 배치가 없어도 시작 모드를 정할 차례가 있음
+    const sd = setupSide(s)!;
+    const zoc = enemyZoc(s, map, sd);
+    const mine = s.units.find((u) => u.side === sd && onMapUnit(u) && u.kind === 'combat' && u.faces.combat && !zoc.has(u.hex!) && u.mode === null)!;
+    const theirs = s.units.find((u) => u.side !== sd && onMapUnit(u) && u.kind === 'combat')!;
+    s = changeMode(ctx, s, mine.id, 'combat', 'reserve');
+    expect(s.units.find((u) => u.id === mine.id)!.mode).toBe('reserve');
+    expect(s.log.at(-1)).toMatch(/시작 모드/);
+    expect(() => changeMode(ctx, s, theirs.id, 'move', null)).toThrow(/배치하는 진영/);
+    while (s.setupPhase) s = applyCommand(ctx, s, cmd('finishSetupSide'));
+    expect(() => changeMode(ctx, s, mine.id, 'combat', null)).toThrow(RuleError);
+  });
+});
+const onMapUnit = (u: Unit) => !!u.hex && !u.hex.startsWith('box:') && !u.hex.startsWith('off:') && !u.dead;

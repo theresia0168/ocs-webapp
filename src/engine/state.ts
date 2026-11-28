@@ -199,12 +199,13 @@ export function beginGame(ctx: Ctx, prev: GameState): GameState {
     notify(s, s.scenarioTitle ?? s.scenario.name, [
       `${s.pos.turn}턴부터 ${s.lastTurn}턴까지 · 첫 플레이어 ${s.scenario.firstPlayer === 'axis' ? '추축' : '연합'}`,
       ...s.scenario.victory.map((v) => `승리: ${v}`),
-      ...(s.setupGroups && Object.keys(s.setupGroups).length && s.aircraft.some((a) => a.setup) ? [`게임 전 배치: ${(s.scenario.setupOrder ?? ['axis', 'allied']).map((x) => (x === 'axis' ? '추축' : '연합')).join(' → ')} 순서로 지도 아래 칸의 배치 대기 항공기를 기지에 놓습니다 (규칙서 시나리오 배치 순서)`] : []),
+      `게임 전 배치: ${(s.scenario.setupOrder ?? ['axis', 'allied']).map((x) => (x === 'axis' ? '추축' : '연합')).join(' → ')} 순서로${s.setupGroups && Object.keys(s.setupGroups).length && s.aircraft.some((a) => a.setup) ? ' 지도 아래 칸의 배치 대기 항공기를 기지에 놓고,' : ''} 지상 유닛의 시작 모드(전투·이동·예비·전략 이동)를 정합니다 (규칙서 시나리오 배치 순서)`,
     ]);
     s.notices!.at(-1)!.intro = true;
     s.notices!.unshift(s.notices!.pop()!); // 시나리오 소개가 맨 앞
     // 게임 전 배치: 플레이어가 놓을 것(시작 배치 항공기)이 있으면 시나리오의 배치 순서대로 한 진영씩
-    if (s.aircraft.some((a) => a.setup && !a.dead) || s.scenario.axisAirActivation) {
+    // 지도 위 지상 유닛이 있으면 그 진영도 — 시작 모드(예비 등)를 정함 (13.6b·시나리오 배치: 아무 자발적 모드로)
+    if (s.aircraft.some((a) => a.setup && !a.dead) || s.scenario.axisAirActivation || s.units.some((u) => onMap(u) && isCombatUnit(u))) {
       const order = s.scenario.setupOrder ?? ['axis', 'allied'];
       s.setupPhase = { order, idx: 0 };
       skipEmptySetupSides(s);
@@ -218,7 +219,7 @@ export function beginGame(ctx: Ctx, prev: GameState): GameState {
 function skipEmptySetupSides(s: GameState): void {
   const ph = s.setupPhase;
   if (!ph) return;
-  while (ph.idx < ph.order.length && !s.aircraft.some((a) => a.setup && !a.dead && s.setupGroups?.[a.setup]?.side === ph.order[ph.idx])) ph.idx++;
+  while (ph.idx < ph.order.length && !s.aircraft.some((a) => a.setup && !a.dead && s.setupGroups?.[a.setup]?.side === ph.order[ph.idx]) && !s.units.some((u) => u.side === ph.order[ph.idx] && onMap(u) && isCombatUnit(u))) ph.idx++;
   if (ph.idx >= ph.order.length) {
     maybeStartAirActivation(s);
     if (!s.airActivation || s.airActivation.done) s.setupPhase = undefined;
@@ -435,11 +436,18 @@ export function changeMode(ctx: Ctx, prev: GameState, unitId: string, orientatio
   const s = clone(prev);
   const u = unitById(s, unitId);
   const st = currentStep(s.pos);
-  if (st.groundMove !== 'movement') throw new RuleError('자발적 모드 변경은 이동 페이즈에만 (5.4)');
-  if (u.side !== phasingSide(s.pos)) throw new RuleError('페이즈측 유닛만 (5.4)');
+  // 게임 전 배치: 배치하는 진영은 자기 지상 유닛을 아무 자발적 모드로 둘 수 있음 (예비 마커·적 ZOC 제한은 그대로)
+  const setup = !!s.setupPhase && s.setupPhase.idx < s.setupPhase.order.length;
+  if (setup) {
+    if (u.side !== setupSide(s)) throw new RuleError('지금 배치하는 진영의 유닛만');
+    if (!onMap(u) || !isCombatUnit(u) && !(u.kind === 'transport' && u.organic)) throw new RuleError('지도 위 지상 유닛만');
+  } else {
+    if (st.groundMove !== 'movement') throw new RuleError('자발적 모드 변경은 이동 페이즈에만 (5.4)');
+    if (u.side !== phasingSide(s.pos)) throw new RuleError('페이즈측 유닛만 (5.4)');
+  }
   // 18.5c·h: ALT로 막 상륙해 아직 상륙 후 이동을 시작하지 않은 유닛은 전투·이동 모드 사이에서 고를 수 있음 (남은 이동력은 새 MA의 1/2)
   const landed = u.landedMp !== undefined && u.mpSpent === u.landedMp && !u.moved;
-  if (!landed && (u.mpSpent > 0 || u.moved)) throw new RuleError('움직이기 시작할 때만 바꿀 수 있음 (5.4)');
+  if (!setup && !landed && (u.mpSpent > 0 || u.moved)) throw new RuleError('움직이기 시작할 때만 바꿀 수 있음 (5.4)');
   if (landed && mode !== null && u.mode !== 'dg') throw new RuleError('상륙한 유닛은 전투 모드나 이동 모드로만 (18.5c)');
   const relanded = () => { if (landed) { u.mpSpent = effectiveMA(u, 'movement') / 2; u.landedMp = u.mpSpent; } };
   if (u.kind === 'transport' || u.kind === 'extender') {
@@ -465,7 +473,7 @@ export function changeMode(ctx: Ctx, prev: GameState, unitId: string, orientatio
   u.orientation = orientation;
   u.mode = mode;
   relanded();
-  logp(s, `${u.name}: ${({ reserve: '예비 모드', strat: '전략 이동 모드' } as Record<string, string>)[mode ?? ''] ?? (orientation === 'combat' ? '전투 모드' : '이동 모드')}${mode === 'reserve' ? (orientation === 'combat' ? ' (전투 모드면)' : ' (이동 모드면)') : ''}로 변경 (${landed ? '18.5c 상륙 직후 — 남은 이동력은 새 MA의 1/2' : '5.4'})`);
+  logp(s, `${setup ? '[시작 모드] ' : ''}${u.name}: ${({ reserve: '예비 모드', strat: '전략 이동 모드' } as Record<string, string>)[mode ?? ''] ?? (orientation === 'combat' ? '전투 모드' : '이동 모드')}${mode === 'reserve' ? (orientation === 'combat' ? ' (전투 모드면)' : ' (이동 모드면)') : ''}로 ${setup ? '배치' : '변경'} (${setup ? '게임 전 배치' : landed ? '18.5c 상륙 직후 — 남은 이동력은 새 MA의 1/2' : '5.4'})`);
   return s;
 }
 

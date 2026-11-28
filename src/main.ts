@@ -320,7 +320,7 @@ function introCard(n: Notice): string {
   return `<div class="ichips"><span class="ichip">${turnKo(sc.startTurn)} ~ ${turnKo(game.lastTurn)}</span><span class="ichip">첫 플레이어 <span class="schip ${sc.firstPlayer}">${SIDE_KO[sc.firstPlayer]}</span></span>${game.setupPhase ? `<span class="ichip">배치 ${order}</span>` : ''}</div>`
     + `<div class="isec">승리 조건</div><ul class="ilist">${sc.victory.map((v) => `<li>${rich(v)}</li>`).join('')}</ul>`
     + (special.length ? `<div class="isec">특별 규칙</div><ul class="ilist">${special.map((v) => `<li>${rich(v)}</li>`).join('')}${sc.special.length > 4 ? `<li class="muted">… 왼쪽 '시나리오' 칸에 ${sc.special.length - 4}개 더</li>` : ''}</ul>` : '')
-    + (game.setupPhase ? `<div class="inext">▶ 먼저 <b>게임 전 배치</b>: ${order} 순서로 지도 아래(또는 왼쪽 패널)의 배치 대기 항공기를 기지에 놓습니다</div>` : '');
+    + (game.setupPhase ? `<div class="inext">▶ 먼저 <b>게임 전 배치</b>: ${order} 순서로 ${game.aircraft.some((a) => a.setup) ? '지도 아래(또는 왼쪽 패널)의 배치 대기 항공기를 기지에 놓고, ' : ''}지상 유닛의 시작 모드(예비 등)를 정합니다</div>` : '');
 }
 
 /** Enter: 다음 단계 → 요약 → 다음 알림. skip: 요약으로. all: 모두 닫기 */
@@ -1288,10 +1288,13 @@ function modeMenu(u: Unit): { items: MenuItem[]; note?: string } {
     if (curMode === 'reserve') items.push({ label: '예비 모드 해제 (5.7b)', act: `release:${u.id}` });
     return { items, note: items.length ? undefined : '반응·돌파 페이즈에는 예비 모드 해제만 가능 (5.4)' };
   }
-  if (st.groundMove !== 'movement') return { items, note: '모드 변경은 이동 페이즈의 이동 단계에서만 (5.4)' };
+  // 게임 전 배치: 배치하는 진영은 시작 모드를 아무 자발적 모드로 (예비 마커·적 ZOC 제한은 그대로)
+  const setupNow = !!game.setupPhase && game.setupPhase.idx < game.setupPhase.order.length;
+  if (setupNow && !onMap(u)) return { items, note: '지도 위 유닛만' };
+  if (!setupNow && st.groundMove !== 'movement') return { items, note: '모드 변경은 이동 페이즈의 이동 단계에서만 (5.4)' };
   // 18.5c·h: ALT로 막 상륙해 아직 상륙 후 이동을 시작하지 않았으면 전투·이동 모드만 고를 수 있음
   const landed = u.landedMp !== undefined && u.mpSpent === u.landedMp && !u.moved;
-  if (!landed && (u.moved || u.mpSpent > 0)) return { items, note: '움직이기 시작한 뒤에는 모드를 바꿀 수 없음 (5.4)' };
+  if (!setupNow && !landed && (u.moved || u.mpSpent > 0)) return { items, note: '움직이기 시작한 뒤에는 모드를 바꿀 수 없음 (5.4)' };
   if (landed && curMode !== 'dg') {
     if (u.faces.combat) items.push({ label: '전투 모드', act: `mode:${u.id}:combat:`, current: u.orientation === 'combat' });
     items.push({ label: '이동 모드', act: `mode:${u.id}:move:`, current: u.orientation === 'move' });
@@ -1645,8 +1648,10 @@ function renderActions(): void {
     const groups = new Map<string, number>();
     for (const a of pend) groups.set(a.setup!, (groups.get(a.setup!) ?? 0) + 1);
     const next = game.setupPhase!.order[game.setupPhase!.idx + 1];
-    parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: 지도 아래 칸의 항공기를 고르고 초록 기지(헥스) 또는 초록 테두리 오프맵 기지를 클릭. Shift+클릭 = 그 묶음 전체</div>`
-      + (pend.length ? [...groups].map(([k, n]) => `<div>· ${esc(game.setupGroups?.[k]?.label ?? k)}: ${n}기 ${btn('묶음 전체 고르기', `setupsel:${k}`)}</div><div class="setupstrip">${pend.filter((a) => a.setup === k).map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`).join('')}</div>`).join('')
+    const anyAir = game.aircraft.some((a) => a.setup && game.setupGroups?.[a.setup]?.side === ssd) || pend.length > 0;
+    const resFree = reserveMarkersFree(game, ssd);
+    parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: ${anyAir ? '지도 아래 칸의 항공기를 고르고 초록 기지(헥스) 또는 초록 테두리 오프맵 기지를 클릭. Shift+클릭 = 그 묶음 전체. ' : ''}지상 유닛의 시작 모드(전투·이동·예비·전략 이동)는 유닛을 고르고 오른쪽 '모드' 버튼 또는 오른쪽 클릭으로 정함${resFree !== undefined ? ` — 남은 예비 마커 ${resFree}` : ''} (적 ZOC 안에서는 예비·전략 이동 불가)</div>`
+      + (!anyAir ? '' : pend.length ? [...groups].map(([k, n]) => `<div>· ${esc(game.setupGroups?.[k]?.label ?? k)}: ${n}기 ${btn('묶음 전체 고르기', `setupsel:${k}`)}</div><div class="setupstrip">${pend.filter((a) => a.setup === k).map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`).join('')}</div>`).join('')
         + (selAir.size ? `<div class="muted">${selAir.size}기 고름 → 지도의 초록 기지(또는 초록 테두리 오프맵 기지)를 누르세요</div>` : '') : `<div class="ok">${SIDE_KO[ssd]} 항공기를 모두 놓았습니다</div>`)
       + `<div class="btns">${pend.length ? btn('남은 항공기 자동 배치', 'autosetup', '오프맵 기지가 허용되면 오프맵, 아니면 기지 순서대로 활성 한도(4 + 기지 레벨, 14.2a)까지 채워 나눠 놓음') : ''}${btn(`${SIDE_KO[ssd]} 배치 완료 → ${next ? `${SIDE_KO[next]} 차례` : game.scenario?.axisAirActivation ? '활성 항공 굴림' : '게임 시작'}`, 'setupdone')}</div>`);
   }
@@ -3364,7 +3369,36 @@ function showCharts(tab?: ChartTab, crt?: CrtPreset): void {
   if (!map) return; // 타이틀을 고르기 전 (지도·지형 데이터가 아직 없음)
   const h = selHex ? map.hex(selHex) : undefined;
   const hexTerrains = h ? [...h.terrains, ...(h.features.settlement ? [h.features.settlement] : [])] : [];
-  openCharts({ terrain: map.terrain, ruleTip, tab, crt, hexTerrains });
+  openCharts({ terrain: map.terrain, ruleTip, tab, crt, hexTerrains, reinforcements: game ? reinforcementChart : undefined });
+}
+
+/** 증원표 (13.6): 앞으로 도착할 지상 유닛·항공기·함선·SP를 턴별·진영별로 — 카운터와 도착 위치(헥스 링크) */
+function reinforcementChart(): string {
+  const now = game.pos.turn;
+  type Row = { turn: number; side: Side; img?: string | null; name: string; where: string };
+  const rows: Row[] = [];
+  const whereOf = (h: string | null | undefined, withHq?: boolean): string => (withHq ? '사령부와 함께 (사령부 헥스)' : !h ? '<span class="muted">배치할 때 고름</span>' : map.hex(h) ? hexLink(h) : esc(placeName(h)));
+  for (const u of game.units) if (u.arrivesTurn !== undefined) rows.push({ turn: u.arrivesTurn, side: u.side, img: u.images?.[0], name: u.name, where: whereOf(u.hex, !!u.arriveWithHq) });
+  for (const a of game.aircraft) if (a.arrivesTurn !== undefined) rows.push({ turn: a.arrivesTurn, side: a.side, img: a.images?.[0], name: a.name, where: a.base ? whereOf(a.base) : '아군 항공 기지 아무 곳 (활성)' });
+  for (const sh of game.ships) if (sh.arrivesTurn !== undefined) rows.push({ turn: sh.arrivesTurn, side: sh.side, img: sh.images?.[0], name: sh.name, where: whereOf(sh.hex) });
+  const sp = game.supplyArrivals.filter((x) => x.turn >= now);
+  const turns = [...new Set([...rows.map((r) => r.turn), ...sp.map((x) => x.turn)])].sort((a, b) => a - b);
+  if (!turns.length) return '<div class="muted">앞으로 예정된 증원이 없습니다 (이미 모두 도착했거나, 이 시나리오에는 도착표 증원이 없음). 보충 굴림(13.5)·타이틀 전용 증원은 여기 나오지 않습니다</div>';
+  const sides: Side[] = game.scenario?.firstPlayer === 'allied' ? ['allied', 'axis'] : ['axis', 'allied'];
+  const cell = (t: number, sd: Side): string => {
+    const rs = rows.filter((r) => r.turn === t && r.side === sd);
+    const sps = sp.filter((x) => x.turn === t && x.side === sd);
+    if (!rs.length && !sps.length) return '<td class="muted">—</td>';
+    // 같은 도착 위치끼리 묶음
+    const byWhere = new Map<string, Row[]>();
+    for (const r of rs) (byWhere.get(r.where) ?? byWhere.set(r.where, []).get(r.where)!).push(r);
+    return `<td>${[...byWhere].map(([w, list]) => `<div class="rfw"><span class="rfwh">→ ${w}</span><span class="rfc">${list.map((r) => (r.img ? `<img src="${esc(counterUrl(r.img))}" alt="" title="${esc(r.name)}">` : `<span class="rfn">${esc(r.name)}</span>`)).join('')}</span></div>`).join('')}`
+      + sps.map((x) => `<div class="rfw"><span class="rfwh">→ ${whereOf(x.hex)}</span> <b>보급 ${fmtTokens(x.tokens)}</b></div>`).join('') + '</td>';
+  };
+  return `<div class="muted" style="margin-bottom:6px">앞으로 도착할 증원 (13.6) — 증원 페이즈에 그 자리로 들어옴. 카운터에 마우스를 올리면 이름, 헥스를 누르면 지도에서 보기. 지난 턴의 증원·보충 굴림(13.5)·타이틀 전용 증원은 빠짐</div>`
+    + `<div class="chscroll"><table class="ctab rftab"><thead><tr><th>턴</th>${sides.map((sd) => `<th class="${sd}">${SIDE_KO[sd]}</th>`).join('')}</tr></thead><tbody>`
+    + turns.map((t) => `<tr class="${t === now ? 'rfnow' : ''}"><th>${esc(turnKo(t))}${t === now ? '<br><span class="muted">이번 턴</span>' : ''}</th>${sides.map((sd) => cell(t, sd)).join('')}</tr>`).join('')
+    + '</tbody></table></div>';
 }
 
 /** 요격기 카드 (14.5): 카운터 그림·공중전 수치·출격 기지(헥스 링크)·목표까지 거리. 누르면 act */
