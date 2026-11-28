@@ -227,6 +227,7 @@ export const CBGB2_RULES: GameRules = {
   attritionAr: nkvdAttritionAr, // 3.5i
   buildLimit: hedgehogLimit, // 3.5k
   // 자유 배치 (freeSetup.ts): 책의 조건을 아는 시나리오는 다 놓아야 그 진영의 배치를 마친다. 자동 배치는 조건에 맞는 헥스에 고르게
+  autoSetupMapFirst: true, // 항공기 자동 배치: 지도 위 기지 먼저, 니콜라예프·남쪽 끝 박스는 다 찼을 때만
   setupBlock: (s, side) => freeSetupBlock(s, side),
   titleTodos: (s) => freeSetupTodo(s),
   autoSetupTitle: (s, side) => freeSetupAuto(s, cbMap(), side),

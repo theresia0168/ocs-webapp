@@ -2660,6 +2660,13 @@ describe('항공기 시작 배치 — 모듈의 Set Up 라벨', () => {
     for (const g of Object.values(groups)) { const b = allowedBases(beginGame(ctx, build('cbgb2-cb-7-3-7-4')), ctx, g); const firstOff = b.findIndex((x) => x.startsWith('off:')); if (firstOff >= 0) expect(b.slice(firstOff).every((x) => x.startsWith('off:')), g.label).toBe(true); }
     // GBII 묶음은 GBII에 오프맵 기지가 없으니 한 기도 박스로 가지 않는다
     expect(s.aircraft.filter((a) => ids.includes(a.id) && a.base?.startsWith('off:'))).toEqual([]);
+    // 남부 묶음과 항공 증원도 지도 위 기지를 먼저 채운다 — 오프맵 기지(니콜라예프·남쪽 끝 박스)에는 지도 위 기지가 다 찬 뒤의 나머지만
+    const live = s.aircraft.filter((a) => !a.dead && a.base);
+    const onMapAir = live.filter((a) => !a.base!.startsWith('off:')).length, offAir = live.filter((a) => a.base!.startsWith('off:')).length;
+    expect(onMapAir).toBeGreaterThan(offAir);
+    const arrivals = live.filter((a) => a.arrivesTurn !== undefined);
+    expect(arrivals.length).toBeGreaterThan(20);
+    expect(arrivals.every((a) => !a.base!.startsWith('off:'))).toBe(true); // 증원의 도착 기지는 지도 위에 고르게
   });
   it("'Orphan units'·'Optional play continuation' 라벨의 항공기는 올리지 않는다", () => {
     const file = JSON.parse(readFileSync(D + 'scenarios/cbgb2-cb-7-3-7-4.json', 'utf8'));

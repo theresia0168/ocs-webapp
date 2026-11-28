@@ -127,6 +127,8 @@ export interface GameRules {
   noExtenders?: boolean;
   /** 게임 전 배치에서 그 진영의 배치를 마치기 전에 할 타이틀 고유 결정 (예: Sicily II 4.4 추축 비밀 배치 헥스). 이유 문자열이면 마칠 수 없음 */
   setupBlock?(s: GameState, side: Side): string | null;
+  /** 항공기 자동 배치: 오프맵 기지가 후보에 있어도 지도 위 기지를 먼저 채우고, 다 차면 오프맵 기지로 (기본은 오프맵 기지가 있으면 모두 거기 — Sicily II) */
+  autoSetupMapFirst?: boolean;
   /** 자동 배치(autoSetupAll)에서 setupBlock이 요구하는 결정을 기본값으로 채움 */
   autoSetupTitle?(s: GameState, side: Side): void;
   /** 상륙정이 항구가 아니어도 적재할 수 있는 오프맵 박스 (예: Sicily II 3.2b Floating Forces) */
