@@ -55,6 +55,7 @@ export const partisanRailCuts = (s: GameState): HexId[] => { const p = cbPeek(s)
 /** 지금 이 헥스에 파르티잔 공격을 못 쓰는 이유 (공통 조건) */
 function common(s: GameState, map: MapData, hex: HexId): string | null {
   if (!cbPeek(s)?.partisans) return '이 판에는 파르티잔 공격이 없음 (4.4)';
+  if (cbPeek(s)?.partisanBan) return '모스크바가 함락된 뒤로는 파르티잔 공격을 할 수 없음 — 소련이 되찾아도 계속 (4.7b)';
   if (phasingSide(s.pos) !== 'allied' || !currentStep(s.pos).id.startsWith('mv.')) return '파르티잔 공격은 소련 이동 페이즈에 (4.4)';
   if (partisansLeft(s) < 1) return '이번 달에 남은 파르티잔 공격이 없음 (4.4)';
   if (!partisanZone(map, hex)) return `GBII 지도의 늪·울창한 숲 헥스에서 ${PARTISAN_RANGE}헥스 안에서만 (4.4)`;

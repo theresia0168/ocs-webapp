@@ -70,7 +70,7 @@ function onStepEnter(s: GameState): void {
   st.rivalsWarned = { turn: s.pos.turn, where: [...(seen?.turn === s.pos.turn ? seen.where : []), ...fresh.map((x) => x.where)] };
   const list = fresh.map((x) => `${x.where} (${x.kind === 'stack' ? '함께 쌓임' : '같은 항공 기지'})`).join(', ');
   logp(s, `2.6b 위반: 헝가리와 루마니아 유닛이 ${list}`);
-  notify(s, '헝가리·루마니아 유닛이 함께 있음 (2.6b)', [list, PENALTY, '자동으로 제거하지 않습니다 — 떼어 놓거나, 규칙대로 두 나라 유닛을 직접 제거하세요'], 'warn');
+  notify(s, '헝가리·루마니아 유닛이 함께 있음 (2.6b)', [`함께 있는 곳: ${list}`, `※ ${PENALTY}`, '▶ 떼어 놓거나, 규칙대로 두 나라 유닛을 제거 (앱이 자동으로 제거하지 않음)'], 'warn');
 }
 
 export const rivalsFeature: CbFeature = { name: '2.6b 헝가리 대 루마니아', onStepEnter };

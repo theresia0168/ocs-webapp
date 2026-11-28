@@ -108,6 +108,8 @@ export interface CbMarkers {
   control?: Record<HexId, Side>;
   /** 4.7 모스크바 함락 효과가 켜져 있다고 알린 상태 */
   moscowFallen?: boolean;
+  /** 4.7b: 모스크바가 한 번이라도 함락됐으면 파르티잔 공격은 끝 (소련이 되찾아도 계속) */
+  partisanBan?: boolean;
   /** 4.5 스탈린과 정부: 있는 헥스, 포획됨, 피난 횟수 (stalin.ts) */
   stalin?: { hex: HexId; captured?: boolean; evacuations?: number };
   /** 2.5 독일의 전략 선택, 5.0 연말 전략 승리 점수 기록 (strategic.ts) */
