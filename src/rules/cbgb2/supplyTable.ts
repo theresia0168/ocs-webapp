@@ -12,6 +12,7 @@ import { halve, holder, moscowFallen } from './control';
 import { ASTRAKHAN, BASKUNCHAK, OIL_GROZNY, OIL_MAIKOP, SEVASTOPOL } from './places';
 import { cbScenario, type CbMapSet } from './state';
 import type { CbFeature } from './feature';
+import { queueSupply } from '../../engine/reinforce';
 import { cbRollStep } from './feature';
 
 /** 2d6 → 표의 행 (2–3, 4–5, 6–8, 9–10, 11–12) */
@@ -152,7 +153,6 @@ function supplyRoll(s: GameState, side: Side): string[] {
   const f = sc.supplyFactor;
   if (f) sp = f.round === 'up' ? Math.ceil(sp * f.mult) : Math.floor(sp * f.mult);
   const who = side === 'axis' ? '추축' : '소련';
-  const hex = supplyEntryHex(s, map, side);
   const why = fixed !== undefined ? '시나리오가 정한 칸' : `지도 세트 ${sets.join('·')}, ${sc.noMainEffort ? '주공 없음' : `주공 ${main}${sets.includes(main) ? ' +2' : ''}`}`;
   const modTxt = mods.map((m) => `, ${m.name} ${m.mod > 0 ? '+' : ''}${m.mod}`).join('');
   // 한 줄에 한 가지: 받은 것이 맨 앞, 굴림의 근거는 '※'(참고)로 뒤에 — index.ts가 묶음별로 모은다
@@ -160,13 +160,31 @@ function supplyRoll(s: GameState, side: Side): string[] {
     `보급 → ${sp} SP`,
     `※ 보급표 2d6 = ${r}${plum ? ' (모스크바 함락: 굴리지 않고 2, 4.7a)' : ''} · 보급 상태 ${status} (${why}${modTxt})${f ? ` · 시나리오 ×${f.mult}` : ''}`,
   ];
-  if (hex && sp > 0) {
-    s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens: sp * 4 });
-    lines.splice(1, 0, `· 놓인 곳: ${hex} (지도 가장자리 진입 헥스)`);
-  } else if (sp > 0) lines.push('▶ 할 일 — 놓을 진입 헥스가 없음: 받은 SP를 직접 배치');
-  cbRollStep({ place: `${who} 보급표 (1.5) — 이번 턴에 받는 SP`, dice: rolled ? [...rolled.dice] : [], mod: `보급 상태 ${status} (${why}${modTxt})${f ? ` · 시나리오 ×${f.mult}` : ''}`, result: `${sp} SP${hex && sp > 0 ? ` → ${hex}` : ''}`, ...(hex && sp > 0 ? { hex } : {}) });
-  logp(s, `${who} 보급표 (1.5): 상태 ${status}, 2d6 ${r} → ${sp} SP${hex ? ` → ${hex}` : ''}`);
+  // 1.8: 받은 SP는 진입 헥스 가운데 플레이어가 고른 곳에 (곳이 하나뿐이면 바로 거기에) — 코어의 '받은 보급 놓기'
+  const places = sp > 0 ? cbSupplyEntryHexes(s, map, side) : [];
+  if (sp > 0) queueSupply(s, side, sp * 4, `${who} 보급표 1.5`, places);
+  if (places.length > 1) {
+    lines.splice(1, 0, `· 놓을 곳 ${places.length}곳 가운데 고름 — 지도 가장자리 진입 헥스와 열린 진입 도시`);
+    lines.push(`▶ 받은 ${sp} SP를 놓을 곳 고르기: 지도의 초록 헥스를 누르거나 할 일 칸에서 (나눠 놓아도 됨)`);
+  } else if (places.length === 1) lines.splice(1, 0, `· 놓인 곳: ${places[0]} (지도 가장자리 진입 헥스)`);
+  else if (sp > 0) lines.push('▶ 놓을 진입 헥스가 없어 받은 SP를 잃음: 필요하면 직접 추가');
+  cbRollStep({ place: `${who} 보급표 (1.5) — 이번 턴에 받는 SP`, dice: rolled ? [...rolled.dice] : [], mod: `보급 상태 ${status} (${why}${modTxt})${f ? ` · 시나리오 ×${f.mult}` : ''}`, result: `${sp} SP${places.length === 1 ? ` → ${places[0]}` : ''}`, ...(places.length === 1 ? { hex: places[0]! } : {}) });
+  logp(s, `${who} 보급표 (1.5): 상태 ${status}, 2d6 ${r} → ${sp} SP`);
   return lines;
+}
+
+/**
+ * 받은 SP를 놓을 수 있는 곳 (1.8): 지도 가장자리 진입 헥스와 열린 진입 도시 — 적 유닛이 있는 곳은 뺀다.
+ * 첫째는 아군 사령부에 가장 가까운 가장자리 헥스 (자동 진행이 쓰는 곳)
+ */
+// 열린 진입 도시의 헥스는 entry.ts가 안다 — 기능 모듈은 서로를 모르므로 index.ts가 이어 준다
+let openCities: (s: GameState, map: MapData, side: Side) => HexId[] = () => [];
+export const setSupplyEntryCities = (f: typeof openCities): void => { openCities = f; };
+export function cbSupplyEntryHexes(s: GameState, map: MapData, side: Side): HexId[] {
+  const free = (h: HexId) => !!map.hex(h) && !s.units.some((u) => u.side !== side && u.hex === h && !u.dead);
+  const best = supplyEntryHex(s, map, side);
+  const cities = openCities(s, map, side);
+  return [...new Set([...(best ? [best] : []), ...cities, ...cbEdgeSources(map, s)[side]])].filter(free);
 }
 
 /** 1.12a 철도 수송량: 지도 세트별 값 + 주공 보너스. 엔진은 수송량이 하나라 쓰는 세트의 합계로 둔다 (세트별 한도·목적지 세트 규칙은 수동) */

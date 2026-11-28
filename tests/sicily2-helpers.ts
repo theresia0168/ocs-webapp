@@ -1,4 +1,5 @@
 // 테스트 도우미: Sicily II 시나리오 5 상륙·공수 대기 (s.sicily 안에 있음)
+import { autoPlaceSupply } from '../src/engine/reinforce';
 import { applyCommand, cmd } from '../src/engine/commands';
 import type { GameState } from '../src/engine/game';
 import type { Ctx } from '../src/engine/supply';
@@ -8,6 +9,7 @@ import { isCombatUnit, stepsLeft } from '../src/engine/units';
 /** 손실 고르기 대기(10.0a 포격·12.8b 보급 부족)가 있으면 앞 유닛부터 자동으로 고름 (진행 테스트용) */
 export function autoLoss(ctx: Ctx, s: GameState): GameState {
   let t = s;
+  if (t.supplyToPlace?.length) { t = structuredClone(t); autoPlaceSupply(t); } // 받은 보급 놓을 곳 고르기 (13.6): 첫째 곳에
   for (let i = 0; i < 50 && t.pendingDisplace; i++) t = applyCommand(ctx, t, cmd('chooseDisplace', t.pendingDisplace.targets[0]!)); // 9.14c·d·f: 가장 가까운 곳
   for (let i = 0; i < 50 && t.pendingLoss; i++) {
     const pl = t.pendingLoss;

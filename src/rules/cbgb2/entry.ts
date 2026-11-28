@@ -57,7 +57,7 @@ export function eastEdgeRail(map: MapData, set: 'GB' | 'EatG'): HexId[] {
 /** Case Blue 지도 세트만 쓰는 판인가 */
 const cbOnly = (s: GameState): boolean => { const sets = cbScenario(s)?.mapSets; return !!sets && sets.length === 1 && sets[0] === 'CB'; };
 
-export interface EntryPoint { rule: string; name: string; side: Side; open: boolean; why: string }
+export interface EntryPoint { rule: string; name: string; side: Side; open: boolean; why: string; /** 그 도시의 헥스 */ hexes: HexId[] }
 
 /** 1.8a·b 가운데 철도 연결로 열리는 진입 도시의 지금 상태. 판에 없는 도시는 빼고 돌려준다 */
 export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoint[] {
@@ -72,7 +72,7 @@ export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoin
     if (!inPlay(city)) return;
     const own = held(city);
     const ok = own && linked();
-    out.push({ rule, name, side, open: ok, why: ok ? need : own ? `${need} — 이어져 있지 않음` : `${side === 'axis' ? '독일' : '소련'}이 가지고 있지 않음` });
+    out.push({ rule, name, side, hexes: [...city], open: ok, why: ok ? need : own ? `${need} — 이어져 있지 않음` : `${side === 'axis' ? '독일' : '소련'}이 가지고 있지 않음` });
   };
   // 1.8a 9: Case Blue 지도만 쓰면 추축 증원은 도시가 아니라 Case Blue 철도 수송량이나 F13.34·G21.35로 들어온다
   if (side === 'axis' && cbOnly(s)) return out;
@@ -90,7 +90,7 @@ export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoin
     const limited = (rule: string, name: string, hex: HexId, cap: string) => {
       if (!inPlay([hex])) return;
       const german = s.units.some((u) => u.side === 'axis' && u.hex === hex && !u.dead);
-      out.push({ rule, name, side, open: !german, why: german ? '독일 유닛이 차지함' : cap });
+      out.push({ rule, name, side, hexes: [hex], open: !german, why: german ? '독일 유닛이 차지함' : cap });
     };
     limited('1.8b 7', '살스크', 'CB G49.21', '턴당 6 RE까지 — 가장자리와 철도로 이어지지 않으면 3 RE (1.8c)');
     limited('1.8b 8', '엘리스타', 'CB H16.19', '턴당 3 RE까지 (1.8c)');

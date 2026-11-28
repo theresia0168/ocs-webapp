@@ -1,4 +1,5 @@
 // Case Blue + GBII: 데이터가 엔진에 올라가는지, 시나리오가 끝까지 진행되는지 점검
+import { applyCommand, cmd } from '../src/engine/commands';
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { hexDistance, setAxialCoords } from '../src/engine/hexgrid';
@@ -11,7 +12,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, cbSupplyEntryHexes, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -1602,7 +1603,7 @@ describe('Case Blue 보급표 (1.5)·철도 수송량 (1.12a)', () => {
     expect(cbRailCap('allied', ['GBII', 'EatG', 'CB'], 1942, 8)).toBe(26); // 10+6+2+8
   });
 
-  it('증원 페이즈에 보급표를 굴려 가장자리 진입 헥스에 SP가 놓인다 (GBII 7.1)', () => {
+  it('증원 페이즈에 보급표를 굴리면 받은 SP를 놓을 곳을 고른다 — 가장자리 진입 헥스와 열린 진입 도시 (GBII 7.1)', () => {
     let s = beginGame(ctx, build('cbgb2-gbii-7-1'));
     s = autoSetupAll(ctx, s);
     const before = { axis: 0, allied: 0 };
@@ -1614,12 +1615,29 @@ describe('Case Blue 보급표 (1.5)·철도 수송량 (1.12a)', () => {
     const rolls = s.log.filter((l) => l.includes('보급표 (1.5)'));
     expect(rolls.length).toBe(2);
     for (const l of rolls) {
-      const m = /상태 (\d+), 2d6 (\d+) → (\d+) SP → (.+)$/.exec(l)!;
+      const m = /상태 (\d+), 2d6 (\d+) → (\d+) SP$/.exec(l)!;
       expect(m, l).toBeTruthy();
       expect(Number(m[1])).toBe(l.includes('추축') ? 8 : 7);
       expect(Number(m[3])).toBe(cbSupplyRoll(l.includes('추축') ? 'axis' : 'allied', Number(m[2]), Number(m[1])));
-      expect(map.hex(m[4]!)!.zone!.startsWith('GB')).toBe(true);
     }
+    // 두 번째 굴림(둘째 플레이어의 증원 페이즈) 직후: 받은 SP가 놓을 곳을 기다린다 — 고르기 전에는 다음 단계로 못 간다
+    const side = phasingSide(s.pos)!;
+    const it = s.supplyToPlace?.find((x) => x.side === side);
+    if (it) {
+      expect(it.hexes.length).toBeGreaterThan(1);
+      expect(it.hexes).toEqual(cbSupplyEntryHexes(s, map, side));
+      expect(it.hexes.every((h) => map.hex(h)!.zone!.startsWith('GB') && !s.units.some((u) => u.side !== side && u.hex === h && !u.dead))).toBe(true);
+      expect(() => advanceStep(ctx, s)).toThrow(/놓을 곳을 먼저/);
+      // 고른 곳에 나눠 놓는다
+      const [a, b] = [it.hexes[0]!, it.hexes.at(-1)!];
+      const at = (h: string) => s.dumps.filter((d) => d.hex === h && d.side === side).reduce((n, d) => n + d.tokens, 0);
+      const total = it.tokens, a0 = at(a), b0 = at(b);
+      s = applyCommand(ctx, s, cmd('placeArrivedSupply', it.id, a, 1));
+      s = applyCommand(ctx, s, cmd('placeArrivedSupply', it.id, b));
+      expect([at(a) - a0, at(b) - b0]).toEqual([1, total - 1]);
+      expect(s.supplyToPlace?.some((x) => x.side === side) ?? false).toBe(false);
+    }
+    expect(it || rolls[1]!.endsWith('→ 0 SP')).toBeTruthy();
   }, 120000);
 
   it('보충표 (1.13): 표 값과 연도 수정', () => {
