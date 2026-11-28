@@ -14,7 +14,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -2534,7 +2534,7 @@ describe('자유 배치 (시나리오 시작)', () => {
     const empty = [...map.hexes.keys()].find((h) => h.startsWith('GB B') && map.isLand(h) && !s.units.some((x) => x.hex === h) && CBGB2_RULES.playArea!(s, map)!.has(h))!;
     const geE = s.units.find((x) => x.side === 'axis' && onMap(x) && x.hex!.startsWith('GB E'));
     expect(freeSetupProblem(s, map, u, ge.hex!)).toBeNull();
-    expect(freeSetupProblem(s, map, u, empty)).toMatch(/지도 B의 다른 독일 유닛/);
+    expect(freeSetupProblem(s, map, u, empty)).toMatch(/지도 B의 다른 추축 유닛/);
     if (geE) expect(freeSetupProblem(s, map, u, geE.hex!)).toMatch(/지도 B/);
     // 할 일 칸에 안내가 뜬다
     expect(CBGB2_RULES.titleTodos!(s, ctx).map((t) => t.text).join(' ')).toMatch(/자유 배치 9개 남음 — '추축 자유 배치' 박스의 유닛을 고르고/);
@@ -2543,7 +2543,7 @@ describe('자유 배치 (시나리오 시작)', () => {
     expect(targets).toContain(ge.hex);
     expect(targets).not.toContain(empty);
     expect(targets.every((h) => h.startsWith('GB B'))).toBe(true);
-    expect(() => applyCommand(ctx, s, cmd('boxToMap', [u.id], [], empty))).toThrow(/지도 B의 다른 독일 유닛/);
+    expect(() => applyCommand(ctx, s, cmd('boxToMap', [u.id], [], empty))).toThrow(/지도 B의 다른 추축 유닛/);
     s = applyCommand(ctx, s, cmd('boxToMap', [u.id], [], ge.hex!));
     expect(s.units.find((x) => x.id === u.id)!.hex).toBe(ge.hex);
     expect(freeSetupLeft(s, 'axis').length).toBe(8);
@@ -2578,8 +2578,62 @@ describe('자유 배치 (시나리오 시작)', () => {
     expect(freeSetupLeft(s, 'allied').length).toBeGreaterThan(0);
     expect(CBGB2_RULES.setupBlock!(s, 'allied')).toBeNull();
     expect(CBGB2_RULES.setupBlock!(s, 'axis')).toBeNull();
-    // 책의 조건을 모르는 유닛은 '자유 배치'라고 단정하지 않는다
-    expect(CBGB2_RULES.titleTodos!(s, ctx).map((t) => t.text).join(' ')).toMatch(/모듈이 지도 밖에 둔 것/);
+    // 앱이 가릴 수 없는 조건은 글로만 보여 준다 (모듈의 라벨 그대로)
+    const todo = CBGB2_RULES.titleTodos!(s, ctx);
+    expect(todo.map((t) => t.text).join(' ')).toMatch(/시나리오의 조건대로 직접 놓기/);
+    expect(todo.map((t) => t.note).join(' ')).toMatch(/Flexible Forces/);
+  });
+});
+
+describe('자유 배치 — 모듈의 Set Up 라벨', () => {
+  it('라벨 → 조건: 지켜야 하는 것 / 플레이어가 지키는 것 / 놓을 곳이 확인되지 않은 것(Orphan)', () => {
+    expect(freeRuleFromLabel('w/ any Russian unit', 'allied')).toMatchObject({ kind: 'must', friendly: true });
+    expect(freeRuleFromLabel('W/ any friendly units', 'axis')).toMatchObject({ kind: 'must', friendly: true });
+    expect(freeRuleFromLabel('Stacked w/ any unit on Map B, N of B22.06', 'axis')).toMatchObject({ kind: 'must', friendly: true, board: 'GB B', northOf: 'GB B22.06' });
+    expect(freeRuleFromLabel('Stacked w/ any unit on Map B', 'axis')).toMatchObject({ kind: 'must', board: 'GB B' });
+    expect(freeRuleFromLabel('Stacked w/ any unit on Map B', 'axis').northOf).toBeUndefined();
+    expect(freeRuleFromLabel('Any hex', 'allied')).toMatchObject({ kind: 'must' });
+    expect(freeRuleFromLabel('Orphan units: GB II', 'allied').kind).toBe('orphan');
+    expect(freeRuleFromLabel('At any Moscow Military District air base', 'allied').kind).toBe('orphan'); // 지상 유닛이 항공기 묶음에 섞여 있던 것
+    expect(freeRuleFromLabel('Flexible Forces', 'axis').kind).toBe('manual');
+    expect(freeRuleFromLabel('N of Donets, at least 5 leg MP from enemy units', 'allied').kind).toBe('manual');
+  });
+  it("GBII 5.3: 'N of B22.06' — B22.06과 그 남쪽의 독일 유닛 헥스는 후보가 아니다", () => {
+    let s = beginGame(ctx, build('cbgb2-gbii-5-3'));
+    const u = freeSetupLeft(s, 'axis')[0]!;
+    s = structuredClone(s);
+    s.setupPhase = { order: ['axis'], idx: 0 };
+    const targets = CBGB2_RULES.boxes!.exitTargets(s, ctx, [u.id], [])!;
+    const refY = map.hex('GB B22.06')!.px.y;
+    expect(targets.length).toBeGreaterThan(5);
+    expect(targets.every((h) => map.hex(h)!.px.y < refY)).toBe(true);
+    const south = s.units.find((x) => x.side === 'axis' && onMap(x) && x.hex!.startsWith('GB B') && map.hex(x.hex!)!.px.y >= refY && x.kind !== 'transport');
+    if (south) expect(freeSetupProblem(s, map, u, south.hex!)).toMatch(/B22\.06보다 북쪽/);
+  });
+  it("GBII 7.2: 'Orphan units'는 놓지 않아도 되는 미배치 유닛 — 배치를 막지 않고, 자동 배치도 건드리지 않는다", () => {
+    let s = beginGame(ctx, build('cbgb2-gbii-7-2'));
+    const left = freeSetupLeft(s, 'allied');
+    expect(left.length).toBe(15);
+    expect(freeSetupMust(s, 'allied')).toEqual([]);
+    expect(CBGB2_RULES.setupBlock!(s, 'allied')).toBeNull();
+    s = structuredClone(s); s.setupPhase = { order: ['allied'], idx: 0 };
+    const todo = CBGB2_RULES.titleTodos!(s, ctx);
+    // 라벨마다 한 줄 ('Orphan units' 14개 + 항공기 묶음에 섞여 있던 1개) — 모두 '놓지 않아도 됨'
+    expect(todo.every((t) => /미배치 유닛 \d+개 — 놓지 않아도 됨/.test(t.text))).toBe(true);
+    expect(todo.map((t) => Number(/(\d+)개/.exec(t.text)![1])).reduce((a, b) => a + b, 0)).toBe(15);
+    expect(todo.some((t) => /Orphan/.test(t.note ?? ''))).toBe(true);
+    s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-2')));
+    expect(freeSetupLeft(s, 'allied').length).toBe(15);
+  });
+  it("Crimea 2: 'W/ any friendly units' — 두 진영 다 아군 유닛이 있는 헥스에", () => {
+    const s = beginGame(ctx, build('cbgb2-crimea2'));
+    for (const side of ['axis', 'allied'] as const) {
+      const must = freeSetupMust(s, side);
+      expect(must.length, side).toBeGreaterThan(0);
+      expect(CBGB2_RULES.setupBlock!(s, side)).toMatch(/유닛이 있는 헥스에 \(W\/ any friendly units\)/);
+    }
+    const done = autoSetupAll(ctx, s);
+    expect([...freeSetupMust(done, 'axis'), ...freeSetupMust(done, 'allied')]).toEqual([]);
   });
 });
 

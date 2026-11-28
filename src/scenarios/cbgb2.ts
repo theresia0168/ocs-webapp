@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { FREE_SETUP_BOX, FREE_SETUP_RULES, TK24_UNITS, CB_PORTS, GUARDS_AIR, KOR_BNS, RONA_BNS, TRAINS, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { FREE_SETUP_BOX, freeRuleFromLabel, type FreeRule, TK24_UNITS, CB_PORTS, GUARDS_AIR, KOR_BNS, RONA_BNS, TRAINS, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -183,7 +183,7 @@ export const FREE_STACKS: Record<string, Array<{ hex: string; side: Side; where:
   'cbgb2-cb-training-stalingrad-relief-operation': [{ hex: 'EatG E1.11', side: 'allied', where: 'EatG E1.11과 그 둘레 (가정 — 2 근위군 21 RE가 한 헥스에 쌓여 있었음)' }],
 };
 
-type Loc = { hex?: string; zone?: string; dead?: boolean; pool?: string; setup?: Side; arrives?: number; arrivesDate?: string; approx?: boolean };
+type Loc = { hex?: string; zone?: string; dead?: boolean; pool?: string; setup?: Side; /** 모듈의 Set Up 창에서 이 유닛이 놓인 묶음의 라벨 (놓는 조건) */ label?: string; arrives?: number; arrivesDate?: string; approx?: boolean };
 type CbUnitRec = { counter: number; id: string; loc: Loc; stepsLost?: number; orientation?: 'move'; mode?: 'reserve'; points?: number; loadedT?: number; extender?: boolean };
 interface CbScenarioFile extends Omit<ScenarioFile, 'units'> {
   units: CbUnitRec[];
@@ -217,6 +217,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   let pooled = 0, approx = 0;
   const start = rules?.startTurn ?? sc.startTurn;
   const freeStacks = FREE_STACKS[sc.id] ?? [];
+  const freeRules: Record<string, FreeRule> = {}; // 자유 배치 박스 유닛의 놓는 조건 (모듈의 Set Up 라벨)
   const freed: Record<string, number> = {};
   const paxNow: Record<Side, number> = { axis: 0, allied: 0 };
   const paxLater: Record<number, Partial<Record<Side, number>>> = {};
@@ -247,7 +248,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     if (r.mode === 'reserve') u.mode = 'reserve';
     if (r.points !== undefined && u.kind === 'transport') u.points = r.points || u.points;
     if (L.dead) { u.dead = true; u.hex = null; }
-    else if (L.setup) u.hex = FREE_SETUP_BOX[u.side];
+    else if (L.setup) { u.hex = FREE_SETUP_BOX[u.side]; if (L.label) freeRules[u.id] = freeRuleFromLabel(L.label, u.side); }
     else if (L.hex && freeStacks.some((f) => f.hex === L.hex && f.side === u.side)) { u.hex = FREE_SETUP_BOX[u.side]; freed[L.hex] = (freed[L.hex] ?? 0) + 1; }
     else if (L.arrives !== undefined) {
       if (L.arrives <= start) u.hex = CB_ARRIVAL_BOX[u.side]; // 시작 턴 증원: 박스에서 바로 배치
@@ -259,9 +260,15 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     if (r.loadedT) dumps.push({ id: `D_${u.id}`, side: u.side, hex: null, tokens: r.loadedT < 0 ? Math.round((u.points ?? 1) * 4) : r.loadedT, onUnitId: u.id });
   }
   for (const side of ['axis', 'allied'] as const) {
-    const n = units.filter((u) => u.hex === FREE_SETUP_BOX[side]).length - freeStacks.filter((f) => f.side === side).reduce((a, f) => a + (freed[f.hex] ?? 0), 0);
-    const rule = FREE_SETUP_RULES[sc.id]?.[side];
-    if (n > 0) notes.push(rule ? `${side === 'axis' ? '추축' : '소련'} 자유 배치 유닛 ${n}개: 게임 전 배치에서 자유 배치 박스의 유닛을 고른 뒤 지도의 강조된 헥스를 눌러 놓음 — ${rule.text}` : `${side === 'axis' ? '추축' : '소련'} 자유 배치 박스에 유닛 ${n}개: 모듈이 지도 밖에 둔 것 — 시나리오 책에서 놓는 곳을 확인하지 못함 (게임 전 배치에서 놓을 수 있고, 놓지 않아도 진행됨)`);
+    // 박스 유닛을 조건의 갈래별로: 지켜야 하는 것 / 플레이어가 지키는 것 / 놓을 곳이 확인되지 않은 것(Orphan)
+    const who = side === 'axis' ? '추축' : '소련';
+    const by = new Map<string, { rule: FreeRule; n: number }>();
+    for (const u of units) { const r = u.hex === FREE_SETUP_BOX[side] ? freeRules[u.id] : undefined; if (r) { const k = `${r.kind}:${r.text}`; (by.get(k) ?? by.set(k, { rule: r, n: 0 }).get(k)!).n++; } }
+    for (const { rule, n } of by.values()) {
+      if (rule.kind === 'must') notes.push(`${who} 자유 배치 유닛 ${n}개: 게임 전 배치에서 자유 배치 박스의 유닛을 고른 뒤 지도의 강조된 헥스를 눌러 놓음 — ${rule.text}`);
+      else if (rule.kind === 'manual') notes.push(`${who} 자유 배치 박스의 유닛 ${n}개: ${rule.text} (게임 전 배치에서 놓음)`);
+      else notes.push(`${who} 자유 배치 박스의 미배치 유닛 ${n}개: ${rule.text} — 놓지 않아도 됨`);
+    }
   }
   for (const f of freeStacks) if (freed[f.hex]) notes.push(`${f.side === 'axis' ? '추축' : '소련'} 유닛 ${freed[f.hex]}개는 자유 배치 박스에서 놓음 — ${f.where}`);
   if (pooled) notes.push(`오프맵 풀·보조 구역의 유닛 ${pooled}개는 올리지 않음 (분견대 풀, 경보 부대, 비상 증원 등 — 수동)`);
@@ -388,8 +395,8 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     const wagon = cf.units.find((x) => x.name === 'Axis Wagon');
     if (wagon && cb.winter41 && cb.winter41.panje.length < 4) cb.wagonTpl = unitFromCb(wagon, CB_ARRIVAL_BOX.axis);
   }
-  // 자유 배치의 조건 (시나리오 책) — freeSetup.ts가 게임 전 배치에서 지키게 한다
-  if (FREE_SETUP_RULES[sc.id]) cb.freeSetup = FREE_SETUP_RULES[sc.id];
+  // 자유 배치 박스 유닛의 놓는 조건 — freeSetup.ts가 게임 전 배치에서 지키게 한다
+  if (Object.keys(freeRules).length) cb.freeSetup = freeRules;
   // 6.2 Kharkov 1942: 24 전차 군단의 본 (조건이 되거나 승리 점수를 내고 들여온다 — tk24.ts)
   if (sc.id === 'cbgb2-cb-6-2') {
     const tpl = TK24_UNITS.map((n) => cf.units.find((x) => x.name === n)).filter((c): c is NonNullable<typeof c> => !!c).map((c) => unitFromCb(c, null));

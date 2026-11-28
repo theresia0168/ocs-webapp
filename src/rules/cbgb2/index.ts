@@ -85,7 +85,7 @@ import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
 import { tk24Feature } from './tk24';
 import { freeSetupAuto, freeSetupBlock, freeSetupExit, freeSetupFeature, freeSetupTargets, freeSetupTodo, isFreeSetupPick } from './freeSetup';
-export { FREE_SETUP_BOX, FREE_SETUP_RULES, freeSetupLeft, freeSetupProblem } from './freeSetup';
+export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSetupProblem, type FreeRule } from './freeSetup';
 export { TK24_ENTRY, TK24_UNITS, tk24EastTrigger, tk24Problem } from './tk24';
 import { cbWeatherParse, rollCbWeather } from './weather';
 import { winter41Feature } from './winter41';
