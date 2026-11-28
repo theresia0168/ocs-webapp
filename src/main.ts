@@ -1830,6 +1830,8 @@ function renderActions(): void {
       + (plan.feed.length ? `<div><b>SP로 일반 보급</b> (12.6c, 일반 보급 범위 밖 유닛)</div>${plan.feed.map(row).join('')}` : '<div class="muted">SP로 일반 보급할 유닛 없음 — 범위 밖 유닛은 손실 판정 (12.8)</div>'));
   }
   if (st.id === 'supply') parts.push('<div class="muted">처리 순서: 탄약 재비축(12.10e) → 일반 보급 확인(12.6, 안 되면 SP로 일반 보급 12.6c) → 보급 부족 유닛 손실 판정(12.8). 결과는 알림 창과 카운터의 \'보급부족\' 표시. 헤더의 \'보급 범위\'로 범위를 볼 수 있음</div>');
+  // 이동 단계: 고른 것이 없으면 무엇을 하는지 먼저 (보급 들여오기 안내 등 다른 줄이 있어도)
+  if (st.groundMove && side && phasingSide(game.pos) === side && !sel.size && !selAir.size && !selShip.size && !parts.some((x) => x.includes('class="pick"'))) parts.push(`<div class="pick">▶ 움직일 유닛을 고르세요 (갈 수 있는 헥스가 파랗게) — 다 움직였으면 '다음 단계 ▶'</div>`);
   if (st.id === 'mv.move' && phasingSide(game.pos) === acting()) parts.push(`<div class="muted">보급 들여오기: 박스(${Object.entries(ctx.rules.supplyBoxes ?? {}).filter(([p, sd]) => sd === acting() && p.startsWith('box:')).map(([p]) => p.slice(4)).join(', ')})를 클릭 → '해상 수송' (남은 수송량 ${fmtTokens(Math.max(0, ctx.rules.seaCap(game, acting()!) * 4 - game.seaCapUsed[acting()!] * 4))}), 또는 오프맵 기지의 수송기로 항공 수송</div>`);
   // 전투
   if ((st.id === 'cb.combat' || st.id === 'ex.combat') && side && !game.pending) {
@@ -2058,9 +2060,13 @@ function hexInfo(hex: HexId): string {
   const vsd = viewerSide();
   const dumps = game.dumps.filter((d) => dumpHex(game, d) === hex && d.tokens > 0 && !(vsd && d.side !== vsd && (d.onUnitId || unitsAt(hex).some((u) => u.side === d.side))));
   if (dumps.length) {
-    const kv: Array<[string, string]> = dumps.map((d): [string, string] => (vsd && d.side !== vsd
-      ? [SIDE_KO[d.side], `있음 — 양은 비공개 ${ruleTip(['4.9a'])}`]
-      : [SIDE_KO[d.side], `<b>${fmtTokens(d.tokens)}</b>${d.onUnitId ? ` · ${esc(game.units.find((u) => u.id === d.onUnitId)?.name ?? d.onUnitId)}에 적재` : ''}`]));
+    // 땅 위 보급은 진영마다 한 줄(합계) — 시나리오의 1SP·5SP 카운터 둘이 따로 보이던 것. 실린 보급은 트럭마다
+    const kv: Array<[string, string]> = [];
+    for (const sd of ['axis', 'allied'] as Side[]) {
+      const ground = dumps.filter((d) => d.side === sd && !d.onUnitId);
+      if (ground.length) kv.push(vsd && sd !== vsd ? [SIDE_KO[sd], `있음 — 양은 비공개 ${ruleTip(['4.9a'])}`] : [SIDE_KO[sd], `<b>${fmtTokens(ground.reduce((a, d) => a + d.tokens, 0))}</b>`]);
+      for (const d of dumps.filter((x) => x.side === sd && x.onUnitId)) kv.push([SIDE_KO[sd], `<b>${fmtTokens(d.tokens)}</b> · ${esc(game.units.find((u) => u.id === d.onUnitId)?.name ?? d.onUnitId!)}에 적재`]);
+    }
     rows.push(card('<span class="hxic">▣</span>', '보급', '', kv, ruleTip(['12.1'])));
   }
   const sides: string[] = [];
