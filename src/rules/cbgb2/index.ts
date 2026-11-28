@@ -243,8 +243,10 @@ export const CBGB2_RULES: GameRules = {
       return on.length || offOk.length ? [...on, ...offOk] : [...live, ...own]; // 그 세트에 기지가 하나도 없으면 아무 곳 (막히지 않게)
     }
     const t = mmdSetupBases(s, ctx, where, own, live) ?? rivalsSetupBases(s, ctx, where, own, live); // 3.4c MMD 항공기의 배치·도착 기지
-    if (t || live.length === off.length || where === 'carrier') return t;
-    return where === 'offmap' && live.length ? live : [...live, ...own];
+    if (t || where === 'carrier') return t;
+    // 지도 위 기지를 먼저, 오프맵 기지(니콜라예프·남쪽 끝 박스)는 맨 뒤 — 자동 배치는 앞에서부터 채우는데 오프맵 기지는 한도가 없어,
+    // 앞에 두면 항공기가 모두 박스로 간다
+    return where === 'offmap' && live.length ? live : [...own, ...live];
   },
   railCap: cbRailCapOf,
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다

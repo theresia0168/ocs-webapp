@@ -2413,7 +2413,7 @@ describe('모스크바 군관구 항공기 (3.4c·d)', () => {
     const ok = CBGB2_RULES.setupBases!(t, ctx, g.where, t.airbases.filter((b) => b.side === 'allied').map((b) => b.hex), [])!;
     expect(ok.length).toBeGreaterThan(0);
     expect(ok.every((h) => inMmdArea(h))).toBe(true);
-    expect(CBGB2_RULES.setupBases!(t, ctx, 'any', ['GB A38.05'], [])).toBeNull();
+    expect(CBGB2_RULES.setupBases!(t, ctx, 'any', ['GB A38.05'], [])).toEqual(['GB A38.05']); // MMD가 아닌 묶음: 지도 위 기지 그대로 (오프맵 기지는 뒤에)
   });
   it('구역 안 기지의 다른 소련 항공기도 같은 제한 (3.4d) — 구역 밖으로 기지 이동은 가능, 구역 밖 기지의 항공기와 독일은 무관', () => {
     const s = build('cbgb2-gbii-7-1');
@@ -2656,6 +2656,10 @@ describe('항공기 시작 배치 — 모듈의 Set Up 라벨', () => {
     expect(ids.length).toBeGreaterThan(20);
     s = autoSetupAll(ctx, s);
     expect(s.aircraft.filter((a) => ids.includes(a.id) && !a.dead).every((a) => a.base?.startsWith('GB '))).toBe(true);
+    // 자동 배치는 지도 위 기지부터 채운다 — 오프맵 기지(니콜라예프·남쪽 끝 박스)로 몰리지 않는다
+    for (const g of Object.values(groups)) { const b = allowedBases(beginGame(ctx, build('cbgb2-cb-7-3-7-4')), ctx, g); const firstOff = b.findIndex((x) => x.startsWith('off:')); if (firstOff >= 0) expect(b.slice(firstOff).every((x) => x.startsWith('off:')), g.label).toBe(true); }
+    // GBII 묶음은 GBII에 오프맵 기지가 없으니 한 기도 박스로 가지 않는다
+    expect(s.aircraft.filter((a) => ids.includes(a.id) && a.base?.startsWith('off:'))).toEqual([]);
   });
   it("'Orphan units'·'Optional play continuation' 라벨의 항공기는 올리지 않는다", () => {
     const file = JSON.parse(readFileSync(D + 'scenarios/cbgb2-cb-7-3-7-4.json', 'utf8'));
