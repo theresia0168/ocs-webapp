@@ -9,7 +9,9 @@
 //   1.8b 7)·8)·11) 살스크·엘리스타·프롤로보: 독일 유닛이 없으면 열림 — 1.8c의 제한(턴당 6 RE·3 RE)은 알림에 적기만 한다.
 //   1.8b 1) 모스크바 — GBII 지도 D·E의 동쪽으로 나가는 철도로  9) 아스트라한 — 소련이 가지고 있으면 (보급원이기도)
 // 지도 가장자리(1.8a 8·1.8b 12)는 area.ts의 cbEntryEdges.
-// 아직 안 넣은 것: 1.8a 6) 폴타바(EatG A1.25 — 도시 헥스 데이터가 없음), 1.8b 2)·3)·6)·10), 1.8c 제한을 실제로 세기.
+//   1.8b 3) 세바스토폴 — 소련이 가지고 있으면 (제한 진입점. '항구가 기능할 때'는 플레이어가 확인 — 알림에 적는다)
+//   1.8b 10) 로스토프 — 아르마비르(J43.35)를 거쳐 마하치칼라(K54.03)까지 철도로. 가정: K54.03까지 철도가 이어지는지만 본다 (그 길이 아르마비르를 지나므로)
+// 아직 안 넣은 것: 1.8a 6) 폴타바(EatG A1.25 — 도시 헥스 데이터가 없음), 1.8b 2) 스탈린그라드·6) 남쪽 끝 박스, 1.8c 제한을 실제로 세기.
 // 가정: '동쪽 지도 가장자리'는 그 지도 세트에서 열 번호가 가장 큰 줄(GBII는 지도 D·E·F의 26열, EatG는 지도 E의 26열)의 철도 헥스.
 //       하리코프의 5)는 C1.11까지 복선으로 이어지는지만 본다 (그 길이 쿠르스크·코노토프를 지나는지는 따로 보지 않음 — 복선이 그 길뿐이라).
 
@@ -21,7 +23,7 @@ import { enemyZoc } from '../../engine/movement';
 import type { Side } from '../../engine/units';
 import { cbOutsideArea } from './area';
 import { holder } from './control';
-import { ASTRAKHAN, KHARKOV, KONOTOP, KURSK, MOSCOW, ROSTOV, SMOLENSK, VELIKIYE_LUKI, VORONEZH } from './places';
+import { ASTRAKHAN, KHARKOV, KONOTOP, KURSK, MOSCOW, ROSTOV, SEVASTOPOL, SMOLENSK, VELIKIYE_LUKI, VORONEZH } from './places';
 import { cbScenario } from './state';
 
 /** 철도로 이어져 있는가 (철도 수송을 쓸 수 있는 길로). doubleOnly면 복선 헥스변만 탄다 */
@@ -99,6 +101,11 @@ export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoin
     limited('1.8b 7', '살스크', 'CB G49.21', '턴당 6 RE까지 — 가장자리와 철도로 이어지지 않으면 3 RE (1.8c)');
     limited('1.8b 8', '엘리스타', 'CB H16.19', '턴당 3 RE까지 (1.8c)');
     limited('1.8b 11', '프롤로보', 'EatG C43.15', '턴당 6 RE까지 — 가장자리와 철도로 이어지지 않으면 3 RE (1.8c)');
+    if (inPlay(SEVASTOPOL)) {
+      const own = held(SEVASTOPOL);
+      out.push({ rule: '1.8b 3', name: '세바스토폴', side, hexes: [...SEVASTOPOL], open: own, why: own ? '항구가 기능할 때만 — 턴당 6 RE까지, 가장자리와 철도로 이어지지 않으면 3 RE (1.8c)' : '소련이 가지고 있지 않음' });
+    }
+    add('1.8b 10', '로스토프', ROSTOV, () => railLinked(s, map, side, ROSTOV, ['CB K54.03'], false), '아르마비르를 거쳐 마하치칼라(K54.03)까지 철도');
     add('1.8b 5', '보로네시', VORONEZH, () => railLinked(s, map, side, VORONEZH, eastEdgeRail(map, 'GB'), true), '동쪽 지도 가장자리와 복선');
   }
   return out;

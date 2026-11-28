@@ -993,6 +993,22 @@ describe('증원 진입 도시 (1.8b 1·9)', () => {
   });
 });
 
+describe('증원 진입 도시 (1.8b 3·10)', () => {
+  it('세바스토폴은 소련이 가지고 있으면 제한 진입점으로, 로스토프는 마하치칼라까지 철도가 이어질 때 열린다', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const pts = cbEntryPoints(s, map, 'allied');
+    const sev = pts.find((p) => p.rule === '1.8b 3'), ros = pts.find((p) => p.rule === '1.8b 10');
+    expect(sev).toBeTruthy(); expect(ros).toBeTruthy();
+    expect(sev!.open).toBe(holder(s, sev!.hexes[0]!) === 'allied' && holder(s, sev!.hexes[1]!) === 'allied');
+    if (sev!.open) expect(sev!.why).toMatch(/6 RE/);
+    // 로스토프: 소련이 가지고 있고 철도가 이어져야 — 독일이 가진 판에서는 닫힘
+    if (holder(s, ros!.hexes[0]!) !== 'allied') expect(ros!.open).toBe(false);
+    // GBII만 쓰는 판에는 나오지 않는다
+    const g = build('cbgb2-gbii-7-1');
+    expect(cbEntryPoints(g, map, 'allied').some((p) => p.rule === '1.8b 3' || p.rule === '1.8b 10')).toBe(false);
+  });
+});
+
 describe('규칙 번호 이름표', () => {
   it('Case Blue + GBII 판의 규칙 번호 툴팁에는 이 타이틀의 이름이 뜬다 — 기능이 내건 절 번호는 모두 이름이 있다', async () => {
     const { ruleTitle } = await import('../src/ui/ruleTitles');
@@ -1464,12 +1480,12 @@ describe('증원 진입 도시의 복선 연결 (1.8a·b)', () => {
     updateControl(only);
     expect(cbEntryPoints(only, map, 'axis')).toEqual([]); // 1.8a 9: 도시가 아니라 철도 수송량·F13.34·G21.35
     expect(entryLines(only, map, 'axis').join(' ')).toMatch(/1\.8a 9.*F13\.34·G21\.35/);
-    expect(cbEntryPoints(only, map, 'allied').map((p) => p.name)).toEqual(['아스트라한', '살스크', '엘리스타']);
+    expect(cbEntryPoints(only, map, 'allied').map((p) => p.name)).toEqual(['아스트라한', '살스크', '엘리스타', '세바스토폴', '로스토프']);
     // 합본에는 하리코프·로스토프도 나온다
     const c = build('cbgb2-cb-7-3-7-4');
     updateControl(c);
     expect(cbEntryPoints(c, map, 'axis').map((p) => p.name)).toContain('하리코프');
-    expect(cbEntryPoints(c, map, 'allied').map((p) => p.name)).toEqual(['모스크바', '아스트라한', '하리코프', '살스크', '엘리스타', '프롤로보', '보로네시']);
+    expect(cbEntryPoints(c, map, 'allied').map((p) => p.name)).toEqual(['모스크바', '아스트라한', '하리코프', '살스크', '엘리스타', '프롤로보', '세바스토폴', '로스토프', '보로네시']);
     expect(entryLines(c, map, 'allied').join(' ')).toMatch(/엘리스타 열림\(턴당 3 RE까지\)/);
     // 독일 유닛이 차지하면 닫힘
     c.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!.hex = 'CB H16.19';
