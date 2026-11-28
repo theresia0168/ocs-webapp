@@ -922,6 +922,19 @@ describe('구역의 위·아래 테두리는 일자 (종이 지도의 테두리)
     expect(ys.length).toBeGreaterThan(8);
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(6);
   });
+  it('GBII 5.1 (지도 C): 위쪽 테두리 — 홀수 열은 C xx.35가 온전히, 짝수 열은 B xx.01이 빠짐없이 반쪽으로 (경계에 이가 빠진 곳이 없다)', () => {
+    const s = build('cbgb2-gbii-5-1');
+    const area = CBGB2_RULES.playArea!(s, map)! as ReadonlySet<string> & { half?: ReadonlySet<string> };
+    // 홀수 열의 맨 윗줄은 데이터에 'GB C열.35' 또는 위쪽 지도의 이름 'GB B열.01'로 들어 있다 (열마다 다름) — 어느 이름이든 온전히 구역 안
+    for (let c = 1; c <= 61; c += 2) {
+      const own = `GB C${c}.35`, id = map.hex(own) ? own : `GB B${c}.01`;
+      expect(area.has(id), id).toBe(true);
+      expect(area.half!.has(id), id).toBe(false);
+      if (map.hex(own)) expect(area.has(`GB B${c}.01`), `B${c}.01`).toBe(false); // 그 위 줄은 구역 밖
+      else expect(area.has(`GB B${c}.02`), `B${c}.02`).toBe(false);
+    }
+    for (let c = 2; c <= 62; c += 2) { expect(area.half!.has(`GB B${c}.01`), `B${c}.01`).toBe(true); expect(area.has(`GB B${c}.02`), `B${c}.02`).toBe(false); }
+  });
   it('구역을 쓰는 모든 시나리오: 반쪽 헥스는 구역 안이고, 한 지도의 반쪽 헥스는 위·아래 한 줄씩뿐', () => {
     for (const id of Object.keys(CBGB2_SCENARIOS)) {
       const s = build(id);
