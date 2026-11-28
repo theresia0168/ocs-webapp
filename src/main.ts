@@ -1848,7 +1848,8 @@ function renderActions(): void {
       const why = game.attackedHexes.includes(selHex) ? '이번 단계에 이미 공격받은 헥스 (9.1c)' : adj.length ? '인접한 아군이 모두 공격할 수 없음' : '인접한 아군 전투 유닛이 없음';
       parts.push(`<div><b>${selHex}</b>: 공격할 수 없음 — ${why}</div>` + (game.attackedHexes.includes(selHex) ? '' : adj.map((u) => `<div class="muted">· ${esc(u.name)} — ${esc(attackerIssue(game, ctx, u, selHex!) ?? '')}</div>`).join('')));
     }
-    if (!t) parts.push(`<div class="pick">▶ 빨간 테두리 = 공격할 수 있는 적 헥스 ${tg.size}곳. 클릭하면 공격할 수 있는 유닛이 모두 골라지고, 빼고 싶은 유닛은 체크를 풀면 됩니다${game.attackedHexes.length ? ` · 회색 = 이번 단계에 공격받은 헥스 ${game.attackedHexes.length}곳 (9.1c)` : ''}</div>`);
+    if (!t && !tg.size) parts.push(`<div class="muted">공격할 수 있는 적 헥스 없음${game.attackedHexes.length ? ` (이번 단계에 공격받은 헥스 ${game.attackedHexes.length}곳은 회색, 9.1c)` : ''} — '다음 단계 ▶'</div>`);
+    else if (!t) parts.push(`<div class="pick">▶ 빨간 테두리 = 공격할 수 있는 적 헥스 ${tg.size}곳. 클릭하면 공격할 수 있는 유닛이 모두 골라지고, 빼고 싶은 유닛은 체크를 풀면 됩니다${game.attackedHexes.length ? ` · 회색 = 이번 단계에 공격받은 헥스 ${game.attackedHexes.length}곳 (9.1c)` : ''}</div>`);
   }
   // 포격
   if (st.id.endsWith('barrage') && side) {
@@ -1907,11 +1908,14 @@ function renderActions(): void {
   if (!parts.length) {
     // 할 일이 따로 없을 때: 무엇을 하면 되는지 먼저 한 줄, 조작법은 접어서 한 줄에 하나씩
     const mv = canMoveAny();
-    const head = mv
+    // 전투·공중전·손실 고르기 등 진행 중인 절차가 있으면 '할 일 없음'이 아니라 그 창에서
+    const busy = (game.pending && game.pending.stage !== 'done') ? '전투' : game.airCombat ? '공중전' : (game.pendingLoss || game.pendingDisplace) ? '손실·이탈 고르기' : game.pendingReturn ? '귀환 기지 고르기' : game.pendingIntercept ? '요격 고르기' : '';
+    const head = busy ? `▶ ${busy} 진행 중 — 열린 창에서 결정하세요 (접었으면 창 머리를 눌러 펼침)`
+      : mv
       ? `▶ 움직일 유닛을 고르세요 (갈 수 있는 헥스가 파랗게) — 다 움직였으면 '다음 단계 ▶'`
       : st.groundMove ? `이 단계에 움직일 수 있는 유닛이 없습니다 — '다음 단계 ▶'` : `이 단계에서 할 일이 없습니다 — '다음 단계 ▶'`;
     const keys = ['카운터 클릭 = 선택', 'Ctrl+클릭 = 추가/빼기', 'Shift+클릭 = 스택(박스) 전체', '더블클릭 = 스택 펼치기', '파란 헥스 클릭(또는 오른쪽 클릭) = 이동', '오른쪽 클릭 = 모드', 'Esc = 선택 해제'];
-    parts.push(`<div class="${mv ? 'pick' : 'muted'}">${head}</div><details class="todonote"><summary class="muted">조작법</summary><ul class="howto">${keys.map((k) => `<li>${k}</li>`).join('')}</ul></details>`);
+    parts.push(`<div class="${mv || busy ? 'pick' : 'muted'}">${head}</div><details class="todonote"><summary class="muted">조작법</summary><ul class="howto">${keys.map((k) => `<li>${k}</li>`).join('')}</ul></details>`);
   }
   $('actions').innerHTML = parts.join('');
 }
