@@ -39,6 +39,7 @@ export { cbHalfHex } from './area';
 import { cbDate } from './calendar';
 import type { CbFeature } from './feature';
 import { cbTakeRollSteps } from './feature';
+import { CBGB2_RULE_NAMES } from './ruleNames';
 import { setSupplyEntryCities } from './supplyTable';
 import { cbEntryPoints } from './entry';
 import { markersFeature } from './markers';
@@ -148,6 +149,7 @@ function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
 export const CBGB2_RULES: GameRules = {
   id: 'cbgb2',
   name: 'Case Blue + GBII',
+  ruleNames: { label: 'Case Blue + GBII', short: 'CB+GBII', names: CBGB2_RULE_NAMES }, // 규칙 번호 툴팁의 이름표
   turnName: (t) => { const d = cbDate(t); return d ? `${d[0]}년 ${d[1]}월 ${d[2]}일` : `${t}턴`; },
 
   // ---- 기능들이 채우는 훅 ----

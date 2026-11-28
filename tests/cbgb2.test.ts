@@ -974,6 +974,19 @@ describe('보충표의 포병 여단 재건 (1.13)', () => {
   });
 });
 
+describe('규칙 번호 이름표', () => {
+  it('Case Blue + GBII 판의 규칙 번호 툴팁에는 이 타이틀의 이름이 뜬다 — 기능이 내건 절 번호는 모두 이름이 있다', async () => {
+    const { ruleTitle } = await import('../src/ui/ruleTitles');
+    const names = CBGB2_RULES.ruleNames!;
+    expect(ruleTitle('1.13', names)).toBe('규칙 1.13 — 보충표 (CB+GBII)');
+    expect(ruleTitle('1.8a', names)).toMatch(/추축 증원 진입 헥스 \(CB\+GBII\)/);
+    expect(ruleTitle('4.5', names)).toMatch(/스탈린과 정부 \(CB\+GBII\) \/ .*\(OCS\)/); // 코어에도 있는 번호는 둘 다
+    for (const f of CB_FEATURES) {
+      for (const m of f.name.matchAll(/(?:^| · )(\d\.\d{1,2}[a-z]?) /g)) expect(names.names[m[1]!], `${f.name}: ${m[1]}`).toBeTruthy();
+    }
+  });
+});
+
 describe('보충표의 독일 트럭 소모 (1.13)', () => {
   it('정규 트럭이 있는 헥스의 버튼으로 1포인트씩 없앤다 — 편제 트럭은 제외, 다 없애면 버튼이 사라진다', () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-5-2')));
