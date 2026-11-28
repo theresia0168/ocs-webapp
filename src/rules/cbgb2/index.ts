@@ -40,7 +40,6 @@ import { cbDate } from './calendar';
 import type { CbFeature } from './feature';
 import { cbTakeRollSteps } from './feature';
 import { cbSupplyEntryHexes } from './supplyTable';
-import { inTraceSupply, supplyCoverage } from '../../engine/supply';
 import { CBGB2_RULE_NAMES } from './ruleNames';
 import { setSupplyEntryCities } from './supplyTable';
 import { cbEntryPoints } from './entry';
@@ -246,12 +245,9 @@ export const CBGB2_RULES: GameRules = {
     return { eq: r.eq, pax: r.pax };
   },
   replsExpireEndOfPhase: false,
-  // 13.5 보충 카운터: 놓는 곳은 일반 보급을 받는 아군 사령부 헥스(21.7)와 증원 진입 헥스(1.8 — 지도 가장자리·열린 진입 도시) 가운데
-  replEntryHexes(s, ctx, side) {
-    const cov = supplyCoverage(s, ctx, side);
-    const hq = s.units.filter((u) => u.side === side && u.kind === 'hq' && !u.dead && !!u.hex && !u.hex.startsWith('box:') && inTraceSupply(s, ctx, u, cov)).map((u) => u.hex!);
-    return [...new Set([...hq, ...cbSupplyEntryHexes(s, ctx.map, side)])];
-  },
+  // 13.5 보충 카운터: 증원으로 도착한다 — 놓는 곳은 증원 진입 헥스(1.8: 지도 가장자리·열린 진입 도시).
+  // 사령부 헥스에 바로 놓는 21.7(Revised Rebuilds)은 Case Blue에서 선택 규칙(6.1c)이라 기본으로는 쓰지 않는다 — 쓰려면 revisedRebuilds: true
+  replEntryHexes: (s, ctx, side) => cbSupplyEntryHexes(s, ctx.map, side),
   // 보충 카운터의 그림 (VASSAL 모듈의 Replacement 카운터)
   replTemplate: (side, kind) => ({
     nationality: side === 'axis' ? 'German' : 'Soviet',

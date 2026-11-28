@@ -1789,19 +1789,24 @@ describe('공용 재건표 (1.2d)', () => {
     // 13.5: 보충은 지도 위 카운터 — 재건할 헥스에 놓인 카운터를 쓴다
     const { placeRepl, replCountersAt, replEntryHexes } = await import('../src/engine/reinforce');
     const entry = replEntryHexes(s, ctx, side);
-    // 놓을 수 있는 곳: 일반 보급을 받는 사령부 헥스(21.7)와 증원 진입 헥스(1.8)
-    expect(entry).toEqual(expect.arrayContaining(cbSupplyEntryHexes(s, map, side)));
+    // 놓을 수 있는 곳: 증원 진입 헥스(1.8)만 — 사령부 헥스에 바로 놓는 21.7은 선택 규칙(6.1c)이라 기본으로는 아니다
+    expect([...entry].sort()).toEqual([...cbSupplyEntryHexes(s, map, side)].sort());
+    expect(CBGB2_RULES.revisedRebuilds).toBeFalsy();
+    expect(entry.length).toBeGreaterThan(0);
+    // 진입 헥스에 놓은 보충이 사령부 헥스까지 왔다고 치고 (이동 모드), 그 헥스에서 재건
     const hex = hq.hex!;
-    if (!entry.includes(hex)) return; // 이 사령부가 보급선 밖이면 여기서는 더 볼 것이 없다
+    const at = entry[0]!;
+    const bring = (kind: 'pax' | 'eq') => { placeRepl(s, ctx, kind, at); const u = s.units.filter((x) => x.kind === 'repl' && x.hex === at).at(-1)!; u.hex = hex; };
     s.repls[side] = { pax: 0, eq: 1, air: 0, choice: 0 };
-    placeRepl(s, ctx, 'eq', hex);
+    expect(() => placeRepl(s, ctx, 'eq', entry.includes(hex) ? 'GB C30.20' : hex)).toThrow(/증원 진입점/);
+    bring('eq');
     expect(s.repls[side].eq).toBe(0);
     const eq = replCountersAt(s, side, hex).eq[0]!;
     expect(eq.images?.[0]).toMatch(/EQ/); // 타이틀의 보충 카운터 그림
     expect(() => rebuildUnit(s, ctx, 'deadHq', hex)).toThrow(/보충 카운터 Eq 1 \+ Pax 1 필요/);
     expect(replCountersAt(s, side, hex).eq.length).toBe(1); // 모자라면 아무것도 안 쓴다
     s.repls[side].pax = 1;
-    placeRepl(s, ctx, 'pax', hex);
+    bring('pax');
     rebuildUnit(s, ctx, 'deadHq', hex);
     expect(replCountersAt(s, side, hex)).toEqual({ pax: [], eq: [] });
     expect(s.units.find((u) => u.id === 'deadHq')!.dead).toBe(false);
