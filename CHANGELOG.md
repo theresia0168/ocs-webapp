@@ -9,6 +9,9 @@
 
 ## [Unreleased]
 
+### 추가
+- Case Blue + GBII 자유 배치 조건 추가 (시나리오 책 확인): 소련의 'With any Russian Unit' 유닛 — GBII 5.1·5.2의 Katy Bde, 5.3의 Rail Arty Rgt, 7.1(6.1·합본 7.1+7.2)의 UR Bde 5·Katy Bde·Rail Arty Rgt — 은 다른 소련 유닛이 있는 헥스에만 놓을 수 있고, 다 놓아야 소련 배치를 마침
+
 ## [0.45.0] - 2026-11-29
 
 ### 추가

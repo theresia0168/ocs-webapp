@@ -2525,7 +2525,7 @@ describe('자유 배치 (시나리오 시작)', () => {
     let s = beginGame(ctx, build('cbgb2-gbii-5-3'));
     expect(freeSetupLeft(s, 'axis').map((u) => u.name).sort()).toEqual(['Ge 177 AG Bn', 'Ge 276 Flak Bn', ...Array(7).fill('Ge Arty Grp')].sort());
     // 추축 차례까지 (소련 먼저 배치)
-    for (let n = 0; n < 4 && setupSide(s) !== 'axis'; n++) { s = structuredClone(s); for (const a of s.aircraft) if (a.setup && s.setupGroups?.[a.setup]?.side === setupSide(s)) a.setup = undefined; s = finishSetupSide(s, ctx); }
+    for (let n = 0; n < 4 && setupSide(s) !== 'axis'; n++) { s = structuredClone(s); for (const a of s.aircraft) if (a.setup && s.setupGroups?.[a.setup]?.side === setupSide(s)) a.setup = undefined; for (const f of freeSetupLeft(s, setupSide(s)!)) s = applyCommand(ctx, s, cmd('boxToMap', [f.id], [], CBGB2_RULES.boxes!.exitTargets(s, ctx, [f.id], [])![0]!)); s = finishSetupSide(s, ctx); }
     expect(setupSide(s)).toBe('axis');
     for (const a of s.aircraft) if (a.setup) a.setup = undefined; // 항공기는 여기서 보지 않는다
     expect(() => finishSetupSide(s, ctx)).toThrow(/자유 배치 박스의 유닛 9개/);
@@ -2562,10 +2562,22 @@ describe('자유 배치 (시나리오 시작)', () => {
     expect(placed.every((x) => x.hex!.startsWith('GB B'))).toBe(true);
     for (const h of new Set(placed.map((x) => x.hex!))) expect(s.units.filter((x) => x.hex === h && x.side === 'axis' && !x.dead && x.kind !== 'transport').reduce((a, x) => a + (x.re ?? 1), 0)).toBeLessThanOrEqual(10.01);
   });
-  it('조건을 모르는 시나리오는 막지 않는다 — 버튼으로 놓을 수 있을 뿐', () => {
-    const s = beginGame(ctx, build('cbgb2-gbii-5-1'));
-    expect(freeSetupLeft(s, 'allied').length).toBe(1);
+  it("GBII 5.1: 소련 Katy Bde는 '다른 소련 유닛이 있는 헥스'에 — 어느 지도든", () => {
+    let s = beginGame(ctx, build('cbgb2-gbii-5-1'));
+    const k = freeSetupLeft(s, 'allied');
+    expect(k.map((u) => u.name)).toEqual(['Sv Katyusha Bde']);
+    expect(CBGB2_RULES.setupBlock!(s, 'allied')).toMatch(/다른 소련 유닛이 있는 헥스/);
+    const targets = CBGB2_RULES.boxes!.exitTargets(s, ctx, [k[0]!.id], [])!;
+    expect(targets.length).toBeGreaterThan(5);
+    expect(targets.every((h) => s.units.some((u) => u.side === 'allied' && u.hex === h && !u.dead))).toBe(true);
+    s = autoSetupAll(ctx, s);
+    expect(freeSetupLeft(s, 'allied')).toEqual([]);
+  });
+  it('조건을 모르는 시나리오(6.7의 Flexible Forces 등)는 막지 않는다 — 놓을 수 있을 뿐', () => {
+    const s = beginGame(ctx, build('cbgb2-gbii-6-7'));
+    expect(freeSetupLeft(s, 'allied').length).toBeGreaterThan(0);
     expect(CBGB2_RULES.setupBlock!(s, 'allied')).toBeNull();
+    expect(CBGB2_RULES.setupBlock!(s, 'axis')).toBeNull();
   });
 });
 

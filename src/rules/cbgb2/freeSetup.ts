@@ -18,12 +18,21 @@ import type { CbFeature } from './feature';
 export const FREE_SETUP_BOX: Record<Side, string> = { axis: 'box:추축 자유 배치', allied: 'box:소련 자유 배치' };
 const STACK_LIMIT = 10;
 
-/** 시나리오 책이 준 조건: 그 지도(헥스 이름 머리)의, 아군 시작 유닛이 있는 헥스에 */
+/** 시나리오 책이 준 조건: 아군 시작 유닛이 있는 헥스에. board가 있으면 그 지도(헥스 이름 머리)에서만 */
 interface FreeRule { board: string; text: string }
 const WITH_ABOVE_B: FreeRule = { board: 'GB B', text: '지도 B의 다른 독일 유닛이 있는 헥스에 (시나리오 책: Stacked with any of the above on Map B)' };
+const WITH_ANY_RUSSIAN: FreeRule = { board: '', text: '다른 소련 유닛이 있는 헥스에 (시나리오 책: With any Russian Unit)' };
+/**
+ * 시나리오 책에서 확인한 것만 넣는다.
+ *   GBII 5.1·5.2: 소련 Katy Bde / 5.3: 소련 Rail Arty Rgt, 추축 AG Bn 177·Flak Bn 276·Arty Grp 7
+ *   GBII 7.1 (6.1과 합본 7.1+7.2가 같은 배치를 쓴다): 소련 UR Bde 5·Katy Bde·Rail Arty Rgt, 추축은 5.3과 같음
+ * 아직 안 넣은 것: 6.7·7.7의 'Flexible Forces — Set Up anywhere East of the Front Line'(전선의 동쪽을 가릴 수 없음)과 나머지 캠페인 시나리오.
+ */
 export const FREE_SETUP_RULES: Record<string, Partial<Record<Side, FreeRule>>> = {
-  'cbgb2-gbii-5-3': { axis: WITH_ABOVE_B }, 'cbgb2-gbii-6-1': { axis: WITH_ABOVE_B }, 'cbgb2-gbii-7-1': { axis: WITH_ABOVE_B },
-  'cbgb2-cb-7-1-7-2': { axis: WITH_ABOVE_B }, 'cbgb2-cb-7-1-7-2-crimea': { axis: WITH_ABOVE_B },
+  'cbgb2-gbii-5-1': { allied: WITH_ANY_RUSSIAN }, 'cbgb2-gbii-5-2': { allied: WITH_ANY_RUSSIAN },
+  'cbgb2-gbii-5-3': { axis: WITH_ABOVE_B, allied: WITH_ANY_RUSSIAN },
+  'cbgb2-gbii-6-1': { axis: WITH_ABOVE_B, allied: WITH_ANY_RUSSIAN }, 'cbgb2-gbii-7-1': { axis: WITH_ABOVE_B, allied: WITH_ANY_RUSSIAN },
+  'cbgb2-cb-7-1-7-2': { axis: WITH_ABOVE_B, allied: WITH_ANY_RUSSIAN }, 'cbgb2-cb-7-1-7-2-crimea': { axis: WITH_ABOVE_B, allied: WITH_ANY_RUSSIAN },
 };
 
 const ruleOf = (s: GameState, side: Side): FreeRule | undefined => cbPeek(s)?.freeSetup?.[side];
@@ -43,7 +52,7 @@ export function freeSetupProblem(s: GameState, map: MapData, u: Unit, hex: HexId
   if (s.units.some((x) => x.side !== u.side && x.hex === hex && !x.dead)) return '적 유닛이 있는 헥스';
   const rule = ruleOf(s, u.side);
   if (rule) {
-    if (!hex.startsWith(rule.board + (/\d$/.test(rule.board) ? '.' : ''))) return rule.text;
+    if (rule.board && !hex.startsWith(rule.board)) return rule.text;
     if (!s.units.some((x) => x.side === u.side && x.hex === hex && !x.dead && x.kind !== 'transport')) return rule.text;
   }
   if (u.kind !== 'transport' && stackRE(s, hex, u.side) + currentRE(u) > STACK_LIMIT) return `스택 한도 ${STACK_LIMIT} RE를 넘음 (4.8a)`;
