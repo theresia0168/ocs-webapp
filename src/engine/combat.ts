@@ -544,7 +544,8 @@ function rsOf(s: GameState, p: PendingCombat): NonNullable<PendingCombat['rs']> 
   const r = isA ? p.result.attacker : p.result.defender;
   if (!isA) {
     // 결과를 받으면 예비 해제 (5.7d), DG (9.12a) — 손실보다 먼저
-    if (r.loss || r.option || (r as { dg?: boolean }).dg) for (const u of sideAlive(s, p, false)) if (u.mode === 'reserve') u.mode = null;
+    // 5.7d: 결과를 받은 '스택'의 예비 마커를 뗌 — 편제 트럭(5.7f)처럼 전투에 끼지 않은 예비 유닛도
+    if (r.loss || r.option || (r as { dg?: boolean }).dg) { const dside = otherSide(p.attackerSide); for (const u of s.units) if (!u.dead && u.side === dside && u.hex === p.defenderHex && u.mode === 'reserve') u.mode = null; }
     if ((r as { dg?: boolean }).dg) { dgHex(s, p.defenderHex, otherSide(p.attackerSide)); logp(s, '방어측 DG (9.12a)'); }
   }
   p.rs = { stage: p.stage as 'attacker' | 'defender', phase: r.loss ? 'loss' : 'option', took: {} };

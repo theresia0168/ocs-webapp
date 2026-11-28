@@ -3414,3 +3414,31 @@ describe('예비 마커는 예비 유닛이 있는 헥스 수로 (5.4a·5.7d)', 
     expect(reserveMarkersFree(s, 'allied')).toBe(0);
   });
 });
+
+describe('5.7d 결과를 받은 스택의 예비 마커', () => {
+  it('방어 헥스의 예비 편제 트럭도 예비가 풀림', () => {
+    const ctx = ctxOf(synth(), ['5.05', '5.06']);
+    let hit = false;
+    for (let seed = 1; seed <= 30 && !hit; seed++) {
+      const tr = makeUnit({ id: 'tr', side: 'axis', name: 'Org Truck', kind: 'transport', organic: true, formation: 'F', faces: { move: { strength: 0, attackCapable: false, ma: 18, mobility: 'truck' } }, points: 1 } as UnitDef, '5.06');
+      tr.mode = 'reserve'; // 5.7f 예외: 편제 트럭은 예비 가능
+      let s = mkState([
+        makeUnit(def('a1', 'allied', 'leg', 4, { faces: { combat: { strength: 20, attackCapable: true, ma: 4, mobility: 'leg' }, move: { strength: 5, attackCapable: true, ma: 8, mobility: 'leg' } } }), '5.05'),
+        makeUnit(def('d1', 'axis', 'leg', 4, { steps: 3, re: 3 }), '5.06', 'combat', 'reserve'), tr,
+      ], { dumps: [{ id: 'da', side: 'allied', hex: '5.05', tokens: 8 }, { id: 'dx', side: 'axis', hex: '5.06', tokens: 8 }] });
+      s.rng.seed = seed;
+      s = goto(ctx, s, 'cb.combat');
+      s = Actions.attack(ctx, s, ['a1'], '5.06');
+      const r = s.pending!.result.defender;
+      if (!(r.loss || r.option)) continue;
+      expect(s.units.find((u) => u.id === 'tr')!.mode).toBe('reserve');
+      s = Actions.attackerChoice(ctx, s, { optionAsLoss: 0 });
+      s = Actions.defenderChoice(ctx, s, { optionAsLoss: 1 });
+      hit = true;
+      const t = s.units.find((u) => u.id === 'tr')!;
+      if (!t.dead && t.hex === '5.06') expect(t.mode).toBeNull();
+      expect(s.units.find((u) => u.id === 'd1')!.mode).not.toBe('reserve');
+    }
+    expect(hit).toBe(true);
+  });
+});
