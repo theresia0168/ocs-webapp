@@ -25,6 +25,7 @@ import { buildLimit, carrierAllows, carrierRefitLimit, shipForbiddenHex, shipMov
 import { mapFlak, noteFlakLoss } from './flak';
 import { truckActions, truckHexActions } from './trucks';
 import { breakdownLimit } from './breakdowns';
+import { traceFormationOf } from './formations';
 import { FF_BOX as LC_BOX, lcCheck } from './landing';
 import { axisDeployAuto, axisDeployBlock, axisDeployCommands, axisDeploySetupBlock, axisDeployTodos, axisDeployTrays } from './axisdeploy';
 
@@ -260,6 +261,7 @@ export const SICILY2_RULES: GameRules = {
   // 3.2c A: 연합 보병 사단은 시칠리아(지도)에 닿기 전엔 분견대를 못 뗌 — 박스·배 위에서는 불가, 상륙 후 이동부터는 됨
   breakdownBlock: (_s, u) => (u.side === 'allied' && u.transportRE !== undefined && (!u.hex || u.hex.startsWith('box:')) ? `${u.name}: 보병 사단은 시칠리아에 닿기 전엔 분견대를 뗄 수 없음 (3.2c A)` : null),
   breakdownLimit, // 1.7b 분견대 카운터 장수
+  traceFormationOf, // 2.4 KG Ens·KG Flrd도 12.6f 편제 (연료 편제는 아님)
   noExtenders: true, // 카운터 시트에 확장기지가 없음 (코어 12.7을 쓰지 않음)
   hexActions: truckHexActions, // 1.6a 편제 트럭 되살리기 (헥스 정보 칸 버튼)
   doHexAction(prev, _ctx, id, hex) {
