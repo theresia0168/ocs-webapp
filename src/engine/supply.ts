@@ -653,9 +653,11 @@ export function formationTraceMisses(s: GameState, ctx: Ctx, side: Side, cov: Su
   const out = new Map<string, string>();
   const byF = new Map<string, Unit[]>();
   for (const u of s.units) {
-    if (u.side !== side || !u.formation || !onMap(u) || !isCombatUnit(u)) continue;
+    if (u.side !== side || !onMap(u) || !isCombatUnit(u)) continue;
+    const f = ctx.rules.traceFormationOf ? ctx.rules.traceFormationOf(s, u) : u.formation;
+    if (!f) continue;
     if (ctx.rules.alwaysSupplied?.(s, ctx.map, u)) continue;
-    (byF.get(u.formation) ?? byF.set(u.formation, []).get(u.formation)!).push(u);
+    (byF.get(f) ?? byF.set(f, []).get(f)!).push(u);
   }
   for (const list of byF.values()) {
     if (list.length < 2) continue;

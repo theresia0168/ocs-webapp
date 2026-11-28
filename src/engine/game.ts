@@ -30,6 +30,8 @@ export interface TitleTodo {
 export interface GameRules {
   /** 이 타이틀 규칙 번호의 짧은 이름 (툴팁). label = 규칙서 앞에 붙는 이름('Sicily II'), short = 괄호 안 표시('시칠리아') */
   ruleNames?: { label: string; short?: string; names: Record<string, string> };
+  /** 12.6f 일반 보급에서 같은 HQ·보급원으로 묶을 다단위 편제 (기본 u.formation). 편제 마커는 없지만 다단위 편제인 유닛 등 — undefined = 묶지 않음 */
+  traceFormationOf?(s: GameState, u: Unit): string | undefined;
   id: string;
   name: string;
   /** 게임 전용 헥스 행동 (예: Case Blue의 Tree Bark Soup·Sausage 마커 놓기). 헥스 정보 칸에 버튼으로 나온다. disabled = 못 하는 이유 */

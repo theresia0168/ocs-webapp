@@ -3557,5 +3557,9 @@ describe('편제는 같은 HQ·보급원으로 일반 보급 (12.6f)', () => {
     expect(s1.units.find((u) => u.id === 'a')!.outOfSupply).toBe(false);
     expect(s1.units.find((u) => u.id === 'b')!.outOfSupply).toBe(true);
     expect(s1.log.some((l) => l.includes('12.6f'))).toBe(true);
+    // 타이틀 훅: 편제 값이 없어도 묶음 (예: 편제 마커 없는 다단위 편제)
+    const ctx2: Ctx = { map, rules: { ...ctx.rules, traceFormationOf: (_s, u) => (u.kind === 'hq' ? undefined : 'KG') } };
+    const s2 = mk(); runSupplyPhase(s2, ctx2, 'allied');
+    expect(s2.units.find((u) => u.id === 'b')!.outOfSupply).toBe(true);
   });
 });
