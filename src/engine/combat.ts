@@ -881,6 +881,13 @@ function displaceHex(s: GameState, map: MapData, from: HexId, side: Side, max: n
  *  - 반올림 단위(1.6c: 1포인트, 2T 트럭이 있으면 0.5포인트). 적재 SP는 1T 단위로 노획
  * 어느 수송 유닛이 노획분을 채울지는 잃는 쪽이 고른다 → 자동으로 '노획 불가(파괴)'부터, 그다음 정규 트럭.
  */
+/** 13.2i: 노획한 수송 포인트 — 이동 페이즈에 노획했으면 바로 움직일 수 있음(새 MP), 다른 페이즈면 다음 자기 이동 페이즈까지 못 움직임. 예비 등 표시는 뗌 (13.2g F) */
+function freshCaptured(s: GameState, t: Unit): void {
+  t.mode = null; t.released = false; t.transportUsed = undefined; t.zocHalt = undefined; t.fuel = 'none';
+  t.mpSpent = 0;
+  t.moved = currentStep(s.pos).groundMove !== 'movement';
+}
+
 function captureTransports(s: GameState, ctx: Ctx, group: Unit[], hex: HexId, side: Side, wagon: boolean): void {
   const en = otherSide(side);
   const rule = ctx.rules.transportCapture;
@@ -911,13 +918,13 @@ function captureTransports(s: GameState, ctx: Ctx, group: Unit[], hex: HexId, si
       continue;
     }
     if (p <= need + 1e-9) {
-      need -= p; t.side = side; t.organic = false; t.formation = undefined;
+      need -= p; t.side = side; t.organic = false; t.formation = undefined; freshCaptured(s, t);
       for (const d of s.dumps.filter((x) => x.onUnitId === t.id)) d.side = side;
       lines.push(`${t.name}: 노획 (${p}포인트)`);
     } else {
       // 일부만 노획: 포인트를 나눈다
       const copy: Unit = structuredClone(t);
-      copy.id = `${t.id}_cap${s.nextId++}`; copy.side = side; copy.points = need; copy.organic = false; copy.formation = undefined;
+      copy.id = `${t.id}_cap${s.nextId++}`; copy.side = side; copy.points = need; copy.organic = false; copy.formation = undefined; freshCaptured(s, copy);
       t.points = p - need;
       s.units.push(copy);
       lines.push(`${t.name}: ${need}포인트 노획, ${t.points}포인트 남음`);

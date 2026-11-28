@@ -3606,3 +3606,24 @@ describe('하역할 수 있는 항구 헥스 (13.2f)', () => {
     expect(() => Actions.unloadTruck(ctx, s2, 't', 2)).toThrow(/13\.2f/);
   });
 });
+
+describe('노획한 수송 포인트의 이동 (13.2i)', () => {
+  it('이동 페이즈에 노획하면 새 MP로 바로 움직일 수 있고, 다른 페이즈면 이번에는 못 움직임', () => {
+    const ctx = ctxOf(synth());
+    const mk = () => { const t = makeUnit({ id: 'tr', side: 'axis', name: 'tr', kind: 'transport', faces: { move: { strength: 0, attackCapable: false, ma: 18, mobility: 'truck' } }, points: 3 } as UnitDef, '5.05'); t.mpSpent = 10; t.moved = true; return mkState([t]); };
+    let seen = 0;
+    for (let seed = 1; seed <= 30 && seen < 1; seed++) {
+      let s = mk(); s.rng.seed = seed; s = goto(ctx, s, 'mv.move');
+      if (phasingSide(s.pos) !== 'allied') s = goto(ctx, advanceStep(ctx, s), 'mv.move');
+      specializedCombat(s, ctx, '5.05', 'allied', false);
+      const cap = s.units.filter((u) => u.side === 'allied' && u.kind === 'transport');
+      if (!cap.length) continue;
+      seen++;
+      for (const u of cap) { expect(u.mpSpent).toBe(0); expect(u.moved).toBe(false); }
+      let c = mk(); c.rng.seed = seed; c = goto(ctx, c, 'cb.combat');
+      specializedCombat(c, ctx, '5.05', 'allied', false);
+      for (const u of c.units.filter((x) => x.side === 'allied' && x.kind === 'transport')) expect(u.moved).toBe(true);
+    }
+    expect(seen).toBe(1);
+  });
+});
