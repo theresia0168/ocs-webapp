@@ -3526,3 +3526,19 @@ describe('보급 경로는 평상시 지형 비용 (12.3d, 17.0c)', () => {
     expect(moved.size).toBeLessThan(clear); // 실제 이동은 진흙 비용 (최소 1헥스만)
   });
 });
+
+describe('직접 보급 인접 헥스는 적 전투 유닛 헥스를 통하지 않음 (12.3c·d)', () => {
+  it('저장소 옆 적 헥스를 거쳐 그 너머 유닛이 보급받지 않음', async () => {
+    const map = synth(Object.fromEntries(['5.04', '4.04', '4.05', '6.04', '6.05'].map((h) => [h, ['mountain']])), [], 12); // 저장소에서 나가는 길은 5.06뿐
+    const ctx = ctxOf(map);
+    const mk = (withEnemy: boolean) => mkState([
+      makeUnit(def('a', 'allied', 'leg', 4), '5.07'),
+      ...(withEnemy ? [makeUnit(def('x', 'axis', 'leg', 4), '5.06')] : []),
+    ], { dumps: [{ id: 'd', side: 'allied', hex: '5.05', tokens: 4 }] });
+    const s0 = mk(false);
+    expect(accessibleDumps(s0, ctx, 'allied', '5.07', s0.units[0]!).length).toBeGreaterThan(0);
+    const s1 = mk(true);
+    // 예전에는 적이 있는 인접 헥스 5.06을 출발점으로 삼아 닿았음
+    expect(accessibleDumps(s1, ctx, 'allied', '5.07', s1.units[0]!).length).toBe(0);
+  });
+});

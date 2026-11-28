@@ -35,7 +35,13 @@ function pathSet(s: GameState, map: MapData, side: Side, starts: HexId[], mp: nu
 
 /** 직접 보급 범위: 보급 헥스(또는 그 인접 헥스, 12.3c)에서 5 MP 안 */
 function drawArea(s: GameState, map: MapData, side: Side, hex: HexId, m: Mobility, z: ZocCtx): Set<HexId> {
-  return pathSet(s, map, side, [hex, ...map.neighbors(hex)], DRAW_MP, m, z);
+  return pathSet(s, map, side, drawStarts(s, map, side, hex), DRAW_MP, m, z);
+}
+
+/** 직접 보급 경로의 끝: 저장소 헥스와 그 인접 헥스 (12.3c — 지형은 상관없음). 적 전투 유닛이 있는 인접 헥스는 경로가 지날 수 없어 뺌 (12.3d) */
+function drawStarts(s: GameState, map: MapData, side: Side, hex: HexId): HexId[] {
+  const en = side === 'axis' ? 'allied' : 'axis';
+  return [hex, ...map.neighbors(hex).filter((n) => !combatUnitsAt(s, n, en).length)].filter((h) => map.hex(h));
 }
 
 /** 사령부 보급 범위 + 인접 (12.3b, 12.3c) */
@@ -52,7 +58,7 @@ function throwArea(s: GameState, map: MapData, hq: Unit, z: ZocCtx): Set<HexId> 
 /** 화면용: 저장소에서 소비 헥스까지 직접 보급 경로 (12.3a — 저장소나 그 인접 헥스에서 5 MP 차량, 적 ZOC는 무효화된 곳만 4.5a B). 없으면 null */
 export function drawPath(s: GameState, ctx: Ctx, side: Side, dumpHexId: HexId, to: HexId): { path: HexId[]; mp: number } | null {
   const z = zctx(s, ctx.map, side);
-  const r = search(s, ctx.map, { side, mobility: 'truck', maxMP: DRAW_MP, starts: [dumpHexId, ...ctx.map.neighbors(dumpHexId)].filter((h) => ctx.map.hex(h)), zocMode: 'block', zoc: z.zoc, negated: z.negated, enterEnemyNonCombat: true, trainbusting: false, unitRules: false, supplyPath: true });
+  const r = search(s, ctx.map, { side, mobility: 'truck', maxMP: DRAW_MP, starts: drawStarts(s, ctx.map, side, dumpHexId), zocMode: 'block', zoc: z.zoc, negated: z.negated, enterEnemyNonCombat: true, trainbusting: false, unitRules: false, supplyPath: true });
   const n = r.get(to);
   if (!n) return null;
   const path = pathTo(r, to);
@@ -616,7 +622,7 @@ export function supplyCoverage(s: GameState, ctx: Ctx, side: Side, sources?: Set
   const { map } = ctx;
   const src = sources ?? traceSources(s, ctx, side);
   const z = zctx(s, map, side);
-  const starts = [...src].flatMap((h) => [h, ...map.neighbors(h)]);
+  const starts = [...new Set([...src].flatMap((h) => drawStarts(s, map, side, h)))];
   const draw = pathSet(s, map, side, starts, DRAW_MP, 'truck', z);
   const byMob = new Map<Mobility, Set<HexId>>([['truck', draw]]);
   const hqs: SupplyCoverage['hqs'] = [];
