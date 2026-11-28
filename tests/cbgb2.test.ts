@@ -1,4 +1,5 @@
 // Case Blue + GBII: 데이터가 엔진에 올라가는지, 시나리오가 끝까지 진행되는지 점검
+import { cbPaxAvailable, cbTakePax } from '../src/rules/cbgb2/state';
 import { holder } from '../src/rules/cbgb2/control';
 import { applyCommand, cmd } from '../src/engine/commands';
 import { readFileSync } from 'node:fs';
@@ -1785,14 +1786,42 @@ describe('공용 재건표 (1.2d)', () => {
     const hq = hqs[0]!, dead = { ...hqs[1]!, id: 'deadHq', name: hqs[1]!.name + ' (dead)', dead: true, hex: null };
     hq.orientation = 'combat'; hq.mode = null;
     s.units.push(dead as any);
+    // 13.5: 보충은 지도 위 카운터 — 재건할 헥스에 놓인 카운터를 쓴다
+    const { placeRepl, replCountersAt, replEntryHexes } = await import('../src/engine/reinforce');
+    const entry = replEntryHexes(s, ctx, side);
+    // 놓을 수 있는 곳: 일반 보급을 받는 사령부 헥스(21.7)와 증원 진입 헥스(1.8)
+    expect(entry).toEqual(expect.arrayContaining(cbSupplyEntryHexes(s, map, side)));
+    const hex = hq.hex!;
+    if (!entry.includes(hex)) return; // 이 사령부가 보급선 밖이면 여기서는 더 볼 것이 없다
     s.repls[side] = { pax: 0, eq: 1, air: 0, choice: 0 };
-    expect(() => rebuildUnit(s, ctx, 'deadHq', hq.hex!)).toThrow(/보충 부족/);
-    expect(s.repls[side]).toMatchObject({ pax: 0, eq: 1 });
-    s.repls[side] = { pax: 1, eq: 1, air: 0, choice: 0 };
-    rebuildUnit(s, ctx, 'deadHq', hq.hex!);
-    expect(s.repls[side]).toMatchObject({ pax: 0, eq: 0 });
+    placeRepl(s, ctx, 'eq', hex);
+    expect(s.repls[side].eq).toBe(0);
+    const eq = replCountersAt(s, side, hex).eq[0]!;
+    expect(eq.images?.[0]).toMatch(/EQ/); // 타이틀의 보충 카운터 그림
+    expect(() => rebuildUnit(s, ctx, 'deadHq', hex)).toThrow(/보충 카운터 Eq 1 \+ Pax 1 필요/);
+    expect(replCountersAt(s, side, hex).eq.length).toBe(1); // 모자라면 아무것도 안 쓴다
+    s.repls[side].pax = 1;
+    placeRepl(s, ctx, 'pax', hex);
+    rebuildUnit(s, ctx, 'deadHq', hex);
+    expect(replCountersAt(s, side, hex)).toEqual({ pax: [], eq: [] });
     expect(s.units.find((u) => u.id === 'deadHq')!.dead).toBe(false);
   }, 60000);
+
+  it('Pax 하나를 쓰는 타이틀 규칙은 그 헥스의 Pax 보충 카운터를 먼저, 없으면 아직 놓지 않은 보충에서', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const hex = s.units.find((u) => u.side === 'allied' && onMap(u))!.hex!;
+    s.repls.allied.pax = 0;
+    expect(cbPaxAvailable(s, 'allied', hex)).toBe(false);
+    expect(cbTakePax(s, 'allied', hex)).toBeNull();
+    s.repls.allied.pax = 1;
+    s.units.push({ ...structuredClone(s.units.find((u) => u.side === 'allied' && onMap(u))!), id: 'Rtest', kind: 'repl', type: 'pax', hex, orientation: 'move', mode: null, dead: false } as any);
+    expect(cbPaxAvailable(s, 'allied', hex)).toBe(true);
+    expect(cbTakePax(s, 'allied', hex)).toMatch(/카운터/);
+    expect(s.units.some((u) => u.id === 'Rtest')).toBe(false);
+    expect(s.repls.allied.pax).toBe(1); // 카운터를 먼저 썼다
+    expect(cbTakePax(s, 'allied', hex)).toMatch(/놓지 않은/);
+    expect(s.repls.allied.pax).toBe(0);
+  });
 
   it('모든 카운터에 값이 나온다', () => {
     const tally: Record<string, number> = {};

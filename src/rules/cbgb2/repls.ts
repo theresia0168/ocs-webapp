@@ -14,7 +14,7 @@ import { currentStep, phasingSide } from '../../engine/sequence';
 import { onMap } from '../../engine/units';
 import { cbDate } from './calendar';
 import { halve, moscowFallen } from './control';
-import { cbMarkers, cbPeek, cbScenario, pickIndex, type CbMapSet } from './state';
+import { cbMarkers, cbPaxAvailable, cbPeek, cbScenario, cbTakePax, pickIndex, type CbMapSet } from './state';
 import { cbMainEffort } from './supplyTable';
 import type { CbFeature } from './feature';
 import { cbRollStep } from './feature';
@@ -81,7 +81,7 @@ export function cheapProblem(s: GameState, map: MapData, hex: HexId): string | n
   if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'reinforcement') return '소련 증원 페이즈에만 (1.13a)';
   if (ch?.usedTurn === s.pos.turn) return '싼 재건은 턴에 한 번 (1.13a)';
   if (ch?.paxTurn !== s.pos.turn) return '이번 턴 보충표에서 Pax를 받지 못했음 — 그 턴에 처음 받은 Pax만 쓸 수 있음 (1.13a)';
-  if (s.repls.allied.pax < 1) return 'Pax 보충이 없음';
+  if (!cbPaxAvailable(s, 'allied', hex)) return 'Pax 보충이 없음 — 이 헥스에 Pax 보충 카운터를 놓거나, 아직 놓지 않은 Pax가 있어야 함';
   if (!cheapPool(s).length) return '데드 파일에 12-2-2·11-1-1·10-0-1 소총 사단이 없음 (1.13a)';
   if (!map.hex(hex)) return '지도 헥스가 아님';
   if (enemyZoc(s, map, 'allied').has(hex)) return '적 ZOC 안에서는 재건 불가 (4.5a K)';
@@ -229,7 +229,7 @@ export const replsFeature: CbFeature = {
     if (bad) throw new RuleError(bad);
     const pool = cheapPool(s);
     const u = pool[pickIndex(s, pool.length)]!;
-    s.repls.allied.pax -= 1;
+    cbTakePax(s, 'allied', hex);
     u.dead = false; u.hex = hex; u.stepsLost = 0; u.mode = null; u.internal = 'ok'; u.outOfSupply = false;
     cbMarkers(s).cheap!.usedTurn = s.pos.turn;
     logp(s, `소련: 싼 보병 재건 (1.13a) — 후보 ${pool.length}개 가운데 ${u.name} → ${hex} (완편, Pax 1)`);

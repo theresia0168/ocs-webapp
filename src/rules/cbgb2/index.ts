@@ -39,6 +39,8 @@ export { cbHalfHex } from './area';
 import { cbDate } from './calendar';
 import type { CbFeature } from './feature';
 import { cbTakeRollSteps } from './feature';
+import { cbSupplyEntryHexes } from './supplyTable';
+import { inTraceSupply, supplyCoverage } from '../../engine/supply';
 import { CBGB2_RULE_NAMES } from './ruleNames';
 import { setSupplyEntryCities } from './supplyTable';
 import { cbEntryPoints } from './entry';
@@ -244,7 +246,17 @@ export const CBGB2_RULES: GameRules = {
     return { eq: r.eq, pax: r.pax };
   },
   replsExpireEndOfPhase: false,
-  replCounters: false, // 임시 (통합 세션): 코어 보충 카운터(13.5)로 옮기기 전까지 예전 숫자 풀 — CB 세션이 옮기면 지움
+  // 13.5 보충 카운터: 놓는 곳은 일반 보급을 받는 아군 사령부 헥스(21.7)와 증원 진입 헥스(1.8 — 지도 가장자리·열린 진입 도시) 가운데
+  replEntryHexes(s, ctx, side) {
+    const cov = supplyCoverage(s, ctx, side);
+    const hq = s.units.filter((u) => u.side === side && u.kind === 'hq' && !u.dead && !!u.hex && !u.hex.startsWith('box:') && inTraceSupply(s, ctx, u, cov)).map((u) => u.hex!);
+    return [...new Set([...hq, ...cbSupplyEntryHexes(s, ctx.map, side)])];
+  },
+  // 보충 카운터의 그림 (VASSAL 모듈의 Replacement 카운터)
+  replTemplate: (side, kind) => ({
+    nationality: side === 'axis' ? 'German' : 'Soviet',
+    images: [side === 'axis' ? (kind === 'pax' ? 'German_Pax_Replacement.png' : 'German_EQ_Replacement.png') : (kind === 'pax' ? 'Sv_Replacement_Pax.png' : 'Sv_Replacement_EQ.png'), null],
+  }),
   airStripsAllowed: true, // 가정값 (시리즈 규칙 15.3)
   portCapacityT: cbPortCapacityT,
   seaRouteBlocked, // 1.7: 같은 바다의 항구끼리만, 바다별 수송량, 남쪽 끝 박스 항구 3 SP

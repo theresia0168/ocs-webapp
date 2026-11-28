@@ -19,7 +19,7 @@ import type { HexId } from '../../engine/hexgrid';
 import { currentStep, phasingSide } from '../../engine/sequence';
 import type { Unit } from '../../engine/units';
 import { cbDate } from './calendar';
-import { cbMarkers, cbPeek, cbScenario } from './state';
+import { cbMarkers, cbPeek, cbScenario, cbPaxAvailable, cbTakePax } from './state';
 import type { CbFeature } from './feature';
 
 type Kind = 'bn' | 'bde';
@@ -82,7 +82,7 @@ export function skiBdeProblem(s: GameState, hex: HexId): string | null {
   if (bad) return bad;
   if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'reinforcement') return '스키 여단은 소련 증원 페이즈에 (3.5j)';
   if (!s.units.some((u) => u.side === 'allied' && !u.dead && u.hex === hex && u.kind === 'hq')) return '소련 HQ가 있는 헥스에서만';
-  if (s.repls.allied.pax < 1) return 'Pax 보충이 없음 (스키 여단 하나에 Pax 1, 3.5j)';
+  if (!cbPaxAvailable(s, 'allied', hex)) return 'Pax 보충이 없음 — 이 헥스에 Pax 보충 카운터를 놓거나, 아직 놓지 않은 Pax가 있어야 함 (스키 여단 하나에 Pax 1, 3.5j)';
   if (skiOnMap(s, 'bde') + 1 > skiLimit(s, 'bde')) return `스키 여단은 동시에 ${skiLimit(s, 'bde')}개까지 (3.5j)`;
   return null;
 }
@@ -137,7 +137,7 @@ export const skiFeature: CbFeature = {
     'ski-bde'(s, _ctx, hex) {
       const bad = skiBdeProblem(s, hex);
       if (bad) throw new RuleError(bad);
-      s.repls.allied.pax -= 1;
+      cbTakePax(s, 'allied', hex);
       s.units.push({ ...structuredClone(cbMarkers(s).ski!.bde!), id: `${PREFIX.bde}${s.nextId++}`, hex, dead: false });
       logp(s, `소련: 스키 여단을 ${hex}에 편성 (3.5j, Pax 1 — 지도 위 ${skiOnMap(s, 'bde')}/${skiLimit(s, 'bde')})`);
     },

@@ -154,3 +154,18 @@ export function setCbMapMarkers(s: GameState, labels: string | string[], list: N
   const mine = new Set(typeof labels === 'string' ? [labels] : labels);
   s.mapMarkers = [...(s.mapMarkers ?? []).filter((m) => !mine.has(m.label)), ...list];
 }
+
+/**
+ * 보충은 지도 위 카운터다 (13.5). Pax 하나를 쓰는 타이틀 규칙(싼 보병 1.13a, 스키 여단 3.5j)은
+ * 그 헥스에 놓인 Pax 보충 카운터(이동 모드)를 먼저 쓰고, 없으면 아직 놓지 않은 보충에서 낸다.
+ */
+const paxCounterAt = (s: GameState, side: Side, hex: HexId) => s.units.find((u) => u.kind === 'repl' && u.type !== 'eq' && u.side === side && u.hex === hex && !u.dead && u.orientation === 'move' && (u.mode === null || u.mode === 'dg'));
+/** 이 헥스에서 쓸 수 있는 Pax가 있는가 */
+export const cbPaxAvailable = (s: GameState, side: Side, hex: HexId): boolean => !!paxCounterAt(s, side, hex) || s.repls[side].pax > 0;
+/** Pax 하나를 쓴다. 반환 = 어디서 냈는지 (기록용), 없으면 null */
+export function cbTakePax(s: GameState, side: Side, hex: HexId): string | null {
+  const c = paxCounterAt(s, side, hex);
+  if (c) { s.units = s.units.filter((u) => u !== c); return '이 헥스의 Pax 보충 카운터'; }
+  if (s.repls[side].pax > 0) { s.repls[side].pax -= 1; return '아직 놓지 않은 Pax'; }
+  return null;
+}
