@@ -108,6 +108,9 @@ export function strategicTotals(s: GameState): { axis: number; allied: number; l
     axis += c.axis; allied += c.allied;
     lines.push(`${KO[now]} (지금 세면): 독일 ${c.axis} · 소련 ${c.allied} — ${c.detail}`);
   }
+  // 4.5: 스탈린과 정부를 피난시킬 때마다 독일이 전략 승리 점수 1
+  const evac = cbPeek(s)?.stalin?.evacuations ?? 0;
+  if (evac) { axis += evac; lines.push(`스탈린 피난 ${evac}회: 독일 +${evac} (4.5)`); }
   return { axis, allied, lines };
 }
 

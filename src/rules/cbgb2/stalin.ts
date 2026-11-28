@@ -44,7 +44,7 @@ function checkCapture(s: GameState): string[] {
   st.captured = true;
   syncStalinMarker(s);
   logp(s, `4.5 스탈린 포획: 독일 공격 가능 유닛이 ${st.hex}에 들어감`);
-  return [`스탈린 포획 (4.5): 독일 공격 가능 유닛이 ${st.hex}에 들어감`, '▶ 승리 점수에 반영 — 시나리오 승리 조건을 보고 직접 (앱이 자동으로 세지 않음)'];
+  return [`스탈린 포획 (4.5): 독일 공격 가능 유닛이 ${st.hex}에 들어감`, '· 승리 점수는 없음 — 독일의 자랑거리일 뿐 (4.5)'];
 }
 
 export const stalinFeature: CbFeature = {

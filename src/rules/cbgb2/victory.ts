@@ -2,7 +2,8 @@
 // 시나리오마다 '독일 VP 합계가 N보다 크면 독일 승리' (src/scenarios/cbgb2.ts의 승리 조건 글에서 N을 읽는다).
 // 헥스 점유로 가리는 시나리오(6.1)는 시나리오의 hexVictory를 읽어 판정한다.
 // EatG·Case Blue 지도를 쓰는 캠페인은 5.0 전략 승리 (strategic.ts).
-// 아직 안 넣은 것: 선택 규칙 비용, 스탈린 포획·피난 점수 (4.5).
+// 스탈린 피난의 독일 +1은 전략 승리 점수(5.0)라 strategic.ts가 센다. 포획은 점수가 없다 (4.5 '자랑거리').
+// 아직 안 넣은 것: 선택 규칙 비용.
 
 import type { GameRules, GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
