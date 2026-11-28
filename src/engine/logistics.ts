@@ -228,7 +228,15 @@ export function makeExtender(s: GameState, ctx: Ctx, truckId: string): void {
   t.kind = 'extender';
   if (!traceSources(s, ctx, t.side).has(t.hex!)) { t.kind = 'transport'; throw new RuleError('지금 보급원·하차 가능 헥스에 연결할 수 없음 (12.7d)'); }
   t.mpSpent += t.faces.move.ma / 2;
-  logp(s, `${t.name}: 확장기지 전환 (12.7)`);
+  // 확장기지는 5포인트 (12.7) — 더 많으면 남는 포인트는 수송 유닛으로 그 자리에 남음 (13.2c 나누기처럼, MP는 쓰지 않음)
+  const p = t.points ?? 5;
+  if (p > 5) {
+    const rest = structuredClone(t);
+    rest.id = `${t.id}_s${s.nextId++}`; rest.kind = 'transport'; rest.points = p - 5; rest.mpSpent = t.mpSpent - t.faces.move.ma / 2;
+    t.points = 5;
+    s.units.push(rest);
+    logp(s, `${t.name}: 확장기지 전환 (12.7) — 5포인트만, 남은 ${p - 5}포인트는 수송 유닛으로`);
+  } else logp(s, `${t.name}: 확장기지 전환 (12.7)`);
 }
 
 export function collapseExtender(s: GameState, exId: string): void {

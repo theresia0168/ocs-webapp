@@ -2300,6 +2300,16 @@ describe('12.7d 확장기지 전환·복귀', () => {
     expect(s.units[0]!.kind).toBe('transport');
     expect(s.units[0]!.mpSpent).toBe(12);
   });
+  it('5포인트보다 많으면 5포인트만 확장기지, 남은 포인트는 수송 유닛으로', () => {
+    const c0 = ctxOf(synth({}, [], 16), ['5.02']);
+    const ctx: Ctx = { ...c0, rules: { ...c0.rules, noExtenders: false } };
+    const big = t5('5.06'); big.points = 7;
+    let s = goto(ctx, mkState([big]), 'mv.move');
+    s = Actions.makeExtender(ctx, s, 't5');
+    expect(s.units.find((u) => u.id === 't5')).toMatchObject({ kind: 'extender', points: 5 });
+    const rest = s.units.find((u) => u.id !== 't5')!;
+    expect(rest).toMatchObject({ kind: 'transport', points: 2, hex: '5.06', mpSpent: 0 });
+  });
 });
 
 describe('13.2c 수송 포인트 나누기·합치기', () => {
