@@ -84,6 +84,8 @@ import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
 import { tk24Feature } from './tk24';
+import { freeSetupAuto, freeSetupBlock, freeSetupFeature } from './freeSetup';
+export { FREE_SETUP_BOX, FREE_SETUP_RULES, freeSetupLeft, freeSetupProblem } from './freeSetup';
 export { TK24_ENTRY, TK24_UNITS, tk24EastTrigger, tk24Problem } from './tk24';
 import { cbWeatherParse, rollCbWeather } from './weather';
 import { winter41Feature } from './winter41';
@@ -143,7 +145,7 @@ export { bindCbMap } from './area';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
+export const CB_FEATURES: CbFeature[] = [freeSetupFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
@@ -224,6 +226,9 @@ export const CBGB2_RULES: GameRules = {
   defenderAr: nkvdDefenderAr, // 3.5i
   attritionAr: nkvdAttritionAr, // 3.5i
   buildLimit: hedgehogLimit, // 3.5k
+  // 자유 배치 (freeSetup.ts): 책의 조건을 아는 시나리오는 다 놓아야 그 진영의 배치를 마친다. 자동 배치는 조건에 맞는 헥스에 고르게
+  setupBlock: (s, side) => freeSetupBlock(s, side),
+  autoSetupTitle: (s, side) => freeSetupAuto(s, cbMap(), side),
   // 시작 배치·도착 기지. 이 판의 지도에 닿지 않는 오프맵 기지(GBII만 쓰는 판의 니콜라예프, Case Blue 남쪽 끝이 없는 판의 남쪽 끝 박스)는 뺀다 —
   // 넣어 두면 자동 배치가 항공기를 닿을 수 없는 박스로 보낸다
   setupBases: (s, ctx, where, own, off) => {

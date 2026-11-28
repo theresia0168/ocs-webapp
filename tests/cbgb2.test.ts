@@ -14,7 +14,7 @@ import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { TITLES } from '../src/titles';
 
@@ -2516,6 +2516,45 @@ describe('플레이 구역은 게임 상태로 판정한다', () => {
     expect(moscowFallen(k)).toBe(false);
     expect(CBGB2_RULES.supplySources(k, map, 'axis').every((h) => h.startsWith('CB K') || h === 'CB H15.01')).toBe(true); // H15.01 = 이음매의 K15.35
     expect(CBGB2_RULES.supplySources(g, map, 'axis').every((h) => h.startsWith('GB '))).toBe(true);
+  });
+});
+
+describe('자유 배치 (시나리오 시작)', () => {
+  it("GBII 5.3: 추축의 AG·Flak 대대와 포병 그룹 7개는 게임 전 배치에서 '지도 B의 다른 독일 유닛이 있는 헥스'에 놓는다 — 다 놓기 전에는 배치를 못 마친다", async () => {
+    const { finishSetupSide, setupSide } = await import('../src/engine/state');
+    let s = beginGame(ctx, build('cbgb2-gbii-5-3'));
+    expect(freeSetupLeft(s, 'axis').map((u) => u.name).sort()).toEqual(['Ge 177 AG Bn', 'Ge 276 Flak Bn', ...Array(7).fill('Ge Arty Grp')].sort());
+    // 추축 차례까지 (소련 먼저 배치)
+    for (let n = 0; n < 4 && setupSide(s) !== 'axis'; n++) { s = structuredClone(s); for (const a of s.aircraft) if (a.setup && s.setupGroups?.[a.setup]?.side === setupSide(s)) a.setup = undefined; s = finishSetupSide(s, ctx); }
+    expect(setupSide(s)).toBe('axis');
+    for (const a of s.aircraft) if (a.setup) a.setup = undefined; // 항공기는 여기서 보지 않는다
+    expect(() => finishSetupSide(s, ctx)).toThrow(/자유 배치 박스의 유닛 9개/);
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('자유 배치'))!;
+    const u = freeSetupLeft(s, 'axis')[0]!;
+    const ge = s.units.find((x) => x.side === 'axis' && onMap(x) && x.hex!.startsWith('GB B') && x.kind === 'combat')!;
+    const empty = [...map.hexes.keys()].find((h) => h.startsWith('GB B') && map.isLand(h) && !s.units.some((x) => x.hex === h) && CBGB2_RULES.playArea!(s, map)!.has(h))!;
+    const geE = s.units.find((x) => x.side === 'axis' && onMap(x) && x.hex!.startsWith('GB E'));
+    expect(freeSetupProblem(s, map, u, ge.hex!)).toBeNull();
+    expect(freeSetupProblem(s, map, u, empty)).toMatch(/지도 B의 다른 독일 유닛/);
+    if (geE) expect(freeSetupProblem(s, map, u, geE.hex!)).toMatch(/지도 B/);
+    const acts = feat.hexActions!(s, map, ge.hex!);
+    expect(acts.length).toBe(3); // 이름별 버튼: AG, Flak, 포병 그룹(남은 7)
+    expect(acts.some((a) => /Arty Grp \(남은 7\)/.test(a.label))).toBe(true);
+    expect(feat.hexActions!(s, map, empty)).toEqual([]);
+    feat.actions![acts[0]!.id]!(s, ctx, ge.hex!);
+    expect(freeSetupLeft(s, 'axis').length).toBe(8);
+    // 자동 배치: 남은 것을 조건에 맞는 헥스에 — 스택 한도를 넘지 않는다
+    s = autoSetupAll(ctx, s);
+    expect(freeSetupLeft(s, 'axis')).toEqual([]);
+    expect(s.setupPhase).toBeFalsy();
+    const placed = s.units.filter((x) => /Arty Grp|177 AG|276 Flak/.test(x.name) && x.side === 'axis' && onMap(x));
+    expect(placed.every((x) => x.hex!.startsWith('GB B'))).toBe(true);
+    for (const h of new Set(placed.map((x) => x.hex!))) expect(s.units.filter((x) => x.hex === h && x.side === 'axis' && !x.dead && x.kind !== 'transport').reduce((a, x) => a + (x.re ?? 1), 0)).toBeLessThanOrEqual(10.01);
+  });
+  it('조건을 모르는 시나리오는 막지 않는다 — 버튼으로 놓을 수 있을 뿐', () => {
+    const s = beginGame(ctx, build('cbgb2-gbii-5-1'));
+    expect(freeSetupLeft(s, 'allied').length).toBe(1);
+    expect(CBGB2_RULES.setupBlock!(s, 'allied')).toBeNull();
   });
 });
 

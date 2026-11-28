@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { TK24_UNITS, CB_PORTS, GUARDS_AIR, KOR_BNS, RONA_BNS, TRAINS, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { FREE_SETUP_BOX, FREE_SETUP_RULES, TK24_UNITS, CB_PORTS, GUARDS_AIR, KOR_BNS, RONA_BNS, TRAINS, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -172,7 +172,6 @@ void END;
 
 /** 증원이 도착해 기다리는 박스 (지도 가장자리 빈 곳에 그림: data/cbgb2/offmap_boxes.json). 1.8 진입 헥스에 수동 배치 */
 export const CB_ARRIVAL_BOX: Record<Side, string> = { axis: 'box:추축 증원', allied: 'box:소련 증원' };
-const FREE_SETUP_BOX: Record<Side, string> = { axis: 'box:추축 자유 배치', allied: 'box:소련 자유 배치' };
 /**
  * 모듈이 한 헥스에 쌓아 둔 배치 묶음 — 실제로는 그 근처에 펼쳐 놓는 유닛들이라 10 RE 스택 한도를 넘는다.
  * 자유 배치 박스로 옮기고 어디에 놓는지 알림으로 적는다. book = 시나리오 책에서 확인한 지시, 아니면 가정.
@@ -258,6 +257,11 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     u.phaseStartHex = u.hex;
     units.push(u);
     if (r.loadedT) dumps.push({ id: `D_${u.id}`, side: u.side, hex: null, tokens: r.loadedT < 0 ? Math.round((u.points ?? 1) * 4) : r.loadedT, onUnitId: u.id });
+  }
+  for (const side of ['axis', 'allied'] as const) {
+    const n = units.filter((u) => u.hex === FREE_SETUP_BOX[side]).length - freeStacks.filter((f) => f.side === side).reduce((a, f) => a + (freed[f.hex] ?? 0), 0);
+    const rule = FREE_SETUP_RULES[sc.id]?.[side];
+    if (n > 0) notes.push(`${side === 'axis' ? '추축' : '소련'} 자유 배치 유닛 ${n}개: 게임 전 배치에서 헥스를 고르고 정보 칸의 '자유 배치' 버튼으로 놓음${rule ? ` — ${rule.text}` : ''}`);
   }
   for (const f of freeStacks) if (freed[f.hex]) notes.push(`${f.side === 'axis' ? '추축' : '소련'} 유닛 ${freed[f.hex]}개는 자유 배치 박스에서 놓음 — ${f.where}`);
   if (pooled) notes.push(`오프맵 풀·보조 구역의 유닛 ${pooled}개는 올리지 않음 (분견대 풀, 경보 부대, 비상 증원 등 — 수동)`);
@@ -384,6 +388,8 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     const wagon = cf.units.find((x) => x.name === 'Axis Wagon');
     if (wagon && cb.winter41 && cb.winter41.panje.length < 4) cb.wagonTpl = unitFromCb(wagon, CB_ARRIVAL_BOX.axis);
   }
+  // 자유 배치의 조건 (시나리오 책) — freeSetup.ts가 게임 전 배치에서 지키게 한다
+  if (FREE_SETUP_RULES[sc.id]) cb.freeSetup = FREE_SETUP_RULES[sc.id];
   // 6.2 Kharkov 1942: 24 전차 군단의 본 (조건이 되거나 승리 점수를 내고 들여온다 — tk24.ts)
   if (sc.id === 'cbgb2-cb-6-2') {
     const tpl = TK24_UNITS.map((n) => cf.units.find((x) => x.name === n)).filter((c): c is NonNullable<typeof c> => !!c).map((c) => unitFromCb(c, null));
