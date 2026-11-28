@@ -2578,6 +2578,8 @@ describe('자유 배치 (시나리오 시작)', () => {
     expect(freeSetupLeft(s, 'allied').length).toBeGreaterThan(0);
     expect(CBGB2_RULES.setupBlock!(s, 'allied')).toBeNull();
     expect(CBGB2_RULES.setupBlock!(s, 'axis')).toBeNull();
+    // 책의 조건을 모르는 유닛은 '자유 배치'라고 단정하지 않는다
+    expect(CBGB2_RULES.titleTodos!(s, ctx).map((t) => t.text).join(' ')).toMatch(/모듈이 지도 밖에 둔 것/);
   });
 });
 

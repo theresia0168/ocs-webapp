@@ -110,8 +110,11 @@ export function freeSetupTodo(s: GameState): Array<{ text: string; note?: string
     const names = [...new Set(left.map((u) => u.name.replace(/^(Ge|Sv|Axis) /, '')))];
     return [{
       side,
-      text: `자유 배치 ${left.length}개 남음 — '${FREE_SETUP_BOX[side].slice(4)}' 박스의 유닛을 고르고, 지도의 초록 헥스를 클릭`,
-      note: `${rule ? `${rule.text}. 다 놓아야 배치를 마칠 수 있음` : '시나리오 책의 배치 지시대로 (놓지 않아도 진행은 됨)'} · ${names.slice(0, 6).join(', ')}${names.length > 6 ? ' …' : ''}`,
+      // 책의 조건을 아는 것만 '자유 배치'라고 부른다. 모르는 것은 모듈이 지도 밖에 둔 유닛일 뿐 — 시작 유닛인지도 확인하지 못했다
+      text: rule
+        ? `자유 배치 ${left.length}개 남음 — '${FREE_SETUP_BOX[side].slice(4)}' 박스의 유닛을 고르고, 지도의 초록 헥스를 클릭`
+        : `'${FREE_SETUP_BOX[side].slice(4)}' 박스에 유닛 ${left.length}개 — 모듈이 지도 밖에 둔 것 (시나리오 책에서 놓는 곳을 확인하지 못함)`,
+      note: `${rule ? `${rule.text}. 다 놓아야 배치를 마칠 수 있음` : '놓으려면 유닛을 고르고 초록 헥스를 클릭. 놓지 않아도 진행됨 — 책의 배치 목록에 없는 유닛일 수 있음'} · ${names.slice(0, 6).join(', ')}${names.length > 6 ? ' …' : ''}`,
       buttons: [] as [],
     }];
   });
