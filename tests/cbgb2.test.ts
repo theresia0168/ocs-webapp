@@ -1,4 +1,5 @@
 // Case Blue + GBII: 데이터가 엔진에 올라가는지, 시나리오가 끝까지 진행되는지 점검
+import { holder } from '../src/rules/cbgb2/control';
 import { applyCommand, cmd } from '../src/engine/commands';
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -2719,10 +2720,19 @@ describe('1941–42년 겨울 (2.3)', () => {
     expect(t0).toBeGreaterThan(5); expect(y0).toBeGreaterThan(3);
     expect(feat.afterWeather!(s, { north: 0, south: 0, limited: false })).toEqual([]);          // 건조: 아무 일 없음
     let l = feat.afterWeather!(s, { north: 1, south: 0, limited: false });                     // 첫 약한 진창
-    expect(l.length).toBe(1); expect(l[0]).toMatch(/^▶ 수레 징발 .*북부 첫 약한 진창/);
+    // 수레 징발: 독일이 가진 도시 헥스를 하나 걸러 하나씩 — 그 헥스에 수레 1포인트가 놓인다
+    const wagons = () => s.units.filter((u) => u.id.startsWith('panje-') && !u.dead);
+    expect(l[0]).toMatch(/^수레 징발 → 수레 \d+포인트$/); expect(l.at(-1)).toMatch(/^※ 수레 징발 .*북부 첫 약한 진창/);
+    const w1 = wagons();
+    const held = [...map.hexes.entries()].filter(([id, h]) => id.startsWith('GB ') && !h.partial && /City/.test(h.features.settlement ?? '') && CBGB2_RULES.playArea!(s, map)?.has(id) !== false && holder(s, id) === 'axis').length;
+    expect(held).toBeGreaterThan(0);
+    expect(w1.length).toBe(Math.ceil(held / 2));
+    expect(w1.every((u) => u.side === 'axis' && u.kind === 'transport' && u.points === 1 && /City/.test(map.hex(u.hex!)!.features.settlement ?? '') && holder(s, u.hex!) === 'axis')).toBe(true);
+    expect(new Set(w1.map((u) => u.hex)).size).toBe(w1.length);
     expect(feat.afterWeather!(s, { north: 1, south: 0, limited: false })).toEqual([]);          // 두 번째는 없음
     l = feat.afterWeather!(s, { north: 2, south: 1, limited: false });                         // 첫 진창 (남부는 이 시나리오에 없음)
-    expect(l.length).toBe(1); expect(l[0]).toMatch(/북부 첫 진창/);
+    expect(l.at(-1)).toMatch(/북부 첫 진창/);
+    expect(wagons().length).toBe(w1.length * 2); // 두 번째 징발도 같은 도시들에서
     expect(steps()).toBe(s0); expect(trucks()).toBe(t0);
     l = feat.afterWeather!(s, { north: 3, south: 1, limited: false });                         // 진창 뒤 첫 결빙: 트럭 소모 + 동상
     expect(l.some((x) => /트럭 소모/.test(x))).toBe(true);

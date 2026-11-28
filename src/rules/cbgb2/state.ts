@@ -70,6 +70,8 @@ export interface CbMarkers {
   paxArrivals?: Record<number, Partial<Record<import('../../engine/units').Side, number>>>;
   /** 1.13 보충표의 트럭 증원에 쓸 본 (진영별 트럭 카운터 — 증원 박스에 놓인 채로) */
   truckTpl?: Partial<Record<import('../../engine/units').Side, import('../../engine/units').Unit>>;
+  /** 2.3a 수레 징발로 생기는 수레 포인트의 본 (추축 수레 카운터) */
+  wagonTpl?: import('../../engine/units').Unit;
   /** 2.6f 노획 열차: 카운터의 본, 이미 생긴 열차 이름, 1942년 2월 1일 제거를 마쳤는가 */
   trains?: { tpl: Record<string, import('../../engine/units').Unit>; made: string[]; done?: boolean };
   /** 2.6h 도착해서 빼 둔 KG Scherer의 유닛 id (놓은 뒤에도 남는다 — 한 번만) */

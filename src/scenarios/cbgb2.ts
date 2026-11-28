@@ -380,6 +380,9 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     const tpl: Partial<Record<Side, Unit>> = {};
     for (const [side, name] of [['axis', 'Axis Truck'], ['allied', 'Sv Truck']] as const) { const c = cf.units.find((x) => x.name === name); if (c) tpl[side] = unitFromCb(c, CB_ARRIVAL_BOX[side]); }
     if (tpl.axis || tpl.allied) cb.truckTpl = tpl;
+    // 2.3a 수레 징발에 쓸 본 (1941년 겨울이 아직 남은 판만)
+    const wagon = cf.units.find((x) => x.name === 'Axis Wagon');
+    if (wagon && cb.winter41 && cb.winter41.panje.length < 4) cb.wagonTpl = unitFromCb(wagon, CB_ARRIVAL_BOX.axis);
   }
   // 2.6f 노획 열차의 본 (1942년 2월 1일 전에 시작하는 판만)
   if (d && d[0] * 10000 + d[1] * 100 + d[2] < 19420201) {

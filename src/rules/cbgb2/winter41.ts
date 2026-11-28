@@ -1,5 +1,5 @@
 // Case Blue + GBII 2.3 1941–42년 겨울 (Weather of 1941-42): 날씨 결정 단계에 그 날씨가 처음 나온 턴에 한 번씩.
-//   2.3a 수레 징발 (첫 약한 진창·첫 진창, 지도 세트별)   — 수만 알려 주고 놓기는 수동 (도시 점유를 앱이 모른다)
+//   2.3a 수레 징발 (첫 약한 진창·첫 진창, 지도 세트별)   — 독일이 가진 대·소도시 헥스를 북서쪽부터 하나 걸러 하나씩, 그 헥스에 수레 1포인트
 //   2.3b 트럭 소모 (진창 뒤 첫 결빙, 지도 전체)          — 독일 트럭 포인트마다 주사위, 1이면 제거
 //   2.3c 동상 (1941년 첫 결빙)                           — 추축 보병 사단마다 주사위, 1–3이면 1스텝 손실
 //   2.3d 얼어붙은 엔진 (첫 보통·강한 결빙)               — 추축 노란 기호(기갑류) 유닛마다 주사위, 1–2면 제거
@@ -10,7 +10,10 @@ import { logp } from '../../engine/game';
 import { d6 } from '../../engine/rng';
 import { loseStep } from '../../engine/supply';
 import { onMap, type Unit } from '../../engine/units';
+import type { HexId } from '../../engine/hexgrid';
+import { cbMap, cbOutsideArea } from './area';
 import { cbDate } from './calendar';
+import { holder } from './control';
 import { cbMarkers, cbPeek, cbScenario } from './state';
 import type { CbFeature } from './feature';
 import type { CbWeather } from './weather';
@@ -26,6 +29,27 @@ export function winter41Initial(y: number, m: number): Winter41 {
   if (y > 1941 || m >= 12) return { panje: all, mudSeen: true, trucks: true, frost: true, engines: true };
   if (m === 11) return { panje: all, mudSeen: true, trucks: true, frost: true, engines: false };
   return { panje: [], mudSeen: false, trucks: false, frost: false, engines: false };
+}
+
+/**
+ * 2.3a: 그 지역의 지도 세트마다, 독일이 가진 대·소도시 헥스를 북서쪽 구석부터 차례로 훑어 '수레…건너뜀…수레…' 식으로 고른다.
+ * 훑는 순서는 줄(위에서 아래로) 안에서 왼쪽부터. 돌려주는 것은 수레가 생기는 헥스와 훑은 도시 헥스 수
+ */
+export function panjeHexes(s: GameState, region: '북부' | '남부'): { hexes: HexId[]; cities: number } {
+  const map = cbMap();
+  if (!map) return { hexes: [], cities: 0 };
+  const sets = cbScenario(s)?.mapSets;
+  const prefixes = (region === '남부' ? [['CB', 'CB ']] : [['GBII', 'GB '], ['EatG', 'EatG ']]).filter(([set]) => !sets?.length || sets.includes(set as never)).map(([, p]) => p!);
+  const out: HexId[] = [];
+  let cities = 0;
+  for (const pre of prefixes) {
+    const held = [...map.hexes.entries()].filter(([id, h]) => id.startsWith(pre) && !h.partial && (h.features.settlement === 'majorCity' || h.features.settlement === 'minorCity') && !cbOutsideArea(id, s) && holder(s, id) === 'axis');
+    const band = map.grid.dy; // 같은 줄로 치는 높이
+    held.sort(([, a], [, b]) => Math.round(a.px.y / band) - Math.round(b.px.y / band) || a.px.x - b.px.x);
+    cities += held.length;
+    held.forEach(([id], i) => { if (i % 2 === 0) out.push(id); });
+  }
+  return { hexes: out, cities };
 }
 
 const isGermanTruck = (u: Unit) => u.side === 'axis' && u.kind === 'transport' && u.nationality === 'German' && u.faces.move.mobility === 'truck' && !/Wagon/i.test(u.name);
@@ -50,8 +74,19 @@ function afterWeather(s: GameState, w: CbWeather): string[] {
       const key = `${name}:${kind}`;
       if (w41.panje.includes(key) || !(g === idx || lastTurn)) continue;
       w41.panje.push(key);
-      lines.push(`▶ 수레 징발 (2.3a) — ${name} 첫 ${kind}${g === idx ? '' : ' (12월 29일까지 안 일어나 지금 실행)'}: 독일이 가진 대·소도시를 북서쪽부터 하나 걸러 하나씩 세어, 도시마다 수레 1포인트 놓기`);
-      logp(s, `2.3a 수레 징발: ${name} 첫 ${kind} (수레 포인트는 수동)`);
+      const why = `${name} 첫 ${kind}${g === idx ? '' : ' (12월 29일까지 안 일어나 지금 실행)'}`;
+      const tpl = cbPeek(s)?.wagonTpl;
+      const { hexes, cities } = panjeHexes(s, name);
+      if (!tpl) {
+        lines.push(`▶ 수레 징발 (2.3a) — ${why}: 독일이 가진 대·소도시를 북서쪽부터 하나 걸러 하나씩 세어, 도시마다 수레 1포인트 놓기`);
+        logp(s, `2.3a 수레 징발: ${why} (수레 포인트는 수동)`);
+        continue;
+      }
+      for (const hex of hexes) s.units.push({ ...structuredClone(tpl), id: `panje-${s.nextId++}`, hex, points: 1, dead: false });
+      lines.push(`수레 징발 → 수레 ${hexes.length}포인트`);
+      if (hexes.length) lines.push(`· 놓인 곳: ${hexes.slice(0, 10).join(', ')}${hexes.length > 10 ? ` … 외 ${hexes.length - 10}곳` : ''}`);
+      lines.push(`※ 수레 징발 (2.3a) — ${why}: 독일이 가진 대·소도시 헥스 ${cities}곳을 북서쪽부터 하나 걸러 하나씩, 그 헥스에 수레 1포인트`);
+      logp(s, `2.3a 수레 징발: ${why} — 도시 헥스 ${cities}곳 → 수레 ${hexes.length}포인트${hexes.length ? ` (${hexes.join(', ')})` : ''}`);
     }
   }
   const anyMud = regions.some(([, g]) => g === 1 || g === 2);
