@@ -6,12 +6,14 @@
 // 아직 안 넣은 것: 선택 규칙 비용.
 
 import type { GameRules, GameState } from '../../engine/game';
+import { logp } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { inTraceSupply, supplyCoverage } from '../../engine/supply';
 import type { Side } from '../../engine/units';
 import { axisVpCities, holder, updateControl } from './control';
-import { cbScenario } from './state';
+import { cbMarkers, cbPeek, cbScenario } from './state';
+import type { CbFeature } from './feature';
 import { strategicAtTurnEnd, strategicTotals, usesStrategic } from './strategic';
 
 /** 시나리오 승리 조건 글에서 기준 점수 */
@@ -86,9 +88,32 @@ export function placeVpCount(s: GameState, ctx: { map: MapData; rules: GameRules
     }
     lines.push(`${side === 'axis' ? '독일' : '소련'} ${vp[side]} VP (차지한 곳만 센 부분 합계): ${got.join(', ') || '없음'}`);
   }
+  // 한 번이라도 점령한 헥스 (끝까지 지킬 필요 없음) — placeVpFeature가 단계마다 적어 둔 것
+  if (pv.taken) {
+    const got = (cbPeek(s)?.takenVp ?? []).filter((h) => pv.taken!.hexes.includes(h));
+    vp[pv.taken.side] += got.length * pv.taken.vp;
+    lines.push(`${pv.taken.side === 'axis' ? '독일' : '소련'} +${got.length * pv.taken.vp} VP: 시나리오 동안 점령한 ${pv.taken.name} 헥스 ${got.length}/${pv.taken.hexes.length} (끝까지 지킬 필요 없음)`);
+  }
   lines.push('자동으로 세지 않는 것 — 직접 더하거나 빼세요:', ...pv.manual.map((m) => `· ${m}`));
   return { vp, lines };
 }
+
+/**
+ * 시나리오 동안 '한 번이라도 점령'으로 세는 헥스를 단계마다 확인해 적어 둔다 (끝까지 지킬 필요가 없어, 게임 끝의 상태만 봐서는 셀 수 없다).
+ * 가정: 점령 = 그 진영의 전투·포병·HQ 유닛이 그 헥스에 있음. 한 단계 안에서 들어갔다 나온 것은 잡지 못한다.
+ */
+export const placeVpFeature: CbFeature = {
+  name: '시나리오 승리 점수 — 한 번이라도 점령한 헥스',
+  onStepEnter(s) {
+    const t = cbScenario(s)?.placeVp?.taken;
+    if (!t) return;
+    const got = cbPeek(s)?.takenVp ?? [];
+    const fresh = t.hexes.filter((h) => !got.includes(h) && s.units.some((u) => u.side === t.side && u.hex === h && !u.dead && (u.kind === 'combat' || u.kind === 'artillery' || u.kind === 'hq')));
+    if (!fresh.length) return;
+    cbMarkers(s).takenVp = [...got, ...fresh];
+    for (const h of fresh) logp(s, `승리 점수: ${t.side === 'axis' ? '독일' : '소련'}이 ${t.name} 헥스 ${h} 점령 — +${t.vp} VP (끝까지 지킬 필요 없음)`);
+  },
+};
 
 /** 합본 시나리오의 구역별 독립 승리 조건을 지금 상태로 (시나리오의 areaVictory). 줄만 돌려준다 — 승패는 바꾸지 않는다 */
 export function areaVictoryLines(s: GameState): string[] {

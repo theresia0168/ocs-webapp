@@ -2226,6 +2226,32 @@ describe('스탈린의 후퇴 금지 (4.2)', () => {
   });
 });
 
+describe('6.2 Kharkov 1942 — 한 번이라도 점령한 하리코프 헥스', () => {
+  it('소련 유닛이 하리코프 헥스에 들어가면 헥스마다 +1, 떠나도 남는다', () => {
+    const s = build('cbgb2-cb-6-2');
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('시나리오 승리 점수'))!;
+    feat.onStepEnter!(s);
+    expect(cbMarkers(s).takenVp ?? []).toEqual([]);
+    const base = placeVpCount(s, ctx).vp.allied;
+    const sv = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat')!;
+    const home = sv.hex;
+    for (const u of s.units) if (u.hex === KHARKOV[0]) u.hex = null;
+    sv.hex = KHARKOV[0]!;
+    feat.onStepEnter!(s);
+    expect(cbMarkers(s).takenVp).toEqual([KHARKOV[0]]);
+    sv.hex = home; // 떠나도 점수는 남는다
+    feat.onStepEnter!(s);
+    const c = placeVpCount(s, ctx);
+    expect(c.vp.allied - base).toBe(1);
+    expect(c.lines.some((l) => /점령한 하리코프 헥스 1\//.test(l))).toBe(true);
+    expect(s.log.some((l) => /하리코프 헥스 .* 점령 — \+1 VP/.test(l))).toBe(true);
+    // 다른 시나리오에서는 아무 일도 없다
+    const o = build('cbgb2-gbii-5-1');
+    feat.onStepEnter!(o);
+    expect(cbMarkers(o).takenVp).toBeUndefined();
+  });
+});
+
 describe('6.2 Kharkov 1942의 승리 점수 (차지한 곳 부분 합계)', () => {
   it('보급선 있는 유닛이 차지하면 전액, 보급선 없이 차지하면 낮은 점수, 못 세는 항목은 글로', () => {
     const s = build('cbgb2-cb-6-2');
