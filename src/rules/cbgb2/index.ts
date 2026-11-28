@@ -244,6 +244,7 @@ export const CBGB2_RULES: GameRules = {
     return { eq: r.eq, pax: r.pax };
   },
   replsExpireEndOfPhase: false,
+  replCounters: false, // 임시 (통합 세션): 코어 보충 카운터(13.5)로 옮기기 전까지 예전 숫자 풀 — CB 세션이 옮기면 지움
   airStripsAllowed: true, // 가정값 (시리즈 규칙 15.3)
   portCapacityT: cbPortCapacityT,
   seaRouteBlocked, // 1.7: 같은 바다의 항구끼리만, 바다별 수송량, 남쪽 끝 박스 항구 3 SP

@@ -73,6 +73,8 @@ export interface UnitDef {
   repl?: 'pax' | 'eq';
   /** 수송 유닛 크기 (13.2) */
   points?: number;
+  /** 보충 카운터가 속한 보충 그룹 (GameRules.replGroupOf — 예: Sicily II 1.7a 진영) */
+  replGroup?: string;
   /** 편제 소속 트럭 (13.2g) */
   organic?: boolean;
   /** 분견대 (20.0) */

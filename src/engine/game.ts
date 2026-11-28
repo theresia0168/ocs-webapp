@@ -218,6 +218,15 @@ export interface GameRules {
   rebuildCost(u: Unit): { eq: number; pax: number };
   /** 보충을 국적 그룹별로 따로 받고 그 그룹 유닛만 재건 (예: Sicily II 1.7a — 미군·영연방, 독일·이탈리아). 반환 = replGroups의 그룹 이름 */
   replGroupOf?(nationality: string | undefined): string;
+  /**
+   * 보충을 지도 위 카운터로 (13.5): 받은 Pax·Eq는 증원 페이즈에 카운터로 놓고, 재건은 그 헥스의 카운터를 씀. 기본 true.
+   * false면 예전처럼 숫자 풀에서 바로 씀 (타이틀이 아직 카운터 방식으로 옮기지 않았을 때)
+   */
+  replCounters?: boolean;
+  /** 보충 카운터를 놓을 수 있는 헥스 (없으면 21.7: 일반 보급을 받는 아군 사령부 헥스) */
+  replEntryHexes?(s: GameState, ctx: { map: MapData; rules: GameRules }, side: Side, group?: string): HexId[] | null;
+  /** 보충 카운터의 모양 (이름·그림·국적·수치). 없으면 기본: 전투력 0(공격 가능)·도보 MA 5·1/4 RE */
+  replTemplate?(side: Side, kind: 'pax' | 'eq', group?: string): Partial<import('./units').UnitDef>;
   /** 보충은 저장 불가 (Sicily II) */
   replsExpireEndOfPhase: boolean;
   /** 오프맵 항공 기지 → 진입점(AEP) 거리 조회 */

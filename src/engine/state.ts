@@ -304,6 +304,9 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
     if (pools.some((p) => p.pax || p.eq || p.air || p.choice)) logp(s, '쓰지 않은 보충 소멸 (저장 불가)');
     s.repls[side] = { pax: 0, eq: 0, air: 0, choice: 0 };
     for (const g of groups) if (s.replsGroup?.[g]) s.replsGroup[g] = { pax: 0, eq: 0, air: 0, choice: 0 };
+    // 보충 카운터도 이 페이즈가 끝나면 사라짐 (저장 불가)
+    const left = s.units.filter((u) => u.side === side && u.kind === 'repl' && !u.dead);
+    if (left.length) { const ids = new Set(left.map((u) => u.id)); s.units = s.units.filter((u) => !ids.has(u.id)); logp(s, `쓰지 않은 보충 카운터 ${left.length}개 소멸 (저장 불가)`); }
   }
   const prevKey = `${s.pos.playerTurn}:${st.phase}`;
   s.pos = nextPos(s.pos);
@@ -608,6 +611,8 @@ export const Actions = {
   rollCombat: (_ctx: Ctx, p: GameState) => act(p, (s) => C.rollCombat(s)),
   /** 9.14c 수송 포인트 이탈 위치 (소유자) */
   chooseDisplace: (_ctx: Ctx, p: GameState, hex: HexId) => act(p, (s) => C.chooseDisplace(s, hex), true),
+  /** 받은 보충 하나를 카운터로 (13.5, 21.7) */
+  placeRepl: (ctx: Ctx, p: GameState, kind: R.ReplKind, hex: HexId, group?: string) => act(p, (s) => R.placeRepl(s, ctx, kind, hex, group)),
   /** 받은 보급을 고른 헥스에 (13.6) — tokens 생략 = 남은 것 전부 */
   placeArrivedSupply: (_ctx: Ctx, p: GameState, id: string, hex: HexId, tokens?: number) => act(p, (s) => R.placeArrivedSupply(s, id, hex, tokens)),
   /** 포격 손실 고르기 (10.0a, 목표 쪽) */

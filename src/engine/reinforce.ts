@@ -6,7 +6,7 @@ import { activeAirAt, activeAirLimit, combatUnitsAt, logp, notify, RuleError, un
 import { enemyZoc } from './movement';
 import { d6, roll2d6 } from './rng';
 import { currentStep, phasingSide } from './sequence';
-import type { Ctx } from './supply';
+import { inTraceSupply, supplyCoverage, type Ctx } from './supply';
 import { isCombatUnit, makeUnit, onMap, type Side, type Unit, type UnitDef } from './units';
 
 /** 1.9a: 날씨 페이즈에 양측이 이번 턴 지상 지원(GS) 폭격 횟수를 정함. 남은 횟수는 이월되지 않음 */
@@ -222,6 +222,66 @@ function payRebuild(pool: GameState['repls'][Side], need: { eq: number; pax: num
   return text;
 }
 
+// ---------------- 보충 카운터 (13.5, 21.7) ----------------
+
+export type ReplKind = 'pax' | 'eq';
+const replCountersOn = (ctx: Ctx) => ctx.rules.replCounters !== false;
+
+/** 보충 카운터를 놓을 수 있는 헥스: 타이틀이 정하면 그것, 아니면 21.7 — 일반 보급을 받는 아군 사령부 헥스 (보충 그룹이 있으면 그 그룹을 맡는 사령부) */
+export function replEntryHexes(s: GameState, ctx: Ctx, side: Side, group?: string): HexId[] {
+  const custom = ctx.rules.replEntryHexes?.(s, ctx, side, group);
+  if (custom) return custom;
+  const cov = supplyCoverage(s, ctx, side);
+  const out = new Set<HexId>();
+  for (const hq of s.units) {
+    if (hq.side !== side || hq.kind !== 'hq' || !onMap(hq) || !hq.hex || hq.hex.startsWith('box:')) continue;
+    if (group && ctx.rules.replGroupOf && ctx.rules.replGroupOf(hq.nationality) !== group) continue;
+    if (!inTraceSupply(s, ctx, hq, cov)) continue; // 21.7: SP로 먹은 것은 안 됨
+    out.add(hq.hex);
+  }
+  return [...out].sort();
+}
+
+/** 받은 보충 하나를 카운터로 놓음 (증원 페이즈). 'choice'(Pax/Eq 선택)는 kind로 정함 */
+export function placeRepl(s: GameState, ctx: Ctx, kind: ReplKind, hex: HexId, group?: string): void {
+  if (currentStep(s.pos).id !== 'reinforcement') throw new RuleError('보충은 증원 페이즈에 놓음 (13.5, 13.6)');
+  const side = phasingSide(s.pos)!;
+  const pool = group ? (s.replsGroup ??= {})[group] : s.repls[side];
+  if (!pool) throw new RuleError('받은 보충이 없음');
+  if (!replEntryHexes(s, ctx, side, group).includes(hex)) throw new RuleError(ctx.rules.replEntryHexes ? '이 헥스에는 보충을 놓을 수 없음' : '보충은 일반 보급을 받는 아군 사령부 헥스에 놓음 (21.7)');
+  if (pool[kind] > 0) pool[kind] -= 1;
+  else if (pool.choice > 0) pool.choice -= 1;
+  else throw new RuleError(`받은 ${kind === 'pax' ? 'Pax' : 'Eq'} 보충이 없음`);
+  const nat = s.units.find((u) => u.side === side && u.hex === hex && u.kind === 'hq' && (!group || !ctx.rules.replGroupOf || ctx.rules.replGroupOf(u.nationality) === group))?.nationality;
+  const label = kind === 'pax' ? 'Pax' : 'Eq';
+  const def: Partial<UnitDef> & Pick<UnitDef, 'id' | 'side' | 'name' | 'faces'> = {
+    id: `R${s.nextId++}`, side, name: `${label} 보충${group ? ` (${group})` : ''}`, kind: 'repl', type: kind, nationality: nat,
+    combatClass: 'other', at: 'none', ar: 0, steps: 1,
+    faces: { move: { strength: 0, attackCapable: true, ma: 5, mobility: 'leg' } },
+    ...ctx.rules.replTemplate?.(side, kind, group),
+  };
+  const u = makeUnit(def, hex, 'move');
+  u.replGroup = group; u.phaseStartHex = hex; u.moved = true; // 들어온 페이즈에는 움직이지 않음
+  s.units.push(u);
+  logp(s, `보충 배치: ${u.name} → ${hex} (13.5${ctx.rules.replEntryHexes ? '' : ', 21.7 사령부 헥스'})`);
+}
+
+/** 재건에 쓸 이 헥스의 보충 카운터 (13.5a: 이동 모드, 같은 헥스). 그룹이 있으면 그 그룹 것만 */
+export function replCountersAt(s: GameState, side: Side, hex: HexId, group?: string): { pax: Unit[]; eq: Unit[] } {
+  const here = s.units.filter((r) => r.kind === 'repl' && !r.dead && r.side === side && r.hex === hex && r.orientation === 'move' && (r.mode === null || r.mode === 'dg') && (!group || r.replGroup === group));
+  return { pax: here.filter((r) => r.type !== 'eq'), eq: here.filter((r) => r.type === 'eq') };
+}
+
+/** 보충 카운터로 재건 비용 지불 — 모자라면 아무것도 쓰지 않음. 쓴 카운터는 지도에서 없앰 */
+function payRebuildCounters(s: GameState, side: Side, hex: HexId, group: string | undefined, need: { eq: number; pax: number }): string {
+  const c = replCountersAt(s, side, hex, group);
+  const text = [need.eq && `Eq ${need.eq}`, need.pax && `Pax ${need.pax}`].filter(Boolean).join(' + ');
+  if (c.eq.length < need.eq || c.pax.length < need.pax) throw new RuleError(`${hex}에 보충 카운터 ${text} 필요 — 지금 Pax ${c.pax.length}·Eq ${c.eq.length} (13.5a: 보충은 재건할 헥스에, 사령부 2헥스 안)`);
+  const used = new Set([...c.eq.slice(0, need.eq), ...c.pax.slice(0, need.pax)].map((u) => u.id));
+  s.units = s.units.filter((u) => !used.has(u.id));
+  return text;
+}
+
 /** 재건: 죽은 유닛을 hex에 다시 놓거나, 그 헥스의 감소 유닛 스텝 복구 (13.5a) */
 export function rebuildUnit(s: GameState, ctx: Ctx, unitId: string, hex: HexId, steps = 1): void {
   if (currentStep(s.pos).id !== 'reinforcement') throw new RuleError('증원 페이즈에만 (13.5a)');
@@ -242,15 +302,17 @@ export function rebuildUnit(s: GameState, ctx: Ctx, unitId: string, hex: HexId, 
   if (u.kind === 'transport' && u.faces.move.ma <= 10) throw new RuleError('수송 유닛은 트럭만 재건할 수 있음 — 수레·노새 등은 불가 (13.5e)');
   const cost = u.kind === 'transport' ? { eq: 1, pax: 0 } : ctx.rules.rebuildCost(u);
   const pool = replPool(s, ctx, side, u.nationality);
+  const group = ctx.rules.replGroupOf && u.nationality ? ctx.rules.replGroupOf(u.nationality) : undefined;
+  const pay = (need: { eq: number; pax: number }) => (replCountersOn(ctx) ? payRebuildCounters(s, side, hex, group, need) : payRebuild(pool, need));
   if (u.dead) {
     const n = u.steps > 1 ? Math.min(steps, u.steps) : 1;
-    const paid = payRebuild(pool, { eq: cost.eq * n, pax: cost.pax * n });
+    const paid = pay({ eq: cost.eq * n, pax: cost.pax * n });
     u.dead = false; u.hex = hex; u.stepsLost = u.steps - n; u.mode = null; u.internal = 'ok'; u.outOfSupply = false; u.selfLost = undefined;
     logp(s, `재건: ${u.name} → ${hex} (${n}스텝, ${paid})`);
   } else {
     if (u.hex !== hex || u.stepsLost <= 0) throw new RuleError('그 헥스의 감소한 유닛이어야 함 (13.5a 2)');
     const n = Math.min(steps, u.stepsLost);
-    payRebuild(pool, { eq: cost.eq * n, pax: cost.pax * n });
+    pay({ eq: cost.eq * n, pax: cost.pax * n });
     u.stepsLost -= n;
     logp(s, `재건: ${u.name} +${n}스텝`);
   }

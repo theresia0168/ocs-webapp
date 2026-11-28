@@ -50,6 +50,9 @@ const def = (id: string, side: 'axis' | 'allied', mobility: 'leg' | 'truck' | 't
 function mkState(units: Unit[], extra: Partial<Parameters<typeof newGame>[0]> = {}): GameState {
   return newGame({ scenarioId: 't', rulesId: 'sicily2', firstPlayer: 'allied', turn: 1, lastTurn: 9, seed: 42, units, ...extra });
 }
+let replN = 0;
+/** 보충 카운터 (13.5) — 시험용 */
+const replAt = (hex: string, kind: 'pax' | 'eq', side: 'allied' | 'axis' = 'allied') => makeUnit({ id: `rp${replN++}`, side, name: kind, kind: 'repl', type: kind, faces: { move: { strength: 0, attackCapable: true, ma: 5, mobility: 'leg' } } } as UnitDef, hex, 'move');
 const ctxOf = (map: MapData, src: string[] = []): Ctx => ({ map, rules: { ...SICILY2_RULES, supplySources: () => src } });
 
 function goto(ctx: Ctx, s: GameState, id: string): GameState {
@@ -2228,12 +2231,11 @@ describe('어뢰 폭격기 (18.3e)·트럭 재건 (13.5e)', () => {
     const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 3, throwMobility: 'truck' } } }, '5.05');
     const truck = makeUnit({ id: 'tr', side: 'allied', name: 'Truck', kind: 'transport', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } } }, null); truck.dead = true;
     const wagon = makeUnit({ id: 'wg', side: 'allied', name: 'Wagon', kind: 'transport', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 8, mobility: 'leg' } } }, null); wagon.dead = true;
-    let g = goto(ctx, mkState([hq, truck, wagon]), 'reinforcement');
-    g.repls.allied = { pax: 0, eq: 1, choice: 0, air: 0 };
+    let g = goto(ctx, mkState([hq, truck, wagon, replAt('5.05', 'eq')]), 'reinforcement');
     expect(() => Actions.rebuild(ctx, g, 'wg', '5.05')).toThrow(/13\.5e/);
     const g2 = Actions.rebuild(ctx, g, 'tr', '5.05');
     expect(g2.units.find((u) => u.id === 'tr')!.dead).toBe(false);
-    expect(g2.repls.allied.eq).toBe(0);
+    expect(g2.units.some((u) => u.kind === 'repl')).toBe(false); // Eq 카운터를 씀
   });
 });
 
@@ -2877,8 +2879,7 @@ describe('재건 헥스 (13.5a)', () => {
     hq.orientation = 'combat';
     const inf = makeUnit(def('inf', 'allied', 'leg', 4), null); inf.dead = true;
     const en = makeUnit(def('en', 'axis', 'leg', 4), '6.06');
-    const g = goto(ctx, mkState([hq, inf, en]), 'reinforcement');
-    g.repls.allied = { pax: 9, eq: 9, choice: 9, air: 0 };
+    const g = goto(ctx, mkState([hq, inf, en, replAt('5.05', 'pax')]), 'reinforcement');
     expect(() => Actions.rebuild(ctx, g, 'inf', '5.06')).toThrow(/육지/);
     expect(() => Actions.rebuild(ctx, g, 'inf', '6.06')).toThrow(/적 유닛/);
     expect(Actions.rebuild(ctx, g, 'inf', '5.05').units.find((u) => u.id === 'inf')!.hex).toBe('5.05');
@@ -3625,5 +3626,24 @@ describe('노획한 수송 포인트의 이동 (13.2i)', () => {
       for (const u of c.units.filter((x) => x.side === 'allied' && x.kind === 'transport')) expect(u.moved).toBe(true);
     }
     expect(seen).toBe(1);
+  });
+});
+
+describe('보충 카운터 (13.5, 21.7)', () => {
+  it('받은 Pax를 보급받는 사령부 헥스에 카운터로 놓고, 그 헥스에서 재건에 씀', () => {
+    const ctx = ctxOf(synth(), ['5.05']);
+    const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 6, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 3, throwMobility: 'truck' } } } as UnitDef, '5.05');
+    const inf = makeUnit(def('inf', 'allied', 'leg', 4), null); inf.dead = true;
+    let g = goto(ctx, mkState([hq, inf]), 'reinforcement');
+    g.repls.allied = { pax: 1, eq: 0, choice: 0, air: 0 };
+    expect(() => Actions.rebuild(ctx, g, 'inf', '5.05')).toThrow(/보충 카운터/); // 풀에만 있고 지도에 없음
+    expect(() => applyCommand(ctx, g, cmd('placeRepl', 'pax', '7.07'))).toThrow(/사령부 헥스/);
+    g = applyCommand(ctx, g, cmd('placeRepl', 'pax', '5.05'));
+    expect(g.repls.allied.pax).toBe(0);
+    const r = g.units.find((u) => u.kind === 'repl')!;
+    expect(r).toMatchObject({ hex: '5.05', type: 'pax', orientation: 'move', re: 0.25 });
+    g = Actions.rebuild(ctx, g, 'inf', '5.05');
+    expect(g.units.find((u) => u.id === 'inf')!.hex).toBe('5.05');
+    expect(g.units.some((u) => u.kind === 'repl')).toBe(false);
   });
 });

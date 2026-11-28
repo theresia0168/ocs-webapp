@@ -12,7 +12,7 @@ import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { autoDisplace, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { autoResolveLosses, barrageCost, barrageTargetHexes, hasSpotter, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
-import { consolidateIssue, formationSwapIssue } from './engine/reinforce';
+import { consolidateIssue, formationSwapIssue, replEntryHexes, replCountersAt } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
 import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet, drawPath } from './engine/supply';
 import {
@@ -1712,11 +1712,23 @@ function renderActions(): void {
   if (st.id === 'reinforcement' && ph) {
     const p = game.repls[ph];
     const line = (q: typeof p) => `Pax ${q.pax}, Eq ${q.eq}, 선택(Pax/Eq) ${q.choice}, Air ${q.air}`;
-    if (ctx.rules.replGroupOf) parts.push(ctx.rules.replGroups[ph].map((g) => { const q = game.replsGroup?.[g] ?? { pax: 0, eq: 0, air: 0, choice: 0 }; return `<div>보충 (${esc(g)}): ${line(q)}</div>`; }).join('') + '<div class="muted">보충은 받은 진영의 유닛만 재건 (Sicily II 1.7a)</div>');
-    else parts.push(`<div>보충: ${line(p)}</div>`);
+    const counters = ctx.rules.replCounters !== false && ph === acting();
+    // 13.5·21.7: 받은 Pax·Eq는 카운터로 놓은 뒤 그 헥스에서 재건에 씀
+    const replRow = (q: typeof p, g?: string) => {
+      const head = `<div>받은 보충${g ? ` (${esc(g)})` : ''}: ${line(q)}</div>`;
+      if (!counters || !(q.pax || q.eq || q.choice)) return head;
+      const hexes = replEntryHexes(game, ctx, ph, g);
+      if (!hexes.length) return head + `<div class="bad">보충을 놓을 곳 없음 — 일반 보급을 받는 아군 사령부${g ? `(${esc(g)})` : ''}가 있어야 함 (21.7)</div>`;
+      const gk = g ? `:${g}` : '';
+      return head + `<div class="btns">${q.pax || q.choice ? btn(`Pax 놓기${q.choice && !q.pax ? ' (선택분)' : ''}`, `replput:pax${gk}`, `사령부 헥스 ${hexes.length}곳 중 고름 (21.7)`) : ''}${q.eq || q.choice ? btn(`Eq 놓기${q.choice && !q.eq ? ' (선택분)' : ''}`, `replput:eq${gk}`, `사령부 헥스 ${hexes.length}곳 중 고름 (21.7)`) : ''}</div>`;
+    };
+    if (ctx.rules.replGroupOf) parts.push(ctx.rules.replGroups[ph].map((g) => replRow(game.replsGroup?.[g] ?? { pax: 0, eq: 0, air: 0, choice: 0 }, g)).join('') + '<div class="muted">보충은 받은 진영의 유닛만 재건 (Sicily II 1.7a)</div>');
+    else parts.push(replRow(p));
+    if (counters) parts.push(`<div class="muted">재건 (13.5a): 보충 카운터(Pax·Eq)를 사령부 헥스에 놓고, 그 헥스를 고른 뒤 '재건' — 죽은 유닛은 그 헥스에 다시 놓이고, 감소 유닛은 그 헥스에 있어야 함${ctx.rules.replsExpireEndOfPhase ? '. 쓰지 않은 보충은 이 페이즈가 끝나면 사라짐' : ''}</div>`);
     const dead = game.units.filter((u) => u.side === ph && u.dead && !u.noRebuild);
     const reduced = selHex ? unitsAt(selHex).filter((u) => u.side === ph && u.stepsLost > 0) : [];
-    if (dead.length || reduced.length) parts.push(`<div class="muted">재건 위치 = 선택 헥스 ${selHex ?? '(없음)'}</div><div class="btns">${[...dead, ...reduced].map((u) => btn(`재건: ${u.name}`, `rebuild:${u.id}`)).join('')}</div>`);
+    const here = counters && selHex ? replCountersAt(game, ph, selHex) : null;
+    if (dead.length || reduced.length) parts.push(`<div class="muted">재건 위치 = 선택 헥스 ${selHex ?? '(없음)'}${here ? ` · 이 헥스의 보충 카운터 Pax ${here.pax.length}·Eq ${here.eq.length}` : ''}</div><div class="btns">${[...dead, ...reduced].map((u) => btn(`재건: ${u.name}`, `rebuild:${u.id}`)).join('')}</div>`);
     // 13.9 (1) 부대 통합: 고른 헥스의 같은 카운터 다단계 유닛 — 손실 많은 쪽을 없애고 적은 쪽에 더함
     if (selHex) {
       const list = unitsAt(selHex).filter((u) => u.side === ph);
@@ -3614,6 +3626,13 @@ async function onAct(a: string): Promise<void> {
       run(cmd('refit', base, ids)); break;
     }
     case 'rebuild': if (selHex) run(cmd('rebuild', x!, selHex!)); else flash('재건할 헥스를 먼저 선택'); break;
+    case 'replput': {
+      const ph2 = phasingSide(game.pos)!; const kind = x as 'pax' | 'eq'; const g = y;
+      const hexes = replEntryHexes(game, ctx, ph2, g);
+      if (hexes.length === 1) { if (run(cmd('placeRepl', kind, hexes[0]!, g))) selHex = hexes[0]!; break; }
+      startPick(`${kind === 'pax' ? 'Pax' : 'Eq'} 보충을 놓을 사령부 헥스 (21.7)`, hexes, (h) => { if (run(cmd('placeRepl', kind, h, g))) selHex = h; });
+      break;
+    }
     case 'consol': run(cmd('consolidate', x!, y!)); break;
     case 'fswap': run(cmd('swapFormation', x!, y!)); break;
     case 'dplan': run(cmd('changeDropPlan', x!, y === 'cancel' ? 'cancel' : 'delay')); break;

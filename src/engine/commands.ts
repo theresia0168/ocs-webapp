@@ -49,7 +49,7 @@ const REG = {
   // 전투
   attack: Actions.attack, beach: Actions.beach, defSupply: Actions.defSupply,
   attackerChoice: Actions.attackerChoice, defenderChoice: Actions.defenderChoice, advance: Actions.advance,
-  rollSurprise: Actions.rollSurprise, rollCombat: Actions.rollCombat, resultStep: Actions.resultStep, chooseLoss: Actions.chooseLoss, chooseDisplace: Actions.chooseDisplace, placeArrivedSupply: Actions.placeArrivedSupply,
+  rollSurprise: Actions.rollSurprise, rollCombat: Actions.rollCombat, resultStep: Actions.resultStep, chooseLoss: Actions.chooseLoss, chooseDisplace: Actions.chooseDisplace, placeArrivedSupply: Actions.placeArrivedSupply, placeRepl: Actions.placeRepl,
   // 옛 기보 호환: Sicily II 3.3d 명령은 이제 titleCmd('airborneTrade'·'airborneSkip') — 옛 이름은 넘겨 주기만
   tradeAirborne: (c: Ctx, s: GameState, extraId: string, deadId: string, port: HexId) => Actions.titleCmd(c, s, 'airborneTrade', extraId, deadId, port),
   skipAirborneTrade: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'airborneSkip'),
