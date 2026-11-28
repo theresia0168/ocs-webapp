@@ -3474,3 +3474,26 @@ describe('규칙 툴팁 이름은 지금 타이틀 것만', () => {
     expect(ruleTitle('Sicily II 1.2c', SICILY2_RULES.ruleNames)).toMatch(/항구/);
   });
 });
+
+describe('받은 보급은 플레이어가 놓을 곳을 고름 (13.6)', () => {
+  it('놓을 곳이 둘 이상이면 기다렸다가 나눠 놓기, 다 놓기 전에는 다음 단계 불가', () => {
+    const map = synth();
+    const ctx: Ctx = { map, rules: { ...SICILY2_RULES, supplySources: () => ['1.01'], supplyEntryHexes: (_s, _c, side) => (side === 'allied' ? ['1.01', '1.02'] : null) } };
+    let s = mkState([makeUnit(def('a', 'allied', 'leg', 4), '3.03'), makeUnit(def('x', 'axis', 'leg', 4), '9.09')], { supplyArrivals: [{ turn: 1, side: 'allied', hex: '5.05', tokens: 8 }] });
+    s = beginGame(ctx, s);
+    while (s.setupPhase) s = finishSetupSide(s, ctx);
+    for (let i = 0; i < 40 && !(currentStep(s.pos).id === 'reinforcement' && phasingSide(s.pos) === 'allied'); i++) s = advanceStep(ctx, s);
+    expect(currentStep(s.pos).id).toBe('reinforcement');
+    expect(s.supplyToPlace?.[0]).toMatchObject({ side: 'allied', tokens: 8 });
+    expect(() => advanceStep(ctx, s)).toThrow(/놓을 곳/);
+    const id = s.supplyToPlace![0]!.id;
+    expect(() => applyCommand(ctx, s, cmd('placeArrivedSupply', id, '5.05'))).toThrow(RuleError);
+    s = applyCommand(ctx, s, cmd('placeArrivedSupply', id, '1.01', 3));
+    expect(s.supplyToPlace![0]!.tokens).toBe(5);
+    s = applyCommand(ctx, s, cmd('placeArrivedSupply', id, '1.02'));
+    expect(s.supplyToPlace).toBeUndefined();
+    expect(s.dumps.filter((d) => d.hex === '1.01').reduce((a, d) => a + d.tokens, 0)).toBeGreaterThanOrEqual(3);
+    expect(s.dumps.find((d) => d.hex === '1.02')?.tokens).toBe(5);
+    expect(() => advanceStep(ctx, s)).not.toThrow();
+  });
+});

@@ -165,6 +165,17 @@
   #notice .nt { display:flex; align-items:center; gap:8px; font-weight:700; font-size:14px; margin-bottom:6px; }
   #notice .nt .cnt { margin-left:auto; color:var(--muted); font-weight:400; font-size:12px; }
   #notice .nl { color:#d7dae0; line-height:1.5; }
+  #notice .nkv { display:flex; align-items:baseline; gap:10px; padding:3px 0; border-bottom:1px solid rgba(255,255,255,.06); }
+  #notice .nkv .nk { color:#b9c0c9; min-width:5em; }
+  #notice .nkv .nv { font-size:16px; font-weight:700; color:#fff; }
+  #notice .nkv .nv .rres { font-weight:700; }
+  #notice .nsub { margin-left:1.4em; font-size:12px; color:#b9c0c9; line-height:1.45; }
+  #notice .ntodo { margin:8px 0 4px; padding:6px 9px; border:1px solid #5d9ad4; border-radius:6px; background:rgba(47,93,138,.18); }
+  #notice .ntodoh { font-size:12px; font-weight:700; color:#9cc3ea; margin-bottom:2px; }
+  #notice .ntodoi { color:#fff; line-height:1.5; }
+  #notice .nrefs { margin-top:8px; font-size:12px; color:var(--muted); }
+  #notice .nrefs summary { cursor:pointer; }
+  #notice .nref1 { margin:2px 0 2px 1em; line-height:1.45; }
   /* 내용이 길면 창 안에서 스크롤, 버튼 줄은 늘 아래에 보이게 */
   #notice .nf { display:flex; gap:6px; justify-content:flex-end; margin-top:8px; position:sticky; bottom:-10px; padding:8px 0 10px; background:linear-gradient(transparent, rgba(24,26,31,.97) 30%); }
   #notice .sp { font-size:15px; font-weight:700; color:#fff; margin:0 0 4px; }
@@ -457,6 +468,12 @@
   #rollGate .nt .cnt { margin-left:auto; color:var(--muted); font-weight:400; font-size:12px; white-space:nowrap; }
   #rollGate .sp { font-size:13px; color:#d7dae0; margin:0 0 4px; }
   #rollGate .sdice { display:flex; align-items:center; gap:8px; min-height:52px; }
+  .spbox { margin:2px 0; } .spbox .spv { font-size:16px; font-weight:700; color:var(--accent); }
+  #rollGate .sdice.gg { flex-direction:column; align-items:stretch; gap:6px; max-height:52vh; overflow:auto; }
+  #rollGate .ggrp { border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  #rollGate .ggt { font-weight:700; font-size:13px; color:var(--accent); margin-bottom:3px; }
+  #rollGate .ggi { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:13px; padding:2px 0; }
+  #rollGate .ggd { display:flex; gap:4px; } #rollGate .ggd .die { width:26px; height:26px; }
   #rollGate .sum { font-size:22px; font-weight:700; color:var(--accent); margin-left:4px; }
   #rollGate .rgw { color:var(--muted); font-size:12px; margin-left:6px; }
   #rollGate .nf { display:flex; gap:6px; justify-content:flex-end; align-items:center; margin-top:8px; }

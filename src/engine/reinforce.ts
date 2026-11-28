@@ -112,13 +112,59 @@ export function placeArrivals(s: GameState, ctx: Ctx, side: Side, schedule: Supp
     sh.arrivesTurn = undefined;
     logp(s, `함선 도착: ${sh.name} → ${sh.hex}`);
   }
+  const entry = ctx.rules.supplyEntryHexes?.(s, ctx, side) ?? null;
   for (const a of schedule) {
     if (a.side !== side || a.turn !== turn) continue;
-    s.dumps.push({ id: `D${s.nextId++}`, side, hex: a.hex, tokens: a.tokens });
-    logp(s, `보급 도착: ${a.tokens}T → ${a.hex}`);
+    if (entry && entry.length > 1) { queueSupply(s, side, a.tokens, '도착표 보급 (13.6)', entry); continue; }
+    s.dumps.push({ id: `D${s.nextId++}`, side, hex: entry?.[0] ?? a.hex, tokens: a.tokens });
+    logp(s, `보급 도착: ${a.tokens}T → ${entry?.[0] ?? a.hex}`);
   }
   const arrived = s.log.slice(logStart).filter((l) => /^(증원|항공 증원|함선 도착|보급 도착)/.test(l) || l.includes('배치 필요'));
   if (arrived.length) notify(s, `${side === 'allied' ? '연합' : '추축'} 증원 도착 (${arrived.length})`, arrived.map((l) => l.replace('box:', '').replace(/box:/g, '')));
+}
+
+// ---------------- 받은 보급 놓기 (13.6) ----------------
+
+const tk = (t: number) => (t % 4 === 0 ? `${t / 4} SP` : t > 4 ? `${Math.floor(t / 4)} SP ${t % 4}T` : `${t}T`);
+
+/** 받은 보급: 놓을 곳이 하나면 바로, 둘 이상이면 플레이어가 고를 때까지 기다림 (증원 페이즈) — 타이틀 규칙도 이것으로 */
+export function queueSupply(s: GameState, side: Side, tokens: number, why: string, hexes: HexId[]): void {
+  if (tokens <= 0) return;
+  if (hexes.length <= 1) {
+    if (!hexes[0]) { logp(s, `보급 도착: ${tk(tokens)} — 놓을 곳이 없어 잃음 (${why})`); return; }
+    s.dumps.push({ id: `D${s.nextId++}`, side, hex: hexes[0], tokens });
+    logp(s, `보급 도착: ${tk(tokens)} → ${hexes[0]} (${why})`);
+    return;
+  }
+  (s.supplyToPlace ??= []).push({ id: `SA${s.nextId++}`, side, tokens, why, hexes: [...hexes] });
+  logp(s, `보급 도착: ${tk(tokens)} — 놓을 곳을 고름 (${why}, ${hexes.length}곳)`);
+}
+
+/** 받은 보급을 고른 헥스에 놓음 — 나눠서 여러 곳에 놓아도 됨 (tokens 생략 = 남은 것 전부) */
+export function placeArrivedSupply(s: GameState, id: string, hex: HexId, tokens?: number): void {
+  if (currentStep(s.pos).id !== 'reinforcement') throw new RuleError('받은 보급은 증원 페이즈에 놓음 (13.6)');
+  const it = s.supplyToPlace?.find((x) => x.id === id);
+  if (!it) throw new RuleError('놓을 보급이 없음');
+  if (it.side !== phasingSide(s.pos)) throw new RuleError('자기 증원 페이즈에만');
+  if (!it.hexes.includes(hex)) throw new RuleError(`놓을 수 있는 곳이 아님 — ${it.hexes.length}곳 중에서 (지도의 초록 헥스)`);
+  const n = tokens ?? it.tokens;
+  if (!(n >= 1 && n <= it.tokens) || n % 1) throw new RuleError(`1T 단위로, ${tk(it.tokens)} 안에서`);
+  const d = s.dumps.find((x) => x.side === it.side && x.hex === hex && !x.onUnitId && !x.movedBy && !x.unlimited);
+  if (d) d.tokens += n; else s.dumps.push({ id: `D${s.nextId++}`, side: it.side, hex, tokens: n });
+  it.tokens -= n;
+  logp(s, `보급 배치: ${tk(n)} → ${hex} (${it.why})${it.tokens ? ` — 남은 ${tk(it.tokens)}` : ''}`);
+  if (!it.tokens) s.supplyToPlace = s.supplyToPlace!.filter((x) => x !== it);
+  if (!s.supplyToPlace!.length) delete s.supplyToPlace;
+}
+
+/** 자동 진행·테스트: 남은 것을 첫째 곳에 */
+export function autoPlaceSupply(s: GameState, side?: Side): void {
+  for (const it of [...(s.supplyToPlace ?? [])]) if (!side || it.side === side) {
+    s.dumps.push({ id: `D${s.nextId++}`, side: it.side, hex: it.hexes[0]!, tokens: it.tokens });
+    logp(s, `보급 배치: ${tk(it.tokens)} → ${it.hexes[0]} (${it.why}, 자동)`);
+    s.supplyToPlace = s.supplyToPlace!.filter((x) => x !== it);
+  }
+  if (s.supplyToPlace && !s.supplyToPlace.length) delete s.supplyToPlace;
 }
 
 // ---------------- 보충·재건 (13.5) ----------------

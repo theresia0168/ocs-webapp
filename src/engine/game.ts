@@ -74,6 +74,8 @@ export interface GameRules {
   noStratMode?: Side[];
   /** 증원 페이즈에 도착 처리 직전 (예: Sicily II 4.1 29 PG 방출 굴림). 반환 = 알림 */
   beforeArrivals?(s: GameState, side: Side): { title: string; lines: string[]; steps?: NoticeStep[] } | null;
+  /** 도착표 보급(13.6)을 놓을 수 있는 헥스. 둘 이상이면 받은 SP는 '놓을 보급'으로 기다리고 플레이어가 고름 (없으면 도착표의 헥스) */
+  supplyEntryHexes?(s: GameState, ctx: { map: MapData; rules: GameRules }, side: Side): HexId[] | null;
   /** 승리 판정 (게임별) */
   victory?: {
     /** winner = 판정 색 (없으면 판정 글에서 '추축 승'·'연합 승'을 찾는다). scale = 점수 눈금 (게임마다 다름 — 없으면 눈금을 그리지 않는다): pos는 0–100 */
@@ -339,6 +341,8 @@ export interface GameState {
   weather: string;
   /** 연료를 낸 편제 (12.5c A) */
   fueledFormations: Record<Side, string[]>;
+  /** 받은 보급을 놓을 곳을 고르는 중 (증원 페이즈, 소유자) — queueSupply로 넣고 placeArrivedSupply로 놓음 */
+  supplyToPlace?: Array<{ id: string; side: Side; tokens: number; why: string; hexes: HexId[] }>;
   /** 12.5c A 편제 연료의 공통 보급원 (`side|편제` → 던진 HQ 또는 직접 보급한 저장소). 여기 닿지 않는 편제 유닛은 단일 유닛 방식 */
   formationFuelSrc?: Record<string, { hq?: string; dump?: string; hex?: HexId }>;
   /** 12.5e 연료를 낸 HQ가 이번 페이즈에 연료를 던지는 자리 (처음 쓴 순간의 HQ 헥스 — 움직인 HQ는 출발 또는 도착 한 곳만) */

@@ -30,6 +30,8 @@ export interface GateView {
   why?: string[];
   /** 굴리는 주사위 수 */
   dice?: number;
+  /** 굴림 묶음 (알림 제목 → 굴림마다 대상·주사위 수). 있으면 빈 주사위를 굴림별로 묶어 보여 줌 */
+  groups?: Array<{ title: string; items: Array<{ place: string; n: number }> }>;
 }
 
 export interface Welcome {

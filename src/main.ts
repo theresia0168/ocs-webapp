@@ -306,7 +306,7 @@ function renderNotice(): void {
   const body = steps.length
     ? `<table class="ntab">${steps.map((s2) => `<tr><td>${stepCounters(s2, fv, false, true)}${esc(fz(s2.place))}</td><td class="dd">${s2.dice.map((d) => dieHTML(d, 'mini')).join('')}</td><td><span class="chip sev${Math.min(3, s2.severity ?? 0)}">${esc(fz(s2.result))}</span></td></tr>`).join('')}</table>`
       + n.lines.filter((l) => !steps.some((s2) => l.includes(s2.place.split(' ')[0]!))).slice(0, 3).map((l) => `<div class="nl muted">${esc(fz(l))}</div>`).join('')
-    : n.intro ? introCard(n) : n.lines.map((l) => `<div class="nl">${rich(fz(l))}</div>`).join('');
+    : n.intro ? introCard(n) : noticeLinesHtml(n.lines.map(fz));
   el.innerHTML = `<div class="nt">${icon} ${esc(fz(n.title))}${steps.length ? '<span class="cnt">요약</span>' : ''}</div>${body}`
     + `<div class="nf">${noticeQ.length > 1 ? '<button data-notice="all" title="Esc">모두 확인</button>' : ''}<button class="primary" data-notice="one">확인 (Enter)</button></div>${cnt}`;
 }
@@ -404,7 +404,7 @@ function execute(c: Command, issuer: Side | undefined): string | null {
   try {
     if (net || manualDice) {
       const rc = rollCheck(ctx, game, c, issuer);
-      if (rc.rolls) { openGate(c, rc.rollers, issuer, gateWhy(c, rc.lines), c.t === 'rollSurprise' ? 2 : rc.dice); return null; }
+      if (rc.rolls) { openGate(c, rc.rollers, issuer, gateWhy(c, rc.lines), c.t === 'rollSurprise' ? 2 : rc.dice, rc.after, rc.groups); return null; }
     }
     commit(applyCommand(ctx, game, c), by, c);
     return null;
@@ -570,8 +570,14 @@ const CMD_KO: Partial<Record<Command['t'], string>> = {
   defSupply: '방어 보급', attackerChoice: '공격측 결과', defenderChoice: '방어측 결과', advance: '전진',
   moveUnits: '이동', rollSurprise: '기습 굴림', rollCombat: '전투 굴림', resultStep: '결과 적용',
 };
-function gateLabel(c: Command): string {
-  if (c.t === 'next') return `다음 단계 — ${locText(describeStep(game))}`;
+function gateLabel(c: Command, after?: string, groups?: GateView['groups']): string {
+  // '다음 단계': 떠나는 단계가 아니라 들어갈 단계와, 거기서 굴리는 것의 이름
+  if (c.t === 'next') {
+    // 굴림마다 대상이 있는 묶음의 제목만 (없으면 굴림 알림 제목 모두) — 받은 것·할 일 알림 제목은 빼게
+    const withItems = (groups ?? []).filter((g) => g.items.length);
+    const what = [...new Set((withItems.length ? withItems : groups ?? []).map((g) => g.title))].join(' · ');
+    return `${locText(after ?? describeStep(game))}${what ? ` — ${what}` : ''}`;
+  }
   if (c.t === 'titleCmd') {
     // 타이틀 명령: 할 일 패널의 그 버튼 이름 (예: 'ALT 상륙 9곳 판정')
     const id = (c.a as unknown[])[0];
@@ -584,7 +590,7 @@ function gateLabel(c: Command): string {
   return `${CMD_KO[c.t] ?? '행동'}${inCombat && game.pending!.overrun ? ' (오버런)' : ''}${hex ? ` → ${hex}` : ''}`;
 }
 
-const gateView = (): GateView | null => (gate ? { label: gate.label, rollers: gate.rollers, pressed: gate.pressed, issuer: gate.issuer, rolling: gate.rolling, hexes: gate.hexes, why: gate.why, dice: gate.dice } : null);
+const gateView = (): GateView | null => (gate ? { label: gate.label, rollers: gate.rollers, pressed: gate.pressed, issuer: gate.issuer, rolling: gate.rolling, hexes: gate.hexes, why: gate.why, dice: gate.dice, groups: gate.groups } : null);
 
 /** 굴림 대상 헥스: 타이틀 버튼이 알려 준 것, 아니면 명령 인자 속 헥스 번호 (임무 목표 포함) */
 function gateHexes(c: Command): string[] {
@@ -656,9 +662,9 @@ function gateWhy(c: Command, lines: string[]): string[] {
   return out.length > 4 ? [...out.slice(0, 4), `외 ${out.length - 4}가지`] : out;
 }
 
-function openGate(c: Command, rollers: Actor[], issuer: Side | undefined, why: string[] = [], dice = 2): void {
+function openGate(c: Command, rollers: Actor[], issuer: Side | undefined, why: string[] = [], dice = 2, after?: string, groups?: GateView['groups']): void {
   rollShow = null;
-  gate = { cmd: c, salts: [], label: gateLabel(c), rollers, pressed: [], issuer: issuer ?? null, hexes: gateHexes(c), why, dice };
+  gate = { cmd: c, salts: [], label: gateLabel(c, after, groups), rollers, pressed: [], issuer: issuer ?? null, hexes: gateHexes(c), why, dice, ...(groups?.length ? { groups } : {}) };
   if (net?.role === 'host') net.room.broadcastGate(gateView());
   render();
 }
@@ -779,13 +785,18 @@ function renderGate(): void {
     : both ? `${status} — 양쪽 모두 굴려야 진행됩니다` : '';
   // 실제로 굴리는 주사위 수만큼 (1개짜리 굴림은 1개). 많으면 6개까지 그리고 개수를 적음
   const nd = Math.max(1, g.dice ?? 2);
-  const dice = Array.from({ length: Math.min(nd, 6) }, () => dieHTML(0, g.rolling ? 'rolling' : 'blank')).join('') + (nd > 6 ? `<span class="rgw">주사위 ${nd}개 — 결과는 한 곳씩 보여 줍니다</span>` : '');
   const fv = replay ? null : viewerSide();
+  const blank = (n: number) => Array.from({ length: n }, () => dieHTML(0, g.rolling ? 'rolling' : 'blank')).join('');
+  // 굴림 묶음이 있으면 굴림마다 '무엇 — 주사위'로 (많으면 앞의 8개와 개수)
+  const grp = (g.groups ?? []).filter((x) => x.items.length);
+  const dice = grp.length
+    ? grp.map((x) => `<div class="ggrp"><div class="ggt">${esc(x.title)}</div>${x.items.slice(0, 8).map((it) => `<div class="ggi"><span class="ggp">${esc(fogLogLine(it.place, fv))}</span><span class="ggd">${blank(Math.max(1, it.n))}</span></div>`).join('')}${x.items.length > 8 ? `<div class="muted">… 외 ${x.items.length - 8}번</div>` : ''}</div>`).join('')
+    : blank(Math.min(nd, 6)) + (nd > 6 ? `<span class="rgw">주사위 ${nd}개 — 결과는 한 곳씩 보여 줍니다</span>` : '');
   const why = (g.why ?? []).map((w) => fogLogLine(w, fv)); // 안개(4.9a): 상대 지상 유닛 이름은 가림
   el.innerHTML = `<div class="nt">🎲 ${esc(g.label)}<span class="cnt">주사위 굴림</span></div>`
     + (why.length ? `<div class="sp">굴리는 것: ${why.map((w) => `<b>${esc(w)}</b>`).join(' · ')}</div>` : '')
     + (sub ? `<div class="muted">${esc(sub)}</div>` : '')
-    + `<div class="sdice">${dice}${g.rolling ? '<span class="rgw">굴리는 중…</span>' : !mine ? `<span class="rgw">${esc(waitFor)} 플레이어가 굴리기를 기다리는 중…</span>` : ''}</div>`
+    + `<div class="sdice${grp.length ? ' gg' : ''}">${dice}${g.rolling ? '<span class="rgw">굴리는 중…</span>' : !mine ? `<span class="rgw">${esc(waitFor)} 플레이어가 굴리기를 기다리는 중…</span>` : ''}</div>`
     + `<div class="nf">${canCancel ? '<button data-roll="cancel">취소</button>' : ''}${mine && !g.rolling ? '<button class="primary" data-roll="go">주사위 굴리기 (Enter)</button>' : ''}</div>`;
   if (g.rolling) spinGateDice(el);
 }
@@ -931,6 +942,8 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
   if (retClick(hex)) return;
   // 9.14c 이탈 위치 고르기: 강조된 헥스를 누르면 그리로
   if (game.pendingDisplace && !replay && game.pendingDisplace.targets.includes(hex)) { run(cmd('chooseDisplace', hex)); render(); return; }
+  // 13.6 받은 보급 놓기: 강조된 헥스를 누르면 고른 양(기본 남은 것 전부)을 그리로
+  { const it = supplyPlaceItem(); if (it && it.hexes.includes(hex)) { run(cmd('placeArrivedSupply', it.id, hex, spPlaceAmt && spPlaceAmt < it.tokens ? spPlaceAmt : undefined)); spPlaceAmt = 0; render(); return; } }
   if (pick) {
     const p = pick; pick = null;
     if (p.targets.has(hex)) p.onPick(hex); else { flash('취소'); render(); }
@@ -1655,6 +1668,7 @@ function renderActions(): void {
         + (selAir.size ? `<div class="muted">${selAir.size}기 고름 → 지도의 초록 기지(또는 초록 테두리 오프맵 기지)를 누르세요</div>` : '') : `<div class="ok">${SIDE_KO[ssd]} 항공기를 모두 놓았습니다</div>`)
       + `<div class="btns">${pend.length ? btn('남은 항공기 자동 배치', 'autosetup', '오프맵 기지가 허용되면 오프맵, 아니면 기지 순서대로 활성 한도(4 + 기지 레벨, 14.2a)까지 채워 나눠 놓음') : ''}${btn(`${SIDE_KO[ssd]} 배치 완료 → ${next ? `${SIDE_KO[next]} 차례` : game.scenario?.axisAirActivation ? '활성 항공 굴림' : '게임 시작'}`, 'setupdone')}</div>`);
   }
+  { const sp = supplyPlaceHtml(); if (sp) parts.push(sp); } // 13.6 받은 보급 놓기
   if (game.airActivation && !game.airActivation.done) {
     const left = airActivationLeft(game);
     parts.push(`<div class="pick">▶ 활성 추축 항공 유닛 고르기 (시나리오 특별 규칙): 지도·오프맵 기지에서 추축 항공기를 고른 뒤 버튼. 흐린 카운터 = 비활성</div>`
@@ -3156,7 +3170,7 @@ function render(): void {
     zoc: showZoc ? enemyZoc(game, map, acting() ?? 'allied') : null,
     chipLevel,
     show: viewShow,
-    targets: pick?.targets ?? (game.pendingDisplace && !replay ? new Set(game.pendingDisplace.targets) : null) ?? setupTargets().hexes ?? boxTargets(),
+    targets: pick?.targets ?? (game.pendingDisplace && !replay ? new Set(game.pendingDisplace.targets) : null) ?? supplyPlaceTargets() ?? setupTargets().hexes ?? boxTargets(),
     selectedAir: new Set(selAir),
     selectedShips: new Set(selShip),
     targetBoxes: setupTargets().places ?? (pick && [...pick.targets].some((t) => t.startsWith('off:')) ? new Set([...pick.targets].filter((t) => t.startsWith('off:'))) : null), // 임무 목표 고르기: 오프맵 기지 박스도 강조
@@ -3370,6 +3384,56 @@ function showCharts(tab?: ChartTab, crt?: CrtPreset): void {
   const h = selHex ? map.hex(selHex) : undefined;
   const hexTerrains = h ? [...h.terrains, ...(h.features.settlement ? [h.features.settlement] : [])] : [];
   openCharts({ terrain: map.terrain, ruleTip, tab, crt, hexTerrains, reinforcements: game ? reinforcementChart : undefined });
+}
+
+/** 13.6 받은 보급 놓기: 지금 내가 놓을 첫 묶음 (증원 페이즈, 소유자) */
+let spPlaceAmt = 0;
+function supplyPlaceItem(): NonNullable<GameState['supplyToPlace']>[number] | undefined {
+  if (!game?.supplyToPlace?.length || replay || step().id !== 'reinforcement') return undefined;
+  const me = mySide();
+  return game.supplyToPlace.find((x) => x.side === phasingSide(game.pos) && (me === undefined || me === x.side));
+}
+function supplyPlaceTargets(): Set<string> | null {
+  const it = supplyPlaceItem();
+  return it ? new Set(it.hexes) : null;
+}
+/** 할 일 칸: 받은 보급 — 얼마를 받았고, 어디에 놓을지 (나눠 놓기) */
+function supplyPlaceHtml(): string {
+  const list = (game.supplyToPlace ?? []).filter((x) => x.side === phasingSide(game.pos));
+  if (!list.length || step().id !== 'reinforcement') return '';
+  const it = supplyPlaceItem();
+  const tk = (t: number) => (t % 4 === 0 ? `${t / 4} SP` : t > 4 ? `${Math.floor(t / 4)} SP ${t % 4}T` : `${t}T`);
+  const amt = it ? (spPlaceAmt && spPlaceAmt < it.tokens ? spPlaceAmt : it.tokens) : 0;
+  return `<div class="pick">▶ 받은 보급을 놓을 곳을 고르세요 (13.6) — 지도의 초록 헥스를 누르면 그리로</div>`
+    + list.map((x) => `<div class="spbox"><span class="spv">📦 ${esc(tk(x.tokens))}</span> <span class="muted">${esc(x.why)} · 놓을 수 있는 곳 ${x.hexes.length}곳</span></div>`).join('')
+    + (it ? `<div class="btns" style="flex-wrap:wrap">${it.tokens > 1 ? `<label class="muted">이번에 놓을 양 <input type="number" min="1" max="${it.tokens}" step="1" value="${amt}" data-spamt="1" style="width:56px"> T (나눠 놓기)</label>` : ''}</div>`
+      + `<div class="btns" style="flex-wrap:wrap">${it.hexes.slice(0, 16).map((h) => btn(`${h} ← ${tk(amt)}`, `spplace:${it.id}:${h}`)).join('')}${it.hexes.length > 16 ? `<span class="muted">… 외 ${it.hexes.length - 16}곳 (지도에서)</span>` : ''}</div>` : `<div class="muted">상대 플레이어가 고르는 중…</div>`);
+}
+
+/**
+ * 알림 본문: 줄 머리 기호로 모양을 나눔 (모든 타이틀 공통)
+ *  - 'X → Y' (X가 짧은 이름): 받은 것 — 이름 + 큰 값
+ *  - '▶ …': 할 일 (강조 묶음)   - '· …': 바로 윗줄에 딸린 줄 (들여쓰기·작게)
+ *  - '※ …': 참고 (맨 아래 접힌 칸)   - 그 밖: 보통 줄
+ */
+function noticeLinesHtml(lines: string[]): string {
+  const out: string[] = [];
+  const refs: string[] = [];
+  let todo: string[] | null = null;
+  const flush = () => { if (todo) { out.push(`<div class="ntodo"><div class="ntodoh">할 일</div>${todo.join('')}</div>`); todo = null; } };
+  for (const raw of lines) {
+    const l = raw.trimEnd();
+    if (/^※\s*/.test(l)) { refs.push(`<div class="nref1">${rich(l.replace(/^※\s*/, ''))}</div>`); continue; }
+    if (/^▶\s*/.test(l)) { (todo ??= []).push(`<div class="ntodoi">☐ ${rich(l.replace(/^▶\s*/, ''))}</div>`); continue; }
+    if (/^\s*·\s*/.test(l)) { const h = `<div class="nsub">${rich(l.replace(/^\s*·\s*/, ''))}</div>`; if (todo) todo.push(h); else out.push(h); continue; }
+    flush();
+    const kv = /^([^→:()]{1,20}?)\s*→\s*(.+)$/.exec(l);
+    if (kv && !/^\d/.test(kv[1]!)) out.push(`<div class="nkv"><span class="nk">${rich(kv[1]!.trim())}</span><span class="nv">${rich(kv[2]!)}</span></div>`);
+    else out.push(`<div class="nl">${rich(l)}</div>`);
+  }
+  flush();
+  if (refs.length) out.push(`<details class="nrefs"><summary>참고 ${refs.length}</summary>${refs.join('')}</details>`);
+  return out.join('');
 }
 
 /** 증원표 (13.6): 앞으로 도착할 지상 유닛·항공기·함선·SP를 턴별·진영별로 — 카운터와 도착 위치(헥스 링크) */
@@ -3730,7 +3794,8 @@ async function onAct(a: string): Promise<void> {
       atkAr = ch[(Math.max(0, cur) + 1) % ch.length]?.id ?? null; render(); break;
     }
     case 'cbdar': defAr = x!; render(); break;
-    case 'disp': run(cmd('chooseDisplace', y ? `${x}:${y}` : x!)); break; // 'off:Malta' 같은 오프맵 기지는 ':'로 나뉨
+    case 'disp': run(cmd('chooseDisplace', y ? `${x}:${y}` : x!)); break;
+    case 'spplace': { const it = game.supplyToPlace?.find((q) => q.id === x); run(cmd('placeArrivedSupply', x!, z ? `${y}:${z}` : y!, it && spPlaceAmt && spPlaceAmt < it.tokens ? spPlaceAmt : undefined)); spPlaceAmt = 0; render(); break; } // 'off:Malta' 같은 오프맵 기지는 ':'로 나뉨
     case 'lossq':
       if (x === 'reset') lossQ = [];
       else if (x === 'go') { if (run(cmd('chooseLoss', [...lossQ]))) lossQ = []; }
@@ -4299,6 +4364,7 @@ async function main(): Promise<void> {
     if (t.dataset.selship) toggle(selShip, t.dataset.selship);
     if (t.dataset.atkar) { atkAr = t.dataset.atkar; render(); }
     if (t.dataset.defar) { defAr = t.dataset.defar; render(); }
+    if (t.dataset.spamt) { spPlaceAmt = Math.max(0, Math.floor(Number(t.value) || 0)); render(); }
   });
   window.addEventListener('keydown', (e) => {
     if (menu.open || chartsOpen()) return;

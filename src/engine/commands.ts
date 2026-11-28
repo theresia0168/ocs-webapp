@@ -10,7 +10,7 @@ import { airCombatWaiting, syncCarrierPlanes, unattachedCarrierPlanes } from './
 import { otherSide, type Side } from './units';
 import { actingSide } from './sequence';
 import {
-  Actions, advanceSkippingIdle, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
+  Actions, advanceSkippingIdle, describeStep, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
   placeFromBox, releaseReserve, RuleError, setupSide, toggleSupplyPrefer, toggleSupplySkip,
 } from './state';
 import { assignSetupBase, autoAssignSetup, autoStartActive, confirmStartActive, setStartActive } from './setup';
@@ -49,7 +49,7 @@ const REG = {
   // 전투
   attack: Actions.attack, beach: Actions.beach, defSupply: Actions.defSupply,
   attackerChoice: Actions.attackerChoice, defenderChoice: Actions.defenderChoice, advance: Actions.advance,
-  rollSurprise: Actions.rollSurprise, rollCombat: Actions.rollCombat, resultStep: Actions.resultStep, chooseLoss: Actions.chooseLoss, chooseDisplace: Actions.chooseDisplace,
+  rollSurprise: Actions.rollSurprise, rollCombat: Actions.rollCombat, resultStep: Actions.resultStep, chooseLoss: Actions.chooseLoss, chooseDisplace: Actions.chooseDisplace, placeArrivedSupply: Actions.placeArrivedSupply,
   // 옛 기보 호환: Sicily II 3.3d 명령은 이제 titleCmd('airborneTrade'·'airborneSkip') — 옛 이름은 넘겨 주기만
   tradeAirborne: (c: Ctx, s: GameState, extraId: string, deadId: string, port: HexId) => Actions.titleCmd(c, s, 'airborneTrade', extraId, deadId, port),
   skipAirborneTrade: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'airborneSkip'),
@@ -211,6 +211,7 @@ export function actorOf(s: GameState, c: Command): Actor {
   if (c.t === 'airAuto') return c.a[0]; // 자기 진영의 고르기만 자동으로
   if (c.t === 'chooseLoss' && s.pendingLoss) return s.pendingLoss.side; // 10.0a: 포격 손실은 목표 쪽이 고름
   if (c.t === 'chooseDisplace' && s.pendingDisplace) return s.pendingDisplace.side; // 9.14c: 이탈 위치는 소유자
+  if (c.t === 'placeArrivedSupply') { const it = s.supplyToPlace?.find((x) => x.id === (c.a as unknown[])[0]); if (it) return it.side; } // 13.6: 받은 보급은 소유자
   if (s.airCombat) return airCombatWaiting(s)?.side ?? 'either'; // 14.3e: 고를 차례인 쪽
   if (s.pendingReturn) return s.pendingReturn.side; // 14.1c: 임무측이 귀환 기지를 고름
   if (s.pendingIntercept) return s.pendingIntercept.stage === 'abort' ? s.pendingIntercept.side : otherSide(s.pendingIntercept.side); // 14.5 요격은 방어측, 14.3d 임무기 이탈은 임무측이 고름
@@ -233,16 +234,24 @@ export const mayIssue = (s: GameState, c: Command, side: Side): boolean => { con
  * 상대 진영의 굴림이 섞인 행동(요격·대공·공중전, 첫 플레이어 결정)은 양쪽이 모두 굴린다.
  * 규칙 위반이면 RuleError (굴리기 전에 알 수 있게)
  */
-export function rollCheck(ctx: Ctx, s: GameState, c: Command, issuer?: Side): { rolls: boolean; rollers: Actor[]; lines: string[]; dice: number } {
+/** 굴리기 전에 보여 줄 굴림 묶음 (결과는 빼고): 알림 제목과 굴림마다 무엇에 대한 것인지·주사위 수 */
+export interface RollGroup { title: string; items: Array<{ place: string; n: number }> }
+
+export function rollCheck(ctx: Ctx, s: GameState, c: Command, issuer?: Side): { rolls: boolean; rollers: Actor[]; lines: string[]; dice: number; after?: string; groups?: RollGroup[] } {
   const next = applyCommand(ctx, s, c);
   if (next.rng.seed === s.rng.seed) return { rolls: false, rollers: [], lines: [], dice: 0 };
   const lines = next.log.slice(s.log.length);
   const dice = next.lastRolls?.length ?? 0; // 이 행동에서 굴리는 주사위 수 (화면의 빈 주사위 개수)
+  // '다음 단계'면 들어갈 단계와 그 단계의 굴림들 (굴림 알림의 제목·굴림마다의 대상 — 결과는 넣지 않음)
+  const fresh0 = (next.notices ?? []).slice((s.notices ?? []).length).filter((n) => n.tone === 'roll');
+  const groups: RollGroup[] = fresh0.map((n) => ({ title: n.title, items: (n.steps ?? []).map((st) => ({ place: st.place, n: st.dice.length })) }));
+  const after = c.t === 'next' ? describeStep(next) : undefined;
+  const extra = { ...(after ? { after } : {}), ...(groups.length ? { groups } : {}) };
   const fresh = lines.join(' / ');
   // 상대 진영의 굴림이 섞인 경우 (기록 문구로 찾음 — 문구를 바꾸면 여기도):
   // 요격·대공·공중전(14), 첫 플레이어 결정(2.3), Sicily II 지상 지원 굴림(1.9a 양측), 해안 방어 충성도 검사(2.6b 추축),
   // LST 복귀 굴림(3.2c C 연합), 항공 기지 노획 굴림(9.14f 기지를 잃는 쪽)
-  if (/요격|대공 사격|공중전|첫 플레이어 결정|지상 지원 폭격 굴림|충성도 검사|\(3\.2c C\)|항공 기지 노획/.test(fresh)) return { rolls: true, rollers: ['allied', 'axis'], lines, dice };
+  if (/요격|대공 사격|공중전|첫 플레이어 결정|지상 지원 폭격 굴림|충성도 검사|\(3\.2c C\)|항공 기지 노획/.test(fresh)) return { rolls: true, rollers: ['allied', 'axis'], lines, dice, ...extra };
   const a = actorOf(s, c);
-  return { rolls: true, rollers: [a === 'either' ? issuer ?? 'either' : a], lines, dice };
+  return { rolls: true, rollers: [a === 'either' ? issuer ?? 'either' : a], lines, dice, ...extra };
 }

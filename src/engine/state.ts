@@ -274,6 +274,7 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   if (s.pendingDisplace) throw new RuleError(`${s.pendingDisplace.from}의 수송 포인트가 이탈할 곳을 먼저 고르세요 (9.14c)`);
   if (s.pendingLoss) throw new RuleError(`${s.pendingLoss.hex} 손실 ${s.pendingLoss.n}스텝을 낼 유닛을 먼저 고르세요 (${LOSS_RULE[s.pendingLoss.kind ?? 'barrage']})`);
   if (s.titleWait) throw new RuleError(s.titleWait.text);
+  if (s.supplyToPlace?.length) { const it = s.supplyToPlace[0]!; throw new RuleError(`받은 보급 ${it.tokens % 4 ? `${it.tokens}T` : `${it.tokens / 4} SP`}(${it.why})을 놓을 곳을 먼저 고르세요 — 지도의 초록 헥스 (13.6)`); }
   if (s.setupPhase) throw new RuleError('게임 전 배치를 먼저 끝내세요 (왼쪽 패널의 "배치 완료")');
   if (s.airActivation && !s.airActivation.done) throw new RuleError('시작 배치: 활성 추축 항공 유닛을 먼저 고르고 확정하세요 (왼쪽 패널)');
   if (s.aircraft.some((a) => a.setup && !a.dead)) throw new RuleError('시작 배치: 배치 대기 중인 항공기의 기지를 먼저 고르세요 (지도 아래 배치 대기 칸)');
@@ -607,6 +608,8 @@ export const Actions = {
   rollCombat: (_ctx: Ctx, p: GameState) => act(p, (s) => C.rollCombat(s)),
   /** 9.14c 수송 포인트 이탈 위치 (소유자) */
   chooseDisplace: (_ctx: Ctx, p: GameState, hex: HexId) => act(p, (s) => C.chooseDisplace(s, hex), true),
+  /** 받은 보급을 고른 헥스에 (13.6) — tokens 생략 = 남은 것 전부 */
+  placeArrivedSupply: (_ctx: Ctx, p: GameState, id: string, hex: HexId, tokens?: number) => act(p, (s) => R.placeArrivedSupply(s, id, hex, tokens)),
   /** 포격 손실 고르기 (10.0a, 목표 쪽) */
   chooseLoss: (_ctx: Ctx, p: GameState, ids: string[]) => act(p, (s) => B.chooseBarrageLoss(s, ids), true),
   /** 결과 적용 한 단계 (손실 → 옵션 → 후퇴) */
