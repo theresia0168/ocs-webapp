@@ -38,6 +38,7 @@ import { cbBaseSupplySources, cbMap, cbOutsideArea, cbPlayAreaOf, cbPortCapacity
 export { cbHalfHex } from './area';
 import { cbDate } from './calendar';
 import type { CbFeature } from './feature';
+import { cbTakeRollSteps } from './feature';
 import { markersFeature } from './markers';
 import { massiveChoosesFlight, massiveFeature } from './massive';
 import { sovietDropBlocked } from './airdrop';
@@ -155,9 +156,11 @@ export const CBGB2_RULES: GameRules = {
     return s;
   },
   beforeArrivals(s, side) {
+    cbTakeRollSteps(); // 앞서 남은 것이 있으면 버린다
     const lines = CB_FEATURES.flatMap((f) => f.beforeArrivals?.(s, side) ?? []);
+    const steps = cbTakeRollSteps(); // 굴림마다 따로: 무엇의 굴림인지·눈·결과를 하나씩 보여 준다
     { const map = cbMap(); if (map && lines.length) lines.push(...entryLines(s, map, side)); } // 1.8 증원 진입 도시 (보급표·보충표 알림에 붙인다)
-    return lines.length ? { title: `${side === 'axis' ? '추축' : '소련'} 보급표·보충표 (1.5, 1.13)`, lines } : null;
+    return lines.length ? { title: `${side === 'axis' ? '추축' : '소련'} 증원 페이즈 굴림 — 보급표·보충표 (1.5, 1.13)`, lines, ...(steps.length ? { steps } : {}) } : null;
   },
   // 엔진은 새 단계에 들어설 때마다 이 훅을 부른다 — 기능의 '단계 진입' 처리를 먼저 하고, 건너뛸지 답한다
   skipStep(s) {

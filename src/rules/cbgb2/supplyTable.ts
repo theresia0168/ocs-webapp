@@ -12,6 +12,7 @@ import { halve, holder, moscowFallen } from './control';
 import { ASTRAKHAN, BASKUNCHAK, OIL_GROZNY, OIL_MAIKOP, SEVASTOPOL } from './places';
 import { cbScenario, type CbMapSet } from './state';
 import type { CbFeature } from './feature';
+import { cbRollStep } from './feature';
 
 /** 2d6 → 표의 행 (2–3, 4–5, 6–8, 9–10, 11–12) */
 const diceRow = (r: number): number => (r <= 3 ? 0 : r <= 5 ? 1 : r <= 8 ? 2 : r <= 10 ? 3 : 4);
@@ -145,7 +146,8 @@ function supplyRoll(s: GameState, side: Side): string[] {
   const status = (fixed ?? cbSupplyStatus(side, sets, d[0], d[1], d[2], sc.noMainEffort)) + mods.reduce((a, m) => a + m.mod, 0);
   // 4.7a: 모스크바가 넘어가 있으면 소련 보급표 굴림은 늘 2 (표의 최저 줄)
   const plum = side === 'allied' && moscowFallen(s);
-  const r = plum ? 2 : roll2d6(s.rng).total;
+  const rolled = plum ? null : roll2d6(s.rng);
+  const r = rolled ? rolled.total : 2;
   let sp = cbSupplyRoll(side, r, status);
   const f = sc.supplyFactor;
   if (f) sp = f.round === 'up' ? Math.ceil(sp * f.mult) : Math.floor(sp * f.mult);
@@ -158,6 +160,7 @@ function supplyRoll(s: GameState, side: Side): string[] {
     s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens: sp * 4 });
     lines.push(`${hex}에 놓음 — 지도 가장자리 진입 헥스(1.8). 도시 진입 헥스로 받으려면 직접 옮기세요`);
   } else if (sp > 0) lines.push('놓을 진입 헥스가 없음 — 직접 배치하세요');
+  cbRollStep({ place: `${who} 보급표 굴림 (1.5) — 이번 턴에 받는 SP`, dice: rolled ? [...rolled.dice] : [], mod: `보급 상태 ${status} (${why}${modTxt})${f ? ` · 시나리오 ×${f.mult}` : ''}`, result: `${sp} SP${hex && sp > 0 ? ` → ${hex}` : ''}`, ...(hex && sp > 0 ? { hex } : {}) });
   logp(s, `${who} 보급표 (1.5): 상태 ${status}, 2d6 ${r} → ${sp} SP${hex ? ` → ${hex}` : ''}`);
   return lines;
 }

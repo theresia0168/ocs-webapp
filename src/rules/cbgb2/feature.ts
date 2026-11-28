@@ -1,7 +1,7 @@
 // Case Blue + GBII 규칙 묶음(기능)의 꼴. 기능 하나 = 규칙서의 한 항목(대규모 공세, 마커, 보충표 …).
 // index.ts가 기능들을 모아 엔진의 GameRules 훅으로 내놓는다 — 기능끼리는 서로를 모르고 state.ts·calendar.ts만 본다.
 
-import type { GameRules, GameState } from '../../engine/game';
+import type { GameRules, GameState, NoticeStep } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import type { Side, Unit } from '../../engine/units';
@@ -9,6 +9,14 @@ import type { CbWeather } from './weather';
 
 export interface HexAction { id: string; label: string; title?: string; disabled?: string }
 export interface CbCtx { map: MapData; rules: GameRules }
+
+// 증원 페이즈의 굴림(보급표·보충표·경보 대대 …)을 굴림마다 따로 보여 주기 위한 모음.
+// 기능이 굴릴 때 cbRollStep으로 적어 두면 index.ts가 알림의 단계(NoticeStep)로 내놓는다 — 화면이 무엇의 굴림인지와 눈을 하나씩 보여 준다
+const rollSteps: NoticeStep[] = [];
+/** 굴림 하나를 적는다 (주사위를 굴리지 않았으면 적지 않는다) */
+export const cbRollStep = (st: NoticeStep): void => { if (st.dice.length) rollSteps.push(st); };
+/** 적어 둔 굴림을 꺼내고 비운다 */
+export const cbTakeRollSteps = (): NoticeStep[] => rollSteps.splice(0);
 
 export interface CbFeature {
   /** 규칙서 항목 (문서·오류 문구용) */

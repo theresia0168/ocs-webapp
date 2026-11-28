@@ -973,6 +973,26 @@ describe('보충표의 포병 여단 재건 (1.13)', () => {
   });
 });
 
+describe('증원 페이즈의 굴림은 굴림마다 따로 보여 준다', () => {
+  it('보급표·보충표·세트 배정이 각각 제 이름과 제 주사위를 가진 단계로 나온다', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const n = CBGB2_RULES.beforeArrivals!(s, 'allied')!;
+    expect(n.title).toMatch(/증원 페이즈 굴림/);
+    const steps = n.steps ?? [];
+    const supply = steps.find((x) => /보급표 굴림 \(1\.5\)/.test(x.place)), repl = steps.find((x) => /보충표 굴림 \(1\.13\)/.test(x.place));
+    expect(supply?.dice.length).toBe(2);
+    expect(supply?.result).toMatch(/SP/);
+    expect(repl?.dice.length).toBe(2);
+    // 지도 세트를 다 쓰지 않는 판: 받은 포인트가 있으면 세트 배정 굴림이 따로 (포인트마다 주사위 하나)
+    const assign = steps.find((x) => /지도 세트 배정/.test(x.place));
+    if (assign) expect(assign.dice.length).toBeGreaterThanOrEqual(1);
+    expect(steps.every((x) => x.dice.length > 0 && x.place && x.result)).toBe(true);
+    // 다음에 부를 때 앞의 굴림이 섞여 나오지 않는다
+    const again = CBGB2_RULES.beforeArrivals!(s, 'axis');
+    expect((again?.steps ?? []).some((x) => /소련/.test(x.place))).toBe(false);
+  });
+});
+
 describe('보충표의 트럭 증원 (1.13)', () => {
   it('보충표에서 트럭이 나오면 그 포인트의 트럭 유닛이 증원 박스에 놓인다', () => {
     const feat = CB_FEATURES.find((f) => f.name.startsWith('1.13'))!;

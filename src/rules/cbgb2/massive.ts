@@ -9,6 +9,7 @@ import { cbDate } from './calendar';
 import { cbMarkers, cbPeek, cbScenario } from './state';
 import { cbWeatherParse, cbWeatherText } from './weather';
 import type { CbFeature } from './feature';
+import { cbRollStep } from './feature';
 
 /** 대규모 공세를 지금 선언할 수 없는 이유 (null = 가능) */
 export function massiveProblem(s: GameState): string | null {
@@ -38,9 +39,11 @@ function alertRoll(s: GameState, side: Side): string[] {
   if (side !== 'axis' || !ma || ma.alertRolls <= 0) return [];
   const first = ma.alertRolls === 2;
   ma.alertRolls--;
-  const r = roll2d6(s.rng).total;
+  const rolled = roll2d6(s.rng);
+  const r = rolled.total;
   const sets = cbScenario(s)?.mapSets ?? [];
   const cap = sets.length === 1 && sets[0] !== 'EatG' ? 7 : 20;
+  cbRollStep({ place: '추축 경보 대대 굴림 (2.6e) — 이번 증원 페이즈에 만들 수 있는 수', dice: [...rolled.dice], mod: `지도 위 합계 한도 ${cap}개`, result: `최대 ${r}개` });
   ma.alert = { turn: s.pos.turn, left: r, anchors: [], placed: [], kg: first }; // 놓기는 alertUnits.ts
   logp(s, `추축 경보 대대 굴림 (2.6e): 2d6 ${r} → 최대 ${r}개 (지도 위 한도 ${cap}개)`);
   return [

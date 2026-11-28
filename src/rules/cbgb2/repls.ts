@@ -17,6 +17,7 @@ import { halve, moscowFallen } from './control';
 import { cbMarkers, cbPeek, cbScenario, pickIndex, type CbMapSet } from './state';
 import { cbMainEffort } from './supplyTable';
 import type { CbFeature } from './feature';
+import { cbRollStep } from './feature';
 
 export interface CbRepl { fighter: number; otherAir: number; pax: number; eq: number; truck: number; arty: number; emergency: number }
 const R = (fighter = 0, otherAir = 0, pax = 0, eq = 0, truck = 0, arty = 0, emergency = 0): CbRepl => ({ fighter, otherAir, pax, eq, truck, arty, emergency });
@@ -86,7 +87,8 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   if (!sc || (!sc.mapSets?.length && !sc.replDirect) || sc.noRepl || !d) return [];
   const sets = sc.mapSets ?? [];
   const who = side === 'axis' ? '추축' : '소련';
-  const r = roll2d6(s.rng).total;
+  const rolled = roll2d6(s.rng);
+  const r = rolled.total;
   const extra = sc.replMod?.[side] ?? 0; // 시나리오의 주사위 수정 (연도 수정에 더한다)
   const res = { ...cbReplRoll(side, r + extra, d[0]) };
   const mod = `${d[0] <= 1941 ? ' −1' : d[0] >= 1943 ? ' +1' : ''}${extra ? ` ${extra > 0 ? '+' : '−'}${Math.abs(extra)}(시나리오)` : ''}`;
@@ -94,14 +96,18 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   if (sc.noTruckAttrition?.includes(side) && res.truck < 0) res.truck = 0;
   // 세 세트를 다 쓰지 않으면 포인트마다 주사위: 쓰지 않는 세트로 간 것은 잃는다 (시나리오가 그대로 받게 했으면 배정하지 않는다)
   const all = sets.length === 3 || !!sc.replDirect;
+  const say = (x: typeof res) => [x.fighter && `전투기 ${x.fighter}`, x.otherAir && `그 밖 항공 ${x.otherAir}`, x.pax && `Pax ${x.pax}`, x.eq && `Eq ${x.eq}`, x.truck && `트럭 ${x.truck > 0 ? '+' : '−'}${Math.abs(x.truck)}`, x.arty && `포병 재건 ${x.arty}`].filter(Boolean).join(', ') || '없음';
+  cbRollStep({ place: `${who} 보충표 굴림 (1.13) — 이번 턴에 받는 보충`, dice: [...rolled.dice], mod: `2d6${mod || ' (수정 없음)'}`, result: say(res) });
   let lost = 0;
   if (!all) {
     const main = cbMainEffort(side, d[0], d[1]);
+    const setDice: number[] = [];
     for (const k of ['fighter', 'otherAir', 'pax', 'eq'] as const) {
       let keep = 0;
-      for (let i = 0; i < res[k]; i++) { if (sets.includes(cbReplGoesTo(d6(s.rng), sets, main))) keep++; else lost++; }
+      for (let i = 0; i < res[k]; i++) { const x = d6(s.rng); setDice.push(x); if (sets.includes(cbReplGoesTo(x, sets, main))) keep++; else lost++; }
       res[k] = keep;
     }
+    cbRollStep({ place: `${who} 보충의 지도 세트 배정 (1.13) — 포인트마다 주사위 하나`, dice: setDice, mod: `쓰는 세트 ${sets.join('·')}로 간 포인트만 받음`, result: `받음: ${say({ ...res, truck: 0, arty: 0 })}${lost ? ` · 다른 세트로 간 ${lost}포인트는 잃음` : ''}` });
   }
   // 4.7a·d: 모스크바가 넘어가 있으면 소련 보충은 절반(보통 반올림), 트럭 증원 없음
   const plum = side === 'allied' && moscowFallen(s);
