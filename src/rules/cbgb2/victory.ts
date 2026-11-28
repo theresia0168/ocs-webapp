@@ -94,6 +94,8 @@ export function placeVpCount(s: GameState, ctx: { map: MapData; rules: GameRules
     vp[pv.taken.side] += got.length * pv.taken.vp;
     lines.push(`${pv.taken.side === 'axis' ? '독일' : '소련'} +${got.length * pv.taken.vp} VP: 시나리오 동안 점령한 ${pv.taken.name} 헥스 ${got.length}/${pv.taken.hexes.length} (끝까지 지킬 필요 없음)`);
   }
+  // 6.2: 24 전차 군단을 증원 페이즈에 값을 치르고 들여왔으면 소련 −2
+  if (cbPeek(s)?.tk24?.used === 'bought') { vp.allied -= 2; lines.push('소련 −2 VP: 24 전차 군단을 증원 페이즈에 투입'); }
   lines.push('자동으로 세지 않는 것 — 직접 더하거나 빼세요:', ...pv.manual.map((m) => `· ${m}`));
   return { vp, lines };
 }

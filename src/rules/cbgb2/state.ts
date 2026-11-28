@@ -107,6 +107,8 @@ export interface CbMarkers {
   /** 점유 추적 (control.ts): 헥스 → 가진 쪽 */
   control?: Record<HexId, Side>;
   /** 4.7 모스크바 함락 효과가 켜져 있다고 알린 상태 */
+  /** 6.2 Kharkov 1942의 24 전차 군단: 유닛의 본과 들어온 방법 (tk24.ts) */
+  tk24?: import('./tk24').Tk24;
   /** 시나리오 승리 점수: 한 번이라도 점령한 헥스 (placeVp.taken) */
   takenVp?: HexId[];
   moscowFallen?: boolean;

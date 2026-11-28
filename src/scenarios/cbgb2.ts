@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { CB_PORTS, GUARDS_AIR, KOR_BNS, RONA_BNS, TRAINS, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { TK24_UNITS, CB_PORTS, GUARDS_AIR, KOR_BNS, RONA_BNS, TRAINS, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -94,7 +94,6 @@ const KHARKOV_42_VP = {
     '소련: 위 목표를 차지하지 못했어도 보급선 있는 소련 유닛과 ZOC로 둘러싸면 1 VP. 보급선 없이 차지한 곳의 1 VP는 "보급은 받은" 유닛일 때만',
     '독일: 도네츠 남쪽·A40.xx 서쪽에 보급선 있는 소련 유닛이 없으면 +10',
     '독일: 공격하다 잃은 추축 3 RE마다 −1',
-    '소련: 24 전차군단을 증원 페이즈에 들여왔으면 −2',
     '자동 승리: 소련이 보급선 있는 유닛으로 하리코프에서 나가는 철도를 모두 차지하거나 하리코프를 점령',
   ],
 };
@@ -384,6 +383,11 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     // 2.3a 수레 징발에 쓸 본 (1941년 겨울이 아직 남은 판만)
     const wagon = cf.units.find((x) => x.name === 'Axis Wagon');
     if (wagon && cb.winter41 && cb.winter41.panje.length < 4) cb.wagonTpl = unitFromCb(wagon, CB_ARRIVAL_BOX.axis);
+  }
+  // 6.2 Kharkov 1942: 24 전차 군단의 본 (조건이 되거나 승리 점수를 내고 들여온다 — tk24.ts)
+  if (sc.id === 'cbgb2-cb-6-2') {
+    const tpl = TK24_UNITS.map((n) => cf.units.find((x) => x.name === n)).filter((c): c is NonNullable<typeof c> => !!c).map((c) => unitFromCb(c, null));
+    if (tpl.length === TK24_UNITS.length) cb.tk24 = { tpl };
   }
   // 2.6f 노획 열차의 본 (1942년 2월 1일 전에 시작하는 판만)
   if (d && d[0] * 10000 + d[1] * 100 + d[2] < 19420201) {
