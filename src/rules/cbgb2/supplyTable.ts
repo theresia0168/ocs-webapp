@@ -155,12 +155,16 @@ function supplyRoll(s: GameState, side: Side): string[] {
   const hex = supplyEntryHex(s, map, side);
   const why = fixed !== undefined ? '시나리오가 정한 칸' : `지도 세트 ${sets.join('·')}, ${sc.noMainEffort ? '주공 없음' : `주공 ${main}${sets.includes(main) ? ' +2' : ''}`}`;
   const modTxt = mods.map((m) => `, ${m.name} ${m.mod > 0 ? '+' : ''}${m.mod}`).join('');
-  const lines = [`보급 상태 ${status} (${why}${modTxt}) · 2d6 = ${r}${plum ? ' (모스크바 함락: 굴리지 않고 2, 4.7a)' : ''} → ${sp} SP${f ? ` (시나리오: ×${f.mult})` : ''}`];
+  // 한 줄에 한 가지: 받은 것이 맨 앞, 굴림의 근거는 '※'(참고)로 뒤에 — index.ts가 묶음별로 모은다
+  const lines = [
+    `보급 → ${sp} SP`,
+    `※ 보급표 2d6 = ${r}${plum ? ' (모스크바 함락: 굴리지 않고 2, 4.7a)' : ''} · 보급 상태 ${status} (${why}${modTxt})${f ? ` · 시나리오 ×${f.mult}` : ''}`,
+  ];
   if (hex && sp > 0) {
     s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens: sp * 4 });
-    lines.push(`${hex}에 놓음 — 지도 가장자리 진입 헥스(1.8). 도시 진입 헥스로 받으려면 직접 옮기세요`);
-  } else if (sp > 0) lines.push('놓을 진입 헥스가 없음 — 직접 배치하세요');
-  cbRollStep({ place: `${who} 보급표 굴림 (1.5) — 이번 턴에 받는 SP`, dice: rolled ? [...rolled.dice] : [], mod: `보급 상태 ${status} (${why}${modTxt})${f ? ` · 시나리오 ×${f.mult}` : ''}`, result: `${sp} SP${hex && sp > 0 ? ` → ${hex}` : ''}`, ...(hex && sp > 0 ? { hex } : {}) });
+    lines.splice(1, 0, `· 놓인 곳: ${hex} (지도 가장자리 진입 헥스)`);
+  } else if (sp > 0) lines.push('▶ 할 일 — 놓을 진입 헥스가 없음: 받은 SP를 직접 배치');
+  cbRollStep({ place: `${who} 보급표 (1.5) — 이번 턴에 받는 SP`, dice: rolled ? [...rolled.dice] : [], mod: `보급 상태 ${status} (${why}${modTxt})${f ? ` · 시나리오 ×${f.mult}` : ''}`, result: `${sp} SP${hex && sp > 0 ? ` → ${hex}` : ''}`, ...(hex && sp > 0 ? { hex } : {}) });
   logp(s, `${who} 보급표 (1.5): 상태 ${status}, 2d6 ${r} → ${sp} SP${hex ? ` → ${hex}` : ''}`);
   return lines;
 }

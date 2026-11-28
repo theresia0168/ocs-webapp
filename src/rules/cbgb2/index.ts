@@ -157,10 +157,21 @@ export const CBGB2_RULES: GameRules = {
   },
   beforeArrivals(s, side) {
     cbTakeRollSteps(); // 앞서 남은 것이 있으면 버린다
-    const lines = CB_FEATURES.flatMap((f) => f.beforeArrivals?.(s, side) ?? []);
+    // 읽기 쉽게 묶음으로: 받은 것(보급표·보충표 결과) → 할 일(▶) → 그 밖의 알림 → 참고(※ 굴림의 근거)
+    const got: string[] = [], todo: string[] = [], rest: string[] = [], ref: string[] = [];
+    for (const f of CB_FEATURES) {
+      const table = /^1\.(5|13) /.test(f.name);
+      for (const l of f.beforeArrivals?.(s, side) ?? []) (l.startsWith('▶') ? todo : l.startsWith('※') ? ref : table ? got : rest).push(l);
+    }
     const steps = cbTakeRollSteps(); // 굴림마다 따로: 무엇의 굴림인지·눈·결과를 하나씩 보여 준다
-    { const map = cbMap(); if (map && lines.length) lines.push(...entryLines(s, map, side)); } // 1.8 증원 진입 도시 (보급표·보충표 알림에 붙인다)
-    return lines.length ? { title: `${side === 'axis' ? '추축' : '소련'} 증원 페이즈 굴림 — 보급표·보충표 (1.5, 1.13)`, lines, ...(steps.length ? { steps } : {}) } : null;
+    const lines = [...got, ...todo, ...rest];
+    { const map = cbMap(); if (map && (lines.length || ref.length)) lines.push(...entryLines(s, map, side)); } // 1.8 증원 진입 도시
+    lines.push(...ref);
+    if (!lines.length) return null;
+    const who = side === 'axis' ? '추축' : '소련';
+    // 굴림은 따로 알림 하나로 (굴림마다 주사위와 결과), 받은 것·할 일은 그 뒤의 알림으로
+    if (steps.length) notify(s, `${who} 증원 페이즈 굴림`, [], 'roll', steps);
+    return { title: `${who} 증원 페이즈 — 받은 것과 할 일`, lines };
   },
   // 엔진은 새 단계에 들어설 때마다 이 훅을 부른다 — 기능의 '단계 진입' 처리를 먼저 하고, 건너뛸지 답한다
   skipStep(s) {

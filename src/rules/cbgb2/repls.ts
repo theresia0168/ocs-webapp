@@ -97,7 +97,7 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   // 세 세트를 다 쓰지 않으면 포인트마다 주사위: 쓰지 않는 세트로 간 것은 잃는다 (시나리오가 그대로 받게 했으면 배정하지 않는다)
   const all = sets.length === 3 || !!sc.replDirect;
   const say = (x: typeof res) => [x.fighter && `전투기 ${x.fighter}`, x.otherAir && `그 밖 항공 ${x.otherAir}`, x.pax && `Pax ${x.pax}`, x.eq && `Eq ${x.eq}`, x.truck && `트럭 ${x.truck > 0 ? '+' : '−'}${Math.abs(x.truck)}`, x.arty && `포병 재건 ${x.arty}`].filter(Boolean).join(', ') || '없음';
-  cbRollStep({ place: `${who} 보충표 굴림 (1.13) — 이번 턴에 받는 보충`, dice: [...rolled.dice], mod: `2d6${mod || ' (수정 없음)'}`, result: say(res) });
+  cbRollStep({ place: `${who} 보충표 (1.13) — 이번 턴에 받는 보충`, dice: [...rolled.dice], mod: `2d6${mod || ' (수정 없음)'}`, result: say(res) });
   let lost = 0;
   if (!all) {
     const main = cbMainEffort(side, d[0], d[1]);
@@ -121,26 +121,27 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   if (side === 'allied' && res.pax > 0) {
     const cb = cbMarkers(s);
     cb.cheap = { paxTurn: s.pos.turn, usedTurn: cb.cheap?.usedTurn ?? -1 };
-    if (cheapPool(s).length) lines.push(`싼 보병 재건 가능 (1.13a): 전투 모드 HQ 2헥스 안의 헥스를 골라 '싼 보병 사단 재건' — Pax 1로 소총 사단 하나를 무작위 완편 재건`);
+    if (cheapPool(s).length) lines.push(`▶ 할 수 있음 — 싼 보병 재건 가능 (1.13a): 전투 모드 HQ 2헥스 안의 헥스를 골라 '싼 보병 사단 재건' — Pax 1로 소총 사단 하나를 무작위 완편 재건`);
   }
   const got = [res.fighter && `전투기 ${res.fighter}`, res.otherAir && `그 밖 항공 ${res.otherAir}`, res.pax && `Pax ${res.pax}`, res.eq && `Eq ${res.eq}`].filter(Boolean).join(', ') || '없음';
-  lines.push(`보충표: 2d6 = ${r}${mod} → ${got}${lost ? ` (다른 지도 세트로 간 ${lost}포인트 제외)` : ''}`);
+  lines.unshift(`보충 → ${got}`);
+  lines.push(`※ 보충표 2d6 = ${r}${mod}${lost ? ` · 다른 지도 세트로 간 ${lost}포인트 제외` : ''}`);
   const onlyCb = sets.length === 1 && sets[0] === 'CB';
   if (res.truck > 0) {
     // 1.13: 트럭 증원은 잃은 것에 한정되지 않는다 — 새 트럭 포인트를 증원 박스에 놓는다 (거기서 평소 증원처럼 배치)
     const tpl = cbPeek(s)?.truckTpl?.[side];
     if (tpl) {
       s.units.push({ ...structuredClone(tpl), id: `repltruck-${s.nextId++}`, points: res.truck, dead: false });
-      lines.push(`트럭 ${res.truck}포인트 증원 — 증원 박스에 놓음 (평소 증원처럼 배치)`);
-    } else lines.push(`트럭 ${res.truck}포인트 증원 — 직접 추가하세요`);
+      lines.push(`▶ 할 일 — 트럭 ${res.truck}포인트 증원 — 증원 박스에 놓음 (평소 증원처럼 배치)`);
+    } else lines.push(`▶ 할 일 — 트럭 ${res.truck}포인트 증원 — 직접 추가`);
   }
-  if (res.truck < 0 && !onlyCb) lines.push(`트럭 소모: 정규 트럭 ${-res.truck}포인트를 골라 제거하세요 (편제 트럭 제외)`);
+  if (res.truck < 0 && !onlyCb) lines.push(`▶ 할 일 — 트럭 소모: 정규 트럭 ${-res.truck}포인트를 골라 제거 (편제 트럭 제외)`);
   if (res.arty && side === 'allied') {
     const cb = cbMarkers(s);
     cb.artyRepl = { turn: s.pos.turn, left: (cb.artyRepl?.turn === s.pos.turn ? cb.artyRepl.left : 0) + res.arty };
-    lines.push(artyPool(s).length ? `포병·카츄샤 여단 재건 ${res.arty}개 가능 — 전투 모드 HQ 2헥스 안의 헥스를 골라 '포병 여단 재건' (이번 증원 페이즈에만, 데드 파일 후보 ${artyPool(s).length}개)` : `포병·카츄샤 여단 재건 ${res.arty}개 — 데드 파일에 포병·카츄샤 여단이 없어 쓸 수 없음`);
+    lines.push(artyPool(s).length ? `▶ 할 수 있음 — 포병·카츄샤 여단 재건 ${res.arty}개 가능 — 전투 모드 HQ 2헥스 안의 헥스를 골라 '포병 여단 재건' (이번 증원 페이즈에만, 데드 파일 후보 ${artyPool(s).length}개)` : `포병·카츄샤 여단 재건 ${res.arty}개 — 데드 파일에 포병·카츄샤 여단이 없어 쓸 수 없음`);
   }
-  if (res.emergency) lines.push(`비상 증원 풀에서 카운터 ${res.emergency}개 방출 가능 (1.14, 수동)`);
+  if (res.emergency) lines.push(`▶ 할 수 있음 — 비상 증원 풀에서 카운터 ${res.emergency}개 방출 가능 (1.14, 수동)`);
   if (res.fighter + res.otherAir) lines.push(side === 'axis' ? '항공 보충은 받는 즉시 써야 함: 전투기 = Bf109·Fw190, 그 밖 = Ju88·He111·Ju87' : '항공 보충은 받는 즉시 써야 함. 재건 불가: SB-2, I-15, I-16, G-2, TB-3, Su-2');
   logp(s, `${who} 보충표 (1.13): 2d6 ${r}${mod} → ${got}`);
   return lines;

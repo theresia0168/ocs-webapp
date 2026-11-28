@@ -977,9 +977,16 @@ describe('증원 페이즈의 굴림은 굴림마다 따로 보여 준다', () =
   it('보급표·보충표·세트 배정이 각각 제 이름과 제 주사위를 가진 단계로 나온다', () => {
     const s = build('cbgb2-cb-7-3-7-4');
     const n = CBGB2_RULES.beforeArrivals!(s, 'allied')!;
-    expect(n.title).toMatch(/증원 페이즈 굴림/);
-    const steps = n.steps ?? [];
-    const supply = steps.find((x) => /보급표 굴림 \(1\.5\)/.test(x.place)), repl = steps.find((x) => /보충표 굴림 \(1\.13\)/.test(x.place));
+    expect(n.title).toMatch(/받은 것과 할 일/);
+    // 받은 것(표의 결과)이 맨 앞, 할 일(▶)은 그 바로 뒤에 모여 있다
+    expect(n.lines[0]).toMatch(/^보급 → \d+ SP$/);
+    expect(n.lines.at(-1)).toMatch(/^※/); // 굴림의 근거는 맨 뒤 참고로
+    const firstTodo = n.lines.findIndex((l) => l.startsWith('▶')), lastTodo = n.lines.map((l) => l.startsWith('▶')).lastIndexOf(true);
+    if (firstTodo >= 0) expect(n.lines.slice(firstTodo, lastTodo + 1).every((l) => l.startsWith('▶'))).toBe(true);
+    const roll = s.notices!.at(-1)!;
+    expect(roll.title).toMatch(/증원 페이즈 굴림/);
+    const steps = roll.steps ?? [];
+    const supply = steps.find((x) => /보급표 \(1\.5\)/.test(x.place)), repl = steps.find((x) => /보충표 \(1\.13\)/.test(x.place));
     expect(supply?.dice.length).toBe(2);
     expect(supply?.result).toMatch(/SP/);
     expect(repl?.dice.length).toBe(2);
@@ -988,8 +995,8 @@ describe('증원 페이즈의 굴림은 굴림마다 따로 보여 준다', () =
     if (assign) expect(assign.dice.length).toBeGreaterThanOrEqual(1);
     expect(steps.every((x) => x.dice.length > 0 && x.place && x.result)).toBe(true);
     // 다음에 부를 때 앞의 굴림이 섞여 나오지 않는다
-    const again = CBGB2_RULES.beforeArrivals!(s, 'axis');
-    expect((again?.steps ?? []).some((x) => /소련/.test(x.place))).toBe(false);
+    CBGB2_RULES.beforeArrivals!(s, 'axis');
+    expect((s.notices!.at(-1)!.steps ?? []).some((x) => /소련/.test(x.place) && s.notices!.at(-1) !== roll)).toBe(false);
   });
 });
 
@@ -1605,7 +1612,7 @@ describe('Case Blue 보급표 (1.5)·철도 수송량 (1.12a)', () => {
   it('보충 굴림이 풀에 들어간다', () => {
     const s = beginGame(ctx, build('cbgb2-cb-7-5-7-6')); // 세 세트 전부, 1942년
     const n = CBGB2_RULES.beforeArrivals!(s, 'allied')!;
-    const line = n.lines.find((l) => l.startsWith('보충표'))!;
+    const line = n.lines.find((l) => l.includes('보충표 2d6'))!;
     const dice = Number(/2d6 = (\d+)/.exec(line)![1]);
     const exp = cbReplRoll('allied', dice, 1942);
     expect(s.repls.allied).toMatchObject({ pax: exp.pax, eq: exp.eq, air: exp.fighter + exp.otherAir });
@@ -1618,7 +1625,7 @@ describe('Case Blue 보급표 (1.5)·철도 수송량 (1.12a)', () => {
     const s52 = beginGame(ctx, build('cbgb2-gbii-5-2'));
     expect(CBGB2_RULES.railCap(s52, 'axis')).toBe(4); // 9의 절반 내림
     const n = CBGB2_RULES.beforeArrivals!(s52, 'axis')!;
-    expect(n.lines[0]).toMatch(/×0\.5/);
+    expect(n.lines.some((l) => /×0\.5/.test(l))).toBe(true);
   });
 });
 
@@ -1837,11 +1844,11 @@ describe('Case Blue 시나리오 책 값 (CB_Scenario_1·2.pdf)', () => {
     // 6.1: 지도 세트가 없어도 '1 이하' 칸으로 보급표를 굴리고, 보충표는 −2로 굴린다
     const s = beginGame(ctx, build('cbgb2-cb-6-1'));
     const n = CBGB2_RULES.beforeArrivals!(s, 'axis')!;
-    const sup = n.lines.find((l) => l.startsWith('보급 상태'))!;
+    const sup = n.lines.find((l) => l.includes('보급표 2d6'))!;
     expect(sup).toMatch(/보급 상태 1 \(시나리오가 정한 칸\)/);
     const dice = Number(/2d6 = (\d+)/.exec(sup)![1]);
-    expect(sup).toContain(`→ ${cbSupplyRoll('axis', dice, 1)} SP`);
-    expect(n.lines.find((l) => l.startsWith('보충표'))).toMatch(/−2\(시나리오\)/);
+    expect(n.lines).toContain(`보급 → ${cbSupplyRoll('axis', dice, 1)} SP`);
+    expect(n.lines.find((l) => l.includes('보충표 2d6'))).toMatch(/−2\(시나리오\)/);
     expect(n.lines.some((l) => /트럭 소모/.test(l))).toBe(false);
     expect(CBGB2_RULES.railCap(s, 'allied')).toBe(1);
     // 7.9: 주공 보너스가 없다

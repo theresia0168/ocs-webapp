@@ -43,12 +43,13 @@ function alertRoll(s: GameState, side: Side): string[] {
   const r = rolled.total;
   const sets = cbScenario(s)?.mapSets ?? [];
   const cap = sets.length === 1 && sets[0] !== 'EatG' ? 7 : 20;
-  cbRollStep({ place: '추축 경보 대대 굴림 (2.6e) — 이번 증원 페이즈에 만들 수 있는 수', dice: [...rolled.dice], mod: `지도 위 합계 한도 ${cap}개`, result: `최대 ${r}개` });
+  cbRollStep({ place: '추축 경보 대대 (2.6e) — 만들 수 있는 수', dice: [...rolled.dice], mod: `지도 위 합계 한도 ${cap}개`, result: `최대 ${r}개` });
   ma.alert = { turn: s.pos.turn, left: r, anchors: [], placed: [], kg: first }; // 놓기는 alertUnits.ts
   logp(s, `추축 경보 대대 굴림 (2.6e): 2d6 ${r} → 최대 ${r}개 (지도 위 한도 ${cap}개)`);
   return [
-    `경보 대대 (2.6e): 2d6 = ${r} → 최대 ${r}개 생성 가능 (지도 위 합계 한도 ${cap}개) — 이번 증원 페이즈에 헥스를 골라 '경보 대대 배치'`,
-    '놓는 곳: 독일 HQ·추축 기지·독일이 점유한 마을/도시에서 3헥스 안, 한 곳에 하나씩 (적 헥스·금지 지형을 지나 뻗지 못함)',
+    `경보 대대 (2.6e): 2d6 = ${r} → 최대 ${r}개 (지도 위 합계 한도 ${cap}개)`,
+    `▶ 할 수 있음 — 이번 증원 페이즈에 헥스를 골라 '경보 대대 배치'`,
+    '· 놓는 곳: 독일 HQ·추축 기지·독일이 점유한 마을/도시에서 3헥스 안, 한 곳에 하나씩 (적 헥스·금지 지형을 지나 뻗지 못함)',
     ...(first ? ["이번 대규모 공세의 첫 턴: Alarm KG HQ 하나를 새 경보 대대가 놓인 헥스에 추가 — 그 헥스에서 'Alarm KG HQ 배치'"] : []),
   ];
 }
