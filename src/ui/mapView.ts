@@ -1046,7 +1046,10 @@ export class MapView {
     c.strokeStyle = sel ? '#ffde3b' : '#111'; c.lineWidth = sel ? 5 : 1.5; c.strokeRect(x, y, S, S);
     // 상태 칩: 종류별 색 (모드 = 파랑, 경고 = 빨강, 이번 페이즈 행동 = 회색, 스텝 = 어두운 회색). 폭을 넘으면 다음 줄
     const lv = this.state.chipLevel ?? 'all';
-    const chips = fogged ? [] : [...unitChips(u), ...(this.state.titleChips?.get(u.id) ?? [])];
+    // 4.9a: 안개여도 맨 위 유닛의 보급 부족은 상대도 앎 (모드 마커는 아래에서). 탄약·잃은 스텝은 모름
+    const chips = fogged
+      ? (u.outOfSupply ? [{ t: '보급부족', k: 'warn' as ChipKind }] : [])
+      : [...unitChips(u), ...(this.state.titleChips?.get(u.id) ?? [])];
     if (!fogged) { const ml = MODE_LABEL[modeName(u)]; if (ml && u.kind !== 'transport' && u.kind !== 'extender') chips.unshift({ t: ml, k: modeName(u) === 'dg' ? 'warn' : 'mode' }); }
     else if (modeName(u) === 'dg' || modeName(u) === 'reserve' || modeName(u) === 'strat' || modeName(u) === 'exploit') chips.push({ t: MODE_LABEL[modeName(u)]!, k: modeName(u) === 'dg' ? 'warn' : 'mode' }); // 모드 마커는 맨 위 카운터에 보임
     if (lv === 'none') chips.length = 0;
