@@ -50,7 +50,7 @@ function afterWeather(s: GameState, w: CbWeather): string[] {
       const key = `${name}:${kind}`;
       if (w41.panje.includes(key) || !(g === idx || lastTurn)) continue;
       w41.panje.push(key);
-      lines.push(`수레 징발 (2.3a) — ${name} 첫 ${kind}${g === idx ? '' : ' (12월 29일까지 안 일어나 지금 실행)'}: 독일이 가진 대·소도시를 북서쪽부터 하나 걸러 하나씩 세어 도시마다 수레 1포인트 — 직접 놓으세요`);
+      lines.push(`▶ 수레 징발 (2.3a) — ${name} 첫 ${kind}${g === idx ? '' : ' (12월 29일까지 안 일어나 지금 실행)'}: 독일이 가진 대·소도시를 북서쪽부터 하나 걸러 하나씩 세어, 도시마다 수레 1포인트 놓기`);
       logp(s, `2.3a 수레 징발: ${name} 첫 ${kind} (수레 포인트는 수동)`);
     }
   }
@@ -79,7 +79,10 @@ function afterWeather(s: GameState, w: CbWeather): string[] {
         logp(s, `  − ${u.name} 트럭 ${gone}포인트 손실 (남은 ${u.points}, 2.3b)`);
       }
     }
-    lines.push(`트럭 소모 (2.3b): 독일 트럭 ${rolled}포인트마다 주사위, 1이면 제거 → ${lost}포인트 손실 (다시 만들 수 있음). 연장 보급대에 든 트럭과 줄어든 트럭의 넘치는 짐은 직접 처리하세요`);
+    // 한 줄에 한 가지: 결과 → 할 일(▶) → 근거(※)
+    lines.push(`트럭 소모 → ${lost}포인트 손실`);
+    if (lost) lines.push('▶ 트럭 소모 뒤 정리: 연장 보급대에 든 트럭과, 줄어든 트럭의 넘치는 짐');
+    lines.push(`※ 트럭 소모 (2.3b): 독일 트럭 ${rolled}포인트마다 주사위, 1이면 제거 (다시 만들 수 있음)`);
     logp(s, `2.3b 트럭 소모: ${rolled}포인트 굴림 → ${lost}포인트 손실`);
   }
   if (anyMud) w41.mudSeen = true;
@@ -94,7 +97,10 @@ function afterWeather(s: GameState, w: CbWeather): string[] {
       n++;
       if (d6(s.rng) <= 3) { loseStep(s, u); hit.push(u.name); }
     }
-    lines.push(`동상 (2.3c): 추축 보병 사단 ${n}개마다 주사위, 1–3이면 1스텝 손실 → ${hit.length}개 사단${hit.length ? ` (${hit.slice(0, 8).join(', ')}${hit.length > 8 ? ' …' : ''})` : ''}. 5헥스 안의 분견 연대에서 대신 잃게 하려면 직접 고치세요`);
+    lines.push(`동상 → 사단 ${hit.length}개가 1스텝 손실`);
+    if (hit.length) lines.push(`· ${hit.slice(0, 8).join(', ')}${hit.length > 8 ? ` … 외 ${hit.length - 8}개` : ''}`);
+    if (hit.length) lines.push('▶ (선택) 동상 손실을 5헥스 안의 분견 연대에서 대신 잃게 하려면 직접 고치기');
+    lines.push(`※ 동상 (2.3c): 추축 보병 사단 ${n}개마다 주사위, 1–3이면 1스텝 손실`);
     logp(s, `2.3c 동상: 사단 ${n}개 굴림 → ${hit.length}개가 1스텝 손실`);
   }
 
@@ -113,7 +119,9 @@ function afterWeather(s: GameState, w: CbWeather): string[] {
         logp(s, `  ✖ ${u.name} 제거 (2.3d 얼어붙은 엔진)`);
       }
     }
-    lines.push(`얼어붙은 엔진 (2.3d): 추축 노란 기호(기갑류) 유닛 ${n}개마다 주사위, 1–2면 제거 → ${hit.length}개${hit.length ? ` (${hit.slice(0, 8).join(', ')}${hit.length > 8 ? ' …' : ''})` : ''}`);
+    lines.push(`얼어붙은 엔진 → 유닛 ${hit.length}개 제거`);
+    if (hit.length) lines.push(`· ${hit.slice(0, 8).join(', ')}${hit.length > 8 ? ` … 외 ${hit.length - 8}개` : ''}`);
+    lines.push(`※ 얼어붙은 엔진 (2.3d): 추축 노란 기호(기갑류) 유닛 ${n}개마다 주사위, 1–2면 제거`);
     logp(s, `2.3d 얼어붙은 엔진: ${n}개 굴림 → ${hit.length}개 제거`);
   }
   return lines;

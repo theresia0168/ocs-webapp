@@ -543,8 +543,9 @@ describe('도착표의 제거·이전 알림 (1.4c)', () => {
     expect(ooaNotesDue(s, 'allied').every((l) => !/9 Pz Div/.test(l))).toBe(true);
     // 알림 줄과 로그
     const lines = CB_FEATURES.find((f) => f.name.startsWith('1.4c'))!.beforeArrivals!(s, 'axis');
-    expect(lines[0]).toMatch(/직접 처리/);
+    expect(lines[0]).toMatch(/^▶ 도착표의 제거·이전 \(1\.4c\) 1건/);
     expect(lines.length).toBe(2);
+    expect(lines[1]).toMatch(/^· 이전으로 증원/);
   });
   it('세 지도 세트를 다 쓰는 판: 이전은 효과가 없고 제거만 알린다', () => {
     const s = build('cbgb2-cb-7-3-7-4');
@@ -2718,7 +2719,7 @@ describe('1941–42년 겨울 (2.3)', () => {
     expect(t0).toBeGreaterThan(5); expect(y0).toBeGreaterThan(3);
     expect(feat.afterWeather!(s, { north: 0, south: 0, limited: false })).toEqual([]);          // 건조: 아무 일 없음
     let l = feat.afterWeather!(s, { north: 1, south: 0, limited: false });                     // 첫 약한 진창
-    expect(l.length).toBe(1); expect(l[0]).toMatch(/수레 징발 .*북부 첫 약한 진창/);
+    expect(l.length).toBe(1); expect(l[0]).toMatch(/^▶ 수레 징발 .*북부 첫 약한 진창/);
     expect(feat.afterWeather!(s, { north: 1, south: 0, limited: false })).toEqual([]);          // 두 번째는 없음
     l = feat.afterWeather!(s, { north: 2, south: 1, limited: false });                         // 첫 진창 (남부는 이 시나리오에 없음)
     expect(l.length).toBe(1); expect(l[0]).toMatch(/북부 첫 진창/);
@@ -2732,7 +2733,8 @@ describe('1941–42년 겨울 (2.3)', () => {
     expect(yellow()).toBe(y0);
     const s1 = steps(), t1 = trucks();
     l = feat.afterWeather!(s, { north: 4, south: 3, limited: false });                         // 첫 보통 결빙: 엔진만
-    expect(l.length).toBe(1); expect(l[0]).toMatch(/얼어붙은 엔진/);
+    expect(l.filter((x) => !/^[·※▶]/.test(x)).length).toBe(1); expect(l[0]).toMatch(/^얼어붙은 엔진 → 유닛 \d+개 제거$/);
+    expect(l.at(-1)).toMatch(/^※ 얼어붙은 엔진 \(2\.3d\)/);
     expect(yellow()).toBeLessThan(y0);
     expect(steps()).toBe(s1); expect(trucks()).toBe(t1);
     expect(feat.afterWeather!(s, { north: 5, south: 4, limited: false })).toEqual([]);          // 모두 끝남

@@ -44,7 +44,7 @@ function notify(s: GameState, side: Side): string[] {
   if (!due.length) return [];
   const who = side === 'axis' ? '추축' : '소련';
   for (const l of due) logp(s, `${who} 도착표: ${l}`);
-  return [`도착표의 제거·이전 (1.4c) — 직접 처리하세요 (유닛 메뉴의 '제거', 데드 파일에 있으면 재건하지 않기):`, ...due.map((l) => `· ${l}`)];
+  return [`▶ 도착표의 제거·이전 (1.4c) ${due.length}건 — 유닛 메뉴의 '제거'로 처리 (데드 파일에 있으면 재건하지 않기)`, ...due.map((l) => `· ${l}`)];
 }
 
 export const ooaFeature: CbFeature = { name: '1.4c 도착표의 제거·이전', beforeArrivals: notify };

@@ -167,7 +167,11 @@ export const CBGB2_RULES: GameRules = {
     const got: string[] = [], todo: string[] = [], rest: string[] = [], ref: string[] = [];
     for (const f of CB_FEATURES) {
       const table = /^1\.(5|13) /.test(f.name);
-      for (const l of f.beforeArrivals?.(s, side) ?? []) (l.startsWith('▶') ? todo : l.startsWith('※') ? ref : table ? got : rest).push(l);
+      let last = rest; // 딸린 줄('· ')은 바로 윗줄의 묶음을 따라간다
+      for (const l of f.beforeArrivals?.(s, side) ?? []) {
+        if (!l.startsWith('· ')) last = l.startsWith('▶') ? todo : l.startsWith('※') ? ref : table ? got : rest;
+        last.push(l);
+      }
     }
     const steps = cbTakeRollSteps(); // 굴림마다 따로: 무엇의 굴림인지·눈·결과를 하나씩 보여 준다
     const lines = [...got, ...todo, ...rest];
@@ -196,7 +200,12 @@ export const CBGB2_RULES: GameRules = {
     const text = rollCbWeather(s, massiveChoosesFlight(s));
     // 그 날씨에 딸린 사건 (예: 2.3 1941–42년 겨울)
     const w = cbWeatherParse(text);
-    const lines = w ? CB_FEATURES.flatMap((f) => f.afterWeather?.(s, w) ?? []) : [];
+    const raw = w ? CB_FEATURES.flatMap((f) => f.afterWeather?.(s, w) ?? []) : [];
+    // 읽기 쉽게: 결과 → 할 일(▶) → 참고(※). 딸린 줄('· ')은 바로 윗줄의 묶음을 따라간다
+    const res: string[] = [], todo: string[] = [], ref: string[] = [];
+    let last = res;
+    for (const l of raw) { if (!l.startsWith('· ')) last = l.startsWith('▶') ? todo : l.startsWith('※') ? ref : res; last.push(l); }
+    const lines = [...res, ...todo, ...ref];
     if (lines.length) notify(s, '날씨에 딸린 사건', lines, 'roll');
     return text;
   },
