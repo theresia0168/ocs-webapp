@@ -54,6 +54,11 @@ export function rollFirstPlayer(s: GameState): Side {
 
 export function chooseFirstPlayer(s: GameState, side: Side): void {
   if (currentStep(s.pos).id !== 'firstPlayer') throw new RuleError('첫 플레이어 결정 단계가 아님');
+  // 시나리오(Sicily II 6.0 a)·타이틀 규칙이 정한 턴에는 굴림이 없고 고를 수 없음 — 같은 쪽을 고르면 그대로 (옛 기록 리플레이용)
+  if (!s.firstPlayerRolls) {
+    if (side === s.pos.firstPlayer) return;
+    throw new RuleError(`이번 턴 첫 플레이어는 ${s.pos.firstPlayer === 'axis' ? '추축' : '연합'}으로 정해져 있음 (시나리오·타이틀 규칙) — 고를 수 없음`);
+  }
   s.pos.firstPlayer = side;
   logp(s, `${side === 'axis' ? '추축' : '연합'}이 먼저 진행`);
 }

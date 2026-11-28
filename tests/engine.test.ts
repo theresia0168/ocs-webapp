@@ -21,7 +21,7 @@ import { demoScenario, DEMO_HEXES } from '../src/scenarios/sicily2-demo';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, setStartActive } from '../src/engine/setup';
 import { applyStepLosses, breakout, payTokens, defaultBarragePlan } from '../src/engine/supply';
 import { shipReach, portCapacityT } from '../src/engine/logistics';
-import { applyCommand, cmd } from '../src/engine/commands';
+import { actorOf, applyCommand, cmd } from '../src/engine/commands';
 import { answerIntercept, clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding, shipsDone } from './sicily2-helpers';
 
 const read = <T>(p: string): T => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf-8')) as T;
@@ -3655,5 +3655,23 @@ describe('보충 카운터 (13.5, 21.7)', () => {
     g = Actions.rebuild(ctx, g, 'inf', '5.05');
     expect(g.units.find((u) => u.id === 'inf')!.hex).toBe('5.05');
     expect(g.units.some((u) => u.kind === 'repl')).toBe(false);
+  });
+});
+
+describe('첫 플레이어 고르기 (2.3)', () => {
+  it('굴림에서 이긴 쪽만 고르고, 시나리오·타이틀이 정한 턴에는 뒤집을 수 없음', () => {
+    const ctx = ctxOf(synth());
+    let s = goto(ctx, mkState([]), 'firstPlayer');
+    const r = s.firstPlayerRolls!;
+    expect(r).toBeDefined();
+    const win = r.axis > r.allied ? 'axis' : 'allied', lose = win === 'axis' ? 'allied' : 'axis';
+    expect(actorOf(s, cmd('chooseFirst', lose))).toBe(win);
+    s = Actions.chooseFirst(s, lose);
+    expect(s.pos.firstPlayer).toBe(lose);
+    // 정해진 턴: 굴림 없음
+    s = { ...s, firstPlayerRolls: undefined };
+    expect(() => Actions.chooseFirst(s, win)).toThrow(RuleError);
+    expect(Actions.chooseFirst(s, lose).pos.firstPlayer).toBe(lose);
+    expect(actorOf(s, cmd('chooseFirst', win))).toBe('either');
   });
 });

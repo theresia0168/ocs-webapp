@@ -1744,7 +1744,17 @@ function renderActions(): void {
       + `<div class="btns">${td.buttons.map((b, j) => (b.aircraft ? '' : btn(b.label, `ttodo:${i}:${j}`, b.title ?? ''))).join('')}</div>`
     + (td.more ? `<details class="pendlist"><summary class="muted">${esc(td.more.label)}</summary><div class="btns">${td.more.buttons.map((b, j) => btn(b.label, `ttodo:${i}:m${j}`, b.title ?? '')).join('')}</div></details>` : '')
     + (td.note ? `<details class="todonote"><summary class="muted">설명</summary><div class="muted">${esc(td.note)}</div></details>` : ''))));
-  if (st.id === 'firstPlayer') parts.push(`<div>제1플레이어 결정 굴림: 추축 ${game.firstPlayerRolls?.axis ?? '-'}, ${SIDE_KO.allied} ${game.firstPlayerRolls?.allied ?? '-'}</div><div class="btns">${btn('추축 먼저', 'first:axis')}${btn('연합 먼저', 'first:allied')}</div>`);
+  if (st.id === 'firstPlayer') {
+    const r = game.firstPlayerRolls, fp = game.pos.firstPlayer;
+    if (!r) parts.push(`<div>첫 플레이어: <b>${SIDE_KO[fp]}</b> — 이번 턴은 정해져 있음 (시나리오·타이틀 규칙)</div><div class="muted">'다음 단계 ▶'</div>`);
+    else {
+      const win: Side = r.axis > r.allied ? 'axis' : 'allied';
+      parts.push(`<div>첫 플레이어 굴림 (2.3): 추축 ${r.axis} · ${SIDE_KO.allied} ${r.allied} → <b>${SIDE_KO[win]}</b> 승</div>`
+        + (net && mySide() !== win
+          ? `<div class="muted">${SIDE_KO[win]} 플레이어가 먼저·나중을 고르는 중 — 지금 ${SIDE_KO[fp]} 먼저</div>`
+          : `<div class="pick">▶ ${SIDE_KO[win]}: 먼저 할지 나중에 할지 고르기 — 지금 ${SIDE_KO[fp]} 먼저</div><div class="btns">${btn(`${SIDE_KO[win]} 먼저`, `first:${win}`)}${btn(`${SIDE_KO[otherSide(win)]} 먼저`, `first:${otherSide(win)}`)}</div>`));
+    }
+  }
   if (st.id === 'refit' && side) {
     const bases = new Map<string, Aircraft[]>();
     for (const a of game.aircraft) if (a.side === side && !a.dead && !a.active && a.base && a.arrivesTurn === undefined) (bases.get(a.base) ?? bases.set(a.base, []).get(a.base)!).push(a);
@@ -1768,7 +1778,9 @@ function renderActions(): void {
   }
   if (st.id === 'reinforcement' && ph) {
     const p = game.repls[ph];
-    const line = (q: typeof p) => `Pax ${q.pax}, Eq ${q.eq}, 선택(Pax/Eq) ${q.choice}, Air ${q.air}`;
+    // 받은 것만 (0은 빼고) — 아무것도 없으면 '없음'
+    const line = (q: typeof p) => [['Pax', q.pax], ['Eq', q.eq], ['선택(Pax/Eq)', q.choice], ['Air', q.air]].filter(([, n]) => n).map(([k, n]) => `${k} <b>${n}</b>`).join(' · ') || '<span class="muted">없음</span>';
+    const anyRepl = (q: typeof p) => !!(q.pax || q.eq || q.choice || q.air);
     const counters = ctx.rules.replCounters !== false && ph === acting();
     // 13.5·21.7: 받은 Pax·Eq는 카운터로 놓은 뒤 그 헥스에서 재건에 씀
     const replRow = (q: typeof p, g?: string) => {
@@ -1779,7 +1791,12 @@ function renderActions(): void {
       const gk = g ? `:${g}` : '';
       return head + `<div class="btns">${q.pax || q.choice ? btn(`Pax 놓기${q.choice && !q.pax ? ' (선택분)' : ''}`, `replput:pax${gk}`, `놓을 수 있는 곳 ${hexes.length}곳 중 고름 (13.5)`) : ''}${q.eq || q.choice ? btn(`Eq 놓기${q.choice && !q.eq ? ' (선택분)' : ''}`, `replput:eq${gk}`, `놓을 수 있는 곳 ${hexes.length}곳 중 고름 (13.5)`) : ''}</div>`;
     };
-    if (ctx.rules.replGroupOf) parts.push(ctx.rules.replGroups[ph].map((g) => replRow(game.replsGroup?.[g] ?? { pax: 0, eq: 0, air: 0, choice: 0 }, g)).join('') + '<div class="muted">보충은 받은 진영의 유닛만 재건 (Sicily II 1.7a)</div>');
+    if (ctx.rules.replGroupOf) {
+      const rows = ctx.rules.replGroups[ph].map((g) => [g, game.replsGroup?.[g] ?? { pax: 0, eq: 0, air: 0, choice: 0 }] as const);
+      parts.push(rows.some(([, q]) => anyRepl(q))
+        ? rows.filter(([, q]) => anyRepl(q)).map(([g, q]) => replRow(q, g)).join('') + '<div class="muted">보충은 받은 진영의 유닛만 재건 (Sicily II 1.7a)</div>'
+        : '<div>받은 보충: <span class="muted">없음</span></div>');
+    }
     else parts.push(replRow(p));
     if (counters) parts.push(`<div class="muted">재건 (13.5a): 보충 카운터(Pax·Eq)를 전투 모드 사령부 2헥스 안으로 옮긴 뒤 그 헥스를 고르고 '재건' — 죽은 유닛은 그 헥스에 다시 놓이고, 감소 유닛은 그 헥스에 있어야 함${ctx.rules.replsExpireEndOfPhase ? '. 쓰지 않은 보충은 이 페이즈가 끝나면 사라짐' : ''}</div>`);
     const dead = game.units.filter((u) => u.side === ph && u.dead && !u.noRebuild);
@@ -1879,7 +1896,14 @@ function renderActions(): void {
     if (st.groundMove) parts.push('<div class="muted">함선 이동: 바다 헥스 클릭</div>');
   }
   if (st.id === 'cleanup') parts.push('<div class="muted">정리 페이즈 자동 처리됨</div>');
-  if (!parts.length) parts.push('<div class="muted">카운터 클릭 = 선택 · Ctrl+클릭 = 추가/빼기 · Shift+클릭 = 스택(박스) 전체 · 더블클릭 = 스택 펼치기 · 파란 헥스 클릭(또는 오른쪽 클릭) = 이동 · 오른쪽 클릭 = 모드 · Esc = 선택 해제</div>');
+  if (!parts.length) {
+    // 할 일이 따로 없을 때: 무엇을 하면 되는지 먼저 한 줄, 조작법은 접어서 한 줄에 하나씩
+    const head = side && st.groundMove
+      ? `▶ 움직일 유닛을 고르세요 (갈 수 있는 헥스가 파랗게) — 다 움직였으면 '다음 단계 ▶'`
+      : `이 단계에서 할 일이 없습니다 — '다음 단계 ▶'`;
+    const keys = ['카운터 클릭 = 선택', 'Ctrl+클릭 = 추가/빼기', 'Shift+클릭 = 스택(박스) 전체', '더블클릭 = 스택 펼치기', '파란 헥스 클릭(또는 오른쪽 클릭) = 이동', '오른쪽 클릭 = 모드', 'Esc = 선택 해제'];
+    parts.push(`<div class="${side && st.groundMove ? 'pick' : 'muted'}">${head}</div><details class="todonote"><summary class="muted">조작법</summary><ul class="howto">${keys.map((k) => `<li>${k}</li>`).join('')}</ul></details>`);
+  }
   $('actions').innerHTML = parts.join('');
 }
 
