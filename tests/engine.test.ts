@@ -3573,3 +3573,21 @@ describe('편제는 같은 HQ·보급원으로 일반 보급 (12.6f)', () => {
     expect(s2.units.find((u) => u.id === 'b')!.outOfSupply).toBe(true);
   });
 });
+
+describe('탈출 성공 유닛은 스텝 손실만 남김 (12.8e)', () => {
+  it('탄약·DG·연료·해제 표시는 떼고 스텝 손실은 유지', () => {
+    const ctx = ctxOf(synth({}, [], 16), ['1.01']);
+    let ok = false;
+    for (let seed = 1; seed <= 40 && !ok; seed++) {
+      const u = makeUnit(def('u', 'allied', 'track', 8, { steps: 2, re: 2 }), '12.12');
+      u.stepsLost = 1; u.mode = 'dg'; u.internal = 'low'; u.fuel = 'cleanup'; u.released = true; u.exploitAr = 3;
+      const s = mkState([u]); s.rng.seed = seed;
+      const msg = breakout(s, ctx, s.units[0]!);
+      if (!msg.includes('성공')) continue;
+      ok = true;
+      expect(s.units[0]).toMatchObject({ stepsLost: 1, mode: null, internal: 'ok', fuel: 'none', released: false, hex: null });
+      expect(s.units[0]!.exploitAr).toBeUndefined();
+    }
+    expect(ok).toBe(true);
+  });
+});

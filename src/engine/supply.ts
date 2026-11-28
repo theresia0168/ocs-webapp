@@ -841,6 +841,13 @@ export function loseStep(s: GameState, u: Unit, byEnemy = true): void {
 }
 
 /** 탈출 (12.8e). 성공 시 증원으로 돌아옴 */
+/** 12.8e: 탈출해 돌아오는 유닛은 스텝 손실만 남기고 다른 표시(탄약·DG·모드·보급 부족·연료 등)는 모두 뗌 */
+function clearBreakoutMarkers(u: Unit): void {
+  u.mode = null; u.internal = 'ok'; u.outOfSupply = false; u.ateOffMap = false;
+  u.fuel = 'none'; u.hqFuelMarker = false; u.released = false; u.exploitAr = undefined; u.zocHalt = undefined;
+  u.mpSpent = 0; u.moved = false;
+}
+
 export function breakout(s: GameState, ctx: Ctx, u: Unit): string {
   if (!isCombatUnit(u) && u.kind !== 'transport') throw new RuleError('전투 유닛·수송만 가능');
   if (u.faces.move.ma < 1 && (u.faces.combat?.ma ?? 0) < 1) throw new RuleError('인쇄 MA 1 이상이어야 함');
@@ -872,7 +879,7 @@ export function breakout(s: GameState, ctx: Ctx, u: Unit): string {
     groups.forEach(([b, n], i) => {
       const t = i === 0 ? u : (JSON.parse(JSON.stringify(base)) as Unit);
       if (i > 0) { t.id = `${base.id}_bo${s.nextId++}`; s.units.push(t); }
-      t.points = n; t.hex = null; t.arrivesTurn = s.pos.turn + b; t.mode = null; t.outOfSupply = false;
+      t.points = n; t.hex = null; t.arrivesTurn = s.pos.turn + b; clearBreakoutMarkers(t);
       parts.push(`${n}포인트 ${b}턴 뒤 복귀`);
     });
     if (fail) {
@@ -887,7 +894,7 @@ export function breakout(s: GameState, ctx: Ctx, u: Unit): string {
   if (roll >= 5) {
     const back = d6(s.rng);
     u.hex = null; u.arrivesTurn = s.pos.turn + back;
-    u.mode = null; u.internal = 'ok'; u.outOfSupply = false;
+    clearBreakoutMarkers(u);
     return `${u.name} 탈출 성공 (${roll}) — ${back}턴 뒤 증원으로 복귀`;
   }
   u.dead = true; u.hex = null;
