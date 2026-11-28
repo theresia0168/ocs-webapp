@@ -26,6 +26,9 @@ export const nikolayevRange: NonNullable<GameRules['offMapBaseRange']> = (map, b
   return best;
 };
 
+/** 이 판에서 니콜라예프 박스를 쓸 수 있는가: 거리를 세는 기준 헥스가 하나라도 플레이 구역 안에 있어야 한다 (GBII만 쓰는 판 등에는 없다) */
+export const nikolayevInPlay = (map: { hex(h: HexId): unknown }, s?: import('../../engine/game').GameState): boolean => NIKOLAYEV_ENTRIES.some((e) => !!map.hex(e) && !cbOutsideArea(e, s));
+
 export const NIKOLAYEV_NAMES: Record<string, string> = { [`off:${NIKOLAYEV}`]: '니콜라예프 항공 기지 (Nikolayev Box)' };
 export const NIKOLAYEV_HELP: Record<string, string> = {
   [`off:${NIKOLAYEV}`]: '추축 전용 오프맵 항공 기지 (2.2a) — 레벨 3 기지 둘, 정비 공짜(페이즈에 12기까지). 거리는 EatG B1.25 또는 Case Blue F25.35에서 셈. 지상 유닛·보급은 둘 수 없음',

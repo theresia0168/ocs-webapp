@@ -64,7 +64,7 @@ import { fortressFeature, fortressFreeDefense, fortressFreeRefit } from './fortr
 import { guardsCorpsFeature } from './guardsCorps';
 import { ooaFeature } from './ooa';
 import { partisanRailCuts, partisansFeature } from './partisans';
-import { NIKOLAYEV_BASES, NIKOLAYEV_HELP, NIKOLAYEV_NAMES, NIKOLAYEV_REFIT, nikolayevRange } from './nikolayev';
+import { NIKOLAYEV_BASES, NIKOLAYEV_HELP, NIKOLAYEV_NAMES, NIKOLAYEV_REFIT, nikolayevRange, NIKOLAYEV, nikolayevInPlay } from './nikolayev';
 import { paxArrivalsFeature } from './paxArrivals';
 import { guardsExchangeFeature } from './guardsExchange';
 import { ronaFeature } from './rona';
@@ -72,7 +72,7 @@ import { schererFeature } from './scherer';
 import { seaborneFeature } from './seaborne';
 import { trainsFeature } from './trains';
 import { skiFeature } from './ski';
-import { SOUTH_AIR, SOUTH_AIR_REFIT, SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southAirRange, southBoxes, southBoxFeature, southBoxFriendly } from './southBox';
+import { SOUTH_AIR, SOUTH_AIR_REFIT, SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southAirRange, southBoxes, southBoxFeature, southBoxFriendly, southBoxInPlay } from './southBox';
 import { replsFeature } from './repls';
 import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases } from './rivals';
 import { sovietArtilleryBlocked } from './sovietArtillery';
@@ -224,7 +224,14 @@ export const CBGB2_RULES: GameRules = {
   defenderAr: nkvdDefenderAr, // 3.5i
   attritionAr: nkvdAttritionAr, // 3.5i
   buildLimit: hedgehogLimit, // 3.5k
-  setupBases: (s, ctx, where, own, off) => mmdSetupBases(s, ctx, where, own, off) ?? rivalsSetupBases(s, ctx, where, own, off), // 3.4c MMD 항공기의 배치·도착 기지
+  // 시작 배치·도착 기지. 이 판의 지도에 닿지 않는 오프맵 기지(GBII만 쓰는 판의 니콜라예프, Case Blue 남쪽 끝이 없는 판의 남쪽 끝 박스)는 뺀다 —
+  // 넣어 두면 자동 배치가 항공기를 닿을 수 없는 박스로 보낸다
+  setupBases: (s, ctx, where, own, off) => {
+    const live = off.filter((b) => (b === `off:${SOUTH_AIR}` ? southBoxInPlay(s) : b === `off:${NIKOLAYEV}` ? nikolayevInPlay(ctx.map, s) : true));
+    const t = mmdSetupBases(s, ctx, where, own, live) ?? rivalsSetupBases(s, ctx, where, own, live); // 3.4c MMD 항공기의 배치·도착 기지
+    if (t || live.length === off.length || where === 'carrier') return t;
+    return where === 'offmap' && live.length ? live : [...live, ...own];
+  },
   railCap: cbRailCapOf,
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다
   railBlocked: noRetreatBlocks,

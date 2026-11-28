@@ -2519,6 +2519,24 @@ describe('플레이 구역은 게임 상태로 판정한다', () => {
   });
 });
 
+describe('닿지 않는 오프맵 항공 기지는 배치 후보에서 빠진다', () => {
+  it('GBII만 쓰는 판(5.3): 니콜라예프 박스가 후보에 없고, 자동 배치한 추축 항공기는 모두 지도 위 기지에 놓인다', async () => {
+    const { allowedBases } = await import('../src/engine/setup');
+    let s = beginGame(ctx, build('cbgb2-gbii-5-3'));
+    for (const g of Object.values(s.setupGroups ?? {})) expect(allowedBases(s, ctx, g).filter((b) => b.startsWith('off:')), g.label).toEqual([]);
+    s = autoSetupAll(ctx, s);
+    const off = s.aircraft.filter((a) => !a.dead && a.base?.startsWith('off:'));
+    expect(off.map((a) => `${a.name}@${a.base}`)).toEqual([]);
+    expect(s.aircraft.filter((a) => a.side === 'axis' && !a.dead && a.base && map.hex(a.base)).length).toBeGreaterThan(0);
+  });
+  it('Case Blue 지도를 쓰는 판에서는 니콜라예프가 그대로 후보', async () => {
+    const { allowedBases } = await import('../src/engine/setup');
+    const s = beginGame(ctx, build('cbgb2-cb-7-3-7-4'));
+    const g = Object.values(s.setupGroups ?? {}).find((x) => x.side === 'axis' && x.where !== 'carrier');
+    if (g) expect(allowedBases(s, ctx, g)).toContain('off:Nikolayev');
+  });
+});
+
 describe('시작 배치 자동화', () => {
   it('모든 시나리오에서 자동 배치가 끝까지 된다 — 나중에 올 항공 증원은 기지 한도를 차지하지 않는다', () => {
     const fails: string[] = [];
