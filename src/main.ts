@@ -168,6 +168,12 @@ function combatTargets(): Map<HexId, AttackTarget> {
 }
 /** 이동 단계: 고른 스택이 지금 오버런할 수 있는 이웃 적 헥스 (엔진으로 미리 해 봄 — MP·모드·연료·지형 8.1 조건 모두) */
 let ovTgCache: { key: string; v: Set<HexId> } | null = null;
+/** 8.1: 오버런은 공격 가능 유닛만 — 고른 스택에서 HQ·포병 등은 빼고 (다 빠지면 그대로 두어 엔진이 이유를 알려 줌) */
+function ovIds(ids: string[]): string[] {
+  const ok = ids.filter((id) => { const u = game.units.find((x) => x.id === id); return !!u && isCombatUnit(u) && !!face(u).attackCapable; });
+  return ok.length ? ok : ids;
+}
+
 function overrunTargets(): Set<HexId> {
   if (!step().groundMove || game.pending || !sel.size) return new Set();
   const us = selUnits(); const h = us[0]?.hex;
@@ -177,7 +183,7 @@ function overrunTargets(): Set<HexId> {
   const out = new Set<HexId>();
   for (const n of map.neighbors(h)) {
     if (!combatUnitsAt(game, n, otherSide(us[0]!.side)).length) continue;
-    try { applyCommand(ctx, game, cmd('overrun', [...sel], n, true, undefined)); out.add(n); } catch (e) { if (!(e instanceof RuleError)) throw e; }
+    try { applyCommand(ctx, game, cmd('overrun', ovIds([...sel]), n, true, undefined)); out.add(n); } catch (e) { if (!(e instanceof RuleError)) throw e; }
   }
   ovTgCache = { key, v: out };
   return out;
@@ -1008,7 +1014,7 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
     }
     if (combatUnitsAt(game, hex, otherSide(units[0]!.side)).length && hexDistance(units[0]!.hex!, hex) === 1) {
       // 오버런 선언: 전투 창에서 보급원을 고르고 확정 (8.0)
-      ovDecl = { ids: [...sel], hex }; cbFoldKey = null; ovAr = null;
+      ovDecl = { ids: ovIds([...sel]), hex }; cbFoldKey = null; ovAr = null;
       render();
       return;
     }

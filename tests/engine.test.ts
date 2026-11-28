@@ -3497,3 +3497,17 @@ describe('받은 보급은 플레이어가 놓을 곳을 고름 (13.6)', () => {
     expect(() => advanceStep(ctx, s)).not.toThrow();
   });
 });
+
+describe('오버런은 공격 가능 유닛만 (8.1)', () => {
+  it('HQ가 섞이면 거부, 전투 유닛만이면 됨', () => {
+    const ctx = ctxOf(synth(), ['5.05', '5.06']);
+    const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'leg', throwRange: 4, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'leg', throwRange: 2, throwMobility: 'truck' } } } as UnitDef, '5.05');
+    const a = makeUnit(def('a', 'allied', 'leg', 4, { steps: 2, re: 2 }), '5.05');
+    const d = makeUnit(def('d', 'axis', 'leg', 4), '5.06');
+    let g = mkState([hq, a, d], { dumps: [{ id: 'sp', side: 'allied', hex: '5.05', tokens: 8 }] });
+    g = goto(ctx, g, 'mv.move');
+    for (const u of g.units) { u.outOfSupply = false; u.mode = null; u.phaseStartHex = u.hex; }
+    expect(() => Actions.overrun(ctx, g, ['a', 'hq'], '5.06', true)).toThrow(/공격 가능 유닛만/);
+    expect(() => Actions.overrun(ctx, g, ['a'], '5.06', true)).not.toThrow();
+  });
+});

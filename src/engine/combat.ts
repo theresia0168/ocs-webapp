@@ -811,6 +811,7 @@ export function overrun(s: GameState, ctx: Ctx, unitIds: string[], target: HexId
     if (u.hex !== hex) throw new RuleError('같은 헥스의 스택만');
     if (u.phaseStartHex !== units[0]!.phaseStartHex) throw new RuleError('페이즈 시작 때 함께 쌓여 있던 유닛만 오버런 (8.1)');
     if (!(u.mode === null || u.mode === 'exploit')) throw new RuleError(`${u.name}: Combat·Move·돌파 모드만 오버런 (8.1, 5.10b C)`);
+    if (!isCombatUnit(u) || !face(u).attackCapable) throw new RuleError(`${u.name}: 공격 가능 유닛만 오버런 (8.1, 4.4) — HQ·포병·방어 전용 수치 유닛은 빼고 고르세요`);
     if (u.moved) throw new RuleError(`${u.name}: 이미 이동을 마침`);
     if (effectiveMA(u, phase) - u.mpSpent < 3) throw new RuleError(`${u.name}: 남은 MP 3 미만 (8.1a)`);
   }
