@@ -645,6 +645,38 @@ export function inTraceSupply(s: GameState, ctx: Ctx, u: Unit, cov?: SupplyCover
   return c.hqs.some((x) => hqMaySupply(x.hq, u, ctx) && x.area.has(u.hex!));
 }
 
+/**
+ * 12.6f: 다단위 편제의 유닛은 같은 HQ 또는 같은 직접 보급(보급원)으로 일반 보급을 받아야 함 — 가장 많은 유닛이 닿는 한 곳을 고르고,
+ * 거기 닿지 않는 편제 유닛은 '공짜' 일반 보급이 없음 (SP로 먹거나 보급 부족, 12.6d). 반환: 그런 유닛 id → 고른 곳 이름
+ */
+export function formationTraceMisses(s: GameState, ctx: Ctx, side: Side, cov: SupplyCoverage): Map<string, string> {
+  const out = new Map<string, string>();
+  const byF = new Map<string, Unit[]>();
+  for (const u of s.units) {
+    if (u.side !== side || !u.formation || !onMap(u) || !isCombatUnit(u)) continue;
+    if (ctx.rules.alwaysSupplied?.(s, ctx.map, u)) continue;
+    (byF.get(u.formation) ?? byF.set(u.formation, []).get(u.formation)!).push(u);
+  }
+  for (const list of byF.values()) {
+    if (list.length < 2) continue;
+    const opts = new Map<string, string[]>();
+    for (const u of list) {
+      const o: string[] = [];
+      if (cov.sources.has(u.hex!) || cov.draw.has(u.hex!)) o.push('direct');
+      for (const x of cov.hqs) if (hqMaySupply(x.hq, u, ctx) && x.area.has(u.hex!)) o.push(x.hq.id);
+      opts.set(u.id, o);
+    }
+    const count = new Map<string, number>();
+    for (const o of opts.values()) for (const k of o) count.set(k, (count.get(k) ?? 0) + 1);
+    // 가장 많이 닿는 곳 (같으면 보급원 직접 → HQ id 순, 결정적)
+    const best = [...count].sort((a, b) => b[1] - a[1] || (a[0] === 'direct' ? -1 : b[0] === 'direct' ? 1 : a[0].localeCompare(b[0])))[0]?.[0];
+    if (!best) continue;
+    const name = best === 'direct' ? '보급원 직접' : s.units.find((x) => x.id === best)?.name ?? best;
+    for (const u of list) { const o = opts.get(u.id)!; if (o.length && !o.includes(best)) out.set(u.id, name); }
+  }
+  return out;
+}
+
 // ---------------- 보급 페이즈 (2.3, 12.6, 12.8, 12.10e) ----------------
 
 /** 보급 페이즈 계획: 탄약 재비축(12.10e)과 SP 일반 보급(12.6c)에 SP를 쓸 수 있는 유닛 목록. 지출은 하지 않음 */
@@ -660,9 +692,10 @@ export function planSupplyPhase(s: GameState, ctx: Ctx, side: Side): NonNullable
     refill.push({ id: u.id, cost: `${fmtTokens(u.internal === 'low' ? per : per * 2)}${u.internal === 'exhausted' ? ` (모자라면 ${fmtTokens(per)}로 탄약 부족까지)` : ''}` });
   }
   const sources = supplyCoverage(s, ctx, side);
+  const fmiss = formationTraceMisses(s, ctx, side, sources); // 12.6f
   const feed: Array<{ id: string; cost: string }> = [];
   for (const u of units) {
-    if (u.mode === 'strat' || ctx.rules.alwaysSupplied?.(s, ctx.map, u) || inTraceSupply(s, ctx, u, sources)) continue;
+    if (u.mode === 'strat' || ctx.rules.alwaysSupplied?.(s, ctx.map, u) || (inTraceSupply(s, ctx, u, sources) && !fmiss.has(u.id))) continue;
     const acc = accessibleDumps(s, ctx, side, u.hex!, u, { cache });
     if (!acc.length || totalTokens(acc) <= 0) continue;
     feed.push({ id: u.id, cost: `RE ${Math.max(currentRE(u), 0.25)} (1T = 2 RE)` });
@@ -695,6 +728,7 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
   }
   // 2) 일반 보급
   const sources = supplyCoverage(s, ctx, side);
+  const fmiss = formationTraceMisses(s, ctx, side, sources); // 12.6f
   const credit = new Map<string, number>(); // 보급 저장소별 남은 RE 배급 (1T = 2 RE)
   const oos: Unit[] = [];
   for (const u of units) {
@@ -702,10 +736,11 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
       logp(s, `${u.name}: 이번 턴 공수 강하 — 일반 보급 추적 필요 없음 (12.6h)`);
       u.outOfSupply = false; continue;
     }
-    if (ctx.rules.alwaysSupplied?.(s, ctx.map, u) || inTraceSupply(s, ctx, u, sources)) {
+    if (ctx.rules.alwaysSupplied?.(s, ctx.map, u) || (inTraceSupply(s, ctx, u, sources) && !fmiss.has(u.id))) {
       if (u.outOfSupply) logp(s, `${u.name}: 보급 회복`);
       u.outOfSupply = false; u.ateOffMap = false; continue;
     }
+    if (fmiss.has(u.id)) logp(s, `${u.name}: 편제는 같은 HQ·보급원으로 — 이번에는 '${fmiss.get(u.id)}' 쪽으로 정해졌는데 거기 닿지 않음 (12.6f) → SP로 먹거나 보급 부족`);
     // 12.6c 보급 포인트로 일반 보급 (전략 이동 모드 불가 12.6e)
     let fed = false;
     if (u.mode !== 'strat' && !skip.has(u.id)) {

@@ -3542,3 +3542,20 @@ describe('직접 보급 인접 헥스는 적 전투 유닛 헥스를 통하지 �
     expect(accessibleDumps(s1, ctx, 'allied', '5.07', s1.units[0]!).length).toBe(0);
   });
 });
+
+describe('편제는 같은 HQ·보급원으로 일반 보급 (12.6f)', () => {
+  it('편제 유닛이 서로 다른 곳으로만 닿으면 한 곳을 고르고 나머지는 보급 부족', () => {
+    const map = synth({}, [], 20);
+    const ctx = ctxOf(map, ['1.10']);
+    const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 5, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 3, throwMobility: 'truck' }, move: { strength: 1, attackCapable: false, ma: 12, mobility: 'truck', throwRange: 2, throwMobility: 'truck' } } } as UnitDef, '6.10');
+    const mk = (f?: string) => mkState([hq, makeUnit(def('a', 'allied', 'leg', 4, { formation: f }), '1.15'), makeUnit(def('b', 'allied', 'leg', 4, { formation: f }), '10.10')]);
+    // 편제가 아니면 둘 다 보급 (a는 보급원 직접, b는 HQ)
+    const s0 = mk(); runSupplyPhase(s0, ctx, 'allied');
+    expect(s0.units.filter((u) => u.kind !== 'hq').every((u) => !u.outOfSupply)).toBe(true);
+    // 같은 편제면 한 곳(같은 수면 보급원 직접)만 — b는 보급 부족
+    const s1 = mk('F'); runSupplyPhase(s1, ctx, 'allied');
+    expect(s1.units.find((u) => u.id === 'a')!.outOfSupply).toBe(false);
+    expect(s1.units.find((u) => u.id === 'b')!.outOfSupply).toBe(true);
+    expect(s1.log.some((l) => l.includes('12.6f'))).toBe(true);
+  });
+});
