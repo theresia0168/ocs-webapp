@@ -2622,6 +2622,12 @@ function defaultDefPlan(side: Side, defs: Unit[], cost: number): SupplyPlan {
   }
   return {};
 }
+/** 같은 헥스·같은 길(직접 경로 / 거치는 사령부)의 저장소 묶음 — 표의 한 줄 */
+function groupSupRows(rows: SupRow[]): SupRow[][] {
+  const m = new Map<string, SupRow[]>();
+  for (const r of rows) { const k = `${r.hex}|${r.direct ? `d|${r.route ?? ''}` : `h|${r.via.join(',')}`}|${r.tokens >= 999 ? 'u' : ''}`; (m.get(k) ?? m.set(k, []).get(k)!).push(r); }
+  return [...m.values()];
+}
 /** 보급원 표: 닿는 저장소마다 헥스(링크)·남은 양·직접/사령부, 낼 양 −/+ */
 function supplyTable(key: string, rows: SupRow[], def: SupplyPlan, need: number, editable: boolean, what: string): { html: string; ok: boolean; plan: SupplyPlan | undefined } {
   if (supKey !== key) { supKey = key; supPlan = null; }
@@ -2631,8 +2637,13 @@ function supplyTable(key: string, rows: SupRow[], def: SupplyPlan, need: number,
   const ok = sum === need;
   const t = (n: number) => (n >= 999 ? '무제한' : n ? fmtTokens(n) : '0');
   const html = `<div class="supbox"><div class="suph"><b>${esc(what)}</b> — 지정 <b class="${ok ? '' : 'bad'}">${t(sum)}</b> / 필요 ${t(need)}${editable && rows.length ? ` <button data-act="sup:map" title="창을 접고 지도에서 저장소 헥스를 눌러 고름">🗺 지도에서 고르기</button>` : ''}${editable && supPlan ? ` <button data-act="sup:reset">기본값으로</button>` : ''}</div>`
-    + (rows.length ? rows.map((r) => `<div class="sprow ${plan[r.id] ? 'on' : ''}">${hexLink(r.hex)}<span class="spsrc">${t(r.tokens)} · ${r.direct ? `직접${r.route ? ` <span class="muted" title="적 ZOC는 아군 전투 유닛이 있는 헥스에서만 지나감 (4.5a B·4.5b). 이동·혼란 모드 유닛은 ZOC가 없음 (4.5)">경로 ${hexLinks(esc(r.route))}</span>` : ''}` : `사령부 ${r.via.map(hexLink).join(', ')}`}</span>`
-      + `<span class="spamt">${editable ? `<button data-act="sup:-:${r.id}" ${plan[r.id] ? '' : 'disabled'}>−</button>` : ''}<b>${t(plan[r.id] ?? 0)}</b>${editable ? `<button data-act="sup:+:${r.id}" ${(plan[r.id] ?? 0) < r.tokens ? '' : 'disabled'}>+</button>` : ''}</span></div>`).join('')
+    // 같은 헥스·같은 길(직접 경로 또는 거치는 사령부)의 저장소는 한 줄로 — 시나리오의 SP 카운터가 저장소 여럿으로 올라와 '28.10 1SP · 직접'이 여러 번 보이던 것. −/+는 묶음 안 저장소에 차례로
+    + (rows.length ? groupSupRows(rows).map((g) => {
+      const r = g[0]!, ids = g.map((x) => x.id).join(',');
+      const tok = g.reduce((a, x) => a + x.tokens, 0), amt = g.reduce((a, x) => a + (plan[x.id] ?? 0), 0);
+      return `<div class="sprow ${amt ? 'on' : ''}">${hexLink(r.hex)}<span class="spsrc">${t(tok)} · ${r.direct ? `직접${r.route ? ` <span class="muted" title="적 ZOC는 아군 전투 유닛이 있는 헥스에서만 지나감 (4.5a B·4.5b). 이동·혼란 모드 유닛은 ZOC가 없음 (4.5)">경로 ${hexLinks(esc(r.route))}</span>` : ''}` : `사령부 ${r.via.map(hexLink).join(', ')}`}</span>`
+        + `<span class="spamt">${editable ? `<button data-act="sup:-:${ids}" ${amt ? '' : 'disabled'}>−</button>` : ''}<b>${t(amt)}</b>${editable ? `<button data-act="sup:+:${ids}" ${amt < tok ? '' : 'disabled'}>+</button>` : ''}</span></div>`;
+    }).join('')
       : '<div class="afnote">닿는 저장소 없음</div>')
     + `<div class="afnote">기본은 ★ 표시한 저장소 → 작은 저장소부터 (큰 SP를 덜 쪼갬). 헥스 번호를 누르면 지도에서 보여 줍니다</div></div>`;
   return { html, ok, plan: supPlan ?? undefined };
@@ -3892,9 +3903,10 @@ async function onAct(a: string): Promise<void> {
       if (x === 'reset') { supPlan = null; render(); break; }
       if (x === 'map') { supPlan = {}; supMapPick(); break; }
       const plan: SupplyPlan = { ...(supPlan ?? supView.def) };
-      const cur = plan[y!] ?? 0;
-      if (x === '+' && cur < (supView.max[y!] ?? 0)) plan[y!] = cur + 1;
-      if (x === '-' && cur > 0) plan[y!] = cur - 1;
+      // y = 저장소 id 하나 또는 묶음(쉼표) — +는 남은 것이 있는 첫 저장소에서, −는 지정된 마지막 저장소에서
+      const ids = y!.split(',');
+      if (x === '+') { const id = ids.find((i) => (plan[i] ?? 0) < (supView!.max[i] ?? 0)); if (id) plan[id] = (plan[id] ?? 0) + 1; }
+      if (x === '-') { const id = [...ids].reverse().find((i) => (plan[i] ?? 0) > 0); if (id) plan[id] = plan[id]! - 1; }
       for (const k of Object.keys(plan)) if (!plan[k]) delete plan[k];
       supPlan = plan; render(); break;
     }
