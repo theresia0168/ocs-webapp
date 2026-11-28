@@ -3511,3 +3511,18 @@ describe('오버런은 공격 가능 유닛만 (8.1)', () => {
     expect(() => Actions.overrun(ctx, g, ['a'], '5.06', true)).not.toThrow();
   });
 });
+
+describe('보급 경로는 평상시 지형 비용 (12.3d, 17.0c)', () => {
+  it('날씨로 늘어난 비용(진흙)은 보급 범위에 영향 없음, 실제 이동에는 적용', async () => {
+    const { dumpDrawArea } = await import('../src/engine/supply');
+    const map = synth({}, [], 16);
+    const ctx = ctxOf(map);
+    const s = mkState([makeUnit(def('t', 'allied', 'truck', 8), '8.08')], { dumps: [{ id: 'd', side: 'allied', hex: '8.08', tokens: 4 }] });
+    const clear = dumpDrawArea(s, ctx, 'allied', '8.08').size;
+    map.moveLookup = (kind, _k, _m, _at, c) => (c.weather === 'mud' && kind === 'hex' ? 6 : undefined);
+    s.weather = 'mud';
+    expect(dumpDrawArea(s, ctx, 'allied', '8.08').size).toBe(clear);
+    const moved = reachable(s, map, [s.units[0]!], 'movement');
+    expect(moved.size).toBeLessThan(clear); // 실제 이동은 진흙 비용 (최소 1헥스만)
+  });
+});

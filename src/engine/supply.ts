@@ -28,7 +28,7 @@ function pathSet(s: GameState, map: MapData, side: Side, starts: HexId[], mp: nu
   const r = search(s, map, {
     side, mobility: m, maxMP: mp, starts: starts.filter((h) => map.hex(h)),
     zocMode: m === 'truck' ? 'block' : 'ignore', zoc: z.zoc, negated: z.negated,
-    enterEnemyNonCombat: true, trainbusting: false, unitRules: false,
+    enterEnemyNonCombat: true, trainbusting: false, unitRules: false, supplyPath: true,
   });
   return new Set(r.keys());
 }
@@ -52,7 +52,7 @@ function throwArea(s: GameState, map: MapData, hq: Unit, z: ZocCtx): Set<HexId> 
 /** 화면용: 저장소에서 소비 헥스까지 직접 보급 경로 (12.3a — 저장소나 그 인접 헥스에서 5 MP 차량, 적 ZOC는 무효화된 곳만 4.5a B). 없으면 null */
 export function drawPath(s: GameState, ctx: Ctx, side: Side, dumpHexId: HexId, to: HexId): { path: HexId[]; mp: number } | null {
   const z = zctx(s, ctx.map, side);
-  const r = search(s, ctx.map, { side, mobility: 'truck', maxMP: DRAW_MP, starts: [dumpHexId, ...ctx.map.neighbors(dumpHexId)].filter((h) => ctx.map.hex(h)), zocMode: 'block', zoc: z.zoc, negated: z.negated, enterEnemyNonCombat: true, trainbusting: false, unitRules: false });
+  const r = search(s, ctx.map, { side, mobility: 'truck', maxMP: DRAW_MP, starts: [dumpHexId, ...ctx.map.neighbors(dumpHexId)].filter((h) => ctx.map.hex(h)), zocMode: 'block', zoc: z.zoc, negated: z.negated, enterEnemyNonCombat: true, trainbusting: false, unitRules: false, supplyPath: true });
   const n = r.get(to);
   if (!n) return null;
   const path = pathTo(r, to);

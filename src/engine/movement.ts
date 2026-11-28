@@ -180,6 +180,8 @@ export interface SearchOpts {
   trainbusting: boolean;
   /** 6.1c, 'All' 적용 (실제 이동) */
   unitRules: boolean;
+  /** 보급 경로 (12.3d, 17.0c): 날씨로 늘어난 비용(진흙·눈 등)은 무시하고 평상시 비용 — 날씨로 줄거나 열린 길(결빙 등)은 써도 됨 */
+  supplyPath?: boolean;
   /** 적 유닛 헥스에서 멈춤 (비전투 진입 시 특수 전투로 정지) */
 }
 
@@ -215,7 +217,9 @@ export function search(s: GameState, map: MapData, o: SearchOpts): Map<HexId, Re
       if (nonCombatEnemy && !o.enterEnemyNonCombat && o.unitRules) continue;
       const inZoc = !!o.zoc?.has(next) && !o.negated?.has(next);
       if (inZoc && (o.zocMode === 'enterBlock' || o.zocMode === 'block')) continue;
-      const sc = stepCost(map, cur.hex, next, o.mobility, { bridged: pontHexes.has(cur.hex) || pontHexes.has(next) ? 'full' : engHexes.has(cur.hex) || engHexes.has(next), weather: s.weather, side: o.side });
+      const bridged = pontHexes.has(cur.hex) || pontHexes.has(next) ? 'full' as const : engHexes.has(cur.hex) || engHexes.has(next);
+      let sc = stepCost(map, cur.hex, next, o.mobility, { bridged, weather: s.weather, side: o.side });
+      if (o.supplyPath) { const clear = stepCost(map, cur.hex, next, o.mobility, { bridged, side: o.side }); sc = cheaperStep(sc, clear); }
       if (!sc) continue;
       const extra = o.trainbusting ? trainbustCost(s, map, o.side, next, o.mobility) : 0;
 
@@ -244,6 +248,15 @@ export function search(s: GameState, map: MapData, o: SearchOpts): Map<HexId, Re
     }
   }
   return result;
+}
+
+/** 둘 중 싼 이동 비용 (갈 수 없음 = null, 'All'은 가장 비쌈) */
+function cheaperStep(a: StepCost | null, b: StepCost | null): StepCost | null {
+  if (!a) return b;
+  if (!b) return a;
+  if (a.cost === ALL) return b;
+  if (b.cost === ALL) return a;
+  return b.cost < a.cost ? b : a;
 }
 
 export function pathTo(reach: Map<HexId, ReachNode>, target: HexId): HexId[] {
