@@ -2134,12 +2134,28 @@ function renderUnits(): void {
   const pickedU = selUnits().filter((u) => !vsc || u.side === vsc || !!(u.hex && map.hex(u.hex)));
   const pickedA = [...selAir].map((id) => game.aircraft.find((a) => a.id === id)!).filter((a) => a && (!vsc || a.side === vsc));
   const pickedS = [...selShip].map((id) => game.ships.find((x) => x.id === id)!).filter(Boolean);
-  const strip = [
-    ...ground.map((u) => `<img src="${esc(counterUrl(faceImage(u) ?? ''))}" class="${sel.has(u.id) ? 'sel' : ''}" data-pick="u:${u.id}" title="${esc(u.name)}">`),
-    ...ships.map((x) => `<img src="${esc(counterUrl(x.images?.[x.damaged ? 1 : 0] ?? ''))}" class="${selShip.has(x.id) ? 'sel' : ''}" data-pick="s:${x.id}" title="${esc(x.name + (x.kind === 'landingCraft' && factionKo(x.nationality) ? ` (${factionKo(x.nationality)} 몫, 용량 ${x.capacity ?? 0})` : ''))}">`),
+  // 종류별로 나눠 보여 줌: 지상 전투 유닛 · 수송 · 함선 · 항공기 (진영이 섞이면 진영별로)
+  const uImg = (u: Unit) => `<img src="${esc(counterUrl(faceImage(u) ?? ''))}" class="${sel.has(u.id) ? 'sel' : ''}" data-pick="u:${u.id}" title="${esc(u.name)}">`;
+  const sImg = (x: GameState['ships'][number]) => `<img src="${esc(counterUrl(x.images?.[x.damaged ? 1 : 0] ?? ''))}" class="${selShip.has(x.id) ? 'sel' : ''}" data-pick="s:${x.id}" title="${esc(x.name + (x.kind === 'landingCraft' && factionKo(x.nationality) ? ` (${factionKo(x.nationality)} 몫, 용량 ${x.capacity ?? 0})` : ''))}">`;
+  const aImg = (a: Aircraft) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}${a.active ? '' : ' inact'}" data-pick="a:${a.id}" title="${esc(a.name + (a.active ? '' : ' (비활성)') + (a.carrierId ? ` · 항모 ${game.ships.find((x) => x.id === a.carrierId)?.name ?? ''}` : ''))}">`;
+  const sides = [...new Set<Side>([...ground.map((u) => u.side), ...air.map((a) => a.side), ...ships.map((x) => x.side)])];
+  const groups: Array<{ label: string; imgs: string[] }> = [];
+  for (const sd of sides) {
+    const tag = sides.length > 1 ? `${SIDE_KO[sd]} ` : '';
+    const g = ground.filter((u) => u.side === sd);
+    const combat = g.filter((u) => isCombatUnit(u)), trans = g.filter((u) => !isCombatUnit(u));
+    const sh = ships.filter((x) => x.side === sd);
     // 항모마다 별개 기지 (18.2): 항모별로 모아서, 툴팁에 항모 이름
-    ...[...air].sort((x, y) => (x.carrierId ?? '').localeCompare(y.carrierId ?? '')).map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name + (a.carrierId ? ` · 항모 ${game.ships.find((x) => x.id === a.carrierId)?.name ?? ''}` : ''))}">`),
-  ];
+    const ac = air.filter((a) => a.side === sd).sort((x, y) => (x.carrierId ?? '').localeCompare(y.carrierId ?? '') || Number(y.active) - Number(x.active));
+    if (combat.length) groups.push({ label: `${tag}지상 유닛`, imgs: combat.map(uImg) });
+    if (trans.length) groups.push({ label: `${tag}수송·확장기지`, imgs: trans.map(uImg) });
+    if (sh.length) groups.push({ label: `${tag}함선`, imgs: sh.map(sImg) });
+    if (ac.length) { const act = ac.filter((a) => a.active).length; groups.push({ label: `${tag}항공기${act < ac.length ? ` (활성 ${act} · 비활성 ${ac.length - act})` : ''}`, imgs: ac.map(aImg) }); }
+  }
+  const strip = groups.flatMap((g) => g.imgs);
+  const stripHtml = groups.length > 1
+    ? groups.map((g) => `<div class="sgrp"><div class="sgl">${esc(g.label)} <b>${g.imgs.length}</b></div><div class="strip">${g.imgs.join('')}</div></div>`).join('')
+    : strip.length ? `<div class="strip">${strip.join('')}</div>` : '';
   const cards: string[] = [];
   const MAX = 3;
   for (const u of pickedU.slice(0, MAX)) cards.push(`<div class="unit sel">${unitCard(u)}</div>`);
@@ -2154,7 +2170,7 @@ function renderUnits(): void {
   const selBtns = (ownHere > 1 || anySel)
     ? `<div class="btns selbtns">${ownHere > 1 ? btn(`이 칸 아군 모두 (${ownHere})`, 'selall', 'Shift+클릭과 같음') : ''}${anySel ? btn(`선택 해제 (${anySel})`, 'selnone') : ''}${btn(multiMode ? '☑ 여러 개 고르기 켜짐' : '☐ 여러 개 고르기', 'multi', '켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭)')}</div>` : '';
   // 행동 버튼은 카드 위에 (휴대폰에서 카드에 밀려 화면 밖으로 나가지 않게)
-  $('units').innerHTML = (strip.length ? `<div class="strip">${strip.join('')}</div>` : '') + selBtns
+  $('units').innerHTML = stripHtml + selBtns
     + (acts ? `<div class="btns selacts">${acts}</div>` : '')
     + (cards.length ? cards.join('') : `<div class="muted">${strip.length ? '위 카운터를 클릭해서 고르세요' : '선택 없음'}</div>`)
     + (more > 0 ? `<div class="muted">외 ${more}개 선택됨</div>` : '')
