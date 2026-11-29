@@ -26,6 +26,7 @@ import { mapFlak, noteFlakLoss } from './flak';
 import { truckActions, truckHexActions } from './trucks';
 import { breakdownLimit } from './breakdowns';
 import { traceFormationOf } from './formations';
+import { cutLandingCraft } from './craftcut';
 import { FF_BOX as LC_BOX, lcCheck } from './landing';
 import { axisDeployAuto, axisDeployBlock, axisDeployCommands, axisDeploySetupBlock, axisDeployTodos, axisDeployTrays } from './axisdeploy';
 
@@ -191,12 +192,7 @@ function turnEndEvents(s: GameState, ended: number): string[] {
     withdraw('axis', [[/Ju\.?52\s*\+\s*Gldr/, 9], [/Me\.?323/, 9]]);
     withdraw('allied', [[/Halfx\+Gldr|Halifax \+ Gldr/, 1], [/B-17/, 2], [/B-24/, 1], [/C-47\+Gldr/, 2]]);
     // 상륙정 12포인트, DUKW 4포인트까지 줄임 (LST는 그대로). 박스에 있는 것부터
-    const lc = s.ships.filter((x) => x.kind === 'landingCraft' && !/LST/.test(x.name) && !x.dead).sort((a, b) => Number(!a.hex?.startsWith('box:')) - Number(!b.hex?.startsWith('box:')));
-    let lcPts = lc.reduce((a, x) => a + (x.capacity ?? 1), 0);
-    for (const x of lc) { if (lcPts <= 12) break; const cut = Math.min(x.capacity ?? 1, lcPts - 12); x.capacity = (x.capacity ?? 1) - cut; lcPts -= cut; if (!x.capacity) { x.dead = true; x.hex = null; } out.push(`상륙정 ${cut}포인트 줄임`); }
-    const dukw = s.units.filter((u) => /DUKW/.test(u.name) && !u.dead).sort((a, b) => Number(!a.hex?.startsWith('box:')) - Number(!b.hex?.startsWith('box:')));
-    let dPts = dukw.reduce((a, u) => a + (u.points ?? 1), 0);
-    for (const u of dukw) { if (dPts <= 4) break; const cut = Math.min(u.points ?? 1, dPts - 4); u.points = (u.points ?? 1) - cut; dPts -= cut; if (!u.points) { u.dead = true; u.hex = null; u.noRebuild = true; } out.push(`DUKW ${cut}포인트 줄임`); }
+    out.push(...cutLandingCraft(s)); // 실린 짐은 내림 (craftcut.ts)
     out.push('양측 노새 2포인트는 다음 턴 증원 때 사령부와 함께 놓임');
     if (s.reserveMarkers) { for (const sd of ['axis', 'allied'] as const) s.reserveMarkers[sd] = (s.reserveMarkers[sd] ?? 0) + 8; out.push('양측 새 예비 마커 8개 (도착표 7월 14일)'); }
     out.push('연합: 이제 전투 유닛 공수 불가 (3.3c). 쓰지 않으면 잃는다·남는 BG 1:1 교환(3.3d)은 다음 턴 시작에 확인');
