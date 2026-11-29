@@ -741,8 +741,8 @@ export class MapView {
       }
     }
     if (s.supply) {
-      this.fill(s.supply.hq, 'rgba(120,200,90,0.16)');
-      this.fill(s.supply.draw, 'rgba(60,170,60,0.24)');
+      // 보급 가능(초록) 한 가지 색: 보급원에서 직접이든 사령부를 거쳐서든 — 겹쳐 칠하면 겹친 곳만 진해져 두 겹처럼 보이므로 합쳐서 한 번만
+      this.fill(new Set([...s.supply.draw, ...s.supply.hq, ...s.supply.sources]), 'rgba(60,170,60,0.26)');
     }
     if (s.range) {
       this.fill(s.range.cells, s.range.color);

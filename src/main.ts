@@ -2059,6 +2059,14 @@ function hexInfo(hex: HexId): string {
     if (ps?.owner) kv.push(['보급원', portSourceWhy(hex, ps.owner)]);
     rows.push(card('<span class="hxic">⚓</span>', `항구${p.name ? ' ' + esc(p.name) : ''}`, ps ? (ps.owner ? SIDE_KO[ps.owner] : '중립') : '', kv, ruleTip(['19.0'])));
   }
+  // 보급 범위를 켜 두었으면: 이 헥스가 일반 보급을 받는지, 어디서 (지도는 초록 한 가지 색이라 여기서 나눠 보여 줌)
+  if (showSupply) {
+    const sd: Side = acting() ?? phasingSide(game.pos) ?? 'allied';
+    const c = coverage(sd);
+    const via = c.hqs.filter((x) => x.area.has(hex)).map((x) => x.hq.name);
+    const how = c.sources.has(hex) ? '보급원 헥스' : c.draw.has(hex) ? '보급원에서 직접' : via.length ? `사령부 경유: ${via.map(esc).join(', ')}` : '';
+    rows.push(card('<span class="hxic">⛽</span>', `${SIDE_KO[sd]} 일반 보급`, how ? '<span class="ok">받음</span>' : '<span class="bad">받지 못함</span>', how ? [['어디서', how]] : [], ruleTip(['12.6'])));
+  }
   const ab = airbaseAt(game, hex); if (ab) rows.push(airbaseInfo(ab));
   const hog = hedgehogAt(game, hex); if (hog) rows.push(card(`<img src="${esc(counterUrl(`Hedgehog_${Math.min(4, Math.max(1, hog.level))}.png`))}" alt="">`, '진지', `${SIDE_KO[hog.side]} · 레벨 ${hog.level}`, [['방어 굴림', `−${hog.level}`], ['기습', '−1'], ['대전차', '중대전차']], ruleTip(['16.0d', '16.0e'])));
   const vsd = viewerSide();
@@ -3187,7 +3195,7 @@ function boxTargets(): Set<HexId> | null {
   return hx ? new Set(hx) : null;
 }
 
-/** 사령부 하나를 고르면 그 보급 범위(노랑), 저장소 헥스만 고르면 그 직접 보급 범위(초록) — 12.3 */
+/** 사령부 하나를 고르면 그 보급 범위(노랑), 저장소 헥스만 고르면 그 직접 보급 범위(파랑 — 지도 보급 범위의 초록과 헷갈리지 않게) — 12.3 */
 let rangeCache: { key: string; info: ReturnType<typeof computeRange>; v: MapView['state']['range'] } | null = null;
 function rangeInfo() { rangeOverlay(); return rangeCache!.info; }
 function computeRange(): { kind: 'hq' | 'dump'; cells: Set<HexId>; origin: HexId; text: string } | null {
@@ -3205,7 +3213,7 @@ function computeRange(): { kind: 'hq' | 'dump'; cells: Set<HexId>; origin: HexId
       const cells = dumpDrawArea(game, ctx, sd, selHex);
       const t = game.dumps.filter((d) => d.side === sd && !d.onUnitId && dumpHex(game, d) === selHex).reduce((a, d) => a + d.tokens, 0);
       const tv = viewerSide() && viewerSide() !== sd ? '양 비공개' : fmtTokens(t);
-      return { kind: 'dump', cells, origin: selHex, text: `${selHex} 저장소(${SIDE_KO[sd]} ${tv})의 직접 보급 범위 ${cells.size}헥스 (초록) — 이 안의 유닛·사령부가 여기서 SP를 씀 (5 MP 차량 + 인접, 12.3)` };
+      return { kind: 'dump', cells, origin: selHex, text: `${selHex} 저장소(${SIDE_KO[sd]} ${tv})의 직접 보급 범위 ${cells.size}헥스 (파랑) — 이 안의 유닛·사령부가 여기서 SP를 씀 (5 MP 차량 + 인접, 12.3)` };
     }
   }
   return null;
@@ -3214,7 +3222,7 @@ function rangeOverlay(): MapView['state']['range'] {
   const key = `${history.length}|${game.log.length}|${[...sel].join(',')}|${selHex}`;
   if (rangeCache?.key === key) return rangeCache.v;
   const r = computeRange();
-  const v = r ? { cells: r.cells, origin: r.origin, color: r.kind === 'hq' ? 'rgba(240,200,40,0.22)' : 'rgba(60,190,90,0.24)' } : null;
+  const v = r ? { cells: r.cells, origin: r.origin, color: r.kind === 'hq' ? 'rgba(240,200,40,0.22)' : 'rgba(70,140,235,0.24)' } : null;
   rangeCache = { key, info: r, v };
   return v;
 }
