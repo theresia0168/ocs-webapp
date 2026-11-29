@@ -3689,7 +3689,13 @@ function supplyPlaceItem(): NonNullable<GameState['supplyToPlace']>[number] | un
 function boxUnitPicked(): boolean { return selUnits().some((u) => !!u.hex?.startsWith('box:')); }
 function supplyPlaceTargets(): Set<string> | null {
   const it = supplyPlaceItem();
-  return it ? new Set(it.hexes) : null;
+  return it ? new Set(supplyPlaceOk(it)) : null;
+}
+/** 받은 보급을 지금 정한 양만큼 놓을 수 있는 헥스 — 타이틀 한도(GameRules.supplyPlaceProblem, 예: 진입점의 턴당 RE)에 걸리는 곳은 뺌 */
+function supplyPlaceOk(it: NonNullable<GameState['supplyToPlace']>[number]): string[] {
+  const f = ctx.rules.supplyPlaceProblem; if (!f) return it.hexes;
+  const amt = spPlaceAmt && spPlaceAmt < it.tokens ? spPlaceAmt : it.tokens;
+  return it.hexes.filter((h) => { try { return !f(game, ctx, it.side, h, amt); } catch { return true; } });
 }
 /** 할 일 칸: 받은 보급 — 얼마를 받았고, 어디에 놓을지 (나눠 놓기) */
 function supplyPlaceHtml(): string {
@@ -3701,7 +3707,7 @@ function supplyPlaceHtml(): string {
   return `<div class="pick">▶ 받은 보급을 놓을 곳을 고르세요 (13.6) — 지도의 초록 헥스를 누르면 그리로</div>`
     + list.map((x) => `<div class="spbox"><span class="spv">📦 ${esc(tk(x.tokens))}</span> <span class="muted">${esc(x.why)} · 놓을 수 있는 곳 ${x.hexes.length}곳</span></div>`).join('')
     + (it ? `<div class="btns" style="flex-wrap:wrap">${it.tokens > 1 ? `<label class="muted">이번에 놓을 양 <input type="number" min="1" max="${it.tokens}" step="1" value="${amt}" data-spamt="1" style="width:56px"> T (나눠 놓기)</label>` : ''}</div>`
-      + `<div class="btns" style="flex-wrap:wrap">${it.hexes.slice(0, 16).map((h) => btn(`${h} ← ${tk(amt)}`, `spplace:${it.id}:${h}`)).join('')}${it.hexes.length > 16 ? `<span class="muted">… 외 ${it.hexes.length - 16}곳 (지도에서)</span>` : ''}</div>` : `<div class="muted">상대 플레이어가 고르는 중…</div>`);
+      + (() => { const ok = supplyPlaceOk(it); const cut = it.hexes.length - ok.length; return `<div class="btns" style="flex-wrap:wrap">${ok.slice(0, 16).map((h) => btn(`${h} ← ${tk(amt)}`, `spplace:${it.id}:${h}`)).join('')}${ok.length > 16 ? `<span class="muted">… 외 ${ok.length - 16}곳 (지도에서)</span>` : ''}</div>${cut ? `<div class="muted">${cut}곳은 이 양을 받을 수 없음 (이번 턴 한도) — 양을 줄이면 다시 보임</div>` : ''}`; })() : `<div class="muted">상대 플레이어가 고르는 중…</div>`);
 }
 
 /**
