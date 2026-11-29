@@ -3285,8 +3285,7 @@ function renderSetupWin(): void {
   if ((!ssd && !act) || noticeQ.length) { el.hidden = true; return; }
   if (!ssd) { renderActivationWin(el); return; }
   el.hidden = false;
-  // 지도 칸 폭에 맞춰 아래에 붙임 (끌어다 놓을 지도를 옆으로 가리지 않게)
-  { const r = document.getElementById('map')?.getBoundingClientRect(); if (r && r.width > 320) { el.style.left = `${r.left + r.width / 2}px`; el.style.width = `${Math.min(r.width - 16, 980)}px`; el.style.bottom = `${Math.max(10, innerHeight - r.bottom + 8)}px`; } }
+  placeSetupWin(el);
   const next = ph!.order[ph!.idx + 1];
   const pend = setupPending(game).filter((a) => game.setupGroups?.[a.setup!]?.side === ssd);
   const anyAir = pend.length > 0 || game.aircraft.some((a) => a.setup && game.setupGroups?.[a.setup]?.side === ssd);
@@ -3316,10 +3315,24 @@ function renderSetupWin(): void {
   el.innerHTML = head + `<div class="swgrps">${air}${tray}${modes}</div>` + foot;
 }
 
+/** 배치 창을 지도 칸의 아래쪽 가운데에 붙임 (지도 폭에 맞춰). 지도 칸 크기가 바뀌면(하단 기록 칸 접기·펴기, 패널 폭 조절, 창 크기) 따라 움직임 */
+let setupWinObserved = false;
+function placeSetupWin(el: HTMLElement): void {
+  const m = document.getElementById('map');
+  const r = m?.getBoundingClientRect();
+  if (r && r.width > 320) { el.style.left = `${r.left + r.width / 2}px`; el.style.width = `${Math.min(r.width - 16, 980)}px`; el.style.bottom = `${Math.max(10, innerHeight - r.bottom + 8)}px`; }
+  if (!setupWinObserved && m && typeof ResizeObserver !== 'undefined') {
+    setupWinObserved = true;
+    const again = () => { const w = document.getElementById('setupwin'); if (w && !w.hidden) placeSetupWin(w); };
+    new ResizeObserver(again).observe(m);
+    addEventListener('resize', again);
+  }
+}
+
 /** 배치 창의 두 번째 절차: 활성 추축 항공 유닛 정하기 — 국적마다 굴림 수만큼 활성 (카운터를 누르면 활성↔비활성) */
 function renderActivationWin(el: HTMLElement): void {
   el.hidden = false;
-  { const r = document.getElementById('map')?.getBoundingClientRect(); if (r && r.width > 320) { el.style.left = `${r.left + r.width / 2}px`; el.style.width = `${Math.min(r.width - 16, 980)}px`; el.style.bottom = `${Math.max(10, innerHeight - r.bottom + 8)}px`; } }
+  placeSetupWin(el);
   const left = airActivationLeft(game);
   const short = Object.entries(left).filter(([, v]) => v.active !== v.allowed);
   const head = `<div class="swh"><b>활성 추축 항공 유닛 정하기</b><span class="muted">시나리오 특별 규칙 — 국적마다 굴림 수만큼 활성, 나머지 비활성</span><span class="${short.length ? '' : 'ok'}">${short.length ? '' : '다 정함 ✓'}</span><button class="swfold" data-act="setupfold">${setupFold ? '펼치기 ▴' : '접기 ▾'}</button></div>`;
