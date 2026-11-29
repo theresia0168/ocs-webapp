@@ -485,6 +485,8 @@ export class MapView {
     this.scale = Math.min(2, r.width / (x1 - x0), r.height / (y1 - y0));
     this.ox = r.width / 2 - ((x0 + x1) / 2) * this.scale;
     this.oy = r.height / 2 - ((y0 + y1) / 2) * this.scale;
+    // 세로로 긴 화면: 남는 세로 공간을 위가 아니라 아래로 (fit과 같은 까닭)
+    if (r.height > r.width) { const spare = r.height - (y1 - y0) * this.scale; if (spare > 16) this.oy -= spare / 2 - 8; }
     this.draw();
   }
 
@@ -496,7 +498,8 @@ export class MapView {
     const height = this.worldHeight();
     this.scale = Math.min(r.width / width, r.height / height);
     this.ox = (r.width - width * this.scale) / 2;
-    this.oy = (r.height - height * this.scale) / 2;
+    // 세로로 긴 화면(휴대폰)에서는 지도를 위에 붙임 — 가운데 두면 위가 텅 비고 아래쪽 창(배치 창·스택 칸)이 지도를 가림
+    this.oy = r.height > r.width ? Math.min(8, (r.height - height * this.scale) / 2) : (r.height - height * this.scale) / 2;
     this.draw();
   }
 
