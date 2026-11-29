@@ -3306,7 +3306,7 @@ function renderSetupWin(): void {
     ? [...groups].map(([k, list]) => `<div class="swgrp"><h5>✈ ${esc(game.setupGroups?.[k]?.label ?? k)} <span class="n">${list.length}기</span>${btn('묶음 전체 고르기', `setupsel:${k}`)}</h5><div class="setupstrip">${list.map((a) => img(a.images?.[a.stepsLost ? 1 : 0] ?? '', `a:${a.id}`, selAir.has(a.id), a.name)).join('')}</div></div>`).join('')
       + `<div class="muted">항공기: 지도의 초록 기지(헥스)·초록 테두리 오프맵 기지로 끌어다 놓거나, 고르고 누르기 (Shift+클릭 = 그 묶음 전체)${selAir.size ? ` — <b>${selAir.size}기 고름</b>` : ''}</div>`
     : `<div class="swgrp"><h5>✈ 항공기 <span class="done">모두 놓음 ✓</span></h5></div>`;
-  const tray = trays.map((t) => `<div class="swgrp"><h5>${esc(t.title)} <span class="n">${t.unitIds.length}개</span></h5><div class="setupstrip">${t.unitIds.map((id) => U(id)).filter(Boolean).map((u) => img(faceImage(u) ?? '', `u:${u.id}`, sel.has(u.id), u.name)).join('')}</div><div class="muted">초록 헥스로 끌어다 놓거나, 고르고 누르기</div></div>`).join('');
+  const tray = trays.map((t, i) => `<div class="swgrp"><h5>${esc(t.title)} <span class="n">${t.unitIds.length}개</span>${t.auto ? btn(t.auto.label, `trayauto:${i}`, t.auto.title ?? '') : ''}</h5><div class="setupstrip">${t.unitIds.map((id) => U(id)).filter(Boolean).map((u) => img(faceImage(u) ?? '', `u:${u.id}`, sel.has(u.id), u.name)).join('')}</div><div class="muted">초록 헥스로 끌어다 놓거나, 고르고 누르기</div></div>`).join('');
   const resFree = reserveMarkersFree(game, ssd);
   const modes = `<div class="swgrp"><h5>지상 유닛 시작 모드${resFree !== undefined ? ` <span class="n">남은 예비 마커 ${resFree}</span>` : ''}</h5><div class="muted">지도에서 유닛을 고르고 오른쪽 '모드' 버튼 또는 오른쪽 클릭 — 적 ZOC 안·진지 헥스에서는 예비 불가 (5.7c·5.7g), 적 ZOC 안에서는 전략 이동 불가 (5.8a)</div></div>`;
   // 배치 완료를 막는 이유 (타이틀의 setupBlock, 남은 항공기) — 누르기 전에 보이게
@@ -4031,6 +4031,13 @@ async function onAct(a: string): Promise<void> {
     case 'setupsel': { selAir.clear(); sel.clear(); for (const p2 of game.aircraft) if (p2.setup === a.slice(9) && !p2.dead) selAir.add(p2.id); render(); break; }
     case 'setupdone': if (run(cmd('finishSetupSide'))) { selAir.clear(); sel.clear(); } render(); break;
     case 'setupfold': setupFold = !setupFold; render(); break;
+    case 'trayauto': {
+      // 배치 창 묶음의 '자동으로 놓기' (titleTrays.auto) — 창이 그린 것과 같은 목록에서 찾음
+      const ssd = setupSide(game); if (!ssd) break;
+      const t = (ctx.rules.titleTrays?.(game, ssd) ?? []).filter((x) => x.side === ssd && x.unitIds.length)[Number(x)];
+      if (t?.auto) run(cmd('titleCmd', t.auto.cmd, ...t.auto.args));
+      render(); break;
+    }
     case 'shipbox': {
       const side2 = acting()!;
       const ids = selUnits().filter((u) => u.hex?.startsWith('box:') && u.side === side2);

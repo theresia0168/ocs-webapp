@@ -137,7 +137,9 @@ export interface GameRules {
   lcCheck?(s: GameState, op: 'load' | 'merge', lcs: Ship[], units: Unit[]): string | null;
   /** 타이틀 고유 상태를 지도 카운터 칩으로 (예: Sicily II 3.3f '빈헥스공격'). k: 'act' = 이번 턴·페이즈에 할 수 있는 것/한 것, 'warn' = 경고. 안개로 가린 상대 유닛에는 그리지 않음 */
   unitChips?(s: GameState, u: Unit): Array<{ t: string; k: 'act' | 'warn' }>;
-  titleTrays?(s: GameState, viewer: Side | null): Array<{ place: string; title: string; side: Side; unitIds: string[] }>;
+  titleTrays?(s: GameState, viewer: Side | null): Array<{ place: string; title: string; side: Side; unitIds: string[];
+    /** 게임 전 배치 창에서 이 묶음 옆에 뜨는 '자동으로 놓기' 버튼 — 누르면 titleCmd(cmd, ...args) */
+    auto?: { label: string; title?: string; cmd: string; args: Array<string | number> } }>;
   /** 오프맵 박스와 지도 사이를 수송 없이 오가는 타이틀 규칙 (예: Sicily II 1.2d 이탈리아 끝 박스, 1.5b Floating Forces, 2.1b 섬 도착).
    *  없으면 박스와 지도 사이는 수송으로만 */
   boxes?: {

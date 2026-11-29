@@ -10,6 +10,7 @@
 ## [Unreleased]
 
 ### 추가
+- 배치 창의 타이틀 대기 칸 묶음에 '자동으로 놓기' 버튼을 붙일 수 있게 (훅 `titleTrays`의 `auto` — 누르면 그 타이틀 명령으로)
 - Case Blue + GBII 자유 배치 유닛이 게임 전 배치 창에 묶음으로 뜸: 조건별로 한 묶음, 제목이 조건 글('자유 배치 9개 — 지도 B의 다른 추축 유닛이 있는 헥스에 …'), 카운터를 창에서 지도로 끌어다 놓거나 고르고 초록 헥스를 누름. 다 놓기 전에는 창의 '배치 완료'가 꺼져 있고 이유가 보임
 - Case Blue + GBII 자유 배치 박스의 유닛이 무엇인지 모듈에서 읽음: VASSAL 모듈의 Set Up 창에 묶음마다 붙은 라벨(놓는 조건) 854개를 시나리오 파일에 옮겨, 유닛별로 조건을 적용 — (1) 지켜야 하는 조건('w/ any Russian unit', 'W/ any friendly units', 'Stacked w/ any unit on Map B, N of B22.06' 등)은 맞는 헥스만 초록으로 뜨고 다 놓아야 배치를 마침 (5.3·6.1·7.1은 'B22.06보다 북쪽'도 지킴, Crimea 2·3과 Full on Moscow에도 적용) (2) 앱이 가릴 수 없는 조건('Flexible Forces', 'N of Donets, at least 5 leg MP from enemy units' 등)은 글로 보여 주고 플레이어가 지킴 (3) 'Orphan units'(모듈이 놓을 곳을 찾지 못한 유닛 — GBII 7.2 이후 캠페인 등)는 '미배치 유닛, 놓지 않아도 됨'으로 안내
 - Case Blue + GBII 자유 배치 조건 추가 (시나리오 책 확인): 소련의 'With any Russian Unit' 유닛 — GBII 5.1·5.2의 Katy Bde, 5.3의 Rail Arty Rgt, 7.1(6.1·합본 7.1+7.2)의 UR Bde 5·Katy Bde·Rail Arty Rgt — 은 다른 소련 유닛이 있는 헥스에만 놓을 수 있고, 다 놓아야 소련 배치를 마침
