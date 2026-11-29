@@ -84,7 +84,7 @@ import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
 import { tk24Feature } from './tk24';
-import { freeSetupAuto, freeSetupBlock, freeSetupExit, freeSetupFeature, freeSetupTargets, freeSetupTodo, isFreeSetupPick } from './freeSetup';
+import { FREE_AUTO_CMD, freeSetupAuto, freeSetupBlock, freeSetupExit, freeSetupFeature, freeSetupTargets, freeSetupTodo, isFreeSetupPick } from './freeSetup';
 export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSetupProblem, type FreeRule } from './freeSetup';
 export { TK24_ENTRY, TK24_UNITS, tk24EastTrigger, tk24Problem } from './tk24';
 import { cbWeatherParse, rollCbWeather } from './weather';
@@ -230,6 +230,14 @@ export const CBGB2_RULES: GameRules = {
   autoSetupMapFirst: true, // 항공기 자동 배치: 지도 위 기지 먼저, 니콜라예프·남쪽 끝 박스는 다 찼을 때만
   setupBlock: (s, side) => freeSetupBlock(s, side),
   titleTodos: (s) => freeSetupTodo(s),
+  // 할 일 칸의 '자동으로 놓기' — 게임 전 배치에서 지금 차례인 진영의 자유 배치 유닛을 조건에 맞는 헥스에
+  titleCommand(s, ctx, id, args) {
+    if (id !== FREE_AUTO_CMD) throw new RuleError(`모르는 명령: ${id}`);
+    const side = args[0] === 'axis' ? 'axis' : 'allied';
+    const ph = s.setupPhase;
+    if (!ph || ph.order[ph.idx] !== side) throw new RuleError('지금은 그 진영의 배치 차례가 아님');
+    freeSetupAuto(s, ctx.map, side);
+  },
   autoSetupTitle: (s, side) => freeSetupAuto(s, cbMap(), side),
   // 시작 배치·도착 기지. 이 판의 지도에 닿지 않는 오프맵 기지(GBII만 쓰는 판의 니콜라예프, Case Blue 남쪽 끝이 없는 판의 남쪽 끝 박스)는 뺀다 —
   // 넣어 두면 자동 배치가 항공기를 닿을 수 없는 박스로 보낸다

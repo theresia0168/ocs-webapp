@@ -2574,30 +2574,48 @@ describe('자유 배치 (시나리오 시작)', () => {
     s = autoSetupAll(ctx, s);
     expect(freeSetupLeft(s, 'allied')).toEqual([]);
   });
-  it('조건을 모르는 시나리오(6.7의 Flexible Forces 등)는 막지 않는다 — 놓을 수 있을 뿐', () => {
-    const s = beginGame(ctx, build('cbgb2-gbii-6-7'));
-    expect(freeSetupLeft(s, 'allied').length).toBeGreaterThan(0);
-    expect(CBGB2_RULES.setupBlock!(s, 'allied')).toBeNull();
-    expect(CBGB2_RULES.setupBlock!(s, 'axis')).toBeNull();
-    // 앱이 가릴 수 없는 조건은 글로만 보여 준다 (모듈의 라벨 그대로)
+  it("앱이 가릴 수 없는 조건(6.7의 'Flexible Forces')도 반드시 놓는다 — 조건은 글로 보여 주고, 적 유닛이 없는 구역 안 헥스면 받는다", () => {
+    let s = beginGame(ctx, build('cbgb2-gbii-6-7'));
+    const side = s.setupPhase!.order[s.setupPhase!.idx]!;
+    const left = freeSetupLeft(s, side);
+    expect(left.length).toBeGreaterThan(0);
+    expect(CBGB2_RULES.setupBlock!(s, side)).toMatch(/자유 배치 박스의 유닛 \d+개를 먼저 놓으세요.*Flexible Forces/);
     const todo = CBGB2_RULES.titleTodos!(s, ctx);
-    expect(todo.map((t) => t.text).join(' ')).toMatch(/시나리오의 조건대로 직접 놓기/);
-    expect(todo.map((t) => t.note).join(' ')).toMatch(/Flexible Forces/);
+    expect(todo.map((t) => t.text).join(' ')).toMatch(/자유 배치 \d+개 남음/);
+    expect(todo.map((t) => t.note).join(' ')).toMatch(/Flexible Forces.*다 놓아야 배치를 마칠 수 있음/);
+    // 아군 유닛이 없는 빈 헥스도 받는다 (조건은 플레이어가 지킨다) — 적 유닛이 있는 헥스는 안 된다
+    const empty = [...map.hexes.keys()].find((h) => map.isLand(h) && CBGB2_RULES.playArea!(s, map)?.has(h) !== false && !s.units.some((x) => x.hex === h))!;
+    const enemy = s.units.find((x) => x.side !== side && onMap(x))!;
+    expect(freeSetupProblem(s, map, left[0]!, empty)).toBeNull();
+    expect(freeSetupProblem(s, map, left[0]!, enemy.hex!)).toMatch(/적 유닛/);
+    // 할 일 칸의 '자동으로 놓기' 버튼 (타이틀 명령): 지금 차례인 진영의 것을 아군 유닛이 있는 헥스에
+    const btn = todo[0]!.buttons[0]!;
+    expect(btn.label).toMatch(/자동으로 놓기/);
+    s = applyCommand(ctx, s, cmd('titleCmd', btn.cmd, ...(btn.args as string[])));
+    expect(freeSetupLeft(s, side)).toEqual([]);
+    expect(s.units.filter((x) => x.side === side && left.some((l) => l.id === x.id)).every((x) => onMap(x) && s.units.some((y) => y !== x && y.side === side && y.hex === x.hex))).toBe(true);
+    expect(() => applyCommand(ctx, s, cmd('titleCmd', btn.cmd, side === 'axis' ? 'allied' : 'axis'))).toThrow(/배치 차례가 아님/);
+    // 자동 배치: 나머지도 다 끝낸다
+    s = autoSetupAll(ctx, s);
+    expect([...freeSetupLeft(s, 'axis'), ...freeSetupLeft(s, 'allied')]).toEqual([]);
+    expect(s.setupPhase).toBeFalsy();
   });
 });
 
 describe('자유 배치 — 모듈의 Set Up 라벨', () => {
-  it('라벨 → 조건: 지켜야 하는 것 / 플레이어가 지키는 것 / 놓을 곳이 확인되지 않은 것(Orphan)', () => {
+  it('라벨 → 조건: 앱이 가리는 것 / 플레이어가 지키는 것 / 시작 유닛이 아닌 것(Orphan 등)', () => {
     expect(freeRuleFromLabel('w/ any Russian unit', 'allied')).toMatchObject({ kind: 'must', friendly: true });
     expect(freeRuleFromLabel('W/ any friendly units', 'axis')).toMatchObject({ kind: 'must', friendly: true });
     expect(freeRuleFromLabel('Stacked w/ any unit on Map B, N of B22.06', 'axis')).toMatchObject({ kind: 'must', friendly: true, board: 'GB B', northOf: 'GB B22.06' });
     expect(freeRuleFromLabel('Stacked w/ any unit on Map B', 'axis')).toMatchObject({ kind: 'must', board: 'GB B' });
     expect(freeRuleFromLabel('Stacked w/ any unit on Map B', 'axis').northOf).toBeUndefined();
     expect(freeRuleFromLabel('Any hex', 'allied')).toMatchObject({ kind: 'must' });
-    expect(freeRuleFromLabel('Orphan units: GB II', 'allied').kind).toBe('orphan');
-    expect(freeRuleFromLabel('At any Moscow Military District air base', 'allied').kind).toBe('orphan'); // 지상 유닛이 항공기 묶음에 섞여 있던 것
-    expect(freeRuleFromLabel('Flexible Forces', 'axis').kind).toBe('manual');
-    expect(freeRuleFromLabel('N of Donets, at least 5 leg MP from enemy units', 'allied').kind).toBe('manual');
+    expect(freeRuleFromLabel('Orphan units: GB II', 'allied').kind).toBe('skip');
+    expect(freeRuleFromLabel('At any Moscow Military District air base', 'allied').kind).toBe('skip'); // 지상 유닛이 항공기 묶음에 섞여 있던 것
+    expect(freeRuleFromLabel('Optional play continuation', 'allied').kind).toBe('skip');
+    expect(freeRuleFromLabel('See Rule 2.4 for Scenario 7.14', 'axis').kind).toBe('skip');
+    expect(freeRuleFromLabel('Flexible Forces', 'axis')).toMatchObject({ kind: 'must', unchecked: true });
+    expect(freeRuleFromLabel('N of Donets, at least 5 leg MP from enemy units', 'allied')).toMatchObject({ kind: 'must', unchecked: true });
   });
   it("GBII 5.3: 'N of B22.06' — B22.06과 그 남쪽의 독일 유닛 헥스는 후보가 아니다", () => {
     let s = beginGame(ctx, build('cbgb2-gbii-5-3'));
@@ -2611,21 +2629,27 @@ describe('자유 배치 — 모듈의 Set Up 라벨', () => {
     const south = s.units.find((x) => x.side === 'axis' && onMap(x) && x.hex!.startsWith('GB B') && map.hex(x.hex!)!.px.y >= refY && x.kind !== 'transport');
     if (south) expect(freeSetupProblem(s, map, u, south.hex!)).toMatch(/B22\.06보다 북쪽/);
   });
-  it("GBII 7.2: 'Orphan units'는 놓지 않아도 되는 미배치 유닛 — 배치를 막지 않고, 자동 배치도 건드리지 않는다", () => {
-    let s = beginGame(ctx, build('cbgb2-gbii-7-2'));
-    const left = freeSetupLeft(s, 'allied');
-    expect(left.length).toBe(15);
-    expect(freeSetupMust(s, 'allied')).toEqual([]);
+  it("GBII 7.2: 'Orphan units'는 시작 유닛이 아니다 — 판에 올리지 않는다 (자유 배치 박스에는 놓아야 하는 유닛만)", () => {
+    const file = JSON.parse(readFileSync(D + 'scenarios/cbgb2-gbii-7-2.json', 'utf8'));
+    const orphan = (file.units as any[]).filter((u) => u.loc?.setup && /orphan|air base/i.test(u.loc.label ?? ''));
+    expect(orphan.length).toBe(15);
+    const s = beginGame(ctx, build('cbgb2-gbii-7-2'));
+    const have = new Set(s.units.map((u) => u.id));
+    expect(orphan.every((u) => !have.has(u.id))).toBe(true);
+    expect(freeSetupLeft(s, 'allied')).toEqual([]);
     expect(CBGB2_RULES.setupBlock!(s, 'allied')).toBeNull();
-    s = structuredClone(s); s.setupPhase = { order: ['allied'], idx: 0 };
-    const todo = CBGB2_RULES.titleTodos!(s, ctx);
-    // 라벨마다 한 줄 ('Orphan units' 14개 + 항공기 묶음에 섞여 있던 1개) — 모두 '놓지 않아도 됨'
-    expect(todo.every((t) => /미배치 유닛 \d+개 — 놓지 않아도 됨/.test(t.text))).toBe(true);
-    expect(todo.map((t) => Number(/(\d+)개/.exec(t.text)![1])).reduce((a, b) => a + b, 0)).toBe(15);
-    expect(todo.some((t) => /Orphan/.test(t.note ?? ''))).toBe(true);
-    s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-2')));
-    expect(freeSetupLeft(s, 'allied').length).toBe(15);
+    expect(CBGB2_RULES.titleTodos!(s, ctx)).toEqual([]);
   });
+  it('어느 시나리오든 자유 배치 박스의 유닛은 모두 놓아야 하는 것 — 자동 배치로 다 놓인다', () => {
+    for (const e of index) {
+      let s = beginGame(ctx, build(e.id));
+      const n = freeSetupLeft(s, 'axis').length + freeSetupLeft(s, 'allied').length;
+      if (!n) continue;
+      for (const side of ['axis', 'allied'] as const) if (freeSetupLeft(s, side).length) expect(CBGB2_RULES.setupBlock!(s, side), `${e.id} ${side}`).toMatch(/먼저 놓으세요/);
+      s = autoSetupAll(ctx, s);
+      expect(freeSetupLeft(s, 'axis').length + freeSetupLeft(s, 'allied').length, e.id).toBe(0);
+    }
+  }, 120000);
   it("Crimea 2: 'W/ any friendly units' — 두 진영 다 아군 유닛이 있는 헥스에", () => {
     const s = beginGame(ctx, build('cbgb2-crimea2'));
     for (const side of ['axis', 'allied'] as const) {

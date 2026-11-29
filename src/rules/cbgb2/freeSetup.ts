@@ -3,12 +3,14 @@
 //   'Set Up' 창에 묶음으로 두고 묶음마다 라벨에 조건을 적어 두었다 — tools/cbgb2/setup_labels.py가 그 라벨을 시나리오 파일에 옮긴다.
 //   시나리오를 만들 때 유닛은 '자유 배치' 박스로 가고, 라벨에서 읽은 조건이 상태(cb.freeSetup)에 유닛별로 들어간다.
 // 게임 전 배치에서 자기 차례에 놓는다: 박스에서 유닛을 고르면 놓을 수 있는 헥스가 강조되고, 그 헥스를 누르면 놓인다 (항공기 시작 배치와 같은 순서).
+// 자유 배치 박스의 유닛은 모두 시작 유닛이다 — 항공기 시작 배치처럼, 다 놓아야 그 진영의 배치를 마친다.
 // 라벨의 갈래 (freeRuleFromLabel):
-//   · 지켜야 하는 조건 (must) — 'w/ any Russian unit', 'W/ any friendly units', 'With any Axis unit', 'Any friendly hex',
-//     'Stacked w/ any unit on Map B(, N of B22.06)', 'Any hex': 조건에 맞는 헥스에만 놓이고, 다 놓아야 그 진영의 배치를 마친다.
-//   · 앱이 가릴 수 없는 조건 (manual) — 'Flexible Forces'(전선의 동쪽 어디든), 'N of Donets, at least 5 leg MP from enemy units' 등:
-//     글만 보여 주고 놓는 곳은 플레이어가 지킨다. 놓지 않아도 진행된다.
-//   · 'Orphan units' (orphan) — 모듈을 만든 사람이 시나리오 책에서 놓을 곳을 찾지 못한 유닛. 시작 유닛이 아닐 수 있다. 놓지 않아도 된다.
+//   · 앱이 가리는 조건 — 'w/ any Russian unit', 'W/ any friendly units', 'With any Axis unit', 'Any friendly hex',
+//     'Stacked w/ any unit on Map B(, N of B22.06)', 'Any hex': 조건에 맞는 헥스만 강조되고 거기에만 놓인다.
+//   · 앱이 가릴 수 없는 조건 (unchecked) — 'Flexible Forces'(전선의 동쪽 어디든), 'N of Donets, at least 5 leg MP from enemy units' 등:
+//     조건을 글로 보여 주고, 적 유닛이 없는 구역 안의 육지 헥스면 받는다. 조건은 플레이어가 지킨다.
+//   · 시작 유닛이 아닌 것 (skip) — 'Orphan units'(모듈을 만든 사람이 놓을 곳을 찾지 못한 유닛), 'Optional play continuation',
+//     'See Rule 2.4 …'(요새 규칙이 따로 주는 유닛), 항공기 묶음에 섞여 있던 지상 유닛: 시나리오를 만들 때 판에 올리지 않는다.
 // 가정: 'N of B22.06'은 그 헥스보다 위쪽(북쪽) 줄. 한 헥스의 스택 한도(10 RE)를 넘는 곳에는 못 놓는다.
 //   게임이 시작된 뒤에는 이 방법이 닫힌다 — 박스에 남은 유닛은 박스의 '수동 배치'로.
 
@@ -29,8 +31,10 @@ export interface FreeRule {
   label: string;
   /** 화면에 보일 설명 */
   text: string;
-  /** must = 조건을 지켜 다 놓아야 함, manual = 플레이어가 조건을 지킴(막지 않음), orphan = 놓을 곳이 확인되지 않은 유닛 */
-  kind: 'must' | 'manual' | 'orphan';
+  /** must = 다 놓아야 함 (시작 유닛), skip = 시작 유닛이 아님 — 판에 올리지 않는다 */
+  kind: 'must' | 'skip';
+  /** 조건을 앱이 가리지 못한다 — 글로만 보여 주고, 놓는 곳은 플레이어가 지킨다 */
+  unchecked?: boolean;
   /** 아군 유닛이 있는 헥스에만 */
   friendly?: boolean;
   /** 이 지도(헥스 이름 머리)에서만 */
@@ -49,15 +53,15 @@ export function freeRuleFromLabel(label: string, side: Side): FreeRule {
   }
   if (/^w\/ any (Russian|friendly) units?$/i.test(label) || /^With any Axis unit$/i.test(label) || /^Any friendly hex$/i.test(label)) return { label, kind: 'must', friendly: true, text: `다른 ${who} 유닛이 있는 헥스에 (${label})` };
   if (/^Any hex$/i.test(label)) return { label, kind: 'must', text: `아무 헥스에 (${label})` };
-  if (/orphan/i.test(label) || /air ?base/i.test(label)) return { label, kind: 'orphan', text: `모듈이 놓을 곳을 찾지 못한 유닛 (${label}) — 시나리오 책의 배치 목록에 없을 수 있음` };
-  return { label, kind: 'manual', text: `놓는 조건: ${label} — 앱이 가리지 못하니 직접 지킬 것` };
+  if (/orphan|optional play|see rule/i.test(label) || /air ?base/i.test(label)) return { label, kind: 'skip', text: `시작 유닛이 아님 (${label})` };
+  return { label, kind: 'must', unchecked: true, text: `놓는 조건: ${label} — 조건은 직접 지킬 것 (앱은 적 유닛이 없는 구역 안의 육지 헥스면 받음)` };
 }
 
 const ruleOf = (s: GameState, u: Unit): FreeRule | undefined => cbPeek(s)?.freeSetup?.[u.id];
 /** 그 진영의 자유 배치 박스에 남은 유닛 */
 export const freeSetupLeft = (s: GameState, side: Side): Unit[] => s.units.filter((u) => u.side === side && u.hex === FREE_SETUP_BOX[side] && !u.dead && u.arrivesTurn === undefined);
-/** 그 가운데 조건을 지켜 반드시 놓아야 하는 것 */
-export const freeSetupMust = (s: GameState, side: Side): Unit[] => freeSetupLeft(s, side).filter((u) => ruleOf(s, u)?.kind === 'must');
+/** 반드시 놓아야 하는 것 = 박스에 남은 것 전부 (자유 배치 박스에는 시작 유닛만 들어온다) */
+export const freeSetupMust = (s: GameState, side: Side): Unit[] => freeSetupLeft(s, side);
 /** 지금 자유 배치를 하는 진영: 게임 전 배치에서 그 차례의 진영만. 게임이 시작된 뒤에는 없다 */
 const placing = (s: GameState): Side[] => {
   const ph = s.setupPhase;
@@ -72,7 +76,7 @@ export function freeSetupProblem(s: GameState, map: MapData, u: Unit, hex: HexId
   if (!h || !map.isLand(hex) || cbOutsideArea(hex, s)) return '플레이 구역 안의 육지 헥스에만';
   if (s.units.some((x) => x.side !== u.side && x.hex === hex && !x.dead)) return '적 유닛이 있는 헥스';
   const rule = ruleOf(s, u);
-  if (rule?.kind === 'must') {
+  if (rule && !rule.unchecked) {
     if (rule.board && !hex.startsWith(rule.board)) return rule.text;
     if (rule.northOf) { const ref = map.hex(rule.northOf); if (ref && !(h.px.y < ref.px.y - 1)) return rule.text; }
     if (rule.friendly && !s.units.some((x) => x.side === u.side && x.hex === hex && !x.dead && x.kind !== 'transport')) return rule.text;
@@ -99,7 +103,7 @@ export function freeSetupTargets(s: GameState, map: MapData, unitIds: string[]):
   if (!us.every((u) => placing(s).includes(u.side))) return [];
   const side = us[0]!.side;
   // 아군 유닛이 있는 헥스만 되는 유닛이 하나라도 있으면 그런 헥스만 보면 된다. 아니면 구역 안의 육지 전부
-  const cand = us.some((u) => { const r = ruleOf(s, u); return r?.kind === 'must' && r.friendly; })
+  const cand = us.some((u) => { const r = ruleOf(s, u); return !!r && !r.unchecked && r.friendly; })
     ? [...new Set(s.units.filter((x) => x.side === side && !x.dead && !!x.hex && !x.hex.startsWith('box:')).map((x) => x.hex!))]
     : [...map.hexes.keys()];
   return cand.filter((h) => us.every((u) => !freeSetupProblem(s, map, u, h)));
@@ -116,17 +120,17 @@ export function freeSetupExit(s: GameState, map: MapData, unitIds: string[], hex
   }
 }
 
-/** 게임 전 배치를 마치기 전: 조건을 지켜 놓아야 하는 유닛이 남아 있으면 마칠 수 없다 */
+/** 게임 전 배치를 마치기 전: 자유 배치 박스에 유닛이 남아 있으면 마칠 수 없다 (항공기 시작 배치와 같다) */
 export function freeSetupBlock(s: GameState, side: Side): string | null {
   const must = freeSetupMust(s, side);
   if (!must.length) return null;
-  const texts = [...new Set(must.map((u) => ruleOf(s, u)!.text))];
+  const texts = [...new Set(must.map((u) => ruleOf(s, u)?.text ?? '시나리오의 배치 지시대로'))];
   return `자유 배치 박스의 유닛 ${must.length}개를 먼저 놓으세요 — 박스에서 유닛을 고른 뒤 지도의 강조된 헥스를 누릅니다. ${texts.join(' / ')}`;
 }
 
 /** 할 일 칸의 안내: 게임 전 배치에서 지금 차례인 진영의 박스에 유닛이 남아 있으면, 조건의 갈래마다 한 줄 */
-export function freeSetupTodo(s: GameState): Array<{ text: string; note?: string; side?: Side; buttons: [] }> {
-  const out: Array<{ text: string; note?: string; side?: Side; buttons: [] }> = [];
+export function freeSetupTodo(s: GameState): Array<{ text: string; note?: string; side?: Side; buttons: Array<{ label: string; title?: string; cmd: string; args: string[] }> }> {
+  const out: ReturnType<typeof freeSetupTodo> = [];
   const short = (us: Unit[]) => { const n = [...new Set(us.map((u) => u.name.replace(/^(Ge|Sv|Axis) /, '')))]; return `${n.slice(0, 6).join(', ')}${n.length > 6 ? ' …' : ''}`; };
   for (const side of placing(s)) {
     const left = freeSetupLeft(s, side);
@@ -134,19 +138,24 @@ export function freeSetupTodo(s: GameState): Array<{ text: string; note?: string
     const by = new Map<string, { rule?: FreeRule; units: Unit[] }>();
     for (const u of left) { const r = ruleOf(s, u); const k = r ? `${r.kind}:${r.text}` : 'none'; (by.get(k) ?? by.set(k, { rule: r, units: [] }).get(k)!).units.push(u); }
     for (const { rule, units } of by.values()) {
-      if (rule?.kind === 'must') out.push({ side, buttons: [], text: `자유 배치 ${units.length}개 남음 — '${box}' 박스의 유닛을 고르고, 지도의 초록 헥스를 클릭 (끌어다 놓아도 됨)`, note: `${rule.text}. 다 놓아야 배치를 마칠 수 있음 · ${short(units)}` });
-      else if (rule?.kind === 'orphan') out.push({ side, buttons: [], text: `'${box}' 박스의 미배치 유닛 ${units.length}개 — 놓지 않아도 됨`, note: `${rule.text} · ${short(units)}` });
-      else out.push({ side, buttons: [], text: `'${box}' 박스의 유닛 ${units.length}개 — 시나리오의 조건대로 직접 놓기 (놓지 않아도 진행됨)`, note: `${rule?.text ?? '시나리오 책의 배치 지시를 확인하세요'} · ${short(units)}` });
+      out.push({ side, buttons: [{ label: `이 ${units.length}개 자동으로 놓기`, title: '조건에 맞는 헥스에 고르게 놓는다 (앱이 조건을 가리지 못하는 유닛은 아군 유닛이 있는 헥스에). 놓은 뒤에는 옮길 수 없으니, 직접 고르려면 박스의 유닛을 끌어다 놓으세요', cmd: FREE_AUTO_CMD, args: [side] }], text: `자유 배치 ${units.length}개 남음 — '${box}' 박스의 유닛을 고르고, 지도의 초록 헥스를 클릭 (끌어다 놓아도 됨)`, note: `${rule?.text ?? '시나리오의 배치 지시대로'}. 다 놓아야 배치를 마칠 수 있음 · ${short(units)}` });
     }
   }
   return out;
 }
 
-/** 자동 배치: 조건을 지켜 놓아야 하는 유닛을 조건에 맞는 헥스에 고르게 (유닛이 적은 헥스부터) */
+/** 할 일 칸의 '자동으로 놓기' 버튼이 내는 타이틀 명령 */
+export const FREE_AUTO_CMD = 'freeSetupAuto';
+
+/**
+ * 자동 배치: 남은 유닛을 놓을 수 있는 헥스에 고르게 (유닛이 적은 헥스부터).
+ * 앱이 조건을 가리지 못하는 유닛은 아군 유닛이 있는 헥스에 둔다 — 적진 한가운데에 놓이지 않게. 그런 헥스가 없으면 아무 가능한 헥스
+ */
 export function freeSetupAuto(s: GameState, map: MapData | null, side: Side): void {
   if (!map) return;
   for (const u of freeSetupMust(s, side)) {
-    const cand = (freeSetupTargets(s, map, [u.id]) ?? []).sort((a, b) => stackRE(s, a, side) - stackRE(s, b, side) || a.localeCompare(b));
+    const friendly = [...new Set(s.units.filter((x) => x.side === side && !x.dead && !!x.hex && !x.hex.startsWith('box:') && x.kind !== 'transport').map((x) => x.hex!))].filter((h) => !freeSetupProblem(s, map, u, h));
+    const cand = (friendly.length ? friendly : freeSetupTargets(s, map, [u.id]) ?? []).sort((a, b) => stackRE(s, a, side) - stackRE(s, b, side) || a.localeCompare(b));
     if (cand[0]) put(s, u, cand[0]);
   }
 }

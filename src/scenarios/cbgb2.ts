@@ -227,6 +227,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   const start = rules?.startTurn ?? sc.startTurn;
   const freeStacks = FREE_STACKS[sc.id] ?? [];
   const freeRules: Record<string, FreeRule> = {}; // 자유 배치 박스 유닛의 놓는 조건 (모듈의 Set Up 라벨)
+  const skipped: Partial<Record<Side, number>> = {}; // 시작 유닛이 아니라 올리지 않은 Set Up 창 유닛 (Orphan 등)
   const freed: Record<string, number> = {};
   const paxNow: Record<Side, number> = { axis: 0, allied: 0 };
   const paxLater: Record<number, Partial<Record<Side, number>>> = {};
@@ -257,8 +258,18 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     if (r.mode === 'reserve') u.mode = 'reserve';
     if (r.points !== undefined && u.kind === 'transport') u.points = r.points || u.points;
     if (L.dead) { u.dead = true; u.hex = null; }
-    else if (L.setup) { u.hex = FREE_SETUP_BOX[u.side]; if (L.label) freeRules[u.id] = freeRuleFromLabel(L.label, u.side); }
-    else if (L.hex && freeStacks.some((f) => f.hex === L.hex && f.side === u.side)) { u.hex = FREE_SETUP_BOX[u.side]; freed[L.hex] = (freed[L.hex] ?? 0) + 1; }
+    else if (L.setup) {
+      // 모듈의 Set Up 창 유닛: 라벨이 '시작 유닛이 아님'(Orphan 등)이면 올리지 않고, 나머지는 자유 배치 박스로 (게임 전 배치에서 반드시 놓는다)
+      const rule = L.label ? freeRuleFromLabel(L.label, u.side) : undefined;
+      if (rule?.kind === 'skip') { skipped[u.side] = (skipped[u.side] ?? 0) + 1; continue; }
+      u.hex = FREE_SETUP_BOX[u.side];
+      if (rule) freeRules[u.id] = rule;
+    }
+    else if (L.hex && freeStacks.some((f) => f.hex === L.hex && f.side === u.side)) {
+      const f = freeStacks.find((x) => x.hex === L.hex && x.side === u.side)!;
+      u.hex = FREE_SETUP_BOX[u.side]; freed[L.hex] = (freed[L.hex] ?? 0) + 1;
+      freeRules[u.id] = { label: '', kind: 'must', unchecked: true, text: `놓는 곳: ${f.where} — 조건은 직접 지킬 것` };
+    }
     else if (L.arrives !== undefined) {
       if (L.arrives <= start) u.hex = CB_ARRIVAL_BOX[u.side]; // 시작 턴 증원: 박스에서 바로 배치
       else { u.arrivesTurn = L.arrives; u.hex = CB_ARRIVAL_BOX[u.side]; }
@@ -273,11 +284,8 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     const who = side === 'axis' ? '추축' : '소련';
     const by = new Map<string, { rule: FreeRule; n: number }>();
     for (const u of units) { const r = u.hex === FREE_SETUP_BOX[side] ? freeRules[u.id] : undefined; if (r) { const k = `${r.kind}:${r.text}`; (by.get(k) ?? by.set(k, { rule: r, n: 0 }).get(k)!).n++; } }
-    for (const { rule, n } of by.values()) {
-      if (rule.kind === 'must') notes.push(`${who} 자유 배치 유닛 ${n}개: 게임 전 배치에서 자유 배치 박스의 유닛을 고른 뒤 지도의 강조된 헥스를 눌러 놓음 — ${rule.text}`);
-      else if (rule.kind === 'manual') notes.push(`${who} 자유 배치 박스의 유닛 ${n}개: ${rule.text} (게임 전 배치에서 놓음)`);
-      else notes.push(`${who} 자유 배치 박스의 미배치 유닛 ${n}개: ${rule.text} — 놓지 않아도 됨`);
-    }
+    for (const { rule, n } of by.values()) notes.push(`${who} 자유 배치 유닛 ${n}개: 게임 전 배치에서 자유 배치 박스의 유닛을 고른 뒤 지도의 강조된 헥스를 눌러 놓음 (다 놓아야 배치를 마침) — ${rule.text}`);
+    if (skipped[side]) notes.push(`${who} 유닛 ${skipped[side]}개는 올리지 않음 — 모듈의 Set Up 창에 'Orphan units' 등으로 따로 놓여 있던 것 (시작 유닛이 아님)`);
   }
   for (const f of freeStacks) if (freed[f.hex]) notes.push(`${f.side === 'axis' ? '추축' : '소련'} 유닛 ${freed[f.hex]}개는 자유 배치 박스에서 놓음 — ${f.where}`);
   if (pooled) notes.push(`오프맵 풀·보조 구역의 유닛 ${pooled}개는 올리지 않음 (분견대 풀, 경보 부대, 비상 증원 등 — 수동)`);
