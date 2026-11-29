@@ -3402,6 +3402,24 @@ describe('Case Blue + GBII 시나리오', () => {
     }
   });
 
+  it('도착표의 날짜: 1941년 10월·1942년 8월 표도 날짜 머리글대로 — 그 달 유닛이 모두 첫 턴에 오지 않는다 (FoM 변형 표만 달의 첫 턴)', () => {
+    for (const e of index) {
+      const f = read<any>(`${D}scenarios/${e.id}.json`);
+      const approx = [...f.units, ...f.aircraft].filter((u: any) => u.loc?.approx).length;
+      if (!/full-on-moscow/.test(e.id)) expect(approx, e.id).toBe(0);
+    }
+    // GBII 7.1 (1941년 10월 1일 시작): 책의 10월 표 — 1일에는 전차 여단 9·17·18·24, 차량화 보병 여단 3·21과 독일 10 차량화 사단뿐
+    const f = read<any>(`${D}scenarios/cbgb2-gbii-7-1.json`);
+    const name = new Map<number, string>((counters.units as any[]).map((c) => [c.n, c.name]));
+    const on = (date: string) => (f.units as any[]).filter((u) => u.loc?.arrivesDate === date).map((u) => name.get(u.counter)!);
+    expect(on('1 Oct 1941').length).toBe(10);
+    expect(on('1 Oct 1941').filter((n) => /^Sv (9|17|18|24) Tk Bde$/.test(n)).length).toBe(4);
+    expect(on('22 Oct 1941')).toContain('Sv 93 RD');
+    expect(on('8 Oct 1941')).toContain('Sv 316 RD');
+    const s = beginGame(ctx, build('cbgb2-gbii-7-1'));
+    expect(s.units.filter((u) => u.hex?.endsWith('증원') && u.arrivesTurn === undefined && !u.dead).length).toBe(10);
+  });
+
   it('증원 유닛 안내: 증원 페이즈 알림에 놓을 유닛 수가 할 일 줄로, 할 일 칸에는 기다리는 동안 한 줄 — 다 놓으면 사라진다', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     const side = 'allied' as const;

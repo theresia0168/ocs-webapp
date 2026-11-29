@@ -130,6 +130,46 @@ class Module:
         self.headers[board_name] = out
         return out
 
+    def page_headers_relaxed(self, board_name):
+        """page_headers가 그 달의 턴 수와 다른 개수를 낼 때의 둘째 방법 (같은 꼴의 목록).
+        그림의 잡티로 한 글줄이 여러 조각으로 갈리거나(3줄 안의 틈은 이어 붙임), 맨 위 Notes 문단이 가운데를 넘어와
+        오른쪽 열의 왼쪽 끝을 흐리는 쪽을 위해: 짧은 글줄(너비 46 이하) 가운데 그 열에서 가장 흔한 왼쪽 자리(±8)의 것만 머리글로 본다.
+        들여쓰기가 틀려 이 방법으로도 빠지는 머리글은 EXTRA_HEADERS에 적어 둔다"""
+        fn = self.page_img.get(board_name)
+        out = []
+        if fn and os.path.exists(f'{self.mod}/images/{fn}'):
+            a = np.asarray(Image.open(f'{self.mod}/images/{fn}').convert('L')) < 110
+            H, W = a.shape
+            for col, (x0, x1) in enumerate(((0, W // 2), (W // 2, W))):
+                sub = a[:, x0:x1]
+                rows = sub.any(1)
+                y = 0
+                cands = []
+                while y < H:
+                    if rows[y]:
+                        y2 = y
+                        while y2 < H and (rows[y2] or rows[y2:y2 + 4].any()):
+                            y2 += 1
+                        cols = np.where(sub[y:y2].any(0))[0]
+                        lf, width = int(cols.min()), int(cols.max() - cols.min())
+                        if width <= 46 and 8 <= y2 - y <= 36 and lf <= 30:
+                            cands.append(((y + y2) / 2, lf))
+                        y = y2
+                    else:
+                        y += 1
+                if not cands:
+                    continue
+                best = max((lf for _, lf in cands), key=lambda v: sum(1 for _, l in cands if abs(l - v) <= 8))
+                out += [(col, yc) for yc, lf in cands if abs(lf - best) <= 8]
+        out += EXTRA_HEADERS.get(board_name, [])
+        return out
+
+
+# 들여쓰기가 틀려 자동으로 못 찾는 날짜 머리글: 도착표 쪽 이름 → (열, y)
+EXTRA_HEADERS = {
+    'Axis OOA Aug 1942': [(1, 360.5)],   # '12—'가 본문 자리까지 들여 써 있음
+}
+
 
 def label_text(raw):
     """말 정의에서 label 특성의 상태(적힌 글)를 꺼낸다"""
@@ -292,6 +332,11 @@ def main():
                     hs = sorted(heads, key=lambda h: (h[0], h[1]))
                     W = Image.open(f'{mod}/images/{M.page_img[mp]}').size[0] if mp in M.page_img else 1400
                     col = 0 if p['x'] < W / 2 else 1
+                    if len(hs) != len(dates):
+                        # 둘째 방법으로 다시: 개수가 맞을 때만 쓴다 (맞지 않으면 아래에서 달의 첫 턴으로)
+                        hs2 = sorted(M.page_headers_relaxed(mp), key=lambda h: (h[0], h[1]))
+                        if len(hs2) == len(dates):
+                            hs = hs2
                     if len(hs) == len(dates):
                         above = [i for i, h in enumerate(hs) if (h[0] < col) or (h[0] == col and h[1] <= p['y'] + 8)]
                         i = above[-1] if above else 0
