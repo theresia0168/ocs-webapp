@@ -963,7 +963,7 @@ function dragDrop(_id: string, hex: HexId | null, place: string | null): void {
 }
 
 /** 화면 칸(대기 칸 그림·헥스 칸 목록·펼친 스택)의 카운터를 지도로 끌어다 놓기 */
-let htmlDrag: { id: string; sx: number; sy: number; moved: boolean; ghost: HTMLImageElement | null } | null = null;
+let htmlDrag: { id: string; sx: number; sy: number; moved: boolean; ghost: HTMLImageElement | null; fromWin?: boolean } | null = null;
 let suppressPickClick = false;
 function setupHtmlDrag(): void {
   const idOf = (pk: HTMLElement) => { const [k, id] = [pk.dataset.pick!.slice(0, 1), pk.dataset.pick!.slice(2)]; return k === 'a' ? `air:${id}` : k === 's' ? `ship:${id}` : id; };
@@ -972,7 +972,7 @@ function setupHtmlDrag(): void {
   document.addEventListener('pointerdown', (e) => {
     const pk = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]');
     if (!pk || e.button !== 0 || e.pointerType === 'touch') return; // 휴대폰은 지금처럼 고르고 누르기
-    htmlDrag = { id: idOf(pk), sx: e.clientX, sy: e.clientY, moved: false, ghost: null };
+    htmlDrag = { id: idOf(pk), sx: e.clientX, sy: e.clientY, moved: false, ghost: null, fromWin: !!pk.closest('#setupwin') };
   });
   document.addEventListener('pointermove', (e) => {
     const d = htmlDrag; if (!d) return;
@@ -980,6 +980,8 @@ function setupHtmlDrag(): void {
       if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) < 8) return;
       d.moved = true;
       dragPickStart(d.id); render();
+      // 배치 창에서 끌면 끄는 동안 창을 숨겨 지도 전체를 놓을 곳으로 (놓으면 다시 보임)
+      if (d.fromWin) document.getElementById('setupwin')!.style.visibility = 'hidden';
       const g = document.createElement('img');
       g.src = counterUrl(view.ghostImage(d.id) ?? '');
       g.style.cssText = 'position:fixed;width:52px;height:52px;pointer-events:none;opacity:.85;z-index:60;border-radius:3px;box-shadow:0 4px 12px rgba(0,0,0,.5)';
@@ -992,7 +994,8 @@ function setupHtmlDrag(): void {
     if (!d || !d.moved) return;
     d.ghost?.remove();
     suppressPickClick = true; setTimeout(() => { suppressPickClick = false; }, 0);
-    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const el = document.elementFromPoint(e.clientX, e.clientY); // 창이 숨은 채로 — 창 자리 아래의 지도에도 놓을 수 있게
+    if (d.fromWin) document.getElementById('setupwin')!.style.visibility = '';
     if (el && el.id === 'map') dragDrop(d.id, view.hexAt(e.clientX, e.clientY), view.placeAtClient(e.clientX, e.clientY));
   });
 }
@@ -1717,25 +1720,8 @@ function renderActions(): void {
   }
   const ssd = game.setupPhase && game.setupPhase.idx < game.setupPhase.order.length ? setupSide(game) : null;
   const pend = setupPending(game).filter((a) => !ssd || game.setupGroups?.[a.setup!]?.side === ssd);
-  if (ssd) {
-    const groups = new Map<string, number>();
-    for (const a of pend) groups.set(a.setup!, (groups.get(a.setup!) ?? 0) + 1);
-    const next = game.setupPhase!.order[game.setupPhase!.idx + 1];
-    const anyAir = game.aircraft.some((a) => a.setup && game.setupGroups?.[a.setup]?.side === ssd) || pend.length > 0;
-    const resFree = reserveMarkersFree(game, ssd);
-    const trayUnits = (ctx.rules.titleTrays?.(game, ssd) ?? []).some((t) => t.side === ssd && t.unitIds.length);
-    // 한 줄에 한 정보: 차례 → 항공기 놓기 → 대기 칸 유닛 → 시작 모드
-    const how = [
-      anyAir ? '항공기: 지도 아래 칸에서 초록 기지(헥스)·초록 테두리 오프맵 기지로 끌어다 놓기 (또는 고르고 클릭, Shift+클릭 = 그 묶음 전체)' : '',
-      trayUnits ? '대기 칸 유닛: 초록 헥스로 끌어다 놓기 (또는 고르고 클릭)' : '',
-      `시작 모드(전투·이동·예비·전략 이동): 유닛을 고르고 오른쪽 '모드' 버튼 또는 오른쪽 클릭 — 적 ZOC 안에서는 예비·전략 이동 불가`,
-      resFree !== undefined ? `남은 예비 마커: <b>${resFree}</b>` : '',
-    ].filter(Boolean);
-    parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례</div><ul class="howto">${how.map((x) => `<li>${x}</li>`).join('')}</ul>`
-      + (!anyAir ? '' : pend.length ? [...groups].map(([k, n]) => `<div>· ${esc(game.setupGroups?.[k]?.label ?? k)}: ${n}기 ${btn('묶음 전체 고르기', `setupsel:${k}`)}</div><div class="setupstrip">${pend.filter((a) => a.setup === k).map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${selAir.has(a.id) ? 'sel' : ''}" data-pick="a:${a.id}" title="${esc(a.name)}">`).join('')}</div>`).join('')
-        + (selAir.size ? `<div class="muted">${selAir.size}기 고름 → 지도의 초록 기지(또는 초록 테두리 오프맵 기지)를 누르세요</div>` : '') : `<div class="ok">${SIDE_KO[ssd]} 항공기를 모두 놓았습니다</div>`)
-      + `<div class="btns">${pend.length ? btn('남은 항공기 자동 배치', 'autosetup', '오프맵 기지가 허용되면 오프맵, 아니면 기지 순서대로 활성 한도(4 + 기지 레벨, 14.2a)까지 채워 나눠 놓음') : ''}${btn(`${SIDE_KO[ssd]} 배치 완료 → ${next ? `${SIDE_KO[next]} 차례` : game.scenario?.axisAirActivation ? '활성 항공 굴림' : '게임 시작'}`, 'setupdone')}</div>`);
-  }
+  // 게임 전 배치는 지도 아래 배치 창(#setupwin)에서 — 여기는 가리키는 한 줄만
+  if (ssd) parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: 아래 배치 창에서 놓고 '배치 완료'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
   { const sp = supplyPlaceHtml(); if (sp) parts.push(sp); } // 13.6 받은 보급 놓기
   if (game.airActivation && !game.airActivation.done) {
     const left = airActivationLeft(game);
@@ -1869,7 +1855,7 @@ function renderActions(): void {
     }
   }
   // 항공 임무
-  if (selAir.size && side) {
+  if (selAir.size && side && !game.setupPhase) { // 게임 전 배치 중 고른 항공기는 놓을 기지를 고르는 것 — 임무 버튼은 띄우지 않음
     const opts: Array<[MissionType, string]> = st.id.endsWith('barrage')
       ? [['barrage', '포격/폭격'], ['facility', '시설 포격/폭격'], ['trainbusting', '항공 저지'], ['antiship', '대함 포격/폭격']]
       : [['sweep', '전투기 초계'], ['hipshoot', '힙 샷'], ['transport', '항공 수송'], ['drop', '공수 강하'], ['transfer', '기지 이동']];
@@ -3291,6 +3277,47 @@ function syncPlayArea(): void {
   view.setPlayArea(key, inside);
 }
 
+/** 게임 전 배치 창 (모든 타이틀 공용): 그 진영 차례에 놓아야 할 것을 묶음별로 — 배치 대기 항공기(setupGroups), 타이틀 대기 칸(titleTrays).
+ *  카운터는 지도로 끌어다 놓거나 고르고 초록 헥스·기지를 누름. 남은 것이 있으면 '배치 완료'가 꺼지고 이유(setupBlock)가 보임 */
+let setupFold = false;
+function renderSetupWin(): void {
+  const el = document.getElementById('setupwin'); if (!el) return;
+  const ph = game?.setupPhase;
+  const ssd = ph && ph.idx < ph.order.length && !replay ? setupSide(game) : null;
+  // 알림(시나리오 안내 등)을 확인하는 동안은 숨김 — 알림이 이 창 뒤에 깔리지 않게
+  if (!ssd || noticeQ.length) { el.hidden = true; return; }
+  el.hidden = false;
+  // 지도 칸 폭에 맞춰 아래에 붙임 (끌어다 놓을 지도를 옆으로 가리지 않게)
+  { const r = document.getElementById('map')?.getBoundingClientRect(); if (r && r.width > 320) { el.style.left = `${r.left + r.width / 2}px`; el.style.width = `${Math.min(r.width - 16, 980)}px`; el.style.bottom = `${Math.max(10, innerHeight - r.bottom + 8)}px`; } }
+  const next = ph!.order[ph!.idx + 1];
+  const pend = setupPending(game).filter((a) => game.setupGroups?.[a.setup!]?.side === ssd);
+  const anyAir = pend.length > 0 || game.aircraft.some((a) => a.setup && game.setupGroups?.[a.setup]?.side === ssd);
+  const trays = (ctx.rules.titleTrays?.(game, ssd) ?? []).filter((t) => t.side === ssd && t.unitIds.length);
+  const left = pend.length + trays.reduce((a, t) => a + t.unitIds.length, 0);
+  const order = ph!.order.map((sd, i) => (i === ph!.idx ? `<b>${SIDE_KO[sd]}</b>` : `<span class="muted">${SIDE_KO[sd]}${i < ph!.idx ? ' ✓' : ''}</span>`)).join(' › ');
+  const head = `<div class="swh"><b>게임 전 배치 — ${SIDE_KO[ssd]} 차례</b><span>${order}</span><span class="${left ? '' : 'ok'}">${left ? `놓을 것 ${left}개 남음` : '다 놓음 ✓'}</span><button class="swfold" data-act="setupfold" title="접어서 지도를 넓게 (다시 누르면 펼침)">${setupFold ? '펼치기 ▴' : '접기 ▾'}</button></div>`;
+  el.classList.toggle('folded', setupFold);
+  if (setupFold) { el.innerHTML = head; return; }
+  if (net && mySide() !== ssd) { el.innerHTML = head + `<div class="muted">${SIDE_KO[ssd]} 플레이어가 배치하는 중입니다</div>`; return; }
+  const img = (src: string, pick: string, on: boolean, title: string) => `<img src="${esc(counterUrl(src))}" class="${on ? 'sel' : ''}" data-pick="${pick}" title="${esc(title)}">`;
+  const groups = new Map<string, Aircraft[]>();
+  for (const a of pend) (groups.get(a.setup!) ?? groups.set(a.setup!, []).get(a.setup!)!).push(a);
+  const air = !anyAir ? '' : pend.length
+    ? [...groups].map(([k, list]) => `<div class="swgrp"><h5>✈ ${esc(game.setupGroups?.[k]?.label ?? k)} <span class="n">${list.length}기</span>${btn('묶음 전체 고르기', `setupsel:${k}`)}</h5><div class="setupstrip">${list.map((a) => img(a.images?.[a.stepsLost ? 1 : 0] ?? '', `a:${a.id}`, selAir.has(a.id), a.name)).join('')}</div></div>`).join('')
+      + `<div class="muted">항공기: 지도의 초록 기지(헥스)·초록 테두리 오프맵 기지로 끌어다 놓거나, 고르고 누르기 (Shift+클릭 = 그 묶음 전체)${selAir.size ? ` — <b>${selAir.size}기 고름</b>` : ''}</div>`
+    : `<div class="swgrp"><h5>✈ 항공기 <span class="done">모두 놓음 ✓</span></h5></div>`;
+  const tray = trays.map((t) => `<div class="swgrp"><h5>${esc(t.title)} <span class="n">${t.unitIds.length}개</span></h5><div class="setupstrip">${t.unitIds.map((id) => U(id)).filter(Boolean).map((u) => img(faceImage(u) ?? '', `u:${u.id}`, sel.has(u.id), u.name)).join('')}</div><div class="muted">초록 헥스로 끌어다 놓거나, 고르고 누르기</div></div>`).join('');
+  const resFree = reserveMarkersFree(game, ssd);
+  const modes = `<div class="swgrp"><h5>지상 유닛 시작 모드${resFree !== undefined ? ` <span class="n">남은 예비 마커 ${resFree}</span>` : ''}</h5><div class="muted">지도에서 유닛을 고르고 오른쪽 '모드' 버튼 또는 오른쪽 클릭 — 적 ZOC 안·진지 헥스에서는 예비 불가 (5.7c·5.7g), 적 ZOC 안에서는 전략 이동 불가 (5.8a)</div></div>`;
+  // 배치 완료를 막는 이유 (타이틀의 setupBlock, 남은 항공기) — 누르기 전에 보이게
+  let block: string | null = null;
+  try { block = ctx.rules.setupBlock?.(game, ssd) ?? null; } catch { block = null; }
+  if (!block && pend.length) block = `${SIDE_KO[ssd]} 배치 대기 항공기 ${pend.length}기를 먼저 놓으세요`;
+  const doneLabel = `${SIDE_KO[ssd]} 배치 완료 → ${next ? `${SIDE_KO[next]} 차례` : game.scenario?.axisAirActivation ? '활성 항공 굴림' : '게임 시작'}`;
+  const foot = `<div class="swfoot">${block ? `<span class="swwhy">⚠ ${esc(block)}</span>` : ''}${pend.length ? btn('남은 항공기 자동 배치', 'autosetup', '오프맵 기지가 허용되면 오프맵, 아니면 기지 순서대로 활성 한도(4 + 기지 레벨, 14.2a)까지 채워 나눠 놓음') : ''}<button class="primary" data-act="setupdone" ${block ? `disabled title="${esc(block)}"` : ''}>${esc(doneLabel)}</button></div>`;
+  el.innerHTML = head + `<div class="swgrps">${air}${tray}${modes}</div>` + foot;
+}
+
 function render(): void {
   // 핫시트 차례 가림을 미룰지 먼저 정한다 — 앞 플레이어가 결과 알림을 보는 동안은 화면 전체를 그 시점으로
   { const nv = naturalViewer();
@@ -3306,6 +3333,7 @@ function render(): void {
   renderGate();
   renderAirFight();
   renderCombatFight();
+  renderSetupWin();
   renderReplay();
   const st = step();
   view.state = {
@@ -4002,6 +4030,7 @@ async function onAct(a: string): Promise<void> {
     case 'autosetup': run(cmd('autoAssignSetup', setupSide(game) ?? undefined)); selAir.clear(); render(); break;
     case 'setupsel': { selAir.clear(); sel.clear(); for (const p2 of game.aircraft) if (p2.setup === a.slice(9) && !p2.dead) selAir.add(p2.id); render(); break; }
     case 'setupdone': if (run(cmd('finishSetupSide'))) { selAir.clear(); sel.clear(); } render(); break;
+    case 'setupfold': setupFold = !setupFold; render(); break;
     case 'shipbox': {
       const side2 = acting()!;
       const ids = selUnits().filter((u) => u.hex?.startsWith('box:') && u.side === side2);
