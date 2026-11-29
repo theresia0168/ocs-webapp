@@ -27,7 +27,7 @@ import { AUTO_SLOT, SAVE_VERSION, newSlotId, writeSave, metaOf, type SaveFile, t
 import { Menu, type NewGameOpts } from './ui/menu';
 import { setupSide, finishSetupSide, bindCtx, autoResolveTrivial, advanceSkippingIdle, reserveMarkersFree } from './engine/state';
 import { placeFromBox, boxToMap, mapToBox, toggleSupplyPrefer, toggleSupplySkip } from './engine/state';
-import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive } from './engine/setup';
+import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive, axisAir, activationNations } from './engine/setup';
 import type { Notice } from './engine/game';
 import { supplyCoverage, traceSources, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
 import { ruleTitle } from './ui/ruleTitles';
@@ -1723,12 +1723,8 @@ function renderActions(): void {
   // 게임 전 배치는 지도 아래 배치 창(#setupwin)에서 — 여기는 가리키는 한 줄만
   if (ssd) parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: 아래 배치 창에서 놓고 '배치 완료'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
   { const sp = supplyPlaceHtml(); if (sp) parts.push(sp); } // 13.6 받은 보급 놓기
-  if (game.airActivation && !game.airActivation.done) {
-    const left = airActivationLeft(game);
-    parts.push(`<div class="pick">▶ 활성 추축 항공 유닛 고르기 (시나리오 특별 규칙): 지도·오프맵 기지에서 추축 항공기를 고른 뒤 버튼. 흐린 카운터 = 비활성</div>`
-      + Object.entries(left).map(([n, v]) => `<div>· ${natKo(n)}: 굴림 ${game.airActivation!.rolls[n]} → 활성 <b class="${v.active === v.allowed ? 'ok' : 'bad'}">${v.active} / ${v.allowed}</b></div>`).join('')
-      + `<div class="btns">${btn('선택한 항공기 활성으로', 'act:on')}${btn('비활성으로', 'act:off')}${btn('자동 선택', 'act:auto')}${btn('확정', 'act:ok')}</div>`);
-  }
+  // 활성 추축 항공 정하기는 배치 창에서 (카운터를 눌러 활성·비활성) — 여기는 가리키는 한 줄
+  if (game.airActivation && !game.airActivation.done) parts.push(`<div class="pick">▶ 활성 추축 항공 유닛 정하기 (시나리오 특별 규칙): 아래 배치 창에서 카운터를 눌러 활성·비활성, 다 정하면 '확정'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
   // 타이틀 전용 할 일 (GameRules.titleTodos — 예: Sicily II 3.3d 공수 BG 교환)
   (ctx.rules.titleTodos?.(game, ctx) ?? []).forEach((td, i) => td.steps ? undefined : parts.push(`<div class="pick">${esc(td.text)}</div>`
     + (td.side && (net ? mySide() !== td.side : fogMode === 'curtain' && viewerSide() !== td.side) ? `<div class="muted">${SIDE_KO[td.side]} 플레이어의 결정을 기다리는 중</div>` : (td.buttons.some((b) => b.aircraft) ? `<div class="aircards">${td.buttons.filter((b) => b.aircraft).map((b) => interceptCard(b.aircraft!, `ttodo:${i}:${td.buttons.indexOf(b)}`, td.intercept?.target)).join('')}</div>` : '')
@@ -3284,8 +3280,10 @@ function renderSetupWin(): void {
   const el = document.getElementById('setupwin'); if (!el) return;
   const ph = game?.setupPhase;
   const ssd = ph && ph.idx < ph.order.length && !replay ? setupSide(game) : null;
+  const act = !!game?.airActivation && !game.airActivation.done && !replay; // 배치 뒤 활성 추축 항공 정하기 (Sicily II 시나리오)
   // 알림(시나리오 안내 등)을 확인하는 동안은 숨김 — 알림이 이 창 뒤에 깔리지 않게
-  if (!ssd || noticeQ.length) { el.hidden = true; return; }
+  if ((!ssd && !act) || noticeQ.length) { el.hidden = true; return; }
+  if (!ssd) { renderActivationWin(el); return; }
   el.hidden = false;
   // 지도 칸 폭에 맞춰 아래에 붙임 (끌어다 놓을 지도를 옆으로 가리지 않게)
   { const r = document.getElementById('map')?.getBoundingClientRect(); if (r && r.width > 320) { el.style.left = `${r.left + r.width / 2}px`; el.style.width = `${Math.min(r.width - 16, 980)}px`; el.style.bottom = `${Math.max(10, innerHeight - r.bottom + 8)}px`; } }
@@ -3316,6 +3314,26 @@ function renderSetupWin(): void {
   const doneLabel = `${SIDE_KO[ssd]} 배치 완료 → ${next ? `${SIDE_KO[next]} 차례` : game.scenario?.axisAirActivation ? '활성 항공 굴림' : '게임 시작'}`;
   const foot = `<div class="swfoot">${block ? `<span class="swwhy">⚠ ${esc(block)}</span>` : ''}${pend.length ? btn('남은 항공기 자동 배치', 'autosetup', '오프맵 기지가 허용되면 오프맵, 아니면 기지 순서대로 활성 한도(4 + 기지 레벨, 14.2a)까지 채워 나눠 놓음') : ''}<button class="primary" data-act="setupdone" ${block ? `disabled title="${esc(block)}"` : ''}>${esc(doneLabel)}</button></div>`;
   el.innerHTML = head + `<div class="swgrps">${air}${tray}${modes}</div>` + foot;
+}
+
+/** 배치 창의 두 번째 절차: 활성 추축 항공 유닛 정하기 — 국적마다 굴림 수만큼 활성 (카운터를 누르면 활성↔비활성) */
+function renderActivationWin(el: HTMLElement): void {
+  el.hidden = false;
+  { const r = document.getElementById('map')?.getBoundingClientRect(); if (r && r.width > 320) { el.style.left = `${r.left + r.width / 2}px`; el.style.width = `${Math.min(r.width - 16, 980)}px`; el.style.bottom = `${Math.max(10, innerHeight - r.bottom + 8)}px`; } }
+  const left = airActivationLeft(game);
+  const short = Object.entries(left).filter(([, v]) => v.active !== v.allowed);
+  const head = `<div class="swh"><b>활성 추축 항공 유닛 정하기</b><span class="muted">시나리오 특별 규칙 — 국적마다 굴림 수만큼 활성, 나머지 비활성</span><span class="${short.length ? '' : 'ok'}">${short.length ? '' : '다 정함 ✓'}</span><button class="swfold" data-act="setupfold">${setupFold ? '펼치기 ▴' : '접기 ▾'}</button></div>`;
+  el.classList.toggle('folded', setupFold);
+  if (setupFold) { el.innerHTML = head; return; }
+  if (net && mySide() !== 'axis') { el.innerHTML = head + `<div class="muted">추축 플레이어가 정하는 중입니다</div>`; return; }
+  const grp = activationNations.map((n) => {
+    const v = left[n]; if (!v) return '';
+    const list = axisAir(game, n);
+    return `<div class="swgrp"><h5>${natKo(n)} — 굴림 ${game.airActivation!.rolls[n] ?? '-'} → 활성 <span class="${v.active === v.allowed ? 'done' : 'n'}">${v.active} / ${v.allowed}</span></h5><div class="setupstrip">${list.map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="${a.active ? 'sel' : 'inact'}" data-act="actone:${a.id}" title="${esc(`${a.name} · ${placeName(a.base!)} — ${a.active ? '활성 (누르면 비활성)' : '비활성 (누르면 활성)'}`)}">`).join('')}</div></div>`;
+  }).join('');
+  const why = short.map(([n, v]) => `${natKo(n)} ${v.active < v.allowed ? `${v.allowed - v.active}기 더 활성으로` : `${v.active - v.allowed}기 줄이기`}`).join(' · ');
+  el.innerHTML = head + `<div class="swgrps">${grp}<div class="muted">노란 테두리 = 활성, 흐림 = 비활성. 카운터를 누르면 바뀜 (지도의 기지에서 골라 아래 버튼도 됨)</div></div>`
+    + `<div class="swfoot">${why ? `<span class="swwhy">⚠ ${esc(why)}</span>` : ''}${btn('자동 선택', 'act:auto', '국적마다 굴림 수만큼 앞에서부터 활성')}<button class="primary" data-act="act:ok" ${why ? `disabled title="${esc(why)}"` : ''}>확정 → 게임 시작</button></div>`;
 }
 
 function render(): void {
@@ -3882,6 +3900,10 @@ async function onAct(a: string): Promise<void> {
       else if (x === 'auto') run(cmd('autoStartActive'));
       else run(cmd('confirmStartActive'));
       break;
+    case 'actone': { // 배치 창: 카운터를 눌러 그 항공기의 시작 활성을 뒤집음
+      const a = game.aircraft.find((p) => p.id === x); if (a) run(cmd('setStartActive', [a.id], !a.active));
+      render(); break;
+    }
     case 'ferry': if (run(cmd('ferry', x!, Number(y)))) { selHex = U(x!).hex; } break;
     case 'beachalt': { if (run(cmd('beach', x!, y as HexId))) { selShip.clear(); selHex = y as HexId; } render(); break; }
     case 'beach': {

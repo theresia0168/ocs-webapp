@@ -143,7 +143,10 @@ export function scenarioStartRolls(s: GameState, ctx: Ctx): void {
 const AIR_NAT = ['German', 'Italian'] as const;
 const NAT_KO: Record<string, string> = { German: '독일', Italian: '이탈리아' };
 
-function axisAir(s: GameState, nat: string): Aircraft[] {
+/** 시작 활성 굴림 대상 국적 (화면이 묶음 순서로 씀) */
+export const activationNations: readonly string[] = AIR_NAT;
+/** 시작 활성을 정할 추축 항공기 (그 국적, 지금 기지에 있는 것) */
+export function axisAir(s: GameState, nat: string): Aircraft[] {
   return s.aircraft.filter((a) => a.side === 'axis' && !a.dead && a.arrivesTurn === undefined && a.nationality === nat && !!a.base);
 }
 
