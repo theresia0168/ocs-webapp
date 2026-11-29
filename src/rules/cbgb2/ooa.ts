@@ -6,6 +6,8 @@
 // 유닛을 실제로 빼는 것은 플레이어가 한다 (유닛 메뉴의 '제거') — 도착표의 이름과 카운터 이름을 자동으로 맞추기에는 표기가 제각각이고,
 //   항공기는 어느 것을 뺄지 플레이어가 고른다.
 // 자료: ooaData.ts (tools/cbgb2/parse_ooa_removals.py가 도착표에서 뽑음).
+//   Exchange (추축): 도착표의 'X becomes Y'·'X for Y' — 새 유닛은 증원으로 오지만 옛 유닛을 빼야 한다. 알림으로 알려 준다 (옛 유닛 자리에 새 유닛을).
+//     소련의 근위 교환은 guardsExchange.ts·guardsCorps.ts·guardsAir.ts가 따로 한다.
 // 아직 안 넣은 것: 자동 제거, 이전으로 받는 증원의 자동 등록, 지도 세트를 정하지 않은 시나리오(일부 Case Blue 시나리오)의 알림.
 
 import type { GameState } from '../../engine/game';
@@ -31,6 +33,9 @@ export function ooaNotesDue(s: GameState, side: Side): string[] {
       const from = sets.includes(set), dest = sets.includes(to);
       if (from === dest) continue; // 둘 다 쓰거나 둘 다 안 쓰면 효과 없음
       out.push(from ? `이전으로 제거 [${SET_KO[set]} → ${SET_KO[to]}]: ${text}` : `이전으로 증원 [${SET_KO[set]} → ${SET_KO[to]}]: ${text} — 두 지도 세트가 이어지는 가장자리의 자기 쪽 헥스로`);
+    } else if (kind === 'exchange') {
+      if (set && !sets.includes(set)) continue;
+      out.push(`교환${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 옛 유닛을 빼고 그 자리에 새 유닛을 (새 유닛은 증원 박스에 와 있음: 유닛 패널의 '수동 배치'로 그 헥스에)`);
     } else {
       if (set && !sets.includes(set)) continue;
       out.push(`${kind === 'disband' ? '해산' : '제거'}${set ? ` [${SET_KO[set]}]` : ''}: ${text}`);

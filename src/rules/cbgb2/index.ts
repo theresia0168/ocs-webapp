@@ -154,7 +154,8 @@ export type { CbFeature } from './feature';
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
 const whereMemo = new WeakMap<object, Partial<Record<'axis' | 'allied', string>>>(); // arrivalWhere의 기억
 
-export const CB_FEATURES: CbFeature[] = [freeSetupFeature, arrivalsFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
+// arrivalsFeature는 맨 뒤 — 근위 교환·스키·Pax처럼 다른 기능이 증원 페이즈에 먼저 거둬 가는 유닛을 '놓을 증원'으로 세지 않게
+export const CB_FEATURES: CbFeature[] = [freeSetupFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature, arrivalsFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }

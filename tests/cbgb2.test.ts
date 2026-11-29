@@ -3402,6 +3402,31 @@ describe('Case Blue + GBII 시나리오', () => {
     }
   });
 
+  it("도착표의 교환 (추축 'X becomes Y'): 그 날짜의 증원 페이즈 알림에 옛 유닛을 빼라는 줄이 뜬다 — 그 지도 세트를 쓰는 판에만", () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    s.pos = { ...s.pos, turn: cbTurn(1942, 7, 5) };
+    const due = ooaNotesDue(s, 'axis');
+    expect(due.some((l) => /^교환 \[GBII\]: 2 Pz Div \(304 Mtrd Inf Rgt\) becomes 2 Pz Div \(304 PG Rgt\) — 옛 유닛을 빼고 그 자리에 새 유닛을/.test(l))).toBe(true);
+    // EatG의 교환(13 기갑 사단, 1942년 4월 1일)은 GBII만 쓰는 판에는 나오지 않는다
+    s.pos = { ...s.pos, turn: cbTurn(1942, 4, 1) };
+    expect(ooaNotesDue(s, 'axis').some((l) => /13 Pz Div/.test(l))).toBe(false);
+    // 소련의 근위 교환은 여기서 다루지 않는다
+    expect(OOA_NOTES.filter((n) => n[2] === 'exchange').every((n) => n[0] === 'axis')).toBe(true);
+    expect(OOA_NOTES.filter((n) => n[2] === 'exchange').length).toBe(11);
+  });
+
+  it('증원 유닛 안내의 개수: 근위 교환으로 오는 유닛은 놓을 증원으로 세지 않는다 (교환 풀로 간다)', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    const box = s.units.filter((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied && !u.dead);
+    for (const u of box) u.arrivesTurn = s.pos.turn + 50;
+    const gd = box.find((u) => GUARDS_EXCHANGE_UNITS.includes(u.name))!, plain = box.find((u) => !GUARDS_EXCHANGE_UNITS.includes(u.name) && u.kind !== 'transport' && !/Ski|Gd /.test(u.name))!;
+    expect([gd, plain].every(Boolean)).toBe(true);
+    gd.arrivesTurn = s.pos.turn; plain.arrivesTurn = s.pos.turn;
+    const lines = CBGB2_RULES.beforeArrivals!(s, 'allied')!.lines;
+    expect(lines.some((l) => /^▶ 증원 유닛 1개 놓기/.test(l))).toBe(true);
+    expect(guardsPool(s).some((u) => u.id === gd.id)).toBe(true);
+  });
+
   it('증원표의 도착 위치 설명 (arrivalWhere): 그 진영의 증원 박스에만 — 가장자리·열린 진입 도시·제한 진입점의 한도·남쪽 끝 박스', () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
     const ax = CBGB2_RULES.arrivalWhere!(s, ARRIVAL_BOX.axis, 'axis')!;
