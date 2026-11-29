@@ -125,7 +125,7 @@ export function freeSetupBlock(s: GameState, side: Side): string | null {
   const must = freeSetupMust(s, side);
   if (!must.length) return null;
   const texts = [...new Set(must.map((u) => ruleOf(s, u)?.text ?? '시나리오의 배치 지시대로'))];
-  return `자유 배치 박스의 유닛 ${must.length}개를 먼저 놓으세요 — 박스에서 유닛을 고른 뒤 지도의 강조된 헥스를 누릅니다. ${texts.join(' / ')}`;
+  return `자유 배치 박스의 유닛 ${must.length}개를 먼저 놓으세요 — 배치 창의 카운터를 지도의 초록 헥스로 끌어다 놓거나 '자동으로 놓기'. ${texts.join(' / ')}`;
 }
 
 /** 할 일 칸의 안내: 게임 전 배치에서 지금 차례인 진영의 박스에 유닛이 남아 있으면, 조건의 갈래마다 한 줄 */

@@ -284,7 +284,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     const who = side === 'axis' ? '추축' : '소련';
     const by = new Map<string, { rule: FreeRule; n: number }>();
     for (const u of units) { const r = u.hex === FREE_SETUP_BOX[side] ? freeRules[u.id] : undefined; if (r) { const k = `${r.kind}:${r.text}`; (by.get(k) ?? by.set(k, { rule: r, n: 0 }).get(k)!).n++; } }
-    for (const { rule, n } of by.values()) notes.push(`${who} 자유 배치 유닛 ${n}개: 게임 전 배치에서 자유 배치 박스의 유닛을 고른 뒤 지도의 강조된 헥스를 눌러 놓음 (다 놓아야 배치를 마침) — ${rule.text}`);
+    for (const { rule, n } of by.values()) notes.push(`${who} 자유 배치 유닛 ${n}개: 게임 전 배치 창에서 카운터를 지도의 초록 헥스로 끌어다 놓거나 '자동으로 놓기' (다 놓아야 배치를 마침) — ${rule.text}`);
     if (skipped[side]) notes.push(`${who} 유닛 ${skipped[side]}개는 올리지 않음 — 모듈의 Set Up 창에 'Orphan units' 등으로 따로 놓여 있던 것 (시작 유닛이 아님)`);
   }
   for (const f of freeStacks) if (freed[f.hex]) notes.push(`${f.side === 'axis' ? '추축' : '소련'} 유닛 ${freed[f.hex]}개는 자유 배치 박스에서 놓음 — ${f.where}`);
