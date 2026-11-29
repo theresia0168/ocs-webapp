@@ -8,6 +8,8 @@
 // 자료: ooaData.ts (tools/cbgb2/parse_ooa_removals.py가 도착표에서 뽑음).
 //   Exchange (추축): 도착표의 'X becomes Y'·'X for Y' — 새 유닛은 증원으로 오지만 옛 유닛을 빼야 한다. 알림으로 알려 준다 (옛 유닛 자리에 새 유닛을).
 //     소련의 근위 교환은 guardsExchange.ts·guardsCorps.ts·guardsAir.ts가 따로 한다.
+//   At any … HQ (놓을 곳 지정): 진입 헥스가 아니라 적힌 곳(보급선 있는 사령부 헥스 등)에 놓는 증원 — 알림으로 알려 준다 (창의 '수동 배치'로).
+//   Optional: 받지 않아도 되는 증원 — 알림으로 알려 준다 (할 일 칸의 '증원 받지 않기').
 // 아직 안 넣은 것: 자동 제거, 이전으로 받는 증원의 자동 등록, 지도 세트를 정하지 않은 시나리오(일부 Case Blue 시나리오)의 알림.
 
 import type { GameState } from '../../engine/game';
@@ -21,6 +23,13 @@ import type { CbFeature } from './feature';
 const ymd = (turn: number): number | null => { const d = cbDate(turn); return d ? d[0] * 10000 + d[1] * 100 + d[2] : null; };
 const SET_KO: Record<string, string> = { GBII: 'GBII', EatG: 'EatG', CB: 'Case Blue' };
 
+/** 도착표의 '놓을 곳' 조건을 우리말로 (원문을 괄호로 남긴다) */
+const PLACE_KO = (cond: string): string => {
+  const who = /German/i.test(cond) ? '독일' : /Rumanian/i.test(cond) ? '루마니아' : /Italian/i.test(cond) ? '이탈리아' : /Hungarian/i.test(cond) ? '헝가리' : /Soviet/i.test(cond) ? '소련' : /Axis/i.test(cond) ? '추축' : '';
+  const where = /Airbase or HQ/i.test(cond) ? '항공 기지나 사령부' : /Airbase/i.test(cond) ? '항공 기지' : /adjacent/i.test(cond) ? '사령부 헥스나 그 옆' : '사령부 헥스';
+  return `${/trace supply/i.test(cond) ? '보급선이 있는 ' : ''}${who ? `${who} ` : ''}${where}에 (${cond})`;
+};
+
 /** 이번 턴에 이 진영이 챙겨야 할 도착표 항목 (알림 줄). 앞 턴 날짜 뒤부터 이번 턴 날짜까지의 것 */
 export function ooaNotesDue(s: GameState, side: Side): string[] {
   const sets: string[] = cbScenario(s)?.mapSets ?? [];
@@ -33,6 +42,12 @@ export function ooaNotesDue(s: GameState, side: Side): string[] {
       const from = sets.includes(set), dest = sets.includes(to);
       if (from === dest) continue; // 둘 다 쓰거나 둘 다 안 쓰면 효과 없음
       out.push(from ? `이전으로 제거 [${SET_KO[set]} → ${SET_KO[to]}]: ${text}` : `이전으로 증원 [${SET_KO[set]} → ${SET_KO[to]}]: ${text} — 두 지도 세트가 이어지는 가장자리의 자기 쪽 헥스로`);
+    } else if (kind === 'place') {
+      if (set && !sets.includes(set)) continue;
+      out.push(`놓을 곳 지정${set ? ` [${SET_KO[set]}]` : ''}: ${text} — ${PLACE_KO(to)} ('증원 배치' 창에서 고른 뒤 그 헥스를 누르고 '수동 배치')`);
+    } else if (kind === 'optional') {
+      if (set && !sets.includes(set)) continue;
+      out.push(`선택 증원${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 받지 않으려면 할 일 칸의 '증원 받지 않기'`);
     } else if (kind === 'exchange') {
       if (set && !sets.includes(set)) continue;
       out.push(`교환${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 옛 유닛을 빼고 그 자리에 새 유닛을 (새 유닛은 '증원 배치' 창에 와 있음: 유닛 패널의 '수동 배치'로 그 헥스에)`);
@@ -49,7 +64,12 @@ function notify(s: GameState, side: Side): string[] {
   if (!due.length) return [];
   const who = side === 'axis' ? '추축' : '소련';
   for (const l of due) logp(s, `${who} 도착표: ${l}`);
-  return [`▶ 도착표의 제거·이전 (1.4c) ${due.length}건 — 유닛 메뉴의 '제거'로 처리 (데드 파일에 있으면 재건하지 않기)`, ...due.map((l) => `· ${l}`)];
+  // 두 묶음으로: 판에서 빼거나 옮기는 것 / 도착표가 놓는 법을 따로 정한 증원
+  const special = due.filter((l) => /^(놓을 곳 지정|선택 증원)/.test(l)), rest = due.filter((l) => !special.includes(l));
+  return [
+    ...(rest.length ? [`▶ 도착표의 제거·이전 (1.4c) ${rest.length}건 — 유닛 메뉴의 '제거'로 처리 (데드 파일에 있으면 재건하지 않기)`, ...rest.map((l) => `· ${l}`)] : []),
+    ...(special.length ? [`▶ 도착표가 놓는 법을 따로 정한 증원 ${special.length}건`, ...special.map((l) => `· ${l}`)] : []),
+  ];
 }
 
 export const ooaFeature: CbFeature = { name: '1.4c 도착표의 제거·이전', beforeArrivals: notify };

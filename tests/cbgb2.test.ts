@@ -540,7 +540,7 @@ describe('도착표의 제거·이전 알림 (1.4c)', () => {
     const s = build('cbgb2-gbii-7-1');
     expect(ooaNotesDue(s, 'axis')).toEqual([]); // 시작 턴의 것은 알리지 않는다
     s.pos.turn = cbTurn(1941, 10, 12); // 추축: EatG 제거(무관)·CB→EatG 이전(무관)
-    expect(ooaNotesDue(s, 'axis')).toEqual([]);
+    expect(ooaNotesDue(s, 'axis').filter((l) => !/^선택 증원/.test(l))).toEqual([]); // 그날의 GBII 선택 증원(스페인 250 사단)만 따로 나온다
     s.pos.turn = cbTurn(1941, 10, 8); // 추축: EatG → GBII 이전 = 증원
     const due = ooaNotesDue(s, 'axis');
     expect(due.length).toBe(1);
@@ -3463,6 +3463,27 @@ describe('Case Blue + GBII 시나리오', () => {
     const noRail = b.find((h) => !onRail(h))!;
     expect(() => applyCommand(ctx, g, cmd('boxToMap', [rr.id], [], noRail))).toThrow(/열차포는 철도 헥스에만/);
   }, 120000);
+
+  it("도착표가 놓는 법을 따로 정한 증원: '보급선 있는 독일 사령부에'(At any German HQ …)와 선택 증원(Optional)이 그 날짜의 알림에 따로 묶여 나온다", () => {
+    // GBII 7.1, 1941년 10월 12일: 스페인 250 사단은 선택 증원
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    s.pos = { ...s.pos, turn: cbTurn(1941, 10, 12) };
+    expect(ooaNotesDue(s, 'axis').some((l) => /^선택 증원 \[GBII\]: 20-5-4 Spanish Inf Div \(250 Sp\) — 받지 않으려면 할 일 칸의 '증원 받지 않기'/.test(l))).toBe(true);
+    // 1942년 10월 1일: 27 기갑 사단은 독일 사령부 헥스나 그 옆에
+    s.pos = { ...s.pos, turn: cbTurn(1942, 10, 1) };
+    const due = ooaNotesDue(s, 'axis');
+    expect(due.some((l) => /^놓을 곳 지정 \[GBII\]: 27 Pz Div .* — 보급선이 있는 독일 사령부 헥스나 그 옆에 \(At or adjacent to any German HQ in Trace Supply\).*수동 배치/.test(l))).toBe(true);
+    // Case Blue 지도의 것(코사크 기병 연대)은 GBII만 쓰는 판에는 나오지 않는다
+    expect(due.some((l) => /Cossack/.test(l))).toBe(false);
+    // 알림에서는 제거·이전과 따로 묶인다
+    atReinf(s, 'axis');
+    const lines = CBGB2_RULES.beforeArrivals!(s, 'axis')!.lines;
+    const i = lines.findIndex((l) => /^▶ 도착표가 놓는 법을 따로 정한 증원 \d+건/.test(l));
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(lines.slice(i + 1).some((l) => /^· 놓을 곳 지정 \[GBII\]: 27 Pz Div/.test(l))).toBe(true);
+    expect(OOA_NOTES.filter((n) => n[2] === 'place').length).toBe(30);
+    expect(OOA_NOTES.filter((n) => n[2] === 'optional').length).toBe(2);
+  });
 
   it("도착표의 교환 (추축 'X becomes Y'): 그 날짜의 증원 페이즈 알림에 옛 유닛을 빼라는 줄이 뜬다 — 그 지도 세트를 쓰는 판에만", () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
