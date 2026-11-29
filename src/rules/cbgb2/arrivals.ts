@@ -9,7 +9,7 @@
 // 이런 때는 유닛 패널의 '수동 배치 (규칙 무시)'로 놓는다.
 import type { GameState } from '../../engine/game';
 import { logp, RuleError } from '../../engine/game';
-import { actingSide } from '../../engine/sequence';
+import { currentStep, phasingSide } from '../../engine/sequence';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { currentRE, type Side, type Unit } from '../../engine/units';
@@ -44,6 +44,10 @@ const arrived = (s: GameState, id: string): Unit | null => {
   return u && !u.dead && u.arrivesTurn === undefined && u.hex === ARRIVAL_BOX[u.side] ? u : null;
 };
 
+/** 지금이 그 진영의 증원 페이즈인가 — 증원은 자기 증원 페이즈에만 놓는다 (시리즈 13.6). 화면의 '증원 배치' 창도 이때만 뜬다 */
+export const arrivalPhase = (s: GameState, side: Side): boolean => !s.setupPhase && currentStep(s.pos).id === 'reinforcement' && phasingSide(s.pos) === side;
+const NOT_NOW = '증원은 자기 증원 페이즈에만 놓음 (13.6·1.8)';
+
 /** 고른 유닛이 모두 증원 박스에 이미 도착해 있는 한 진영의 유닛인가 (박스 훅이 이쪽으로 넘길지) */
 export function isArrivalPick(s: GameState, unitIds: string[]): boolean {
   const us = unitIds.map((id) => arrived(s, id));
@@ -57,6 +61,7 @@ export function isArrivalPick(s: GameState, unitIds: string[]): boolean {
 export function arrivalTargets(s: GameState, map: MapData, unitIds: string[]): HexId[] | null {
   if (!isArrivalPick(s, unitIds)) return null;
   const us = unitIds.map((id) => arrived(s, id)!);
+  if (!arrivalPhase(s, us[0]!.side)) return []; // 증원 페이즈가 아니면 놓을 곳이 없다 (막다른 길이 아니라 '지금은 아님')
   const { all, list } = entryOf(s, map, us[0]!.side);
   if (!all.length) return null;
   const rail = us.some(cbRailBound); // 열차포는 철도 헥스로만 들어온다
@@ -81,6 +86,7 @@ function isEntryHex(s: GameState, map: MapData, side: Side, hex: HexId): boolean
 export function arrivalExit(s: GameState, map: MapData, unitIds: string[], hex: HexId): void {
   if (!isArrivalPick(s, unitIds)) throw new RuleError('증원 박스에 도착해 있는 유닛이 아님');
   const us = unitIds.map((id) => arrived(s, id)!);
+  if (!arrivalPhase(s, us[0]!.side)) throw new RuleError(NOT_NOW);
   const list = us[0]!.side === 'allied' ? limited(s, map) : [];
   const entry = isEntryHex(s, map, us[0]!.side, hex);
   const over = entry ? arrivalLimitProblem(s, map, us, hex, list) : null;
@@ -115,7 +121,7 @@ export const ARRIVAL_SOUTH_CMD = 'arrivalToSouthBox';
 export function arrivalToSouthBox(s: GameState, which: string): void {
   const box = southBox(s);
   if (!box) throw new RuleError('이 판에는 남쪽 끝 박스가 없음');
-  if (actingSide(s.pos) !== 'allied') throw new RuleError('소련이 행동하는 차례에만');
+  if (!arrivalPhase(s, 'allied')) throw new RuleError(NOT_NOW);
   const us = arrivalWaiting(s, 'allied').filter((u) => which === 'all' || u.id === which);
   if (!us.length) throw new RuleError('증원 박스에 도착해 기다리는 그 유닛이 없음');
   for (const u of us) { logp(s, `[증원 진입 1.8b 6] ${u.name}: 소련 증원 → 남쪽 끝 박스`); u.hex = box; u.phaseStartHex = box; }
@@ -127,12 +133,12 @@ export const arrivalWaiting = (s: GameState, side: Side): Unit[] => s.units.filt
 const WHO: Record<Side, string> = { axis: '추축', allied: '소련' };
 
 /**
- * 할 일 칸의 안내: 지금 행동하는 진영의 증원 박스에 도착한 유닛이 기다리고 있으면 한 줄 — 무엇을 어디에 어떻게 놓는지.
- * 게임 전 배치 동안에는 보이지 않는다 (그때는 배치 창이 할 일을 보여 준다)
+ * 할 일 칸의 안내: 자기 증원 페이즈에, 증원 박스에 도착한 유닛이 기다리고 있으면 한 줄 — 무엇을 어디에 어떻게 놓는지.
+ * 다른 단계에는 보이지 않는다 (증원은 증원 페이즈에만 놓고, '증원 배치' 창도 그때만 뜬다)
  */
 export function arrivalsTodo(s: GameState): Array<{ text: string; note?: string; side?: Side; buttons: Array<{ label: string; title?: string; cmd: string; args: Array<string | { pick: 'choice'; title: string; choices: Array<[string, string]> }> }> }> {
-  const side = actingSide(s.pos);
-  if (!side || s.setupPhase || s.over) return [];
+  const side = phasingSide(s.pos);
+  if (!side || s.over || !arrivalPhase(s, side)) return [];
   const us = arrivalWaiting(s, side);
   if (!us.length) return [];
   const names = [...new Set(us.map((u) => u.name.replace(/^(Ge|Sv|Axis) /, '')))];

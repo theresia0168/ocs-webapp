@@ -3310,6 +3310,13 @@ describe('Case Blue 날씨의 지형 효과', () => {
   });
 });
 
+/** 그 진영의 증원 페이즈로 옮긴다 (단계 처리 없이 자리만 — 증원은 증원 페이즈에만 놓으므로) */
+function atReinf(s: GameState, side: 'axis' | 'allied'): void {
+  let p: GameState['pos'] = { ...s.pos, playerTurn: s.pos.firstPlayer === side ? 1 : 2, stepIndex: 0 };
+  for (let i = 0; i < 40 && currentStep(p).id !== 'reinforcement'; i++) p = nextPos(p);
+  s.pos = p;
+}
+
 function build(id: string): GameState {
   return buildCbgb2Scenario(read<any>(`${D}scenarios/${id}.json`), counters, map, { seed: 11 });
 }
@@ -3380,6 +3387,13 @@ describe('Case Blue + GBII 시나리오', () => {
       const box = s.units.filter((u) => u.side === side && u.hex === ARRIVAL_BOX[side] && !u.dead);
       const later = box.find((u) => u.arrivesTurn !== undefined)!;
       expect(later, side).toBeTruthy();
+      // 증원 페이즈가 아니면 놓을 곳이 없고, 놓으려 하면 거절 (13.6)
+      const now = s.units.find((x) => x.id === later.id)!; const when = now.arrivesTurn; now.arrivesTurn = undefined;
+      atReinf(s, side === 'axis' ? 'allied' : 'axis');
+      expect(CBGB2_RULES.boxes!.exitTargets(s, ctx, [now.id], [])).toEqual([]);
+      expect(() => applyCommand(ctx, s, cmd('boxToMap', [now.id], [], s.units.find((x) => x.side === side && onMap(x))!.hex!))).toThrow(/증원은 자기 증원 페이즈에만 놓음 \(13\.6/);
+      now.arrivesTurn = when;
+      atReinf(s, side);
       // 아직 오지 않은 유닛은 증원 박스 규칙의 대상이 아니다
       expect(isArrivalPick(s, [later.id])).toBe(false);
       expect(CBGB2_RULES.boxes!.exitTargets(s, ctx, [later.id], [])).toBeNull();
@@ -3433,6 +3447,7 @@ describe('Case Blue + GBII 시나리오', () => {
     const rr = g.units.find((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied && cbRailBound(u))!, other = g.units.find((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied && !cbRailBound(u) && u.kind !== 'transport')!;
     expect([rr, other].every(Boolean)).toBe(true);
     rr.arrivesTurn = undefined; other.arrivesTurn = undefined;
+    atReinf(g, 'allied');
     const a = CBGB2_RULES.boxes!.exitTargets(g, ctx, [rr.id], [])!, b = CBGB2_RULES.boxes!.exitTargets(g, ctx, [other.id], [])!;
     expect(a.length).toBeGreaterThan(0);
     expect(a.every(onRail)).toBe(true);
@@ -3489,6 +3504,9 @@ describe('Case Blue + GBII 시나리오', () => {
     const box = s.units.filter((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied && !u.dead).slice(0, 3);
     for (const u of s.units) if (u.side === 'allied' && u.hex === ARRIVAL_BOX.allied) u.arrivesTurn = s.pos.turn + 50;
     for (const u of box) u.arrivesTurn = undefined;
+    // 증원 페이즈가 아니면 안내도 버튼도 없다
+    expect(arrivalsTodo(s)).toEqual([]);
+    atReinf(s, 'allied');
     const btn = arrivalsTodo(s)[0]!.buttons[0]!;
     expect(btn.label).toMatch(/남쪽 끝 박스로 들이기 \(1\.8b 6\)/);
     const pick = btn.args[0] as { pick: 'choice'; choices: Array<[string, string]> };
@@ -3506,6 +3524,7 @@ describe('Case Blue + GBII 시나리오', () => {
     let g = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     for (let i = 0; i < 80 && actingSideOf(g.pos) !== 'allied'; i++) g = advanceStep(ctx, autoLoss(ctx, g));
     g.units.find((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied)!.arrivesTurn = undefined;
+    atReinf(g, 'allied');
     expect(arrivalsTodo(g)[0]!.buttons).toEqual([]);
     expect(() => applyCommand(ctx, g, cmd('titleCmd', btn.cmd, 'all'))).toThrow(/남쪽 끝 박스가 없음/);
   });
@@ -3595,8 +3614,8 @@ describe('Case Blue + GBII 시나리오', () => {
     const i = lines.findIndex((l) => /^▶ 증원 유닛 3개 놓기 — 아래 '증원 배치' 창의 유닛을 .*초록 진입 헥스.*\(1\.8\)/.test(l));
     expect(i).toBeGreaterThanOrEqual(0);
     expect(lines[i + 1]).toBe('· 이번 턴 도착 2개, 앞서 와서 기다리는 것 1개');
-    // 할 일 칸: 지금 행동하는 진영의 기다리는 유닛만
-    expect(actingSideOf(s.pos)).toBe(side);
+    // 할 일 칸: 자기 증원 페이즈에, 기다리는 유닛만
+    atReinf(s, side);
     let todo = arrivalsTodo(s);
     expect(todo.length).toBe(1);
     expect(todo[0]!.text).toMatch(/^(추축|소련) 증원 유닛 1개가 기다림 — 아래 '증원 배치' 창의 유닛을/);
@@ -3614,6 +3633,7 @@ describe('Case Blue + GBII 시나리오', () => {
     const ELISTA = 'CB H16.19';
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
     for (const u of s.units) if (u.hex === ELISTA && u.side === 'axis') u.dead = true; // 열려 있게
+    atReinf(s, 'allied');
     const lim = cbLimitedEntries(s, map);
     const el = lim.find((x) => x.name === '엘리스타')!;
     expect(el).toMatchObject({ hexes: [ELISTA], cap: 3 });
