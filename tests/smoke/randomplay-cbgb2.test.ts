@@ -11,6 +11,7 @@ import type { Ctx } from '../../src/engine/supply';
 import { attackTargets } from '../../src/engine/combat';
 import { onMap } from '../../src/engine/units';
 import { checkInvariants, stallGuard } from './invariants';
+import { randomExtras } from './randomActs';
 import { CBGB2_RULES } from '../../src/rules/cbgb2';
 import { buildCbgb2Scenario } from '../../src/scenarios/cbgb2';
 import { autoLoss } from '../sicily2-helpers';
@@ -31,6 +32,7 @@ describe('무작위 자동 플레이 (Case Blue + GBII)', () => {
       let s = autoSetupAll(ctx, beginGame(ctx, buildCbgb2Scenario(read<any>(`${D}scenarios/${id}.json`), counters, map, { seed })));
       const start = s.pos.turn; let moves = 0, attacks = 0, k = 0;
       const guard = stallGuard(id);
+      const extras: Record<string, number> = {};
       const pending = (g: GameState) => {
         for (let i = 0; i < 8 && g.pending; i++) {
           const p = g.pending;
@@ -43,6 +45,7 @@ describe('무작위 자동 플레이 (Case Blue + GBII)', () => {
         return g;
       };
       for (; k < 600 && !s.over && s.pos.turn < start + 3; k++) {
+        s = randomExtras(ctx, s, r, extras); // 모드 바꾸기·예비 해제·포병 포격
         const st = currentStep(s.pos), side = actingSide(s.pos);
         if (side && st.groundMove === 'movement') {
           const mine = s.units.filter((u) => u.side === side && onMap(u) && !u.moved && u.mpSpent === 0);
@@ -63,7 +66,7 @@ describe('무작위 자동 플레이 (Case Blue + GBII)', () => {
         s = guard.advance(s, () => advanceSkippingIdle(ctx, autoLoss(ctx, s)));
         checkInvariants(id, s, map);
       }
-      console.log(`${id}: turn ${start}→${s.pos.turn} step ${currentStep(s.pos).id} k=${k} moves ${moves} attacks ${attacks} over=${!!s.over} pending=${s.pending?.stage ?? ''} loss=${!!s.pendingLoss} disp=${!!s.pendingDisplace}`);
+      console.log(`${id}: turn ${start}→${s.pos.turn} step ${currentStep(s.pos).id} k=${k} moves ${moves} attacks ${attacks} extras ${JSON.stringify(extras)} over=${!!s.over} pending=${s.pending?.stage ?? ''} loss=${!!s.pendingLoss} disp=${!!s.pendingDisplace}`);
       expect(moves).toBeGreaterThan(0);
     }, 600000);
   }

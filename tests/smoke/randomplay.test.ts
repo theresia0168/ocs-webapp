@@ -12,6 +12,7 @@ import { attackTargets } from '../../src/engine/combat';
 import { onMap } from '../../src/engine/units';
 import { clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding, autoLoss } from '../sicily2-helpers';
 import { checkInvariants, stallGuard } from './invariants';
+import { randomExtras } from './randomActs';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
 
@@ -43,10 +44,12 @@ describe('무작위 자동 플레이', () => {
       const start = s.pos.turn;
       let moves = 0, attacks = 0;
       const guard = stallGuard(id);
+      const extras: Record<string, number> = {};
       for (let k = 0; k < 3000 && !s.over && s.pos.turn < start + turns; k++) {
         if (s.setupPhase) s = autoSetupAll(ctx, s);
         for (const p of [...pendL(s)]) s = resolvePendingLanding(ctx, s, p.hex);
         for (const p of [...pendD(s)]) s = resolvePendingDrop(ctx, s, p.hex);
+        s = randomExtras(ctx, s, r, extras); // 모드 바꾸기·예비 해제·포병 포격
         const st = currentStep(s.pos), side = actingSide(s.pos);
         if (side && st.groundMove) {
           const mine = s.units.filter((u) => u.side === side && onMap(u) && !u.moved && u.mpSpent === 0);
@@ -70,7 +73,7 @@ describe('무작위 자동 플레이', () => {
         s = guard.advance(s, () => advanceStep(ctx, autoLoss(ctx, s)));
         checkInvariants(id, s, map);
       }
-      console.log(`${id}: ${s.pos.turn}턴까지, 이동 ${moves}, 공격 ${attacks}`);
+      console.log(`${id}: ${s.pos.turn}턴까지, 이동 ${moves}, 공격 ${attacks}, 그 밖 ${JSON.stringify(extras)}`);
       expect(moves).toBeGreaterThan(0);
     }, 180000);
   }
