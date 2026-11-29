@@ -84,7 +84,7 @@ import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
 import { tk24Feature } from './tk24';
-import { ARRIVAL_SOUTH_CMD, arrivalExit, arrivalsFeature, arrivalsTodo, arrivalToSouthBox, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits, setArrivalSouthBox } from './arrivals';
+import { ARRIVAL_BOX, ARRIVAL_SOUTH_CMD, arrivalExit, arrivalsFeature, arrivalsTodo, arrivalToSouthBox, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits, setArrivalSouthBox } from './arrivals';
 import { cbLimitedEntries } from './entry';
 import { FREE_AUTO_CMD, freeSetupAuto, freeSetupBlock, freeSetupExit, freeSetupFeature, freeSetupTargets, freeSetupTodo, freeSetupTrays, isFreeSetupPick } from './freeSetup';
 export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSetupProblem, type FreeRule } from './freeSetup';
@@ -152,6 +152,8 @@ export { cbLimitedEntries } from './entry';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
+const whereMemo = new WeakMap<object, Partial<Record<'axis' | 'allied', string>>>(); // arrivalWhere의 기억
+
 export const CB_FEATURES: CbFeature[] = [freeSetupFeature, arrivalsFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
@@ -237,6 +239,23 @@ export const CBGB2_RULES: GameRules = {
   autoSetupMapFirst: true, // 항공기 자동 배치: 지도 위 기지 먼저, 니콜라예프·남쪽 끝 박스는 다 찼을 때만
   setupBlock: (s, side) => freeSetupBlock(s, side),
   titleTodos: (s) => [...freeSetupTodo(s), ...arrivalsTodo(s)],
+  // 증원표의 증원 박스 옆 설명 (1.8): 그 진영의 증원이 지금 들어올 수 있는 곳 — 가장자리, 열린 진입 도시, 소련은 제한 진입점의 한도와 남쪽 끝 박스
+  arrivalWhere(s, box, side) {
+    const map = cbMap();
+    if (!map || box !== ARRIVAL_BOX[side]) return undefined;
+    // 증원표는 유닛마다 묻는다 — 철도 연결 판정이 무거우니 상태 객체마다 한 번만 구한다
+    const memo = whereMemo.get(s) ?? {};
+    if (!whereMemo.has(s)) whereMemo.set(s, memo);
+    if (memo[side]) return memo[side];
+    const open = cbEntryPoints(s, map, side).filter((p) => p.open);
+    const limited = side === 'allied' ? cbLimitedEntries(s, map) : [];
+    const cities = open.filter((p) => !limited.some((l) => l.name === p.name)).map((p) => p.name);
+    const parts = [`${side === 'axis' ? '서쪽' : '동쪽'} 지도 가장자리의 철도·도로 헥스`];
+    if (cities.length) parts.push(`열린 진입 도시 ${cities.join('·')}`);
+    if (limited.length) parts.push(`제한 진입점 ${limited.map((l) => `${l.name}(턴당 ${l.cap} RE)`).join('·')}`);
+    if (side === 'allied' && southBoxInPlay(s)) parts.push('남쪽 끝 박스');
+    return (memo[side] = `1.8${side === 'axis' ? 'a' : 'b'} 진입 헥스: ${parts.join(', ')}`);
+  },
   titleTrays: (s, viewer) => freeSetupTrays(s, viewer), // 게임 전 배치 창의 묶음 (조건별)
   // 할 일 칸의 '자동으로 놓기' — 게임 전 배치에서 지금 차례인 진영의 자유 배치 유닛을 조건에 맞는 헥스에
   titleCommand(s, ctx, id, args) {

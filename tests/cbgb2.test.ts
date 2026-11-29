@@ -3402,6 +3402,23 @@ describe('Case Blue + GBII 시나리오', () => {
     }
   });
 
+  it('증원표의 도착 위치 설명 (arrivalWhere): 그 진영의 증원 박스에만 — 가장자리·열린 진입 도시·제한 진입점의 한도·남쪽 끝 박스', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    const ax = CBGB2_RULES.arrivalWhere!(s, ARRIVAL_BOX.axis, 'axis')!;
+    expect(ax).toMatch(/^1\.8a 진입 헥스: 서쪽 지도 가장자리의 철도·도로 헥스, 열린 진입 도시 .*폴타바/);
+    expect(ax).not.toMatch(/남쪽 끝 박스|제한 진입점/);
+    const sv = CBGB2_RULES.arrivalWhere!(s, ARRIVAL_BOX.allied, 'allied')!;
+    expect(sv).toMatch(/^1\.8b 진입 헥스: 동쪽 지도 가장자리의 철도·도로 헥스, 열린 진입 도시 .*스탈린그라드/);
+    expect(sv).toMatch(/제한 진입점 .*\(턴당 [36] RE\)/);
+    expect(sv).toMatch(/남쪽 끝 박스$/);
+    // 다른 박스·남의 박스에는 설명이 없다 (기본 문구 그대로)
+    expect(CBGB2_RULES.arrivalWhere!(s, ARRIVAL_BOX.axis, 'allied')).toBeUndefined();
+    expect(CBGB2_RULES.arrivalWhere!(s, SOUTH_BOX, 'allied')).toBeUndefined();
+    // 남쪽 끝 박스가 없는 판
+    const g = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    expect(CBGB2_RULES.arrivalWhere!(g, ARRIVAL_BOX.allied, 'allied')).not.toMatch(/남쪽 끝 박스|제한 진입점/);
+  });
+
   it('1.8b 6 남쪽 끝 박스: 소련 증원은 할 일 칸의 버튼으로 남쪽 끝 박스에 들일 수 있다 — 하나씩 또는 전부, 박스가 없는 판·추축에는 버튼이 없다', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
     for (let i = 0; i < 80 && actingSideOf(s.pos) !== 'allied'; i++) s = advanceStep(ctx, autoLoss(ctx, s));
