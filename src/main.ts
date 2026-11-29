@@ -1811,6 +1811,12 @@ function renderActions(): void {
         : '<div>받은 보충: <span class="muted">없음</span></div>');
     }
     else parts.push(replRow(p));
+    // 쓰지 않은 보충은 이 페이즈가 끝나면 사라지는 타이틀: 남았으면 넘기기 전에 알림
+    if (ctx.rules.replsExpireEndOfPhase && ph === acting()) {
+      const pools = [p, ...(ctx.rules.replGroupOf ? ctx.rules.replGroups[ph].map((g) => game.replsGroup?.[g]).filter(Boolean) : [])] as (typeof p)[];
+      const n = pools.reduce((a, q) => a + q.pax + q.eq + q.choice + q.air, 0);
+      if (n) parts.push(`<div class="bad">⚠ 쓰지 않은 보충 ${n}개는 '다음 단계'로 넘기면 사라짐 (저장 불가) — 아래 '재건'으로 먼저 쓰세요${!counters ? ' (보충 카운터 없이 바로 재건)' : ''}</div>`);
+    }
     if (counters) parts.push(`<div class="muted">재건 (13.5a): 보충 카운터(Pax·Eq)를 전투 모드 사령부 2헥스 안으로 옮긴 뒤 그 헥스를 고르고 '재건' — 죽은 유닛은 그 헥스에 다시 놓이고, 감소 유닛은 그 헥스에 있어야 함${ctx.rules.replsExpireEndOfPhase ? '. 쓰지 않은 보충은 이 페이즈가 끝나면 사라짐' : ''}</div>`);
     const dead = game.units.filter((u) => u.side === ph && u.dead && !u.noRebuild);
     const reduced = selHex ? unitsAt(selHex).filter((u) => u.side === ph && u.stepsLost > 0) : [];

@@ -384,7 +384,8 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
     const side = phasingSide(s.pos)!;
     const groups = ctx.rules.replGroupOf ? ctx.rules.replGroups[side] : [];
     const pools = [s.repls[side], ...groups.map((g) => s.replsGroup?.[g]).filter((x): x is NonNullable<typeof x> => !!x)];
-    if (pools.some((p) => p.pax || p.eq || p.air || p.choice)) logp(s, '쓰지 않은 보충 소멸 (저장 불가)');
+    const unused = pools.reduce((a, p) => ({ pax: a.pax + p.pax, eq: a.eq + p.eq, air: a.air + p.air, choice: a.choice + p.choice }), { pax: 0, eq: 0, air: 0, choice: 0 });
+    if (unused.pax || unused.eq || unused.air || unused.choice) logp(s, `쓰지 않은 보충 소멸 (저장 불가): ${[["Pax", unused.pax], ["Eq", unused.eq], ["Air", unused.air], ["선택", unused.choice]].filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ')}`);
     s.repls[side] = { pax: 0, eq: 0, air: 0, choice: 0 };
     for (const g of groups) if (s.replsGroup?.[g]) s.replsGroup[g] = { pax: 0, eq: 0, air: 0, choice: 0 };
     // 보충 카운터도 이 페이즈가 끝나면 사라짐 (저장 불가)
