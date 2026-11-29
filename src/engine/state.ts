@@ -453,6 +453,8 @@ export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexI
   const s = clone(prev);
   const units = unitIds.map((id) => unitById(s, id));
   for (const u of units) { const c = canMove(s, u); if (!c.ok) throw new RuleError(`${u.name}: ${c.reason}`); }
+  // 6.1f: 함께 움직이는 묶음은 한 헥스에서 출발 — 서로 다른 헥스의 유닛을 한 번에 보내면 '갈 수 없는 헥스' 대신 이유를
+  if (new Set(units.map((u) => u.hex)).size > 1) throw new RuleError(`고른 유닛이 서로 다른 헥스에 있음 (${[...new Set(units.map((u) => u.hex))].join(', ')}) — 한 스택씩 옮기세요 (6.1f)`);
   if (s.activeIds.length && !unitIds.every((id) => s.activeIds.includes(id))) finishActive(s);
   const mc = moveContext(s)!;
   const reach = reachable(s, ctx.map, units, mc.phase, ctx.rules.forbiddenHex);

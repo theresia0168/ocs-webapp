@@ -941,6 +941,13 @@ async function flyMissionTo(type: MissionType, ids: string[], tgt: string): Prom
   render();
 }
 
+/** 9.13b: 공격 헥스가 셋 이상이거나 두 곳이 서로 붙어 있지 않으면 돌파 결과(e)가 나와도 돌파 마커가 붙지 않음 — 선언 전에 알림 */
+function exploitNote(chosen: Unit[]): string {
+  if (step().id !== 'cb.combat') return '';
+  const hexes = [...new Set(chosen.map((u) => u.hex).filter(Boolean) as HexId[])];
+  if (hexes.length <= 1 || (hexes.length === 2 && hexDistance(hexes[0]!, hexes[1]!) === 1)) return '';
+  return `<div class="afnote" style="color:#ffb06b">⚠ 이 공격은 돌파 결과(e)가 나와도 돌파 마커가 붙지 않음 — 공격 헥스 ${hexes.length}곳${hexes.length === 2 ? '이 서로 붙어 있지 않음' : ''} (서로 붙은 두 헥스 이하에서만, 9.13b)</div>`;
+}
 /** 후퇴 도착지 중 적 ZOC를 지나야 하는 곳: '적 ZOC n곳 — DG, 이미 DG면 스텝 손실 (9.12e)' (지도 위 마우스·고르기 안내에) */
 function retreatNotes(opts: Array<{ dest: HexId; zocEntries: number }>): Map<HexId, string> {
   return new Map(opts.filter((o) => o.zocEntries > 0).map((o) => [o.dest, `적 ZOC ${o.zocEntries}곳 지남 — DG, 이미 DG면 1스텝 손실 (9.12e)`]));
@@ -1942,7 +1949,7 @@ function attackPanel(t: AttackTarget): string {
     try {
       const p = previewAttack(game, ctx, chosen.map((u) => u.id), t.hex);
       const need = attackSupplyNeed(game, ctx, chosen);
-      const sup = `공격 보급 ${fmtTokens(need.tokens)} (스텝당 1T, 12.4)${need.internal.length ? ` · 보급이 모자라 내부 비축 사용: ${esc(need.internal.join(', '))}` : ''}`;
+      const sup = `공격 보급 ${fmtTokens(need.tokens)} (스텝당 1T, 12.4)${need.internal.length ? ` · 보급이 모자라 내부 비축 사용: ${esc(need.internal.join(', '))}` : ''}${exploitNote(chosen)}`;
       // 4.9b: 방어측 전투력·AR·승산은 판정 때만 (최종 합) — 선언 때는 내 쪽 표시 전투력과 공개 정보(지형·진지·보이는 맨 위 유닛)만
       const raw = chosen.reduce((x, u) => x + face(u).strength, 0);
       pv = `<div>공격 유닛 표시 전투력 합 <b>${raw}</b> · 방어 헥스 지형 ${CAT_KO[p.cat]}${p.hedgehog ? ` · 진지 ${p.hedgehog}` : ''}${top ? ` · 보이는 방어 유닛 ${esc(top.name)}` : ''}</div><div class="muted">지형·대전차 효과를 넣은 최종 전투력과 방어측 전투력·AR·승산은 판정 때 공개 (4.9b)</div><div>${sup}</div><div class="btns">${btn('전투 결과표 열기', `chart:crt:${raw}::${p.cat}::${p.hedgehog}`, '방어 전투력은 알 수 없음')}</div>`;
@@ -2837,7 +2844,7 @@ function renderCombatFight(): void {
         zone = `<div class="aflbl">공격 유닛 표시 전투력 합</div><div class="afcalc">${raw} : ?</div>`
           + `<div class="afnote">방어 헥스 지형 ${CAT_KO[pv.cat]} (${esc(pv.defTerrain.label)})${pv.hedgehog ? ` · 진지 ${pv.hedgehog}` : ''}</div>`
           + arPickHtml(chosen, ar, 'a', mine, '공격측 AR 유닛 선언 (9.6 — 공격측이 먼저 밝힘)')
-          + `<div class="afnote">지형·강 헥스변·대전차 효과를 넣은 최종 전투력과 방어측 전투력·AR·승산은 판정 때 공개됩니다 (4.9b)</div>${sup}`;
+          + `<div class="afnote">지형·강 헥스변·대전차 효과를 넣은 최종 전투력과 방어측 전투력·AR·승산은 판정 때 공개됩니다 (4.9b)</div>${sup}${exploitNote(chosen)}`;
         btns += btn('전투 결과표', `chart:crt:${raw}::${pv.cat}::${pv.hedgehog}`, '전투 결과표 열기 (방어 전투력은 알 수 없음)');
       } catch (e) { zone = `<div class="bad">${esc((e as Error).message)}</div>`; }
     }
