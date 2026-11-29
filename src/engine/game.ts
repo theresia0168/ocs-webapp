@@ -655,7 +655,11 @@ export interface NoticeStep {
   /** 이 굴림의 대상 유닛 (화면이 카운터 그림으로 보여 줌) */
   unitIds?: string[];
 }
-export interface Notice { title: string; lines: string[]; tone?: 'info' | 'roll' | 'warn'; steps?: NoticeStep[]; /** 시나리오 소개 (화면에서 카드로) */ intro?: boolean }
+export interface Notice {
+  title: string; lines: string[]; tone?: 'info' | 'roll' | 'warn'; steps?: NoticeStep[]; /** 시나리오 소개 (화면에서 카드로) */ intro?: boolean;
+  /** 4.9a: 이 진영만 lines를 다 봄 — 안개를 켜고 상대가 보면 publicLines만 (예: 보급 페이즈의 탄약 재비축·SP 지출) */
+  owner?: Side; publicLines?: string[];
+}
 export function notify(s: GameState, title: string, lines: string[], tone: Notice['tone'] = 'info', steps?: NoticeStep[]): void {
   const MAX = 14;
   const shown = lines.length > MAX ? [...lines.slice(0, MAX), `… 외 ${lines.length - MAX}건 (기록 참고)`] : lines;

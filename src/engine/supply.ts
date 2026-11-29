@@ -795,6 +795,13 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
   const head = lines.filter((l) => l.startsWith('보급 페이즈:'));
   const rest = lines.filter((l) => !l.startsWith('보급 페이즈:'));
   notify(s, `${side === 'allied' ? '연합' : '추축'} 보급 페이즈 결과 (12.0)`, [...head, ...(rest.length ? rest : ['보급 부족 유닛 없음'])], oos.length ? 'warn' : 'info', rollSteps);
+  // 4.9a: 내부 비축(탄약)·SP 지출은 소유자만 — 보급 부족 표시와 손실 판정은 공개. 기록 줄도 소유자 비공개로 표시
+  const priv = (l: string) => /탄약|재비축|보급 포인트로 일반 보급|SP로 먹|편제는 같은 HQ/.test(l);
+  const nt = s.notices?.[s.notices.length - 1];
+  if (nt) { nt.owner = side; nt.publicLines = [...head, ...rest.filter((l) => !priv(l))]; if (nt.publicLines.length === head.length) nt.publicLines.push('보급 부족 유닛 없음'); }
+  const tags: Record<number, Side> = { ...(s.logPriv ?? {}) };
+  for (let i = logStart; i < s.log.length; i++) if (priv(s.log[i]!)) tags[i] = side;
+  s.logPriv = tags;
 }
 
 /**

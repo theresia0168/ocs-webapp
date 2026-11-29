@@ -3349,6 +3349,13 @@ describe('탄약 재비축 (12.10e)', () => {
     expect(g.units.filter((u) => u.internal === 'ok').length).toBe(1);
     expect(g.dumps.reduce((a, d) => a + d.tokens, 0)).toBe(0);
     expect(g.log.some((l) => l.includes('12.10e C'))).toBe(true);
+    // 4.9a: 탄약 재비축 줄은 소유자 비공개 — 알림의 공개 줄에 없고, 기록 줄에 진영 표시
+    const n = g.notices!.find((x) => /보급 페이즈 결과/.test(x.title))!;
+    expect(n.owner).toBe('allied');
+    expect(n.lines.some((l) => /재비축/.test(l))).toBe(true);
+    expect(n.publicLines!.some((l) => /재비축/.test(l))).toBe(false);
+    const i = g.log.findIndex((l) => /재비축/.test(l));
+    expect(g.logPriv?.[i]).toBe('allied');
   });
   it('직접 보급과 사령부 보급으로 같은 저장소가 두 번 닿아도 두 배로 세지 않음', () => {
     const ctx = ctxOf(synth({}, [], 12));

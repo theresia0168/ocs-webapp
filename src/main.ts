@@ -206,6 +206,10 @@ function takeNotices(next: GameState, prevLogLen: number | null): void {
   if (fresh.length) noticeQ.push({ title: '결과', lines: fresh.length > 14 ? [...fresh.slice(0, 14), `… 외 ${fresh.length - 14}건 (기록 참고)`] : fresh, tone: 'roll' });
 }
 
+/** 4.9a: 소유 진영이 정해진 알림(owner)은 안개를 켜고 상대가 볼 때 공개 줄만 */
+function noticeLines(n: Notice, fv: Side | null): string[] {
+  return n.owner && fv && fv !== n.owner && n.publicLines ? n.publicLines : n.lines;
+}
 /** 지금 보고 있는 알림의 단계 (steps가 있으면 0..n-1, n = 요약) */
 let noticeStep = 0;
 /** 주사위 굴리기 애니메이션을 이미 한 단계 (다시 그릴 때 또 굴리지 않게) */
@@ -311,8 +315,8 @@ function renderNotice(): void {
   // 요약 (단계가 있었으면 표로)
   const body = steps.length
     ? `<table class="ntab">${steps.map((s2) => `<tr><td>${stepCounters(s2, fv, false, true)}${esc(fz(s2.place))}</td><td class="dd">${s2.dice.length ? s2.dice.map((d) => dieHTML(d, 'mini')).join('') : '<span class="muted">—</span>'}</td><td><span class="chip sev${Math.min(3, s2.severity ?? 0)}">${esc(fz(s2.result))}</span></td></tr>`).join('')}</table>`
-      + n.lines.filter((l) => !steps.some((s2) => l.includes(s2.place.split(' ')[0]!))).slice(0, 3).map((l) => `<div class="nl muted">${esc(fz(l))}</div>`).join('')
-    : n.intro ? introCard(n) : noticeLinesHtml(n.lines.map(fz));
+      + noticeLines(n, fv).filter((l) => !steps.some((s2) => l.includes(s2.place.split(' ')[0]!))).slice(0, 3).map((l) => `<div class="nl muted">${esc(fz(l))}</div>`).join('')
+    : n.intro ? introCard(n) : noticeLinesHtml(noticeLines(n, fv).map(fz));
   el.innerHTML = `<div class="nt">${icon} ${esc(fz(n.title))}${steps.length ? '<span class="cnt">요약</span>' : ''}</div>${body}`
     + `<div class="nf">${noticeQ.length > 1 ? '<button data-notice="all" title="Esc">모두 확인</button>' : ''}<button class="primary" data-notice="one">확인 (Enter)</button></div>${cnt}`;
 }
