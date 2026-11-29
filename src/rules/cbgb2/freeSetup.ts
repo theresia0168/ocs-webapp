@@ -144,6 +144,21 @@ export function freeSetupTodo(s: GameState): Array<{ text: string; note?: string
   return out;
 }
 
+/**
+ * 게임 전 배치 창에 보일 묶음 (엔진의 titleTrays): 지금 차례인 진영의 자유 배치 유닛을 조건별로 — 묶음 제목이 조건 글.
+ * 상대 진영 것은 보이지 않는다 (viewer가 있으면 그 진영 것만)
+ */
+export function freeSetupTrays(s: GameState, viewer: Side | null): Array<{ place: string; title: string; side: Side; unitIds: string[] }> {
+  const out: ReturnType<typeof freeSetupTrays> = [];
+  for (const side of placing(s)) {
+    if (viewer && viewer !== side) continue;
+    const by = new Map<string, string[]>();
+    for (const u of freeSetupLeft(s, side)) { const t = ruleOf(s, u)?.text ?? '시나리오의 배치 지시대로'; (by.get(t) ?? by.set(t, []).get(t)!).push(u.id); }
+    for (const [text, unitIds] of by) out.push({ place: FREE_SETUP_BOX[side], side, unitIds, title: `자유 배치 ${unitIds.length}개 — ${text}` });
+  }
+  return out;
+}
+
 /** 할 일 칸의 '자동으로 놓기' 버튼이 내는 타이틀 명령 */
 export const FREE_AUTO_CMD = 'freeSetupAuto';
 

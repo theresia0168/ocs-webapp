@@ -2537,6 +2537,13 @@ describe('자유 배치 (시나리오 시작)', () => {
     expect(freeSetupProblem(s, map, u, ge.hex!)).toBeNull();
     expect(freeSetupProblem(s, map, u, empty)).toMatch(/지도 B의 다른 추축 유닛/);
     if (geE) expect(freeSetupProblem(s, map, u, geE.hex!)).toMatch(/지도 B/);
+    // 게임 전 배치 창의 묶음 (titleTrays): 지금 차례인 추축 것만, 제목이 조건 글
+    const trays = CBGB2_RULES.titleTrays!(s, null);
+    expect(trays.length).toBe(1);
+    expect(trays[0]).toMatchObject({ place: 'box:추축 자유 배치', side: 'axis' });
+    expect(trays[0]!.unitIds.length).toBe(9);
+    expect(trays[0]!.title).toMatch(/자유 배치 9개 — 지도 B의 다른 추축 유닛이 있는 헥스에/);
+    expect(CBGB2_RULES.titleTrays!(s, 'allied')).toEqual([]);
     // 할 일 칸에 안내가 뜬다
     expect(CBGB2_RULES.titleTodos!(s, ctx).map((t) => t.text).join(' ')).toMatch(/자유 배치 9개 남음 — '추축 자유 배치' 박스의 유닛을 고르고/);
     // 박스에서 유닛을 고르면 놓을 수 있는 헥스가 강조되고, 그 헥스를 누르면 놓인다 (boxToMap 명령)
