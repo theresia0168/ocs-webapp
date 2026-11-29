@@ -20,7 +20,7 @@ import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { currentRE, type Side, type Unit } from '../../engine/units';
 import { cbOutsideArea } from './area';
-import { cbPeek } from './state';
+import { cbPeek, cbRailBound, cbRailHex } from './state';
 import type { CbFeature } from './feature';
 
 export const FREE_SETUP_BOX: Record<Side, string> = { axis: 'box:추축 자유 배치', allied: 'box:소련 자유 배치' };
@@ -75,6 +75,7 @@ export function freeSetupProblem(s: GameState, map: MapData, u: Unit, hex: HexId
   const h = map.hex(hex);
   if (!h || !map.isLand(hex) || cbOutsideArea(hex, s)) return '플레이 구역 안의 육지 헥스에만';
   if (s.units.some((x) => x.side !== u.side && x.hex === hex && !x.dead)) return '적 유닛이 있는 헥스';
+  if (cbRailBound(u) && !cbRailHex(map, hex)) return '열차포는 철도 헥스에만';
   const rule = ruleOf(s, u);
   if (rule && !rule.unchecked) {
     if (rule.board && !hex.startsWith(rule.board)) return rule.text;
@@ -174,7 +175,12 @@ export function freeSetupAuto(s: GameState, map: MapData | null, side: Side, onl
   for (const u of freeSetupMust(s, side)) {
     if (only && !only.has(u.id)) continue; // 배치 창의 한 묶음만
     const friendly = [...new Set(s.units.filter((x) => x.side === side && !x.dead && !!x.hex && !x.hex.startsWith('box:') && x.kind !== 'transport').map((x) => x.hex!))].filter((h) => !freeSetupProblem(s, map, u, h));
-    const cand = (friendly.length ? friendly : freeSetupTargets(s, map, [u.id]) ?? []).sort((a, b) => stackRE(s, a, side) - stackRE(s, b, side) || a.localeCompare(b));
+    // 아군 유닛이 있는 헥스 가운데 놓을 수 있는 곳이 없으면 (예: 열차포인데 아군이 철도 위에 없음) 아군 유닛에 가장 가까운 가능한 헥스로 — 적진 한가운데의 철도에 놓이지 않게
+    const mine = s.units.filter((x) => x.side === side && !x.dead && !!x.hex && !x.hex.startsWith('box:') && x.kind !== 'transport').map((x) => map.hex(x.hex!)?.px).filter((p): p is { x: number; y: number } => !!p);
+    const near = (h: HexId): number => { const p = map.hex(h)!.px; let best = Infinity; for (const q of mine) { const d = (p.x - q.x) ** 2 + (p.y - q.y) ** 2; if (d < best) best = d; } return best; };
+    const cand = friendly.length
+      ? friendly.sort((a, b) => stackRE(s, a, side) - stackRE(s, b, side) || a.localeCompare(b))
+      : (freeSetupTargets(s, map, [u.id]) ?? []).map((h) => [near(h), h] as const).sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])).map((x) => x[1]);
     if (cand[0]) put(s, u, cand[0]);
   }
 }

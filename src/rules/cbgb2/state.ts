@@ -51,6 +51,11 @@ export interface CbScenarioInfo {
   noMainEffort?: boolean;
   area?: CbArea;
 }
+/** 열차포 (RR Arty·RR Mortar Arty — MA 0, 철도로만 다닌다): 철도 헥스에만 놓을 수 있다. 철도 공병(RR Bn)·NKVD 철도 경비 연대는 아니다 */
+export const cbRailBound = (u: { name: string }): boolean => /\bRR (Mortar )?Arty\b/.test(u.name);
+/** 철도가 지나는 헥스인가 (철도 헥스변이 하나라도 닿아 있음) */
+export const cbRailHex = (map: { neighbors(h: HexId): HexId[]; side(a: HexId, b: HexId): { railroad?: unknown } | null | undefined }, hex: HexId): boolean => map.neighbors(hex).some((n) => !!map.side(hex, n)?.railroad);
+
 export const cbScenario = (s: GameState): CbScenarioInfo | undefined => s.scenario as CbScenarioInfo | undefined;
 
 /** 타이틀 전용 상태 (GameState에 얹는다: s.cb) */

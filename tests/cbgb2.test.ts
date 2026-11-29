@@ -1,6 +1,6 @@
 // Case Blue + GBII: 데이터가 엔진에 올라가는지, 시나리오가 끝까지 진행되는지 점검
 import { airSetsOfLabel } from '../src/scenarios/cbgb2';
-import { cbPaxAvailable, cbTakePax } from '../src/rules/cbgb2/state';
+import { cbPaxAvailable, cbRailBound, cbTakePax } from '../src/rules/cbgb2/state';
 import { holder } from '../src/rules/cbgb2/control';
 import { applyCommand, cmd } from '../src/engine/commands';
 import { readFileSync } from 'node:fs';
@@ -3401,6 +3401,45 @@ describe('Case Blue + GBII 시나리오', () => {
       expect(isArrivalPick(s, [mine.id, theirs.id])).toBe(false);
     }
   });
+
+  it('열차포(RR Arty)는 철도 헥스에만: 자유 배치의 초록 헥스·직접 놓기·자동으로 놓기, 증원 진입 헥스도 — 철도 공병·NKVD 철도 경비 연대는 아니다', () => {
+    expect(['Sv RR Arty Rgt', 'Ge 459 RR Arty Bn', 'Ge Dora RR Arty', 'Ge Odin RR Mortar Arty', 'Ge Thor RR Mortar Arty (v2)'].every((name) => cbRailBound({ name }))).toBe(true);
+    expect(['Ge I/1 RR Bn', 'Sv 53 NKVD RR Sec Rgt', 'Sv Arty Bde', 'Ge Bryansk Train'].some((name) => cbRailBound({ name }))).toBe(false);
+    const onRail = (h: string) => map.neighbors(h).some((n) => !!map.side(h, n)?.railroad);
+    // 자유 배치 박스에 열차포가 있는 시나리오를 찾아, 놓을 수 있는 곳과 자동 배치 결과를 본다
+    let seen = 0;
+    for (const e of index) {
+      let s = beginGame(ctx, build(e.id));
+      for (let guard = 0; guard < 2 && s.setupPhase; guard++) {
+        const side = s.setupPhase.order[s.setupPhase.idx]!;
+        const rr = freeSetupLeft(s, side).filter(cbRailBound);
+        if (rr.length) {
+          seen++;
+          const hx = CBGB2_RULES.boxes!.exitTargets(s, ctx, [rr[0]!.id], [])!;
+          expect(hx.length, e.id).toBeGreaterThan(0);
+          expect(hx.every(onRail), e.id).toBe(true);
+          const off = s.units.find((u) => u.side === side && onMap(u) && !onRail(u.hex!))!;
+          expect(freeSetupProblem(s, map, rr[0]!, off.hex!), e.id).toMatch(/열차포는 철도 헥스에만/);
+          const t = CBGB2_RULES.titleTrays!(s, side).find((x) => x.unitIds.includes(rr[0]!.id))!;
+          s = applyCommand(ctx, s, cmd('titleCmd', t.auto!.cmd, ...(t.auto!.args as Array<string | number>)));
+          for (const u of rr) { const now = s.units.find((x) => x.id === u.id)!; expect(onMap(now) && onRail(now.hex!), `${e.id} ${u.name} → ${now.hex}`).toBe(true); }
+        }
+        s = autoSetupAll(ctx, s);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+    // 증원 박스의 열차포: 진입 헥스 가운데 철도 헥스만
+    const g = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    const rr = g.units.find((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied && cbRailBound(u))!, other = g.units.find((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied && !cbRailBound(u) && u.kind !== 'transport')!;
+    expect([rr, other].every(Boolean)).toBe(true);
+    rr.arrivesTurn = undefined; other.arrivesTurn = undefined;
+    const a = CBGB2_RULES.boxes!.exitTargets(g, ctx, [rr.id], [])!, b = CBGB2_RULES.boxes!.exitTargets(g, ctx, [other.id], [])!;
+    expect(a.length).toBeGreaterThan(0);
+    expect(a.every(onRail)).toBe(true);
+    expect(b.length).toBeGreaterThan(a.length);
+    const noRail = b.find((h) => !onRail(h))!;
+    expect(() => applyCommand(ctx, g, cmd('boxToMap', [rr.id], [], noRail))).toThrow(/열차포는 철도 헥스에만/);
+  }, 120000);
 
   it("도착표의 교환 (추축 'X becomes Y'): 그 날짜의 증원 페이즈 알림에 옛 유닛을 빼라는 줄이 뜬다 — 그 지도 세트를 쓰는 판에만", () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));

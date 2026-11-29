@@ -14,7 +14,7 @@ import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { currentRE, type Side, type Unit } from '../../engine/units';
 import type { CbFeature } from './feature';
-import { cbMarkers, cbPeek } from './state';
+import { cbMarkers, cbPeek, cbRailBound, cbRailHex } from './state';
 
 /** 증원 박스 (src/scenarios/cbgb2.ts의 CB_ARRIVAL_BOX와 같다) */
 export const ARRIVAL_BOX: Record<Side, string> = { axis: 'box:추축 증원', allied: 'box:소련 증원' };
@@ -59,7 +59,8 @@ export function arrivalTargets(s: GameState, map: MapData, unitIds: string[]): H
   const us = unitIds.map((id) => arrived(s, id)!);
   const { all, list } = entryOf(s, map, us[0]!.side);
   if (!all.length) return null;
-  return all.filter((h) => !arrivalLimitProblem(s, map, us, h, list)); // 1.8c 한도가 찬 제한 진입점은 뺀다
+  const rail = us.some(cbRailBound); // 열차포는 철도 헥스로만 들어온다
+  return all.filter((h) => !arrivalLimitProblem(s, map, us, h, list) && (!rail || cbRailHex(map, h))); // 1.8c 한도가 찬 제한 진입점은 뺀다
 }
 
 // 화면은 같은 상태로 여러 번 묻는다 (고를 때마다·그릴 때마다) — 철도 연결 판정이 무거우니 상태 객체마다 한 번만 구한다.
@@ -84,6 +85,7 @@ export function arrivalExit(s: GameState, map: MapData, unitIds: string[], hex: 
   const entry = isEntryHex(s, map, us[0]!.side, hex);
   const over = entry ? arrivalLimitProblem(s, map, us, hex, list) : null;
   if (over) throw new RuleError(`${hex}: ${over}`);
+  if (entry && us.some(cbRailBound) && !cbRailHex(map, hex)) throw new RuleError(`${hex}: 열차포는 철도 헥스에만`);
   if (!entry) throw new RuleError(`${hex}: 증원 진입 헥스가 아님 — 열린 진입 도시나 지도 가장자리의 철도·도로 헥스로만, 적 유닛이 있는 헥스 불가 (1.8). 책자가 헥스를 따로 정한 유닛은 '수동 배치'로`);
   for (const id of unitIds) {
     const u = arrived(s, id)!;
