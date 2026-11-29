@@ -3703,5 +3703,13 @@ describe('할 것이 없는 돌파 페이즈 넘기기 (11.0)', () => {
     expect(currentStep(advanceSkippingIdle(ctx, sup).pos).id).toBe('cb.combat');
     const oldSup = structuredClone(sup); delete oldSup.skipIdleSteps;
     expect(currentStep(advanceSkippingIdle(ctx, oldSup).pos).id).toBe('cb.barrage');
+    // 정비 페이즈(수준 2): 비활성 항공기·공수 유닛이 없으면 넘김. 수준 1로 만든 판은 멈춤
+    const fp = goto(ctx, mk(), 'firstPlayer');
+    expect(currentStep(advanceSkippingIdle(ctx, fp).pos).id).toBe('reinforcement');
+    const lv1 = structuredClone(fp); lv1.skipIdleSteps = true;
+    expect(currentStep(advanceSkippingIdle(ctx, lv1).pos).id).toBe('refit');
+    const para = structuredClone(fp); para.units.find((u) => u.side === phasingSide({ ...fp.pos, playerTurn: 1, stepIndex: 0 }))!.para = true;
+    const planCtx: Ctx = { ...ctx, rules: { ...ctx.rules, airDrop: undefined } }; // Sicily II는 연합 공수 계획을 생략(3.3b) — 계획이 있는 일반 규칙으로
+    expect(currentStep(advanceSkippingIdle(planCtx, para).pos).id).toBe('refit');
   });
 });

@@ -66,7 +66,7 @@ export function newGame(i: NewGameInput): GameState {
     repls: { axis: { pax: 0, eq: 0, air: 0, choice: 0 }, allied: { pax: 0, eq: 0, air: 0, choice: 0 } },
     dropPlans: [], pending: null, activeIds: [], log: [], nextId: 1000,
     supplyArrivals: i.supplyArrivals ?? [], breakdownTemplates: i.breakdownTemplates ?? {},
-    reservePool: true, skipIdleExploit: true, skipIdleSteps: true,
+    reservePool: true, skipIdleExploit: true, skipIdleSteps: 2,
   };
   logp(s, `게임 시작: ${describeStep(s)}`);
   return s;
@@ -795,6 +795,13 @@ function idleSkipReason(ctx: Ctx, s: GameState, stepId: string, side: Side): { k
     return { key: 'mv.barrage', why: `항공/함선 포격 단계: ${sideKo(side)}에 활성 항공기·지도 위 함선이 없어 넘김` };
   if (stepId === 'cb.barrage' && !air() && !ships() && !B.barrageTargetHexes(s, side).size)
     return { key: 'cb.barrage', why: `포병 포격 단계: ${sideKo(side)}에 쏠 수 있는 적 헥스·활성 항공기·함선이 없어 넘김 (10.0)` };
+  // 2: 정비할 비활성 항공기도, 세우거나 고칠 공수 강하 계획(14.10b·c)도 없으면 정비 페이즈를 넘김
+  if (stepId === 'refit' && Number(s.skipIdleSteps) >= 2) {
+    const inactive = s.aircraft.some((a) => a.side === side && !a.dead && !a.active && a.base && a.arrivesTurn === undefined);
+    const planning = !ctx.rules.airDrop?.noPlanning?.includes(side)
+      && (s.units.some((u) => u.side === side && u.para && !u.dead) || s.dropPlans.some((p) => s.units.find((u) => u.id === p.unitId)?.side === side));
+    if (!inactive && !planning) return { key: 'refit', why: `항공 유닛 정비 페이즈: ${sideKo(side)}에 정비할 비활성 항공기·공수 강하 계획이 없어 넘김 (15.0, 14.10b)` };
+  }
   return null;
 }
 
