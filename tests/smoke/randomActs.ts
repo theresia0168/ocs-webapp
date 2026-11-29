@@ -43,6 +43,11 @@ export function randomExtras(ctx: Ctx, s: GameState, r: () => number, counts: Re
   const st = currentStep(s.pos), side = actingSide(s.pos);
   if (!side || s.pending || s.pendingLoss || s.pendingDisplace || s.airCombat) return s;
   const bump = (k: string, b: GameState, a: GameState) => { if (a !== b) counts[k] = (counts[k] ?? 0) + 1; return a; };
+  // 증원 페이즈: 남은 증원을 타이틀 자동 배치로 (GameRules.autoArrivals — 다 놓아야 넘어가는 타이틀)
+  if (st.id === 'reinforcement' && ctx.rules.autoArrivals) {
+    const b0 = s; try { const t = structuredClone(s); ctx.rules.autoArrivals(t, ctx, side); s = t; } catch (e) { if (!(e instanceof RuleError)) throw e; }
+    if (JSON.stringify(b0.units.map((u) => u.hex)) !== JSON.stringify(s.units.map((u) => u.hex))) counts.arrivals = (counts.arrivals ?? 0) + 1;
+  }
   // 5.7g: 이동 단계가 끝날 때 예비 모드 유닛은 진지와 같은 헥스에 있을 수 없음 — 사람처럼 정리 (해제·모드 바꾸기·진지 밖으로)
   if (st.groundMove) {
     for (const u of s.units.filter((x) => x.side === side && onMap(x) && !x.dead && x.mode === 'reserve' && hedgehogAt(s, x.hex!))) {

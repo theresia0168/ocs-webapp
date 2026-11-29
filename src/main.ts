@@ -1061,6 +1061,7 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
   const boxS = [...selShip].filter((id) => game.ships.find((x) => x.id === id)?.hex?.startsWith('box:'));
   if (boxU.length || boxS.length) {
     if (run(cmd('boxToMap', boxU.map((u) => u.id), boxS, hex))) { sel.clear(); selShip.clear(); selBox = null; selHex = hex; }
+    else selHex = hex; // 놓을 수 없는 헥스: 고른 채로 그 헥스를 골라 둠 — '수동 배치 (규칙 무시)'가 이 헥스로
     render(); return;
   }
   const units = selUnits();
@@ -3373,7 +3374,19 @@ function renderArrivalWin(el: HTMLElement, a: { side: Side; box: string; units: 
   const strip = a.units.map((u) => `<img src="${esc(counterUrl(faceImage(u) ?? ''))}" class="${sel.has(u.id) ? 'sel' : ''}" data-pick="u:${u.id}" title="${esc(u.name)}">`).join('');
   el.innerHTML = head
     + `<div class="swgrps"><div class="swgrp"><h5>기다리는 증원 <span class="n">${a.units.length}개</span>${btn('모두 고르기', 'arrsel:all', '고른 유닛을 한 헥스에 함께 놓음 (진입 한도가 있으면 엔진이 거절)')}${picked ? btn('고르기 풀기', 'arrsel:none') : ''}</h5><div class="setupstrip">${strip}</div>`
-    + `<div class="muted">지도의 초록 진입 헥스로 끌어다 놓거나, 고르고 초록 헥스 누르기${picked ? ` — <b>${picked}개 고름</b>` : ''}</div>${where ? `<div class="muted">들어올 수 있는 곳: ${esc(where)}</div>` : ''}</div></div>`;
+    + `<div class="muted">지도의 초록 진입 헥스로 끌어다 놓거나, 고르고 초록 헥스 누르기${picked ? ` — <b>${picked}개 고름</b>` : ''}</div>${where ? `<div class="muted">들어올 수 있는 곳: ${esc(where)}</div>` : ''}</div></div>`
+    + arrivalFoot(a.side);
+}
+/** 증원 배치 창 아래 줄: 다음 단계를 막는 이유(타이틀 blockAdvance)와 자동 배치·수동 배치 */
+function arrivalFoot(side: Side): string {
+  let why: string | null = null;
+  try { why = ctx.rules.blockAdvance?.(game, ctx) ?? null; } catch { why = null; }
+  const picked = [...sel].filter((id) => U(id)?.hex?.startsWith('box:'));
+  const b = [
+    picked.length ? btn(`고른 ${picked.length}개 수동 배치 (규칙 무시)`, 'boxplace', '지도에서 헥스를 누른 뒤 — 진입 헥스가 아닌 곳(도착 책자가 헥스를 따로 정한 유닛 등) 바로잡기용') : '',
+    ctx.rules.autoArrivals ? btn('남은 증원 자동 배치', 'arrauto', '규칙에 맞는 진입 헥스에 나눠 놓음') : '',
+  ].join('');
+  return why || b ? `<div class="swfoot">${why ? `<span class="swwhy">⚠ ${esc(why)}</span>` : ''}${b}</div>` : '';
 }
 
 /** 배치 창을 지도 칸의 아래쪽 가운데에 붙임 (지도 폭에 맞춰). 지도 칸 크기가 바뀌면(하단 기록 칸 접기·펴기, 패널 폭 조절, 창 크기) 따라 움직임 */
@@ -4144,6 +4157,7 @@ async function onAct(a: string): Promise<void> {
     case 'setupsel': { selAir.clear(); sel.clear(); for (const p2 of game.aircraft) if (p2.setup === a.slice(9) && !p2.dead) selAir.add(p2.id); render(); break; }
     case 'setupdone': if (run(cmd('finishSetupSide'))) { selAir.clear(); sel.clear(); } render(); break;
     case 'setupfold': setupFold = !setupFold; render(); break;
+    case 'arrauto': { const w = arrivalWaiting(); if (w && run(cmd('autoArrivals', w.side))) sel.clear(); render(); break; }
     case 'arrsel': { const w = arrivalWaiting(); sel.clear(); selShip.clear(); selAir.clear(); if (w && x === 'all') { for (const u of w.units) sel.add(u.id); selBox = w.box; selHex = null; } render(); break; }
     case 'trayauto': {
       // 배치 창 묶음의 '자동으로 놓기' (titleTrays.auto) — 창이 그린 것과 같은 목록에서 찾음

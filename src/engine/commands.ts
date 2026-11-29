@@ -41,6 +41,11 @@ const REG = {
   moveUnits, endMove: noCtx(endMove), overrun: Actions.overrun,
   changeMode, releaseReserve: noCtx(releaseReserve), modeBatch,
   placeFromBox, boxToMap, mapToBox,
+  /** 증원 박스의 남은 증원 자동 배치 (GameRules.autoArrivals) */
+  autoArrivals: (c: Ctx, s: GameState, side: Side): GameState => {
+    if (!c.rules.autoArrivals) throw new RuleError('이 타이틀에는 증원 자동 배치가 없음');
+    const t = JSON.parse(JSON.stringify(s)) as GameState; c.rules.autoArrivals(t, c, side); return t;
+  },
   // 옛 기보 호환: Sicily II 시나리오 5 판정은 이제 titleCmd('landPending'·'dropPending'·'allPending')
   resolvePendingLanding: (c: Ctx, s: GameState, hex: HexId) => Actions.titleCmd(c, s, 'landPending', hex),
   resolvePendingDrop: (c: Ctx, s: GameState, hex: HexId) => Actions.titleCmd(c, s, 'dropPending', hex),

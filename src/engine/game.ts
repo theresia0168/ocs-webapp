@@ -179,6 +179,8 @@ export interface GameRules {
    * 증원 페이즈에 그 박스에서 기다리는 증원을 아래쪽 '증원 배치' 창에 늘어놓는다 (끌어다 놓기·고르고 누르기는 박스 훅 그대로)
    */
   arrivalBoxes?: Partial<Record<Side, string>>;
+  /** 그 진영의 증원 박스에 남은 증원을 규칙대로 자동으로 놓기 (s는 복사본 — 고쳐도 됨). 주면 '증원 배치' 창에 버튼, 명령 'autoArrivals' */
+  autoArrivals?(s: GameState, ctx: { map: MapData; rules: GameRules }, side: Side): void;
   /** 증원표(13.6): 지도 밖 증원 박스로 오는 증원이 실제로 들어올 곳 설명 (예: '1.8 진입 헥스: 서쪽 가장자리·열린 진입 도시'). 없으면 박스 이름만 */
   arrivalWhere?(s: GameState, box: string, side: Side): string | undefined;
   /** 다음 단계로 못 넘어가는 타이틀 전용 이유 (예: 시나리오 5 판정 전). 없으면 null */
