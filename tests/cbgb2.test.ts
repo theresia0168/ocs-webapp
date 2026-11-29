@@ -19,6 +19,7 @@ import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem,
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, arrivalSupplyProblem, arrivalMust, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
+import { emergencyCredit, emergencyPool, emergencyTodo } from '../src/rules/cbgb2/emergency';
 import { TITLES } from '../src/titles';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
@@ -3463,6 +3464,44 @@ describe('Case Blue + GBII 시나리오', () => {
     const noRail = b.find((h) => !onRail(h))!;
     expect(() => applyCommand(ctx, g, cmd('boxToMap', [rr.id], [], noRail))).toThrow(/열차포는 철도 헥스에만/);
   }, 120000);
+
+  it('1.14 비상 증원 풀: 보충표의 Emergency 수만큼 자기 증원 페이즈에 골라 방출 — 증원 박스의 증원이 되고, 수를 다 쓰면 더 못 꺼낸다 (도착표의 방출은 따로)', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    const pool = emergencyPool(s, 'axis');
+    expect(pool.length).toBe(22);
+    expect(emergencyPool(s, 'allied').length).toBe(2);
+    expect(pool.every((u) => !s.units.some((x) => x.id === u.id))).toBe(true); // 판에는 아직 없다
+    // 받은 수가 없으면 버튼이 없다
+    atReinf(s, 'axis');
+    for (const u of s.units) if (u.hex === ARRIVAL_BOX.axis) u.arrivesTurn = s.pos.turn + 50;
+    expect(emergencyTodo(s)).toEqual([]);
+    // 보충표에서 Emergency 2가 나온 것으로
+    cbMarkers(s).emergency!.credit = { side: 'axis', turn: s.pos.turn, n: 2 };
+    const todo = emergencyTodo(s)[0]!;
+    expect(todo.text).toMatch(/추축 비상 증원: 풀의 22개 가운데 2개까지 들여올 수 있음 \(1\.14\)/);
+    expect(CBGB2_RULES.titleTodos!(s, ctx).some((t) => t.text === todo.text)).toBe(true);
+    const btn = todo.buttons[0]!;
+    expect((btn.args[1] as { choices: unknown[] }).choices.length).toBe(22);
+    // 둘을 방출: 증원 박스에 도착한 증원이 되고 (다 놓아야 넘어간다), 풀에서 빠진다
+    const [a, b, c] = pool.map((u) => u.id);
+    s = applyCommand(ctx, s, cmd('titleCmd', btn.cmd, 'table', a!));
+    s = applyCommand(ctx, s, cmd('titleCmd', btn.cmd, 'table', b!));
+    expect(emergencyPool(s, 'axis').length).toBe(20);
+    expect(emergencyCredit(s, 'axis')).toBe(0);
+    expect(arrivalWaiting(s, 'axis').map((u) => u.id).sort()).toEqual([a!, b!].sort());
+    expect(CBGB2_RULES.blockAdvance!(s, ctx)).toMatch(/증원 유닛 2개를 먼저/);
+    // 수를 다 쓰면 거절 — 도착표의 방출은 수와 상관없이 된다
+    expect(() => applyCommand(ctx, s, cmd('titleCmd', btn.cmd, 'table', c!))).toThrow(/다 썼음 \(1\.14\)/);
+    expect(emergencyTodo(s)).toEqual([]);
+    s = applyCommand(ctx, s, cmd('titleCmd', btn.cmd, 'ooa', c!));
+    expect(arrivalWaiting(s, 'axis').length).toBe(3);
+    expect(() => applyCommand(ctx, s, cmd('titleCmd', btn.cmd, 'ooa', c!))).toThrow(/풀에 그 유닛이 없음/);
+    // 다른 단계·상대 차례에는 방출할 수 없다
+    atReinf(s, 'allied');
+    expect(() => applyCommand(ctx, s, cmd('titleCmd', btn.cmd, 'ooa', pool[5]!.id))).toThrow(/풀에 그 유닛이 없음|자기 증원 페이즈에만/);
+    // 증원·보충이 없는 작은 시나리오에는 풀이 없다
+    expect(emergencyPool(beginGame(ctx, build('cbgb2-gbii-5-1')), 'axis')).toEqual([]);
+  });
 
   it("도착표가 놓는 법을 따로 정한 증원: '보급선 있는 독일 사령부에'(At any German HQ …)와 선택 증원(Optional)이 그 날짜의 알림에 따로 묶여 나온다", () => {
     // GBII 7.1, 1941년 10월 12일: 스페인 250 사단은 선택 증원

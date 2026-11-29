@@ -222,6 +222,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   const airN = new Map(cf.aircraft.map((c) => [c.n, c]));
   const notes = [...sc.notes];
   const units: Unit[] = [];
+  const emergency: Record<Side, Unit[]> = { axis: [], allied: [] }; // 1.14 비상 증원 풀의 본
   const dumps: Dump[] = [];
   let pooled = 0, approx = 0;
   const start = rules?.startTurn ?? sc.startTurn;
@@ -241,6 +242,12 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     if (!c) continue;
     const L = r.loc;
     // 오프맵 풀(분견대·경보 부대·비상 증원)과 헥스 밖 구역의 말은 아직 게임에 올리지 않는다
+    if (L.pool === 'Emergency' && !rules?.noReinforcements && !rules?.noRepl) {
+      // 1.14 비상 증원 풀: 본으로 갖고 있다가 보충표·도착표로 방출한다 (emergency.ts)
+      const u = unitFromCb(c, null); u.id = r.id;
+      emergency[u.side].push(u);
+      continue;
+    }
     if (L.pool || (L.zone && !L.hex)) { pooled++; continue; }
     if (L.arrives !== undefined && rules?.noReinforcements) continue;
     if (L.hex && !area(L.hex)) { outside++; continue; } // 이 시나리오가 쓰지 않는 지도의 말
@@ -288,7 +295,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     if (skipped[side]) notes.push(`${who} 유닛 ${skipped[side]}개는 올리지 않음 — 모듈의 Set Up 창에 'Orphan units' 등으로 따로 놓여 있던 것 (시작 유닛이 아님)`);
   }
   for (const f of freeStacks) if (freed[f.hex]) notes.push(`${f.side === 'axis' ? '추축' : '소련'} 유닛 ${freed[f.hex]}개는 게임 전 배치 창에서 놓음 — ${f.where}`);
-  if (pooled) notes.push(`오프맵 풀·보조 구역의 유닛 ${pooled}개는 올리지 않음 (분견대 풀, 경보 부대, 비상 증원 등 — 수동)`);
+  if (pooled) notes.push(`오프맵 풀·보조 구역의 유닛 ${pooled}개는 올리지 않음 (분견대 풀, 경보 부대 등 — 수동)`);
   if (outside) notes.push(`플레이 구역 밖에 놓인 유닛 ${outside}개 제외`);
   if (approx) notes.push(`도착 날짜를 달의 첫 턴으로 둔 증원 ${approx}개 (도착표 날짜 머리글을 못 읽은 달)`);
 
@@ -424,6 +431,8 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   }
   // 자유 배치 박스 유닛의 놓는 조건 — freeSetup.ts가 게임 전 배치에서 지키게 한다
   if (Object.keys(freeRules).length) cb.freeSetup = freeRules;
+  // 1.14 비상 증원 풀
+  if (emergency.axis.length + emergency.allied.length) cb.emergency = { tpl: emergency };
   // 6.2 Kharkov 1942: 24 전차 군단의 본 (조건이 되거나 승리 점수를 내고 들여온다 — tk24.ts)
   if (sc.id === 'cbgb2-cb-6-2') {
     const tpl = TK24_UNITS.map((n) => cf.units.find((x) => x.name === n)).filter((c): c is NonNullable<typeof c> => !!c).map((c) => unitFromCb(c, null));

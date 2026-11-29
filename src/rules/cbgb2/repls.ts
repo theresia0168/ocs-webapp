@@ -154,7 +154,12 @@ function rollCbRepls(s: GameState, side: Side): string[] {
     cb.artyRepl = { turn: s.pos.turn, left: (cb.artyRepl?.turn === s.pos.turn ? cb.artyRepl.left : 0) + res.arty };
     lines.push(artyPool(s).length ? `▶ (선택) 포병·카츄샤 여단 재건 ${res.arty}개 가능 — 전투 모드 HQ 2헥스 안의 헥스를 골라 '포병 여단 재건' (이번 증원 페이즈에만, 데드 파일 후보 ${artyPool(s).length}개)` : `포병·카츄샤 여단 재건 ${res.arty}개 — 데드 파일에 포병·카츄샤 여단이 없어 쓸 수 없음`);
   }
-  if (res.emergency) lines.push(`▶ (선택) 비상 증원 풀에서 카운터 ${res.emergency}개 방출 가능 (1.14, 수동)`);
+  if (res.emergency) {
+    // 1.14: 풀이 있는 판이면 수를 적어 두고 할 일 칸의 버튼으로 방출한다 (emergency.ts가 읽는다)
+    const e = cbMarkers(s).emergency;
+    if (e) e.credit = { side, turn: s.pos.turn, n: (e.credit && e.credit.side === side && e.credit.turn === s.pos.turn ? e.credit.n : 0) + res.emergency };
+    lines.push(e?.tpl[side].length ? `▶ (선택) 비상 증원 풀에서 카운터 ${res.emergency}개 방출 가능 (1.14) — 할 일 칸의 '비상 증원 방출'로 하나씩 고름` : `비상 증원 ${res.emergency}개 방출 가능 (1.14) — 풀에 남은 유닛이 없음`);
+  }
   if (res.fighter + res.otherAir) lines.push(side === 'axis' ? '항공 보충은 받는 즉시 써야 함: 전투기 = Bf109·Fw190, 그 밖 = Ju88·He111·Ju87' : '항공 보충은 받는 즉시 써야 함. 재건 불가: SB-2, I-15, I-16, G-2, TB-3, Su-2');
   logp(s, `${who} 보충표 (1.13): 2d6 ${r}${mod} → ${got}`);
   return lines;

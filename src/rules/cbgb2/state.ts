@@ -67,6 +67,8 @@ export interface CbMarkers {
   artyRepl?: { turn: number; left: number };
   /** 1.13 보충표의 독일 트럭 소모: 아직 골라 없애지 않은 정규 트럭 포인트 (다 없앨 때까지 남는다) */
   truckLoss?: number;
+  /** 1.14 비상 증원 풀: 진영별 유닛의 본 (방출하면 판에 올린다), 보충표로 이번 증원 페이즈에 방출할 수 있는 수 */
+  emergency?: { tpl: Record<Side, import('../../engine/units').Unit[]>; credit?: { side: Side; turn: number; n: number } };
   /** 1.8c 제한 진입점에 이번 턴에 들어온 증원 유닛의 RE (장소 이름별) */
   entryUsed?: { turn: number; re: Record<string, number> };
   /** 1.13b 소련 보충표 두 번째 굴림을 한 턴 */

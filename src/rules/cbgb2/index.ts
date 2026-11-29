@@ -74,6 +74,7 @@ import { trainsFeature } from './trains';
 import { skiFeature } from './ski';
 import { SOUTH_AIR, SOUTH_AIR_REFIT, SOUTH_BOX, SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southAirRange, southBoxes, southBoxFeature, southBoxFriendly, southBoxInPlay } from './southBox';
 import { replsFeature } from './repls';
+import { EMERGENCY_CMD, emergencyFeature, emergencyRelease, emergencyTodo } from './emergency';
 import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases } from './rivals';
 import { sovietArtilleryBlocked } from './sovietArtillery';
 import { stalinFeature } from './stalin';
@@ -149,13 +150,14 @@ export { panjeHexes, winter41Initial, type Winter41 } from './winter41';
 export { bindCbMap } from './area';
 export { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, ARRIVAL_SOUTH_CMD, arrivalAuto, arrivalMust, arrivalsBlock, arrivalLimitProblem, arrivalTargets, arrivalUsed, isArrivalPick } from './arrivals';
 export { cbLimitedEntries } from './entry';
+export { EMERGENCY_CMD, emergencyCredit, emergencyPool, emergencyTodo } from './emergency';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
 const whereMemo = new WeakMap<object, Partial<Record<'axis' | 'allied', string>>>(); // arrivalWhere의 기억
 
 // arrivalsFeature는 맨 뒤 — 근위 교환·스키·Pax처럼 다른 기능이 증원 페이즈에 먼저 거둬 가는 유닛을 '놓을 증원'으로 세지 않게
-export const CB_FEATURES: CbFeature[] = [freeSetupFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature, arrivalsFeature];
+export const CB_FEATURES: CbFeature[] = [freeSetupFeature, emergencyFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature, arrivalsFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
@@ -239,7 +241,7 @@ export const CBGB2_RULES: GameRules = {
   // 자유 배치 (freeSetup.ts): 책의 조건을 아는 시나리오는 다 놓아야 그 진영의 배치를 마친다. 자동 배치는 조건에 맞는 헥스에 고르게
   autoSetupMapFirst: true, // 항공기 자동 배치: 지도 위 기지 먼저, 니콜라예프·남쪽 끝 박스는 다 찼을 때만
   setupBlock: (s, side) => freeSetupBlock(s, side),
-  titleTodos: (s) => [...freeSetupTodo(s), ...arrivalsTodo(s)],
+  titleTodos: (s) => [...freeSetupTodo(s), ...arrivalsTodo(s), ...emergencyTodo(s)],
   // 증원표의 증원 박스 옆 설명 (1.8): 그 진영의 증원이 지금 들어올 수 있는 곳 — 가장자리, 열린 진입 도시, 소련은 제한 진입점의 한도와 남쪽 끝 박스
   arrivalWhere(s, box, side) {
     const map = cbMap();
@@ -270,6 +272,7 @@ export const CBGB2_RULES: GameRules = {
   titleCommand(s, ctx, id, args) {
     if (id === ARRIVAL_SOUTH_CMD) { arrivalToSouthBox(s, String(args[0] ?? '')); return; } // 1.8b 6
     if (id === ARRIVAL_DECLINE_CMD) { arrivalDecline(s, String(args[0] ?? '')); return; } // 선택 증원 받지 않기
+    if (id === EMERGENCY_CMD) { emergencyRelease(s, String(args[0] ?? ''), String(args[1] ?? '')); return; } // 1.14 비상 증원 방출
     if (id !== FREE_AUTO_CMD) throw new RuleError(`모르는 명령: ${id}`);
     const side = args[0] === 'axis' ? 'axis' : 'allied';
     const ph = s.setupPhase;
