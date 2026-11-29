@@ -3721,7 +3721,7 @@ describe('Case Blue + GBII 시나리오', () => {
     expect((CBGB2_RULES.beforeArrivals!(s, side)?.lines ?? []).some((l) => /증원 유닛/.test(l))).toBe(false);
   });
 
-  it('1.8c 제한 진입점: 엘리스타는 턴마다 증원 3 RE까지 — 넘는 유닛은 초록 헥스에서 빠지고 거절, 다음 턴에는 다시 받는다 (SP는 세지 않음)', () => {
+  it('1.8c 제한 진입점: 엘리스타는 턴마다 증원 3 RE까지 — 넘는 유닛은 초록 헥스에서 빠지고 거절, 다음 턴에는 다시 받는다. 그곳에 놓는 SP도 함께 센다 (1 SP = 1 RE)', () => {
     const ELISTA = 'CB H16.19';
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
     for (const u of s.units) if (u.hex === ELISTA && u.side === 'axis') u.dead = true; // 열려 있게
@@ -3733,9 +3733,9 @@ describe('Case Blue + GBII 시나리오', () => {
     // 증원 박스의 소련 유닛을 도착한 것으로: RE 순서대로 채운다
     const box = s.units.filter((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied && !u.dead && u.kind !== 'transport');
     for (const u of box) u.arrivesTurn = undefined;
-    // 크기를 정해 둔다: 1 RE 넷과 4 RE 하나
-    const pick = box.filter((u) => currentRE(u) === u.re).slice(0, 5);
-    expect(pick.length).toBe(5);
+    // 크기를 정해 둔다: 1 RE 여덟과 4 RE 하나
+    const pick = box.filter((u) => currentRE(u) === u.re).slice(0, 9);
+    expect(pick.length).toBe(9);
     const [one, big, ...more] = pick as [typeof box[0], typeof box[0], ...typeof box];
     for (const u of pick) u.re = u === big ? 4 : 1;
     expect([currentRE(one), currentRE(big)]).toEqual([1, 4]);
@@ -3744,12 +3744,29 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(bigHx.includes(ELISTA)).toBe(false);
     expect(bigHx.length).toBeGreaterThan(0);
     expect(() => applyCommand(ctx, s, cmd('boxToMap', [big.id], [], ELISTA))).toThrow(/엘리스타는 턴마다 증원 3 RE까지 \(1\.8c/);
+    // 받은 SP도 이 한도에 든다: 1 SP(4T)를 엘리스타에 놓으면 1 RE가 찬다 — 3 SP를 넘겨 놓을 수는 없다
+    s.supplyToPlace = [{ id: 'SAx', side: 'allied', tokens: 20, why: '시험', hexes: [ELISTA, 'GB E2.27'] }];
+    expect(() => applyCommand(ctx, s, cmd('placeArrivedSupply', 'SAx', ELISTA, 16))).toThrow(/엘리스타는 턴마다 증원 3 RE까지 \(1\.8c — 유닛과 SP를 합쳐서.*여기에는 3 SP까지만/);
+    s = applyCommand(ctx, s, cmd('placeArrivedSupply', 'SAx', ELISTA, 4));
+    expect(arrivalUsed(s, '엘리스타')).toBe(1);
+    // 이제 유닛은 2 RE까지만: 1 RE 둘은 되고 셋째는 안 된다. 한도가 없는 헥스의 SP는 세지 않는다
+    s = applyCommand(ctx, s, cmd('placeArrivedSupply', 'SAx', 'GB E2.27', 8));
+    expect(arrivalUsed(s, '엘리스타')).toBe(1);
+    for (const u of [one, more[0]!]) s = applyCommand(ctx, s, cmd('boxToMap', [u.id], [], ELISTA));
+    expect(arrivalUsed(s, '엘리스타')).toBe(3);
+    expect(() => applyCommand(ctx, s, cmd('boxToMap', [more[1]!.id], [], ELISTA))).toThrow(/이번 턴에 3 RE가 들어왔고, 고른 것은 1 RE/);
+    expect(() => applyCommand(ctx, s, cmd('placeArrivedSupply', 'SAx', ELISTA, 1))).toThrow(/여기에는 0T까지만/);
+    expect(s.log.some((l) => /엘리스타: 이번 턴 증원 3 \/ 3 RE \(1\.8c — 유닛과 SP를 합쳐서\)/.test(l))).toBe(true);
+    // 다음 턴에는 한도가 새로 — 아래는 유닛만으로 다시 채워 본다
+    s.pos = { ...s.pos, turn: s.pos.turn + 1 };
+    expect(arrivalUsed(s, '엘리스타')).toBe(0);
+    more.splice(0, 2);
     // 1 RE씩 세 개까지
-    expect(CBGB2_RULES.boxes!.exitTargets(s, ctx, [one.id], [])!.includes(ELISTA)).toBe(true);
-    for (const u of [one, more[0]!, more[1]!]) s = applyCommand(ctx, s, cmd('boxToMap', [u.id], [], ELISTA));
+    expect(CBGB2_RULES.boxes!.exitTargets(s, ctx, [more[0]!.id], [])!.includes(ELISTA)).toBe(true);
+    for (const u of [more[0]!, more[1]!, more[2]!]) s = applyCommand(ctx, s, cmd('boxToMap', [u.id], [], ELISTA));
     expect(arrivalUsed(s, '엘리스타')).toBe(3);
     expect(s.log.some((l) => /엘리스타: 이번 턴 증원 3 \/ 3 RE \(1\.8c/.test(l))).toBe(true);
-    const next = more[2]!;
+    const next = more[3]!;
     expect(CBGB2_RULES.boxes!.exitTargets(s, ctx, [next.id], [])!.includes(ELISTA)).toBe(false);
     expect(() => applyCommand(ctx, s, cmd('boxToMap', [next.id], [], ELISTA))).toThrow(/이번 턴에 3 RE가 들어왔고, 고른 것은 1 RE/);
     // 다음 턴에는 한도가 새로

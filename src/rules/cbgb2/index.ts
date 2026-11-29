@@ -84,7 +84,7 @@ import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
 import { tk24Feature } from './tk24';
-import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, ARRIVAL_SOUTH_CMD, arrivalAuto, arrivalDecline, arrivalsBlock, arrivalExit, arrivalsFeature, arrivalsTodo, arrivalToSouthBox, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits, setArrivalSouthBox } from './arrivals';
+import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, ARRIVAL_SOUTH_CMD, arrivalSupplyPlaced, arrivalSupplyProblem, arrivalAuto, arrivalDecline, arrivalsBlock, arrivalExit, arrivalsFeature, arrivalsTodo, arrivalToSouthBox, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits, setArrivalSouthBox } from './arrivals';
 import { cbLimitedEntries } from './entry';
 import { FREE_AUTO_CMD, FREE_SETUP_BOX, freeSetupAuto, freeSetupBlock, freeSetupExit, freeSetupFeature, freeSetupTargets, freeSetupTodo, freeSetupTrays, isFreeSetupPick } from './freeSetup';
 export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSetupProblem, type FreeRule } from './freeSetup';
@@ -258,6 +258,9 @@ export const CBGB2_RULES: GameRules = {
     return (memo[side] = `1.8${side === 'axis' ? 'a' : 'b'} 진입 헥스: ${parts.join(', ')}`);
   },
   titleTrays: (s, viewer) => freeSetupTrays(s, viewer), // 게임 전 배치 창의 묶음 (조건별)
+  // 1.8c: 제한 진입점의 턴당 RE 한도에는 그곳에 놓는 SP도 든다 (1 SP = 1 RE)
+  supplyPlaceProblem: (s, ctx, side, hex, tokens) => arrivalSupplyProblem(s, ctx.map, side, hex, tokens),
+  onSupplyPlaced: (s, ctx, side, hex, tokens) => arrivalSupplyPlaced(s, ctx.map, side, hex, tokens),
   // 13.6: 증원은 미룰 수 없다 — 놓을 수 있는 증원이 남아 있으면 다음 단계로 못 넘어가고, '남은 증원 자동 배치'로 한꺼번에 놓을 수 있다
   autoArrivals: (s, ctx, side) => arrivalAuto(s, ctx.map, side),
   blockAdvance: (s, ctx) => { const map = ctx?.map ?? cbMap(); return map ? arrivalsBlock(s, map) : null; },

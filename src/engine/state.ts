@@ -705,7 +705,7 @@ export const Actions = {
   /** 받은 보충 하나를 카운터로 (13.5, 21.7) */
   placeRepl: (ctx: Ctx, p: GameState, kind: R.ReplKind, hex: HexId, group?: string) => act(p, (s) => R.placeRepl(s, ctx, kind, hex, group)),
   /** 받은 보급을 고른 헥스에 (13.6) — tokens 생략 = 남은 것 전부 */
-  placeArrivedSupply: (_ctx: Ctx, p: GameState, id: string, hex: HexId, tokens?: number) => act(p, (s) => R.placeArrivedSupply(s, id, hex, tokens)),
+  placeArrivedSupply: (ctx: Ctx, p: GameState, id: string, hex: HexId, tokens?: number) => act(p, (s) => R.placeArrivedSupply(s, id, hex, tokens, ctx)),
   /** 포격 손실 고르기 (10.0a, 목표 쪽) */
   chooseLoss: (_ctx: Ctx, p: GameState, ids: string[]) => act(p, (s) => B.chooseBarrageLoss(s, ids), true),
   /** 결과 적용 한 단계 (손실 → 옵션 → 후퇴) */

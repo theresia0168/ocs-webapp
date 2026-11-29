@@ -4,7 +4,6 @@
 //
 // 앱이 가리지 못하는 것 (플레이어가 지킨다):
 //  - 지도 세트 사이의 '이동(transfer)'은 증원이 아니다 (도착 책자의 주 6) — 박스에서는 둘을 가를 수 없어 모두 진입 헥스로 받는다
-//  - 1.8c의 한도에 SP를 함께 세기 (유닛의 RE만 센다 — 그곳에 놓는 SP는 플레이어가 더해 볼 것)
 //  - 도착 책자가 헥스를 따로 정한 유닛
 // 이런 때는 유닛 패널의 '수동 배치 (규칙 무시)'로 놓는다.
 import type { GameState } from '../../engine/game';
@@ -31,13 +30,40 @@ export const setArrivalLimits = (f: typeof limited): void => { limited = f; };
 /** 이번 턴에 그 제한 진입점으로 이미 들어온 증원 유닛의 RE */
 export const arrivalUsed = (s: GameState, name: string): number => { const e = cbPeek(s)?.entryUsed; return e && e.turn === s.pos.turn ? e.re[name] ?? 0 : 0; };
 
+/** 제한 진입점에 이번 턴에 들어온 양을 더해 적는다 (유닛의 RE + SP — 1 SP = 1 RE, 시리즈 4.7a) */
+function addUsed(s: GameState, p: { name: string; cap: number }, re: number): void {
+  const m = cbMarkers(s);
+  if (m.entryUsed?.turn !== s.pos.turn) m.entryUsed = { turn: s.pos.turn, re: {} };
+  m.entryUsed.re[p.name] = (m.entryUsed.re[p.name] ?? 0) + re;
+  logp(s, `${p.name}: 이번 턴 증원 ${fmtRe(m.entryUsed.re[p.name]!)} / ${p.cap} RE (1.8c — 유닛과 SP를 합쳐서)`);
+}
+const fmtRe = (n: number): string => String(Math.round(n * 100) / 100);
+
+/** 1.8c: 받은 SP를 이 헥스에 이만큼(토큰) 놓으면 한도를 넘는가 — 넘으면 이유. 제한 진입점이 아니거나 추축이면 null */
+export function arrivalSupplyProblem(s: GameState, map: MapData, side: Side, hex: HexId, tokens: number): string | null {
+  if (side !== 'allied') return null;
+  const p = entryOf(s, map, side).list.find((x) => x.hexes.includes(hex));
+  if (!p) return null;
+  const re = tokens / 4, used = arrivalUsed(s, p.name);
+  if (used + re <= p.cap) return null;
+  const room = Math.max(0, Math.floor((p.cap - used) * 4));
+  return `${p.name}는 턴마다 증원 ${p.cap} RE까지 (1.8c — 유닛과 SP를 합쳐서, 1 SP = 1 RE${p.cap === 3 ? '. 지도 가장자리에서 철도가 이어지지 않음' : ''}) — 이번 턴에 ${fmtRe(used)} RE가 들어왔음. 여기에는 ${room >= 4 ? `${room / 4} SP` : `${room}T`}까지만 놓을 수 있음`;
+}
+
+/** 1.8c: 받은 SP를 제한 진입점에 놓았으면 그만큼을 한도에 더한다 */
+export function arrivalSupplyPlaced(s: GameState, map: MapData, side: Side, hex: HexId, tokens: number): void {
+  if (side !== 'allied') return;
+  const p = limited(s, map).find((x) => x.hexes.includes(hex));
+  if (p) addUsed(s, p, tokens / 4);
+}
+
 /** 1.8c: 이 유닛들을 이 헥스로 들이면 한도를 넘는가 — 넘으면 이유, 아니면 null. 제한 진입점이 아니면 null */
 export function arrivalLimitProblem(s: GameState, map: MapData, us: readonly Unit[], hex: HexId, list?: ReturnType<typeof limited>): string | null {
   if (us[0]?.side !== 'allied') return null;
   const p = (list ?? limited(s, map)).find((x) => x.hexes.includes(hex)); // list = 미리 구해 둔 목록 (철도 연결 판정이 무거워 헥스마다 다시 하지 않는다)
   if (!p) return null;
   const re = us.reduce((a, u) => a + currentRE(u), 0), used = arrivalUsed(s, p.name);
-  return used + re > p.cap ? `${p.name}는 턴마다 증원 ${p.cap} RE까지 (1.8c${p.cap === 3 ? ' — 지도 가장자리에서 철도가 이어지지 않음' : ''}) — 이번 턴에 ${used} RE가 들어왔고, 고른 것은 ${re} RE` : null;
+  return used + re > p.cap ? `${p.name}는 턴마다 증원 ${p.cap} RE까지 (1.8c${p.cap === 3 ? ' — 지도 가장자리에서 철도가 이어지지 않음' : ''}) — 이번 턴에 ${fmtRe(used)} RE가 들어왔고, 고른 것은 ${re} RE` : null;
 }
 
 const arrived = (s: GameState, id: string): Unit | null => {
@@ -100,12 +126,7 @@ export function arrivalExit(s: GameState, map: MapData, unitIds: string[], hex: 
     u.hex = hex; u.phaseStartHex = hex;
   }
   const p = list.find((x) => x.hexes.includes(hex));
-  if (p) {
-    const m = cbMarkers(s);
-    if (m.entryUsed?.turn !== s.pos.turn) m.entryUsed = { turn: s.pos.turn, re: {} };
-    m.entryUsed.re[p.name] = (m.entryUsed.re[p.name] ?? 0) + us.reduce((a, u) => a + currentRE(u), 0);
-    logp(s, `${p.name}: 이번 턴 증원 ${m.entryUsed.re[p.name]} / ${p.cap} RE (1.8c — 그곳에 놓는 SP도 이 한도에 듦, 직접 더해 볼 것)`);
-  }
+  if (p) addUsed(s, p, us.reduce((a, u) => a + currentRE(u), 0));
 }
 
 let southBox: (s: GameState) => string | null = () => null;

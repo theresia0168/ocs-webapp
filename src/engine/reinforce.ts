@@ -155,7 +155,7 @@ export function queueSupply(s: GameState, side: Side, tokens: number, why: strin
 }
 
 /** 받은 보급을 고른 헥스에 놓음 — 나눠서 여러 곳에 놓아도 됨 (tokens 생략 = 남은 것 전부) */
-export function placeArrivedSupply(s: GameState, id: string, hex: HexId, tokens?: number): void {
+export function placeArrivedSupply(s: GameState, id: string, hex: HexId, tokens?: number, ctx?: Ctx): void {
   if (currentStep(s.pos).id !== 'reinforcement') throw new RuleError('받은 보급은 증원 페이즈에 놓음 (13.6)');
   const it = s.supplyToPlace?.find((x) => x.id === id);
   if (!it) throw new RuleError('놓을 보급이 없음');
@@ -163,10 +163,12 @@ export function placeArrivedSupply(s: GameState, id: string, hex: HexId, tokens?
   if (!it.hexes.includes(hex)) throw new RuleError(`놓을 수 있는 곳이 아님 — ${it.hexes.length}곳 중에서 (지도의 초록 헥스)`);
   const n = tokens ?? it.tokens;
   if (!(n >= 1 && n <= it.tokens) || n % 1) throw new RuleError(`1T 단위로, ${tk(it.tokens)} 안에서`);
+  { const why = ctx?.rules.supplyPlaceProblem?.(s, ctx, it.side, hex, n); if (why) throw new RuleError(why); } // 타이틀의 한도 (예: 진입점의 턴당 RE)
   const d = s.dumps.find((x) => x.side === it.side && x.hex === hex && !x.onUnitId && !x.movedBy && !x.unlimited);
   if (d) d.tokens += n; else s.dumps.push({ id: `D${s.nextId++}`, side: it.side, hex, tokens: n });
   it.tokens -= n;
   logp(s, `보급 배치: ${tk(n)} → ${hex} (${it.why})${it.tokens ? ` — 남은 ${tk(it.tokens)}` : ''}`);
+  ctx?.rules.onSupplyPlaced?.(s, ctx, it.side, hex, n);
   if (!it.tokens) s.supplyToPlace = s.supplyToPlace!.filter((x) => x !== it);
   if (!s.supplyToPlace!.length) delete s.supplyToPlace;
 }

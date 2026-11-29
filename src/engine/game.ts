@@ -78,6 +78,10 @@ export interface GameRules {
   beforeArrivals?(s: GameState, side: Side): { title: string; lines: string[]; steps?: NoticeStep[] } | null;
   /** 도착표 보급(13.6)을 놓을 수 있는 헥스. 둘 이상이면 받은 SP는 '놓을 보급'으로 기다리고 플레이어가 고름 (없으면 도착표의 헥스) */
   supplyEntryHexes?(s: GameState, ctx: { map: MapData; rules: GameRules }, side: Side): HexId[] | null;
+  /** 받은 보급(13.6)을 이 헥스에 이만큼 놓지 못하는 타이틀 이유 (예: 진입점의 턴당 한도). 없으면 null */
+  supplyPlaceProblem?(s: GameState, ctx: { map: MapData; rules: GameRules }, side: Side, hex: HexId, tokens: number): string | null;
+  /** 받은 보급을 놓은 뒤 (타이틀이 한도 등을 적어 둔다 — s는 복사본) */
+  onSupplyPlaced?(s: GameState, ctx: { map: MapData; rules: GameRules }, side: Side, hex: HexId, tokens: number): void;
   /** 승리 판정 (게임별) */
   victory?: {
     /** winner = 판정 색 (없으면 판정 글에서 '추축 승'·'연합 승'을 찾는다). scale = 점수 눈금 (게임마다 다름 — 없으면 눈금을 그리지 않는다): pos는 0–100 */
