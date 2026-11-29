@@ -45,6 +45,22 @@ describe('상륙정 항구 하역 (18.5g)', () => {
     expect(n.ships.find((x) => x.id === lc)!.cargoUnits).toEqual([]);
   });
 
+  it('용량이 모자라면 들어가는 만큼만 내리고 나머지는 상륙정에 남김 (19.0a)', () => {
+    const { s: s0, lc, ids } = loaded();
+    const s = structuredClone(s0);
+    s.ships.find((x) => x.id === lc)!.cargoTokens = 8;
+    const cap = ctx.rules.portCapacityT(map, PORT, 0);
+    s.ports[PORT]!.usedT = cap - 4; // 4T만 남음 — 유닛(4T 넘음)은 못 들어가고 SP 4T만
+    const n = applyCommand(ctx, s, cmd('portUnload', lc, PORT));
+    const ship = n.ships.find((x) => x.id === lc)!;
+    // 남은 4T를 다 쓰고, 못 내린 짐은 상륙정에 남음 (내린 SP + 내린 유닛 크기 = 4T)
+    expect(n.ports[PORT]!.usedT).toBe(cap);
+    expect(ship.cargoTokens).toBeGreaterThan(0);
+    const offT = 8 - ship.cargoTokens!;
+    const unitT = ship.cargoUnits!.includes(ids[0]!) ? 0 : 4 - offT;
+    expect(offT + unitT).toBe(4);
+  });
+
   it('적 항구는 거절', () => {
     const { s, lc } = loaded();
     const t = structuredClone(s); t.ports[PORT]!.owner = 'axis';

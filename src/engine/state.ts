@@ -32,6 +32,7 @@ export function describeStep(s: GameState): string {
   const st = currentStep(s.pos);
   const side = phasingSide(s.pos);
   const who = side ? (side === 'axis' ? '추축' : '연합') + ' 턴 · ' : '';
+  if (s.over && s.pos.turn > s.lastTurn) return `${s.lastTurn}턴 끝 — 게임 종료`; // 마지막 턴 뒤의 '다음 턴 준비 순서'를 보이지 않음
   return `${s.pos.turn}턴 ${who}${st.phaseKo}${st.segmentKo ? ' / ' + st.segmentKo : ''}`;
 }
 

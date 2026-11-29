@@ -522,22 +522,35 @@ export function portUnload(s: GameState, ctx: Ctx, lcId: string, hex: HexId): vo
   const capAll = portCapacityT(s, ctx, hex, side);
   if (capAll <= 0) throw new RuleError(`${hex}: 아군 항구가 아니거나 용량 0 (적 항구·적 ZOC·피해) — 항구가 아니면 ALT 상륙으로 (18.5)`);
   const cargo = (lc.cargoUnits ?? []).map((id) => unitById(s, id));
+  // ALT 뒤 상륙정에 남겨 둔 보급(저장소 onUnitId = 상륙정)도 실린 SP로 함께 셈
+  for (const d of s.dumps) if (d.onUnitId === lc.id && d.tokens > 0) { lc.cargoTokens = (lc.cargoTokens ?? 0) + d.tokens; d.tokens = 0; }
   const tokens = lc.cargoTokens ?? 0;
   if (!cargo.length && !tokens) throw new RuleError('내릴 짐이 없음');
-  const load = tokens + cargo.reduce((a, u) => a + transportEquivalent(u) * 4, 0);
   const ps = s.ports[hex] ?? (s.ports[hex] = { owner: side, hits: 0, usedT: 0 });
   const left = capAll - (ps.usedT ?? 0);
-  const single = cargo.length === 1 && !tokens; // 19.0a 큰 유닛 하나는 그 페이즈에 아무도 안 쓴 항구의 전체 용량으로
-  if (load > left && !(single && !ps.usedT)) throw new RuleError(`${hex} 항구 용량 부족 (남음 ${left}T, 필요 ${load}T — 19.0a). 상륙정을 나누거나(18.4d) 다음 페이즈에`);
-  ps.usedT = (ps.usedT ?? 0) + (single && load > left ? left : load);
+  // 19.0a: 남은 용량만큼만 내림 — 유닛은 실린 순서대로 들어가는 것만, 그다음 SP를 남은 용량만큼 (나머지는 상륙정에 남음).
+  // 용량보다 큰 유닛 하나는 그 페이즈에 아무도 안 쓴 항구에서 전체 용량으로
+  let room = left;
+  const off: Unit[] = [];
   for (const u of cargo) {
+    const need = transportEquivalent(u) * 4;
+    if (need <= room) { off.push(u); room -= need; }
+    else if (!off.length && !ps.usedT && room === capAll) { off.push(u); room = 0; break; }
+  }
+  const offT = Math.max(0, Math.min(tokens, Math.floor(room)));
+  if (!off.length && !offT) throw new RuleError(`${hex} 항구 용량이 남지 않음 (남음 ${left}T — 19.0a). 다음 페이즈에, 또는 다른 항구로`);
+  const load = offT + off.reduce((a, u) => a + transportEquivalent(u) * 4, 0);
+  ps.usedT = (ps.usedT ?? 0) + Math.min(load, left);
+  const cargoOff = off;
+  for (const u of cargoOff) {
     u.hex = hex; u.moved = true; u.phaseStartHex = hex; u.transportUsed = 'sea';
     (u as Unit & { onShip?: string }).onShip = undefined;
   }
-  if (tokens) s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens, movedBy: 'sea' });
-  for (const d of s.dumps) if (d.onUnitId === lc.id) { d.onUnitId = undefined; d.hex = hex; }
-  lc.cargoUnits = []; lc.cargoTokens = 0;
-  logp(s, `${lc.name}: ${hex} 항구에서 하역 — ${[...cargo.map((u) => u.name), tokens ? fmtT(tokens) : ''].filter(Boolean).join(', ')} (항구 용량 ${load}T, ALT 없음 — 18.5g)`);
+  if (offT) s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens: offT, movedBy: 'sea' });
+  lc.cargoUnits = (lc.cargoUnits ?? []).filter((id) => !cargoOff.some((u) => u.id === id));
+  lc.cargoTokens = tokens - offT;
+  const rest = (lc.cargoUnits.length || lc.cargoTokens) ? ` — 용량이 모자라 남은 짐: ${[...lc.cargoUnits.map((id) => unitById(s, id).name), lc.cargoTokens ? fmtT(lc.cargoTokens) : ''].filter(Boolean).join(', ')} (상륙정에 그대로)` : '';
+  logp(s, `${lc.name}: ${hex} 항구에서 하역 — ${[...cargoOff.map((u) => u.name), offT ? fmtT(offT) : ''].filter(Boolean).join(', ')} (항구 용량 ${load}T, ALT 없음 — 18.5g)${rest}`);
 }
 /** 상륙 (18.5): ALT 굴림 — 이동 페이즈, 해안 헥스, 적 전투 유닛 없는 곳 */
 export interface AltRoll { dice: number[]; total: number; drm: number; mods: string; terrain: string; res: 'ok' | 'mixed' | 'fail'; units: string[]; killed: string[]; unitIds: string[] }

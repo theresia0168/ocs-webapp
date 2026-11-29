@@ -8,7 +8,7 @@ import type { GameState } from './game';
 import type { Ctx } from './supply';
 import { airCombatWaiting, syncCarrierPlanes, unattachedCarrierPlanes } from './air';
 import { otherSide, type Side } from './units';
-import { actingSide } from './sequence';
+import { actingSide, currentStep } from './sequence';
 import {
   Actions, advanceSkippingIdle, describeStep, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
   placeFromBox, releaseReserve, RuleError, setupMoveUnits, setupSide, toggleSupplyPrefer, toggleSupplySkip,
@@ -242,6 +242,8 @@ export function actorOf(s: GameState, c: Command): Actor {
     case 'toggleSupplySkip': return s.units.find((u) => u.id === c.a[0])?.side ?? 'either';
     case 'consolidateAir': return s.aircraft.find((a) => a.id === c.a[0])?.side ?? 'either'; // 13.9 (4): 어느 페이즈든 소유자
     case 'chooseFirst': { const r = s.firstPlayerRolls; return r ? (r.axis > r.allied ? 'axis' : 'allied') : 'either'; } // 2.3: 굴림에서 이긴 쪽이 고름
+    // 2.3: 첫 플레이어를 굴린 단계는 이긴 쪽이 고르고 넘김 — 진 쪽이 '다음'으로 기본값(먼저)을 정해 버리지 않게
+    case 'next': if (currentStep(s.pos).id === 'firstPlayer' && s.firstPlayerRolls) { const r = s.firstPlayerRolls; return r.axis > r.allied ? 'axis' : 'allied'; } break;
   }
   return actingSide(s.pos) ?? 'either';
 }
