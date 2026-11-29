@@ -71,6 +71,8 @@ export const ROSTOV: readonly HexId[] = ['CB G29.33', 'CB G30.33'];
 /** 스탈린그라드: 볼가강 서안의 붉은 시가지 다섯(C54.02·C53.02·C53.01·D52.34·D51.34)과 붙은 회색 시가지 D51.33 */
 export const STALINGRAD_MAJOR: readonly HexId[] = ['EatG C54.02', 'EatG C53.02', 'EatG C53.01', 'EatG D52.34', 'EatG D51.34'];
 export const STALINGRAD: readonly HexId[] = [...STALINGRAD_MAJOR, 'EatG D51.33'];
+/** 슬로보다: 스탈린그라드 맞은편 볼가강 동안의 마을 — 동쪽으로 가는 철도가 여기서 시작한다 (지도 그림으로 확인) */
+export const SLOBODA: HexId = 'EatG C54.01';
 /** 마이코프: J31.30 (시나리오 책 7.12의 'K31.30'은 오기 — K31.30은 빈 초원) */
 export const MAIKOP: readonly HexId[] = ['CB J31.30'];
 /** 유전 헥스 여섯 (지도의 유전 탑 그림을 찾아 정함): 그로즈니 근처 셋, 마이코프 근처 셋 */

@@ -13,7 +13,9 @@
 //   1.8b 10) 로스토프 — 아르마비르(J43.35)를 거쳐 마하치칼라(K54.03)까지 철도로. 가정: K54.03까지 철도가 이어지는지만 본다 (그 길이 아르마비르를 지나므로)
 // 1.8c의 한도는 cbLimitedEntries가 답한다 (증원 유닛을 세어 막는 것은 arrivals.ts — SP는 세지 않는다).
 //   1.8a 6) 폴타바 — EatG A1.25로 나가는 철도로 (도시 헥스는 지도 그림으로 확인: A11.19·A10.18)
-// 아직 안 넣은 것: 1.8b 2) 스탈린그라드·6) 남쪽 끝 박스.
+//   1.8b 2) 스탈린그라드 — 볼가강 동쪽의 철도로 (슬로보다까지만 이어지면 됨), 또는 볼가강 자체로 (스탈린그라드 북쪽의 볼가강에 붙은 헥스에 추축 유닛이 없을 때)
+//      가정: '스탈린그라드 북쪽의 볼가강' = 스탈린그라드 헥스에 닿은 볼가급 헥스변에서 북쪽으로 이어진 볼가급 헥스변 전부 (volgaNorthHexes)
+// 아직 안 넣은 것: 1.8b 6) 남쪽 끝 박스.
 // 가정: '동쪽 지도 가장자리'는 그 지도 세트에서 열 번호가 가장 큰 줄(GBII는 지도 D·E·F의 26열, EatG는 지도 E의 26열)의 철도 헥스.
 //       하리코프의 5)는 C1.11까지 복선으로 이어지는지만 본다 (그 길이 쿠르스크·코노토프를 지나는지는 따로 보지 않음 — 복선이 그 길뿐이라).
 
@@ -25,7 +27,7 @@ import { enemyZoc } from '../../engine/movement';
 import type { Side } from '../../engine/units';
 import { cbEntryEdges, cbOutsideArea } from './area';
 import { holder } from './control';
-import { ASTRAKHAN, KHARKOV, KONOTOP, KURSK, MOSCOW, POLTAVA, ROSTOV, SEVASTOPOL, SMOLENSK, VELIKIYE_LUKI, VORONEZH } from './places';
+import { ASTRAKHAN, KHARKOV, KONOTOP, KURSK, MOSCOW, POLTAVA, ROSTOV, SEVASTOPOL, SLOBODA, SMOLENSK, STALINGRAD, VELIKIYE_LUKI, VORONEZH } from './places';
 import { cbScenario } from './state';
 
 /** 철도로 이어져 있는가 (철도 수송을 쓸 수 있는 길로). doubleOnly면 복선 헥스변만 탄다 */
@@ -58,6 +60,33 @@ export function eastEdgeRail(map: MapData, set: 'GB' | 'EatG'): HexId[] {
     if (map.neighbors(id).some((n) => map.side(id, n)?.railroad)) out.push(id);
   }
   return out;
+}
+
+/**
+ * 스탈린그라드 북쪽의 볼가강에 붙은 헥스 (1.8b 2): 스탈린그라드 헥스에 닿은 볼가급 헥스변에서 시작해, 헥스를 함께 쓰는 볼가급 헥스변으로
+ * 북쪽으로만 번져 간다 (남쪽의 아흐투바 갈래·다른 볼가급 강은 이어지지 않거나 남쪽이라 빠진다)
+ */
+const volgaCache = new WeakMap<MapData, HexId[]>();
+export function volgaNorthHexes(map: MapData): HexId[] {
+  const hit = volgaCache.get(map);
+  if (hit) return hit;
+  const city = STALINGRAD.filter((h) => map.hex(h));
+  const out = new Set<HexId>();
+  if (city.length) {
+    const south = Math.min(...city.map((h) => map.hex(h)!.px.y)) + 60; // 이보다 남쪽의 헥스변은 보지 않는다
+    const mid = (a: HexId, b: HexId) => (map.hex(a)!.px.y + map.hex(b)!.px.y) / 2;
+    const seen = new Set<string>(), q: Array<[HexId, HexId]> = [];
+    const push = (a: HexId, b: HexId) => { const k = a < b ? `${a}~${b}` : `${b}~${a}`; if (seen.has(k) || map.riverKind(a, b) !== 'volga' || mid(a, b) > south) return; seen.add(k); q.push([a, b]); };
+    for (const h of city) for (const n of map.neighbors(h)) push(h, n);
+    while (q.length) {
+      const [a, b] = q.shift()!;
+      out.add(a); out.add(b);
+      for (const h of [a, b]) for (const n of map.neighbors(h)) push(h, n);
+    }
+  }
+  const list = [...out];
+  volgaCache.set(map, list);
+  return list;
 }
 
 /** Case Blue 지도 세트만 쓰는 판인가 */
@@ -93,6 +122,14 @@ export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoin
     add('1.8a 7', '로스토프', ROSTOV, () => held(KHARKOV) && kharkov() && railLinked(s, map, side, ROSTOV, KHARKOV, false), '하리코프까지 철도 + 하리코프가 열려 있음');
   } else {
     add('1.8b 1', '모스크바', MOSCOW, () => railLinked(s, map, side, MOSCOW, eastEdgeRail(map, 'GB').filter((h) => /^GB [DE]/.test(h)), false), '지도 D·E의 동쪽으로 나가는 철도');
+    if (inPlay(STALINGRAD)) {
+      // 1.8b 2: 볼가강 동쪽의 철도 (슬로보다에서 동쪽 가장자리까지) 또는 볼가강 자체 (북쪽 강가에 추축 유닛이 없을 때)
+      const own = held(STALINGRAD);
+      const rail = own && railLinked(s, map, side, [SLOBODA], cbEntryEdges(map, s).allied, false);
+      const river = own && !rail && !s.units.some((u) => u.side === 'axis' && !u.dead && !!u.hex && volgaNorthHexes(map).includes(u.hex));
+      out.push({ rule: '1.8b 2', name: '스탈린그라드', side, hexes: [...STALINGRAD], open: rail || river,
+        why: !own ? '소련이 가지고 있지 않음' : rail ? '볼가강 동쪽의 철도 (슬로보다)' : river ? '볼가강 (북쪽 강가에 추축 유닛 없음)' : '슬로보다의 철도가 동쪽 가장자리와 이어져 있지 않고, 스탈린그라드 북쪽 볼가강가에 추축 유닛이 있음' });
+    }
     add('1.8b 9', '아스트라한', ASTRAKHAN, () => true, '소련이 가지고 있음');
     add('1.8b 4', '하리코프', KHARKOV, () => railLinked(s, map, side, KHARKOV, eastEdgeRail(map, 'EatG'), false), '동쪽 지도 가장자리와 철도');
     // 1.8b 7·8·11과 1.8c: 살스크·엘리스타·프롤로보는 보급원이면서 제한 진입점 (턴당 6 RE, 가장자리와 철도로 이어지지 않으면 3 RE — 엘리스타는 늘 3 RE)

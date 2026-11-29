@@ -138,7 +138,7 @@ export { cbEntryEdges } from './area';
 setArrivalLimits((s, map) => cbLimitedEntries(s, map)); // 1.8c: 제한 진입점의 턴당 RE 한도
 setArrivalEntryHexes((s, map, side) => cbSupplyEntryHexes(s, map, side)); // 1.8: 증원 유닛도 받은 SP와 같은 진입 헥스로
 setSupplyEntryCities((s, map, side) => cbEntryPoints(s, map, side).filter((p) => p.open).map((p) => ({ name: p.name, hexes: p.hexes }))); // 1.8: 받은 SP는 열린 진입 도시에도 놓을 수 있다
-export { cbEntryPoints, eastEdgeRail, entryLines, railLinked, type EntryPoint } from './entry';
+export { cbEntryPoints, eastEdgeRail, entryLines, railLinked, volgaNorthHexes, type EntryPoint } from './entry';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
 export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicTotals, usesStrategic, type StrategicChoice } from './strategic';
 export { evacuateProblem, STALIN_RAIL_COST, syncStalinMarker } from './stalin';

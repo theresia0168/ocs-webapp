@@ -15,7 +15,7 @@ import { currentRE, isCombatUnit, effectiveAR, effectiveMA, onMap } from '../src
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { actingSide as actingSideOf, currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { ARRIVAL_BOX, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
@@ -1490,7 +1490,7 @@ describe('증원 진입 도시의 복선 연결 (1.8a·b)', () => {
     const c = build('cbgb2-cb-7-3-7-4');
     updateControl(c);
     expect(cbEntryPoints(c, map, 'axis').map((p) => p.name)).toContain('하리코프');
-    expect(cbEntryPoints(c, map, 'allied').map((p) => p.name)).toEqual(['모스크바', '아스트라한', '하리코프', '살스크', '엘리스타', '프롤로보', '세바스토폴', '로스토프', '보로네시']);
+    expect(cbEntryPoints(c, map, 'allied').map((p) => p.name)).toEqual(['모스크바', '스탈린그라드', '아스트라한', '하리코프', '살스크', '엘리스타', '프롤로보', '세바스토폴', '로스토프', '보로네시']);
     expect(entryLines(c, map, 'allied').join(' ')).toMatch(/엘리스타 열림\(턴당 3 RE까지\)/);
     // 독일 유닛이 차지하면 닫힘
     c.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!.hex = 'CB H16.19';
@@ -3400,6 +3400,35 @@ describe('Case Blue + GBII 시나리오', () => {
       mine.arrivesTurn = undefined; theirs.arrivesTurn = undefined;
       expect(isArrivalPick(s, [mine.id, theirs.id])).toBe(false);
     }
+  });
+
+  it('1.8b 2 스탈린그라드: 소련이 가지고 있으면 슬로보다의 철도로, 철도가 끊기면 볼가강으로 — 북쪽 강가에 추축 유닛이 있으면 그것도 닫힌다', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    const st = () => cbEntryPoints(s, map, 'allied').find((x) => x.rule === '1.8b 2')!;
+    expect(st()).toMatchObject({ name: '스탈린그라드', open: true });
+    expect(st().why).toMatch(/볼가강 동쪽의 철도/);
+    expect(CBGB2_RULES.replEntryHexes!(s, ctx, 'allied')!).toContain('EatG C53.02');
+    // 북쪽 볼가강가의 헥스: 스탈린그라드에서 북쪽으로만, 두 강둑 모두
+    const north = volgaNorthHexes(map);
+    expect(north.length).toBeGreaterThan(30);
+    const top = Math.min(...STALINGRAD.map((h) => map.hex(h)!.px.y));
+    expect(north.every((h) => map.hex(h)!.px.y < top + 200)).toBe(true);
+    expect(north).toContain('EatG C54.02');
+    // 슬로보다 동쪽의 철도 헥스(강가가 아닌 곳)를 추축 유닛이 차지하면 철도는 끊기지만 볼가강으로 열린다
+    const ax = s.units.filter((u) => u.side === 'axis' && onMap(u) && isCombatUnit(u));
+    const far = north.reduce((a, b) => (map.hex(a)!.px.y < map.hex(b)!.px.y ? a : b)); // 가장 북쪽 강가 헥스
+    const cut = map.neighbors('EatG C54.01').find((n) => map.side('EatG C54.01', n)?.railroad && !north.includes(n))!;
+    expect(cut).toBeTruthy();
+    for (const u of s.units) if (u.hex === cut || u.hex === far) u.dead = true;
+    ax[0]!.hex = cut;
+    expect(st().open).toBe(true);
+    expect(st().why).toMatch(/볼가강 \(북쪽 강가에 추축 유닛 없음\)/);
+    // 북쪽 강가에 추축 유닛이 서면 닫힌다
+    ax[1]!.hex = far;
+    expect(st().open).toBe(false);
+    expect(st().why).toMatch(/북쪽 볼가강가에 추축 유닛/);
+    // 추축 쪽 목록에는 없다
+    expect(cbEntryPoints(s, map, 'axis').some((x) => x.name === '스탈린그라드')).toBe(false);
   });
 
   it('1.8a 6 폴타바: 독일이 가지고 있고 EatG A1.25로 나가는 철도가 이어져 있으면 열린다 — 증원 진입 헥스에 든다. 철도가 끊기면 닫힌다', () => {
