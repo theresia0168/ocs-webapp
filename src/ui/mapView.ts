@@ -177,6 +177,8 @@ export class MapView {
   /** 박스·대기 칸의 카운터(지상 유닛·항공기)를 끌어 지도 헥스(또는 박스)에 놓기 — 끌기 시작하면 고르고, 놓으면 그곳을 누른 것과 같음 */
   onCounterDragStart: (id: string) => void = () => {};
   onCounterDrop: (id: string, hex: HexId | null, place: string | null) => void = () => {};
+  /** 지도 위 카운터도 끌 수 있는가 (예: 게임 전 배치의 배치표 범위 안 옮기기). 아니면 지도 끌기 */
+  canDragCounter: (id: string) => boolean = () => false;
   private cDrag: { id: string; sx: number; sy: number; wx: number; wy: number; moved: boolean; m: ClickMods } | null = null;
   /** 지금 끌고 있는 카운터의 그림 (화면 쪽 칸에서 끌 때도 지도 위에 그림) */
   dragGhost: { img: string | null; wx: number; wy: number } | null = null;
@@ -209,7 +211,7 @@ export class MapView {
       const sh = e.button === 0 ? this.counterAt(e.clientX, e.clientY) : null;
       if (sh && (sh.id.startsWith('spd:') || sh.id.startsWith('spc:'))) { this.spDrag = { id: sh.id, sx: e.clientX, sy: e.clientY, wx, wy, moved: false }; return; }
       // 박스·대기 칸·오프맵 기지의 카운터는 끌어서 놓을 수 있음 (지도 위 카운터는 지금처럼 지도 끌기)
-      if (sh && !sh.id.startsWith('sp') && !sh.id.startsWith('ship:') && sh.hex.includes(':')) { this.cDrag = { id: sh.id, sx: e.clientX, sy: e.clientY, wx, wy, moved: false, m: { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, right: false } }; return; }
+      if (sh && !sh.id.startsWith('sp') && !sh.id.startsWith('ship:') && (sh.hex.includes(':') || (!sh.id.startsWith('air:') && this.canDragCounter(sh.id)))) { this.cDrag = { id: sh.id, sx: e.clientX, sy: e.clientY, wx, wy, moved: false, m: { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, right: false } }; return; }
       this.drag = { x: e.clientX, y: e.clientY, ox: this.ox, oy: this.oy, moved: false };
     });
     canvas.addEventListener('pointermove', (e) => {

@@ -166,6 +166,11 @@ export interface GameRules {
   noSeaTransportBoxes?: string[];
   /** 시작 배치 묶음의 타이틀 전용 배치 범위(SetupGroup.where) → 갈 수 있는 기지. 모르는 where면 null (엔진 기본: offmap·carrier·그 밖 = 오프맵 + 아군 기지) */
   setupBases?(s: GameState, ctx: { map: MapData; rules: GameRules }, where: string, own: HexId[], off: string[]): string[] | null;
+  /**
+   * 게임 전 배치 'N헥스 안에 펼치기': 배치표가 '중심 헥스에서 N헥스 안'으로 정한 지상 유닛은 배치 중 그 범위 안 아무 헥스로 옮길 수 있다.
+   * 값을 주면 그 유닛을 끌기·클릭으로 옮길 수 있고 (육지·적 없음·forbiddenHex 아님), 배치 완료 때 그 유닛이 있는 헥스의 쌓기 한도(4.8a)를 본다. null = 못 옮김
+   */
+  setupMove?(s: GameState, u: Unit): { center: HexId; radius: number } | null;
   /** 화면에 보일 박스 이름·설명 (없으면 'box:' 뒤 이름) */
   placeNames?: Record<string, string>;
   placeHelp?: Record<string, string>;

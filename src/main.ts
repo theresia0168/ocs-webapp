@@ -6,7 +6,7 @@ import { enemyZoc, negatedHexes, reachable } from './engine/movement';
 import { currentStep, actingSide, phasingSide, PLAYER_TURN, PRE_TURN } from './engine/sequence';
 import {
   Actions, advanceStep, beginGame, prepareLoaded, canMove, changeMode, describeStep, endMove, eliminateUnit, moveContext, moveUnits,
-  reachFor, releaseReserve, RuleError, makeCtx, type GameState,
+  reachFor, releaseReserve, RuleError, makeCtx, setupMoveTargets, type GameState,
 } from './engine/state';
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { autoDisplace, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
@@ -1047,6 +1047,13 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
   const setupAir = [...selAir].filter((id) => game.aircraft.find((a) => a.id === id)?.setup);
   if (setupAir.length) {
     if (run(cmd('assignSetupBase', setupAir, hex))) selAir.clear();
+    render(); return;
+  }
+  // 게임 전 배치: 배치표 범위 안으로 옮기기 (GameRules.setupMove — 'N헥스 안에 펼치기')
+  const smT = setupMoveSel();
+  if (smT && smT.has(hex) && selUnits()[0]?.hex !== hex) {
+    const ids = [...sel];
+    if (run(cmd('setupMove', ids, hex))) { selHex = hex; selBox = null; }
     render(); return;
   }
   // 오프맵 박스에 있는 유닛·함선 → 지도 (타이틀 규칙에 맞는 경우만: 예 Sicily II 섬 도착 2.1b, 이탈리아 끝 1.2d, NRP 1.5b)
@@ -3156,6 +3163,21 @@ function setupTargets(): { hexes: Set<HexId> | null; places: Set<string> | null 
   return { hexes: new Set((ok ?? []).filter((x) => !x.startsWith('off:'))), places: new Set((ok ?? []).filter((x) => x.startsWith('off:'))) };
 }
 
+/** 게임 전 배치에서 고른 지상 유닛이 배치표 범위 안에서 갈 수 있는 헥스 (GameRules.setupMove). 해당 없으면 null */
+function setupMoveSel(): Set<HexId> | null {
+  if (!game?.setupPhase || replay || !sel.size || !ctx.rules.setupMove) return null;
+  const me = mySide(), sd = setupSide(game);
+  if (me !== undefined && me !== sd) return null; // 온라인: 내 배치 차례에만
+  return setupMoveTargets(ctx, game, [...sel]);
+}
+/** 끌 수 있는 지도 위 카운터: 배치 차례 진영의, 배치표 범위가 있는 지상 유닛 */
+function canDragSetupUnit(id: string): boolean {
+  if (!game?.setupPhase || replay || !ctx.rules.setupMove) return false;
+  const u = game.units.find((x) => x.id === id);
+  const me = mySide(), sd = setupSide(game);
+  return !!u && u.side === sd && (me === undefined || me === sd) && !!setupMoveTargets(ctx, game, [id]);
+}
+
 /** 박스 유닛을 고르면 규칙상 놓을 수 있는 헥스 */
 function boxTargets(): Set<HexId> | null {
   const us = selUnits().filter((u) => u.hex?.startsWith('box:'));
@@ -3380,7 +3402,7 @@ function render(): void {
     zoc: showZoc ? enemyZoc(game, map, acting() ?? 'allied') : null,
     chipLevel,
     show: viewShow,
-    targets: pick?.targets ?? (game.pendingDisplace && !replay ? new Set(game.pendingDisplace.targets) : null) ?? supplyPlaceTargets() ?? setupTargets().hexes ?? boxTargets(),
+    targets: pick?.targets ?? (game.pendingDisplace && !replay ? new Set(game.pendingDisplace.targets) : null) ?? supplyPlaceTargets() ?? setupTargets().hexes ?? setupMoveSel() ?? boxTargets(),
     selectedAir: new Set(selAir),
     selectedShips: new Set(selShip),
     targetBoxes: setupTargets().places ?? (pick && [...pick.targets].some((t) => t.startsWith('off:')) ? new Set([...pick.targets].filter((t) => t.startsWith('off:'))) : null), // 임무 목표 고르기: 오프맵 기지 박스도 강조
@@ -4282,6 +4304,7 @@ function wireView(): void {
   // 끌어다 놓기: 박스·대기 칸의 카운터를 끌면 그것을 고르고, 놓은 헥스(또는 박스)를 누른 것과 같게 — 배치·박스에서 나가기·이동 모두
   view.onCounterDragStart = dragPickStart;
   view.onCounterDrop = dragDrop;
+  view.canDragCounter = canDragSetupUnit;
   view.onSpClick = (hex) => run(cmd('toggleSupplyPrefer', hex));
   view.onSpMenu = (id, x, y) => showSpMenu(id, x, y);
   view.onSpDrop = (from, toId, toHex, x, y) => { void spDrop(from, toId, toHex, x, y); };

@@ -4,7 +4,7 @@
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import {
-  logp, notify, RuleError, unitById, enemyNonCombatAt, dumpHex, hedgehogAt,
+  logp, notify, RuleError, unitById, enemyNonCombatAt, dumpHex, hedgehogAt, stackRE,
   type GameRules, type GameState,
   type NoticeStep,
 } from './game';
@@ -19,7 +19,7 @@ import * as L from './logistics';
 import * as R from './reinforce';
 import { autoAssignSetup, autoStartActive, confirmStartActive, maybeStartAirActivation, scenarioStartRolls } from './setup';
 import {
-  airFace, effectiveMA, face, isCombatUnit, onMap, otherSide,
+  airFace, currentRE, effectiveMA, face, isCombatUnit, onMap, otherSide,
   type Aircraft, type ModeMarker, type Orientation, type Side, type Unit,
 } from './units';
 
@@ -241,6 +241,7 @@ export function finishSetupSide(prev: GameState, ctx?: Ctx): GameState {
   if (!ph || ph.idx >= ph.order.length) throw new RuleError('지금은 배치 차례가 아님');
   const side = ph.order[ph.idx]!;
   { const why = ctx?.rules.setupBlock?.(s, side); if (why) throw new RuleError(why); }
+  if (ctx) { const over = setupOverstack(ctx, s, side); if (over.length) throw new RuleError(`쌓기 한도(10 RE, 4.8a)를 넘는 헥스: ${over.map((o) => `${o.hex}(${o.re} RE)`).join(', ')} — 범위 안에서 유닛을 나눠 놓으세요`); }
   const left = s.aircraft.filter((a) => a.setup && !a.dead && s.setupGroups?.[a.setup]?.side === side);
   if (left.length) throw new RuleError(`${side === 'axis' ? '추축' : '연합'} 배치 대기 항공기 ${left.length}기를 먼저 놓으세요`);
   logp(s, `게임 전 배치: ${side === 'axis' ? '추축' : '연합'} 배치 완료`);
@@ -257,12 +258,92 @@ export function autoSetupAll(ctx: Ctx, prev: GameState): GameState {
     if (ph.idx < ph.order.length) {
       s = autoAssignSetup(ctx, s, ph.order[ph.idx]);
       if (ctx.rules.autoSetupTitle) { const side = ph.order[ph.idx]!; s = clone(s); ctx.rules.autoSetupTitle(s, side); }
+      if (ctx.rules.setupMove) { const side = ph.order[ph.idx]!; s = clone(s); autoSpreadSetup(ctx, s, side); }
       s = finishSetupSide(s, ctx);
     }
     else if (s.airActivation && !s.airActivation.done) s = confirmStartActive(autoStartActive(s));
     else break;
   }
   return s;
+}
+
+// ---------------- 게임 전 배치: N헥스 안에 펼치기 (GameRules.setupMove) ----------------
+
+const nowSetupSide = (s: GameState): Side | null => { const ph = s.setupPhase; return ph && ph.idx < ph.order.length ? ph.order[ph.idx]! : null; };
+
+/** 그 유닛이 배치 중 갈 수 있는 헥스 (지금 헥스 포함). 옮길 수 없는 유닛이면 null */
+function setupMoveHexes(ctx: Ctx, s: GameState, u: Unit): Set<HexId> | null {
+  const r = ctx.rules.setupMove?.(s, u);
+  if (!r || !onMap(u) || u.dead) return null;
+  const out = new Set<HexId>();
+  // 지형과 상관없는 헥스 거리 — 다중 맵 타이틀도 되게 이웃을 따라 센다
+  let ring: HexId[] = [r.center]; const seen = new Set<HexId>(ring);
+  for (let d = 0; d <= r.radius && ring.length; d++) {
+    const next: HexId[] = [];
+    for (const h of ring) {
+      if (ctx.map.isLand(h) && !ctx.rules.forbiddenHex?.(u.side, h, s) && !s.units.some((x) => x.hex === h && x.side !== u.side && !x.dead)) out.add(h);
+      if (d < r.radius) for (const n of ctx.map.neighbors(h)) if (!seen.has(n)) { seen.add(n); next.push(n); }
+    }
+    ring = next;
+  }
+  out.add(u.hex!);
+  return out;
+}
+
+/** 고른 유닛들이 함께 갈 수 있는 헥스 (각자 범위의 교집합). 배치 중이 아니거나 옮길 수 없는 유닛이 끼면 null */
+export function setupMoveTargets(ctx: Ctx, s: GameState, ids: string[]): Set<HexId> | null {
+  const side = nowSetupSide(s);
+  if (!side || !ctx.rules.setupMove || !ids.length) return null;
+  let ok: Set<HexId> | null = null;
+  for (const id of ids) {
+    const u = s.units.find((x) => x.id === id);
+    if (!u || u.side !== side) return null;
+    const h = setupMoveHexes(ctx, s, u);
+    if (!h) return null;
+    ok = ok ? new Set([...(ok as Set<HexId>)].filter((x) => h.has(x))) : h;
+  }
+  return ok;
+}
+
+/** 배치 중 고른 유닛을 범위 안의 헥스로 (MP를 쓰지 않음, 움직인 것으로 치지 않음) */
+export function setupMoveUnits(ctx: Ctx, prev: GameState, ids: string[], hex: HexId): GameState {
+  const t = setupMoveTargets(ctx, prev, ids);
+  if (!t) throw new RuleError('지금 배치 범위 안에서 옮길 수 있는 유닛이 아님');
+  if (!t.has(hex)) throw new RuleError(`${hex}는 고른 유닛의 배치 범위 밖이거나 들어갈 수 없는 헥스 (육지·적 없음)`);
+  const s = clone(prev);
+  const us = ids.map((id) => s.units.find((x) => x.id === id)!).filter((u) => u.hex !== hex);
+  if (!us.length) return prev;
+  const from = us[0]!.hex;
+  for (const u of us) { u.hex = hex; u.phaseStartHex = hex; }
+  // 실린 보급은 유닛을 따라감 (저장소의 hex는 dumpHex가 onUnitId로 구함)
+  logp(s, `[배치] ${us.map((u) => u.name).join(', ')}: ${from} → ${hex} (배치 범위 안)`);
+  return s;
+}
+
+/** 배치 범위 유닛이 있는 헥스 가운데 쌓기 한도(4.8a)를 넘는 곳 — 시나리오 데이터 그대로인 헥스는 보지 않음 */
+export function setupOverstack(ctx: Ctx, s: GameState, side: Side): Array<{ hex: HexId; re: number }> {
+  if (!ctx.rules.setupMove) return [];
+  const hexes = new Set(s.units.filter((u) => u.side === side && onMap(u) && !u.dead && ctx.rules.setupMove!(s, u)).map((u) => u.hex!));
+  return [...hexes].map((hex) => ({ hex, re: stackRE(s, hex, side) })).filter((x) => x.re > 10);
+}
+
+/** 자동 배치: 넘치는 헥스의 배치 범위 유닛을 범위 안 덜 찬 헥스로 옮겨 풀기 (가까운 헥스부터, 결정론적) */
+function autoSpreadSetup(ctx: Ctx, s: GameState, side: Side): void {
+  for (let guard = 0; guard < 200; guard++) {
+    const over = setupOverstack(ctx, s, side)[0];
+    if (!over) return;
+    const movable = s.units.filter((u) => u.hex === over.hex && u.side === side && !u.dead && isCombatUnit(u) && ctx.rules.setupMove!(s, u))
+      .sort((a, b) => currentRE(a) - currentRE(b) || a.id.localeCompare(b.id));
+    let moved = false;
+    for (const u of movable) {
+      const cand = [...(setupMoveHexes(ctx, s, u) ?? [])].filter((h) => h !== over.hex && stackRE(s, h, side) + currentRE(u) <= 10)
+        .sort((a, b) => hexDistance(over.hex, a) - hexDistance(over.hex, b) || (a < b ? -1 : 1));
+      if (!cand.length) continue;
+      logp(s, `[자동 배치] ${u.name}: ${over.hex} → ${cand[0]} (쌓기 한도 4.8a)`);
+      u.hex = cand[0]!; u.phaseStartHex = cand[0]!; moved = true; break;
+    }
+    if (!moved) return; // 범위가 모두 찼음 — 배치 완료에서 알림
+  }
 }
 
 export function advanceStep(ctx: Ctx, prev: GameState): GameState {

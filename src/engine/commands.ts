@@ -11,7 +11,7 @@ import { otherSide, type Side } from './units';
 import { actingSide } from './sequence';
 import {
   Actions, advanceSkippingIdle, describeStep, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
-  placeFromBox, releaseReserve, RuleError, setupSide, toggleSupplyPrefer, toggleSupplySkip,
+  placeFromBox, releaseReserve, RuleError, setupMoveUnits, setupSide, toggleSupplyPrefer, toggleSupplySkip,
 } from './state';
 import { assignSetupBase, autoAssignSetup, autoStartActive, confirmStartActive, setStartActive } from './setup';
 
@@ -34,7 +34,7 @@ const REG = {
   // 단계
   next: advanceSkippingIdle,
   // 게임 전 배치
-  assignSetupBase, autoAssignSetup,
+  assignSetupBase, autoAssignSetup, setupMove: setupMoveUnits,
   finishSetupSide: (ctx: Ctx, p: GameState) => finishSetupSide(p, ctx),
   setStartActive: noCtx(setStartActive), autoStartActive: noCtx(autoStartActive), confirmStartActive: noCtx(confirmStartActive),
   // 이동·모드
