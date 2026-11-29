@@ -72,7 +72,7 @@ import { schererFeature } from './scherer';
 import { seaborneFeature } from './seaborne';
 import { trainsFeature } from './trains';
 import { skiFeature } from './ski';
-import { SOUTH_AIR, SOUTH_AIR_REFIT, SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southAirRange, southBoxes, southBoxFeature, southBoxFriendly, southBoxInPlay } from './southBox';
+import { SOUTH_AIR, SOUTH_AIR_REFIT, SOUTH_BOX, SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southAirRange, southBoxes, southBoxFeature, southBoxFriendly, southBoxInPlay } from './southBox';
 import { replsFeature } from './repls';
 import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases } from './rivals';
 import { sovietArtilleryBlocked } from './sovietArtillery';
@@ -84,7 +84,7 @@ import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
 import { tk24Feature } from './tk24';
-import { arrivalExit, arrivalsFeature, arrivalsTodo, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits } from './arrivals';
+import { ARRIVAL_SOUTH_CMD, arrivalExit, arrivalsFeature, arrivalsTodo, arrivalToSouthBox, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits, setArrivalSouthBox } from './arrivals';
 import { cbLimitedEntries } from './entry';
 import { FREE_AUTO_CMD, freeSetupAuto, freeSetupBlock, freeSetupExit, freeSetupFeature, freeSetupTargets, freeSetupTodo, freeSetupTrays, isFreeSetupPick } from './freeSetup';
 export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSetupProblem, type FreeRule } from './freeSetup';
@@ -135,6 +135,7 @@ export { ALERT_RANGE, alertCap, alertProblem, freeAnchor } from './alertUnits';
 export { rivalsMissionBlocked, rivalsOnCombat, rivalViolations } from './rivals';
 export { cbSupplyEntryHexes } from './supplyTable';
 export { cbEntryEdges } from './area';
+setArrivalSouthBox((s) => (southBoxInPlay(s) ? SOUTH_BOX : null)); // 1.8b 6: 소련 증원은 남쪽 끝 박스로도
 setArrivalLimits((s, map) => cbLimitedEntries(s, map)); // 1.8c: 제한 진입점의 턴당 RE 한도
 setArrivalEntryHexes((s, map, side) => cbSupplyEntryHexes(s, map, side)); // 1.8: 증원 유닛도 받은 SP와 같은 진입 헥스로
 setSupplyEntryCities((s, map, side) => cbEntryPoints(s, map, side).filter((p) => p.open).map((p) => ({ name: p.name, hexes: p.hexes }))); // 1.8: 받은 SP는 열린 진입 도시에도 놓을 수 있다
@@ -146,7 +147,7 @@ export { SOUTH_EDGE_STARS, SOUTH_EDGE_STARS_J, SOUTH_EDGE_AIR_STARS, SOUTH_EDGE_
 export { axisVpCities, holder, moscowAxisHexes, moscowFallen, updateControl } from './control';
 export { panjeHexes, winter41Initial, type Winter41 } from './winter41';
 export { bindCbMap } from './area';
-export { ARRIVAL_BOX, arrivalLimitProblem, arrivalTargets, arrivalUsed, isArrivalPick } from './arrivals';
+export { ARRIVAL_BOX, ARRIVAL_SOUTH_CMD, arrivalLimitProblem, arrivalTargets, arrivalUsed, isArrivalPick } from './arrivals';
 export { cbLimitedEntries } from './entry';
 export type { CbFeature } from './feature';
 
@@ -239,6 +240,7 @@ export const CBGB2_RULES: GameRules = {
   titleTrays: (s, viewer) => freeSetupTrays(s, viewer), // 게임 전 배치 창의 묶음 (조건별)
   // 할 일 칸의 '자동으로 놓기' — 게임 전 배치에서 지금 차례인 진영의 자유 배치 유닛을 조건에 맞는 헥스에
   titleCommand(s, ctx, id, args) {
+    if (id === ARRIVAL_SOUTH_CMD) { arrivalToSouthBox(s, String(args[0] ?? '')); return; } // 1.8b 6
     if (id !== FREE_AUTO_CMD) throw new RuleError(`모르는 명령: ${id}`);
     const side = args[0] === 'axis' ? 'axis' : 'allied';
     const ph = s.setupPhase;

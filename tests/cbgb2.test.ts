@@ -3402,6 +3402,33 @@ describe('Case Blue + GBII 시나리오', () => {
     }
   });
 
+  it('1.8b 6 남쪽 끝 박스: 소련 증원은 할 일 칸의 버튼으로 남쪽 끝 박스에 들일 수 있다 — 하나씩 또는 전부, 박스가 없는 판·추축에는 버튼이 없다', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    for (let i = 0; i < 80 && actingSideOf(s.pos) !== 'allied'; i++) s = advanceStep(ctx, autoLoss(ctx, s));
+    const box = s.units.filter((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied && !u.dead).slice(0, 3);
+    for (const u of s.units) if (u.side === 'allied' && u.hex === ARRIVAL_BOX.allied) u.arrivesTurn = s.pos.turn + 50;
+    for (const u of box) u.arrivesTurn = undefined;
+    const btn = arrivalsTodo(s)[0]!.buttons[0]!;
+    expect(btn.label).toMatch(/남쪽 끝 박스로 들이기 \(1\.8b 6\)/);
+    const pick = btn.args[0] as { pick: 'choice'; choices: Array<[string, string]> };
+    expect(pick.choices.map((c) => c[1])).toEqual(['all', ...box.map((u) => u.id)]);
+    // 하나만
+    s = applyCommand(ctx, s, cmd('titleCmd', btn.cmd, box[0]!.id));
+    expect(s.units.find((u) => u.id === box[0]!.id)!.hex).toBe(SOUTH_BOX);
+    expect(arrivalWaiting(s, 'allied').length).toBe(2);
+    expect(() => applyCommand(ctx, s, cmd('titleCmd', btn.cmd, box[0]!.id))).toThrow(/그 유닛이 없음/);
+    // 나머지 전부 — 안내가 사라진다
+    s = applyCommand(ctx, s, cmd('titleCmd', btn.cmd, 'all'));
+    expect(s.units.filter((u) => box.some((b) => b.id === u.id)).every((u) => u.hex === SOUTH_BOX)).toBe(true);
+    expect(arrivalsTodo(s)).toEqual([]);
+    // 남쪽 끝 박스가 없는 판(GBII만)에는 버튼이 없다
+    let g = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    for (let i = 0; i < 80 && actingSideOf(g.pos) !== 'allied'; i++) g = advanceStep(ctx, autoLoss(ctx, g));
+    g.units.find((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied)!.arrivesTurn = undefined;
+    expect(arrivalsTodo(g)[0]!.buttons).toEqual([]);
+    expect(() => applyCommand(ctx, g, cmd('titleCmd', btn.cmd, 'all'))).toThrow(/남쪽 끝 박스가 없음/);
+  });
+
   it('1.8b 2 스탈린그라드: 소련이 가지고 있으면 슬로보다의 철도로, 철도가 끊기면 볼가강으로 — 북쪽 강가에 추축 유닛이 있으면 그것도 닫힌다', () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
     const st = () => cbEntryPoints(s, map, 'allied').find((x) => x.rule === '1.8b 2')!;

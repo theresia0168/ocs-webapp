@@ -4,7 +4,6 @@
 //
 // 앱이 가리지 못하는 것 (플레이어가 지킨다):
 //  - 지도 세트 사이의 '이동(transfer)'은 증원이 아니다 (도착 책자의 주 6) — 박스에서는 둘을 가를 수 없어 모두 진입 헥스로 받는다
-//  - 1.8b 6 남쪽 끝 박스로 바로 들어오기
 //  - 1.8c의 한도에 SP를 함께 세기 (유닛의 RE만 센다 — 그곳에 놓는 SP는 플레이어가 더해 볼 것)
 //  - 도착 책자가 헥스를 따로 정한 유닛
 // 이런 때는 유닛 패널의 '수동 배치 (규칙 무시)'로 놓는다.
@@ -100,6 +99,26 @@ export function arrivalExit(s: GameState, map: MapData, unitIds: string[], hex: 
   }
 }
 
+let southBox: (s: GameState) => string | null = () => null;
+/** 1.8b 6: 소련 증원이 바로 들어갈 수 있는 남쪽 끝 박스 (이 판에 없으면 null) — index.ts가 southBox.ts의 것을 넣는다 */
+export const setArrivalSouthBox = (f: typeof southBox): void => { southBox = f; };
+
+/** 할 일 칸의 '남쪽 끝 박스로' 버튼이 내는 타이틀 명령 */
+export const ARRIVAL_SOUTH_CMD = 'arrivalToSouthBox';
+
+/**
+ * 1.8b 6: 증원 박스에서 기다리는 소련 유닛을 남쪽 끝 박스로 들인다 (which = 유닛 id, 또는 'all').
+ * 박스에서 지도로 나오는 것은 3.3대로 (자기 이동 단계에 별 헥스로)
+ */
+export function arrivalToSouthBox(s: GameState, which: string): void {
+  const box = southBox(s);
+  if (!box) throw new RuleError('이 판에는 남쪽 끝 박스가 없음');
+  if (actingSide(s.pos) !== 'allied') throw new RuleError('소련이 행동하는 차례에만');
+  const us = arrivalWaiting(s, 'allied').filter((u) => which === 'all' || u.id === which);
+  if (!us.length) throw new RuleError('증원 박스에 도착해 기다리는 그 유닛이 없음');
+  for (const u of us) { logp(s, `[증원 진입 1.8b 6] ${u.name}: 소련 증원 → 남쪽 끝 박스`); u.hex = box; u.phaseStartHex = box; }
+}
+
 /** 그 진영의 증원 박스에 도착해 기다리는 유닛 */
 export const arrivalWaiting = (s: GameState, side: Side): Unit[] => s.units.filter((u) => u.side === side && !u.dead && u.arrivesTurn === undefined && u.hex === ARRIVAL_BOX[side]);
 
@@ -109,13 +128,18 @@ const WHO: Record<Side, string> = { axis: '추축', allied: '소련' };
  * 할 일 칸의 안내: 지금 행동하는 진영의 증원 박스에 도착한 유닛이 기다리고 있으면 한 줄 — 무엇을 어디에 어떻게 놓는지.
  * 게임 전 배치 동안에는 보이지 않는다 (그때는 배치 창이 할 일을 보여 준다)
  */
-export function arrivalsTodo(s: GameState): Array<{ text: string; note?: string; side?: Side; buttons: [] }> {
+export function arrivalsTodo(s: GameState): Array<{ text: string; note?: string; side?: Side; buttons: Array<{ label: string; title?: string; cmd: string; args: Array<string | { pick: 'choice'; title: string; choices: Array<[string, string]> }> }> }> {
   const side = actingSide(s.pos);
   if (!side || s.setupPhase || s.over) return [];
   const us = arrivalWaiting(s, side);
   if (!us.length) return [];
   const names = [...new Set(us.map((u) => u.name.replace(/^(Ge|Sv|Axis) /, '')))];
-  return [{ side, buttons: [], text: `${WHO[side]} 증원 유닛 ${us.length}개가 '${ARRIVAL_BOX[side].slice(4)}' 박스에서 기다림 — 박스의 유닛을 고르고 지도의 초록 진입 헥스를 클릭 (끌어다 놓아도 됨)`,
+  // 1.8b 6: 소련 증원은 남쪽 끝 박스로도 들어올 수 있다 — 어느 유닛을 보낼지 고른다
+  const south = side === 'allied' && southBox(s)
+    ? [{ label: '남쪽 끝 박스로 들이기 (1.8b 6)', title: '소련 증원은 남쪽 끝 박스로도 들어올 수 있다 (늘 열려 있음). 박스에서 지도로는 자기 이동 단계에 남쪽 끝의 별 헥스로 나온다 (3.3)', cmd: ARRIVAL_SOUTH_CMD,
+        args: [{ pick: 'choice' as const, title: '남쪽 끝 박스로 들일 증원 유닛', choices: [[`기다리는 ${us.length}개 전부`, 'all'] as [string, string], ...us.map((u): [string, string] => [u.name.replace(/^Sv /, ''), u.id])] }] }]
+    : [];
+  return [{ side, buttons: south, text: `${WHO[side]} 증원 유닛 ${us.length}개가 '${ARRIVAL_BOX[side].slice(4)}' 박스에서 기다림 — 박스의 유닛을 고르고 지도의 초록 진입 헥스를 클릭 (끌어다 놓아도 됨)`,
     note: `${names.slice(0, 6).join(', ')}${names.length > 6 ? ' …' : ''}. 진입 헥스 (1.8): 열린 진입 도시와 지도 가장자리의 철도·도로 헥스. 책자가 헥스를 따로 정한 유닛은 유닛 패널의 '수동 배치'로` }];
 }
 
