@@ -75,6 +75,7 @@ class Module:
         root = ET.parse(f'{mod}/buildFile.xml').getroot()
         self.zones = defaultdict(list)       # map name → [(board, name, polygon)]
         self.page_img = {}
+        self.digit_tpl = None                # 변형 도착표의 숫자 본보기 (page_days)
         for mp in list(root.iter('VASSAL.build.module.Map')) + list(root.iter('VASSAL.build.module.PrivateMap')):
             mn = mp.get('mapName')
             for b in mp.iter('VASSAL.build.module.map.boardPicker.Board'):
@@ -164,6 +165,80 @@ class Module:
         out += EXTRA_HEADERS.get(board_name, [])
         return out
 
+    # ---- 변형(FoM) 도착표: 머리글이 본문과 같은 자리에서 시작하고('5 -'), 달의 첫 날짜가 빠지기도 해서 줄 수로는 못 맞춘다.
+    #      머리글의 숫자를 직접 읽는다 — 날짜 아홉 개가 다 있는 쪽(FOM_REF)의 글자 모양을 본보기로 삼아 맞춰 본다 (같은 글꼴)
+    def _header_glyphs(self, board_name):
+        """'숫자 한두 자 + 줄표'로 된 짧은 글줄: [(열, y, [숫자 조각 그림])]"""
+        fn = self.page_img.get(board_name)
+        out = []
+        if not fn or not os.path.exists(f'{self.mod}/images/{fn}'):
+            return out
+        a = np.asarray(Image.open(f'{self.mod}/images/{fn}').convert('L')) < 128
+        H, W = a.shape
+        for col, (x0, x1) in enumerate(((0, W // 2), (W // 2, W))):
+            sub = a[:, x0:x1]
+            rows = sub.any(1)
+            y = 0
+            while y < H:
+                if not rows[y]:
+                    y += 1
+                    continue
+                y2 = y
+                while y2 < H and (rows[y2] or rows[y2:y2 + 3].any()):
+                    y2 += 1
+                band = sub[y:y2]
+                cols = band.any(0)
+                xs = np.where(cols)[0]
+                if 12 <= y2 - y <= 44 and xs.max() - xs.min() <= 90:
+                    gs = []
+                    x = int(xs.min())
+                    while x <= xs.max():
+                        if cols[x]:
+                            xe = x
+                            while xe < len(cols) and cols[xe]:
+                                xe += 1
+                            g = band[:, x:xe]
+                            r = np.where(g.any(1))[0]
+                            gs.append(g[r.min():r.max() + 1])
+                            x = xe
+                        else:
+                            x += 1
+                    # 마지막 조각이 줄표(낮고 넓음), 그 앞은 키 큰 숫자 한두 자
+                    if 2 <= len(gs) <= 3 and gs[-1].shape[0] <= 6 and gs[-1].shape[1] >= 6 and all(g.shape[0] >= 14 for g in gs[:-1]):
+                        out.append((col, (y + y2) / 2, gs[:-1]))
+                y = y2
+        return sorted(out, key=lambda r: (r[0], r[1]))
+
+    @staticmethod
+    def _norm_glyph(g):
+        im = Image.fromarray((g * 255).astype('uint8')).resize((12, 18), Image.BILINEAR)
+        return (np.asarray(im) > 96).astype(float)
+
+    def page_days(self, board_name):
+        """변형 도착표의 날짜 머리글: [(열, y, 날짜)] — 읽은 숫자가 턴 날짜(1·5·8·…)가 아닌 것이 하나라도 있으면 빈 목록"""
+        if self.digit_tpl is None:
+            self.digit_tpl = {}
+            ref = self._header_glyphs(FOM_REF)
+            if len(ref) == len(DAYS):
+                for (_, _, digs), day in zip(ref, DAYS):
+                    for g, ch in zip(digs, str(day)):
+                        self.digit_tpl.setdefault(ch, []).append(self._norm_glyph(g))
+        if not self.digit_tpl:
+            return []
+        out = []
+        for col, y, digs in self._header_glyphs(board_name):
+            s = ''
+            for g in digs:
+                n = self._norm_glyph(g)
+                s += max(((n * t).sum() / max(1, np.maximum(n, t).sum()), ch) for ch, ts in self.digit_tpl.items() for t in ts)[1]
+            if int(s) not in DAYS:
+                return []
+            out.append((col, y, int(s)))
+        return out
+
+
+# 변형(FoM) 도착표에서 숫자 모양의 본보기로 삼는 쪽 (1·5·8·12·15·19·22·26·29가 다 있음)
+FOM_REF = 'FoM Axis OOA Aug 1942'
 
 # 들여쓰기가 틀려 자동으로 못 찾는 날짜 머리글: 도착표 쪽 이름 → (열, y)
 EXTRA_HEADERS = {
@@ -337,7 +412,23 @@ def main():
                         hs2 = sorted(M.page_headers_relaxed(mp), key=lambda h: (h[0], h[1]))
                         if len(hs2) == len(dates):
                             hs = hs2
-                    if len(hs) == len(dates):
+                    days = M.page_days(mp) if mp.startswith('FoM') else []
+                    if days:
+                        # 변형 도착표: 머리글의 숫자를 읽어 그 날짜로. 날짜가 줄어들면 다음 달 (두 달이 한 쪽에 있는 표)
+                        mi, prev, seq = 0, 0, []
+                        for hc, hy, d in days:
+                            if d < prev:
+                                mi += 1
+                            prev = d
+                            seq.append((hc, hy, months[min(mi, len(months) - 1)] + (d,)))
+                        above = [h for h in seq if (h[0] < col) or (h[0] == col and h[1] <= p['y'] + 8)]
+                        dt = (above[-1] if above else seq[0])[2]
+                        if dt in TURN_OF:
+                            loc = {'arrives': TURN_OF[dt], 'arrivesDate': TURN_NAMES[TURN_OF[dt] - 1]}
+                        else:
+                            loc = {'arrives': TURN_OF[dates[0]], 'arrivesDate': TURN_NAMES[TURN_OF[dates[0]] - 1], 'approx': True}
+                            approx_pages.add(mp)
+                    elif len(hs) == len(dates):
                         above = [i for i, h in enumerate(hs) if (h[0] < col) or (h[0] == col and h[1] <= p['y'] + 8)]
                         i = above[-1] if above else 0
                         loc = {'arrives': TURN_OF[dates[i]], 'arrivesDate': TURN_NAMES[TURN_OF[dates[i]] - 1]}
