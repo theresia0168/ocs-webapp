@@ -723,7 +723,12 @@ function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, p
   const allShort = mission.every((a) => airDistance(ctx, a.base!, target) <= 10);
   const strat = mission.some((a) => a.airType === 'S');
   const bp = mission.reduce((a, x) => a + (airFace(x).torpedo ? 0 : airFace(x).barrage), 0);
-  switch (o.type) {
+  // 공중전·대공으로 포격기를 잃어 남은 기체(호위 전투기 등)의 포격력이 1이 안 되면 포격 없이 귀환 (10.0) —
+  // 전에는 여기서 오류가 나 임무측 이탈 결정(14.3d C)에서 '계속'을 고를 수 없고, 모두 빼야만 넘어갈 수 있었음
+  const BARRAGE_TYPES = new Set(['barrage', 'hipshoot', 'facility', 'trainbusting']);
+  if (BARRAGE_TYPES.has(o.type) && Math.floor(bp + 0.5) < 1) {
+    logp(s, `  남은 임무기(${mission.map((a) => a.name).join(', ')})의 포격력이 1이 안 됨 — 포격 없이 기지로 (10.0)`);
+  } else switch (o.type) {
     case 'barrage':
     case 'hipshoot':
       resolveUnitBarrage(s, ctx.map, target, en, bp, { fireType: 'air', spotted: hasSpotter(s, ctx.map, target, side, spotterFaction(ctx, mission.find((a) => !isTransport(a))?.nationality ?? mission[0]?.nationality)), shortRange: allShort, strat, firers: mission.map((a) => a.name) });

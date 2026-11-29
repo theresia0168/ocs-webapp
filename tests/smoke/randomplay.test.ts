@@ -34,7 +34,7 @@ function resolvePending(ctx: Ctx, s: GameState): GameState {
 }
 
 describe('무작위 자동 플레이', () => {
-  for (const [id, seed, turns] of [['sicily2-5b', 3, 6], ['sicily2-5b', 11, 6], ['sicily2-4a', 5, 4], ['sicily2-6b', 9, 4], ['sicily2-1a', 2, 3]] as const) {
+  for (const [id, seed, turns] of [['sicily2-5b', 3, 6], ['sicily2-5b', 11, 6], ['sicily2-5b', 71, 6], ['sicily2-4a', 5, 4], ['sicily2-6b', 9, 4], ['sicily2-1a', 2, 3]] as const) {
     it(`${id} (seed ${seed}, ${turns}턴)`, async () => {
       const { buildSicily2Scenario: buildScenario } = await import('../../src/scenarios/sicily2-build');
       const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), read<TerrainFile>('data/sicily2/terrain_types.json'), read<any>('data/sicily2/map_meta.json'));

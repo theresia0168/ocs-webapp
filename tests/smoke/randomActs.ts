@@ -4,10 +4,38 @@ import { Actions, changeMode, releaseReserve, RuleError, type GameState } from '
 import { barrageTargetHexes } from '../../src/engine/barrage';
 import { currentStep, actingSide } from '../../src/engine/sequence';
 import type { Ctx } from '../../src/engine/supply';
-import { onMap } from '../../src/engine/units';
+import { isCombatUnit, onMap } from '../../src/engine/units';
 
 const tryAct = (s: GameState, f: () => GameState): GameState => { try { return f(); } catch (e) { if (e instanceof RuleError) return s; throw e; } };
 const MODES: Array<['combat' | 'move', null | 'reserve' | 'strat']> = [['combat', null], ['move', null], ['move', 'strat'], ['combat', 'reserve'], ['move', 'reserve']];
+
+/** 오버런·전투의 남은 결정을 기본값으로 (방어 보급 냄, 손실·옵션 기본, 전진 없음 — 오버런은 엔진이 필수 전진) */
+export function resolveCombat(ctx: Ctx, s: GameState): GameState {
+  for (let i = 0; i < 8 && s.pending && s.pending.stage !== 'done'; i++) {
+    const p = s.pending, b = s;
+    if (p.stage === 'defSupply') s = tryAct(s, () => Actions.defSupply(ctx, s, true));
+    else if (p.stage === 'attacker') s = tryAct(s, () => Actions.attackerChoice(ctx, s, {}));
+    else if (p.stage === 'defender') s = tryAct(s, () => Actions.defenderChoice(ctx, s, {}));
+    else if (p.stage === 'advance') s = tryAct(s, () => Actions.advance(ctx, s, p.overrun ? p.suppliedAttackers : []));
+    if (s === b) break;
+  }
+  return s;
+}
+
+/** 항공 임무의 결정을 차례로 (14.5 요격은 반반, 14.3d 이탈 없음, 공중전은 양쪽 자동, 14.1c 귀환 기지는 기본) */
+export function resolveAir(ctx: Ctx, s: GameState, r: () => number): GameState {
+  for (let i = 0; i < 30; i++) {
+    const b = s, p = s.pendingIntercept;
+    if (p?.stage === 'abort') { try { s = Actions.chooseMissionAbort(ctx, s, p.missionIds); } catch (e) { throw new Error(`14.3d 이탈 결정 거부: ${(e as Error).message} — missionIds ${JSON.stringify(p.missionIds)} abort ${JSON.stringify(p.abort)} alive ${JSON.stringify(p.missionIds.map((id) => { const a = s.aircraft.find((x) => x.id === id); return a ? `${a.name}:${a.dead ? 'dead' : 'ok'}` : 'none'; }))}`); } }
+    else if (p?.stage === 'base') s = tryAct(s, () => Actions.chooseBaseDefense(ctx, s, p.candidates));
+    else if (p) s = tryAct(s, () => Actions.chooseIntercept(ctx, s, r() < 0.5 ? p.candidates[0] ?? null : null));
+    else if (s.airCombat) { for (const sd of ['axis', 'allied'] as const) if (s.airCombat) s = tryAct(s, () => Actions.airAuto(ctx, s, sd)); }
+    else if (s.pendingReturn) s = tryAct(s, () => Actions.chooseReturn(ctx, s, {}));
+    else break;
+    if (s === b) throw new Error(`항공 임무 결정이 진행되지 않음: ${p ? `요격 ${p.stage ?? 'intercept'}` : s.airCombat ? '공중전' : '귀환 기지'}`);
+  }
+  return s;
+}
 
 /** 이 단계에 맞는 무작위 행동 몇 개. counts는 해 본 횟수(성공한 것만)를 더함 */
 export function randomExtras(ctx: Ctx, s: GameState, r: () => number, counts: Record<string, number>): GameState {
@@ -27,8 +55,30 @@ export function randomExtras(ctx: Ctx, s: GameState, r: () => number, counts: Re
     const res = s.units.filter((u) => u.side === side && onMap(u) && u.mode === 'reserve');
     if (res.length && r() < 0.7) { const u = res[Math.floor(r() * res.length)]!; s = bump('release', s, tryAct(s, () => releaseReserve(s, u.id))); }
   }
+  // 이동 단계: 아직 움직이지 않은 유닛 하나로 이웃 적 헥스에 오버런 (8.0) — 조건이 안 되면 엔진이 거부
+  if (st.groundMove && r() < 0.5) {
+    const mine = s.units.filter((u) => u.side === side && onMap(u) && !u.moved && isCombatUnit(u));
+    const enemyHex = new Set(s.units.filter((u) => u.side !== side && onMap(u) && isCombatUnit(u)).map((u) => u.hex!));
+    const cands = mine.flatMap((u) => ctx.map.neighbors(u.hex!).filter((h) => enemyHex.has(h)).map((h) => [u, h] as const));
+    if (cands.length) {
+      const [u, h] = cands[Math.floor(r() * cands.length)]!;
+      s = bump('overrun', s, tryAct(s, () => Actions.overrun(ctx, s, [u.id], h)));
+      s = resolveCombat(ctx, s);
+    }
+  }
+  // 포격 단계: 활성 항공기 한두 기로 적 헥스에 항공 포격 (14.0) — 요격·이탈·공중전·귀환 기지는 자동으로
+  if (st.id.endsWith('barrage') && r() < 0.5) {
+    const planes = s.aircraft.filter((a) => a.side === side && !a.dead && a.active && !a.flown && a.base && a.arrivesTurn === undefined && !a.setup);
+    const enemy = [...new Set(s.units.filter((u) => u.side !== side && onMap(u) && isCombatUnit(u)).map((u) => u.hex!))];
+    if (planes.length && enemy.length) {
+      const pick = planes.slice(0, 1 + Math.floor(r() * Math.min(2, planes.length)));
+      const target = enemy[Math.floor(r() * enemy.length)]!;
+      s = bump('air', s, tryAct(s, () => Actions.mission(ctx, s, { type: 'barrage', aircraftIds: pick.map((a) => a.id), target })));
+      s = resolveAir(ctx, s, r);
+    }
+  }
   // 포격 단계: 포병으로 쏠 수 있는 적 헥스 몇 곳에 (10.0) — 손실 고르기는 호출한 쪽의 autoLoss가 정리
-  if (st.id.endsWith('barrage')) {
+  if (st.id.endsWith('barrage') && !s.pendingIntercept && !s.airCombat && !s.pendingReturn) {
     const tg = [...barrageTargetHexes(s, side)].filter(([, t]) => t.arts.length);
     for (let i = 0; i < Math.min(2, tg.length); i++) {
       const [hex, t] = tg[Math.floor(r() * tg.length)]!;
