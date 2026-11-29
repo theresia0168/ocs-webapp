@@ -9,6 +9,9 @@
 
 ## [Unreleased]
 
+### 추가
+- 개발: Case Blue + GBII 무작위 자동 플레이 점검(tests/smoke/randomplay-cbgb2.test.ts — GBII 5.1·5.2, CB 6.2를 3턴씩, 무작위 이동·가능한 공격 모두) — 코어 엔진을 Sicily II 말고 두 번째 타이틀로도 돌려 예외·상태 깨짐을 찾음 (`npm run test:smoke`)
+
 ### 수정
 - Case Blue + GBII '42 Full on Moscow 변형 시나리오의 증원이 달마다 첫 턴에 한꺼번에 오던 것 — 변형 도착표의 날짜 머리글을 숫자로 읽어 책대로 (도착 날짜 950건). 저장해 둔 판에는 적용되지 않음 (새 판부터)
 
