@@ -58,6 +58,22 @@ describe('상륙정 항구 하역 (18.5g)', () => {
   });
 });
 
+describe('ALT 상륙으로 적 항공 기지 노획 (9.14f)', () => {
+  it('공격 가능 유닛이 상륙한 헥스의 적 항공 기지는 노획', () => {
+    const { s: s0, lc } = loaded();
+    const s = structuredClone(s0);
+    const ab = s.airbases.find((b) => b.side === 'axis' && map.hex(b.hex)?.coastal && map.isLand(b.hex))!;
+    expect(ab).toBeTruthy();
+    for (const u of s.units) if (u.hex === ab.hex && u.side === 'axis') u.hex = '40.20';
+    for (const a of s.aircraft) if (a.base === ab.hex) a.base = null;
+    s.ships.find((x) => x.id === lc)!.hex = ab.hex;
+    const n = applyCommand(ctx, s, cmd('land', lc, ab.hex));
+    const landed = n.units.some((u) => u.hex === ab.hex && u.side === 'allied' && !u.dead);
+    expect(landed).toBe(true); // 시드 1에서 ALT 성공
+    expect(n.airbases.find((b) => b.hex === ab.hex)!.side).toBe('allied');
+  });
+});
+
 describe('도착 전 증원 (13.6)', () => {
   it('arrivesTurn이 남은 유닛은 수송·이동 명령에 쓸 수 없음', () => {
     const s = structuredClone(start());

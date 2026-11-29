@@ -770,7 +770,10 @@ export const Actions = {
     const ship = s.ships.find((x) => x.id === lc);
     const trucks = (ship?.cargoUnits ?? []).map((id) => s.units.find((u) => u.id === id)).filter((u) => u && (u.kind === 'transport' || u.kind === 'extender'));
     if (trucks.length) throw new RuleError(`수송 포인트는 ALT 상륙으로 내리지 못함: ${trucks.map((u) => u!.name).join(', ')} — 아군 항구에서 '항구 하역'으로 (18.5e·18.5g)`);
+    const side = ship?.side;
     L.amphibiousLanding(s, ctx, lc, hex);
+    // 9.14: 상륙한 공격 가능 유닛이 적 비전투 유닛·저장소·진지·항공 기지·항구가 있는 헥스에 들어가면 노획 (이동으로 들어갈 때와 같음)
+    if (side && s.units.some((u) => u.hex === hex && u.side === side && !u.dead && face(u).attackCapable) && enemyNonCombatAt(s, ctx.map, hex, side)) C.specializedCombat(s, ctx, hex, side, false);
   }),
   portUnload: (ctx: Ctx, p: GameState, lc: string, hex: HexId) => act(p, (s) => L.portUnload(s, ctx, lc, hex)),
   mergeLC: (ctx: Ctx, p: GameState, ids: string[]) => act(p, (s) => { L.mergeLandingCraft(s, ids, ctx); }),
