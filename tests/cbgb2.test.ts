@@ -3425,6 +3425,7 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(von('22 Jun 1942').filter((n) => /^Sv 18\.Tk /.test(n)).length).toBe(4);
     expect(von('29 Jun 1942').filter((n) => /^Sv 25\.Tk /.test(n)).length).toBe(4);
     expect(von('8 Jun 1942')).toContain('Sv 179 Tk Bde');
+    expect(von('15 Nov 1942')).toContain('Ge 11.Pz 231 PJ Bn'); // 그림의 잡티 때문에 '15 -' 머리글이 빠졌던 자리
   });
 
   it('증원 유닛 안내: 증원 페이즈 알림에 놓을 유닛 수가 할 일 줄로, 할 일 칸에는 기다리는 동안 한 줄 — 다 놓으면 사라진다', () => {

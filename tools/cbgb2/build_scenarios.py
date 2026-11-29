@@ -199,7 +199,8 @@ class Module:
                                 xe += 1
                             g = band[:, x:xe]
                             r = np.where(g.any(1))[0]
-                            gs.append(g[r.min():r.max() + 1])
+                            if g.sum() > 3:      # 점 하나짜리 잡티는 글자가 아니다 (이것 때문에 '15 -' 하나가 빠졌었음)
+                                gs.append(g[r.min():r.max() + 1])
                             x = xe
                         else:
                             x += 1
