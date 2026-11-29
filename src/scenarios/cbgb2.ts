@@ -287,7 +287,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     for (const { rule, n } of by.values()) notes.push(`${who} 자유 배치 유닛 ${n}개: 게임 전 배치 창에서 카운터를 지도의 초록 헥스로 끌어다 놓거나 '자동으로 놓기' (다 놓아야 배치를 마침) — ${rule.text}`);
     if (skipped[side]) notes.push(`${who} 유닛 ${skipped[side]}개는 올리지 않음 — 모듈의 Set Up 창에 'Orphan units' 등으로 따로 놓여 있던 것 (시작 유닛이 아님)`);
   }
-  for (const f of freeStacks) if (freed[f.hex]) notes.push(`${f.side === 'axis' ? '추축' : '소련'} 유닛 ${freed[f.hex]}개는 자유 배치 박스에서 놓음 — ${f.where}`);
+  for (const f of freeStacks) if (freed[f.hex]) notes.push(`${f.side === 'axis' ? '추축' : '소련'} 유닛 ${freed[f.hex]}개는 게임 전 배치 창에서 놓음 — ${f.where}`);
   if (pooled) notes.push(`오프맵 풀·보조 구역의 유닛 ${pooled}개는 올리지 않음 (분견대 풀, 경보 부대, 비상 증원 등 — 수동)`);
   if (outside) notes.push(`플레이 구역 밖에 놓인 유닛 ${outside}개 제외`);
   if (approx) notes.push(`도착 날짜를 달의 첫 턴으로 둔 증원 ${approx}개 (도착표 날짜 머리글을 못 읽은 달)`);

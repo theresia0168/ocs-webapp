@@ -70,7 +70,7 @@ const placing = (s: GameState): Side[] => {
 
 /** 이 유닛을 이 헥스에 못 놓는 이유 (null = 가능) */
 export function freeSetupProblem(s: GameState, map: MapData, u: Unit, hex: HexId): string | null {
-  if (u.hex !== FREE_SETUP_BOX[u.side] || u.dead) return '자유 배치 박스에 있는 유닛이 아님';
+  if (u.hex !== FREE_SETUP_BOX[u.side] || u.dead) return '자유 배치를 기다리는 유닛이 아님';
   if (!placing(s).includes(u.side)) return s.setupPhase ? '지금은 상대의 배치 차례' : '자유 배치는 게임 전 배치에서만';
   const h = map.hex(hex);
   if (!h || !map.isLand(hex) || cbOutsideArea(hex, s)) return '플레이 구역 안의 육지 헥스에만';
@@ -126,7 +126,7 @@ export function freeSetupBlock(s: GameState, side: Side): string | null {
   const must = freeSetupMust(s, side);
   if (!must.length) return null;
   const texts = [...new Set(must.map((u) => ruleOf(s, u)?.text ?? '시나리오의 배치 지시대로'))];
-  return `자유 배치 박스의 유닛 ${must.length}개를 먼저 놓으세요 — 배치 창의 카운터를 지도의 초록 헥스로 끌어다 놓거나 '자동으로 놓기'. ${texts.join(' / ')}`;
+  return `자유 배치 유닛 ${must.length}개를 먼저 놓으세요 — 배치 창의 카운터를 지도의 초록 헥스로 끌어다 놓거나 '자동으로 놓기'. ${texts.join(' / ')}`;
 }
 
 /** 할 일 칸의 안내: 게임 전 배치에서 지금 차례인 진영의 박스에 유닛이 남아 있으면, 조건의 갈래마다 한 줄 */
@@ -135,11 +135,10 @@ export function freeSetupTodo(s: GameState): Array<{ text: string; note?: string
   const short = (us: Unit[]) => { const n = [...new Set(us.map((u) => u.name.replace(/^(Ge|Sv|Axis) /, '')))]; return `${n.slice(0, 6).join(', ')}${n.length > 6 ? ' …' : ''}`; };
   for (const side of placing(s)) {
     const left = freeSetupLeft(s, side);
-    const box = FREE_SETUP_BOX[side].slice(4);
     const by = new Map<string, { rule?: FreeRule; units: Unit[] }>();
     for (const u of left) { const r = ruleOf(s, u); const k = r ? `${r.kind}:${r.text}` : 'none'; (by.get(k) ?? by.set(k, { rule: r, units: [] }).get(k)!).units.push(u); }
     for (const { rule, units } of by.values()) {
-      out.push({ side, buttons: [], text: `자유 배치 ${units.length}개 남음 — 아래 배치 창의 카운터를 지도의 초록 헥스로 끌어다 놓거나, 고르고 클릭 ('${box}')`, note: `${rule?.text ?? '시나리오의 배치 지시대로'}. 다 놓아야 배치를 마칠 수 있음 · ${short(units)}` });
+      out.push({ side, buttons: [], text: `자유 배치 ${units.length}개 남음 — 아래 배치 창의 카운터를 지도의 초록 헥스로 끌어다 놓거나, 고르고 클릭`, note: `${rule?.text ?? '시나리오의 배치 지시대로'}. 다 놓아야 배치를 마칠 수 있음 · ${short(units)}` });
     }
   }
   return out;

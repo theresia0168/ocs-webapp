@@ -2532,7 +2532,7 @@ describe('자유 배치 (시나리오 시작)', () => {
     for (let n = 0; n < 4 && setupSide(s) !== 'axis'; n++) { s = structuredClone(s); for (const a of s.aircraft) if (a.setup && s.setupGroups?.[a.setup]?.side === setupSide(s)) a.setup = undefined; for (const f of freeSetupLeft(s, setupSide(s)!)) s = applyCommand(ctx, s, cmd('boxToMap', [f.id], [], CBGB2_RULES.boxes!.exitTargets(s, ctx, [f.id], [])![0]!)); s = finishSetupSide(s, ctx); }
     expect(setupSide(s)).toBe('axis');
     for (const a of s.aircraft) if (a.setup) a.setup = undefined; // 항공기는 여기서 보지 않는다
-    expect(() => finishSetupSide(s, ctx)).toThrow(/자유 배치 박스의 유닛 9개/);
+    expect(() => finishSetupSide(s, ctx)).toThrow(/자유 배치 유닛 9개/);
     const u = freeSetupLeft(s, 'axis')[0]!;
     const ge = s.units.find((x) => x.side === 'axis' && onMap(x) && x.hex!.startsWith('GB B') && x.kind === 'combat')!;
     const empty = [...map.hexes.keys()].find((h) => h.startsWith('GB B') && map.isLand(h) && !s.units.some((x) => x.hex === h) && CBGB2_RULES.playArea!(s, map)!.has(h))!;
@@ -2589,7 +2589,7 @@ describe('자유 배치 (시나리오 시작)', () => {
     const side = s.setupPhase!.order[s.setupPhase!.idx]!;
     const left = freeSetupLeft(s, side);
     expect(left.length).toBeGreaterThan(0);
-    expect(CBGB2_RULES.setupBlock!(s, side)).toMatch(/자유 배치 박스의 유닛 \d+개를 먼저 놓으세요.*Flexible Forces/);
+    expect(CBGB2_RULES.setupBlock!(s, side)).toMatch(/자유 배치 유닛 \d+개를 먼저 놓으세요.*Flexible Forces/);
     const todo = CBGB2_RULES.titleTodos!(s, ctx);
     expect(todo.map((t) => t.text).join(' ')).toMatch(/자유 배치 \d+개 남음/);
     expect(todo.map((t) => t.note).join(' ')).toMatch(/Flexible Forces.*다 놓아야 배치를 마칠 수 있음/);
