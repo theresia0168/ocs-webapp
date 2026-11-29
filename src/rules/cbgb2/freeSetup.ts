@@ -138,7 +138,7 @@ export function freeSetupTodo(s: GameState): Array<{ text: string; note?: string
     const by = new Map<string, { rule?: FreeRule; units: Unit[] }>();
     for (const u of left) { const r = ruleOf(s, u); const k = r ? `${r.kind}:${r.text}` : 'none'; (by.get(k) ?? by.set(k, { rule: r, units: [] }).get(k)!).units.push(u); }
     for (const { rule, units } of by.values()) {
-      out.push({ side, buttons: [{ label: `이 ${units.length}개 자동으로 놓기`, title: '조건에 맞는 헥스에 고르게 놓는다 (앱이 조건을 가리지 못하는 유닛은 아군 유닛이 있는 헥스에). 놓은 뒤에는 옮길 수 없으니, 직접 고르려면 박스의 유닛을 끌어다 놓으세요', cmd: FREE_AUTO_CMD, args: [side] }], text: `자유 배치 ${units.length}개 남음 — '${box}' 박스의 유닛을 고르고, 지도의 초록 헥스를 클릭 (끌어다 놓아도 됨)`, note: `${rule?.text ?? '시나리오의 배치 지시대로'}. 다 놓아야 배치를 마칠 수 있음 · ${short(units)}` });
+      out.push({ side, buttons: [], text: `자유 배치 ${units.length}개 남음 — 아래 배치 창의 카운터를 지도의 초록 헥스로 끌어다 놓거나, 고르고 클릭 ('${box}')`, note: `${rule?.text ?? '시나리오의 배치 지시대로'}. 다 놓아야 배치를 마칠 수 있음 · ${short(units)}` });
     }
   }
   return out;
@@ -148,13 +148,16 @@ export function freeSetupTodo(s: GameState): Array<{ text: string; note?: string
  * 게임 전 배치 창에 보일 묶음 (엔진의 titleTrays): 지금 차례인 진영의 자유 배치 유닛을 조건별로 — 묶음 제목이 조건 글.
  * 상대 진영 것은 보이지 않는다 (viewer가 있으면 그 진영 것만)
  */
-export function freeSetupTrays(s: GameState, viewer: Side | null): Array<{ place: string; title: string; side: Side; unitIds: string[] }> {
+export function freeSetupTrays(s: GameState, viewer: Side | null): Array<{ place: string; title: string; side: Side; unitIds: string[]; auto?: { label: string; title?: string; cmd: string; args: Array<string | number> } }> {
   const out: ReturnType<typeof freeSetupTrays> = [];
   for (const side of placing(s)) {
     if (viewer && viewer !== side) continue;
     const by = new Map<string, string[]>();
     for (const u of freeSetupLeft(s, side)) { const t = ruleOf(s, u)?.text ?? '시나리오의 배치 지시대로'; (by.get(t) ?? by.set(t, []).get(t)!).push(u.id); }
-    for (const [text, unitIds] of by) out.push({ place: FREE_SETUP_BOX[side], side, unitIds, title: `자유 배치 ${unitIds.length}개 — ${text}` });
+    // 묶음 옆의 '자동으로 놓기': 그 묶음만 (인자 = 진영, 진영 안에서 몇째 묶음인지)
+    let i = 0;
+    for (const [text, unitIds] of by) out.push({ place: FREE_SETUP_BOX[side], side, unitIds, title: `자유 배치 ${unitIds.length}개 — ${text}`,
+      auto: { label: `이 ${unitIds.length}개 자동으로 놓기`, title: '조건에 맞는 헥스에 고르게 놓는다 (앱이 조건을 가리지 못하는 유닛은 아군 유닛이 있는 헥스에). 직접 고르려면 카운터를 지도로 끌어다 놓으세요', cmd: FREE_AUTO_CMD, args: [side, i++] } });
   }
   return out;
 }
@@ -166,9 +169,10 @@ export const FREE_AUTO_CMD = 'freeSetupAuto';
  * 자동 배치: 남은 유닛을 놓을 수 있는 헥스에 고르게 (유닛이 적은 헥스부터).
  * 앱이 조건을 가리지 못하는 유닛은 아군 유닛이 있는 헥스에 둔다 — 적진 한가운데에 놓이지 않게. 그런 헥스가 없으면 아무 가능한 헥스
  */
-export function freeSetupAuto(s: GameState, map: MapData | null, side: Side): void {
+export function freeSetupAuto(s: GameState, map: MapData | null, side: Side, only?: ReadonlySet<string>): void {
   if (!map) return;
   for (const u of freeSetupMust(s, side)) {
+    if (only && !only.has(u.id)) continue; // 배치 창의 한 묶음만
     const friendly = [...new Set(s.units.filter((x) => x.side === side && !x.dead && !!x.hex && !x.hex.startsWith('box:') && x.kind !== 'transport').map((x) => x.hex!))].filter((h) => !freeSetupProblem(s, map, u, h));
     const cand = (friendly.length ? friendly : freeSetupTargets(s, map, [u.id]) ?? []).sort((a, b) => stackRE(s, a, side) - stackRE(s, b, side) || a.localeCompare(b));
     if (cand[0]) put(s, u, cand[0]);

@@ -237,7 +237,10 @@ export const CBGB2_RULES: GameRules = {
     const side = args[0] === 'axis' ? 'axis' : 'allied';
     const ph = s.setupPhase;
     if (!ph || ph.order[ph.idx] !== side) throw new RuleError('지금은 그 진영의 배치 차례가 아님');
-    freeSetupAuto(s, ctx.map, side);
+    // 둘째 인자 = 그 진영의 몇째 묶음인지 (배치 창의 묶음 옆 버튼). 없으면 그 진영의 것 전부
+    const tray = args[1] === undefined ? undefined : freeSetupTrays(s, side)[Number(args[1])];
+    if (args[1] !== undefined && !tray) throw new RuleError('그 묶음은 이미 다 놓았음');
+    freeSetupAuto(s, ctx.map, side, tray ? new Set(tray.unitIds) : undefined);
   },
   autoSetupTitle: (s, side) => freeSetupAuto(s, cbMap(), side),
   // 시작 배치·도착 기지. 이 판의 지도에 닿지 않는 오프맵 기지(GBII만 쓰는 판의 니콜라예프, Case Blue 남쪽 끝이 없는 판의 남쪽 끝 박스)는 뺀다 —

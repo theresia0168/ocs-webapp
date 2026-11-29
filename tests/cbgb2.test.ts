@@ -2545,7 +2545,7 @@ describe('자유 배치 (시나리오 시작)', () => {
     expect(trays[0]!.title).toMatch(/자유 배치 9개 — 지도 B의 다른 추축 유닛이 있는 헥스에/);
     expect(CBGB2_RULES.titleTrays!(s, 'allied')).toEqual([]);
     // 할 일 칸에 안내가 뜬다
-    expect(CBGB2_RULES.titleTodos!(s, ctx).map((t) => t.text).join(' ')).toMatch(/자유 배치 9개 남음 — '추축 자유 배치' 박스의 유닛을 고르고/);
+    expect(CBGB2_RULES.titleTodos!(s, ctx).map((t) => t.text).join(' ')).toMatch(/자유 배치 9개 남음 — 아래 배치 창의 카운터를 지도의 초록 헥스로 끌어다 놓거나/);
     // 박스에서 유닛을 고르면 놓을 수 있는 헥스가 강조되고, 그 헥스를 누르면 놓인다 (boxToMap 명령)
     const targets = CBGB2_RULES.boxes!.exitTargets(s, ctx, [u.id], [])!;
     expect(targets).toContain(ge.hex);
@@ -2596,12 +2596,15 @@ describe('자유 배치 (시나리오 시작)', () => {
     expect(freeSetupProblem(s, map, left[0]!, empty)).toBeNull();
     expect(freeSetupProblem(s, map, left[0]!, enemy.hex!)).toMatch(/적 유닛/);
     // 할 일 칸의 '자동으로 놓기' 버튼 (타이틀 명령): 지금 차례인 진영의 것을 아군 유닛이 있는 헥스에
-    const btn = todo[0]!.buttons[0]!;
-    expect(btn.label).toMatch(/자동으로 놓기/);
-    s = applyCommand(ctx, s, cmd('titleCmd', btn.cmd, ...(btn.args as string[])));
+    // 배치 창의 묶음 옆 '자동으로 놓기' (titleTrays의 auto): 그 묶음만 놓는다
+    expect(todo[0]!.buttons).toEqual([]);
+    const btn = CBGB2_RULES.titleTrays!(s, side)[0]!.auto!;
+    expect(btn.label).toMatch(/이 \d+개 자동으로 놓기/);
+    s = applyCommand(ctx, s, cmd('titleCmd', btn.cmd, ...(btn.args as Array<string | number>)));
     expect(freeSetupLeft(s, side)).toEqual([]);
     expect(s.units.filter((x) => x.side === side && left.some((l) => l.id === x.id)).every((x) => onMap(x) && s.units.some((y) => y !== x && y.side === side && y.hex === x.hex))).toBe(true);
     expect(() => applyCommand(ctx, s, cmd('titleCmd', btn.cmd, side === 'axis' ? 'allied' : 'axis'))).toThrow(/배치 차례가 아님/);
+    expect(() => applyCommand(ctx, s, cmd('titleCmd', btn.cmd, side, 0))).toThrow(/이미 다 놓았음/);
     // 자동 배치: 나머지도 다 끝낸다
     s = autoSetupAll(ctx, s);
     expect([...freeSetupLeft(s, 'axis'), ...freeSetupLeft(s, 'allied')]).toEqual([]);
