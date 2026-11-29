@@ -258,9 +258,13 @@
   #setupwin .setupstrip { margin:2px 0; }
   #setupwin .setupstrip img.inact { opacity:.42; }
   #setupwin .setupstrip img[data-act] { cursor:pointer; }
-  #setupwin .swfoot { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  #setupwin .swfoot { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;
+    position:sticky; bottom:-10px; margin:0 -14px -10px; padding:8px 14px; background:#10161e; border-top:1px solid #2c3a4d; z-index:2; } /* 창 안을 내려도 '배치 완료'는 늘 보이게 */
+  #setupwin .swh { position:sticky; top:-10px; margin:-10px -14px 0; padding:8px 14px 6px; background:#10161e; z-index:2; }
   #setupwin .swwhy { color:#ffb06b; font-size:13px; margin-right:auto; }
-  @media (max-width: 760px) { #setupwin { bottom:4px; max-height:50vh; padding:8px; } }
+  @media (max-width: 760px) { #setupwin { max-height:38vh; padding:8px; gap:6px; } #setupwin .swh b { font-size:15px; } #setupwin .setupstrip img { width:34px; height:34px; }
+    #setupwin .swfoot { margin:0 -8px -8px; padding:6px 8px; bottom:-8px; } #setupwin .swh { margin:-8px -8px 0; padding:6px 8px 4px; top:-8px; } }
+  #setupwin.folded .swh { position:static; margin:0; padding:0; }
   :is(#airfight,#cbfight) .afh { display:flex; justify-content:space-between; align-items:baseline; gap:12px; border-bottom:1px solid rgba(201,162,39,.35); padding-bottom:6px; }
   :is(#airfight,#cbfight) .afh b { font-size:20px; letter-spacing:.5px; } :is(#airfight,#cbfight) .afh span { font-size:13px; color:#b8c4d4; }
   :is(#cbfight,#airfight) .afflow { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px; margin:2px 0 6px; font-size:12px; color:#7f8ea3; }
