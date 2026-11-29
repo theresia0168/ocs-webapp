@@ -108,7 +108,7 @@ describe('ALT 수정자 (Sicily II ALT 표)', () => {
     const cdo = s.units.filter((u) => u.side === 'allied' && /\bCdo\b|\bRM\b/.test(u.name));
     expect(cdo.length).toBeGreaterThan(0);
     expect(val(SICILY2_RULES.altModifiers(s, map, hex, 'allied', cdo), /코만도/)).toBe(1);
-    const other = s.units.find((u) => u.side === 'allied' && !/\bCdo\b|\bRM\b/.test(u.name))!;
+    const other = s.units.find((u) => u.side === 'allied' && / ID$/.test(u.name))!; // 보병 사단 (레인저·SAS도 이제 코만도, DUKW는 판정에서 빠지므로)
     expect(val(SICILY2_RULES.altModifiers(s, map, hex, 'allied', [...cdo, other]), /코만도/)).toBe(0);
   });
 });

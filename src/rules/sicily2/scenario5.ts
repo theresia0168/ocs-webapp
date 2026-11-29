@@ -15,6 +15,30 @@ import { sicily, sicilyPeek, type PendingDrop, type PendingLanding } from './sta
 
 const pendingL = (s: GameState): PendingLanding[] => sicilyPeek(s).pendingLandings ?? [];
 const pendingD = (s: GameState): PendingDrop[] => sicilyPeek(s).pendingDrops ?? [];
+/** 코어 LST 항구(logistics.ts)와 같은 페이즈 키 — 전환한 페이즈에는 항구가 작동하지 않음 (18.4f E) */
+const phaseKey = (s: GameState) => `${s.pos.turn}:${s.pos.playerTurn}:${currentStep(s.pos).phase}`;
+
+/** 같은 페이즈에 상륙 ALT를 통과한 LST들 (아직 항구로 바꾸지 않음) */
+function sameRollLsts(s: GameState) {
+  const m = sicilyPeek(s).lstSameRoll ?? {};
+  const k = phaseKey(s);
+  return s.ships.filter((x) => m[x.id] === k && !x.dead && !x.portDeployed && x.hex);
+}
+
+/** 18.4f: 상륙 때 굴린 ALT로 LST를 항구로 전환 (다시 굴리지 않음). 남은 SP는 같은 굴림으로 내려 그 헥스 저장소로 */
+export function lstPortSameRoll(s: GameState, ctx: Ctx, lcId: string): void {
+  const lc = sameRollLsts(s).find((x) => x.id === lcId);
+  if (!lc) throw new RuleError('이번 이동 페이즈에 상륙 ALT를 통과한 LST가 아님 — 다른 때는 일반 LST 항구 전환(새 ALT 굴림, 18.4f)');
+  const hex = lc.hex!;
+  const h = ctx.map.hex(hex);
+  if (h?.features.port || h?.features.ports || s.ships.some((x) => x !== lc && x.portDeployed && !x.dead && x.hex === hex)) throw new RuleError('다른 항구가 있는 헥스에서는 전환 불가 (18.4f F)');
+  delete sicily(s).lstSameRoll![lc.id];
+  const t = lc.cargoTokens ?? 0;
+  if (t > 0) { s.dumps.push({ id: `D${s.nextId++}`, side: lc.side, hex, tokens: t }); lc.cargoTokens = 0; logp(s, `  ${lc.name}의 보급 ${fmtTokens(t)}을 ${hex}에 내림 (18.4f — 같은 ALT 굴림)`); }
+  lc.portDeployed = true; lc.deployedAt = phaseKey(s);
+  logp(s, `${lc.name}: ${hex}에 LST 항구 — 상륙 ALT 굴림을 그대로 씀 (18.4f, 1 SP 항구 · 이 페이즈에는 작동 안 함)`);
+  notify(s, `LST 항구 전환 — ${hex}`, ['상륙 때 굴린 ALT를 그대로 써서 다시 굴리지 않습니다 (18.4f).', '1 SP 항구가 되어 보급원이 됩니다 (18.4f D).', '이 페이즈에는 해상 수송·다른 ALT에 쓸 수 없음 (E)']);
+}
 
 /** 대기 중인 상륙을 ALT로 판정 (18.5). s는 복사본 */
 export function resolveLanding(s: GameState, ctx: Ctx, hex: HexId): void {
@@ -51,6 +75,8 @@ export function resolveLanding(s: GameState, ctx: Ctx, hex: HexId): void {
   const others = pl.lcIds.slice(1).map((id) => s.ships.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x && !x.dead);
   const killN = lc.dead ? others.length : Math.round((others.length * alt.lost) / Math.max(1, alt.loads));
   for (const o of others.slice(0, killN)) { o.dead = true; o.hex = null; logp(s, `  ${o.name} 파괴 (ALT)`); }
+  // 18.4f: LST는 짐을 내린 그 ALT 굴림으로 항구 전환할 수 있다 — 살아남은 LST를 기억해 두고 다시 굴리지 않게
+  for (const x of [lc, ...others]) if (!x.dead && /LST/.test(x.name)) { x.hex = hex; (sicily(s).lstSameRoll ??= {})[x.id] = phaseKey(s); }
   // 성공한 상륙의 SP는 해안 헥스의 상륙정에 남음 (18.5e)
   if (temp) { for (const d of s.dumps) if (d.onUnitId === lc.id) { d.onUnitId = undefined; d.hex = hex; } s.ships = s.ships.filter((x) => x !== lc); }
   // 9.14f: 상륙한 공격 가능 유닛이 적 비전투 유닛·저장소·항공 기지·항구가 있는 헥스에 들어가면 노획 (코어 'land'와 같음)
@@ -128,7 +154,8 @@ function finishDrop(s: GameState, ctx: Ctx, hex: HexId, abortedIds: string[], in
     if (lines.length) notify(s, `공수 강하 ${hex}: 요격·대공`, lines, 'roll');
   }
   A.dropUnitsAt(s, ctx, pd.side, hex, units, (u) => /Gldr/.test(u.name));
-  for (const id of pd.aircraftIds) { const a = s.aircraft.find((x) => x.id === id); if (a) a.flown = true; }
+  // 14.1c: 임무를 마친 수송기는 기지로 돌아가 비활성
+  for (const id of pd.aircraftIds) { const a = s.aircraft.find((x) => x.id === id); if (a) { a.flown = true; if (!a.dead) a.active = false; } }
 }
 
 /** 공수 강하 요격 공중전의 표지 (AirCombatState.mission.title) */
@@ -179,6 +206,7 @@ export const scenario5Commands: Record<string, (s: GameState, ctx: Ctx, args: un
   allPending: (s, ctx) => resolveAll(s, ctx),
   s5ShipsDone: (s) => { const x = sicily(s).s5; if (!x) throw new RuleError('시나리오 5 시작 순서가 아님'); x.shipsDone = true; logp(s, '시나리오 5: 함선 이동·전투기 소탕 마침 → ALT 상륙 판정 (규칙서 6.0)'); },
   landAll: (s, ctx) => resolveAll(s, ctx, 'land'),
+  lstPortLanded: (s, ctx, [lcId]) => lstPortSameRoll(s, ctx, String(lcId)),
   dropAll: (s, ctx) => resolveAll(s, ctx, 'drop'),
 };
 
@@ -235,7 +263,15 @@ export const scenario5Todos: NonNullable<GameRules['titleTodos']> = (s, ctx) => 
     }];
   }
   const ls = pendingL(s), ds = pendingD(s);
-  const road = roadmap(s);
+  const road = [...roadmap(s)];
+  // 18.4f: 상륙 ALT를 통과한 LST — 같은 굴림으로 항구 전환 (이동 페이즈 안에서만)
+  const lsts = currentStep(s.pos).id === 'mv.move' && !s.setupPhase ? sameRollLsts(s) : [];
+  if (lsts.length) road.push({
+    side: lsts[0]!.side,
+    text: `LST ${lsts.length}척이 상륙 ALT를 통과 — 원하면 같은 굴림으로 1 SP 항구로 전환 (18.4f, 다시 굴리지 않음)`,
+    note: '이 이동 페이즈가 끝나면 이 기회는 사라지고, 나중 전환은 새 ALT 굴림이 필요합니다. 실린 SP는 그 헥스에 내립니다',
+    buttons: lsts.map((x) => ({ label: `${x.name} @${x.hex} → LST 항구${x.cargoTokens ? ` (보급 ${fmtTokens(x.cargoTokens)} 내림)` : ''}`, cmd: 'lstPortLanded', args: [x.id], hexes: [x.hex!] })),
+  });
   if ((!ls.length && !ds.length) || currentStep(s.pos).id !== 'mv.move' || s.setupPhase) return road;
   // 규칙서 6.0 시나리오 5: 전투기 소탕·다른 함선 이동을 마친 뒤 ALT 상륙, 추축 F형 전투기를 소탕한 뒤 공수 강하 — 시작하자마자 판정할 필요는 없음
   const threats = ds.map((p) => ({ p, cand: A.interceptCandidates(s, ctx, p.side, p.hex, 'drop') }));

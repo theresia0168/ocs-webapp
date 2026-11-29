@@ -23,7 +23,9 @@ function eligible(s: GameState): Unit[] {
   const side = phasingSide(s.pos);
   if (!side || !COMBAT_STEPS.includes(currentStep(s.pos).id)) return [];
   const landed = sicilyPeek(s).droppedTurn ?? {};
-  return s.units.filter((u) => u.side === side && onMap(u) && !u.dead && landed[u.id] === s.pos.turn && !u.attacked && face(u).attackCapable);
+  // 21.8a: 그 전투 단계에 원래 공격할 수 있는 유닛만 — 돌파 페이즈에는 해제된 예비·돌파 모드 유닛만 (11.0a, 코어 공격과 같음)
+  const exploit = currentStep(s.pos).id === 'ex.combat';
+  return s.units.filter((u) => u.side === side && onMap(u) && !u.dead && landed[u.id] === s.pos.turn && !u.attacked && face(u).attackCapable && (!exploit || u.released || u.mode === 'exploit'));
 }
 
 /** 그 유닛이 들어갈 수 있는 인접한 빈 헥스 (적 유닛 없음, 육지) */
@@ -36,7 +38,7 @@ function targets(s: GameState, ctx: Ctx, u: Unit): HexId[] {
 
 export function emptyAttack(s: GameState, ctx: Ctx, unitId: string, hex: HexId): void {
   const u = unitById(s, unitId);
-  if (!eligible(s).some((x) => x.id === unitId)) throw new RuleError(`${u.name}: 이번 턴에 공수 강하한, 아직 공격하지 않은 전투 유닛만 (3.3f, 전투 단계)`);
+  if (!eligible(s).some((x) => x.id === unitId)) throw new RuleError(`${u.name}: 이번 턴에 공수 강하한, 아직 공격하지 않은 전투 유닛만 (3.3f, 전투 단계 — 돌파 페이즈에는 해제된 예비·돌파 모드만, 11.0a)`);
   if (!targets(s, ctx, u).includes(hex)) throw new RuleError(`${hex}: 인접한, 적 유닛이 없는 들어갈 수 있는 헥스만 (21.8a)`);
   const from = u.hex;
   u.hex = hex; u.attacked = true;

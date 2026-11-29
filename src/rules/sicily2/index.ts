@@ -35,6 +35,7 @@ const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonC
 const WAIT_ANSWERS = ['dropIntercept'];
 import { PORT_DAMAGE_PCT } from '../ocs43-charts';
 import type { Side, Unit } from '../../engine/units';
+import { isDukw } from '../../engine/units';
 import { SICILY2_RULE_NAMES } from './ruleNames';
 
 /** '4' → 16T, '2+2T' → 10T, '3T' → 3T */
@@ -142,9 +143,12 @@ function altModifiers(s: GameState, map: MapData, hex: HexId, side: Side, cargo:
   // 사거리 안 함포 합: 25 이상이면 +1, 아니면 합계만 보여 줌 (왜 +1이 안 붙었는지 알 수 있게)
   if (shipBp >= 25) out.push([`사거리 안 함포 ${shipBp} (25 이상)`, 1]);
   else out.push([`사거리 안 함포 ${shipBp} (25 미만)`, 0]);
-  // 짐이 모두 코만도·해병(과 SP)이면 +1 — 카운터 이름은 약자 (예: CW 2 Cdo, CW 40 RM)
-  const commando = (u: Unit) => /commando|\bcdo\b|marine|\bRM\b|코만도|해병/i.test(`${u.type} ${u.name}`);
-  if (cargo.length && cargo.every(commando)) out.push(['코만도·해병만', 1]);
+  // 짐이 모두 코만도·해병(과 SP)이면 +1 — 카운터 이름은 약자 (예: CW 2 Cdo, CW 40 RM).
+  // 배치표에서 레인저(Cdo Bn (1 Rngr))·SAS/SRS(Cdo Co (2 SAS))도 코만도 카운터.
+  // DUKW 수송 포인트는 SP를 실어 나르는 것이라 판정에서 뺀다 (해석: 배치표가 레인저·해병 짐에 DUKW를 함께 싣기 때문)
+  const commando = (u: Unit) => /commando|\bcdo\b|marine|\bRM\b|ranger|\brngr\b|\bSAS\b|\bSRS\b|코만도|해병|레인저/i.test(`${u.type} ${u.name}`);
+  const fighters = cargo.filter((u) => !isDukw(u));
+  if (fighters.length && fighters.every(commando)) out.push(['코만도·해병만', 1]);
   // '7월 10일' +1: 시나리오 1턴 = 7월 10일로 가정
   if (s.pos.turn === 1) out.push(['7월 10일', 1]);
   return out;
@@ -208,7 +212,7 @@ function turnEndEvents(s: GameState, ended: number): string[] {
     out.push('연합 미국·영연방 진영이 각각 Air 1 + Pax 또는 Eq 1 — 다음 연합 증원 페이즈에 지급');
     out.push('연합 철도 수송량 이제 2 SP (1.2a)');
   }
-  if (ended === 4 || ended === 9) out.push('상황 점수(5.1d) 확인 시점 — 승리 판정 참고');
+  // 5.1d 상황 점수 줄은 victory.ts가 7월 21일(4턴)·8월 3일(8턴) 끝에 점수와 함께 낸다
   return out;
 }
 
