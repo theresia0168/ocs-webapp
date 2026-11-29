@@ -66,7 +66,7 @@ export function newGame(i: NewGameInput): GameState {
     repls: { axis: { pax: 0, eq: 0, air: 0, choice: 0 }, allied: { pax: 0, eq: 0, air: 0, choice: 0 } },
     dropPlans: [], pending: null, activeIds: [], log: [], nextId: 1000,
     supplyArrivals: i.supplyArrivals ?? [], breakdownTemplates: i.breakdownTemplates ?? {},
-    reservePool: true,
+    reservePool: true, skipIdleExploit: true,
   };
   logp(s, `게임 시작: ${describeStep(s)}`);
   return s;
@@ -769,7 +769,17 @@ export function reactionIdle(ctx: Ctx, s: GameState, side: Side): boolean {
   return true;
 }
 
-/** 다음 단계로. 반응측이 할 것이 없는 반응 페이즈는 넘기고 기록에 한 줄 남긴다 */
+/** 돌파 페이즈 (11.0)에 페이즈측이 할 수 있는 것이 하나도 없는가:
+ * 돌파 모드·예비 모드(해제할 수 있음)·해제된 예비 유닛 (11.0a·b), 활성 항공기·지도 위 함선 (11.0d), 타이틀 할 일 */
+export function exploitIdle(ctx: Ctx, s: GameState, side: Side): boolean {
+  if (s.units.some((u) => u.side === side && onMap(u) && !u.dead && (u.mode === 'exploit' || u.mode === 'reserve' || u.released))) return false;
+  if (s.aircraft.some((a) => a.side === side && !a.dead && a.active && !a.flown && a.base && a.arrivesTurn === undefined)) return false;
+  if (s.ships.some((x) => x.side === side && !x.dead && x.hex && !x.hex.includes(':') && x.arrivesTurn === undefined)) return false;
+  if ((ctx.rules.titleTodos?.(s, ctx) ?? []).length) return false;
+  return true;
+}
+
+/** 다음 단계로. 반응측이 할 것이 없는 반응 페이즈, (새 판이면) 페이즈측이 할 것이 없는 돌파 페이즈는 넘기고 기록에 한 줄 남긴다 */
 export function advanceSkippingIdle(ctx: Ctx, prev: GameState): GameState {
   let s = advanceStep(ctx, prev);
   let logged = false;
@@ -777,6 +787,15 @@ export function advanceSkippingIdle(ctx: Ctx, prev: GameState): GameState {
     const st = currentStep(s.pos), side = actingSide(s.pos);
     if ((st.id !== 're.move' && st.id !== 're.barrage') || !side || s.pending || s.pendingLoss || s.pendingDisplace || !reactionIdle(ctx, s, side)) break;
     if (!logged) logp(s, `반응 페이즈: ${sideKo(side)}에 반응할 것이 없어 넘김 (예비 모드 유닛·활성 항공기·함선·포격 대상·위협받는 저장소 없음, 7.0)`);
+    logged = true;
+    s = advanceStep(ctx, s);
+  }
+  if (!s.skipIdleExploit) return s;
+  logged = false;
+  for (let i = 0; i < 3; i++) {
+    const st = currentStep(s.pos), side = actingSide(s.pos);
+    if (!st.id.startsWith('ex.') || !side || s.pending || s.pendingLoss || s.pendingDisplace || s.airCombat || !exploitIdle(ctx, s, side)) break;
+    if (!logged) logp(s, `돌파 페이즈: ${sideKo(side)}에 움직이거나 싸울 것이 없어 넘김 (돌파·예비 모드 유닛·활성 항공기·함선 없음, 11.0)`);
     logged = true;
     s = advanceStep(ctx, s);
   }

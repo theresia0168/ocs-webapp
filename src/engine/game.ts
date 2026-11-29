@@ -449,6 +449,8 @@ export interface GameState {
    *  옛 저장(reservePool 없음)은 남은 수였음 — 처음 모드를 바꿀 때 전체로 바꿈. 없으면 제한 없음 */
   reserveMarkers?: Partial<Record<Side, number>>;
   reservePool?: boolean;
+  /** 이 판에서는 '다음 단계'가 할 것이 없는 돌파 페이즈(11.0)를 넘김 — 새 판에만 켬 (옛 기록 리플레이는 예전처럼 한 단계씩) */
+  skipIdleExploit?: boolean;
   /** 플레이어가 고른 '먼저 낼' 보급 저장소 헥스 (보급 지출은 소유자가 고름) */
   supplyPrefer?: HexId[];
   /** 보급 페이즈 계획: SP를 쓸 수 있는 후보와 플레이어가 뺀 유닛 (단계를 나갈 때 처리) */

@@ -3678,3 +3678,17 @@ describe('첫 플레이어 고르기 (2.3)', () => {
     expect(actorOf(s, cmd('chooseFirst', win))).toBe('either');
   });
 });
+
+describe('할 것이 없는 돌파 페이즈 넘기기 (11.0)', () => {
+  it('돌파·예비 모드 유닛·활성 항공기·함선이 없으면 다음 단계가 돌파 페이즈를 넘김, 예비 유닛이 있으면 멈춤 — 옛 판(표시 없음)은 그대로', () => {
+    const ctx = ctxOf(synth(), ['3.03', '9.09']); // 보급원이 없으면 보급 페이즈에 유닛이 사라짐
+    const mk = () => mkState([makeUnit(def('a1', 'allied', 'leg', 4) as UnitDef, '3.03', 'combat'), makeUnit(def('x1', 'axis', 'leg', 4) as UnitDef, '9.09', 'combat')]);
+    const at = goto(ctx, mk(), 'cb.combat');
+    expect(at.skipIdleExploit).toBe(true);
+    expect(currentStep(advanceSkippingIdle(ctx, at).pos).id).not.toMatch(/^ex\./);
+    const withRes = structuredClone(at); withRes.units.find((u) => u.side === phasingSide(at.pos))!.mode = 'reserve'; // 첫 플레이어는 굴림으로 정해짐
+    expect(currentStep(advanceSkippingIdle(ctx, withRes).pos).id).toBe('ex.move');
+    const old = structuredClone(at); delete old.skipIdleExploit;
+    expect(currentStep(advanceSkippingIdle(ctx, old).pos).id).toBe('ex.move');
+  });
+});
