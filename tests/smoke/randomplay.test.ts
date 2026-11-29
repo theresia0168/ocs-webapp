@@ -11,6 +11,7 @@ import { autoSetupAll } from '../../src/engine/state';
 import { attackTargets } from '../../src/engine/combat';
 import { onMap } from '../../src/engine/units';
 import { clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding, autoLoss } from '../sicily2-helpers';
+import { checkInvariants } from './invariants';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
 
@@ -66,9 +67,7 @@ describe('무작위 자동 플레이', () => {
           }
         }
         s = tryAct(s, () => advanceStep(ctx, autoLoss(ctx, s)));
-        for (const d of s.dumps) if (!(d.tokens >= 0)) throw new Error(`${id}: 보급 ${d.tokens}`);
-        for (const u of s.units) if (!u.dead && u.hex && !u.hex.includes(':') && !map.hex(u.hex)) throw new Error(`${id}: ${u.name} 위치 ${u.hex}`);
-        for (const u of s.units) if (!u.dead && (u.stepsLost < 0 || u.stepsLost >= Math.max(1, u.steps))) throw new Error(`${id}: ${u.name} 스텝 ${u.stepsLost}/${u.steps}`);
+        checkInvariants(id, s, map);
       }
       console.log(`${id}: ${s.pos.turn}턴까지, 이동 ${moves}, 공격 ${attacks}`);
       expect(moves).toBeGreaterThan(0);

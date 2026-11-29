@@ -10,6 +10,7 @@ import { currentStep, actingSide } from '../../src/engine/sequence';
 import type { Ctx } from '../../src/engine/supply';
 import { attackTargets } from '../../src/engine/combat';
 import { onMap } from '../../src/engine/units';
+import { checkInvariants } from './invariants';
 import { CBGB2_RULES } from '../../src/rules/cbgb2';
 import { buildCbgb2Scenario } from '../../src/scenarios/cbgb2';
 import { autoLoss } from '../sicily2-helpers';
@@ -59,9 +60,7 @@ describe('무작위 자동 플레이 (Case Blue + GBII)', () => {
           }
         }
         s = tryAct(s, () => advanceSkippingIdle(ctx, autoLoss(ctx, s)));
-        for (const d of s.dumps) if (!(d.tokens >= 0)) throw new Error(`${id}: 보급 ${d.tokens}`);
-        for (const u of s.units) if (!u.dead && u.hex && !u.hex.includes(':') && !map.hex(u.hex)) throw new Error(`${id}: ${u.name} 위치 ${u.hex}`);
-        for (const u of s.units) if (!u.dead && (u.stepsLost < 0 || u.stepsLost >= Math.max(1, u.steps))) throw new Error(`${id}: ${u.name} 스텝 ${u.stepsLost}/${u.steps}`);
+        checkInvariants(id, s, map);
       }
       console.log(`${id}: turn ${start}→${s.pos.turn} step ${currentStep(s.pos).id} k=${k} moves ${moves} attacks ${attacks} over=${!!s.over} pending=${s.pending?.stage ?? ''} loss=${!!s.pendingLoss} disp=${!!s.pendingDisplace}`);
       expect(moves).toBeGreaterThan(0);

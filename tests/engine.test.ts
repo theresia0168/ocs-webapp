@@ -2428,6 +2428,14 @@ describe('트럭 재건은 적의 행동으로 잃은 것만 (13.5e)', () => {
     g.repls.allied = { pax: 0, eq: 1, choice: 0, air: 0 };
     expect(() => Actions.rebuild(ctx, g, 'tr', '5.05')).toThrow(/13\.5e/);
   });
+  it('소유자가 없앤 트럭에 실린 보급도 함께 사라짐 (전투 손실과 같음)', () => {
+    const ctx = ctxOf(synth());
+    const tr = makeUnit({ id: 'tr', side: 'allied', name: 'Truck', kind: 'transport', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } } }, '5.05');
+    let g = goto(ctx, mkState([tr], { dumps: [{ id: 'cargo', side: 'allied', hex: null, onUnitId: 'tr', tokens: 3 } as GameState['dumps'][number]] }), 'reinforcement');
+    g = eliminateUnit(g, 'tr');
+    expect(g.dumps.find((d) => d.id === 'cargo')?.tokens ?? 0).toBe(0);
+    expect(g.log.at(-1)).toMatch(/실린 보급 3T도 잃음/);
+  });
 });
 
 describe('편제 교환 (13.9 2·3)', () => {

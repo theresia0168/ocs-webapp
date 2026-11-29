@@ -503,7 +503,10 @@ export function eliminateUnit(prev: GameState, unitId: string): GameState {
   const u = unitById(s, unitId);
   if (u.side !== actingSide(s.pos) && u.side !== phasingSide(s.pos)) throw new RuleError('자기 유닛만');
   u.dead = true; u.hex = null; u.selfLost = true; // 13.5e: 스스로 없앤 트럭은 재건 불가
-  logp(s, `${u.name}: 소유자가 제거 (4.8a)`);
+  // 실린 보급은 같이 사라진다 (전투 손실과 같음, supply.ts applyStepLosses) — 전에는 없는 트럭에 남아 셈이 어긋났음
+  const lost = s.dumps.filter((d) => d.onUnitId === u.id && d.tokens > 0).reduce((a, d) => a + d.tokens, 0);
+  for (const d of s.dumps) if (d.onUnitId === u.id) d.tokens = 0;
+  logp(s, `${u.name}: 소유자가 제거 (4.8a)${lost ? ` — 실린 보급 ${lost}T도 잃음` : ''}`);
   return s;
 }
 
