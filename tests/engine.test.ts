@@ -1828,6 +1828,7 @@ describe('고를 것이 없는 단계 넘기기 (차례 가림 줄이기)', () =
     const m = synth(), ctx = ctxOf(m);
     const far = () => [makeUnit(def('a1', 'allied', 'leg', 4), '2.02'), makeUnit(def('x1', 'axis', 'leg', 4), '10.10')];
     let s = goto(ctx, mkState(far()), 'supply');
+    s.skipIdleSteps = undefined; // 반응 페이즈 넘기기만 본다 (새 판은 할 것이 없는 포병 포격 단계도 넘김 — 아래 '돌파 페이즈 넘기기' 시험)
     s = advanceSkippingIdle(ctx, s);
     expect(currentStep(s.pos).id).toBe('cb.barrage');
     expect(s.log.filter((l) => l.includes('반응할 것이 없어 넘김')).length).toBe(1);
@@ -3690,5 +3691,17 @@ describe('할 것이 없는 돌파 페이즈 넘기기 (11.0)', () => {
     expect(currentStep(advanceSkippingIdle(ctx, withRes).pos).id).toBe('ex.move');
     const old = structuredClone(at); delete old.skipIdleExploit;
     expect(currentStep(advanceSkippingIdle(ctx, old).pos).id).toBe('ex.move');
+    // 탈출 단계(12.8e): 보급 부족 유닛이 없으면 넘김, 있으면 멈춤. 옛 판(표시 없음)은 멈춤
+    const rf = goto(ctx, mk(), 'reinforcement');
+    expect(currentStep(advanceSkippingIdle(ctx, rf).pos).id).toBe('mv.move');
+    const oos = structuredClone(rf); oos.units.find((u) => u.side === phasingSide(rf.pos))!.outOfSupply = true;
+    expect(currentStep(advanceSkippingIdle(ctx, oos).pos).id).toBe('mv.breakout');
+    const old2 = structuredClone(rf); delete old2.skipIdleSteps;
+    expect(currentStep(advanceSkippingIdle(ctx, old2).pos).id).toBe('mv.breakout');
+    // 포병 포격 단계: 쏠 대상·항공기·함선이 없으면 넘김 (보급 페이즈 뒤 반응 페이즈도 넘어가 전투 단계로)
+    const sup = goto(ctx, mk(), 'supply');
+    expect(currentStep(advanceSkippingIdle(ctx, sup).pos).id).toBe('cb.combat');
+    const oldSup = structuredClone(sup); delete oldSup.skipIdleSteps;
+    expect(currentStep(advanceSkippingIdle(ctx, oldSup).pos).id).toBe('cb.barrage');
   });
 });
