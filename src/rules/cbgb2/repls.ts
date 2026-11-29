@@ -141,7 +141,7 @@ function rollCbRepls(s: GameState, side: Side): string[] {
     const tpl = cbPeek(s)?.truckTpl?.[side];
     if (tpl) {
       s.units.push({ ...structuredClone(tpl), id: `repltruck-${s.nextId++}`, points: res.truck, dead: false });
-      lines.push(`▶ 트럭 ${res.truck}포인트 증원 — 증원 박스에 놓음 (평소 증원처럼 배치)`);
+      lines.push(`▶ 트럭 ${res.truck}포인트 증원 — '증원 배치' 창에 나옴 (평소 증원처럼 배치)`);
     } else lines.push(`▶ 트럭 ${res.truck}포인트 증원 — 직접 추가`);
   }
   if (res.truck < 0 && !onlyCb) {

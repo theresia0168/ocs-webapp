@@ -1090,7 +1090,7 @@ describe('보충표의 트럭 증원 (1.13)', () => {
       const s = build('cbgb2-cb-7-3-7-4');
       s.rng = { ...s.rng, seed } as typeof s.rng;
       const lines = feat.beforeArrivals!(s, 'allied');
-      if (lines.some((l) => /트럭 \d+포인트 증원 — 증원 박스/.test(l))) hit = s;
+      if (lines.some((l) => /트럭 \d+포인트 증원 — '증원 배치' 창/.test(l))) hit = s;
     }
     expect(hit).toBeTruthy();
     const trucks = hit!.units.filter((u) => u.id.startsWith('repltruck-'));
@@ -3592,14 +3592,14 @@ describe('Case Blue + GBII 시나리오', () => {
     for (const u of box) u.arrivesTurn = s.pos.turn + 50;
     box[0]!.arrivesTurn = s.pos.turn; box[1]!.arrivesTurn = s.pos.turn - 1; box[2]!.arrivesTurn = undefined;
     const lines = CBGB2_RULES.beforeArrivals!(s, side)!.lines;
-    const i = lines.findIndex((l) => /^▶ 증원 유닛 3개 놓기 — .*초록 진입 헥스.*\(1\.8\)/.test(l));
+    const i = lines.findIndex((l) => /^▶ 증원 유닛 3개 놓기 — 아래 '증원 배치' 창의 유닛을 .*초록 진입 헥스.*\(1\.8\)/.test(l));
     expect(i).toBeGreaterThanOrEqual(0);
     expect(lines[i + 1]).toBe('· 이번 턴 도착 2개, 앞서 와서 기다리는 것 1개');
     // 할 일 칸: 지금 행동하는 진영의 기다리는 유닛만
     expect(actingSideOf(s.pos)).toBe(side);
     let todo = arrivalsTodo(s);
     expect(todo.length).toBe(1);
-    expect(todo[0]!.text).toMatch(/증원 유닛 1개가 '(추축|소련) 증원' 박스에서 기다림/);
+    expect(todo[0]!.text).toMatch(/^(추축|소련) 증원 유닛 1개가 기다림 — 아래 '증원 배치' 창의 유닛을/);
     expect(CBGB2_RULES.titleTodos!(s, ctx).some((t) => t.text === todo[0]!.text)).toBe(true);
     // 놓으면 사라진다
     const u = arrivalWaiting(s, side)[0]!;

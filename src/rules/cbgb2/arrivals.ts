@@ -141,7 +141,7 @@ export function arrivalsTodo(s: GameState): Array<{ text: string; note?: string;
     ? [{ label: '남쪽 끝 박스로 들이기 (1.8b 6)', title: '소련 증원은 남쪽 끝 박스로도 들어올 수 있다 (늘 열려 있음). 박스에서 지도로는 자기 이동 단계에 남쪽 끝의 별 헥스로 나온다 (3.3)', cmd: ARRIVAL_SOUTH_CMD,
         args: [{ pick: 'choice' as const, title: '남쪽 끝 박스로 들일 증원 유닛', choices: [[`기다리는 ${us.length}개 전부`, 'all'] as [string, string], ...us.map((u): [string, string] => [u.name.replace(/^Sv /, ''), u.id])] }] }]
     : [];
-  return [{ side, buttons: south, text: `${WHO[side]} 증원 유닛 ${us.length}개가 '${ARRIVAL_BOX[side].slice(4)}' 박스에서 기다림 — 박스의 유닛을 고르고 지도의 초록 진입 헥스를 클릭 (끌어다 놓아도 됨)`,
+  return [{ side, buttons: south, text: `${WHO[side]} 증원 유닛 ${us.length}개가 기다림 — 아래 '증원 배치' 창의 유닛을 지도의 초록 진입 헥스로 끌거나, 고르고 클릭`,
     note: `${names.slice(0, 6).join(', ')}${names.length > 6 ? ' …' : ''}. 진입 헥스 (1.8): 열린 진입 도시와 지도 가장자리의 철도·도로 헥스. 책자가 헥스를 따로 정한 유닛은 유닛 패널의 '수동 배치'로` }];
 }
 
@@ -150,7 +150,7 @@ function arrivalLines(s: GameState, side: Side): string[] {
   const box = s.units.filter((u) => u.side === side && !u.dead && u.hex === ARRIVAL_BOX[side]);
   const now = box.filter((u) => u.arrivesTurn !== undefined && u.arrivesTurn <= s.pos.turn).length, waiting = box.filter((u) => u.arrivesTurn === undefined).length;
   if (!now && !waiting) return [];
-  return [`▶ 증원 유닛 ${now + waiting}개 놓기 — '${ARRIVAL_BOX[side].slice(4)}' 박스의 유닛을 고르고 지도의 초록 진입 헥스를 클릭 (1.8)`,
+  return [`▶ 증원 유닛 ${now + waiting}개 놓기 — 아래 '증원 배치' 창의 유닛을 지도의 초록 진입 헥스로 끌거나, 고르고 클릭 (1.8)`,
     `· 이번 턴 도착 ${now}개${waiting ? `, 앞서 와서 기다리는 것 ${waiting}개` : ''}`];
 }
 

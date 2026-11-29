@@ -35,7 +35,7 @@ export function ooaNotesDue(s: GameState, side: Side): string[] {
       out.push(from ? `이전으로 제거 [${SET_KO[set]} → ${SET_KO[to]}]: ${text}` : `이전으로 증원 [${SET_KO[set]} → ${SET_KO[to]}]: ${text} — 두 지도 세트가 이어지는 가장자리의 자기 쪽 헥스로`);
     } else if (kind === 'exchange') {
       if (set && !sets.includes(set)) continue;
-      out.push(`교환${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 옛 유닛을 빼고 그 자리에 새 유닛을 (새 유닛은 증원 박스에 와 있음: 유닛 패널의 '수동 배치'로 그 헥스에)`);
+      out.push(`교환${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 옛 유닛을 빼고 그 자리에 새 유닛을 (새 유닛은 '증원 배치' 창에 와 있음: 유닛 패널의 '수동 배치'로 그 헥스에)`);
     } else {
       if (set && !sets.includes(set)) continue;
       out.push(`${kind === 'disband' ? '해산' : '제거'}${set ? ` [${SET_KO[set]}]` : ''}: ${text}`);
