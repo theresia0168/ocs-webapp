@@ -59,6 +59,8 @@ export const SOUTH_EDGE_STARS: readonly HexId[] = [...SOUTH_EDGE_STARS_J, ...SOU
 export const SOUTH_EDGE_AIR_STARS: readonly HexId[] = ['CB J47.01', 'CB J51.01', 'CB K50.01', 'CB K55.01'];
 /** 1.8 증원 진입 도시 (지도 그림에서 마을 기호의 헥스를 읽음): 코노토프·쿠르스크는 C1.11로 나가는 복선 위, 벨리키예 루키·보로네시는 지도 점수 도시와 같은 헥스 */
 export const KONOTOP: readonly HexId[] = ['GB C10.08'];
+/** 폴타바 (EatG 지도 A): 대도시 헥스 A11.19와 소도시 헥스 A10.18 — 지도 그림으로 확인 */
+export const POLTAVA: readonly HexId[] = ['EatG A11.19', 'EatG A10.18'];
 export const KURSK: readonly HexId[] = ['GB C40.10'];
 export const VELIKIYE_LUKI: readonly HexId[] = ['GB A4.11'];
 export const VORONEZH: readonly HexId[] = ['GB F6.05', 'GB F7.05'];

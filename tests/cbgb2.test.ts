@@ -11,7 +11,7 @@ import { reachable, search, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { autoLoss } from './sicily2-helpers';
 import { inTraceSupply, payDefenseSupply, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
-import { currentRE, effectiveAR, effectiveMA, onMap } from '../src/engine/units';
+import { currentRE, isCombatUnit, effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { actingSide as actingSideOf, currentStep, nextPos, phasingSide } from '../src/engine/sequence';
@@ -3400,6 +3400,23 @@ describe('Case Blue + GBII 시나리오', () => {
       mine.arrivesTurn = undefined; theirs.arrivesTurn = undefined;
       expect(isArrivalPick(s, [mine.id, theirs.id])).toBe(false);
     }
+  });
+
+  it('1.8a 6 폴타바: 독일이 가지고 있고 EatG A1.25로 나가는 철도가 이어져 있으면 열린다 — 증원 진입 헥스에 든다. 철도가 끊기면 닫힌다', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    const p = cbEntryPoints(s, map, 'axis').find((x) => x.rule === '1.8a 6')!;
+    expect(p).toMatchObject({ name: '폴타바', hexes: ['EatG A11.19', 'EatG A10.18'], open: true });
+    const hx = CBGB2_RULES.replEntryHexes!(s, ctx, 'axis')!;
+    expect(hx).toContain('EatG A11.19');
+    expect(hx).toContain('EatG A10.18');
+    // 소련 쪽 목록에는 없다 (1.8a는 독일)
+    expect(cbEntryPoints(s, map, 'allied').some((x) => x.name === '폴타바')).toBe(false);
+    // 서쪽 가장자리의 철도 헥스를 소련 유닛이 막으면 닫힌다
+    const sv = s.units.find((u) => u.side === 'allied' && onMap(u) && isCombatUnit(u))!;
+    sv.hex = 'EatG A1.25';
+    const q = cbEntryPoints(s, map, 'axis').find((x) => x.rule === '1.8a 6')!;
+    expect(q.open).toBe(false);
+    expect(q.why).toMatch(/이어져 있지 않음/);
   });
 
   it('도착표의 날짜: 1941년 10월·1942년 8월 표도 날짜 머리글대로 — 그 달 유닛이 모두 첫 턴에 오지 않는다. 변형(FoM) 표는 머리글의 숫자를 읽어서', () => {

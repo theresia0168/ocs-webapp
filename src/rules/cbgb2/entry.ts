@@ -12,7 +12,8 @@
 //   1.8b 3) 세바스토폴 — 소련이 가지고 있으면 (제한 진입점. '항구가 기능할 때'는 플레이어가 확인 — 알림에 적는다)
 //   1.8b 10) 로스토프 — 아르마비르(J43.35)를 거쳐 마하치칼라(K54.03)까지 철도로. 가정: K54.03까지 철도가 이어지는지만 본다 (그 길이 아르마비르를 지나므로)
 // 1.8c의 한도는 cbLimitedEntries가 답한다 (증원 유닛을 세어 막는 것은 arrivals.ts — SP는 세지 않는다).
-// 아직 안 넣은 것: 1.8a 6) 폴타바(EatG A1.25 — 도시 헥스 데이터가 없음), 1.8b 2) 스탈린그라드·6) 남쪽 끝 박스.
+//   1.8a 6) 폴타바 — EatG A1.25로 나가는 철도로 (도시 헥스는 지도 그림으로 확인: A11.19·A10.18)
+// 아직 안 넣은 것: 1.8b 2) 스탈린그라드·6) 남쪽 끝 박스.
 // 가정: '동쪽 지도 가장자리'는 그 지도 세트에서 열 번호가 가장 큰 줄(GBII는 지도 D·E·F의 26열, EatG는 지도 E의 26열)의 철도 헥스.
 //       하리코프의 5)는 C1.11까지 복선으로 이어지는지만 본다 (그 길이 쿠르스크·코노토프를 지나는지는 따로 보지 않음 — 복선이 그 길뿐이라).
 
@@ -24,7 +25,7 @@ import { enemyZoc } from '../../engine/movement';
 import type { Side } from '../../engine/units';
 import { cbEntryEdges, cbOutsideArea } from './area';
 import { holder } from './control';
-import { ASTRAKHAN, KHARKOV, KONOTOP, KURSK, MOSCOW, ROSTOV, SEVASTOPOL, SMOLENSK, VELIKIYE_LUKI, VORONEZH } from './places';
+import { ASTRAKHAN, KHARKOV, KONOTOP, KURSK, MOSCOW, POLTAVA, ROSTOV, SEVASTOPOL, SMOLENSK, VELIKIYE_LUKI, VORONEZH } from './places';
 import { cbScenario } from './state';
 
 /** 철도로 이어져 있는가 (철도 수송을 쓸 수 있는 길로). doubleOnly면 복선 헥스변만 탄다 */
@@ -88,6 +89,7 @@ export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoin
     add('1.8a 4', '벨리키예 루키', VELIKIYE_LUKI, () => railLinked(s, map, side, VELIKIYE_LUKI, ['GB A1.09', 'GB A1.12'], false), 'A1.09·A1.12의 철도');
     const kharkov = () => (gb ? railLinked(s, map, side, KHARKOV, ['GB C1.11'], true) : railLinked(s, map, side, KHARKOV, ['EatG A35.35'], false));
     add('1.8a 5', '하리코프', KHARKOV, kharkov, gb ? '쿠르스크·코노토프를 거쳐 C1.11로 가는 복선' : 'EatG A35.35로 북쪽으로 나가는 철도');
+    add('1.8a 6', '폴타바', POLTAVA, () => railLinked(s, map, side, POLTAVA, ['EatG A1.25'], false), 'EatG A1.25로 나가는 철도');
     add('1.8a 7', '로스토프', ROSTOV, () => held(KHARKOV) && kharkov() && railLinked(s, map, side, ROSTOV, KHARKOV, false), '하리코프까지 철도 + 하리코프가 열려 있음');
   } else {
     add('1.8b 1', '모스크바', MOSCOW, () => railLinked(s, map, side, MOSCOW, eastEdgeRail(map, 'GB').filter((h) => /^GB [DE]/.test(h)), false), '지도 D·E의 동쪽으로 나가는 철도');

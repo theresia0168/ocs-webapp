@@ -10,6 +10,7 @@
 ## [Unreleased]
 
 ### 추가
+- Case Blue + GBII 추축 증원 진입 도시에 폴타바 (1.8a 6) — 독일이 가지고 있고 EatG A1.25로 나가는 철도가 이어져 있으면 열림. 받은 SP와 증원 유닛을 폴타바의 두 헥스에도 놓을 수 있고, 증원 페이즈 알림의 진입 도시 줄에도 나옴
 - 개발: 무작위 자동 플레이 점검이 매 단계 지켜져야 하는 상태도 확인 (tests/smoke/invariants.ts — 양측 전투 유닛이 한 헥스에 없음, 실린 SP의 수송 유닛·함선이 살아 있음, 항공기에 기지가 있음 등, 두 타이틀 공용)
 - 개발: Case Blue + GBII 무작위 자동 플레이 점검(tests/smoke/randomplay-cbgb2.test.ts — GBII 5.1·5.2, CB 6.2를 3턴씩, 무작위 이동·가능한 공격 모두) — 코어 엔진을 Sicily II 말고 두 번째 타이틀로도 돌려 예외·상태 깨짐을 찾음 (`npm run test:smoke`)
 
