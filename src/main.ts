@@ -4319,8 +4319,8 @@ async function ensureTitle(t: TitleDef): Promise<void> {
   if (view) view.setMap(m, img);
   else { view = new MapView($('map') as HTMLCanvasElement, m, img); wireView(); }
   view.boxes = boxes;
-  // 증원 박스(GameRules.arrivalBoxes)는 지도 옆에 그리지 않음 — 증원 페이즈의 '증원 배치' 창으로
-  const arrBox = new Set(Object.values(t.rules.arrivalBoxes ?? {}).map((b) => b!.replace(/^box:/, '')));
+  // 증원 박스(GameRules.arrivalBoxes)·창 전용 박스(windowBoxes)는 지도 옆에 그리지 않음 — 증원 배치 창·게임 전 배치 창으로
+  const arrBox = new Set([...Object.values(t.rules.arrivalBoxes ?? {}), ...(t.rules.windowBoxes ?? [])].map((b) => b!.replace(/^box:/, '')));
   view.groundBoxes = Object.fromEntries(Object.entries(ground ?? {}).filter(([n]) => !arrBox.has(n)));
   loadedTitle = t.id;
 }
