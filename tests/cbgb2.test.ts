@@ -16,7 +16,8 @@ import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
 import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
-import { buildCbgb2Scenario, CBGB2_SCENARIOS, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
+import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
+import { ARRIVAL_BOX, arrivalTargets, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { TITLES } from '../src/titles';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
@@ -3368,6 +3369,35 @@ describe('Case Blue + GBII 시나리오', () => {
     // 전체 지도 시나리오로 바꾸면 제한이 풀린다
     beginGame(ctx, build('cbgb2-cb-7-1-7-2'));
     expect(CBGB2_RULES.forbiddenHex!('axis', 'GB B10.10')).toBe(false);
+  });
+
+  it('1.8 증원 진입: 증원 박스의 유닛은 진입 헥스(받은 SP를 놓는 곳과 같다)로만 — 아직 오지 않은 유닛·다른 헥스는 안 된다', () => {
+    expect(ARRIVAL_BOX).toEqual(CB_ARRIVAL_BOX);
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    for (const side of ['axis', 'allied'] as const) {
+      const box = s.units.filter((u) => u.side === side && u.hex === ARRIVAL_BOX[side] && !u.dead);
+      const later = box.find((u) => u.arrivesTurn !== undefined)!;
+      expect(later, side).toBeTruthy();
+      // 아직 오지 않은 유닛은 증원 박스 규칙의 대상이 아니다
+      expect(isArrivalPick(s, [later.id])).toBe(false);
+      expect(CBGB2_RULES.boxes!.exitTargets(s, ctx, [later.id], [])).toBeNull();
+      // 도착한 것으로 만들면: 놓을 곳 = 그 진영의 진입 헥스
+      const u = s.units.find((x) => x.id === later.id)!; u.arrivesTurn = undefined;
+      const hx = CBGB2_RULES.boxes!.exitTargets(s, ctx, [u.id], [])!;
+      expect(hx.length, side).toBeGreaterThan(0);
+      expect(hx).toEqual(arrivalTargets(s, map, [u.id]));
+      expect(new Set(hx)).toEqual(new Set(CBGB2_RULES.replEntryHexes!(s, ctx, side)!.filter((h) => map.isLand(h))));
+      expect(hx.every((h) => !s.units.some((x) => x.side !== side && x.hex === h && !x.dead))).toBe(true);
+      // 진입 헥스가 아닌 곳은 거절, 진입 헥스에는 놓인다
+      const other = s.units.find((x) => x.side === side && onMap(x) && !hx.includes(x.hex!))!;
+      expect(() => applyCommand(ctx, s, cmd('boxToMap', [u.id], [], other.hex!))).toThrow(/증원 진입 헥스가 아님.*1\.8/);
+      s = applyCommand(ctx, s, cmd('boxToMap', [u.id], [], hx[0]!));
+      expect(s.units.find((x) => x.id === u.id)!.hex).toBe(hx[0]);
+      // 두 진영을 섞어 고르면 증원 박스 규칙이 아니다
+      const mine = s.units.find((x) => x.side === side && x.hex === ARRIVAL_BOX[side])!, theirs = s.units.find((x) => x.side !== side && x.hex === ARRIVAL_BOX[x.side])!;
+      mine.arrivesTurn = undefined; theirs.arrivesTurn = undefined;
+      expect(isArrivalPick(s, [mine.id, theirs.id])).toBe(false);
+    }
   });
 
   it('플레이 구역: GBII 캠페인은 GBII 지도만, CB 6.1은 남동 보드만', () => {

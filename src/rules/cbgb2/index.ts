@@ -84,6 +84,7 @@ import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
 import { tk24Feature } from './tk24';
+import { arrivalExit, arrivalsFeature, arrivalTargets, isArrivalPick, setArrivalEntryHexes } from './arrivals';
 import { FREE_AUTO_CMD, freeSetupAuto, freeSetupBlock, freeSetupExit, freeSetupFeature, freeSetupTargets, freeSetupTodo, freeSetupTrays, isFreeSetupPick } from './freeSetup';
 export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSetupProblem, type FreeRule } from './freeSetup';
 export { TK24_ENTRY, TK24_UNITS, tk24EastTrigger, tk24Problem } from './tk24';
@@ -133,6 +134,7 @@ export { ALERT_RANGE, alertCap, alertProblem, freeAnchor } from './alertUnits';
 export { rivalsMissionBlocked, rivalsOnCombat, rivalViolations } from './rivals';
 export { cbSupplyEntryHexes } from './supplyTable';
 export { cbEntryEdges } from './area';
+setArrivalEntryHexes((s, map, side) => cbSupplyEntryHexes(s, map, side)); // 1.8: 증원 유닛도 받은 SP와 같은 진입 헥스로
 setSupplyEntryCities((s, map, side) => cbEntryPoints(s, map, side).filter((p) => p.open).map((p) => ({ name: p.name, hexes: p.hexes }))); // 1.8: 받은 SP는 열린 진입 도시에도 놓을 수 있다
 export { cbEntryPoints, eastEdgeRail, entryLines, railLinked, type EntryPoint } from './entry';
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
@@ -142,10 +144,11 @@ export { SOUTH_EDGE_STARS, SOUTH_EDGE_STARS_J, SOUTH_EDGE_AIR_STARS, SOUTH_EDGE_
 export { axisVpCities, holder, moscowAxisHexes, moscowFallen, updateControl } from './control';
 export { panjeHexes, winter41Initial, type Winter41 } from './winter41';
 export { bindCbMap } from './area';
+export { ARRIVAL_BOX, arrivalTargets, isArrivalPick } from './arrivals';
 export type { CbFeature } from './feature';
 
 /** 기능 목록. 순서 = 증원 페이즈 처리 순서 (모스크바 점유 확인 → 보급표 → 보충표 → 경보 대대) */
-export const CB_FEATURES: CbFeature[] = [freeSetupFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
+export const CB_FEATURES: CbFeature[] = [freeSetupFeature, arrivalsFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
@@ -301,8 +304,11 @@ export const CBGB2_RULES: GameRules = {
   // 박스 → 지도: 자유 배치 박스의 유닛은 게임 전 배치에서 고른 헥스에 (freeSetup.ts), 남쪽 끝 박스는 3.3
   boxes: {
     entryBoxes: southBoxes.entryBoxes,
-    exitTargets: (s, ctx, unitIds, shipIds) => (shipIds.length ? null : freeSetupTargets(s, ctx.map, unitIds)) ?? southBoxes.exitTargets(s, ctx, unitIds, shipIds),
-    exit: (s, ctx, unitIds, shipIds, hex) => (!shipIds.length && isFreeSetupPick(s, unitIds) ? freeSetupExit(s, ctx.map, unitIds, hex) : southBoxes.exit(s, ctx, unitIds, shipIds, hex)),
+    // 증원 박스의 유닛은 1.8의 진입 헥스로 (arrivals.ts)
+    exitTargets: (s, ctx, unitIds, shipIds) => (shipIds.length ? null : freeSetupTargets(s, ctx.map, unitIds) ?? arrivalTargets(s, ctx.map, unitIds)) ?? southBoxes.exitTargets(s, ctx, unitIds, shipIds),
+    exit: (s, ctx, unitIds, shipIds, hex) => (!shipIds.length && isFreeSetupPick(s, unitIds) ? freeSetupExit(s, ctx.map, unitIds, hex)
+      : !shipIds.length && isArrivalPick(s, unitIds) && arrivalTargets(s, ctx.map, unitIds) ? arrivalExit(s, ctx.map, unitIds, hex)
+      : southBoxes.exit(s, ctx, unitIds, shipIds, hex)),
     enter: (s, ctx, unitIds, shipIds, box) => southBoxes.enter(s, ctx, unitIds, shipIds, box),
   },
   unlimitedSupplyBox: southBoxFriendly,
