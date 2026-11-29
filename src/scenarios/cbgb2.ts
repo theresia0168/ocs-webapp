@@ -268,7 +268,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     else if (L.hex && freeStacks.some((f) => f.hex === L.hex && f.side === u.side)) {
       const f = freeStacks.find((x) => x.hex === L.hex && x.side === u.side)!;
       u.hex = FREE_SETUP_BOX[u.side]; freed[L.hex] = (freed[L.hex] ?? 0) + 1;
-      freeRules[u.id] = { label: '', kind: 'must', unchecked: true, text: `놓는 곳: ${f.where} — 조건은 직접 지킬 것` };
+      freeRules[u.id] = { label: '', kind: 'must', unchecked: true, near: f.hex, text: `놓는 곳: ${f.where} — 조건은 직접 지킬 것` };
     }
     else if (L.arrives !== undefined) {
       if (L.arrives <= start) u.hex = CB_ARRIVAL_BOX[u.side]; // 시작 턴 증원: 박스에서 바로 배치

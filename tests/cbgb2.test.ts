@@ -3639,6 +3639,26 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(() => applyCommand(ctx, s, cmd('autoArrivals', 'allied'))).toThrow(/증원은 자기 증원 페이즈에만/);
   });
 
+  it("자유 배치의 자동으로 놓기: 한 편제는 한 헥스에 함께 (쌓기 한도 안에서), '어디 근처'가 정해진 묶음은 그 헥스 가까이", () => {
+    // GBII 6.7: 'Flexible Forces'의 전차 군단들 — 군단마다 한 헥스에
+    let s = beginGame(ctx, build('cbgb2-gbii-6-7'));
+    const form = new Map<string, string>();
+    for (const u of s.units) if (u.hex?.includes('자유 배치') && u.formation) form.set(u.id, u.formation);
+    expect(new Set(form.values()).size).toBeGreaterThan(5);
+    s = autoSetupAll(ctx, s);
+    const where = new Map<string, Set<string>>();
+    for (const [id, f] of form) { const u = s.units.find((x) => x.id === id)!; expect(onMap(u), u.name).toBe(true); (where.get(f) ?? where.set(f, new Set()).get(f)!).add(u.hex!); }
+    expect([...where].filter(([, h]) => h.size > 1).map(([f]) => f)).toEqual([]);
+    expect(overstacked(s)).toEqual([]);
+    // 합본 7.7 + 7.8: '보로네시 근처'(GB F8.03)의 전차 여단들 — 그 헥스에서 몇 헥스 안에
+    let g = beginGame(ctx, build('cbgb2-cb-7-7-7-8'));
+    const voro = Object.entries(cbMarkers(g).freeSetup ?? {}).filter(([, r]) => r.near === 'GB F8.03').map(([id]) => id);
+    expect(voro.length).toBeGreaterThan(8);
+    g = autoSetupAll(ctx, g);
+    const far = voro.map((id) => hexDistance(g.units.find((x) => x.id === id)!.hex!, 'GB F8.03'));
+    expect(Math.max(...far)).toBeLessThanOrEqual(3);
+  }, 120000);
+
   it('남은 증원 자동 배치: 한 편제는 한 헥스에 함께, 아군 사령부에 가장 가까운 진입 헥스로 — 지도 구석에 흩어지지 않는다', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     atReinf(s, 'axis');

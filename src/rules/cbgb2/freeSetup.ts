@@ -29,6 +29,8 @@ const STACK_LIMIT = 10;
 export interface FreeRule {
   /** 모듈의 라벨 그대로 */
   label: string;
+  /** 자동으로 놓을 때 이 헥스에 가까운 곳부터 (모듈이 한 헥스에 쌓아 둔 묶음의 그 헥스 — '보로네시 근처' 등). 조건은 아니다 */
+  near?: HexId;
   /** 화면에 보일 설명 */
   text: string;
   /** must = 다 놓아야 함 (시작 유닛), skip = 시작 유닛이 아님 — 판에 올리지 않는다 */
@@ -166,22 +168,46 @@ export function freeSetupTrays(s: GameState, viewer: Side | null): Array<{ place
 export const FREE_AUTO_CMD = 'freeSetupAuto';
 
 /**
- * 자동 배치: 남은 유닛을 놓을 수 있는 헥스에 고르게 (유닛이 적은 헥스부터).
- * 앱이 조건을 가리지 못하는 유닛은 아군 유닛이 있는 헥스에 둔다 — 적진 한가운데에 놓이지 않게. 그런 헥스가 없으면 아무 가능한 헥스
+ * 자동 배치: 한 편제(전차 군단 등)는 한 헥스에 함께 놓는다 — 쌓기 한도(10 RE) 안에서. 편제가 없는 유닛은 하나씩.
+ *   (전에는 덜 쌓인 헥스부터 하나씩 채워서, 전차 군단의 여단들이 전선 곳곳에 흩어졌다 — 3.5c로 보면 최악의 배치.)
+ * 놓을 곳을 고르는 차례:
+ *   1) 규칙에 '가까이 놓을 헥스'(near)가 있으면 그 헥스에 가까운 가능한 헥스부터 (예: '보로네시 근처')
+ *   2) 아니면 아군 유닛이 있는 헥스 가운데 덜 쌓인 곳 — 앱이 조건을 가리지 못하는 유닛이 적진 한가운데에 놓이지 않게
+ *   3) 그런 헥스가 없으면 (예: 열차포인데 아군이 철도 위에 없음) 아군 유닛에 가장 가까운 가능한 헥스
+ * 묶음으로 놓을 곳이 없으면 하나씩 놓는다
  */
 export function freeSetupAuto(s: GameState, map: MapData | null, side: Side, only?: ReadonlySet<string>): void {
   if (!map) return;
+  const mine = (): Unit[] => s.units.filter((x) => x.side === side && !x.dead && !!x.hex && !x.hex.startsWith('box:') && x.kind !== 'transport' && !!map.hex(x.hex));
+  const dist2 = (h: HexId, pts: Array<{ x: number; y: number }>): number => { const p = map.hex(h)!.px; let best = Infinity; for (const q of pts) { const d = (p.x - q.x) ** 2 + (p.y - q.y) ** 2; if (d < best) best = d; } return best; };
+  const place = (us: Unit[]): boolean => {
+    const re = us.reduce((a, u) => a + (u.kind === 'transport' ? 0 : currentRE(u)), 0);
+    const fits = (h: HexId) => us.every((u) => !freeSetupProblem(s, map, u, h)) && stackRE(s, h, side) + re <= STACK_LIMIT;
+    const near = us.map((u) => ruleOf(s, u)?.near).find((h): h is HexId => !!h && !!map.hex(h));
+    let cand: HexId[];
+    if (near) {
+      // 그 헥스에서 가까운 차례로 (헥스 거리 8까지 — 지도 전체를 훑지 않는다)
+      const ring: HexId[] = [near], seen = new Set<HexId>([near]);
+      for (let i = 0, d = 0; d < 8; d++) { const end = ring.length; for (; i < end; i++) for (const n of map.neighbors(ring[i]!)) if (!seen.has(n)) { seen.add(n); ring.push(n); } }
+      cand = ring.filter(fits);
+    } else {
+      cand = [...new Set(mine().map((x) => x.hex!))].filter(fits).sort((a, b) => stackRE(s, a, side) - stackRE(s, b, side) || a.localeCompare(b));
+      if (!cand.length) {
+        const pts = mine().map((x) => map.hex(x.hex!)!.px);
+        cand = (freeSetupTargets(s, map, us.map((u) => u.id)) ?? []).filter(fits).map((h) => [dist2(h, pts), h] as const).sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])).map((x) => x[1]);
+      }
+    }
+    if (!cand[0]) return false;
+    for (const u of us) put(s, u, cand[0]);
+    return true;
+  };
+  const groups = new Map<string, Unit[]>();
   for (const u of freeSetupMust(s, side)) {
     if (only && !only.has(u.id)) continue; // 배치 창의 한 묶음만
-    const friendly = [...new Set(s.units.filter((x) => x.side === side && !x.dead && !!x.hex && !x.hex.startsWith('box:') && x.kind !== 'transport').map((x) => x.hex!))].filter((h) => !freeSetupProblem(s, map, u, h));
-    // 아군 유닛이 있는 헥스 가운데 놓을 수 있는 곳이 없으면 (예: 열차포인데 아군이 철도 위에 없음) 아군 유닛에 가장 가까운 가능한 헥스로 — 적진 한가운데의 철도에 놓이지 않게
-    const mine = s.units.filter((x) => x.side === side && !x.dead && !!x.hex && !x.hex.startsWith('box:') && x.kind !== 'transport').map((x) => map.hex(x.hex!)?.px).filter((p): p is { x: number; y: number } => !!p);
-    const near = (h: HexId): number => { const p = map.hex(h)!.px; let best = Infinity; for (const q of mine) { const d = (p.x - q.x) ** 2 + (p.y - q.y) ** 2; if (d < best) best = d; } return best; };
-    const cand = friendly.length
-      ? friendly.sort((a, b) => stackRE(s, a, side) - stackRE(s, b, side) || a.localeCompare(b))
-      : (freeSetupTargets(s, map, [u.id]) ?? []).map((h) => [near(h), h] as const).sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])).map((x) => x[1]);
-    if (cand[0]) put(s, u, cand[0]);
+    const k = u.formation ? `f:${u.formation}` : `u:${u.id}`;
+    (groups.get(k) ?? groups.set(k, []).get(k)!).push(u);
   }
+  for (const us of groups.values()) if (!place(us) && us.length > 1) for (const u of us) place([u]);
 }
 
 /** 기능 목록에 올려 두는 이름표 — 놓기는 박스 훅(boxes.exit)으로, 막기는 setupBlock으로 한다 (index.ts) */
