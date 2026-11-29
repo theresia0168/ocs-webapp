@@ -3623,7 +3623,7 @@ function showCharts(tab?: ChartTab, crt?: CrtPreset): void {
   if (!map) return; // 타이틀을 고르기 전 (지도·지형 데이터가 아직 없음)
   const h = selHex ? map.hex(selHex) : undefined;
   const hexTerrains = h ? [...h.terrains, ...(h.features.settlement ? [h.features.settlement] : [])] : [];
-  openCharts({ terrain: map.terrain, ruleTip, tab, crt, hexTerrains, reinforcements: game ? reinforcementChart : undefined });
+  openCharts({ terrain: map.terrain, ruleTip, tab, crt, hexTerrains, reinforcements: game ? reinforcementChart : undefined, rulesId: ctx?.rules?.id });
 }
 
 /** 13.6 받은 보급 놓기: 지금 내가 놓을 첫 묶음 (증원 페이즈, 소유자) */

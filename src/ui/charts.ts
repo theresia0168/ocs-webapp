@@ -20,6 +20,13 @@ export interface ChartEnv {
   hexTerrains?: string[];
   /** 증원표 (게임 상태에서 만든 HTML — 게임이 없으면 없음) */
   reinforcements?: () => string;
+  /** 지금 타이틀의 규칙 id (예: 'sicily2', 'cbgb2') — 원본 차트를 시리즈 공용 것과 이 타이틀 것만 보여 준다. 없으면 모두 */
+  rulesId?: string;
+}
+
+/** 원본 차트가 이 타이틀에서 보일 것인가: 시리즈 공용('ocs…')은 늘, 타이틀 차트는 id가 그 타이틀 이름으로 시작하는 것만 ('sicily-tec' ↔ 'sicily2') */
+export function chartForTitle(chartId: string, rulesId?: string): boolean {
+  return chartId.startsWith('ocs') || !rulesId || chartId.startsWith(`${rulesId.replace(/\d+$/, '')}-`);
 }
 
 const CATS: TerrainCat[] = ['xclose', 'vclose', 'close', 'open'];
@@ -183,11 +190,12 @@ function tecTab(): string {
   ].join('');
   const KEYED: Record<string, string> = { P: '<b>불가</b> = 들어갈 수 없음', All: '<b>전부</b> = 도보 유닛은 들어갈 때 이동력을 전부 씀', ot: '<b>다른 지형</b> = 헥스의 다른 지형을 따름' };
   const note = Object.entries(notes).map(([k, n]) => `<li>${KEYED[k] ?? esc(n)}</li>`).join('');
-  return `<div class="chnote">Sicily II 지형 효과표. 지금 고른 헥스의 지형은 노란 줄. 이동은 헥스 하나 들어가는 MP, 전투 배수는 그 지형에서 공격·방어하는 유닛의 전투력 배수 ${tip(['9.3', '6.0'])}.</div>
+  const sicily = !env!.rulesId || env!.rulesId === 'sicily2';
+  return `<div class="chnote">${sicily ? 'Sicily II' : '이 타이틀의'} 지형 효과표. 지금 고른 헥스의 지형은 노란 줄. 이동은 헥스 하나 들어가는 MP, 전투 배수는 그 지형에서 공격·방어하는 유닛의 전투력 배수 ${tip(['9.3', '6.0'])}.</div>
   <div class="chscroll"><table class="chtab tec"><thead><tr><th></th><th>지형</th><th>전투 열</th><th>궤도</th><th>차량화</th><th>도보</th><th>기갑</th><th>기계화</th><th>그 밖</th></tr>
   <tr class="sub"><th></th><th></th><th></th><th colspan="3">이동 (MP)</th><th colspan="3">전투력 배수</th></tr></thead><tbody>${rows}</tbody></table></div>
   <ul class="chlist">${note}<li>헥스에 지형이 여럿이면 방어측이 유리한 쪽을 고름 (9.3b).</li></ul>
-  <details class="chorig"><summary>원본 지형 효과표 보기</summary><img src="assets/charts/sicily-tec.webp" alt="Sicily II 지형 효과표 원본" loading="lazy"></details>`;
+  ${sicily ? '<details class="chorig"><summary>원본 지형 효과표 보기</summary><img src="assets/charts/sicily-tec.webp" alt="Sicily II 지형 효과표 원본" loading="lazy"></details>' : ''}`;
 }
 
 // ---------------- 포격표 (10.0a, 10.0c) ----------------
@@ -255,8 +263,9 @@ async function loadOrig(): Promise<void> {
 function origTab(): string {
   if (!origIndex) return '<div class="muted">불러오는 중…</div>';
   if (!origIndex.length) return '<div class="bad">차트 그림을 불러오지 못했습니다.</div>';
-  const cur = origIndex.find((c) => c.id === state.orig) ?? origIndex[0]!;
-  const list = origIndex.map((c) => `<button data-ch="orig:${c.id}" class="${c.id === cur.id ? 'on' : ''}">${esc(c.title.replace(/ — .*/, ''))}</button>`).join('');
+  const shown = origIndex.filter((c) => chartForTitle(c.id, env?.rulesId)); // 다른 타이틀의 차트는 빼고
+  const cur = shown.find((c) => c.id === state.orig) ?? shown[0] ?? origIndex[0]!;
+  const list = shown.map((c) => `<button data-ch="orig:${c.id}" class="${c.id === cur.id ? 'on' : ''}">${esc(c.title.replace(/ — .*/, ''))}</button>`).join('');
   // 원본 그림이 크면(PDF에서 만든 2400px) 100% = 그 절반 폭 (화면에서 읽기 좋은 크기)
   const pic = state.lang === 'kr' && cur.kr ? cur.kr : cur;
   const base = pic.w > 1600 ? pic.w / 2 : pic.w;
