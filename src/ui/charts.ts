@@ -113,7 +113,7 @@ function render(): void {
   if (!root || !env) return;
   const tabs = TABS.filter(([id]) => id !== 'reinf' || env!.reinforcements).map(([id, label]) => `<button data-ch="tab:${id}" class="${state.tab === id ? 'on' : ''}">${label}</button>`).join('');
   root.innerHTML = `<div class="chbox" role="dialog" aria-label="차트"><div class="chhead"><b>차트</b><div class="chtabs">${tabs}</div><button class="chx" data-ch="close" title="닫기 (Esc)" aria-label="닫기">✕</button></div><div class="chbody">${body()}</div></div>`;
-  if (state.tab === 'orig' && !origIndex) void loadOrig();
+  if ((state.tab === 'orig' || state.tab === 'tec') && !origIndex) void loadOrig(); // 지형 효과표 탭도 이 타이틀의 원본 그림을 찾는다
   if (state.tab === 'crt') showPickedColumn();
 }
 
@@ -190,12 +190,13 @@ function tecTab(): string {
   ].join('');
   const KEYED: Record<string, string> = { P: '<b>불가</b> = 들어갈 수 없음', All: '<b>전부</b> = 도보 유닛은 들어갈 때 이동력을 전부 씀', ot: '<b>다른 지형</b> = 헥스의 다른 지형을 따름' };
   const note = Object.entries(notes).map(([k, n]) => `<li>${KEYED[k] ?? esc(n)}</li>`).join('');
-  const sicily = !env!.rulesId || env!.rulesId === 'sicily2';
-  return `<div class="chnote">${sicily ? 'Sicily II' : '이 타이틀의'} 지형 효과표. 지금 고른 헥스의 지형은 노란 줄. 이동은 헥스 하나 들어가는 MP, 전투 배수는 그 지형에서 공격·방어하는 유닛의 전투력 배수 ${tip(['9.3', '6.0'])}.</div>
+  // 이 타이틀의 원본 지형 효과표 그림 (원본 차트 목록에서 id가 '-tec'로 끝나는 이 타이틀 것) — 없으면 그림 없이
+  const orig = (origIndex ?? []).find((c) => c.id.endsWith('-tec') && !c.id.startsWith('ocs') && chartForTitle(c.id, env!.rulesId));
+  return `<div class="chnote">${orig ? esc(orig.title.replace(/\s*지형 효과표.*$/, '')) : '이 타이틀의'} 지형 효과표. 지금 고른 헥스의 지형은 노란 줄. 이동은 헥스 하나 들어가는 MP, 전투 배수는 그 지형에서 공격·방어하는 유닛의 전투력 배수 ${tip(['9.3', '6.0'])}.</div>
   <div class="chscroll"><table class="chtab tec"><thead><tr><th></th><th>지형</th><th>전투 열</th><th>궤도</th><th>차량화</th><th>도보</th><th>기갑</th><th>기계화</th><th>그 밖</th></tr>
   <tr class="sub"><th></th><th></th><th></th><th colspan="3">이동 (MP)</th><th colspan="3">전투력 배수</th></tr></thead><tbody>${rows}</tbody></table></div>
   <ul class="chlist">${note}<li>헥스에 지형이 여럿이면 방어측이 유리한 쪽을 고름 (9.3b).</li></ul>
-  ${sicily ? '<details class="chorig"><summary>원본 지형 효과표 보기</summary><img src="assets/charts/sicily-tec.webp" alt="Sicily II 지형 효과표 원본" loading="lazy"></details>' : ''}`;
+  ${orig ? `<details class="chorig"><summary>원본 지형 효과표 보기</summary><img src="${esc(orig.file)}" alt="${esc(orig.title)} 원본" loading="lazy"></details>` : ''}`;
 }
 
 // ---------------- 포격표 (10.0a, 10.0c) ----------------
@@ -257,7 +258,7 @@ function miscTab(): string {
 
 async function loadOrig(): Promise<void> {
   origIndex = (await loadOptionalJSON<typeof origIndex>('assets/charts/index.json')) ?? [];
-  if (state.tab === 'orig') render();
+  if (state.tab === 'orig' || state.tab === 'tec') render();
 }
 
 function origTab(): string {
