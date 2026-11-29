@@ -4,6 +4,21 @@ import type { MapData } from '../../src/engine/mapdata';
 import { currentStep } from '../../src/engine/sequence';
 import { isCombatUnit } from '../../src/engine/units';
 
+/** 진행이 멈췄는지: '다음 단계'가 규칙 오류로 계속 막혀 같은 자리에 머물면 실패 (전에는 반복 횟수를 다 쓰고 조용히 끝났음) */
+export function stallGuard(id: string, limit = 15): { advance: (s: GameState, f: () => GameState) => GameState } {
+  let key = '', n = 0;
+  return {
+    advance(s, f) {
+      let next = s, err = '';
+      try { next = f(); } catch (e) { if (!(e instanceof Error) || e.constructor.name !== 'RuleError') throw e; err = e.message; }
+      const k = `${JSON.stringify(next.pos)}|${!!next.over}`;
+      if (k === key) { if (++n >= limit) throw new Error(`${id}: ${currentStep(next.pos).id}에서 진행이 멈춤 (${limit}번) — ${err || '오류 없이 같은 자리'}`); }
+      else { key = k; n = 0; }
+      return next;
+    },
+  };
+}
+
 export function checkInvariants(id: string, s: GameState, map: MapData): void {
   const where = currentStep(s.pos).id;
   for (const d of s.dumps) if (!(d.tokens >= 0)) throw new Error(`${id}: 보급 ${d.tokens} (${where})`);

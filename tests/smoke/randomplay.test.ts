@@ -11,7 +11,7 @@ import { autoSetupAll } from '../../src/engine/state';
 import { attackTargets } from '../../src/engine/combat';
 import { onMap } from '../../src/engine/units';
 import { clearPending, pendD, pendL, resolvePendingDrop, resolvePendingLanding, autoLoss } from '../sicily2-helpers';
-import { checkInvariants } from './invariants';
+import { checkInvariants, stallGuard } from './invariants';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
 
@@ -42,6 +42,7 @@ describe('무작위 자동 플레이', () => {
       let s: GameState = beginGame(ctx, buildScenario(read<any>(`data/sicily2/scenarios/${id}.json`), read<any>('data/sicily2/counters.json'), map, { seed }));
       const start = s.pos.turn;
       let moves = 0, attacks = 0;
+      const guard = stallGuard(id);
       for (let k = 0; k < 3000 && !s.over && s.pos.turn < start + turns; k++) {
         if (s.setupPhase) s = autoSetupAll(ctx, s);
         for (const p of [...pendL(s)]) s = resolvePendingLanding(ctx, s, p.hex);
@@ -66,7 +67,7 @@ describe('무작위 자동 플레이', () => {
             if (s.pending) throw new Error(`${id}: 전투 처리가 끝나지 않음 ${s.pending.stage}`);
           }
         }
-        s = tryAct(s, () => advanceStep(ctx, autoLoss(ctx, s)));
+        s = guard.advance(s, () => advanceStep(ctx, autoLoss(ctx, s)));
         checkInvariants(id, s, map);
       }
       console.log(`${id}: ${s.pos.turn}턴까지, 이동 ${moves}, 공격 ${attacks}`);
