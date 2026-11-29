@@ -1765,6 +1765,8 @@ function renderActions(): void {
   }
   if (st.id === 'reinforcement' && ph) {
     const p = game.repls[ph];
+    // 증원 박스에서 기다리는 것·앞으로 올 것: 턴별·도착 위치는 증원표에서
+    if (game.units.some((u) => u.side === ph && !u.dead && u.arrivesTurn !== undefined)) parts.push(`<div class="btns">${btn('📅 증원표 보기 (턴별·도착 위치)', 'chart:reinf')}</div>`);
     // 받은 것만 (0은 빼고) — 아무것도 없으면 '없음'
     const line = (q: typeof p) => [['Pax', q.pax], ['Eq', q.eq], ['선택(Pax/Eq)', q.choice], ['Air', q.air]].filter(([, n]) => n).map(([k, n]) => `${k} <b>${n}</b>`).join(' · ') || '<span class="muted">없음</span>';
     const anyRepl = (q: typeof p) => !!(q.pax || q.eq || q.choice || q.air);
@@ -2187,7 +2189,9 @@ function renderPlace(): void {
     el.innerHTML = `<div class="hid">${esc(placeName(selBox))}</div>`
       + `<div class="muted">${esc(ctx.rules.placeHelp?.[selBox] ?? (selBox.startsWith('off:') ? '오프맵 항공 기지: 쌓기·활성 한도 없음, 정비 한도는 지도 표시 (1.4b). 보급 무제한 (1.4)' : ''))}</div>`
       + `<div>${bvs ? `${SIDE_KO[bvs]} ` : ''}유닛 ${mineOnly(units).length} · 함선 ${mineOnly(ships).length} · 항공기 ${mineOnly(air).length}${sp.length ? ` · 보급 ${sp.some((d) => d.unlimited) ? '무제한' : fmtTokens(sp.reduce((a, d) => a + d.tokens, 0))}` : ''}</div>`
-      + (enemyThere ? `<div class="muted">적 유닛·보급 있음 — 내용은 비공개 ${ruleTip(['4.9a'])}</div>` : '');
+      + (enemyThere ? `<div class="muted">적 유닛·보급 있음 — 내용은 비공개 ${ruleTip(['4.9a'])}</div>` : '')
+      // 증원 박스: 몇 턴에 어디로 들어오는지는 증원표에서
+      + (game.units.some((u) => u.hex === selBox && u.arrivesTurn !== undefined) ? `<div class="btns">${btn('📅 증원표 보기 (턴별·도착 위치)', 'chart:reinf')}</div>` : '');
     return;
   }
   $('hexTitle').textContent = '헥스';
@@ -3642,15 +3646,28 @@ function noticeLinesHtml(lines: string[]): string {
   return out.join('');
 }
 
-/** 증원표 (13.6): 앞으로 도착할 지상 유닛·항공기·함선·SP를 턴별·진영별로 — 카운터와 도착 위치(헥스 링크) */
+/** 증원표 (13.6): 앞으로 도착할 지상 유닛·항공기·함선·SP를 턴별·진영별로 — 카운터와 도착 위치(헥스 링크).
+ *  지도 밖 증원 박스로 오는 타이틀은 '이미 도착해 박스에서 기다리는 것'도 맨 위 줄에 */
 function reinforcementChart(): string {
   const now = game.pos.turn;
+  const WAIT = -1; // '지금 기다림' 줄
   type Row = { turn: number; side: Side; img?: string | null; name: string; where: string };
   const rows: Row[] = [];
-  const whereOf = (h: string | null | undefined, withHq?: boolean): string => (withHq ? '사령부와 함께 (사령부 헥스)' : !h ? '<span class="muted">배치할 때 고름</span>' : map.hex(h) ? hexLink(h) : esc(placeName(h)));
-  for (const u of game.units) if (u.arrivesTurn !== undefined) rows.push({ turn: u.arrivesTurn, side: u.side, img: u.images?.[0], name: u.name, where: whereOf(u.hex, !!u.arriveWithHq) });
-  for (const a of game.aircraft) if (a.arrivesTurn !== undefined) rows.push({ turn: a.arrivesTurn, side: a.side, img: a.images?.[0], name: a.name, where: a.base ? whereOf(a.base) : '아군 항공 기지 아무 곳 (활성)' });
-  for (const sh of game.ships) if (sh.arrivesTurn !== undefined) rows.push({ turn: sh.arrivesTurn, side: sh.side, img: sh.images?.[0], name: sh.name, where: whereOf(sh.hex) });
+  // 지도 밖 증원 박스: 앞으로 올 유닛이 들어가 있는 박스
+  const boxes = new Set<string>();
+  for (const u of game.units) if (u.arrivesTurn !== undefined && u.hex && !map.hex(u.hex) && u.hex.startsWith('box:')) boxes.add(u.hex);
+  const boxWhere = (h: string, side: Side): string => {
+    const why = ctx.rules.arrivalWhere?.(game, h, side);
+    return `${esc(placeName(h))} 박스 <span class="muted">${esc(why ?? '도착하면 이 박스에서 지도에 놓음')}</span>`;
+  };
+  const whereOf = (h: string | null | undefined, side: Side, withHq?: boolean): string => (withHq ? '사령부와 함께 (사령부 헥스)' : !h ? '<span class="muted">배치할 때 고름</span>' : map.hex(h) ? hexLink(h) : boxes.has(h) ? boxWhere(h, side) : esc(placeName(h)));
+  for (const u of game.units) {
+    if (u.dead) continue;
+    if (u.arrivesTurn !== undefined) rows.push({ turn: u.arrivesTurn, side: u.side, img: u.images?.[0], name: u.name, where: whereOf(u.hex, u.side, !!u.arriveWithHq) });
+    else if (u.hex && boxes.has(u.hex)) rows.push({ turn: WAIT, side: u.side, img: u.images?.[0], name: u.name, where: whereOf(u.hex, u.side) });
+  }
+  for (const a of game.aircraft) if (a.arrivesTurn !== undefined) rows.push({ turn: a.arrivesTurn, side: a.side, img: a.images?.[0], name: a.name, where: a.base ? whereOf(a.base, a.side) : '아군 항공 기지 아무 곳 (활성)' });
+  for (const sh of game.ships) if (sh.arrivesTurn !== undefined) rows.push({ turn: sh.arrivesTurn, side: sh.side, img: sh.images?.[0], name: sh.name, where: whereOf(sh.hex, sh.side) });
   const sp = game.supplyArrivals.filter((x) => x.turn >= now);
   const turns = [...new Set([...rows.map((r) => r.turn), ...sp.map((x) => x.turn)])].sort((a, b) => a - b);
   if (!turns.length) return '<div class="muted">앞으로 예정된 증원이 없습니다 (이미 모두 도착했거나, 이 시나리오에는 도착표 증원이 없음). 보충 굴림(13.5)·타이틀 전용 증원은 여기 나오지 않습니다</div>';
@@ -3662,12 +3679,14 @@ function reinforcementChart(): string {
     // 같은 도착 위치끼리 묶음
     const byWhere = new Map<string, Row[]>();
     for (const r of rs) (byWhere.get(r.where) ?? byWhere.set(r.where, []).get(r.where)!).push(r);
-    return `<td>${[...byWhere].map(([w, list]) => `<div class="rfw"><span class="rfwh">→ ${w}</span><span class="rfc">${list.map((r) => (r.img ? `<img src="${esc(counterUrl(r.img))}" alt="" title="${esc(r.name)}">` : `<span class="rfn">${esc(r.name)}</span>`)).join('')}</span></div>`).join('')}`
-      + sps.map((x) => `<div class="rfw"><span class="rfwh">→ ${whereOf(x.hex)}</span> <b>보급 ${fmtTokens(x.tokens)}</b></div>`).join('') + '</td>';
+    return `<td>${[...byWhere].map(([w, list]) => `<div class="rfw"><span class="rfwh">→ ${w} · ${list.length}개</span><span class="rfc">${list.map((r) => (r.img ? `<img src="${esc(counterUrl(r.img))}" alt="" title="${esc(r.name)}">` : `<span class="rfn">${esc(r.name)}</span>`)).join('')}</span></div>`).join('')}`
+      + sps.map((x) => `<div class="rfw"><span class="rfwh">→ ${whereOf(x.hex, x.side)}</span> <b>보급 ${fmtTokens(x.tokens)}</b></div>`).join('') + '</td>';
   };
-  return `<div class="muted" style="margin-bottom:6px">앞으로 도착할 증원 (13.6) — 증원 페이즈에 그 자리로 들어옴. 카운터에 마우스를 올리면 이름, 헥스를 누르면 지도에서 보기. 지난 턴의 증원·보충 굴림(13.5)·타이틀 전용 증원은 빠짐</div>`
+  const head = (t: number): string => (t === WAIT ? '지금 기다림<br><span class="muted">도착함 · 아직 안 놓음</span>'
+    : `${esc(turnKo(t))}${t === now ? '<br><span class="muted">이번 턴</span>' : t < now ? '<br><span class="muted">늦음</span>' : ''}`);
+  return `<div class="muted" style="margin-bottom:6px">증원 (13.6) — 턴 순서대로, 어디로 들어오는지 묶어 보여 줌. 증원 페이즈에 그 자리로 들어옴. 카운터에 마우스를 올리면 이름, 헥스를 누르면 지도에서 보기. 지난 턴의 증원·보충 굴림(13.5)·타이틀 전용 증원은 빠짐</div>`
     + `<div class="chscroll"><table class="ctab rftab"><thead><tr><th>턴</th>${sides.map((sd) => `<th class="${sd}">${SIDE_KO[sd]}</th>`).join('')}</tr></thead><tbody>`
-    + turns.map((t) => `<tr class="${t === now ? 'rfnow' : ''}"><th>${esc(turnKo(t))}${t === now ? '<br><span class="muted">이번 턴</span>' : ''}</th>${sides.map((sd) => cell(t, sd)).join('')}</tr>`).join('')
+    + turns.map((t) => `<tr class="${t === now || t === WAIT ? 'rfnow' : ''}"><th>${head(t)}</th>${sides.map((sd) => cell(t, sd)).join('')}</tr>`).join('')
     + '</tbody></table></div>';
 }
 
