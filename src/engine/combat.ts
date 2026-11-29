@@ -497,8 +497,10 @@ function doRetreat(s: GameState, ctx: Ctx, units: Unit[], opt: RetreatOption, as
 // ---------------- 결과 적용 ----------------
 
 export interface SideChoice {
-  /** 옵션 중 스텝 손실로 낼 수 (나머지는 후퇴) */
+  /** 옵션 중 스텝 손실로 낼 수 (나머지는 후퇴). 안 주면 공격측은 옵션 전부 손실, 방어측은 전부 후퇴 (9.11 — 화면은 늘 정해서 보냄) */
   optionAsLoss?: number;
+  /** 9.12e: 적 ZOC 후퇴 손실을 소유자가 고름 (손실 고르기 대기). 안 주면 옛 기록처럼 엔진이 정함 */
+  askLoss?: boolean;
   /** 후퇴 도착지 (방어측) */
   retreatTo?: HexId;
   /** 방어측: 공격측이 후퇴했어도 옵션을 그대로 이행 (9.10c) */
@@ -649,7 +651,7 @@ export function attackerChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
     const ph = rsOf(s, p).phase;
     if (ph === 'loss') resultStep(s, ctx, { kind: 'loss', order: ch.lossOrder });
     else if (ph === 'option') resultStep(s, ctx, o ? { kind: 'option', asLoss: ch.optionAsLoss ?? o, order: ch.lossOrder } : { kind: 'ok' });
-    else if (ph === 'retreat') resultStep(s, ctx, { kind: 'retreat', to: ch.retreatTo });
+    else if (ph === 'retreat') resultStep(s, ctx, { kind: 'retreat', to: ch.retreatTo, askLoss: ch.askLoss });
   }
 }
 
@@ -679,7 +681,7 @@ export function defenderChoice(s: GameState, ctx: Ctx, ch: SideChoice): void {
       if (!o || !sideAlive(s, p, false).length) resultStep(s, ctx, { kind: 'ok' });
       else if (defenderOptionIgnorable(s, p) && !ch.applyIgnorableOption) resultStep(s, ctx, { kind: 'ignore' });
       else resultStep(s, ctx, { kind: 'option', asLoss: ch.optionAsLoss ?? 0, order: ch.lossOrder });
-    } else if (ph === 'retreat') resultStep(s, ctx, { kind: 'retreat', to: ch.retreatTo });
+    } else if (ph === 'retreat') resultStep(s, ctx, { kind: 'retreat', to: ch.retreatTo, askLoss: ch.askLoss });
   }
 }
 

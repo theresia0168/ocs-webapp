@@ -616,7 +616,13 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
     lc.cargoTokens = 0;
   }
   lc.cargoUnits = [];
-  if (lcLost) { lc.dead = true; lc.hex = null; }
+  if (lcLost) {
+    // 앞선 ALT 뒤 상륙정에 남겨 둔 보급(onUnitId = 상륙정)도 상륙정과 함께 잃음 — 기록 없이 사라지지 않게
+    const aboard = s.dumps.filter((d) => d.onUnitId === lc.id && d.tokens > 0);
+    const t = aboard.reduce((a, d) => a + d.tokens, 0);
+    if (t) { for (const d of aboard) d.tokens = 0; lostTAll += t; logp(s, `  상륙정에 남아 있던 보급 ${t}T도 상실 (상륙정 파괴, 18.5f C)`); }
+    lc.dead = true; lc.hex = null;
+  }
   else lc.hex = hex;
   return { loads: groups.length, lost: bad, rolls, lostT: lostTAll, keptT: keptTAll };
 }

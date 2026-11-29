@@ -4010,7 +4010,7 @@ async function onAct(a: string): Promise<void> {
       const atk = p.attackerIds.map(U).filter((u) => u && !u.dead) as Unit[];
       const opts = atk.length ? retreatOptions(game, map, atk, atk[0]!.hex!, n, [p.defenderHex]) : [];
       if (!opts.length) { flash('후퇴할 곳 없음 — 그 몫은 손실로'); return; }
-      startPick(`공격측 후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('attackerChoice', { optionAsLoss: asLoss, retreatTo: h, lossOrder })), retreatNotes(opts));
+      startPick(`공격측 후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('attackerChoice', { optionAsLoss: asLoss, retreatTo: h, lossOrder, askLoss: true })), retreatNotes(opts));
       break;
     }
     case 'pdpick': {
@@ -4018,7 +4018,7 @@ async function onAct(a: string): Promise<void> {
       const def = p.defenderIds.map(U).filter((u) => u && !u.dead && u.hex === p.defenderHex);
       const opts = retreatOptions(game, map, def, p.defenderHex, n, p.enemyHexesAtStart);
       if (!opts.length) { flash('후퇴할 곳 없음'); return; }
-      startPick(`후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('defenderChoice', { optionAsLoss: asLoss, retreatTo: h, lossOrder })), retreatNotes(opts));
+      startPick(`후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('defenderChoice', { optionAsLoss: asLoss, retreatTo: h, lossOrder, askLoss: true })), retreatNotes(opts));
       break;
     }
     case 'adv': {
@@ -4621,6 +4621,9 @@ async function main(): Promise<void> {
     const ov = overList();
     if (ov.length && !(await askYes('스택 초과가 남아 있습니다 (4.8a)', `${ov.map((o) => `${o.hex} ${SIDE_KO[o.side]} ${+o.re.toFixed(2)} RE`).join(', ')}
 10 RE를 넘는 헥스는 단계가 끝날 때 소유자가 유닛을 골라 제거해야 합니다. 그래도 다음 단계로 갈까요?`, '그래도 진행'))) return;
+    // 이동 단계를 한 유닛도 안 움직이고 넘기려 하면 한 번 묻는다 — 빈 단계를 건너뛴 '다음'을 한 번 더 눌러 이동 단계를 통째로 잃지 않게
+    if (step().groundMove === 'movement' && step().id === 'mv.move' && canMoveAny() && !game.units.some((u) => u.side === acting() && (u.moved || u.mpSpent > 0))
+      && !(await askYes('이번 이동 단계에 아직 아무 유닛도 움직이지 않았습니다', '그대로 넘기면 이번 이동 단계를 쓰지 못합니다 (이동·모드 변경·수송). 넘길까요?', '이동 단계 넘기기'))) return;
     if (run(cmd('next'))) { sel.clear(); selAir.clear(); selShip.clear(); render(); }
   };
   $('undo').onclick = onUndo;

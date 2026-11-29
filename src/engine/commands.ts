@@ -229,6 +229,9 @@ export function actorOf(s: GameState, c: Command): Actor {
   if (c.t === 'airAuto') return c.a[0]; // 자기 진영의 고르기만 자동으로
   if (c.t === 'chooseLoss' && s.pendingLoss) return s.pendingLoss.side; // 10.0a: 포격 손실은 목표 쪽이 고름
   if (c.t === 'chooseDisplace' && s.pendingDisplace) return s.pendingDisplace.side; // 9.14c: 이탈 위치는 소유자
+  // 손실 고르기(12.8b·10.0a·9.12e)·이탈 위치(9.14c) 대기 중 '다음 단계'는 고를 진영 차례로 (넘기기는 엔진이 막음) — 차례 표시가 상대로 넘어가 보이지 않게
+  if (c.t === 'next' && s.pendingDisplace) return s.pendingDisplace.side;
+  if (c.t === 'next' && s.pendingLoss) return s.pendingLoss.side;
   if (c.t === 'placeArrivedSupply') { const it = s.supplyToPlace?.find((x) => x.id === (c.a as unknown[])[0]); if (it) return it.side; } // 13.6: 받은 보급은 소유자
   if (s.airCombat) return airCombatWaiting(s)?.side ?? 'either'; // 14.3e: 고를 차례인 쪽
   if (s.pendingReturn) return s.pendingReturn.side; // 14.1c: 임무측이 귀환 기지를 고름
