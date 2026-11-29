@@ -599,7 +599,8 @@
     header #step { order:10; flex-basis:100%; font-size:12px; }
     header label { font-size:12px; }
     #fit { display:none; }
-    aside { display:none; position:fixed; left:0; right:0; bottom:calc(52px + env(safe-area-inset-bottom, 0px)); max-height:58%; overflow:auto; z-index:8; border:none; border-top:2px solid var(--accent); box-shadow:0 -8px 24px rgba(0,0,0,.5); }
+    /* #left·#right의 position:relative(크기 조절 손잡이용, ID 선택자)를 이겨야 아래 시트로 뜸 */
+    aside, #left, #right { display:none; position:fixed; left:0; right:0; bottom:calc(52px + env(safe-area-inset-bottom, 0px)); max-height:58%; overflow:auto; z-index:8; border:none; border-top:2px solid var(--accent); box-shadow:0 -8px 24px rgba(0,0,0,.5); }
     #app[data-tab="actions"] #left, #app[data-tab="place"] #right, #app[data-tab="supply"] #right { display:flex; }
     main { grid-column:1; }
     #logdock { display:none; position:fixed; left:0; right:0; bottom:calc(52px + env(safe-area-inset-bottom, 0px)); height:58%; z-index:8; border-top:2px solid var(--accent); box-shadow:0 -8px 24px rgba(0,0,0,.5); }
@@ -613,6 +614,8 @@
     #mtabs button.on { background:#2f5d8a; border-color:#3d74aa; }
     #mtabs b { position:absolute; top:3px; right:6px; font-size:10px; background:var(--accent); color:#111; border-radius:8px; padding:0 5px; }
     #mtabs b:empty { display:none; }
+    /* 탭 시트(할 일·유닛·보급·기록)를 열면 지도 아래 배치·증원 창은 숨김 — 시트를 덮지 않게 (지도 탭으로 돌아오면 다시 보임) */
+    body.msheet #setupwin { display:none !important; }
     #pending { bottom:8px; left:8px; right:8px; max-width:none; }
     #zoombar { bottom:8px; right:8px; }
   }

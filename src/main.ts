@@ -4613,6 +4613,7 @@ async function main(): Promise<void> {
     const app = $('app');
     const next = app.dataset.tab === tab ? '' : tab;
     if (next) app.dataset.tab = next; else delete app.dataset.tab;
+    document.body.classList.toggle('msheet', !!next); // 휴대폰: 시트가 열린 동안 배치·증원 창 숨김 (index.html)
     document.querySelectorAll<HTMLElement>('#mtabs [data-mtab]').forEach((b) => b.classList.toggle('on', b.dataset.mtab === (next || '')));
   };
   document.querySelectorAll<HTMLElement>('#mtabs [data-mtab]').forEach((b) => { b.onclick = () => setTab(b.dataset.mtab!); });
