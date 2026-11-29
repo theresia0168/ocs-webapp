@@ -359,7 +359,7 @@ function dismissNotice(how: 'one' | 'next' | 'skip' | 'all' = 'next'): void {
 }
 /** 고른 오프맵 박스·기지 ('box:Tunisia', 'off:Malta') */
 let selBox: string | null = null;
-let pick: { label: string; targets: Set<HexId>; onPick: (h: HexId) => void } | null = null;
+let pick: { label: string; targets: Set<HexId>; onPick: (h: HexId) => void; notes?: Map<HexId, string> } | null = null;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error(`${src} 읽기 실패`)); i.src = src; });
@@ -941,8 +941,12 @@ async function flyMissionTo(type: MissionType, ids: string[], tgt: string): Prom
   render();
 }
 
-function startPick(label: string, targets: Iterable<HexId>, onPick: (h: HexId) => void): void {
-  pick = { label, targets: new Set(targets), onPick };
+/** 후퇴 도착지 중 적 ZOC를 지나야 하는 곳: '적 ZOC n곳 — DG, 이미 DG면 스텝 손실 (9.12e)' (지도 위 마우스·고르기 안내에) */
+function retreatNotes(opts: Array<{ dest: HexId; zocEntries: number }>): Map<HexId, string> {
+  return new Map(opts.filter((o) => o.zocEntries > 0).map((o) => [o.dest, `적 ZOC ${o.zocEntries}곳 지남 — DG, 이미 DG면 1스텝 손실 (9.12e)`]));
+}
+function startPick(label: string, targets: Iterable<HexId>, onPick: (h: HexId) => void, notes?: Map<HexId, string>): void {
+  pick = { label, targets: new Set(targets), onPick, notes };
   render();
 }
 
@@ -1717,7 +1721,8 @@ function renderActions(): void {
   const parts: string[] = [];
   const ov = overList();
   if (ov.length) parts.push(`<div class="bad">⚠ 스택 초과 (4.8a, 10 RE): ${ov.map((o) => `${hexLink(o.hex)} ${SIDE_KO[o.side]} ${+o.re.toFixed(2)} RE`).join(' · ')} — 단계·페이즈가 끝날 때 10 RE를 넘으면 소유자가 유닛을 골라 제거 (유닛 칸의 '제거'). 이동 중에는 잠시 넘어도 됨</div>`);
-  if (pick) parts.push(`<div class="pick">▶ ${esc(pick.label)} — 초록 헥스를 클릭 (다른 곳 클릭 = 취소)</div>`);
+  if (pick) parts.push(`<div class="pick">▶ ${esc(pick.label)} — 초록 헥스를 클릭 (다른 곳 클릭 = 취소)</div>`
+    + (pick.notes?.size ? `<div class="bad">${[...pick.notes].map(([h, t]) => `${hexLink(h)} ${esc(t)}`).join(' · ')}</div>` : ''));
   // 타이틀의 순서 안내 (TitleTodo.steps): 맨 위에 번호 목록
   for (const td of ctx.rules.titleTodos?.(game, ctx) ?? []) if (td.steps) parts.push(`<div class="roadmap"><div class="muted">${esc(td.text)}</div><ol>${td.steps.map((x) => `<li class="${x.state}">${esc(x.text)}${x.opt ? ' <span class="muted">(선택)</span>' : ''}${x.state === 'done' ? ' ✓' : ''}</li>`).join('')}</ol>${td.note ? `<div class="muted">${esc(td.note)}</div>` : ''}</div>`);
   const sn = spNeed();
@@ -3982,7 +3987,7 @@ async function onAct(a: string): Promise<void> {
       const atk = p.attackerIds.map(U).filter((u) => u && !u.dead) as Unit[];
       const opts = atk.length ? retreatOptions(game, map, atk, atk[0]!.hex!, n, [p.defenderHex]) : [];
       if (!opts.length) { flash('후퇴할 곳 없음 — 그 몫은 손실로'); return; }
-      startPick(`공격측 후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('attackerChoice', { optionAsLoss: asLoss, retreatTo: h, lossOrder })));
+      startPick(`공격측 후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('attackerChoice', { optionAsLoss: asLoss, retreatTo: h, lossOrder })), retreatNotes(opts));
       break;
     }
     case 'pdpick': {
@@ -3990,7 +3995,7 @@ async function onAct(a: string): Promise<void> {
       const def = p.defenderIds.map(U).filter((u) => u && !u.dead && u.hex === p.defenderHex);
       const opts = retreatOptions(game, map, def, p.defenderHex, n, p.enemyHexesAtStart);
       if (!opts.length) { flash('후퇴할 곳 없음'); return; }
-      startPick(`후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('defenderChoice', { optionAsLoss: asLoss, retreatTo: h, lossOrder })));
+      startPick(`후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('defenderChoice', { optionAsLoss: asLoss, retreatTo: h, lossOrder })), retreatNotes(opts));
       break;
     }
     case 'adv': {
@@ -4394,7 +4399,8 @@ function wireView(): void {
     }
     if (!id) { tip.style.display = 'none'; return; }
     const h = map.hex(id)!;
-    tip.textContent = `${id} ${h.terrains.map((k) => map.terrain.hexTerrain[k]?.nameKo ?? k).join('/')}${h.features.names ? ' · ' + h.features.names.join(', ') : ''}`;
+    const pn = pick?.notes?.get(id);
+    tip.textContent = `${id} ${h.terrains.map((k) => map.terrain.hexTerrain[k]?.nameKo ?? k).join('/')}${h.features.names ? ' · ' + h.features.names.join(', ') : ''}${pn ? ` — ⚠ ${pn}` : ''}`;
     tip.style.display = 'block'; tip.style.left = x + 14 + 'px'; tip.style.top = y + 14 + 'px';
   };
 }

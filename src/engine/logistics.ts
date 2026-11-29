@@ -36,6 +36,9 @@ export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: numb
   const repair = unitIds.length > 0 && unitIds.every((id) => unitById(s, id).railRepair);
   const onRail = (h: HexId) => ctx.map.neighbors(h).some((n) => ctx.map.side(h, n)?.railroad);
   if (inEnemyZoc(s, ctx.map, side, from) || inEnemyZoc(s, ctx.map, side, to)) throw new RuleError('적 ZOC 안에서는 승차·하차 불가 (13.3e)');
+  // 출발·도착 헥스에 철도가 아예 없으면 그렇다고 (경로 없음으로 뭉뚱그리면 적이 없는 후방에서 헷갈림)
+  if (!onRail(from)) throw new RuleError(`출발 헥스 ${from}에 철도가 없음 — 철도가 지나는 헥스에서 타야 함 (13.3c)`);
+  if (!onRail(to)) throw new RuleError(`도착 헥스 ${to}에 철도가 없음 — 철도가 지나는 헥스에서 내려야 함 (13.3c)`);
   if (!net.reached.has(to)) throw new RuleError('적 유닛·ZOC 없이 이어진 철도 경로 없음 (13.3e)');
   if (repair) {
     if (!onRail(from) || !onRail(to)) throw new RuleError('철도 헥스에서만 승차·하차 (13.3g C)');
