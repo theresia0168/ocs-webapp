@@ -84,7 +84,7 @@ import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
 import { tk24Feature } from './tk24';
-import { arrivalExit, arrivalsFeature, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits } from './arrivals';
+import { arrivalExit, arrivalsFeature, arrivalsTodo, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits } from './arrivals';
 import { cbLimitedEntries } from './entry';
 import { FREE_AUTO_CMD, freeSetupAuto, freeSetupBlock, freeSetupExit, freeSetupFeature, freeSetupTargets, freeSetupTodo, freeSetupTrays, isFreeSetupPick } from './freeSetup';
 export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSetupProblem, type FreeRule } from './freeSetup';
@@ -235,7 +235,7 @@ export const CBGB2_RULES: GameRules = {
   // 자유 배치 (freeSetup.ts): 책의 조건을 아는 시나리오는 다 놓아야 그 진영의 배치를 마친다. 자동 배치는 조건에 맞는 헥스에 고르게
   autoSetupMapFirst: true, // 항공기 자동 배치: 지도 위 기지 먼저, 니콜라예프·남쪽 끝 박스는 다 찼을 때만
   setupBlock: (s, side) => freeSetupBlock(s, side),
-  titleTodos: (s) => freeSetupTodo(s),
+  titleTodos: (s) => [...freeSetupTodo(s), ...arrivalsTodo(s)],
   titleTrays: (s, viewer) => freeSetupTrays(s, viewer), // 게임 전 배치 창의 묶음 (조건별)
   // 할 일 칸의 '자동으로 놓기' — 게임 전 배치에서 지금 차례인 진영의 자유 배치 유닛을 조건에 맞는 헥스에
   titleCommand(s, ctx, id, args) {

@@ -14,10 +14,10 @@ import { inTraceSupply, payDefenseSupply, railRoute, supplyCoverage, type Ctx } 
 import { currentRE, effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
-import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
+import { actingSide as actingSideOf, currentStep, nextPos, phasingSide } from '../src/engine/sequence';
 import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
-import { ARRIVAL_BOX, arrivalTargets, arrivalUsed, isArrivalPick } from '../src/rules/cbgb2/arrivals';
+import { ARRIVAL_BOX, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
 import { TITLES } from '../src/titles';
 
@@ -3399,6 +3399,34 @@ describe('Case Blue + GBII 시나리오', () => {
       mine.arrivesTurn = undefined; theirs.arrivesTurn = undefined;
       expect(isArrivalPick(s, [mine.id, theirs.id])).toBe(false);
     }
+  });
+
+  it('증원 유닛 안내: 증원 페이즈 알림에 놓을 유닛 수가 할 일 줄로, 할 일 칸에는 기다리는 동안 한 줄 — 다 놓으면 사라진다', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    const side = 'allied' as const;
+    for (let i = 0; i < 80 && actingSideOf(s.pos) !== side; i++) s = advanceStep(ctx, autoLoss(ctx, s)); // 소련이 행동하는 단계까지
+    const box = s.units.filter((u) => u.side === side && u.hex === ARRIVAL_BOX[side] && !u.dead);
+    expect(box.length).toBeGreaterThan(3);
+    // 둘은 이번 턴 도착, 하나는 이미 기다리는 중, 나머지는 한참 뒤
+    for (const u of box) u.arrivesTurn = s.pos.turn + 50;
+    box[0]!.arrivesTurn = s.pos.turn; box[1]!.arrivesTurn = s.pos.turn - 1; box[2]!.arrivesTurn = undefined;
+    const lines = CBGB2_RULES.beforeArrivals!(s, side)!.lines;
+    const i = lines.findIndex((l) => /^▶ 증원 유닛 3개 놓기 — .*초록 진입 헥스.*\(1\.8\)/.test(l));
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(lines[i + 1]).toBe('· 이번 턴 도착 2개, 앞서 와서 기다리는 것 1개');
+    // 할 일 칸: 지금 행동하는 진영의 기다리는 유닛만
+    expect(actingSideOf(s.pos)).toBe(side);
+    let todo = arrivalsTodo(s);
+    expect(todo.length).toBe(1);
+    expect(todo[0]!.text).toMatch(/증원 유닛 1개가 '(추축|소련) 증원' 박스에서 기다림/);
+    expect(CBGB2_RULES.titleTodos!(s, ctx).some((t) => t.text === todo[0]!.text)).toBe(true);
+    // 놓으면 사라진다
+    const u = arrivalWaiting(s, side)[0]!;
+    s = applyCommand(ctx, s, cmd('boxToMap', [u.id], [], CBGB2_RULES.boxes!.exitTargets(s, ctx, [u.id], [])![0]!));
+    expect(arrivalsTodo(s)).toEqual([]);
+    // 아무도 오지 않는 턴에는 알림에 줄이 없다
+    for (const x of s.units) if (x.side === side && x.hex === ARRIVAL_BOX[side]) x.arrivesTurn = s.pos.turn + 50;
+    expect((CBGB2_RULES.beforeArrivals!(s, side)?.lines ?? []).some((l) => /증원 유닛/.test(l))).toBe(false);
   });
 
   it('1.8c 제한 진입점: 엘리스타는 턴마다 증원 3 RE까지 — 넘는 유닛은 초록 헥스에서 빠지고 거절, 다음 턴에는 다시 받는다 (SP는 세지 않음)', () => {

@@ -10,6 +10,7 @@
 // 이런 때는 유닛 패널의 '수동 배치 (규칙 무시)'로 놓는다.
 import type { GameState } from '../../engine/game';
 import { logp, RuleError } from '../../engine/game';
+import { actingSide } from '../../engine/sequence';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { currentRE, type Side, type Unit } from '../../engine/units';
@@ -99,5 +100,33 @@ export function arrivalExit(s: GameState, map: MapData, unitIds: string[], hex: 
   }
 }
 
-/** 기능 목록에 올려 두는 이름표 — 놓기는 박스 훅(boxes)으로 한다 (index.ts) */
-export const arrivalsFeature: CbFeature = { name: '1.8 증원 진입 헥스' };
+/** 그 진영의 증원 박스에 도착해 기다리는 유닛 */
+export const arrivalWaiting = (s: GameState, side: Side): Unit[] => s.units.filter((u) => u.side === side && !u.dead && u.arrivesTurn === undefined && u.hex === ARRIVAL_BOX[side]);
+
+const WHO: Record<Side, string> = { axis: '추축', allied: '소련' };
+
+/**
+ * 할 일 칸의 안내: 지금 행동하는 진영의 증원 박스에 도착한 유닛이 기다리고 있으면 한 줄 — 무엇을 어디에 어떻게 놓는지.
+ * 게임 전 배치 동안에는 보이지 않는다 (그때는 배치 창이 할 일을 보여 준다)
+ */
+export function arrivalsTodo(s: GameState): Array<{ text: string; note?: string; side?: Side; buttons: [] }> {
+  const side = actingSide(s.pos);
+  if (!side || s.setupPhase || s.over) return [];
+  const us = arrivalWaiting(s, side);
+  if (!us.length) return [];
+  const names = [...new Set(us.map((u) => u.name.replace(/^(Ge|Sv|Axis) /, '')))];
+  return [{ side, buttons: [], text: `${WHO[side]} 증원 유닛 ${us.length}개가 '${ARRIVAL_BOX[side].slice(4)}' 박스에서 기다림 — 박스의 유닛을 고르고 지도의 초록 진입 헥스를 클릭 (끌어다 놓아도 됨)`,
+    note: `${names.slice(0, 6).join(', ')}${names.length > 6 ? ' …' : ''}. 진입 헥스 (1.8): 열린 진입 도시와 지도 가장자리의 철도·도로 헥스. 책자가 헥스를 따로 정한 유닛은 유닛 패널의 '수동 배치'로` }];
+}
+
+/** 증원 페이즈 알림의 할 일 줄: 이번 턴에 도착하는 유닛과 이미 기다리는 유닛 */
+function arrivalLines(s: GameState, side: Side): string[] {
+  const box = s.units.filter((u) => u.side === side && !u.dead && u.hex === ARRIVAL_BOX[side]);
+  const now = box.filter((u) => u.arrivesTurn !== undefined && u.arrivesTurn <= s.pos.turn).length, waiting = box.filter((u) => u.arrivesTurn === undefined).length;
+  if (!now && !waiting) return [];
+  return [`▶ 증원 유닛 ${now + waiting}개 놓기 — '${ARRIVAL_BOX[side].slice(4)}' 박스의 유닛을 고르고 지도의 초록 진입 헥스를 클릭 (1.8)`,
+    `· 이번 턴 도착 ${now}개${waiting ? `, 앞서 와서 기다리는 것 ${waiting}개` : ''}`];
+}
+
+/** 놓기는 박스 훅(boxes)으로 한다 (index.ts). 증원 페이즈 알림에는 도착한 유닛을 놓으라는 할 일 줄을 넣는다 */
+export const arrivalsFeature: CbFeature = { name: '1.8 증원 진입 헥스', beforeArrivals: arrivalLines };
