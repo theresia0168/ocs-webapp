@@ -11,7 +11,8 @@
 // 지도 가장자리(1.8a 8·1.8b 12)는 area.ts의 cbEntryEdges.
 //   1.8b 3) 세바스토폴 — 소련이 가지고 있으면 (제한 진입점. '항구가 기능할 때'는 플레이어가 확인 — 알림에 적는다)
 //   1.8b 10) 로스토프 — 아르마비르(J43.35)를 거쳐 마하치칼라(K54.03)까지 철도로. 가정: K54.03까지 철도가 이어지는지만 본다 (그 길이 아르마비르를 지나므로)
-// 아직 안 넣은 것: 1.8a 6) 폴타바(EatG A1.25 — 도시 헥스 데이터가 없음), 1.8b 2) 스탈린그라드·6) 남쪽 끝 박스, 1.8c 제한을 실제로 세기.
+// 1.8c의 한도는 cbLimitedEntries가 답한다 (증원 유닛을 세어 막는 것은 arrivals.ts — SP는 세지 않는다).
+// 아직 안 넣은 것: 1.8a 6) 폴타바(EatG A1.25 — 도시 헥스 데이터가 없음), 1.8b 2) 스탈린그라드·6) 남쪽 끝 박스.
 // 가정: '동쪽 지도 가장자리'는 그 지도 세트에서 열 번호가 가장 큰 줄(GBII는 지도 D·E·F의 26열, EatG는 지도 E의 26열)의 철도 헥스.
 //       하리코프의 5)는 C1.11까지 복선으로 이어지는지만 본다 (그 길이 쿠르스크·코노토프를 지나는지는 따로 보지 않음 — 복선이 그 길뿐이라).
 
@@ -21,7 +22,7 @@ import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { enemyZoc } from '../../engine/movement';
 import type { Side } from '../../engine/units';
-import { cbOutsideArea } from './area';
+import { cbEntryEdges, cbOutsideArea } from './area';
 import { holder } from './control';
 import { ASTRAKHAN, KHARKOV, KONOTOP, KURSK, MOSCOW, ROSTOV, SEVASTOPOL, SMOLENSK, VELIKIYE_LUKI, VORONEZH } from './places';
 import { cbScenario } from './state';
@@ -109,6 +110,19 @@ export function cbEntryPoints(s: GameState, map: MapData, side: Side): EntryPoin
     add('1.8b 5', '보로네시', VORONEZH, () => railLinked(s, map, side, VORONEZH, eastEdgeRail(map, 'GB'), true), '동쪽 지도 가장자리와 복선');
   }
   return out;
+}
+
+/**
+ * 1.8c 소련 제한 진입점과 지금의 한도: 프롤로보·살스크·세바스토폴은 턴마다 6 RE, 지도 가장자리에서 그곳까지 철도가 이어지지 않으면 3 RE.
+ * 엘리스타는 늘 3 RE (철도가 없다). 닫힌 곳·판에 없는 곳은 빼고 돌려준다.
+ * 가정: '지도 가장자리'는 소련 증원이 들어오는 가장자리(1.8b 12의 동쪽 가장자리 헥스)
+ */
+export function cbLimitedEntries(s: GameState, map: MapData): Array<{ name: string; hexes: HexId[]; cap: number }> {
+  const edge = cbEntryEdges(map, s).allied;
+  return cbEntryPoints(s, map, 'allied').filter((p) => p.open && /^1\.8b (3|7|8|11)$/.test(p.rule)).map((p) => ({
+    name: p.name, hexes: p.hexes,
+    cap: p.rule !== '1.8b 8' && railLinked(s, map, 'allied', p.hexes, edge, false) ? 6 : 3,
+  }));
 }
 
 /** 증원 페이즈 알림에 붙일 한 줄 (해당 도시가 판에 없으면 빈 배열) */

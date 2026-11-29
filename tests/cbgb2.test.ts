@@ -11,13 +11,14 @@ import { reachable, search, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
 import { autoLoss } from './sicily2-helpers';
 import { inTraceSupply, payDefenseSupply, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
-import { effectiveAR, effectiveMA, onMap } from '../src/engine/units';
+import { currentRE, effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { currentStep, nextPos, phasingSide } from '../src/engine/sequence';
 import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
-import { ARRIVAL_BOX, arrivalTargets, isArrivalPick } from '../src/rules/cbgb2/arrivals';
+import { ARRIVAL_BOX, arrivalTargets, arrivalUsed, isArrivalPick } from '../src/rules/cbgb2/arrivals';
+import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
 import { TITLES } from '../src/titles';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
@@ -3398,6 +3399,42 @@ describe('Case Blue + GBII 시나리오', () => {
       mine.arrivesTurn = undefined; theirs.arrivesTurn = undefined;
       expect(isArrivalPick(s, [mine.id, theirs.id])).toBe(false);
     }
+  });
+
+  it('1.8c 제한 진입점: 엘리스타는 턴마다 증원 3 RE까지 — 넘는 유닛은 초록 헥스에서 빠지고 거절, 다음 턴에는 다시 받는다 (SP는 세지 않음)', () => {
+    const ELISTA = 'CB H16.19';
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-3-7-4')));
+    for (const u of s.units) if (u.hex === ELISTA && u.side === 'axis') u.dead = true; // 열려 있게
+    const lim = cbLimitedEntries(s, map);
+    const el = lim.find((x) => x.name === '엘리스타')!;
+    expect(el).toMatchObject({ hexes: [ELISTA], cap: 3 });
+    expect(lim.every((x) => x.cap === 3 || x.cap === 6)).toBe(true);
+    // 증원 박스의 소련 유닛을 도착한 것으로: RE 순서대로 채운다
+    const box = s.units.filter((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied && !u.dead && u.kind !== 'transport');
+    for (const u of box) u.arrivesTurn = undefined;
+    // 크기를 정해 둔다: 1 RE 넷과 4 RE 하나
+    const pick = box.filter((u) => currentRE(u) === u.re).slice(0, 5);
+    expect(pick.length).toBe(5);
+    const [one, big, ...more] = pick as [typeof box[0], typeof box[0], ...typeof box];
+    for (const u of pick) u.re = u === big ? 4 : 1;
+    expect([currentRE(one), currentRE(big)]).toEqual([1, 4]);
+    // 3 RE를 넘는 유닛은 처음부터 엘리스타에 못 들어온다 — 다른 진입 헥스는 그대로
+    const bigHx = CBGB2_RULES.boxes!.exitTargets(s, ctx, [big.id], [])!;
+    expect(bigHx.includes(ELISTA)).toBe(false);
+    expect(bigHx.length).toBeGreaterThan(0);
+    expect(() => applyCommand(ctx, s, cmd('boxToMap', [big.id], [], ELISTA))).toThrow(/엘리스타는 턴마다 증원 3 RE까지 \(1\.8c/);
+    // 1 RE씩 세 개까지
+    expect(CBGB2_RULES.boxes!.exitTargets(s, ctx, [one.id], [])!.includes(ELISTA)).toBe(true);
+    for (const u of [one, more[0]!, more[1]!]) s = applyCommand(ctx, s, cmd('boxToMap', [u.id], [], ELISTA));
+    expect(arrivalUsed(s, '엘리스타')).toBe(3);
+    expect(s.log.some((l) => /엘리스타: 이번 턴 증원 3 \/ 3 RE \(1\.8c/.test(l))).toBe(true);
+    const next = more[2]!;
+    expect(CBGB2_RULES.boxes!.exitTargets(s, ctx, [next.id], [])!.includes(ELISTA)).toBe(false);
+    expect(() => applyCommand(ctx, s, cmd('boxToMap', [next.id], [], ELISTA))).toThrow(/이번 턴에 3 RE가 들어왔고, 고른 것은 1 RE/);
+    // 다음 턴에는 한도가 새로
+    s.pos = { ...s.pos, turn: s.pos.turn + 1 };
+    expect(arrivalUsed(s, '엘리스타')).toBe(0);
+    expect(CBGB2_RULES.boxes!.exitTargets(s, ctx, [next.id], [])!.includes(ELISTA)).toBe(true);
   });
 
   it('플레이 구역: GBII 캠페인은 GBII 지도만, CB 6.1은 남동 보드만', () => {

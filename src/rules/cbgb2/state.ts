@@ -62,6 +62,8 @@ export interface CbMarkers {
   artyRepl?: { turn: number; left: number };
   /** 1.13 보충표의 독일 트럭 소모: 아직 골라 없애지 않은 정규 트럭 포인트 (다 없앨 때까지 남는다) */
   truckLoss?: number;
+  /** 1.8c 제한 진입점에 이번 턴에 들어온 증원 유닛의 RE (장소 이름별) */
+  entryUsed?: { turn: number; re: Record<string, number> };
   /** 1.13b 소련 보충표 두 번째 굴림을 한 턴 */
   repl2Turn?: number;
   /** 2.6b: 이번 턴에 이미 경고한 자리 (헝가리·루마니아 유닛이 함께 있는 헥스·기지) */
