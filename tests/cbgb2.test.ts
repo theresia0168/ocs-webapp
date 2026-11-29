@@ -1061,8 +1061,9 @@ describe('증원 페이즈의 굴림은 굴림마다 따로 보여 준다', () =
     // 받은 것(표의 결과)이 맨 앞, 할 일(▶)은 그 바로 뒤에 모여 있다
     expect(n.lines[0]).toMatch(/^보급 → \d+ SP$/);
     expect(n.lines.at(-1)).toMatch(/^※/); // 굴림의 근거는 맨 뒤 참고로
+    // 할 일 묶음은 한데 모여 있다 (딸린 줄 '· '은 그 할 일을 따라간다)
     const firstTodo = n.lines.findIndex((l) => l.startsWith('▶')), lastTodo = n.lines.map((l) => l.startsWith('▶')).lastIndexOf(true);
-    if (firstTodo >= 0) expect(n.lines.slice(firstTodo, lastTodo + 1).every((l) => l.startsWith('▶'))).toBe(true);
+    if (firstTodo >= 0) expect(n.lines.slice(firstTodo, lastTodo + 1).every((l) => l.startsWith('▶') || l.startsWith('· '))).toBe(true);
     const roll = s.notices!.at(-1)!;
     expect(roll.title).toMatch(/증원 페이즈 굴림/);
     const steps = roll.steps ?? [];
