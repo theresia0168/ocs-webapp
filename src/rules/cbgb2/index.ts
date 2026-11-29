@@ -84,7 +84,7 @@ import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
 import { tk24Feature } from './tk24';
-import { ARRIVAL_BOX, ARRIVAL_SOUTH_CMD, arrivalExit, arrivalsFeature, arrivalsTodo, arrivalToSouthBox, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits, setArrivalSouthBox } from './arrivals';
+import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, ARRIVAL_SOUTH_CMD, arrivalAuto, arrivalDecline, arrivalsBlock, arrivalExit, arrivalsFeature, arrivalsTodo, arrivalToSouthBox, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits, setArrivalSouthBox } from './arrivals';
 import { cbLimitedEntries } from './entry';
 import { FREE_AUTO_CMD, freeSetupAuto, freeSetupBlock, freeSetupExit, freeSetupFeature, freeSetupTargets, freeSetupTodo, freeSetupTrays, isFreeSetupPick } from './freeSetup';
 export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSetupProblem, type FreeRule } from './freeSetup';
@@ -147,7 +147,7 @@ export { SOUTH_EDGE_STARS, SOUTH_EDGE_STARS_J, SOUTH_EDGE_AIR_STARS, SOUTH_EDGE_
 export { axisVpCities, holder, moscowAxisHexes, moscowFallen, updateControl } from './control';
 export { panjeHexes, winter41Initial, type Winter41 } from './winter41';
 export { bindCbMap } from './area';
-export { ARRIVAL_BOX, ARRIVAL_SOUTH_CMD, arrivalLimitProblem, arrivalTargets, arrivalUsed, isArrivalPick } from './arrivals';
+export { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, ARRIVAL_SOUTH_CMD, arrivalAuto, arrivalMust, arrivalsBlock, arrivalLimitProblem, arrivalTargets, arrivalUsed, isArrivalPick } from './arrivals';
 export { cbLimitedEntries } from './entry';
 export type { CbFeature } from './feature';
 
@@ -258,10 +258,14 @@ export const CBGB2_RULES: GameRules = {
     return (memo[side] = `1.8${side === 'axis' ? 'a' : 'b'} 진입 헥스: ${parts.join(', ')}`);
   },
   titleTrays: (s, viewer) => freeSetupTrays(s, viewer), // 게임 전 배치 창의 묶음 (조건별)
+  // 13.6: 증원은 미룰 수 없다 — 놓을 수 있는 증원이 남아 있으면 다음 단계로 못 넘어가고, '남은 증원 자동 배치'로 한꺼번에 놓을 수 있다
+  autoArrivals: (s, ctx, side) => arrivalAuto(s, ctx.map, side),
+  blockAdvance: (s, ctx) => { const map = ctx?.map ?? cbMap(); return map ? arrivalsBlock(s, map) : null; },
   arrivalBoxes: ARRIVAL_BOX, // 1.8: 증원 박스는 지도 옆에 그리지 않고 증원 페이즈의 '증원 배치' 창으로 (코어 화면)
   // 할 일 칸의 '자동으로 놓기' — 게임 전 배치에서 지금 차례인 진영의 자유 배치 유닛을 조건에 맞는 헥스에
   titleCommand(s, ctx, id, args) {
     if (id === ARRIVAL_SOUTH_CMD) { arrivalToSouthBox(s, String(args[0] ?? '')); return; } // 1.8b 6
+    if (id === ARRIVAL_DECLINE_CMD) { arrivalDecline(s, String(args[0] ?? '')); return; } // 선택 증원 받지 않기
     if (id !== FREE_AUTO_CMD) throw new RuleError(`모르는 명령: ${id}`);
     const side = args[0] === 'axis' ? 'axis' : 'allied';
     const ph = s.setupPhase;

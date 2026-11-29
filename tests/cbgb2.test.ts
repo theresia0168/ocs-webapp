@@ -9,7 +9,7 @@ import { hexDistance, setAxialCoords } from '../src/engine/hexgrid';
 import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata';
 import { reachable, search, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
-import { autoLoss } from './sicily2-helpers';
+import { autoLoss as baseAutoLoss } from './sicily2-helpers';
 import { inTraceSupply, payDefenseSupply, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { currentRE, isCombatUnit, effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
@@ -17,7 +17,7 @@ import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { actingSide as actingSideOf, currentStep, nextPos, phasingSide } from '../src/engine/sequence';
 import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
-import { ARRIVAL_BOX, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
+import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, arrivalMust, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
 import { TITLES } from '../src/titles';
 
@@ -3310,6 +3310,14 @@ describe('Case Blue 날씨의 지형 효과', () => {
   });
 });
 
+/** 자동 진행: 손실·받은 보급에 더해, 증원 페이즈에 남은 증원을 자동 배치 (13.6 — 다 놓아야 넘어간다) */
+function autoLoss(c: Ctx, s: GameState): GameState {
+  let t = baseAutoLoss(c, s);
+  const side = phasingSide(t.pos);
+  if (side && !t.setupPhase && currentStep(t.pos).id === 'reinforcement' && CBGB2_RULES.blockAdvance!(t, c)) t = applyCommand(c, t, cmd('autoArrivals', side));
+  return t;
+}
+
 /** 그 진영의 증원 페이즈로 옮긴다 (단계 처리 없이 자리만 — 증원은 증원 페이즈에만 놓으므로) */
 function atReinf(s: GameState, side: 'axis' | 'allied'): void {
   let p: GameState['pos'] = { ...s.pos, playerTurn: s.pos.firstPlayer === side ? 1 : 2, stepIndex: 0 };
@@ -3525,7 +3533,7 @@ describe('Case Blue + GBII 시나리오', () => {
     for (let i = 0; i < 80 && actingSideOf(g.pos) !== 'allied'; i++) g = advanceStep(ctx, autoLoss(ctx, g));
     g.units.find((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied)!.arrivesTurn = undefined;
     atReinf(g, 'allied');
-    expect(arrivalsTodo(g)[0]!.buttons).toEqual([]);
+    expect(arrivalsTodo(g)[0]!.buttons.map((b) => b.label)).toEqual(['증원 받지 않기']); // 남쪽 끝 박스 버튼은 없다
     expect(() => applyCommand(ctx, g, cmd('titleCmd', btn.cmd, 'all'))).toThrow(/남쪽 끝 박스가 없음/);
   });
 
@@ -3599,6 +3607,52 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(von('29 Jun 1942').filter((n) => /^Sv 25\.Tk /.test(n)).length).toBe(4);
     expect(von('8 Jun 1942')).toContain('Sv 179 Tk Bde');
     expect(von('15 Nov 1942')).toContain('Ge 11.Pz 231 PJ Bn'); // 그림의 잡티 때문에 '15 -' 머리글이 빠졌던 자리
+  });
+
+  it('13.6 증원은 미룰 수 없다: 놓을 수 있는 증원이 남으면 다음 단계를 막고, 자동 배치·받지 않기로 풀린다 — 놓을 곳이 없는 증원은 막지 않는다', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    for (const u of s.units) if (u.hex === ARRIVAL_BOX.axis || u.hex === ARRIVAL_BOX.allied) u.arrivesTurn = s.pos.turn + 50;
+    const box = s.units.filter((u) => u.side === 'allied' && u.hex === ARRIVAL_BOX.allied && !u.dead && !cbRailBound(u)).slice(0, 4);
+    for (const u of box) u.arrivesTurn = undefined;
+    // 증원 페이즈가 아니면 막지 않는다
+    atReinf(s, 'axis');
+    expect(CBGB2_RULES.blockAdvance!(s, ctx)).toBeNull();
+    atReinf(s, 'allied');
+    expect(CBGB2_RULES.blockAdvance!(s, ctx)).toMatch(/증원 유닛 4개를 먼저 놓으세요 — 증원은 미룰 수 없음 \(13\.6\)/);
+    expect(() => advanceStep(ctx, s)).toThrow(/증원 유닛 4개를 먼저/);
+    // 받지 않기: 하나를 판에서 뺀다 (재건 대상도 아님)
+    const btn = arrivalsTodo(s)[0]!.buttons.find((b) => b.cmd === ARRIVAL_DECLINE_CMD)!;
+    expect(btn.label).toBe('증원 받지 않기');
+    s = applyCommand(ctx, s, cmd('titleCmd', btn.cmd, box[0]!.id));
+    expect(s.units.find((u) => u.id === box[0]!.id)).toMatchObject({ dead: true, hex: null, noRebuild: true });
+    expect(CBGB2_RULES.blockAdvance!(s, ctx)).toMatch(/증원 유닛 3개/);
+    // 남은 증원 자동 배치: 모두 진입 헥스에, 한 헥스에 몰리지 않게
+    const entry = new Set(CBGB2_RULES.replEntryHexes!(s, ctx, 'allied')!);
+    s = applyCommand(ctx, s, cmd('autoArrivals', 'allied'));
+    const placed = box.slice(1).map((u) => s.units.find((x) => x.id === u.id)!);
+    expect(placed.every((u) => onMap(u) && entry.has(u.hex!))).toBe(true);
+    expect(CBGB2_RULES.blockAdvance!(s, ctx)).toBeNull();
+    expect(arrivalMust(s, map, 'allied')).toEqual([]);
+    expect(() => advanceStep(ctx, s)).not.toThrow();
+    // 증원 페이즈가 아니면 자동 배치도 거절
+    atReinf(s, 'axis');
+    expect(() => applyCommand(ctx, s, cmd('autoArrivals', 'allied'))).toThrow(/증원은 자기 증원 페이즈에만/);
+  });
+
+  it('13.6 놓을 곳이 없는 증원은 막지 않는다: 진입 헥스가 모두 적에게 막힌 판', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    for (const u of s.units) if (u.hex === ARRIVAL_BOX.axis || u.hex === ARRIVAL_BOX.allied) u.arrivesTurn = s.pos.turn + 50;
+    const u = s.units.find((x) => x.side === 'allied' && x.hex === ARRIVAL_BOX.allied && !x.dead && !cbRailBound(x))!;
+    u.arrivesTurn = undefined;
+    atReinf(s, 'allied');
+    // 모든 진입 헥스에 추축 유닛을 세운다
+    const hx = CBGB2_RULES.boxes!.exitTargets(s, ctx, [u.id], [])!;
+    const ax = s.units.filter((x) => x.side === 'axis' && onMap(x));
+    hx.forEach((h, i) => { ax[i % ax.length]!.hex = h; if (i >= ax.length) s.units.push({ ...ax[0]!, id: `blk${i}`, hex: h }); });
+    const t = structuredClone(s); // 상태가 바뀌었으니 기억을 새로
+    expect(arrivalTargets(t, map, [u.id])).toBeNull(); // 진입 헥스가 하나도 없음
+    expect(arrivalMust(t, map, 'allied')).toEqual([]);
+    expect(CBGB2_RULES.blockAdvance!(t, ctx)).toBeNull();
   });
 
   it('증원 유닛 안내: 증원 페이즈 알림에 놓을 유닛 수가 할 일 줄로, 할 일 칸에는 기다리는 동안 한 줄 — 다 놓으면 사라진다', () => {

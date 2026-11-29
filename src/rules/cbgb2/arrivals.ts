@@ -12,6 +12,7 @@ import { logp, RuleError } from '../../engine/game';
 import { currentStep, phasingSide } from '../../engine/sequence';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
+import { stackRE } from '../../engine/game';
 import { currentRE, type Side, type Unit } from '../../engine/units';
 import type { CbFeature } from './feature';
 import { cbMarkers, cbPeek, cbRailBound, cbRailHex } from './state';
@@ -111,6 +112,48 @@ let southBox: (s: GameState) => string | null = () => null;
 /** 1.8b 6: 소련 증원이 바로 들어갈 수 있는 남쪽 끝 박스 (이 판에 없으면 null) — index.ts가 southBox.ts의 것을 넣는다 */
 export const setArrivalSouthBox = (f: typeof southBox): void => { southBox = f; };
 
+/** 자기 증원 페이즈에 놓을 수 있는(진입 헥스가 하나라도 있는) 기다리는 증원 — 이것이 남아 있으면 다음 단계로 못 넘어간다 */
+export function arrivalMust(s: GameState, map: MapData, side: Side): Unit[] {
+  if (!arrivalPhase(s, side)) return [];
+  return arrivalWaiting(s, side).filter((u) => (arrivalTargets(s, map, [u.id]) ?? []).length > 0);
+}
+
+/**
+ * 13.6: 증원의 진입은 미룰 수 없다 — 자기 증원 페이즈에 놓을 수 있는 증원이 남아 있으면 다음 단계로 못 넘어간다.
+ * 놓을 곳이 없는 증원(진입 헥스 없음·1.8c 한도가 다 참)은 세지 않는다 — 다음 증원 페이즈에 다시 나온다.
+ * 빠져나갈 길: '남은 증원 자동 배치', 창의 '수동 배치'(책자가 헥스를 따로 정한 유닛·교환으로 온 유닛), 할 일 칸의 '증원 받지 않기'(선택 증원)
+ */
+export function arrivalsBlock(s: GameState, map: MapData): string | null {
+  const side = phasingSide(s.pos);
+  if (!side) return null;
+  const must = arrivalMust(s, map, side);
+  return must.length ? `증원 유닛 ${must.length}개를 먼저 놓으세요 — 증원은 미룰 수 없음 (13.6). '남은 증원 자동 배치'로 한꺼번에 놓을 수 있고, 받지 않을 선택 증원은 할 일 칸의 '증원 받지 않기'로` : null;
+}
+
+/**
+ * 남은 증원 자동 배치: 놓을 수 있는 증원을 진입 헥스에 고르게 (쌓인 RE가 적은 곳부터, 같으면 헥스 번호 순).
+ * 1.8c 한도·열차포의 철도 조건은 놓을 때마다 다시 본다. 놓을 곳이 없는 증원은 그대로 둔다
+ */
+export function arrivalAuto(s: GameState, map: MapData, side: Side): void {
+  if (!arrivalPhase(s, side)) throw new RuleError(NOT_NOW);
+  for (const u of arrivalWaiting(s, side)) {
+    const cand = (arrivalTargets(s, map, [u.id]) ?? []).map((h) => [stackRE(s, h, side), h] as const).sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
+    if (cand[0]) arrivalExit(s, map, [u.id], cand[0][1]);
+  }
+}
+
+/** 할 일 칸의 '증원 받지 않기' 버튼이 내는 타이틀 명령 */
+export const ARRIVAL_DECLINE_CMD = 'arrivalDecline';
+
+/** 증원 받지 않기: 도착표의 선택(Optional) 증원처럼 받지 않아도 되는 유닛을 판에서 뺀다 (재건 대상도 아니다). 되돌리기는 화면의 '되돌리기'로 */
+export function arrivalDecline(s: GameState, unitId: string): void {
+  const u = s.units.find((x) => x.id === unitId);
+  if (!u || u.dead || u.arrivesTurn !== undefined || u.hex !== ARRIVAL_BOX[u.side]) throw new RuleError('증원 박스에 도착해 기다리는 그 유닛이 없음');
+  if (!arrivalPhase(s, u.side)) throw new RuleError(NOT_NOW);
+  logp(s, `[증원 받지 않음] ${u.name} — 판에서 뺌 (선택 증원 등)`);
+  u.dead = true; u.hex = null; u.noRebuild = true;
+}
+
 /** 할 일 칸의 '남쪽 끝 박스로' 버튼이 내는 타이틀 명령 */
 export const ARRIVAL_SOUTH_CMD = 'arrivalToSouthBox';
 
@@ -147,7 +190,10 @@ export function arrivalsTodo(s: GameState): Array<{ text: string; note?: string;
     ? [{ label: '남쪽 끝 박스로 들이기 (1.8b 6)', title: '소련 증원은 남쪽 끝 박스로도 들어올 수 있다 (늘 열려 있음). 박스에서 지도로는 자기 이동 단계에 남쪽 끝의 별 헥스로 나온다 (3.3)', cmd: ARRIVAL_SOUTH_CMD,
         args: [{ pick: 'choice' as const, title: '남쪽 끝 박스로 들일 증원 유닛', choices: [[`기다리는 ${us.length}개 전부`, 'all'] as [string, string], ...us.map((u): [string, string] => [u.name.replace(/^Sv /, ''), u.id])] }] }]
     : [];
-  return [{ side, buttons: south, text: `${WHO[side]} 증원 유닛 ${us.length}개가 기다림 — 아래 '증원 배치' 창의 유닛을 지도의 초록 진입 헥스로 끌거나, 고르고 클릭`,
+  // 받지 않아도 되는 증원 (도착표의 Optional 등): 어느 유닛인지는 플레이어가 안다 — 고르게 한다
+  const decline = [{ label: '증원 받지 않기', title: "도착표의 선택(Optional) 증원처럼 받지 않아도 되는 유닛을 판에서 뺀다 (재건 대상도 아님). 잘못 눌렀으면 '되돌리기'", cmd: ARRIVAL_DECLINE_CMD,
+    args: [{ pick: 'choice' as const, title: '받지 않을 증원 유닛', choices: us.map((u): [string, string] => [u.name.replace(/^(Ge|Sv|Axis) /, ''), u.id]) }] }];
+  return [{ side, buttons: [...south, ...decline], text: `${WHO[side]} 증원 유닛 ${us.length}개가 기다림 — 아래 '증원 배치' 창의 유닛을 지도의 초록 진입 헥스로 끌거나, 고르고 클릭`,
     note: `${names.slice(0, 6).join(', ')}${names.length > 6 ? ' …' : ''}. 진입 헥스 (1.8): 열린 진입 도시와 지도 가장자리의 철도·도로 헥스. 책자가 헥스를 따로 정한 유닛은 유닛 패널의 '수동 배치'로` }];
 }
 
