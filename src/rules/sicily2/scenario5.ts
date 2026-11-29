@@ -4,12 +4,13 @@
 // 엔진 훅으로 꽂힌다: titleCommand('landPending'·'dropPending'·'landAll'·'dropAll'·'allPending'), titleTodos(할 일 패널), titleTrays(대기 칸), blockAdvance(판정 전 진행 금지).
 
 import * as A from '../../engine/air';
-import { logp, notify, RuleError, unitById, type GameRules, type GameState, type NoticeStep, type TitleTodo } from '../../engine/game';
+import * as C from '../../engine/combat';
+import { enemyNonCombatAt, logp, notify, RuleError, unitById, type GameRules, type GameState, type NoticeStep, type TitleTodo } from '../../engine/game';
 import { hexDistance, type HexId } from '../../engine/hexgrid';
 import * as L from '../../engine/logistics';
 import { currentStep, phasingSide } from '../../engine/sequence';
 import type { Ctx } from '../../engine/supply';
-import { airFace, fmtTokens } from '../../engine/units';
+import { airFace, face, fmtTokens } from '../../engine/units';
 import { sicily, sicilyPeek, type PendingDrop, type PendingLanding } from './state';
 
 const pendingL = (s: GameState): PendingLanding[] => sicilyPeek(s).pendingLandings ?? [];
@@ -52,6 +53,8 @@ export function resolveLanding(s: GameState, ctx: Ctx, hex: HexId): void {
   for (const o of others.slice(0, killN)) { o.dead = true; o.hex = null; logp(s, `  ${o.name} 파괴 (ALT)`); }
   // 성공한 상륙의 SP는 해안 헥스의 상륙정에 남음 (18.5e)
   if (temp) { for (const d of s.dumps) if (d.onUnitId === lc.id) { d.onUnitId = undefined; d.hex = hex; } s.ships = s.ships.filter((x) => x !== lc); }
+  // 9.14f: 상륙한 공격 가능 유닛이 적 비전투 유닛·저장소·항공 기지·항구가 있는 헥스에 들어가면 노획 (코어 'land'와 같음)
+  if (s.units.some((u) => u.hex === hex && u.side === pl.side && !u.dead && face(u).attackCapable) && enemyNonCombatAt(s, ctx.map, hex, pl.side)) C.specializedCombat(s, ctx, hex, pl.side, false);
   const lines = s.log.slice(logStart).filter((l) => l.startsWith('ALT') || l.includes('✖') || l.includes('보급'));
   const RES_KO = { ok: '성공', mixed: '혼합 — 상륙정 파괴, 유닛 DG', fail: '실패 — 상륙정과 화물 절반 이상 파괴, 유닛 DG' } as const;
   const TER_KO: Record<string, string> = { open: '개활지', village: '마을', lowhills: '낮은 구릉', hills: '구릉', rough: '험지·산지', city: '도시', port: '항구' };
