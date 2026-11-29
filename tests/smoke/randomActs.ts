@@ -1,6 +1,7 @@
 // 무작위 자동 플레이가 이동·공격 말고도 해 보는 행동 (모든 타이틀 공용): 모드 바꾸기, 예비 해제, 포병 포격.
 // 규칙 위반(RuleError)은 정상 거부로 보고 그대로 둔다 — 그 밖의 예외나 상태 깨짐은 checkInvariants가 잡는다.
-import { Actions, changeMode, releaseReserve, RuleError, type GameState } from '../../src/engine/state';
+import { Actions, changeMode, moveUnits, reachFor, releaseReserve, RuleError, type GameState } from '../../src/engine/state';
+import { hedgehogAt } from '../../src/engine/game';
 import { barrageTargetHexes } from '../../src/engine/barrage';
 import { currentStep, actingSide } from '../../src/engine/sequence';
 import type { Ctx } from '../../src/engine/supply';
@@ -42,6 +43,16 @@ export function randomExtras(ctx: Ctx, s: GameState, r: () => number, counts: Re
   const st = currentStep(s.pos), side = actingSide(s.pos);
   if (!side || s.pending || s.pendingLoss || s.pendingDisplace || s.airCombat) return s;
   const bump = (k: string, b: GameState, a: GameState) => { if (a !== b) counts[k] = (counts[k] ?? 0) + 1; return a; };
+  // 5.7g: 이동 단계가 끝날 때 예비 모드 유닛은 진지와 같은 헥스에 있을 수 없음 — 사람처럼 정리 (해제·모드 바꾸기·진지 밖으로)
+  if (st.groundMove) {
+    for (const u of s.units.filter((x) => x.side === side && onMap(x) && !x.dead && x.mode === 'reserve' && hedgehogAt(s, x.hex!))) {
+      const b0 = s;
+      if (st.groundMove !== 'movement') s = tryAct(s, () => releaseReserve(s, u.id));
+      if (s === b0) s = tryAct(s, () => changeMode(ctx, s, u.id, u.orientation, null));
+      if (s === b0) { const to = [...reachFor(ctx, s, [u.id]).keys()].find((h) => h !== u.hex && !hedgehogAt(s, h)); if (to) s = tryAct(s, () => moveUnits(ctx, s, [u.id], to)); }
+      bump('tidy5.7g', b0, s);
+    }
+  }
   // 이동 페이즈 처음: 아직 움직이지 않은 유닛 몇의 모드를 바꿈 (5.4 — 적 ZOC·마커 수 제한은 엔진이 거부)
   if (st.groundMove === 'movement') {
     const mine = s.units.filter((u) => u.side === side && onMap(u) && !u.moved && u.mpSpent === 0 && u.kind !== 'transport');

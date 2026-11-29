@@ -174,6 +174,11 @@ export interface GameRules {
   /** 화면에 보일 박스 이름·설명 (없으면 'box:' 뒤 이름) */
   placeNames?: Record<string, string>;
   placeHelp?: Record<string, string>;
+  /**
+   * 진영마다 지도 밖 증원 박스 (예: Case Blue + GBII 'box:추축 증원'). 주면 화면은 지도 옆의 큰 박스를 그리지 않고,
+   * 증원 페이즈에 그 박스에서 기다리는 증원을 아래쪽 '증원 배치' 창에 늘어놓는다 (끌어다 놓기·고르고 누르기는 박스 훅 그대로)
+   */
+  arrivalBoxes?: Partial<Record<Side, string>>;
   /** 증원표(13.6): 지도 밖 증원 박스로 오는 증원이 실제로 들어올 곳 설명 (예: '1.8 진입 헥스: 서쪽 가장자리·열린 진입 도시'). 없으면 박스 이름만 */
   arrivalWhere?(s: GameState, box: string, side: Side): string | undefined;
   /** 다음 단계로 못 넘어가는 타이틀 전용 이유 (예: 시나리오 5 판정 전). 없으면 null */

@@ -258,6 +258,7 @@ export const CBGB2_RULES: GameRules = {
     return (memo[side] = `1.8${side === 'axis' ? 'a' : 'b'} 진입 헥스: ${parts.join(', ')}`);
   },
   titleTrays: (s, viewer) => freeSetupTrays(s, viewer), // 게임 전 배치 창의 묶음 (조건별)
+  arrivalBoxes: ARRIVAL_BOX, // 1.8: 증원 박스는 지도 옆에 그리지 않고 증원 페이즈의 '증원 배치' 창으로 (코어 화면)
   // 할 일 칸의 '자동으로 놓기' — 게임 전 배치에서 지금 차례인 진영의 자유 배치 유닛을 조건에 맞는 헥스에
   titleCommand(s, ctx, id, args) {
     if (id === ARRIVAL_SOUTH_CMD) { arrivalToSouthBox(s, String(args[0] ?? '')); return; } // 1.8b 6

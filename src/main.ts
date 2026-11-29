@@ -1005,7 +1005,7 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
   // 9.14c 이탈 위치 고르기: 강조된 헥스를 누르면 그리로
   if (game.pendingDisplace && !replay && game.pendingDisplace.targets.includes(hex)) { run(cmd('chooseDisplace', hex)); render(); return; }
   // 13.6 받은 보급 놓기: 강조된 헥스를 누르면 고른 양(기본 남은 것 전부)을 그리로
-  { const it = supplyPlaceItem(); if (it && it.hexes.includes(hex)) { run(cmd('placeArrivedSupply', it.id, hex, spPlaceAmt && spPlaceAmt < it.tokens ? spPlaceAmt : undefined)); spPlaceAmt = 0; render(); return; } }
+  { const it = boxUnitPicked() ? undefined : supplyPlaceItem(); if (it && it.hexes.includes(hex)) { run(cmd('placeArrivedSupply', it.id, hex, spPlaceAmt && spPlaceAmt < it.tokens ? spPlaceAmt : undefined)); spPlaceAmt = 0; render(); return; } }
   if (pick) {
     const p = pick; pick = null;
     if (p.targets.has(hex)) p.onPick(hex); else { flash('취소'); render(); }
@@ -3315,8 +3315,10 @@ function renderSetupWin(): void {
   const ph = game?.setupPhase;
   const ssd = ph && ph.idx < ph.order.length && !replay ? setupSide(game) : null;
   const act = !!game?.airActivation && !game.airActivation.done && !replay; // 배치 뒤 활성 추축 항공 정하기 (Sicily II 시나리오)
+  const arr = !ssd && !act ? arrivalWaiting() : null;
   // 알림(시나리오 안내 등)을 확인하는 동안은 숨김 — 알림이 이 창 뒤에 깔리지 않게
-  if ((!ssd && !act) || noticeQ.length) { el.hidden = true; return; }
+  if ((!ssd && !act && !arr) || noticeQ.length) { el.hidden = true; return; }
+  if (arr) { renderArrivalWin(el, arr); return; }
   if (!ssd) { renderActivationWin(el); return; }
   el.hidden = false;
   placeSetupWin(el);
@@ -3347,6 +3349,31 @@ function renderSetupWin(): void {
   const doneLabel = `${SIDE_KO[ssd]} 배치 완료 → ${next ? `${SIDE_KO[next]} 차례` : game.scenario?.axisAirActivation ? '활성 항공 굴림' : '게임 시작'}`;
   const foot = `<div class="swfoot">${block ? `<span class="swwhy">⚠ ${esc(block)}</span>` : ''}${pend.length ? btn('남은 항공기 자동 배치', 'autosetup', '오프맵 기지가 허용되면 오프맵, 아니면 기지 순서대로 활성 한도(4 + 기지 레벨, 14.2a)까지 채워 나눠 놓음') : ''}<button class="primary" data-act="setupdone" ${block ? `disabled title="${esc(block)}"` : ''}>${esc(doneLabel)}</button></div>`;
   el.innerHTML = head + `<div class="swgrps">${air}${tray}${modes}</div>` + foot;
+}
+
+/** 증원 페이즈: 이 진영의 증원 박스(GameRules.arrivalBoxes)에서 기다리는 증원 — 없으면 null */
+function arrivalWaiting(): { side: Side; box: string; units: Unit[] } | null {
+  if (!game || replay || game.setupPhase || game.over || step().id !== 'reinforcement') return null;
+  const side = phasingSide(game.pos); if (!side) return null;
+  const box = ctx.rules.arrivalBoxes?.[side]; if (!box) return null;
+  const units = game.units.filter((u) => u.hex === box && !u.dead && u.arrivesTurn === undefined);
+  return units.length ? { side, box, units } : null;
+}
+
+/** 증원 배치 창: 증원 박스에서 기다리는 증원을 늘어놓고, 지도의 초록 진입 헥스로 끌어다 놓기·고르고 누르기 (지도 옆 큰 박스 대신) */
+function renderArrivalWin(el: HTMLElement, a: { side: Side; box: string; units: Unit[] }): void {
+  el.hidden = false;
+  placeSetupWin(el);
+  const head = `<div class="swh"><b>증원 배치 — ${SIDE_KO[a.side]} 증원 페이즈</b><span class="n">놓을 증원 ${a.units.length}개</span>${btn('📅 증원표', 'chart:reinf', '앞으로 몇 턴에 어디로 들어오는지')}<button class="swfold" data-act="setupfold" title="접어서 지도를 넓게 (다시 누르면 펼침)">${setupFold ? '펼치기 ▴' : '접기 ▾'}</button></div>`;
+  el.classList.toggle('folded', setupFold);
+  if (setupFold) { el.innerHTML = head; return; }
+  if (net && mySide() !== a.side) { el.innerHTML = head + `<div class="muted">${SIDE_KO[a.side]} 플레이어가 증원을 놓는 중입니다</div>`; return; }
+  const where = ctx.rules.arrivalWhere?.(game, a.box, a.side);
+  const picked = a.units.filter((u) => sel.has(u.id)).length;
+  const strip = a.units.map((u) => `<img src="${esc(counterUrl(faceImage(u) ?? ''))}" class="${sel.has(u.id) ? 'sel' : ''}" data-pick="u:${u.id}" title="${esc(u.name)}">`).join('');
+  el.innerHTML = head
+    + `<div class="swgrps"><div class="swgrp"><h5>기다리는 증원 <span class="n">${a.units.length}개</span>${btn('모두 고르기', 'arrsel:all', '고른 유닛을 한 헥스에 함께 놓음 (진입 한도가 있으면 엔진이 거절)')}${picked ? btn('고르기 풀기', 'arrsel:none') : ''}</h5><div class="setupstrip">${strip}</div>`
+    + `<div class="muted">지도의 초록 진입 헥스로 끌어다 놓거나, 고르고 초록 헥스 누르기${picked ? ` — <b>${picked}개 고름</b>` : ''}</div>${where ? `<div class="muted">들어올 수 있는 곳: ${esc(where)}</div>` : ''}</div></div>`;
 }
 
 /** 배치 창을 지도 칸의 아래쪽 가운데에 붙임 (지도 폭에 맞춰). 지도 칸 크기가 바뀌면(하단 기록 칸 접기·펴기, 패널 폭 조절, 창 크기) 따라 움직임 */
@@ -3410,7 +3437,7 @@ function render(): void {
     zoc: showZoc ? enemyZoc(game, map, acting() ?? 'allied') : null,
     chipLevel,
     show: viewShow,
-    targets: pick?.targets ?? (game.pendingDisplace && !replay ? new Set(game.pendingDisplace.targets) : null) ?? supplyPlaceTargets() ?? setupTargets().hexes ?? setupMoveSel() ?? boxTargets(),
+    targets: pick?.targets ?? (game.pendingDisplace && !replay ? new Set(game.pendingDisplace.targets) : null) ?? (boxUnitPicked() ? null : supplyPlaceTargets()) ?? setupTargets().hexes ?? setupMoveSel() ?? boxTargets(),
     selectedAir: new Set(selAir),
     selectedShips: new Set(selShip),
     targetBoxes: setupTargets().places ?? (pick && [...pick.targets].some((t) => t.startsWith('off:')) ? new Set([...pick.targets].filter((t) => t.startsWith('off:'))) : null), // 임무 목표 고르기: 오프맵 기지 박스도 강조
@@ -3633,6 +3660,8 @@ function supplyPlaceItem(): NonNullable<GameState['supplyToPlace']>[number] | un
   const me = mySide();
   return game.supplyToPlace.find((x) => x.side === phasingSide(game.pos) && (me === undefined || me === x.side));
 }
+/** 박스(증원 박스 등)의 유닛을 골랐는가 — 그때는 받은 보급 놓기보다 그 유닛을 놓을 곳을 먼저 보이고 받음 */
+function boxUnitPicked(): boolean { return selUnits().some((u) => !!u.hex?.startsWith('box:')); }
 function supplyPlaceTargets(): Set<string> | null {
   const it = supplyPlaceItem();
   return it ? new Set(it.hexes) : null;
@@ -4115,6 +4144,7 @@ async function onAct(a: string): Promise<void> {
     case 'setupsel': { selAir.clear(); sel.clear(); for (const p2 of game.aircraft) if (p2.setup === a.slice(9) && !p2.dead) selAir.add(p2.id); render(); break; }
     case 'setupdone': if (run(cmd('finishSetupSide'))) { selAir.clear(); sel.clear(); } render(); break;
     case 'setupfold': setupFold = !setupFold; render(); break;
+    case 'arrsel': { const w = arrivalWaiting(); sel.clear(); selShip.clear(); selAir.clear(); if (w && x === 'all') { for (const u of w.units) sel.add(u.id); selBox = w.box; selHex = null; } render(); break; }
     case 'trayauto': {
       // 배치 창 묶음의 '자동으로 놓기' (titleTrays.auto) — 창이 그린 것과 같은 목록에서 찾음
       const ssd = setupSide(game); if (!ssd) break;
@@ -4275,7 +4305,9 @@ async function ensureTitle(t: TitleDef): Promise<void> {
   if (view) view.setMap(m, img);
   else { view = new MapView($('map') as HTMLCanvasElement, m, img); wireView(); }
   view.boxes = boxes;
-  view.groundBoxes = ground ?? {};
+  // 증원 박스(GameRules.arrivalBoxes)는 지도 옆에 그리지 않음 — 증원 페이즈의 '증원 배치' 창으로
+  const arrBox = new Set(Object.values(t.rules.arrivalBoxes ?? {}).map((b) => b!.replace(/^box:/, '')));
+  view.groundBoxes = Object.fromEntries(Object.entries(ground ?? {}).filter(([n]) => !arrBox.has(n)));
   loadedTitle = t.id;
 }
 
