@@ -99,6 +99,7 @@ function resetPhase(s: GameState): void {
 }
 
 function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
+  const tn = (t: number): string => ctx.rules.turnName?.(t) ?? `${t}턴`; // 알림 제목: 타이틀이 날짜를 주면 날짜로
   const st = currentStep(s.pos);
   const ph = phasingSide(s.pos);
   if (st.phase !== prevPhase) { R.absorbBreakdowns(s); resetPhase(s); }
@@ -106,7 +107,7 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
     case 'weather': {
       if (s.scenario && s.pos.turn > s.scenario.startTurn) {
         const lines = [...(ctx.rules.turnEndEvents?.(s, s.pos.turn - 1) ?? []), ...(ctx.rules.victory?.atTurnEnd?.(s, ctx, s.pos.turn - 1) ?? [])];
-        if (lines.length) { for (const l of lines) logp(s, `턴 끝 이벤트 (도착표): ${l}`); notify(s, `${s.pos.turn - 1}턴 끝 — 도착표 이벤트`, lines); }
+        if (lines.length) { for (const l of lines) logp(s, `턴 끝 이벤트 (도착표): ${l}`); notify(s, `${tn(s.pos.turn - 1)} 끝 — 도착표 이벤트`, lines); }
       }
       // 마지막 턴이 끝나 게임이 끝나는 때에는 앞 턴의 끝 이벤트만 — 없는 다음 턴의 날씨·지상 지원 굴림은 하지 않음
       if (s.pos.turn > s.lastTurn) break;
@@ -117,14 +118,14 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
       if (s.scenario && s.pos.turn === s.scenario.startTurn) {
         s.pos.firstPlayer = s.scenario.firstPlayer; s.firstPlayerRolls = undefined;
         logp(s, `첫 플레이어: ${s.scenario.firstPlayer === 'axis' ? '추축' : '연합'} (시나리오 지정, 6.0 a)`);
-        notify(s, `${s.pos.turn}턴 첫 플레이어`, [`${s.scenario.firstPlayer === 'axis' ? '추축' : '연합'} (시나리오가 정함, 6.0 a)`]);
+        notify(s, `${tn(s.pos.turn)} 첫 플레이어`, [`${s.scenario.firstPlayer === 'axis' ? '추축' : '연합'} (시나리오가 정함, 6.0 a)`]);
       } else {
         const fx = ctx.rules.fixedFirstPlayer?.(s);
         if (fx) {
           s.pos.firstPlayer = fx.side; s.firstPlayerRolls = undefined;
           logp(s, `첫 플레이어: ${fx.side === 'axis' ? '추축' : '연합'} (${fx.why})`);
-          notify(s, `${s.pos.turn}턴 첫 플레이어`, [`${fx.side === 'axis' ? '추축' : '연합'} — ${fx.why}`]);
-        } else R.rollFirstPlayer(s);
+          notify(s, `${tn(s.pos.turn)} 첫 플레이어`, [`${fx.side === 'axis' ? '추축' : '연합'} — ${fx.why}`]);
+        } else R.rollFirstPlayer(s, ctx);
       }
       break;
     case 'refit': for (const b of s.airbases) b.refitted = false; s.offMapRefitUsed = {}; s.carrierRefitUsed = {}; break;

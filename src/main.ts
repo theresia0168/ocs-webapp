@@ -268,7 +268,7 @@ function renderNotice(): void {
   const icon = n.tone === 'roll' ? '🎲' : n.tone === 'warn' ? '⚠' : 'ℹ';
   // 전장의 안개 (4.9a): 알림 글에서도 상대 지상 유닛 이름·스텝 수는 가림 (기록과 같은 규칙, 시나리오 소개는 그대로)
   const fv = replay ? null : viewerSide();
-  const fz = (t: string) => fogLogLine(t, fv);
+  const fz = (t: string) => locText(fogLogLine(t, fv)); // 제목의 "N턴"도 타이틀 날짜로 (locText)
   const steps = n.steps ?? [];
   // 단계별 보기: 그 헥스로 이동하며 주사위 → 결과
   if (steps.length && noticeStep < steps.length) {

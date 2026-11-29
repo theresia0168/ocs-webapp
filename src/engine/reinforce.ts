@@ -36,19 +36,26 @@ export function rollGroundSupport(s: GameState, ctx: Ctx): void {
 export function rollWeather(s: GameState, ctx: Ctx): void {
   if (!ctx.rules.rollWeather) { s.weather = '맑음'; logp(s, '날씨: 이 게임에는 날씨 표 없음 (17.0)'); return; }
   const r = roll2d6(s.rng).total;
+  const at = s.notices?.length ?? 0;
   s.weather = ctx.rules.rollWeather(s, r);
-  logp(s, `날씨 굴림 ${r} → ${s.weather}`);
+  // 타이틀이 제 주사위를 쓰면 (결과 글에 '주사위'가 있음) 엔진의 2d6 값은 보이지 않는다 — 쓰이지 않은 숫자라 헷갈림
+  const own = /주사위/.test(s.weather);
+  logp(s, own ? `날씨: ${s.weather}` : `날씨 굴림 ${r} → ${s.weather}`);
+  // 날씨 결정 단계 (2.3): 결과를 알림으로 — 날씨에 딸린 사건 알림보다 먼저
+  const tn = ctx.rules.turnName?.(s.pos.turn) ?? `${s.pos.turn}턴`;
+  const lines = [`날씨 → ${s.weather.replace(/\s*\((?:[^()]*주사위[^()]*)\)\s*$/, '')}`, ...(own ? [`※ ${(/\(([^()]*주사위[^()]*)\)\s*$/.exec(s.weather)?.[1]) ?? ''}`] : [`※ 2d6 ${r}`]), ...(ctx.rules.flightAllowed && !ctx.rules.flightAllowed(s.weather, 'reaction') ? ['· 비행 제한: 항공 작전은 자기 이동 페이즈에만'] : [])];
+  (s.notices ??= []).splice(at, 0, { title: `${tn} 날씨 (날씨 결정 단계)`, lines, tone: 'roll' });
 }
 
 /** 첫 플레이어 결정 (2.3): 각자 2d6, 높은 쪽이 선택. 동점 재굴림 */
-export function rollFirstPlayer(s: GameState): Side {
+export function rollFirstPlayer(s: GameState, ctx?: Ctx): Side {
   let a = 0, b = 0;
   do { a = roll2d6(s.rng).total; b = roll2d6(s.rng).total; } while (a === b);
   s.firstPlayerRolls = { axis: a, allied: b };
   const winner: Side = a > b ? 'axis' : 'allied';
   s.pos.firstPlayer = winner;
   logp(s, `첫 플레이어 결정: 추축 ${a}, 연합 ${b} → ${winner === 'axis' ? '추축' : '연합'}이 선택 (기본: 먼저 진행)`);
-  notify(s, `${s.pos.turn}턴 첫 플레이어 결정 (2.3)`, [`추축 ${a} : 연합 ${b} → ${winner === 'axis' ? '추축' : '연합'}이 이김`, '이긴 쪽이 먼저 할지 나중에 할지 고름 (왼쪽 패널 버튼, 기본은 먼저)'], 'roll');
+  notify(s, `${ctx?.rules.turnName?.(s.pos.turn) ?? `${s.pos.turn}턴`} 첫 플레이어 결정 (2.3)`, [`추축 ${a} : 연합 ${b} → ${winner === 'axis' ? '추축' : '연합'}이 이김`, '이긴 쪽이 먼저 할지 나중에 할지 고름 (왼쪽 패널 버튼, 기본은 먼저)'], 'roll');
   return winner;
 }
 
