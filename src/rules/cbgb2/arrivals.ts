@@ -131,15 +131,28 @@ export function arrivalsBlock(s: GameState, map: MapData): string | null {
 }
 
 /**
- * 남은 증원 자동 배치: 놓을 수 있는 증원을 진입 헥스에 고르게 (쌓인 RE가 적은 곳부터, 같으면 헥스 번호 순).
- * 1.8c 한도·열차포의 철도 조건은 놓을 때마다 다시 본다. 놓을 곳이 없는 증원은 그대로 둔다
+ * 남은 증원 자동 배치: 한 편제(사단 등)는 한 헥스에 함께, 아군 사령부에 가장 가까운 진입 헥스로 — 쌓기 한도(10 RE)를 넘지 않는 곳을 먼저 고른다.
+ *   (전에는 덜 쌓인 헥스부터 채워서, 한 사단의 연대들이 지도 구석의 가장자리 헥스에 하나씩 흩어졌다.)
+ * 사령부가 지도에 없으면 아군 유닛에 가장 가까운 곳. 1.8c 한도·열차포의 철도 조건은 묶음마다 다시 본다 — 묶음으로 안 되면 하나씩.
+ * 놓을 곳이 없는 증원은 그대로 둔다
  */
 export function arrivalAuto(s: GameState, map: MapData, side: Side): void {
   if (!arrivalPhase(s, side)) throw new RuleError(NOT_NOW);
-  for (const u of arrivalWaiting(s, side)) {
-    const cand = (arrivalTargets(s, map, [u.id]) ?? []).map((h) => [stackRE(s, h, side), h] as const).sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
-    if (cand[0]) arrivalExit(s, map, [u.id], cand[0][1]);
-  }
+  const onMapMine = s.units.filter((x) => x.side === side && !x.dead && !!x.hex && !x.hex.startsWith('box:') && !!map.hex(x.hex));
+  const hqs = onMapMine.filter((x) => x.kind === 'hq');
+  const anchors = (hqs.length ? hqs : onMapMine).map((x) => map.hex(x.hex!)!.px);
+  const far = (h: HexId): number => { const p = map.hex(h)!.px; let best = Infinity; for (const q of anchors) { const d = (p.x - q.x) ** 2 + (p.y - q.y) ** 2; if (d < best) best = d; } return best; };
+  const place = (us: Unit[]): boolean => {
+    const ids = us.map((u) => u.id), re = us.reduce((a, u) => a + currentRE(u), 0);
+    const cand = (arrivalTargets(s, map, ids) ?? []).map((h) => [stackRE(s, h, side) + re > 10 ? 1 : 0, far(h), h] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2].localeCompare(b[2]));
+    if (!cand[0]) return false;
+    arrivalExit(s, map, ids, cand[0][2]);
+    return true;
+  };
+  // 편제별 묶음 (편제가 없는 유닛은 하나씩)
+  const groups = new Map<string, Unit[]>();
+  for (const u of arrivalWaiting(s, side)) { const k = u.formation ? `f:${u.formation}` : `u:${u.id}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(u); }
+  for (const us of groups.values()) if (!place(us) && us.length > 1) for (const u of us) place([u]);
 }
 
 /** 할 일 칸의 '증원 받지 않기' 버튼이 내는 타이틀 명령 */
@@ -203,7 +216,8 @@ function arrivalLines(s: GameState, side: Side): string[] {
   const now = box.filter((u) => u.arrivesTurn !== undefined && u.arrivesTurn <= s.pos.turn).length, waiting = box.filter((u) => u.arrivesTurn === undefined).length;
   if (!now && !waiting) return [];
   return [`▶ 증원 유닛 ${now + waiting}개 놓기 — 아래 '증원 배치' 창의 유닛을 지도의 초록 진입 헥스로 끌거나, 고르고 클릭 (1.8)`,
-    `· 이번 턴 도착 ${now}개${waiting ? `, 앞서 와서 기다리는 것 ${waiting}개` : ''}`];
+    // 둘이 섞여 있을 때만 나눠 적는다 (시작 턴의 증원은 '기다리는 것'으로 잡혀 '이번 턴 도착 0개'라고 나오던 것)
+    ...(now && waiting ? [`· 이번 턴 도착 ${now}개, 앞서 와서 기다리는 것 ${waiting}개`] : [])];
 }
 
 /** 놓기는 박스 훅(boxes)으로 한다 (index.ts). 증원 페이즈 알림에는 도착한 유닛을 놓으라는 할 일 줄을 넣는다 */

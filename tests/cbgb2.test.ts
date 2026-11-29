@@ -3626,7 +3626,7 @@ describe('Case Blue + GBII 시나리오', () => {
     s = applyCommand(ctx, s, cmd('titleCmd', btn.cmd, box[0]!.id));
     expect(s.units.find((u) => u.id === box[0]!.id)).toMatchObject({ dead: true, hex: null, noRebuild: true });
     expect(CBGB2_RULES.blockAdvance!(s, ctx)).toMatch(/증원 유닛 3개/);
-    // 남은 증원 자동 배치: 모두 진입 헥스에, 한 헥스에 몰리지 않게
+    // 남은 증원 자동 배치: 모두 진입 헥스에
     const entry = new Set(CBGB2_RULES.replEntryHexes!(s, ctx, 'allied')!);
     s = applyCommand(ctx, s, cmd('autoArrivals', 'allied'));
     const placed = box.slice(1).map((u) => s.units.find((x) => x.id === u.id)!);
@@ -3637,6 +3637,24 @@ describe('Case Blue + GBII 시나리오', () => {
     // 증원 페이즈가 아니면 자동 배치도 거절
     atReinf(s, 'axis');
     expect(() => applyCommand(ctx, s, cmd('autoArrivals', 'allied'))).toThrow(/증원은 자기 증원 페이즈에만/);
+  });
+
+  it('남은 증원 자동 배치: 한 편제는 한 헥스에 함께, 아군 사령부에 가장 가까운 진입 헥스로 — 지도 구석에 흩어지지 않는다', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    atReinf(s, 'axis');
+    // 시작 턴의 추축 증원: 10 차량화 사단 (연대 둘·포병·편제 트럭)
+    const div = arrivalWaiting(s, 'axis');
+    expect(div.length).toBe(4);
+    expect(new Set(div.map((u) => u.formation)).size).toBe(1);
+    const targets = CBGB2_RULES.boxes!.exitTargets(s, ctx, [div[0]!.id], [])!;
+    s = applyCommand(ctx, s, cmd('autoArrivals', 'axis'));
+    const at = div.map((u) => s.units.find((x) => x.id === u.id)!.hex!);
+    expect(new Set(at).size).toBe(1);
+    expect(targets).toContain(at[0]);
+    // 그 헥스가 아군 사령부에 가장 가까운 진입 헥스다
+    const hq = s.units.filter((u) => u.side === 'axis' && u.kind === 'hq' && onMap(u)).map((u) => map.hex(u.hex!)!.px);
+    const far = (h: string) => Math.min(...hq.map((q) => (map.hex(h)!.px.x - q.x) ** 2 + (map.hex(h)!.px.y - q.y) ** 2));
+    expect(far(at[0]!)).toBe(Math.min(...targets.map(far)));
   });
 
   it('13.6 놓을 곳이 없는 증원은 막지 않는다: 진입 헥스가 모두 적에게 막힌 판', () => {
