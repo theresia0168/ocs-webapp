@@ -765,7 +765,14 @@ export const Actions = {
   blowDump: (p: GameState, hex: HexId, t?: number) => act(p, (s) => L.blowDump(s, hex, t)),
   moveShip: (ctx: Ctx, p: GameState, id: string, to: HexId) => act(p, (s) => L.moveShip(s, ctx, id, to)),
   loadLC: (ctx: Ctx, p: GameState, lc: string, ids: string[], t: number) => act(p, (s) => L.loadLandingCraft(s, ctx, lc, ids, t)),
-  land: (ctx: Ctx, p: GameState, lc: string, hex: HexId) => act(p, (s) => L.amphibiousLanding(s, ctx, lc, hex)),
+  land: (ctx: Ctx, p: GameState, lc: string, hex: HexId) => act(p, (s) => {
+    // 18.5e: 수송 포인트는 ALT 상륙으로 내리지 못함 — 아군 항구에서 '항구 하역'(18.5g)으로
+    const ship = s.ships.find((x) => x.id === lc);
+    const trucks = (ship?.cargoUnits ?? []).map((id) => s.units.find((u) => u.id === id)).filter((u) => u && (u.kind === 'transport' || u.kind === 'extender'));
+    if (trucks.length) throw new RuleError(`수송 포인트는 ALT 상륙으로 내리지 못함: ${trucks.map((u) => u!.name).join(', ')} — 아군 항구에서 '항구 하역'으로 (18.5e·18.5g)`);
+    L.amphibiousLanding(s, ctx, lc, hex);
+  }),
+  portUnload: (ctx: Ctx, p: GameState, lc: string, hex: HexId) => act(p, (s) => L.portUnload(s, ctx, lc, hex)),
   mergeLC: (ctx: Ctx, p: GameState, ids: string[]) => act(p, (s) => { L.mergeLandingCraft(s, ids, ctx); }),
   splitLC: (p: GameState, id: string, points: number) => act(p, (s) => { L.splitLandingCraft(s, id, points); }),
   dukwToSea: (ctx: Ctx, p: GameState, unitId: string) => act(p, (s) => { finishActive(s); L.dukwToSea(s, ctx, unitId); }),

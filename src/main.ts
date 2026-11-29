@@ -279,7 +279,7 @@ function renderNotice(): void {
     el.innerHTML = `<div class="nt">${icon} ${esc(fz(n.title))}<span class="cnt">${noticeStep + 1} / ${steps.length}</span></div>`
       + `<div class="sp">${esc(fz(st.place))}</div>`
       // 카운터·주사위·결과를 한 줄에 (팝업을 낮게 해서 지도 강조가 가리지 않게)
-      + `<div class="srow">${stepCounters(st, fv, fresh)}<div class="sdice">${st.dice.map((d) => dieHTML(d, fresh ? 'rolling' : '')).join('')}${st.dice.length > 1 ? `<span class="sum ${fresh ? 'hide' : ''}">= ${st.dice.reduce((a, b) => a + b, 0)}</span>` : ''}</div>`
+      + `<div class="srow">${stepCounters(st, fv, fresh)}<div class="sdice">${st.dice.length ? '' : '<span class="muted">굴림 없음 (정해진 값)</span>'}${st.dice.map((d) => dieHTML(d, fresh ? 'rolling' : '')).join('')}${st.dice.length > 1 ? `<span class="sum ${fresh ? 'hide' : ''}">= ${st.dice.reduce((a, b) => a + b, 0)}</span>` : ''}</div>`
       + `<div class="sreveal ${fresh ? 'hide' : ''}"><div class="sres sev${sev}">${esc(fz(st.result))}</div>${st.mod ? `<div class="smod">${esc(fz(st.mod))}</div>` : ''}</div></div>`
       + (st.detail ? `<div class="sreveal sdet ${fresh ? 'hide' : ''}">${esc(fz(st.detail))}</div>` : '')
       + `<div class="dots">${steps.map((s2, i) => `<i class="${i < noticeStep ? `done sev${Math.min(3, s2.severity ?? 0)}` : i === noticeStep ? 'cur' : ''}"></i>`).join('')}</div>`
@@ -310,7 +310,7 @@ function renderNotice(): void {
   if (savedCam) { view.flyCamera(savedCam); savedCam = null; } // 단계 보기 전 화면으로
   // 요약 (단계가 있었으면 표로)
   const body = steps.length
-    ? `<table class="ntab">${steps.map((s2) => `<tr><td>${stepCounters(s2, fv, false, true)}${esc(fz(s2.place))}</td><td class="dd">${s2.dice.map((d) => dieHTML(d, 'mini')).join('')}</td><td><span class="chip sev${Math.min(3, s2.severity ?? 0)}">${esc(fz(s2.result))}</span></td></tr>`).join('')}</table>`
+    ? `<table class="ntab">${steps.map((s2) => `<tr><td>${stepCounters(s2, fv, false, true)}${esc(fz(s2.place))}</td><td class="dd">${s2.dice.length ? s2.dice.map((d) => dieHTML(d, 'mini')).join('') : '<span class="muted">—</span>'}</td><td><span class="chip sev${Math.min(3, s2.severity ?? 0)}">${esc(fz(s2.result))}</span></td></tr>`).join('')}</table>`
       + n.lines.filter((l) => !steps.some((s2) => l.includes(s2.place.split(' ')[0]!))).slice(0, 3).map((l) => `<div class="nl muted">${esc(fz(l))}</div>`).join('')
     : n.intro ? introCard(n) : noticeLinesHtml(n.lines.map(fz));
   el.innerHTML = `<div class="nt">${icon} ${esc(fz(n.title))}${steps.length ? '<span class="cnt">요약</span>' : ''}</div>${body}`
@@ -1885,7 +1885,7 @@ function renderActions(): void {
   if (selShip.size === 1) {
     const sh = game.ships.find((x) => x.id === [...selShip][0])!;
     if (sh.dukwUnitId) parts.push(`<div class="muted">상륙정으로 움직이는 DUKW (18.4e) · 바다 이동 ${+(8 - sh.mpSpent).toFixed(2)}헥스 남음 · 용량 ${sh.capacity ?? 1}${sh.cargoTokens ? ` · 보급 ${fmtTokens(sh.cargoTokens)}` : ''}${sh.cargoUnits?.length ? ` · 유닛 ${sh.cargoUnits.map((id) => esc(U(id)?.name ?? id)).join(', ')}` : ''}</div><div class="btns">${btn('뭍으로 — 수송 포인트로 (선택 헥스, ALT)', 'dukwland', '18.4e A: 해안 육지 헥스에서 ALT 굴림. 실패·혼합이면 DUKW와 실린 보급을 잃음. 성공이면 남은 이동 x3로 계속. 실린 유닛이 있으면 먼저 상륙')}${btn('선택 헥스 유닛 적재 (항구)', 'lcload', '18.4c·18.4e B: 항구에서, 이동 모드·Leg MA 10 이하 전투 유닛과 SP')}${sh.cargoUnits?.length ? btn('유닛 상륙 (선택 헥스, ALT)', 'land') : ''}</div>`);
-    else if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(lcInfo(sh) + `<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
+    else if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(lcInfo(sh) + `<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}${(sh.cargoUnits?.length || sh.cargoTokens) ? btn('항구 하역 (선택 헥스, ALT 없음)', 'portunload', '18.5g: 아군 항구의 남은 용량으로 짐을 내림 — 수송 포인트·SP도 (18.5e). 내린 유닛은 이 페이즈에 더 움직이지 않음') : ''}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
     if (sh.portDeployed && sh.hex) parts.push(`<div class="muted">LST 항구 (1 SP, 18.4f D) · 보급원: ${portSourceWhy(sh.hex, sh.side, true)}</div>`);
     // 해안 강습 (18.6): 전투 단계, 실린 유닛이 있고, 같은·인접 해안 헥스에 적 전투 유닛
     if (st.id === 'cb.combat' && sh.kind === 'landingCraft' && !sh.portDeployed && sh.hex && sh.side === side && sh.cargoUnits?.length) {
@@ -4254,6 +4254,7 @@ async function onAct(a: string): Promise<void> {
     case 'kill': if (await askYes('이 유닛을 제거할까요?', '스택 초과(4.8a)를 풀 때 씁니다', '제거')) run(cmd('eliminateUnit', x!)); break;
     case 'lcload': { const lc0 = game.ships.find((s2) => s2.id === [...selShip][0]); const t = await askTokens('같이 실을 보급', lc0?.hex ? groundTokens(lc0.hex, lc0.side) : null, 0); if (t === null) return; run(cmd('loadLC', [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
     case 'land': if (selHex) run(cmd('land', [...selShip][0]!, selHex!)); break;
+    case 'portunload': if (!selHex) { flash('하역할 항구 헥스를 먼저 고르세요'); return; } run(cmd('portUnload', [...selShip][0]!, selHex)); break;
     case 'lcsplit': {
       const lc = game.ships.find((q) => q.id === x); if (!lc) break;
       const cap = lc.capacity ?? 0;

@@ -70,7 +70,7 @@ const REG = {
   loadTruck: noCtx(Actions.loadTruck), unloadTruck: Actions.unloadTruck,
   splitTransport: Actions.splitTransport, combineTransports: Actions.combineTransports,
   makeExtender: Actions.makeExtender, collapseExtender: noCtx(Actions.collapseExtender), blowDump: noCtx(Actions.blowDump),
-  moveShip: Actions.moveShip, loadLC: Actions.loadLC, land: Actions.land,
+  moveShip: Actions.moveShip, loadLC: Actions.loadLC, land: Actions.land, portUnload: Actions.portUnload,
   mergeLC: Actions.mergeLC, splitLC: noCtx(Actions.splitLC), dukwToSea: Actions.dukwToSea, dukwToLand: Actions.dukwToLand,
   // 공사
   buildHedgehog: Actions.buildHedgehog, reduceHedgehog: Actions.reduceHedgehog, buildAirbase: Actions.buildAirbase,
@@ -116,11 +116,24 @@ export const isCommand = (x: unknown): x is Command =>
 
 /** 명령 실행 → 새 상태 (규칙 위반이면 RuleError). 고를 것이 없는 전투 단계는 바로 처리 (되돌리기 한 번에 묶임) */
 const LOSS_OK = new Set<string>(['chooseLoss', 'airPick', 'airAuto', 'chooseReturn', 'chooseIntercept', 'chooseBaseDefense', 'chooseMissionAbort', 'setPortHits', 'setShipping', 'setGroundSupport', 'toggleSupplyPrefer']);
+/** 도착 전 증원을 거르는 명령 (13.6) — 유닛·함선을 움직이거나 싣거나 모드를 바꾸는 것 */
+const NOT_YET_CMDS = new Set<string>(['moveUnits', 'overrun', 'changeMode', 'releaseReserve', 'modeBatch', 'placeFromBox', 'boxToMap', 'mapToBox', 'rail', 'sea', 'lstPort', 'ferry', 'loadTruck', 'unloadTruck', 'moveShip', 'loadLC', 'land', 'portUnload', 'breakout', 'attack', 'artillery', 'naval', 'setupMove']);
 export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   if (!isCommand(c)) throw new RuleError('알 수 없는 명령');
   const f = REG[c.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
   // 18.2: 아직 항모에 안 묶인 탑재기(이전 저장·시작 배치)는 명령 전에 묶어 둠 — 첫 명령(정비 등)부터 항모 기지로
   if (unattachedCarrierPlanes(s)) { const t = JSON.parse(JSON.stringify(s)) as GameState; syncCarrierPlanes(ctx, t, t); s = t; }
+  // 13.6: 아직 도착하지 않은 증원(arrivesTurn)은 박스에 있어도 움직이거나 실을 수 없음 — 이동·수송·모드 명령의 유닛·함선 id를 봄
+  {
+    const inner = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1] : c;
+    if (NOT_YET_CMDS.has(inner.t)) {
+      const ids = new Set<string>();
+      const walk = (v: unknown, d: number): void => { if (d > 3) return; if (typeof v === 'string') ids.add(v); else if (Array.isArray(v)) for (const x of v) walk(x, d + 1); else if (v && typeof v === 'object') walk((v as { id?: unknown }).id, d + 1); };
+      walk(inner.a, 0);
+      const early = [...s.units, ...s.ships].filter((x) => ids.has(x.id) && x.arrivesTurn !== undefined && !x.dead);
+      if (early.length) throw new RuleError(`아직 도착하지 않은 증원: ${early.map((x) => `${x.name}(${x.arrivesTurn}턴)`).join(', ')} — 도착하는 턴의 증원 페이즈부터 씀 (13.6)`);
+    }
+  }
   // 9.14c: 수송 포인트 이탈 위치 고르기가 남았으면 그것부터
   if (s.pendingDisplace) {
     const t = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;

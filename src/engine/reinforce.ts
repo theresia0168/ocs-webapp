@@ -117,7 +117,9 @@ export function placeArrivals(s: GameState, ctx: Ctx, side: Side, schedule: Supp
       else { a.active = false; note = ` (활성 자리가 남은 아군 기지가 없어 비활성, 13.6a)`; }
     }
     const extra = ctx.rules.onAircraftArrival?.(s, a);
-    logp(s, `항공 증원: ${a.name} → ${a.base}${note}${extra ? ` — ${extra}` : ''}`);
+    // 기지가 없거나(타이틀 규칙이 도착하지 못하게 한 경우 등) 죽었으면 '→ null'을 쓰지 않음
+    const where = a.dead ? '' : a.base ? ` → ${a.base}` : ' → 기지 없음';
+    logp(s, `항공 증원: ${a.name}${where}${note}${extra ? ` — ${extra}` : ''}`);
   }
   for (const sh of s.ships) {
     if (sh.side !== side || sh.arrivesTurn === undefined || sh.arrivesTurn > turn) continue;

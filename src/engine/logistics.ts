@@ -504,6 +504,38 @@ export function loadLandingCraft(s: GameState, ctx: Ctx, lcId: string, unitIds: 
   logp(s, `${lc.name}: ${units.map((u) => u.name).join(', ')}${tokens ? ` ${tokens}T` : ''} 적재`);
 }
 
+/**
+ * 18.5g: 상륙정의 짐을 아군 항구의 용량으로 내림 — ALT 굴림 없음 (19.0a). 이동·반응·돌파 페이즈의 자기 이동 단계에 (18.5d).
+ * 유닛·SP·수송 포인트 모두 (18.5e: 수송 포인트·SP는 ALT로는 못 내리지만 항구로는 됨). 내린 유닛은 해상 수송처럼 그 페이즈에 더 움직이지 않음 (가정 — 19.0f C 준용)
+ */
+export function portUnload(s: GameState, ctx: Ctx, lcId: string, hex: HexId): void {
+  const lc = s.ships.find((x) => x.id === lcId);
+  if (!lc || lc.kind !== 'landingCraft' || lc.dead || !lc.hex) throw new RuleError('상륙정 없음');
+  needStep(s, ['mv.move', 're.move', 'ex.move'], '항구 하역은 자기 이동 단계에만 (18.5d)');
+  if (lc.side !== actingSide(s.pos)) throw new RuleError('자기 상륙정만');
+  if (lc.hex !== hex && !ctx.map.neighbors(lc.hex).includes(hex)) throw new RuleError('상륙정이 그 항구 헥스(또는 인접 바다)에 있어야 함');
+  const side = lc.side;
+  if (ctx.rules.portUsable && !ctx.rules.portUsable(hex, side) && !lstPortAt(s, hex, side)) throw new RuleError(`${hex}: 이 진영이 쓸 수 없는 항구 (1.2c)`);
+  const capAll = portCapacityT(s, ctx, hex, side);
+  if (capAll <= 0) throw new RuleError(`${hex}: 아군 항구가 아니거나 용량 0 (적 항구·적 ZOC·피해) — 항구가 아니면 ALT 상륙으로 (18.5)`);
+  const cargo = (lc.cargoUnits ?? []).map((id) => unitById(s, id));
+  const tokens = lc.cargoTokens ?? 0;
+  if (!cargo.length && !tokens) throw new RuleError('내릴 짐이 없음');
+  const load = tokens + cargo.reduce((a, u) => a + transportEquivalent(u) * 4, 0);
+  const ps = s.ports[hex] ?? (s.ports[hex] = { owner: side, hits: 0, usedT: 0 });
+  const left = capAll - (ps.usedT ?? 0);
+  const single = cargo.length === 1 && !tokens; // 19.0a 큰 유닛 하나는 그 페이즈에 아무도 안 쓴 항구의 전체 용량으로
+  if (load > left && !(single && !ps.usedT)) throw new RuleError(`${hex} 항구 용량 부족 (남음 ${left}T, 필요 ${load}T — 19.0a). 상륙정을 나누거나(18.4d) 다음 페이즈에`);
+  ps.usedT = (ps.usedT ?? 0) + (single && load > left ? left : load);
+  for (const u of cargo) {
+    u.hex = hex; u.moved = true; u.phaseStartHex = hex; u.transportUsed = 'sea';
+    (u as Unit & { onShip?: string }).onShip = undefined;
+  }
+  if (tokens) s.dumps.push({ id: `D${s.nextId++}`, side, hex, tokens, movedBy: 'sea' });
+  for (const d of s.dumps) if (d.onUnitId === lc.id) { d.onUnitId = undefined; d.hex = hex; }
+  lc.cargoUnits = []; lc.cargoTokens = 0;
+  logp(s, `${lc.name}: ${hex} 항구에서 하역 — ${[...cargo.map((u) => u.name), tokens ? fmtT(tokens) : ''].filter(Boolean).join(', ')} (항구 용량 ${load}T, ALT 없음 — 18.5g)`);
+}
 /** 상륙 (18.5): ALT 굴림 — 이동 페이즈, 해안 헥스, 적 전투 유닛 없는 곳 */
 export interface AltRoll { dice: number[]; total: number; drm: number; mods: string; terrain: string; res: 'ok' | 'mixed' | 'fail'; units: string[]; killed: string[]; unitIds: string[] }
 export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o: { anyStep?: boolean } = {}): { loads: number; lost: number; rolls: AltRoll[]; lostT: number; keptT: number } {
