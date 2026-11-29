@@ -5,6 +5,7 @@
 
 import { splitLandingCraftNationality } from '../rules/sicily2/landing';
 import { setupAxisDeploy } from '../rules/sicily2/axisdeploy';
+import { recordSetupSpread } from '../rules/sicily2/setupspread';
 import type { HexId } from '../engine/hexgrid';
 import { hexDistance } from '../engine/hexgrid';
 import type { MapData } from '../engine/mapdata';
@@ -189,6 +190,8 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
   }
   // 4.4 추축 배치 (선택 규칙, 시나리오 5·6): 독일 편제 셋을 비밀 배치 대기 칸으로 — axisdeploy.ts
   if (opts.has('4.4') && (sc.id === 'sicily2-5b' || sc.id === 'sicily2-6b')) notes.push(setupAxisDeploy(s));
+  // 배치표 'within N hex': 중심 헥스의 유닛을 게임 전 배치 때 N헥스 안으로 옮길 수 있게 — setupspread.ts
+  recordSetupSpread(s, sc.id);
   // 1.10b 상륙정 나눔 (시나리오 6): 상륙정·LST·DUKW 포인트를 미군·영연방 반씩 — landing.ts
   if (rules?.lcSplit) notes.push(`1.10b 상륙정 나눔: ${splitLandingCraftNationality(s, rules.lcSplit.turn).join(', ')}`);
   sicily(s).startAirbases = s.airbases.map((b) => b.hex); // 1.3 새로 지은 기지 세기

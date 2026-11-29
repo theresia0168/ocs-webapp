@@ -27,6 +27,8 @@ export interface SicilyState {
   lcSplitTurn?: number;
   /** 4.4 추축 비밀 배치: 편제 → 기록한 헥스 — axisdeploy.ts */
   axisDeploy?: { picks: Record<string, string> };
+  /** 시나리오 배치표 'within N': 유닛 id → [중심 헥스, 반경] — setupspread.ts */
+  setupSpread?: Record<string, [HexId, number]>;
   /** 3.3f: 공수 강하로 내린 턴 (유닛 id → 턴) */
   droppedTurn?: Record<string, number>;
   /** 2.2c 연합이 들어와 영구히 없어진 고유 대공 헥스 */

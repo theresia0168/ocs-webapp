@@ -28,6 +28,7 @@ import { breakdownLimit } from './breakdowns';
 import { traceFormationOf } from './formations';
 import { cutLandingCraft } from './craftcut';
 import { FF_BOX as LC_BOX, lcCheck } from './landing';
+import { setupMove } from './setupspread';
 import { axisDeployAuto, axisDeployBlock, axisDeployCommands, axisDeploySetupBlock, axisDeployTodos, axisDeployTrays } from './axisdeploy';
 
 const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands, ...emptyAttackCommands, ...axisDeployCommands };
@@ -292,6 +293,7 @@ export const SICILY2_RULES: GameRules = {
   placeHelp: PLACE_HELP,
   blockAdvance: (s, ctx) => scenario5Block(s, ctx) ?? garrisonBlock(s, ctx) ?? axisDeployBlock(s, ctx),
   setupBlock: axisDeploySetupBlock, // 4.4 추축 비밀 배치 헥스 기록
+  setupMove, // 배치표 'within N hex' — 게임 전 배치 때 중심 헥스에서 N헥스 안으로
   autoSetupTitle: axisDeployAuto,
   // 1.2a 추축 철도 수송량 0, 연합 0 → 8월부터 2 (도착표 31 July 턴 끝). 8월 첫 턴 = 3 Aug = 8턴
   railCap: (s, side) => (side === 'axis' ? 0 : s.pos.turn >= 8 ? 2 : 0),
