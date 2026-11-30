@@ -318,6 +318,16 @@
   .aircard img { width:62px; height:62px; object-fit:contain; } .aircard .nm { font-size:11px; text-align:center; min-height:62px; display:flex; align-items:center; }
   .aircard .ac { position:absolute; top:3px; right:3px; background:#ffde3b; color:#1a1208; font-weight:800; font-size:11px; border-radius:8px; padding:0 5px; }
   .aircard .bs { font-size:11px; color:#b8c4d4; white-space:nowrap; }
+  .aircard.keep input { position:absolute; opacity:0; pointer-events:none; }
+  .aircard.keep .out { display:none; position:absolute; left:4px; right:4px; top:26px; text-align:center; font-size:11px; font-weight:800; color:#fff; background:rgba(160,40,40,.85); border-radius:4px; }
+  .aircard.keep:has(input:not(:checked)) { box-shadow:0 0 0 1px #555; }
+  .aircard.keep:has(input:not(:checked)) img, .aircard.keep:has(input:not(:checked)) .ac { opacity:.35; }
+  .aircard.keep:has(input:not(:checked)) .out { display:block; } .aircard.keep:has(input:not(:checked)) .bs { visibility:hidden; }
+  .aircard.keep:has(input:disabled) { cursor:default; }
+  .aircard.foe { cursor:default; box-shadow:0 0 0 2px rgba(230,80,80,.6); }
+  .aircard.foe:hover { transform:none; box-shadow:0 0 0 2px rgba(230,80,80,.6); }
+  .airvs { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin:4px 0; }
+  .airvs .vs { font-weight:800; color:#ffde3b; font-size:14px; }
   .hexgo { color:#ffde7a; text-decoration:underline dotted; cursor:pointer; font-weight:600; } .hexgo:hover { color:#fff1b8; }
   #cbfight .supbox { border:1px solid rgba(201,138,39,.35); border-radius:8px; padding:6px 10px; background:rgba(0,0,0,.18); display:flex; flex-direction:column; gap:3px; }
   #cbfight .suph { font-size:13px; } #cbfight .suph .bad { color:#ff8a80; }

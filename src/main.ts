@@ -3176,15 +3176,11 @@ function renderPendingInner(): void {
     el.style.display = 'block';
     const before = pi.abort.when === 'before';
     const mine = !net || mySide() === pi.side;
-    const rows = pi.candidates.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead && a.active).map((a) => {
-      const f = airFace(a!);
-      return `<label class="arpick"><input type="checkbox" data-mkeep="${a!.id}" checked ${mine ? '' : 'disabled'}> ${esc(a!.name)} (공중전 ${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}${a!.stepsLost ? ' · 손상' : ''})</label>`;
-    });
-    const foe = before ? (pi.abort.kind === 'intercept' ? [pi.abort.icptId!] : pi.abort.enemyIds ?? []).map((id) => game.aircraft.find((a) => a.id === id)?.name).filter(Boolean) : [];
+    const rows = pi.candidates.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead && a.active).map((a) => airKeepCard(a!, 'data-mkeep', mine));
+    const foe = before ? (pi.abort.kind === 'intercept' ? [pi.abort.icptId!] : pi.abort.enemyIds ?? []).map((id) => game.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a) : [];
     el.innerHTML = `<h3>항공 임무 → ${hexLink(pi.target)}: 임무측(${SIDE_KO[pi.side]}) ${before ? '공중전 준비' : '임무 계속 여부'} (14.3d ${before ? 'A' : 'C'})</h3>`
-      + (before ? `<div>맞설 적: ${foe.map((n) => esc(n!)).join(', ')}</div>` : '')
-      + `<div class="muted">${before ? '체크를 풀면 그 임무기는 공중전 전에 임무를 그만두고 기지로 돌아가 비활성이 됩니다 (적어도 하나는 남아 싸워야 함).' : '공중전이 끝났습니다. 체크를 풀면 그 기체는 임무를 그만두고 기지로 돌아가 비활성이 됩니다 — 대공 사격과 임무를 하지 않음. 모두 풀면 임무 취소.'}</div>`
-      + `<div>${rows.join(' ')}</div>`
+      + `<div class="airvs">${before ? `<div><div class="muted">맞설 적</div><div class="aircards">${foe.map(airFoeCard).join('')}</div></div><div class="vs">VS</div>` : ''}<div><div class="muted">우리 임무기 (누르면 남김·빠짐)</div><div class="aircards">${rows.join('')}</div></div></div>`
+      + `<div class="muted">${before ? '흐리게 바꾼(빠짐) 임무기는 공중전 전에 임무를 그만두고 기지로 돌아가 비활성이 됩니다 (적어도 하나는 남아 싸워야 함).' : '공중전이 끝났습니다. 빠짐으로 바꾼 기체는 임무를 그만두고 기지로 돌아가 비활성이 됩니다 — 대공 사격과 임무를 하지 않음. 모두 빼면 임무 취소.'}</div>`
       + (mine ? `<div class="btns">${btn(before ? '이대로 공중전' : '이대로 임무 계속', 'mabort:go')}${before ? '' : btn('임무 전체 중단', 'mabort:all', '살아남은 임무기를 모두 기지로')}</div>` : `<div class="muted">${SIDE_KO[pi.side]} 플레이어가 고르는 중…</div>`);
     return;
   }
@@ -3194,14 +3190,10 @@ function renderPendingInner(): void {
     const dside = otherSide(pi.side);
     const ms = pi.missionIds.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead);
     const mine = !net || mySide() === dside;
-    const rows = pi.candidates.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead && a.active).map((a) => {
-      const f = airFace(a!);
-      return `<label class="arpick"><input type="checkbox" data-bkeep="${a!.id}" checked ${mine ? '' : 'disabled'}> ${esc(a!.name)} (공중전 ${f.airCombatParen ? `(${f.airCombat})` : f.airCombat})</label>`;
-    });
+    const rows = pi.candidates.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead && a.active).map((a) => airKeepCard(a!, 'data-bkeep', mine));
     el.innerHTML = `<h3>항공 임무 → ${pi.target}: 방어측(${SIDE_KO[dside]}) 공중전 준비 (14.3d)</h3>`
-      + `<div>들어오는 적: ${ms.map((a) => esc(a!.name)).join(', ')}</div>`
-      + `<div class="muted">기지의 활성기가 공중전을 치릅니다. 체크를 풀면 그 항공기는 공중전 전에 빠져서 비활성이 됩니다 (적어도 하나는 남아 싸워야 함).</div>`
-      + `<div>${rows.join(' ')}</div>`
+      + `<div class="airvs"><div><div class="muted">들어오는 적</div><div class="aircards">${ms.map((a) => airFoeCard(a!)).join('')}</div></div><div class="vs">VS</div><div><div class="muted">기지의 활성기 (누르면 남김·빠짐)</div><div class="aircards">${rows.join('')}</div></div></div>`
+      + `<div class="muted">기지의 활성기가 공중전을 치릅니다. 흐리게 바꾼(빠짐) 항공기는 공중전 전에 빠져서 비활성이 됩니다 (적어도 하나는 남아 싸워야 함).</div>`
       + (mine ? `<div class="btns">${btn('이대로 공중전', 'bdef:go')}</div>` : `<div class="muted">${SIDE_KO[dside]} 플레이어가 고르는 중…</div>`);
     return;
   }
@@ -3214,7 +3206,7 @@ function renderPendingInner(): void {
     const rows = [`<div class="aircards">${pi.candidates.map((id) => game.aircraft.find((a) => a.id === id)).filter((a) => a && !a.dead && a.active).map((a) => interceptCard(a!.id, `icpt:${a!.id}`, pi.target)).join('')}</div>`,
       `<div class="muted">카운터를 누르면 그 전투기로 요격 · 지도: 파란 테두리 = 출격 기지, 옅은 파랑 = 경계 영공(기지에서 10헥스, 14.4c), 빨간 점선 = 임무 목표</div>`];
     el.innerHTML = `<h3>항공 임무 → ${hexLink(pi.target)}: 방어측(${SIDE_KO[dside]}) 요격 결정 (14.5)</h3>`
-      + `<div>임무: ${esc(TYPE_KO_AIR[pi.opts.type] ?? pi.opts.type)} — ${ms.map((a) => esc(a!.name)).join(', ')}</div>`
+      + `<div>임무: ${esc(TYPE_KO_AIR[pi.opts.type] ?? pi.opts.type)}</div><div class="aircards">${ms.map((a) => airFoeCard(a!)).join('')}</div>`
       + `<div class="muted">목표가 경계 영공 안이라 활성 전투기 하나로 가로챌 수 있습니다. 요격은 방어측의 선택이고, 한 임무에 한 번만. 진 요격기는 비활성, 이긴 요격기는 활성으로 남습니다. 요격하지 않아도 대공 사격은 그대로입니다.</div>`
       + (mine ? rows.join('') + `<div class="btns">${btn('요격하지 않음', 'icpt:none')}</div>` : `<div class="muted">${SIDE_KO[dside]} 플레이어가 고르는 중…</div>`);
     return;
@@ -3876,6 +3868,22 @@ function reinforcementChart(): string {
 }
 
 /** 요격기 카드 (14.5): 카운터 그림·공중전 수치·출격 기지(헥스 링크)·목표까지 거리. 누르면 act */
+/** 공중전 준비 (14.3d A·C): 남길 기체를 카운터로 — 누르면 켜고 끔 (끈 기체는 흐리게 '빠짐'). attr = data-mkeep·data-bkeep */
+function airKeepCard(a: Aircraft, attr: string, mine: boolean): string {
+  const f = airFace(a);
+  const im = a.images?.[a.stepsLost && a.images[1] ? 1 : 0];
+  return `<label class="aircard keep" title="${esc(a.name)} · 공중전 ${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}${a.stepsLost ? ' · 손상' : ''} — 누르면 남김/빠짐">`
+    + `<input type="checkbox" ${attr}="${a.id}" checked ${mine ? '' : 'disabled'}>`
+    + (im ? `<img src="${esc(counterUrl(im))}" alt="">` : `<span class="nm">${esc(a.name)}</span>`)
+    + `<span class="ac">${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}</span><span class="out">빠짐</span><span class="bs">${a.stepsLost ? '손상' : '싸움'}</span></label>`;
+}
+/** 맞설 적·들어오는 적: 카운터만 (누를 수 없음) */
+function airFoeCard(a: Aircraft): string {
+  const f = airFace(a);
+  const im = a.images?.[a.stepsLost && a.images[1] ? 1 : 0];
+  return `<div class="aircard foe" title="${esc(a.name)} · 공중전 ${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}">${im ? `<img src="${esc(counterUrl(im))}" alt="">` : `<span class="nm">${esc(a.name)}</span>`}<span class="ac">${f.airCombatParen ? `(${f.airCombat})` : f.airCombat}</span></div>`;
+}
+
 function interceptCard(id: string, act: string, target?: HexId): string {
   const a = game.aircraft.find((x) => x.id === id);
   if (!a) return '';
