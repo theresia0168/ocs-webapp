@@ -1,0 +1,33 @@
+// 선택 규칙 (OCS 21장 공용 선택 규칙, 타이틀의 선택 규칙): 게임 시작 때 고른 것을 GameState.optionals에 남기고 엔진이 판마다 읽는다.
+// 옛 저장(optionals 없음)은 각 규칙의 기본값 — 이 틀을 넣기 전과 같은 동작.
+import type { GameRules } from './game';
+
+/** 엔진이 켜고 끄는 기능 (GameRules의 같은 이름 플래그·훅을 이 선택 규칙이 켤 때만 씀) */
+export type OptFeature = 'gsLimit' | 'facilityOnlyAircraft' | 'slowRefit' | 'revisedRebuilds';
+
+export interface OptionalRule {
+  /** 규칙 번호 (예: '21.7', '1.9a') — 저장에 남는 값 */
+  id: string;
+  /** 새 게임 화면의 한 줄 설명 */
+  text: string;
+  /** 'core' = OCS 21장 공용 선택 규칙, 'title' = 타이틀 규칙서의 선택 규칙·변형 */
+  group: 'core' | 'title';
+  /** 고르지 않았을 때(옛 저장 포함) 켜져 있는지 — 타이틀 규칙서가 기본으로 쓰는 것은 true */
+  default: boolean;
+  /** 엔진의 어느 기능을 켜는지 (없으면 시나리오 생성 때만 쓰는 변형) */
+  feature?: OptFeature;
+  /** 이 시나리오에서만 (없으면 모두) */
+  scenarios?: string[];
+}
+
+/** 이 판에서 선택 규칙 id가 켜져 있는지 */
+export function optionOn(s: { optionals?: string[] }, rules: GameRules, id: string): boolean {
+  if (s.optionals) return s.optionals.includes(id);
+  return rules.optionalRules?.find((r) => r.id === id)?.default ?? false;
+}
+
+/** 기능이 이 판에서 켜져 있는지: 그 기능을 맡는 선택 규칙이 없으면 타이틀 설정 그대로(켜짐) */
+export function featureOn(s: { optionals?: string[] }, rules: GameRules, f: OptFeature): boolean {
+  const r = rules.optionalRules?.find((x) => x.feature === f);
+  return !r || optionOn(s, rules, r.id);
+}

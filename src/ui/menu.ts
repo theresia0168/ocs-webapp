@@ -3,6 +3,7 @@
 import { loadScenarioIndex, type ScenarioIndexEntry } from '../scenarios/vassal';
 import { PLAY_MODES, TITLES, titleById, type PlayMode, type TitleDef } from '../titles';
 import { deleteSave, listSaves, parseSave, readSave, saveFileName, AUTO_SLOT, type SaveFile, type SaveMeta } from '../saves';
+import type { OptionalRule } from '../engine/options';
 
 export interface NewGameOpts { titleId: string; scenarioId: string; optionals: string[]; mode: PlayMode; hostSide?: 'allied' | 'axis' }
 
@@ -39,12 +40,20 @@ const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', 
 const koDate = (d: string) => { const m = /^(\w+)\s+(\d+)$/.exec(d.trim()); return m && MONTH[m[1]!] ? `${MONTH[m[1]!]}월 ${m[2]}일` : d; };
 const when = (t: number) => { const d = new Date(t); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 
+/** 이 타이틀·시나리오에서 고를 수 있는 선택 규칙: 규칙(GameRules.optionalRules)의 것 + 시나리오를 만들 때 쓰는 변형(TitleDef.optionals) */
+export function optionalList(t: TitleDef, scenarioId: string): OptionalRule[] {
+  const all: OptionalRule[] = [...(t.rules.optionalRules ?? []), ...(t.optionals ?? []).map((x) => ({ ...x, group: 'title' as const, default: false }))];
+  return all.filter((x) => !x.scenarios || x.scenarios.includes(scenarioId));
+}
+
 export class Menu {
   private screen: Screen = 'home';
   private titleId = TITLES[0]!.id;
   private scenarioId = '';
   private mode: PlayMode = 'hotseat';
   private optionals = new Set<string>();
+  /** 기본으로 켜진 선택 규칙 중 끈 것 (규칙서 기본값을 따르지 않기로 한 것) */
+  private optOff = new Set<string>();
   private index = new Map<string, ScenarioIndexEntry[] | 'error'>();
   private busy = '';
   private err = '';
@@ -62,7 +71,7 @@ export class Menu {
   constructor(private root: HTMLElement, private hooks: MenuHooks) {
     try {
       const last = JSON.parse(localStorage.getItem('ocs.lastNew') ?? 'null') as Partial<NewGameOpts> | null;
-      if (last?.titleId && titleById(last.titleId)) { this.titleId = last.titleId; this.scenarioId = last.scenarioId ?? ''; this.optionals = new Set(last.optionals ?? []); }
+      if (last?.titleId && titleById(last.titleId)) { this.titleId = last.titleId; this.scenarioId = last.scenarioId ?? ''; this.optionals = new Set(last.optionals ?? []); this.optOff = new Set((last as { optOff?: string[] }).optOff ?? []); }
     } catch { /* 저장소 없음 */ }
     root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-m]');
@@ -76,7 +85,7 @@ export class Menu {
     });
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLInputElement;
-      if (t.dataset.opt) { if (t.checked) this.optionals.add(t.dataset.opt); else this.optionals.delete(t.dataset.opt); }
+      if (t.dataset.opt) { const id = t.dataset.opt; if (t.checked) { this.optionals.add(id); this.optOff.delete(id); } else { this.optionals.delete(id); this.optOff.add(id); } }
       if (t.id === 'mFile' && t.files?.[0]) void this.importFile(t.files[0]);
     });
     root.addEventListener('keydown', (e) => {
@@ -89,6 +98,9 @@ export class Menu {
   }
 
   get open(): boolean { return !this.root.hidden; }
+
+  /** 체크칸 상태: 켠 것, 또는 규칙서 기본이면서 끄지 않은 것 */
+  private optChecked(x: OptionalRule): boolean { return this.optionals.has(x.id) || (x.default && !this.optOff.has(x.id)); }
 
   show(screen: Screen = 'home'): void { this.root.hidden = false; this.go(screen); }
   hide(): void { this.root.hidden = true; }
@@ -165,8 +177,8 @@ export class Menu {
       case 'start': {
         if (this.hooks.current() && !(await this.ask('새 게임을 시작하면 지금 게임의 자동 저장이 새 게임으로 바뀝니다. 계속할까요?\n(남기려면 취소하고 먼저 "저장"하세요)', '새 게임 시작'))) return;
         const t = titleById(this.titleId)!;
-        const o: NewGameOpts = { titleId: t.id, scenarioId: this.scenarioId, optionals: (t.optionals ?? []).filter((x) => this.optionals.has(x.id) && (!x.scenarios || x.scenarios.includes(this.scenarioId))).map((x) => x.id), mode: this.mode };
-        try { localStorage.setItem('ocs.lastNew', JSON.stringify(o)); } catch { /* 저장소 없음 */ }
+        const o: NewGameOpts = { titleId: t.id, scenarioId: this.scenarioId, optionals: optionalList(t, this.scenarioId).filter((x) => this.optChecked(x)).map((x) => x.id), mode: this.mode };
+        try { localStorage.setItem('ocs.lastNew', JSON.stringify({ ...o, optOff: [...this.optOff] })); } catch { /* 저장소 없음 */ }
         if (o.mode === 'online') o.hostSide = this.hostSide;
         await this.run('게임을 준비하는 중…', () => this.hooks.start(o));
         if (o.mode === 'online' && !this.err) this.show('room');
@@ -361,8 +373,13 @@ export class Menu {
         ${r.victory?.length ? `<div class="mk2">승리 조건</div><ul>${r.victory.map((v) => `<li>${esc(v)}</li>`).join('')}</ul>` : ''}
         ${r.special?.length ? `<details><summary>특별 규칙 ${r.special.length}개</summary><ul>${r.special.map((v) => `<li>${esc(v)}</li>`).join('')}</ul></details>` : ''}
       </div>` : this.scenarioId === DEMO ? '<div class="mdetail">실제 카운터를 가짜 위치에 놓은 연습판입니다. 규칙 판정은 그대로 작동합니다.</div>' : '';
-    const opts = this.scenarioId === DEMO ? [] : (t.optionals ?? []).filter((x) => !x.scenarios || x.scenarios.includes(this.scenarioId));
-    const opt = opts.length ? `<div class="mk2">선택 규칙</div>${opts.map((x) => `<label class="mcheck"><input type="checkbox" data-opt="${esc(x.id)}" ${this.optionals.has(x.id) ? 'checked' : ''}> ${esc(x.text)}</label>`).join('')}` : '';
+    // 선택 규칙: OCS 21장 공용 선택 규칙과 타이틀 규칙서의 선택 규칙·변형을 나눠서. 규칙서가 기본으로 쓰는 것은 처음부터 켜짐
+    const opts = this.scenarioId === DEMO ? [] : optionalList(t, this.scenarioId);
+    const optGroup = (g: 'core' | 'title', head: string) => {
+      const xs = opts.filter((x) => x.group === g);
+      return xs.length ? `<div class="mk2">${head}</div>${xs.map((x) => `<label class="mcheck"><input type="checkbox" data-opt="${esc(x.id)}" ${this.optChecked(x) ? 'checked' : ''}> ${esc(x.text)}${x.default ? ' <i class="mmuted">규칙서 기본</i>' : ''}</label>`).join('')}` : '';
+    };
+    const opt = opts.length ? optGroup('core', '공용 선택 규칙 (OCS 21장)') + optGroup('title', `${t.name} 선택 규칙`) : '';
     const modes = PLAY_MODES.map((p) => `<button class="mopt ${p.id === this.mode ? 'on' : ''}" data-m="mode" data-v="${p.id}" aria-pressed="${p.id === this.mode}" ${p.ready ? '' : 'disabled'}><b>${esc(p.name)}${p.ready ? '' : ' <i>준비 중</i>'}</b><span>${esc(p.text)}</span></button>`).join('');
     const sn = t.sideNames ?? SIDE_KO;
     const sides = this.mode === 'online' ? `<div class="mk2">내 진영 (방장)</div><div class="mlist mrowlist">${(['allied', 'axis'] as const).map((k) => `<button class="mopt ${this.hostSide === k ? 'on' : ''}" data-m="side" data-v="${k}" aria-pressed="${this.hostSide === k}"><b>${esc(sn[k])}</b></button>`).join('')}</div><div class="mnote">시작하면 초대 코드를 만들어 친구에게 보냅니다. 친구는 상대 진영을 맡습니다.</div>` : '';

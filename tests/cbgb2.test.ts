@@ -1798,7 +1798,7 @@ describe('공용 재건표 (1.2d)', () => {
     const entry = replEntryHexes(s, ctx, side);
     // 놓을 수 있는 곳: 증원 진입 헥스(1.8)만 — 사령부 헥스에 바로 놓는 21.7은 선택 규칙(6.1c)이라 기본으로는 아니다
     expect([...entry].sort()).toEqual([...cbSupplyEntryHexes(s, map, side)].sort());
-    expect(CBGB2_RULES.revisedRebuilds).toBeFalsy();
+    expect((await import('../src/engine/options')).featureOn(s, CBGB2_RULES, 'revisedRebuilds')).toBe(false); // 6.1c(21.7)는 게임 시작 때 고르는 선택 규칙 — 기본 꺼짐
     expect(entry.length).toBeGreaterThan(0);
     // 진입 헥스에 놓은 보충이 사령부 헥스까지 왔다고 치고 (이동 모드), 그 헥스에서 재건
     const hex = hq.hex!;

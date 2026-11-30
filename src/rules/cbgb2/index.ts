@@ -327,8 +327,12 @@ export const CBGB2_RULES: GameRules = {
   },
   replsExpireEndOfPhase: false,
   // 13.5 보충 카운터: 증원으로 도착한다 — 놓는 곳은 증원 진입 헥스(1.8: 지도 가장자리·열린 진입 도시).
-  // 사령부 헥스에 바로 놓는 21.7(Revised Rebuilds)은 Case Blue에서 선택 규칙(6.1c)이라 기본으로는 쓰지 않는다 — 쓰려면 revisedRebuilds: true
+  // 사령부 헥스에 바로 놓는 21.7(Revised Rebuilds)은 Case Blue에서 선택 규칙(6.1c) — 게임 시작 때 고름 (기본 꺼짐, optionalRules)
   replEntryHexes: (s, ctx, side) => cbSupplyEntryHexes(s, ctx.map, side),
+  revisedRebuilds: true,
+  optionalRules: [
+    { id: '21.7', group: 'core', default: false, feature: 'revisedRebuilds', text: '21.7 Revised Rebuilds — 보충을 증원 진입점뿐 아니라 일반 보급을 받는 아군 사령부 헥스에도 놓음 (Case Blue 6.1c)' },
+  ],
   // 보충 카운터의 그림 (VASSAL 모듈의 Replacement 카운터)
   replTemplate: (side, kind) => ({
     nationality: side === 'axis' ? 'German' : 'Soviet',

@@ -11,6 +11,7 @@ import {
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { autoDisplace, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { autoResolveLosses, barrageCost, barrageTargetHexes, noSpotterReason, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
+import { featureOn, optionOn } from './engine/options';
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, towsGlider, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue, replEntryHexes, replCountersAt } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
@@ -24,7 +25,7 @@ import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView
 import { loadScenario } from './scenarios/vassal';
 import { TITLES, titleById, type PlayMode, type TitleDef } from './titles';
 import { AUTO_SLOT, SAVE_VERSION, newSlotId, writeSave, metaOf, type SaveFile, type SaveMeta } from './saves';
-import { Menu, type NewGameOpts } from './ui/menu';
+import { Menu, optionalList, type NewGameOpts } from './ui/menu';
 import { setupSide, finishSetupSide, bindCtx, autoResolveTrivial, advanceSkippingIdle, reserveMarkersFree } from './engine/state';
 import { placeFromBox, boxToMap, mapToBox, toggleSupplyPrefer, toggleSupplySkip, moveForbidden } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive, axisAir, activationNations } from './engine/setup';
@@ -2048,7 +2049,7 @@ function lossOrderHtml(ids: string[], arId: string, n: number): string {
 /** 항공 기지 카드: 레벨 효과 (15.0b, 15.2) + 이번 페이즈 사용량 + 있는 항공기 */
 function airbaseInfo(ab: NonNullable<ReturnType<typeof airbaseAt>>): string {
   const L = ab.level, strip = !!ab.strip;
-  const perLevel = ctx.rules.refitPerLevel?.(ab.side) ?? 2;
+  const perLevel = (featureOn(game, ctx.rules, 'slowRefit') ? ctx.rules.refitPerLevel?.(ab.side) : undefined) ?? 2;
   const refitMax = strip ? 1 : L * perLevel, stackMax = strip ? 4 : 4 + L, unloadMax = strip ? 2 : 2 * L;
   const vs = viewerSide();
   const planes = game.aircraft.filter((a) => a.base === ab.hex && !a.dead && a.arrivesTurn === undefined);
@@ -2407,6 +2408,10 @@ function scenarioPanel(): string {
     rows.push(`<details><summary>승리 조건</summary>${sc.victory.map((v) => `<div class="vline">${rich(v)}</div>`).join('')}</details>`);
     rows.push(`<details><summary>특별 규칙 (${sc.special.length})</summary>${sc.special.map((v) => `<div class="vline">${rich(v)}</div>`).join('')}</details>`);
   }
+  // 이 판의 선택 규칙 (게임 시작 때 고른 것 — 옛 저장은 규칙서 기본값)
+  { const ol = optionalList(title, game.scenarioId);
+    if (ol.length) { const on = ol.filter((x) => optionOn(game, ctx.rules, x.id) || (game.optionals ?? session.optionals).includes(x.id));
+      rows.push(`<details><summary>선택 규칙 (${on.length}/${ol.length} 켬)</summary>${ol.map((x) => `<div class="vline">${on.includes(x) ? '✓' : '✗'} ${esc(x.text)}${x.group === 'core' ? ' <span class="muted">· 공용</span>' : ''}</div>`).join('')}</details>`); } }
   const notes = game.scenarioNotes ?? [];
   if (notes.length) rows.push(`<details><summary>변환 메모 (${notes.length})</summary>${notes.map((v) => `<div>· ${esc(v)}</div>`).join('')}</details>`);
   return rows.join('');
@@ -2501,12 +2506,37 @@ function renderMissionWindow(el: HTMLElement, m: NonNullable<GameState['lastMiss
   const head = `✈ 항공 임무 · ${esc(MISSION_KO[m.type] ?? m.type)} → ${where}`;
   const A = (id: string) => game.aircraft.find((a) => a.id === id);
   const fate = (id: string) => { const a = A(id); return !a || a.dead ? '격추' : a.stepsLost ? '손상' : a.active ? '활성' : '비활성'; };
-  const cards = (ids: string[]) => ids.map((id) => {
-    const a = A(id); const f = a ? a.images?.[a.stepsLost && a.images[1] ? 1 : 0] : null; const t = fate(id);
+  // hide: 굴림을 한 단계씩 보여 주는 동안에는 결과(격추·손상)를 미리 드러내지 않음
+  const cards = (ids: string[], hide = false) => ids.map((id) => {
+    const a = A(id); const f = a ? a.images?.[!hide && a.stepsLost && a.images[1] ? 1 : 0] : null; const t = hide ? '임무 중' : fate(id);
     return `<div class="afc ${t === '격추' ? 'dead' : ''}" title="${esc(a?.name ?? id)}${a?.base ? ` · ${esc(placeName(a.base))}` : ''}">${f ? `<img src="${esc(counterUrl(f))}" alt="">` : `<span>${esc(a?.name ?? id)}</span>`}<span class="tag">${t}</span></div>`;
   }).join('');
   const ac = game.lastAirCombat && game.lastAirCombat.mission.target === m.target ? game.lastAirCombat : null;
   const acLine = ac ? `<div class="afnote">공중전 ${ac.rounds.length}라운드: ${ac.rounds.map((r, i) => `${i + 1}R ${r.losses.map((l) => `${esc(l.name)} ${l.killed ? '격추' : l.hit ? '이탈·손실' : '이탈'}`).join(', ') || '손실 없음'}`).join(' · ') || '교전 없음'}</div>` : '';
+  // 대공·임무 판정 (14.4·10.0): 굴림을 한 단계씩 — 사용자가 '다음'을 눌러 확인한 뒤에 귀환 기지·요약으로
+  if (stage >= 4) {
+    const boxes: Array<{ name: string; html: string }> = [];
+    const fk = m.flak;
+    if (fk) {
+      const sum = fk.dice.reduce((x, y) => x + y, 0), tot = sum + fk.mod, hit = tot >= fk.need;
+      boxes.push({ name: '대공 굴림', html: `<div class="afstep"><div class="aflbl">대공 사격 굴림 (주사위 2개, 14.4)</div><div class="afdice">${fk.dice.map((d) => dieHTML(d, 'landed')).join('')}<span>${fk.mod ? ` + ${fk.mod}` : ''} = <b>${tot}</b></span></div>`
+        + `<div class="afnote">${fk.notes.length ? esc(fk.notes.join(' · ')) + ' · ' : ''}${fk.need} 이상이면 명중</div></div>` });
+      boxes.push({ name: '대공 결과', html: `<div class="afstep"><div class="aflbl">대공 결과</div><div class="afbig">${hit ? '명중' : '빗나감'}</div>${fk.loss ? `<div class="afnote">손실 기체 굴림 ${dieHTML(fk.loss.die, 'landed')} → ${esc(fk.loss.victim)} ${esc(fk.loss.result)}</div>` : ''}</div>` });
+    }
+    const b = game.lastBarrage;
+    if (b && b.fire === 'air' && b.id >= m.logFrom) boxes.push(...barrageStepBoxes(b).map((x) => ({ name: `임무 ${x.name}`, html: x.html })));
+    if (boxes.length) {
+      const rv = revealBoxes(`ms${m.logFrom}`, boxes);
+      if (!rv.done) {
+        el.hidden = false; el.classList.remove('folded');
+        el.innerHTML = `<div class="afh"><b>${head}</b><span>14.4·10.0</span></div>`
+          + missionFlow(4) + `<div class="afstat">대공·임무 판정 — '다음'을 눌러 한 단계씩</div>`
+          + `<div class="afroster" style="justify-content:center">${cards(m.aircraftIds, true)}</div>`
+          + `<div class="afzone" style="max-width:560px;margin:0 auto;width:100%">${rv.html}</div>`;
+        return;
+      }
+    }
+  }
   if (!m.done) {
     // 결정이 창 밖(아래 결정 칸·지도)에 있는 동안은 접힌 막대로 — 지도를 가리지 않게. 펼치면 지금까지의 경과
     const pi = game.pendingIntercept, pr = game.pendingReturn;
@@ -2746,7 +2776,27 @@ function combatFightState(): { mode: 'decl'; t: AttackTarget } | { mode: 'ovr'; 
 
 /** 닫은 포격 결과 (같은 결과를 다시 띄우지 않게) */
 let brClosed = -1;
-/** 포병·함포 포격 창 (10.0): 포격력 → 시작 열 → 열 이동 → 굴림 → 결과, 닫을 때까지. 항공 포격은 항공 임무 창이 보여 줌 */
+/** 포격 판정의 단계별 칸 (10.0a·c): 포격력 → 열 이동 → 굴림 → 결과. 포격 창·항공 임무 창이 한 칸씩 '다음'으로 보여 줌 */
+function barrageStepBoxes(b: NonNullable<GameState['lastBarrage']>): Array<{ name: string; html: string }> {
+  const unitsTable = b.target === 'units';
+  const out: Array<{ name: string; html: string }> = [];
+  out.push({ name: '포격력', html: `<div class="afstep"><div class="aflbl">포격력${b.firers.length ? ` · ${esc(b.firers.join(', '))}` : ''}</div><div class="afcalc">${+b.strength.toFixed(2)} → ${esc(b.startCol)} 열</div></div>` });
+  if (unitsTable) out.push({ name: '열 이동', html: `<div class="afstep"><div class="aflbl">열 이동 (지형·관측·밀도·진지 …)</div><div class="afres">${b.shifts.length ? b.shifts.map((x) => `<span class="chip ab">${esc(x)}</span>`).join('') : '<span class="chip ok">이동 없음</span>'}</div><div class="afnote">최종 열 <b>${esc(b.col)}</b>${b.spotted === false ? ` · 관측자 없음${b.spotWhy ? ` — ${esc(b.spotWhy)}` : ''}` : ''}</div></div>` });
+  out.push({ name: '굴림', html: `<div class="afstep"><div class="aflbl">${unitsTable ? '포격표 굴림 (주사위 2개)' : '시설 포격표 굴림 (주사위 1개)'}</div><div class="afdice">${b.dice.map((d) => dieHTML(d, 'landed')).join('')}<span>= <b>${b.dice.reduce((x, y) => x + y, 0)}</b></span></div></div>` });
+  out.push({ name: '결과', html: `<div class="afstep"><div class="aflbl">결과</div><div class="afbig">${esc(unitsTable ? (b.result === '-' ? '효과 없음' : b.result) : b.effect)}</div>${unitsTable && b.effect !== b.result && !(b.result === '-' && b.effect === '효과 없음') ? `<div class="afnote">${esc(b.effect)}</div>` : ''}</div>` });
+  return out;
+}
+/** 한 단계씩 보여 주는 판정 (사용자가 '다음'을 눌러야 다음 굴림·결과): 판정 key → 지금까지 보인 칸 수 */
+const reveal = new Map<string, number>();
+const revealN = (key: string) => reveal.get(key) ?? 1;
+/** 보인 칸까지 + '다음 ▶' 버튼 (다 보였으면 null을 돌려 부르는 쪽이 끝 버튼을 그림) */
+function revealBoxes(key: string, boxes: Array<{ name: string; html: string }>): { html: string; done: boolean; cur: number } {
+  const n = Math.min(revealN(key), boxes.length);
+  const done = n >= boxes.length;
+  return { html: boxes.slice(0, n).map((x) => x.html).join('') + (done ? '' : `<div class="afbtns">${btn(`다음 ▶ ${boxes[n]!.name}`, `rvnext:${key}`)}${btn('모두 보기', `rvall:${key}:${boxes.length}`)}</div>`), done, cur: n };
+}
+
+/** 포병·함포 포격 창 (10.0): 포격력 → 열 이동 → 굴림 → 결과를 한 단계씩 ('다음'), 닫을 때까지. 항공 포격은 항공 임무 창이 보여 줌 */
 function renderBarrageWindow(el: HTMLElement): boolean {
   const b = game.lastBarrage;
   if (!b || replay || b.fire === 'air' || b.id === brClosed) return false;
@@ -2754,17 +2804,15 @@ function renderBarrageWindow(el: HTMLElement): boolean {
   const fireKo = b.fire === 'naval' ? '함포 사격' : '포병 포격';
   const tgtKo = b.target === 'units' ? '유닛' : b.target === 'port' ? '항구' : b.target === 'airbase' ? '항공 기지' : '항공 저지';
   const unitsTable = b.target === 'units';
-  const flow = ['목표', '포격력·보급', unitsTable ? '열 이동' : '시설표', '굴림', '결과', '요약'];
+  const boxes = barrageStepBoxes(b);
+  const rv = revealBoxes(`br${b.id}`, boxes);
+  const flow = ['목표', ...boxes.map((x) => x.name), '요약'];
+  const cur = rv.done ? flow.length - 1 : rv.cur; // 0 = 목표(끝남), 보인 칸 다음이 지금
   el.innerHTML = `<div class="afh"><b>💥 ${fireKo} → ${hexLink(b.hex)} · ${tgtKo}</b><span>${unitsTable ? '10.0a' : '10.0c'}</span></div>`
-    + `<div class="afflow">${flow.map((n, i) => `<span class="${i < 5 ? 'done' : 'cur'}">${i < 5 ? '✓ ' : ''}${n}</span>`).join('<i>›</i>')}</div>`
-    + `<div class="afstat">${SIDE_KO[b.side]} ${fireKo} 끝 — ${esc(b.effect)}</div>`
-    + `<div class="afzone" style="max-width:560px;margin:0 auto;width:100%">`
-    + `<div class="afstep"><div class="aflbl">① 포격력${b.firers.length ? ` · ${esc(b.firers.join(', '))}` : ''}</div><div class="afcalc">${+b.strength.toFixed(2)} → ${esc(b.startCol)} 열</div></div>`
-    + (unitsTable ? `<div class="afstep"><div class="aflbl">② 열 이동 (지형·관측·밀도·진지 …)</div><div class="afres">${b.shifts.length ? b.shifts.map((x) => `<span class="chip ab">${esc(x)}</span>`).join('') : '<span class="chip ok">이동 없음</span>'}</div><div class="afnote">최종 열 <b>${esc(b.col)}</b>${b.spotted === false ? ` · 관측자 없음${b.spotWhy ? ` — ${esc(b.spotWhy)}` : ''}` : ''}</div></div>` : '')
-    + `<div class="afstep"><div class="aflbl">${unitsTable ? '③ 포격표 굴림 (주사위 2개)' : '② 시설 포격표 굴림 (주사위 1개)'}</div><div class="afdice">${b.dice.map((d) => dieHTML(d, 'landed')).join('')}<span>= <b>${b.dice.reduce((x, y) => x + y, 0)}</b></span></div></div>`
-    + `<div class="afstep"><div class="aflbl">결과</div><div class="afbig">${esc(unitsTable ? (b.result === '-' ? '효과 없음' : b.result) : b.effect)}</div>${unitsTable && b.effect !== b.result && !(b.result === '-' && b.effect === '효과 없음') ? `<div class="afnote">${esc(b.effect)}</div>` : ''}</div>`
-    + `</div>`
-    + `<div class="afbtns">${btn('닫기', 'brclose')}</div>`;
+    + `<div class="afflow">${flow.map((n, i) => `<span class="${i < cur ? 'done' : i === cur ? 'cur' : ''}">${i < cur ? '✓ ' : ''}${n}</span>`).join('<i>›</i>')}</div>`
+    + `<div class="afstat">${rv.done ? `${SIDE_KO[b.side]} ${fireKo} 끝 — ${esc(b.effect)}` : `${SIDE_KO[b.side]} ${fireKo} — '다음'을 눌러 한 단계씩`}</div>`
+    + `<div class="afzone" style="max-width:560px;margin:0 auto;width:100%">${rv.html}</div>`
+    + (rv.done ? `<div class="afbtns">${btn('닫기', 'brclose')}</div>` : '');
   return true;
 }
 
@@ -4190,6 +4238,8 @@ async function onAct(a: string): Promise<void> {
     case 'afold': { const ac = game.airCombat ?? game.lastAirCombat; airFoldKey = x === 'close' && ac ? `${game.airCombat ? 'L' : 'D'}|${ac.mission.target}|${ac.initIds.join(',')}` : null; render(); break; }
     case 'airclose': if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); render(); break;
     case 'brclose': brClosed = game.lastBarrage?.id ?? -1; render(); break;
+    case 'rvnext': { const k = a.slice(7); reveal.set(k, revealN(k) + 1); render(); break; }
+    case 'rvall': { const [k, n] = a.slice(6).split(':'); reveal.set(k!, Number(n)); render(); break; }
     case 'mclose': if (game.lastMission) { missionClosed = game.lastMission.logFrom; if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); } render(); break;
     case 'mopen': missionOpen = game.lastMission?.logFrom ?? -1; render(); break;
     case 'mfold': missionOpen = -1; render(); break;
@@ -4598,6 +4648,7 @@ async function main(): Promise<void> {
       if (!t) throw new Error('알 수 없는 타이틀');
       await ensureTitle(t);
       const init = o.scenarioId === 'demo' && t.demo ? t.demo(counters) : t.buildScenario(await loadScenario(t.data, o.scenarioId), counters, map, { optionals: o.optionals });
+      init.optionals = [...o.optionals]; // 엔진이 판마다 읽는 선택 규칙 (engine/options.ts)
       leaveOnline();
       enterGame(beginGame(ctx, init), { mode: o.mode, optionals: o.optionals });
       if (o.mode === 'online') startHost(o.hostSide ?? 'allied');

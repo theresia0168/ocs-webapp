@@ -1,5 +1,6 @@
 // 턴 준비 (2.3: 날씨, 첫 플레이어), 증원 (13.6), 보충·재건 (13.5), 분견대 (20.0).
 
+import { featureOn } from './options';
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import { activeAirAt, activeAirLimit, combatUnitsAt, logp, notify, RuleError, unitById, type GameState, type NoticeStep } from './game';
@@ -12,7 +13,7 @@ import { isCombatUnit, makeUnit, onMap, type Side, type Unit, type UnitDef } fro
 /** 1.9a: 날씨 페이즈에 양측이 이번 턴 지상 지원(GS) 폭격 횟수를 정함. 남은 횟수는 이월되지 않음 */
 export function rollGroundSupport(s: GameState, ctx: Ctx): void {
   s.gsAvail = {};
-  if (!ctx.rules.gsLimit) return;
+  if (!ctx.rules.gsLimit || !featureOn(s, ctx.rules, 'gsLimit')) return; // 1.9a 등 선택 규칙을 끈 판이면 제한 없음
   if (!ctx.rules.rollGs) { logp(s, '지상 지원 폭격 횟수: 표 값 미입력 — 지도의 Available Air Barrages 트랙에서 직접 정하세요 (1.9a)'); return; }
   const sc = s.scenario;
   const steps: NoticeStep[] = [];
@@ -253,7 +254,7 @@ const replCountersOn = (ctx: Ctx) => ctx.rules.replCounters !== false;
  */
 export function replEntryHexes(s: GameState, ctx: Ctx, side: Side, group?: string): HexId[] {
   const out = new Set<HexId>(ctx.rules.replEntryHexes?.(s, ctx, side, group) ?? []);
-  if (!ctx.rules.revisedRebuilds) return [...out].sort();
+  if (!ctx.rules.revisedRebuilds || !featureOn(s, ctx.rules, 'revisedRebuilds')) return [...out].sort();
   const cov = supplyCoverage(s, ctx, side);
   for (const hq of s.units) {
     if (hq.side !== side || hq.kind !== 'hq' || !onMap(hq) || !hq.hex || hq.hex.startsWith('box:')) continue;
@@ -271,7 +272,7 @@ export function placeRepl(s: GameState, ctx: Ctx, kind: ReplKind, hex: HexId, gr
   const pool = group ? (s.replsGroup ??= {})[group] : s.repls[side];
   if (!pool) throw new RuleError('받은 보충이 없음');
   if (!replCountersOn(ctx)) throw new RuleError('이 타이틀은 보충 카운터를 놓지 않음 — 받은 보충으로 증원 페이즈에 바로 재건 (유닛 칸·할 일 칸의 "재건", 13.5)');
-  if (!replEntryHexes(s, ctx, side, group).includes(hex)) throw new RuleError(`보충은 증원 진입점에 놓음 (13.5)${ctx.rules.revisedRebuilds ? ' — 또는 일반 보급을 받는 아군 사령부 헥스 (선택 규칙 21.7)' : ''}`);
+  if (!replEntryHexes(s, ctx, side, group).includes(hex)) throw new RuleError(`보충은 증원 진입점에 놓음 (13.5)${ctx.rules.revisedRebuilds && featureOn(s, ctx.rules, 'revisedRebuilds') ? ' — 또는 일반 보급을 받는 아군 사령부 헥스 (선택 규칙 21.7)' : ''}`);
   if (pool[kind] > 0) pool[kind] -= 1;
   else if (pool.choice > 0) pool.choice -= 1;
   else throw new RuleError(`받은 ${kind === 'pax' ? 'Pax' : 'Eq'} 보충이 없음`);

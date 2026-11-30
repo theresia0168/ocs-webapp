@@ -329,6 +329,12 @@ export const SICILY2_RULES: GameRules = {
   offMapBases: AEP_BASES,
   offMapRefitLimit: OFFMAP_REFIT,
   gsLimit: true, // 1.9a (선택 규칙): 날씨 페이즈에 양측 주사위 1개 = 이번 턴 GS 횟수
+  // 1.9 항공 선택 규칙 ('realistic, but non-essential') — 게임 시작 때 고름, 기본은 켜짐 (이 틀 전과 같음)
+  optionalRules: [
+    { id: '1.9a', group: 'title', default: true, feature: 'gsLimit', text: '1.9a 지상 지원 — 날씨 페이즈에 양측 주사위 1개 = 이번 턴 적 전투 유닛을 노리는 항공 폭격 횟수' },
+    { id: '1.9b', group: 'title', default: true, feature: 'slowRefit', text: '1.9b Slow Refit — 연합 지도 위 항공 기지는 레벨당 1기만 정비' },
+    { id: '1.9c', group: 'title', default: true, feature: 'facilityOnlyAircraft', text: '1.9c 전략 폭격기 — B-17·B-24·Wellington은 시설 포격/폭격만' },
+  ],
   rollGs: (_side, roll) => roll,
   noStratMode: ['axis'], // 2.5
   turnEndEvents,

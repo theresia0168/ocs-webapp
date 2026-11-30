@@ -1,5 +1,6 @@
 // 항공 (OCS 4.3 14.0, 15.0): 정비, 임무, 공중전, 요격, 대공, 항공 수송·공수, 기지 이동, 항공 저지.
 
+import { featureOn } from './options';
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import { activeAirAt, activeAirLimit, airbaseAt, combatUnitsAt, dumpsAt, enemyNonCombatAt, logp, RuleError, unitById, unitsAt, type GameRules, type GameState, notify, type NoticeStep } from './game';
@@ -155,7 +156,7 @@ export function refit(s: GameState, ctx: Ctx, base: string, aircraftIds: string[
   const ab = airbaseAt(s, base);
   if (!ab || ab.side !== side) throw new RuleError('아군 항공 기지가 아님');
   if (ab.refitted) throw new RuleError('이 기지는 이번 페이즈에 이미 정비 (15.1A)');
-  const perLevel = ctx.rules.refitPerLevel?.(side) ?? 2;
+  const perLevel = (featureOn(s, ctx.rules, 'slowRefit') ? ctx.rules.refitPerLevel?.(side) : undefined) ?? 2;
   const max = ab.strip ? 1 : ab.level * perLevel;
   if (planes.length > max) throw new RuleError(`이 기지는 ${max}기까지 (15.1B${perLevel !== 2 ? ', 레벨당 ' + perLevel + '기' : ''})`);
   if (enemyZoc(s, ctx.map, side).has(base) && !negatedHexes(s, side).has(base)) throw new RuleError('적 ZOC 안 기지는 정비 불가 (15.1C)');
@@ -521,7 +522,7 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
     if (o.type !== 'transfer' && o.type !== 'transport') throw new RuleError('오프맵 박스로는 기지 이동(14.11)과 항공 수송(Sicily II 1.4a)만 할 수 있음');
     if (!(ctx.rules.offMapBases?.[side] ?? []).includes(target.slice(4))) throw new RuleError('자기 진영의 오프맵 기지로만 (Sicily II 1.4c)');
   }
-  const fo = ctx.rules.facilityOnlyAircraft;
+  const fo = featureOn(s, ctx.rules, 'facilityOnlyAircraft') ? ctx.rules.facilityOnlyAircraft : undefined;
   if (fo && !['facility', 'transfer'].includes(o.type)) for (const a of planes) if (fo.test(a.name)) throw new RuleError(`${a.name}: 전략 폭격기는 시설 포격/폭격만 (Sicily II 1.9c)`);
   if (ctx.rules.factionOf && !['transport', 'drop'].includes(o.type)) {
     const fs = new Set(planes.filter((a) => !isTransport(a)).map((a) => ctx.rules.factionOf!(a.nationality)));
@@ -827,12 +828,15 @@ export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircra
     if (inPZ) { const f = mission.some(isFighter); mod += f ? 1 : 2; notes.push(`적 경계 영공 ${f ? '+1' : '+2'}`); if (type === 'trainbusting') { mod += 1; notes.push('항공 저지 +1'); } }
     const r = roll2d6(s.rng);
     logp(s, `  대공 사격 굴림 ${r.total}+${mod}=${r.total + mod}${notes.length ? ' (' + notes.join(', ') + ')' : ''}`);
+    const fk: NonNullable<GameState['lastMission']>['flak'] | null = s.lastMission ? (s.lastMission.flak = { dice: [...r.dice], mod, notes, need: FLAK_KILL }) : null;
     if (r.total + mod >= FLAK_KILL) {
       const tbl = MISSION_LOSS[mission.length]!;
-      const pick = tbl[d6(s.rng) - 1]!;
+      const die = d6(s.rng);
+      const pick = tbl[die - 1]!;
       const byB = [...mission].sort((x, y) => airFace(x).barrage - airFace(y).barrage);
       const victim = pick === 'W' ? byB[0]! : pick === 'S' ? byB[byB.length - 1]! : mission[pick - 1]!;
       stepLoss(s, victim);
+      if (fk) fk.loss = { die, victim: victim.name, result: victim.dead ? '격추' : '손상 (1스텝)' };
       mission = mission.filter((a) => !a.dead);
     }
   }

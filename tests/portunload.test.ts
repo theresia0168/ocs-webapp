@@ -231,3 +231,24 @@ describe('글라이더 착륙 (14.10a·e)', () => {
     expect(err).not.toMatch(/14\.10e/);
   });
 });
+
+describe('선택 규칙 (게임 시작 때 고름)', () => {
+  it('옛 저장은 규칙서 기본값, 고른 판은 고른 대로 — Sicily II 1.9c 전략 폭격기·CB 21.7', async () => {
+    const { optionOn, featureOn } = await import('../src/engine/options');
+    const { CBGB2_RULES } = await import('../src/rules/cbgb2');
+    expect(featureOn({}, SICILY2_RULES, 'facilityOnlyAircraft')).toBe(true);
+    expect(featureOn({ optionals: [] }, SICILY2_RULES, 'facilityOnlyAircraft')).toBe(false);
+    expect(optionOn({ optionals: ['1.9c'] }, SICILY2_RULES, '1.9c')).toBe(true);
+    expect(featureOn({}, CBGB2_RULES, 'revisedRebuilds')).toBe(false);
+    expect(featureOn({ optionals: ['21.7'] }, CBGB2_RULES, 'revisedRebuilds')).toBe(true);
+    // 1.9c를 끈 판: 전략 폭격기도 유닛 포격 임무 선언이 그 이유로는 거절되지 않음
+    const s = structuredClone(start());
+    const b17 = s.aircraft.find((a) => a.side === 'allied' && /B-17/.test(a.name))!;
+    b17.active = true; b17.flown = false; b17.dead = false; delete b17.arrivesTurn; b17.base = b17.base ?? 'off:Tunisia';
+    const tgt = s.airbases.find((b) => b.side === 'allied')?.hex ?? '57.09';
+    const err = (st: GameState) => { try { applyCommand(ctx, st, cmd('mission', { type: 'transport', aircraftIds: [b17.id], target: tgt, cargoUnitIds: [] })); return ''; } catch (e) { return String(e); } };
+    expect(err(s)).toMatch(/1\.9c/);
+    s.optionals = [];
+    expect(err(s)).not.toMatch(/1\.9c/);
+  });
+});
