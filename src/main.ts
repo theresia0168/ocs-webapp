@@ -1414,6 +1414,15 @@ function renderStackDock(): void {
     el.dataset.key = key;
   }
   paintStackDock();
+  requestAnimationFrame(liftStackDock);
+}
+/** 배치·증원 창이 지도 아래쪽을 덮고 있으면 펼친 칸을 그 창 바로 위로 (창에 가려 고를 수 없던 것) */
+function liftStackDock(): void {
+  const el = document.getElementById('stackDock'); if (!el || el.hidden) return;
+  const sw = document.getElementById('setupwin'), main = el.parentElement;
+  if (!sw || sw.hidden || !main) { el.style.bottom = ''; return; }
+  const r = sw.getBoundingClientRect(), mr = main.getBoundingClientRect();
+  el.style.bottom = r.height && r.top < mr.bottom ? `${Math.max(12, mr.bottom - r.top + 6)}px` : '';
 }
 function paintStackDock(): void {
   const el = document.getElementById('stackDock'); if (!el || el.hidden) return;
@@ -3570,7 +3579,8 @@ function renderSetupWin(): void {
     ? [...groups].map(([k, list]) => `<div class="swgrp"><h5>✈ ${esc(game.setupGroups?.[k]?.label ?? k)} <span class="n">${list.length}기</span>${btn('묶음 전체 고르기', `setupsel:${k}`)}</h5><div class="setupstrip">${list.map((a) => img(a.images?.[a.stepsLost ? 1 : 0] ?? '', `a:${a.id}`, selAir.has(a.id), a.name)).join('')}</div></div>`).join('')
       + `<div class="muted">항공기: 지도의 초록 기지(헥스)·초록 테두리 오프맵 기지로 끌어다 놓거나, 고르고 누르기 (Shift+클릭 = 그 묶음 전체)${selAir.size ? ` — <b>${selAir.size}기 고름</b>` : ''}</div>`
     : `<div class="swgrp"><h5>✈ 항공기 <span class="done">모두 놓음 ✓</span></h5></div>`;
-  const tray = trays.map((t, i) => `<div class="swgrp"><h5>${esc(t.title)} <span class="n">${t.unitIds.length}개</span>${t.auto ? btn(t.auto.label, `trayauto:${i}`, t.auto.title ?? '') : ''}</h5><div class="setupstrip">${t.unitIds.map((id) => U(id)).filter(Boolean).map((u) => img(faceImage(u) ?? '', `u:${u.id}`, sel.has(u.id), u.name)).join('')}</div><div class="muted">초록 헥스로 끌어다 놓거나, 고르고 누르기</div></div>`).join('');
+  const tch = touchUI();
+  const tray = trays.map((t, i) => { const k = t.unitIds.filter((id) => sel.has(id)).length; return `<div class="swgrp"><h5>${esc(t.title)} <span class="n">${t.unitIds.length}개</span>${k ? `<b class="swk">${k}개 고름</b>${btn('풀기', 'selnone')}` : ''}${t.auto ? btn(t.auto.label, `trayauto:${i}`, t.auto.title ?? '') : ''}</h5><div class="setupstrip">${t.unitIds.map((id) => U(id)).filter(Boolean).map((u) => img(faceImage(u) ?? '', `u:${u.id}`, sel.has(u.id), u.name)).join('')}</div><div class="muted">${tch ? '누를 때마다 넣고 빼기 → 초록 헥스를 누르면 고른 것 모두 놓기' : '초록 헥스로 끌어다 놓거나, 고르고 누르기 (Ctrl+클릭 = 여러 개)'}</div></div>`; }).join('');
   const resFree = reserveMarkersFree(game, ssd);
   const modes = `<div class="swgrp"><h5>지상 유닛 시작 모드${resFree !== undefined ? ` <span class="n">남은 예비 마커 ${resFree}</span>` : ''}</h5><div class="muted">지도에서 유닛을 고르고 오른쪽 '모드' 버튼 또는 오른쪽 클릭 — 적 ZOC 안·진지 헥스에서는 예비 불가 (5.7c·5.7g), 적 ZOC 안에서는 전략 이동 불가 (5.8a)</div></div>`;
   // 배치 완료를 막는 이유 (타이틀의 setupBlock, 남은 항공기) — 누르기 전에 보이게
@@ -4954,7 +4964,7 @@ async function main(): Promise<void> {
     if (pk && dockLongFired && pk.closest('#stackDock')) { dockLongFired = false; return; } // 길게 눌러 메뉴를 연 뒤의 탭은 고르기가 아님
     if (pk) {
       const [kind, id] = [pk.dataset.pick!.slice(0, 1), pk.dataset.pick!.slice(2)];
-      const inDock = !!pk.closest('#stackDock');
+      const inDock = !!pk.closest('#stackDock') || !!pk.closest('#setupwin'); // 배치·증원 창도 손가락이면 넣고 빼기
       const m: ClickMods = { ctrl: e.ctrlKey || e.metaKey || (inDock && touchUI()), shift: e.shiftKey, right: false }; // 손가락: 펼친 칸에서는 누를 때마다 넣고 빼기 (완료로 접음)
       // 펼친 스택 칸에서 하나를 고르면 접어서 지도(이동 범위 등)를 가리지 않게 — 여러 개 고르기·전진 유닛 고르기 중에는 그대로
       const fold = !!pk.closest('#stackDock') && !m.ctrl && !m.shift && !multiMode && game.pending?.stage !== 'advance';
