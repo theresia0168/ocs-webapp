@@ -3,7 +3,7 @@
 import { loadScenarioIndex, type ScenarioIndexEntry } from '../scenarios/vassal';
 import { PLAY_MODES, TITLES, titleById, type PlayMode, type TitleDef } from '../titles';
 import { deleteSave, listSaves, parseSave, readSave, saveFileName, AUTO_SLOT, type SaveFile, type SaveMeta } from '../saves';
-import type { OptionalRule } from '../engine/options';
+import { CORE_OPTIONALS, type OptionalRule } from '../engine/options';
 
 export interface NewGameOpts { titleId: string; scenarioId: string; optionals: string[]; mode: PlayMode; hostSide?: 'allied' | 'axis' }
 
@@ -42,7 +42,9 @@ const when = (t: number) => { const d = new Date(t); const p = (n: number) => St
 
 /** 이 타이틀·시나리오에서 고를 수 있는 선택 규칙: 규칙(GameRules.optionalRules)의 것 + 시나리오를 만들 때 쓰는 변형(TitleDef.optionals) */
 export function optionalList(t: TitleDef, scenarioId: string): OptionalRule[] {
-  const all: OptionalRule[] = [...(t.rules.optionalRules ?? []), ...(t.optionals ?? []).map((x) => ({ ...x, group: 'title' as const, default: false }))];
+  const own = t.rules.optionalRules ?? [];
+  const core = CORE_OPTIONALS.filter((c) => !own.some((x) => x.id === c.id));
+  const all: OptionalRule[] = [...core, ...own, ...(t.optionals ?? []).map((x) => ({ ...x, group: 'title' as const, default: false }))];
   return all.filter((x) => !x.scenarios || x.scenarios.includes(scenarioId));
 }
 

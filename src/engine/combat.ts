@@ -1,5 +1,6 @@
 // 지상 전투 (OCS 4.3 9.0), 오버런 (8.0), 특수 전투 (9.14), 후퇴·전진 (9.12), 돌파 (9.13).
 
+import { coreOn } from './options';
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData, MoveCtx, TerrainKey } from './mapdata';
@@ -84,9 +85,16 @@ function hexAtLevel(s: GameState, hex: HexId, defenders: Unit[]): number {
   return Math.max(0, ...defenders.map((u) => AT_RANK[u.at]));
 }
 
+/** 21.2 Proportional Loss (선택 규칙): 스텝을 잃은 여러 스텝 유닛의 전투력 = 인쇄 전투력 × 남은 스텝 / 원래 스텝, 바로 반올림 (예: 11 × 2/3 = 7) */
+export function propStrength(u: Unit): number {
+  const base = face(u).strength;
+  if (u.steps <= 1 || u.stepsLost <= 0) return base;
+  return Math.floor((base * (u.steps - u.stepsLost)) / u.steps + 0.5);
+}
+
 /** 공격 유닛 1개의 수정 전투력 */
-function attackStrength(u: Unit, opt: TerrainOpt, defAt: number): number {
-  let v = face(u).strength;
+function attackStrength(u: Unit, opt: TerrainOpt, defAt: number, prop = false): number {
+  let v = prop ? propStrength(u) : face(u).strength;
   const mod = parseMod(opt.mods[u.combatClass]);
   let mult = mod.v;
   // 9.4e 대전차 효과
@@ -94,21 +102,21 @@ function attackStrength(u: Unit, opt: TerrainOpt, defAt: number): number {
   v *= mult;
   if (u.mode === 'dg') v /= 2;            // 5.10b
   if (u.outOfSupply) v /= 2;             // 9.5a
-  if (u.steps > 1 && u.stepsLost > 0) v /= 2; // 9.11d
+  if (!prop && u.steps > 1 && u.stepsLost > 0) v /= 2; // 9.11d (21.2를 쓰면 그 대신 비례)
   return v;
 }
 
 /** 방어 유닛 1개의 수정 전투력 */
-function defenseStrength(u: Unit, opt: TerrainOpt, supplied: boolean): number {
+function defenseStrength(u: Unit, opt: TerrainOpt, supplied: boolean, prop = false): number {
   if (u.mode === 'strat') return 0;       // 5.8
-  let v = face(u).strength;
+  let v = prop ? propStrength(u) : face(u).strength;
   const mod = parseMod(opt.mods[u.combatClass]);
   if (!mod.attackOnly) v *= mod.v;        // 9.4d
   if (u.mode === 'dg') v /= 2;
   if (u.mode === 'reserve') v /= 2;      // 5.7
   if (u.outOfSupply) v /= 2;             // 9.5a
   if (!supplied) v /= 2;                 // 9.5 B
-  if (u.steps > 1 && u.stepsLost * 2 >= u.steps) v /= 2; // 9.11d
+  if (!prop && u.steps > 1 && u.stepsLost * 2 >= u.steps) v /= 2; // 9.11d (21.2를 쓰면 그 대신 비례)
   return v;
 }
 
@@ -145,6 +153,7 @@ const CAT_RANK: Record<TerrainCat, number> = { open: 0, close: 1, vclose: 2, xcl
 /** 방어측 지형 선택: 최종 열이 가장 낮아지는 조합 (방어측 최선, 9.4b·c) */
 function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: Unit[], hex: HexId, defSupplied: boolean, beach = false, unsupplied: string[] = [], defTerrainKey?: string) {
   const defAt = hexAtLevel(s, hex, defenders);
+  const prop = coreOn(s, '21.2'); // 선택 규칙 21.2: 9.11d 대신 비례 전투력
   const mc: MoveCtx = { weather: s.weather };
   const allOpts = hexTerrainOptions(map, hex, mc);
   // 9.4b: 방어측이 지형을 골랐으면 그것만 (없으면 방어측에 가장 유리한 것)
@@ -162,14 +171,14 @@ function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: U
     if (beach) opts.push(beachOption());
     let best = opts[0]!, bestV = Infinity;
     for (const o of opts) {
-      const v = list.reduce((a, u) => a + attackStrength(u, o, defAt), 0);
+      const v = list.reduce((a, u) => a + attackStrength(u, o, defAt, prop), 0);
       if (v < bestV) { bestV = v; best = o; }
     }
     attackTerrain[ah] = best; att += bestV;
   }
   let pick = hexOpts[0]!, pickCol = Infinity, pickDef = 0, pickLabel = '';
   for (const o of hexOpts) {
-    const def = defenders.reduce((a, u) => a + defenseStrength(u, o, defSupplied && !unsupplied.includes(u.id)), 0);
+    const def = defenders.reduce((a, u) => a + defenseStrength(u, o, defSupplied && !unsupplied.includes(u.id), prop), 0);
     const { col, label } = oddsColumn(att, def, o.cat);
     // 열·방어력이 같으면 더 막힌 지형(도시 등)을 표시 — 결과는 같고, '개활지'로 찍히면 헷갈림
     const tighter = CAT_RANK[o.cat] > CAT_RANK[pick.cat];

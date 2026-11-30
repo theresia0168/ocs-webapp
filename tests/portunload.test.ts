@@ -252,3 +252,25 @@ describe('선택 규칙 (게임 시작 때 고름)', () => {
     expect(err(s)).not.toMatch(/1\.9c/);
   });
 });
+
+describe('21.2 Proportional Loss (선택 규칙)', () => {
+  it('스텝을 잃은 여러 스텝 유닛: 9.11d 반감 대신 전투력 × 남은/원래 스텝 (반올림)', async () => {
+    const { previewAttack, propStrength } = await import('../src/engine/combat');
+    const { canAttack } = await import('../src/engine/units');
+    const s = structuredClone(start());
+    const ms = s.units.find((u) => u.side === 'allied' && u.steps >= 2 && u.faces.combat && (u.faces.combat.strength ?? 0) >= 6 && !u.dead)!;
+    expect(ms).toBeTruthy();
+    for (const u of s.units) if (u.hex === '34.07' || u.hex === '33.07') u.hex = '40.20';
+    const d = s.units.find((u) => u.side === 'axis' && u.hex && !u.dead && u.kind !== 'transport')!; d.hex = '34.07';
+    ms.hex = '33.07'; delete ms.arrivesTurn; ms.orientation = 'combat'; ms.stepsLost = 1; ms.mode = null;
+    expect(canAttack(ms)).toBe(true);
+    const base = ms.faces.combat!.strength;
+    const keep = (ms.steps - 1) / ms.steps;
+    expect(propStrength(ms)).toBe(Math.floor(base * keep + 0.5));
+    const off = previewAttack(s, ctx, [ms.id], '34.07');
+    s.optionals = ['21.2'];
+    const on = previewAttack(s, ctx, [ms.id], '34.07');
+    // 지형 배수는 같으니 비율로 비교: 9.11d는 1/2, 21.2는 2/3(반올림)
+    expect(on.att / off.att).toBeCloseTo(Math.floor(base * keep + 0.5) / (base / 2), 5);
+  });
+});

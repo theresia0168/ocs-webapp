@@ -20,10 +20,20 @@ export interface OptionalRule {
   scenarios?: string[];
 }
 
+/** OCS 21장 공용 선택 규칙 중 엔진에 넣은 것 — 모든 타이틀의 새 게임 화면에 (기본 꺼짐). 타이틀이 같은 id를 optionalRules에 두면 그쪽이 우선 */
+export const CORE_OPTIONALS: OptionalRule[] = [
+  { id: '21.2', group: 'core', default: false, text: '21.2 Proportional Loss — 스텝을 잃은 여러 스텝 유닛은 9.11d의 반감 대신 전투력 × 남은 스텝 / 원래 스텝 (반올림, 공격·방어 모두)' },
+];
+
 /** 이 판에서 선택 규칙 id가 켜져 있는지 */
 export function optionOn(s: { optionals?: string[] }, rules: GameRules, id: string): boolean {
   if (s.optionals) return s.optionals.includes(id);
-  return rules.optionalRules?.find((r) => r.id === id)?.default ?? false;
+  return (rules.optionalRules?.find((r) => r.id === id) ?? CORE_OPTIONALS.find((r) => r.id === id))?.default ?? false;
+}
+
+/** 기본이 꺼진 공용 선택 규칙이 켜져 있는지 (규칙 정의 없이 상태만으로 — 전투 계산처럼 rules를 넘기지 않는 곳) */
+export function coreOn(s: { optionals?: string[] }, id: string): boolean {
+  return !!s.optionals?.includes(id);
 }
 
 /** 기능이 이 판에서 켜져 있는지: 그 기능을 맡는 선택 규칙이 없으면 타이틀 설정 그대로(켜짐) */
