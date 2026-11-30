@@ -125,3 +125,23 @@ describe('도착 전 증원 (13.6)', () => {
     expect(() => applyCommand(ctx, s, cmd('loadLC', lc.id, [u.id], 0))).toThrow(/아직 도착하지 않은 증원/);
   });
 });
+
+describe('항공 보충 (13.5f)', () => {
+  it('Air 1개 = 2스텝 — 1스텝 손실기 둘을 고치고, 남은 스텝은 같은 페이즈에', async () => {
+    const { rebuildAircraft } = await import('../src/engine/reinforce');
+    const s = structuredClone(start());
+    // 연합 증원 페이즈로 (위치만), 같은 진영 묶음의 항공기 둘을 1스텝 손실로
+    const PT = (await import('../src/engine/sequence')).PLAYER_TURN;
+    s.pos = { ...s.pos, playerTurn: s.pos.firstPlayer === 'allied' ? 1 : 2, stepIndex: PT.findIndex((x) => x.id === 'reinforcement') };
+    const planes = s.aircraft.filter((a) => a.side === 'allied' && !a.dead && a.base && a.nationality === s.aircraft.find((b) => b.side === 'allied' && !b.dead && b.base)!.nationality).slice(0, 2);
+    expect(planes.length).toBe(2);
+    for (const a of planes) a.stepsLost = 1;
+    const ctx2 = ctx;
+    const g = ctx2.rules.replGroupOf ? ctx2.rules.replGroupOf(planes[0]!.nationality) : null;
+    if (g) { s.replsGroup = { ...(s.replsGroup ?? {}), [g]: { pax: 0, eq: 0, air: 1, choice: 0 } }; } else s.repls.allied = { pax: 0, eq: 0, air: 1, choice: 0 };
+    rebuildAircraft(s, planes[0]!.id, planes[0]!.base!, ctx2);
+    rebuildAircraft(s, planes[1]!.id, planes[1]!.base!, ctx2);
+    expect(planes.every((a) => s.aircraft.find((x) => x.id === a.id)!.stepsLost === 0)).toBe(true);
+    expect(() => rebuildAircraft(s, planes[0]!.id, planes[0]!.base!, ctx2)).toThrow();
+  });
+});

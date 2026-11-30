@@ -1792,8 +1792,8 @@ function renderActions(): void {
     // 증원 박스에서 기다리는 것·앞으로 올 것: 턴별·도착 위치는 증원표에서
     if (game.units.some((u) => u.side === ph && !u.dead && u.arrivesTurn !== undefined)) parts.push(`<div class="btns">${btn('📅 증원표 보기 (턴별·도착 위치)', 'chart:reinf')}</div>`);
     // 받은 것만 (0은 빼고) — 아무것도 없으면 '없음'
-    const line = (q: typeof p) => [['Pax', q.pax], ['Eq', q.eq], ['선택(Pax/Eq)', q.choice], ['Air', q.air]].filter(([, n]) => n).map(([k, n]) => `${k} <b>${n}</b>`).join(' · ') || '<span class="muted">없음</span>';
-    const anyRepl = (q: typeof p) => !!(q.pax || q.eq || q.choice || q.air);
+    const line = (q: typeof p) => [['Pax', q.pax], ['Eq', q.eq], ['선택(Pax/Eq)', q.choice], ['Air', q.air], ['Air 남은 스텝', q.airStep ?? 0]].filter(([, n]) => n).map(([k, n]) => `${k} <b>${n}</b>`).join(' · ') || '<span class="muted">없음</span>';
+    const anyRepl = (q: typeof p) => !!(q.pax || q.eq || q.choice || q.air || q.airStep);
     const counters = ctx.rules.replCounters !== false && ph === acting();
     // 13.5·21.7: 받은 Pax·Eq는 카운터로 놓은 뒤 그 헥스에서 재건에 씀
     const replRow = (q: typeof p, g?: string) => {
@@ -1839,7 +1839,9 @@ function renderActions(): void {
       if (swaps.length) parts.push(`<div class="muted">편제 교환 (13.9 2·3): 다른 편제의 죽은 같은 카운터와 맞바꿔 망가진 편제를 채움</div><div class="btns">${swaps.join('')}</div>`);
     }
     const deadAir = game.aircraft.filter((a) => a.side === ph && (a.dead || a.stepsLost > 0));
-    if (deadAir.length && p.air) parts.push(`<div class="btns">${deadAir.map((a) => btn(`항공 재건: ${a.name}`, `rebuildAir:${a.id}`)).join('')}</div>`);
+    // Air 보충은 진영 풀 또는 타이틀의 진영 묶음 풀(예: Sicily II 1.7a 미군·영연방)에 — 어느 쪽이든 남았으면 버튼 (13.5f: Air 1 = 2스텝)
+    const airLeft = [p, ...(ctx.rules.replGroupOf ? ctx.rules.replGroups[ph].map((g) => game.replsGroup?.[g]).filter(Boolean) : [])].some((q) => q && (q.air || q.airStep));
+    if (deadAir.length && airLeft) parts.push(`<div class="btns">${deadAir.map((a) => btn(`항공 재건: ${a.name}`, `rebuildAir:${a.id}`)).join('')}</div>`);
   }
   const plan = game.supplyPlan;
   if (st.id === 'supply' && plan) {

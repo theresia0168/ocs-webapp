@@ -344,15 +344,21 @@ export function rebuildAircraft(s: GameState, aircraftId: string, base: string, 
   const a = s.aircraft.find((x) => x.id === aircraftId);
   if (!a || a.side !== side) throw new RuleError('아군기 아님');
   const pool = ctx ? replPool(s, ctx, side, a.nationality) : s.repls[side];
-  if (pool.air < 1) throw new RuleError(`Air 보충 없음${ctx?.rules.replGroupOf ? ` (${ctx.rules.replGroupOf(a.nationality)} 진영 보충만, Sicily II 1.7a)` : ''}`);
   if (!a.dead && a.stepsLost === 0) throw new RuleError('손상 없음');
-  pool.air -= 1;
+  // 13.5f: Air 1개 = 항공기 2스텝 — 죽은 항공기는 2스텝, 1스텝 손실기는 1스텝. 헐어 쓰고 남은 스텝(airStep)은 이 페이즈에 다른 항공기에
+  const need = a.dead ? 2 : a.stepsLost;
+  const have = pool.air * 2 + (pool.airStep ?? 0);
+  if (have < need) throw new RuleError(`Air 보충 없음${have ? ` (남은 항공기 ${have}스텝, 필요 ${need}스텝)` : ''}${ctx?.rules.replGroupOf ? ` (${ctx.rules.replGroupOf(a.nationality)} 진영 보충만, Sicily II 1.7a)` : ''}`);
+  let left = need;
+  const fromStep = Math.min(pool.airStep ?? 0, left); pool.airStep = (pool.airStep ?? 0) - fromStep; left -= fromStep;
+  while (left > 0) { pool.air -= 1; const use = Math.min(2, left); left -= use; pool.airStep = (pool.airStep ?? 0) + (2 - use); }
+  if (!pool.airStep) delete pool.airStep;
   if (a.dead) {
     if (activeAirAt(s, base) + 1 > activeAirLimit(s, base)) throw new RuleError(`${base}: 활성 항공기 한도 ${activeAirLimit(s, base)}기(14.2a) — 다른 기지를 고르세요`);
     a.dead = false; a.base = base; a.active = true; a.stepsLost = 0; // 13.5f: 활성으로
   }
   else a.stepsLost = 0;
-  logp(s, `항공 재건: ${a.name}`);
+  logp(s, `항공 재건: ${a.name} (${need}스텝${pool.airStep ? ` — 남은 항공기 1스텝은 이 페이즈에 다른 항공기에` : ''}, 13.5f)`);
 }
 
 // ---------------- 부대 통합 (13.9) ----------------

@@ -393,9 +393,10 @@ export interface GameState {
   /** 이번 전투 단계에 공격받은 헥스 (9.1c) */
   attackedHexes: HexId[];
   /** 보충 풀 (13.5) */
-  repls: Record<Side, { pax: number; eq: number; air: number; choice: number }>;
+  /** 받은 보충. airStep = 이번 페이즈에 Air 하나를 헐어 쓰고 남은 항공기 스텝 (13.5f: Air 1 = 2스텝) */
+  repls: Record<Side, { pax: number; eq: number; air: number; choice: number; airStep?: number }>;
   /** 보충을 국적 그룹별로 따로 받는 타이틀(GameRules.replGroupOf, 예: Sicily II 1.7a 진영별)의 그룹 풀. 그 그룹 유닛만 재건에 쓴다 */
-  replsGroup?: Record<string, { pax: number; eq: number; air: number; choice: number }>;
+  replsGroup?: Record<string, { pax: number; eq: number; air: number; choice: number; airStep?: number }>;
   /** 포격 손실 고르기 대기 (10.0a: 목표 쪽 플레이어가 어느 유닛이 스텝을 잃을지 고름 — 9.11c 분배는 적용 안 됨) */
   pendingLoss?: PendingLoss | null;
   /** 다음에 고를 손실 (예: 보급 페이즈에 여러 헥스가 손실 판정 — 12.8b 소유자가 고름) */
