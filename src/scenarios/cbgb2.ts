@@ -20,6 +20,23 @@ import { FREE_SETUP_BOX, freeRuleFromLabel, type FreeRule, TK24_UNITS, CB_PORTS,
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
+
+// 도착표의 'Add to Emergency Reinforcements' 줄 (1.14): [모듈의 도착 날짜, 카운터 이름] — 이 유닛들은 그 날짜에 증원으로 오지 않고 비상 풀에 더해진다.
+//   (그 뒤에 시작하는 시나리오는 모듈의 Emergency 구역에 이미 들어 있다. 날짜가 다른 변형 시나리오에는 맞지 않아 그대로 증원으로 온다)
+const EMERGENCY_ADDS: Array<[string, RegExp]> = [
+  ['1 Dec 1941', /^Ge (39 Pz Corps|2 SS Bde 4 Inf Rgt|KG Nehring|(532|553|559|582|590) Koruck Bn)$/],
+  ['1 Mar 1942', /^Ge Dora RR Arty$/],
+  ['19 May 1942', /^Ge 8\.Pz 43 PJ Bn$/],
+  ['5 Jun 1942', /^Ge 18\.Mtr 18 PJ Bn$/],
+  ['1 Aug 1942', /^Sv [123] Baku Militia Div$/],
+  ['8 Sep 1942', /^Ge 381 Training Div$/],
+  ['8 Oct 1942', /^Ge 382 Training Div$/],
+  ['22 Nov 1942', /^Ge 5 Lw Fld Div$/],
+  ['5 Dec 1942', /^Ge SS Cav KG Fegelein\s*$/],
+  ['8 Dec 1942', /^Ge 153 Training Div$/],
+  ['22 Feb 1943', /^Sv 19\.Cav (8|51) Cav Div$/],
+];
+
 export function cbTurn(y: number, m: number, d: number): number {
   let t = 0;
   for (let yy = 1941, mm = 9; yy < y || (yy === y && mm <= m); mm === 12 ? (yy++, mm = 1) : mm++) {
@@ -223,6 +240,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   const notes = [...sc.notes];
   const units: Unit[] = [];
   const emergency: Record<Side, Unit[]> = { axis: [], allied: [] }; // 1.14 비상 증원 풀의 본
+  const emergencyLater: Array<{ turn: number; side: Side; unit: Unit }> = []; // 도착표가 나중에 풀에 더하는 유닛
   const breakdownPool: Record<string, number> = {}; // 20.0 분견 연대 풀의 카운터 수 (이름별)
   const dumps: Dump[] = [];
   let pooled = 0, approx = 0;
@@ -248,6 +266,12 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
       // 1.14 비상 증원 풀: 본으로 갖고 있다가 보충표·도착표로 방출한다 (emergency.ts)
       const u = unitFromCb(c, null); u.id = r.id;
       emergency[u.side].push(u);
+      continue;
+    }
+    // 도착표의 'Add to Emergency Reinforcements': 모듈에는 그 날짜의 증원으로 들어 있다 — 증원 박스가 아니라 그 턴에 비상 풀로 보낸다
+    if (L.arrives !== undefined && L.arrives >= start && !rules?.noReinforcements && !rules?.noRepl && EMERGENCY_ADDS.some(([d, re]) => d === L.arrivesDate && re.test(c.name))) {
+      const u = unitFromCb(c, null); u.id = r.id;
+      if (L.arrives === start) emergency[u.side].push(u); else emergencyLater.push({ turn: L.arrives, side: u.side, unit: u });
       continue;
     }
     if (L.pool || (L.zone && !L.hex)) { pooled++; continue; }
@@ -450,7 +474,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     cb.breakdownMax = max;
   }
   // 1.14 비상 증원 풀
-  if (emergency.axis.length + emergency.allied.length) cb.emergency = { tpl: emergency };
+  if (emergency.axis.length + emergency.allied.length + emergencyLater.length) cb.emergency = { tpl: emergency, ...(emergencyLater.length ? { later: emergencyLater } : {}) };
   // 6.2 Kharkov 1942: 24 전차 군단의 본 (조건이 되거나 승리 점수를 내고 들여온다 — tk24.ts)
   if (sc.id === 'cbgb2-cb-6-2') {
     const tpl = TK24_UNITS.map((n) => cf.units.find((x) => x.name === n)).filter((c): c is NonNullable<typeof c> => !!c).map((c) => unitFromCb(c, null));

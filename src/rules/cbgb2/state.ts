@@ -76,7 +76,7 @@ export interface CbMarkers {
   /** 20.0 분견 연대 카운터 장수의 한도 (카운터 이름 → 풀의 수 + 시작 때 지도의 수) — breakdowns.ts */
   breakdownMax?: Record<string, number>;
   /** 1.14 비상 증원 풀: 진영별 유닛의 본 (방출하면 판에 올린다), 보충표로 이번 증원 페이즈에 방출할 수 있는 수 */
-  emergency?: { tpl: Record<Side, import('../../engine/units').Unit[]>; credit?: { side: Side; turn: number; n: number } };
+  emergency?: { tpl: Record<Side, import('../../engine/units').Unit[]>; credit?: { side: Side; turn: number; n: number }; /** 도착표가 그 턴에 풀에 더하는 유닛 */ later?: Array<{ turn: number; side: Side; unit: import('../../engine/units').Unit }> };
   /** 1.8c 제한 진입점에 이번 턴에 들어온 증원 유닛의 RE (장소 이름별) */
   entryUsed?: { turn: number; re: Record<string, number> };
   /** 1.13b 소련 보충표 두 번째 굴림을 한 턴 */

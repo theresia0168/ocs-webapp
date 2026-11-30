@@ -52,7 +52,7 @@ export function ooaNotesDue(s: GameState, side: Side): string[] {
       if (set && !sets.includes(set)) continue;
       out.push(kind === 'emRelease'
         ? `비상 증원 방출${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 아직 풀에 있으면 할 일 칸의 '도착표의 방출'로 꺼냄 (보충표의 수를 쓰지 않음)`
-        : `비상 증원 풀에 추가${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 앱의 풀에는 자동으로 더해지지 않음 (들여올 때는 직접 놓을 것)`);
+        : `비상 증원 풀에 추가${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 풀에 더해짐 (증원으로 오지 않음 — 보충표의 Emergency 결과나 도착표의 방출로 들여옴)`);
     } else if (kind === 'exchange') {
       if (set && !sets.includes(set)) continue;
       out.push(`교환${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 옛 유닛을 빼고 그 자리에 새 유닛을 (새 유닛은 '증원 배치' 창에 와 있음: 유닛 패널의 '수동 배치'로 그 헥스에)`);

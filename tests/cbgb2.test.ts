@@ -15,7 +15,7 @@ import { currentRE, isCombatUnit, effectiveAR, effectiveMA, onMap } from '../src
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { actingSide as actingSideOf, currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, RAILGUN_CMD, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, RAILGUN_CMD, cbDate, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, arrivalSupplyProblem, arrivalMust, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
@@ -3644,6 +3644,40 @@ describe('Case Blue + GBII 시나리오', () => {
     // 풀이 없는 작은 시나리오는 한도 없이
     const small = beginGame(ctx, build('cbgb2-cb-training-chir-river-battles'));
     expect(Object.keys(small.breakdownTemplates).length).toBeGreaterThan(0);
+  });
+
+  it("1.14 도착표의 '비상 풀에 추가': 그 유닛들은 그 날짜의 증원으로 오지 않고 그 턴에 비상 풀에 더해진다", () => {
+    const s = build('cbgb2-gbii-7-1'); // 1941년 10월 1일 시작
+    const em = cbMarkers(s).emergency!;
+    const names = ['Ge 39 Pz Corps', 'Ge KG Nehring', 'Ge 532 Koruck Bn', 'Ge 553 Koruck Bn', 'Ge 559 Koruck Bn', 'Ge 582 Koruck Bn', 'Ge 590 Koruck Bn', 'Ge 2 SS Bde 4 Inf Rgt'];
+    const dec = em.later!.filter((x) => cbDate(x.turn)!.join('-') === '1941-12-1');
+    expect(dec.map((x) => x.unit.name).sort()).toEqual([...names].sort());
+    expect(dec.every((x) => x.side === 'axis')).toBe(true);
+    // 증원 대기에도 지도에도 풀에도 아직 없다
+    expect(s.units.some((u) => names.includes(u.name))).toBe(false);
+    expect(em.tpl.axis.some((u) => names.includes(u.name))).toBe(false);
+    // 1942년의 것: 8기갑의 43 PJ 대대(5월 19일), 18차량화의 18 PJ 대대(6월 5일)
+    expect(em.later!.map((x) => x.unit.name)).toEqual(expect.arrayContaining(['Ge 8.Pz 43 PJ Bn', 'Ge 18.Mtr 18 PJ Bn']));
+    // 그 턴이 되면 풀로
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('1.14'))!;
+    const pool0 = em.tpl.axis.length;
+    s.pos = { ...s.pos, turn: dec[0]!.turn - 1 };
+    feat.onStepEnter!(s);
+    expect(em.tpl.axis.length).toBe(pool0);
+    s.pos = { ...s.pos, turn: dec[0]!.turn };
+    feat.onStepEnter!(s);
+    expect(em.tpl.axis.length).toBe(pool0 + names.length);
+    expect(em.later!.some((x) => names.includes(x.unit.name))).toBe(false);
+    expect(s.log.some((l) => /비상 풀에 추가.*KG Nehring/.test(typeof l === 'string' ? l : JSON.stringify(l)))).toBe(true);
+    // 그 뒤에 시작하는 시나리오는 모듈의 풀에 이미 들어 있다 (중복 없음)
+    const late = build('cbgb2-gbii-7-3');
+    const le = cbMarkers(late).emergency!;
+    expect(le.tpl.axis.filter((u) => u.name === 'Ge 39 Pz Corps').length).toBe(1);
+    expect((le.later ?? []).some((x) => x.unit.name === 'Ge 39 Pz Corps')).toBe(false);
+    // 도라(1942년 3월 1일)도 풀로 — Case Blue 캠페인
+    const cbs = build('cbgb2-cb-7-1-7-2');
+    expect(cbMarkers(cbs).emergency!.later!.some((x) => x.unit.name === 'Ge Dora RR Arty')).toBe(true);
+    expect(cbs.units.some((u) => u.name === 'Ge Dora RR Arty')).toBe(false);
   });
 
   it('1.14 비상 증원 풀: 보충표의 Emergency 수만큼 자기 증원 페이즈에 골라 방출 — 증원 박스의 증원이 되고, 수를 다 쓰면 더 못 꺼낸다 (도착표의 방출은 따로)', () => {

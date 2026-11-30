@@ -7,7 +7,8 @@
 //   보충표로 받은 수는 그 증원 페이즈에만 쓸 수 있다 (가정: 표가 '부를 때' 들여온다 — 모아 둘 수 없음).
 //   도착표가 방출시킨 유닛은 수의 제한 없이 꺼낼 수 있다 (접어 둔 버튼 — 어느 유닛인지는 도착표를 보고 플레이어가 고른다).
 //   도착표가 방출시키는 날짜에는 (보충표의 수가 없어도) 방출 버튼이 뜬다 — 그 날짜의 항목은 index.ts가 ooa.ts의 것을 이어 준다.
-// 아직 안 넣은 것: 풀의 항공기, 도착표의 'Add to Emergency Reinforcements'(유닛을 풀에 더하기 — 알림만 한다).
+//   도착표의 'Add to Emergency Reinforcements': 그 유닛들은 그 날짜에 증원으로 오지 않고 풀에 더해진다 (시나리오를 만들 때 따로 떼어 둔다 — later).
+// 아직 안 넣은 것: 풀의 항공기.
 
 import type { GameState } from '../../engine/game';
 import { logp, RuleError } from '../../engine/game';
@@ -85,4 +86,20 @@ export function emergencyTodo(s: GameState): Array<{ text: string; note?: string
   return out;
 }
 
-export const emergencyFeature: CbFeature = { name: '1.14 비상 증원 풀' };
+export const emergencyFeature: CbFeature = {
+  name: '1.14 비상 증원 풀',
+  onStepEnter(s) {
+    // 도착표가 풀에 더하는 유닛: 그 턴이 되면 풀로
+    const e = cbPeek(s)?.emergency;
+    if (!e?.later?.some((x) => x.turn <= s.pos.turn)) return;
+    const em = cbMarkers(s).emergency!;
+    const due = em.later!.filter((x) => x.turn <= s.pos.turn);
+    em.later = em.later!.filter((x) => x.turn > s.pos.turn);
+    for (const side of ['axis', 'allied'] as const) {
+      const us = due.filter((x) => x.side === side).map((x) => x.unit);
+      if (!us.length) continue;
+      em.tpl[side].push(...us);
+      logp(s, `[비상 증원 1.14] 도착표: ${WHO[side]} 비상 풀에 추가 — ${us.map((u) => u.name).join(', ')} (보충표의 Emergency 결과로 들여옴)`);
+    }
+  },
+};
