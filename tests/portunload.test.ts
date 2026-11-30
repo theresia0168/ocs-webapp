@@ -461,3 +461,24 @@ describe('21.12b Cloak of Night (선택 규칙)', () => {
     expect(on.log.at(-1)).toMatch(/21\.12b/);
   });
 });
+
+describe('21.3 Independents (선택 규칙)', () => {
+  it('독립 유닛만의 공격: 켠 판은 스텝당 2T·내부 비축 불가, 사단 유닛이 끼면 평소대로', async () => {
+    const { attackSupplyNeed } = await import('../src/engine/combat');
+    const { isDivisional, payAttackSupply } = await import('../src/engine/supply');
+    const s0 = structuredClone(start());
+    const live = s0.units.filter((u) => u.side === 'allied' && u.kind === 'combat' && !u.dead);
+    const ind = live.find((u) => !isDivisional(u))!;
+    const div = live.find((u) => isDivisional(u) && u.steps === 1) ?? live.find((u) => isDivisional(u))!;
+    expect(ind && div).toBeTruthy();
+    const on = structuredClone(s0); on.optionals = ['21.3'];
+    const U = (st: GameState, id: string) => st.units.find((u) => u.id === id)!;
+    expect(attackSupplyNeed(s0, ctx, [U(s0, ind.id)]).tokens).toBe(1);
+    expect(attackSupplyNeed(on, ctx, [U(on, ind.id)]).tokens).toBe(2);
+    expect(attackSupplyNeed(on, ctx, [U(on, ind.id), U(on, div.id)]).tokens).toBe(1 + Math.max(1, div.steps - (div.stepsLost ?? 0)));
+    // 보급이 닿지 않는 곳: 끈 판은 내부 비축, 켠 판은 공격 불가
+    for (const st of [s0, on]) { st.dumps = []; Object.assign(U(st, ind.id), { hex: '20.20', internal: 'ok' }); }
+    expect(payAttackSupply(s0, ctx, [U(s0, ind.id)]).join(' ')).toMatch(/내부 비축/);
+    expect(() => payAttackSupply(on, ctx, [U(on, ind.id)])).toThrow(/21\.3/);
+  });
+});

@@ -30,6 +30,7 @@ export const CORE_OPTIONALS: OptionalRule[] = [
   { id: '21.9', group: 'core', default: false, text: '21.9 Reactive Artillery — 전투·이동 모드 포병(진지 안 포함)은 예비로 두지 않아도 자기 반응 페이즈에 포격 (움직이지는 못함)' },
   { id: '21.8', group: 'core', default: false, text: '21.8 Attacking Empties — 전투 단계에 적이 없는 인접 헥스도 공격: 공격 보급을 평소대로 내고 굴림 없이 그 헥스로 전진 (돌파 없음). 그 턴에 공수 강하한 유닛은 보급 없이' },
   { id: '21.4', group: 'core', default: false, text: '21.4 Long Range Air — 항속의 1/2보다 멀리 날아간 항공기는 공중전 등급 −1, 그런 기체가 낀 포격은 열 왼쪽 1, 그만큼 기지 이동한 전투기는 비활성' },
+  { id: '21.3', group: 'core', default: false, text: '21.3 Independents — 사단 유닛 없이 독립 유닛만 공격하면 공격 보급 스텝당 2T, 내부 비축 불가. 사단·독립 유닛이 함께 공격하면 AR은 사단 유닛으로 (방어는 해당 없음). 사단 유닛 = 편제 소속이거나 다단계 유닛' },
   { id: '21.2', group: 'core', default: false, text: '21.2 Proportional Loss — 스텝을 잃은 여러 스텝 유닛은 9.11d의 반감 대신 전투력 × 남은 스텝 / 원래 스텝 (반올림, 공격·방어 모두)' },
 ];
 

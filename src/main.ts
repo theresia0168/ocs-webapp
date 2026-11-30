@@ -16,7 +16,7 @@ import { eachPreview, type EachItem } from './engine/commands';
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, towsGlider, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue, replEntryHexes, replCountersAt } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
-import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet, drawPath } from './engine/supply';
+import { attackCostFn, independentsOnly, isDivisional, defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet, drawPath } from './engine/supply';
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit, landedTransportBlock, hasZoc,
@@ -1507,6 +1507,12 @@ function boxTip(b: BoxHit): string {
 
 interface MenuItem { label: string; act?: string; current?: boolean; disabled?: string }
 
+/** AR 유닛 후보 (9.6): 21.3을 켠 판에서 사단·독립 유닛이 함께 공격하면 사단 유닛만 */
+function arPool<T extends Unit>(list: T[]): T[] {
+  if (!coreOn(game, '21.3')) return list;
+  const div = list.filter((u) => isDivisional(u));
+  return div.length ? div : list;
+}
 /** 이 유닛이 지금 바꿀 수 있는 모드 (5.3, 5.4, 5.7c, 5.8a, 13.2d) */
 /** 모드 버튼 (휴대폰에서 길게 누르기 대신): 고른 유닛 전부에 한 번에. 키 = 'combat:', 'move:strat', 'release' 등 */
 const MODE_SHORT: Record<string, string> = { 'combat:': '전투', 'move:': '이동', 'combat:reserve': '예비 (전투면)', 'move:reserve': '예비 (이동면)', 'move:strat': '전략 이동', release: '예비 해제' };
@@ -2119,7 +2125,7 @@ const CAT_KO: Record<string, string> = { open: '개방', close: '경장해', vcl
 /** 목표 헥스를 고른 뒤의 공격 패널: 출발 헥스별 유닛 체크, AR 유닛, 승산·보급 미리보기 */
 function attackPanel(t: AttackTarget): string {
   const chosen = t.eligible.filter((u) => sel.has(u.id));
-  const ar = chosen.find((u) => u.id === atkAr) ?? [...chosen].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0];
+  const ar = arPool(chosen).find((u) => u.id === atkAr) ?? [...arPool(chosen)].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0];
   const byHex = new Map<HexId, Unit[]>();
   for (const u of t.eligible) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
   const fogged = !!viewerSide();
@@ -3027,12 +3033,12 @@ function renderCombatFight(): void {
     const simUs = us.map((u) => sim.units.find((x) => x.id === u.id)!);
     const dp = defaultAttackPlan(sim, ctx, simUs);
     const raw = us.reduce((x, u) => x + face(u).strength, 0);
-    const ar = us.find((u) => u.id === ovAr) ?? [...us].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0]!;
-    const total = us.reduce((x, u) => x + Math.max(1, stepsLeft(u)), 0);
+    const ar = arPool(us).find((u) => u.id === ovAr) ?? [...arPool(us)].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0]!;
+    const total = us.reduce((x, u) => x + attackCostFn(game, us)(u), 0);
     const zone = `<div class="aflbl">오버런 스택 표시 전투력 합</div><div class="afcalc">${raw} : ?</div>`
       + `<div class="afnote">3 MP를 쓰고 (8.1a) 이동 중 전투 · 기습은 9 이상/6 이하 (오버런)</div>`
-      + arPickHtml(us, ar, 'o', mine, '공격측 AR 유닛 선언 (9.6 — 공격측이 먼저 밝힘)')
-      + `<div class="afnote">공격 보급 ${fmtTokens(total)} (스텝당 1T, 12.4)${dp.internal.length ? ` · 닿는 보급이 모자라 내부 비축 사용: ${esc(dp.internal.join(', '))}` : ''}${us.some((u) => needsFuel(u) && !hasFuel(game, ctx, u)) ? ' · 연료(12.5)를 먼저 냄' : ''}</div>`
+      + arPickHtml(arPool(us), ar, 'o', mine, '공격측 AR 유닛 선언 (9.6 — 공격측이 먼저 밝힘)')
+      + `<div class="afnote">공격 보급 ${fmtTokens(total)} (${independentsOnly(game, us) ? '독립 유닛만 — 스텝당 2T, 내부 비축 불가, 21.3' : '스텝당 1T, 12.4'})${dp.internal.length ? ` · 닿는 보급이 모자라 내부 비축 사용: ${esc(dp.internal.join(', '))}` : ''}${us.some((u) => needsFuel(u) && !hasFuel(game, ctx, u)) ? ' · 연료(12.5)를 먼저 냄' : ''}</div>`
       + `<div class="afnote">최종 전투력과 방어측 전투력·AR·승산은 판정 때 공개 (4.9b)</div>`;
     let supHtml = '', supOk = true, btns = '';
     if (mine) {
@@ -3056,7 +3062,7 @@ function renderCombatFight(): void {
     const t = cs.t;
     const aside = t.eligible[0]!.side, dside = otherSide(aside);
     const chosen = t.eligible.filter((u) => sel.has(u.id));
-    const ar = chosen.find((u) => u.id === atkAr) ?? [...chosen].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0];
+    const ar = arPool(chosen).find((u) => u.id === atkAr) ?? [...arPool(chosen)].sort((a, b) => effectiveAR(b) - effectiveAR(a))[0];
     const mine = isMine(aside);
     const left = side('left', aside, '공격측', t.eligible.map((u) => card(u, { cls: sel.has(u.id) ? 'up' : 'out', act: mine ? `cbsel:${u.id}` : undefined, badge: u === ar ? 'AR' : undefined })).join(''));
     const defs = combatUnitsAt(game, t.hex, dside);
@@ -3068,8 +3074,8 @@ function renderCombatFight(): void {
       try {
         const pv = previewAttack(game, ctx, chosen.map((u) => u.id), t.hex);
         const dp = defaultAttackPlan(game, ctx, chosen);
-        const total = chosen.reduce((x, u) => x + Math.max(1, stepsLeft(u)), 0);
-        const sup = `<div class="afnote">공격 보급 ${fmtTokens(total)} (스텝당 1T, 12.4)${dp.internal.length ? ` · 닿는 보급이 모자라 내부 비축 사용: ${esc(dp.internal.join(', '))}` : ''}</div>`;
+        const total = chosen.reduce((x, u) => x + attackCostFn(game, chosen)(u), 0);
+        const sup = `<div class="afnote">공격 보급 ${fmtTokens(total)} (${independentsOnly(game, chosen) ? '독립 유닛만 — 스텝당 2T, 내부 비축 불가, 21.3' : '스텝당 1T, 12.4'})${dp.internal.length ? ` · 닿는 보급이 모자라 내부 비축 사용: ${esc(dp.internal.join(', '))}` : ''}</div>`;
         if (mine) {
           const st2 = supplyTable(`A|${t.hex}|${chosen.map((u) => u.id).join(',')}`, supplyRows(aside, chosen), dp.plan, dp.need, true, '공격 보급원');
           supHtml = st2.html; supOk = st2.ok;
@@ -3078,7 +3084,7 @@ function renderCombatFight(): void {
         const raw = chosen.reduce((x, u) => x + face(u).strength, 0);
         zone = `<div class="aflbl">공격 유닛 표시 전투력 합</div><div class="afcalc">${raw} : ?</div>`
           + `<div class="afnote">방어 헥스 지형 ${CAT_KO[pv.cat]} (${esc(pv.defTerrain.label)})${pv.hedgehog ? ` · 진지 ${pv.hedgehog}` : ''}</div>`
-          + arPickHtml(chosen, ar, 'a', mine, '공격측 AR 유닛 선언 (9.6 — 공격측이 먼저 밝힘)')
+          + arPickHtml(arPool(chosen), ar, 'a', mine, '공격측 AR 유닛 선언 (9.6 — 공격측이 먼저 밝힘)')
           + `<div class="afnote">지형·강 헥스변·대전차 효과를 넣은 최종 전투력과 방어측 전투력·AR·승산은 판정 때 공개됩니다 (4.9b)</div>${sup}${exploitNote(chosen)}`;
         btns += btn('전투 결과표', `chart:crt:${raw}::${pv.cat}::${pv.hedgehog}`, '전투 결과표 열기 (방어 전투력은 알 수 없음)');
       } catch (e) { zone = `<div class="bad">${esc((e as Error).message)}</div>`; }
@@ -3492,7 +3498,7 @@ function computeSpNeed(): { what: string; need: number; units: Unit[]; sources: 
   const us = users.length ? users : selUnits().filter((u) => u.side === side && onMap(u));
   if (!us.length) return null;
   if (users.length) { /* 위에서 정함 */ } else if ((st.id === 'cb.combat' || st.id === 'ex.combat') && selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
-    users = us; need = us.reduce((a, u) => a + Math.max(1, stepsLeft(u)), 0); what = `공격 보급 (공격 스텝당 1T, 9.2)`;
+    users = us; need = us.reduce((a, u) => a + attackCostFn(game, us)(u), 0); what = independentsOnly(game, us) ? '공격 보급 (독립 유닛만 — 스텝당 2T, 21.3)' : `공격 보급 (공격 스텝당 1T, 9.2)`;
   } else if (st.id.endsWith('barrage')) {
     users = us.filter((u) => (face(u).barrage ?? 0) > 0);
     if (!users.length) return null;
@@ -4203,7 +4209,7 @@ async function onAct(a: string): Promise<void> {
     case 'attack': case 'attackW': {
       const t = selHex ? combatTargets().get(selHex) : undefined;
       const ids = (t ? t.eligible.filter((u) => sel.has(u.id)) : selUnits().filter((u) => u.side === side)).map((u) => u.id);
-      const ar = atkAr && ids.includes(atkAr) ? atkAr : [...ids].sort((a, b) => effectiveAR(U(b)) - effectiveAR(U(a)))[0];
+      const pool = arPool(ids.map((i) => U(i))).map((u) => u.id); const ar = atkAr && pool.includes(atkAr) ? atkAr : [...pool].sort((a, b) => effectiveAR(U(b)) - effectiveAR(U(a)))[0];
       // 보급원 표에서 바꾼 지불 (선언 창의 열쇠가 이 목표·유닛과 같을 때만), 없으면 엔진 기본
       const plan = supPlan && supKey === `A|${selHex}|${ids.join(',')}` ? supPlan : undefined;
       // 직접 굴리기로 굴림 대기가 열리면 선언(고른 유닛·AR·보급원)은 굴림이 적용될 때까지 그대로 — 그동안 창이 '공격할 유닛을 누르세요 (0/2)'로 돌아가 보이던 것, 취소하면 다시 고르던 것
@@ -4338,7 +4344,7 @@ async function onAct(a: string): Promise<void> {
       const d = ovDecl; if (!d) return;
       if (!(await confirmFuel(d.ids))) return;
       const plan = supPlan && supKey === `O|${d.hex}|${d.ids.join(',')}` ? supPlan : undefined;
-      const ar = ovAr && d.ids.includes(ovAr) ? ovAr : [...d.ids].sort((a, b) => effectiveAR(U(b)) - effectiveAR(U(a)))[0];
+      const pool = arPool(d.ids.map((i) => U(i))).map((u) => u.id); const ar = ovAr && pool.includes(ovAr) ? ovAr : [...pool].sort((a, b) => effectiveAR(U(b)) - effectiveAR(U(a)))[0];
       if (run(cmd('overrun', d.ids, d.hex, true, plan, ar))) { ovDecl = null; supPlan = null; selHex = d.hex; ovAr = null; }
       render(); break;
     }

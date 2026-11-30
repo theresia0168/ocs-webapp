@@ -13,7 +13,7 @@ import { amphibiousLanding } from './logistics';
 import { captureDisplaceOptions } from './air';
 import { d6, roll2d6 } from './rng';
 import { currentStep } from './sequence';
-import { accessibleDumps, applyStepLosses, defaultAttackPlan, ensureFuel, extenderCollapseHexes, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx, type SupplyPlan } from './supply';
+import { accessibleDumps, applyStepLosses, attackCostFn, defaultAttackPlan, isDivisional, ensureFuel, extenderCollapseHexes, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx, type SupplyPlan } from './supply';
 import {
   COMBAT_COLUMNS, COMBAT_TABLE, CAPTURE, parseCombatResult, SURPRISE, AIRBASE_CAPTURE_LOSS_MAX, type TerrainCat,
 } from '../rules/ocs43-charts';
@@ -264,6 +264,8 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
   const attackers = attackerIds.map((id) => unitById(s, id));
   const defenders = opts.beach ? combatUnitsAt(s, hex, otherSide(attackers[0]!.side)) : validateAttack(s, ctx, attackers, hex, overrun);
   if (opts.arAttacker && !attackerIds.includes(opts.arAttacker)) throw new RuleError('AR 유닛은 공격에 참여하는 유닛이어야 함 (9.6)');
+  // 21.3: 독립 유닛과 사단 유닛이 함께 공격하면 AR은 사단 유닛으로
+  if (opts.arAttacker && coreOn(s, '21.3') && attackers.some(isDivisional) && !isDivisional(unitById(s, opts.arAttacker))) throw new RuleError(`${unitById(s, opts.arAttacker).name}: 사단 유닛과 함께 공격하면 AR은 사단 유닛으로 (21.3)`);
   if (ctx.rules.factionOf) {
     const fs = new Set(attackers.map((u) => ctx.rules.factionOf!(u.nationality)));
     if (fs.size > 1) throw new RuleError(`한 공격에는 같은 진영 유닛만 (Sicily II 1.8a): ${[...fs].join(', ')}`);
@@ -344,7 +346,8 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
   if (ds.note) summary.push(ds.note);
   // 3) AR 유닛
   // 고른 AR 유닛이 그사이 빠졌으면 (예: Sicily II 2.6b 항복) 남은 유닛 중 최고 AR로 (9.6)
-  const arA = attackers.find((u) => u.id === opts.arAttacker && !u.dead) ?? bestAR(attackers);
+  const arPool = coreOn(s, '21.3') && attackers.some((u) => isDivisional(u) && !u.dead) ? attackers.filter((u) => isDivisional(u) && !u.dead) : attackers; // 21.3: 섞인 공격은 사단 유닛 AR
+  const arA = arPool.find((u) => u.id === opts.arAttacker && !u.dead) ?? bestAR(arPool);
   // 게임 규칙이 방어측 AR 유닛을 정하면 그것이 먼저 (예: Case Blue 3.5i)
   const forced = ctx.rules.defenderAr?.(s, defenders) ?? null;
   const forcedUnit = forced ? defenders.find((u) => u.id === forced.unitId && !u.dead) : undefined;
@@ -1121,7 +1124,8 @@ export function attackTargets(s: GameState, ctx: Ctx, side: Side): Map<HexId, At
 export function attackSupplyNeed(s: GameState, ctx: Ctx, attackers: Unit[]): { tokens: number; internal: string[] } {
   // 실제 지불(payAttackSupply)과 같은 기본 순서로 — 같은 저장소를 나눠 쓰면 뒤 유닛이 모자랄 수 있음
   const r = defaultAttackPlan(s, ctx, attackers);
-  return { tokens: attackers.reduce((a, u) => a + Math.max(1, stepsLeft(u)), 0), internal: r.internal };
+  const costOf = attackCostFn(s, attackers);
+  return { tokens: attackers.reduce((a, u) => a + costOf(u), 0), internal: r.internal };
 }
 
 /** 승산 열·AR 차이·진지로 본 결과 확률 (9.8 기습 → 9.9 판정을 모두 펼쳐서) */

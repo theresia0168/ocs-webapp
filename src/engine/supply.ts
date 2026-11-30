@@ -7,6 +7,7 @@ import { combatUnitsAt, dumpHex, logp, notify, RuleError, type NoticeStep, units
 import { enemyZoc, negatedHexes, pathTo, search } from './movement';
 import { d6, roll2d6 } from './rng';
 import { attritionLoss } from '../rules/ocs43-charts';
+import { coreOn } from './options';
 import {
   currentRE, engineerCapable, face, fmtTokens, isCombatUnit, onMap, stepsLeft,
   type Dump, type Side, type Unit,
@@ -216,13 +217,26 @@ function payFromPlan(s: GameState, acc: Access[], rem: SupplyPlan, cost: number)
 }
 
 /** 지정하지 않았을 때의 기본 지불 (실제 지불과 같은 순서: ★ → 작은 저장소부터, 유닛 순서대로). 내부 비축을 쓸 유닛도 */
+/** 21.3: 사단 유닛 = 다중 유닛 편제 소속(3.1c)이거나 다단계 유닛(사단) — 그 밖은 독립 유닛. 다단계 = 사단은 가정 */
+export const isDivisional = (u: Unit): boolean => !!u.formation || u.steps > 1;
+/** 21.3 Independents (선택 규칙): 사단 유닛 없이 독립 유닛만의 공격 */
+export function independentsOnly(s: GameState, attackers: Unit[]): boolean {
+  return coreOn(s, '21.3') && attackers.length > 0 && !attackers.some(isDivisional);
+}
+/** 공격 보급 (12.4 스텝당 1T, 21.3 독립 유닛만이면 스텝당 2T) — 유닛 하나의 몫 */
+export function attackCostFn(s: GameState, attackers: Unit[]): (u: Unit) => number {
+  const k = independentsOnly(s, attackers) ? 2 : 1;
+  return (u) => Math.max(1, stepsLeft(u)) * k;
+}
+
 export function defaultAttackPlan(s: GameState, ctx: Ctx, attackers: Unit[]): { plan: SupplyPlan; internal: string[]; need: number } {
   const left = new Map(s.dumps.map((d) => [d.id, d.tokens]));
   const plan: SupplyPlan = {};
   const internal: string[] = [];
   let need = 0;
+  const costOf = attackCostFn(s, attackers);
   for (const u of attackers) {
-    const cost = Math.max(1, stepsLeft(u));
+    const cost = costOf(u);
     const acc = accessibleDumps(s, ctx, u.side, u.hex!, u);
     const pref = new Set(acc.filter((a) => a.preferred).map((a) => a.dump.id));
     const ds = [...new Map(acc.map((a) => [a.dump.id, a.dump])).values()].sort((a, b) => Number(pref.has(b.id)) - Number(pref.has(a.id)) || (left.get(a.id) ?? 0) - (left.get(b.id) ?? 0));
@@ -259,8 +273,11 @@ export function payAttackSupply(s: GameState, ctx: Ctx, attackers: Unit[], plan?
   const notes: string[] = [];
   const rem: SupplyPlan | null = plan ? { ...plan } : null;
   if (rem && attackers.length) checkPlan(s, attackers[0]!.side, rem);
+  const costOf = attackCostFn(s, attackers);
+  const indep = independentsOnly(s, attackers);
+  if (indep) notes.push('독립 유닛만의 공격 — 공격 보급 스텝당 2T, 내부 비축 불가 (21.3)');
   for (const u of attackers) {
-    const cost = Math.max(1, stepsLeft(u));
+    const cost = costOf(u);
     const acc = accessibleDumps(s, ctx, u.side, u.hex!, u);
     const organicOnly = acc.length > 0 && acc.every((a) => s.units.find((x) => x.id === a.dump.onUnitId)?.organic);
     const before = tokensOf(acc);
@@ -275,13 +292,14 @@ export function payAttackSupply(s: GameState, ctx: Ctx, attackers: Unit[], plan?
       // 12.10h: 다단계 유닛이 부족해서 내부 비축을 쓰면 있던 보급은 버려진다
       payTokens(acc, totalTokens(acc));
     }
+    if (indep) throw new RuleError(`${u.name}: 공격 보급 ${fmtTokens(cost)} 부족 — 독립 유닛만의 공격은 내부 비축을 쓸 수 없음 (21.3)`);
     if (u.internal === 'exhausted') throw new RuleError(`${u.name}: 전투 보급 없음, 내부 비축 소진 (12.10c) — 공격 불가`);
     u.internal = u.internal === 'ok' ? 'low' : 'exhausted';
     notes.push(`${u.name} 내부 비축 사용 → ${u.internal === 'low' ? '탄약 부족' : '탄약 고갈'} (12.10b) — ${acc.length ? `닿는 보급 ${fmtTokens(had)}, 필요 ${fmtTokens(cost)}${had > 0 && u.steps > 1 && !organicOnly ? ' (있던 것은 버림, 12.10h)' : ''}` : '닿는 보급 없음'}`);
   }
   if (rem) {
     const extra = Object.values(rem).reduce((a, n) => a + n, 0);
-    if (extra > 0) throw new RuleError(`지정한 보급이 필요보다 ${fmtTokens(extra)} 많음 — 공격 보급은 스텝당 1T (12.4)`);
+    if (extra > 0) throw new RuleError(`지정한 보급이 필요보다 ${fmtTokens(extra)} 많음 — 공격 보급은 스텝당 ${indep ? '2T (21.3)' : '1T (12.4)'}`);
   }
   return notes;
 }
