@@ -85,6 +85,8 @@ const OTHER_CITIES: ReadonlyArray<{ hexes: readonly HexId[]; kind: VpCity['kind'
   { hexes: ROSTOV, kind: 'majorCity' }, { hexes: STALINGRAD_MAJOR, kind: 'majorCity' }, { hexes: ['EatG D51.33'], kind: 'minorCity' }, { hexes: MAIKOP, kind: 'minorCity' },
   { hexes: KHARKOV_MAJOR, kind: 'majorCity' }, { hexes: ['EatG A28.21', 'EatG A31.22'], kind: 'minorCity' }, { hexes: SEVASTOPOL, kind: 'minorCity' },
   { hexes: GROZNY, kind: 'minorCity' }, { hexes: ['CB G19.03'], kind: 'majorCity' }, { hexes: ['CB G18.03', 'CB G20.02'], kind: 'minorCity' }, { hexes: TUAPSE, kind: 'village' },
+  // 지도 그림으로 확인: 폴타바의 붉은 대도시 헥스(자동 분류는 늪), 아스트라한의 회색 시가지 두 헥스
+  { hexes: ['EatG A11.19'], kind: 'majorCity' }, { hexes: ASTRAKHAN, kind: 'minorCity' },
 ];
 
 /** 자동 분류가 놓친 정착지를 메모리의 지도에 덧씌운다 (지도마다 한 번) */
@@ -123,7 +125,14 @@ export function applyCbPlaces(map: MapData): void {
   for (const c of [...GB_VP_CITIES, ...OTHER_CITIES]) {
     for (const id of c.hexes) {
       const h = map.hex(id);
-      if (h) h.features.settlement = c.kind;
+      if (!h) continue;
+      h.features.settlement = c.kind;
+      // 자동 분류는 붉은 대도시 그림을 '늪'으로 읽었다 (모스크바·하리코프·스탈린그라드·보로네시 … — 지도 그림에는 늪이 없다).
+      // 대도시 헥스의 늪은 지운다: 남겨 두면 도시가 '다른 지형을 따름'이라 이동 비용이 늪으로 계산된다. 회색 소도시 헥스는 그대로 둔다 (실제 늪과 섞인 곳이 있다)
+      if (c.kind === 'majorCity' && h.terrains.includes('swamp')) {
+        const rest = h.terrains.filter((t) => t !== 'swamp');
+        h.terrains.splice(0, h.terrains.length, ...(rest.length ? rest : (['open'] as typeof rest)));
+      }
     }
   }
   // 항구: 헥스 데이터에 없으므로 여기서 덧씌운다 (엔진은 features.port가 있는 헥스를 항구로 본다)

@@ -3467,6 +3467,22 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(() => applyCommand(ctx, g, cmd('boxToMap', [rr.id], [], noRail))).toThrow(/열차포는 철도 헥스에만/);
   }, 120000);
 
+  it('대도시 헥스의 지형: 자동 분류가 붉은 도시 그림을 늪으로 읽은 것을 덧씌워 고친다 — 모스크바·하리코프·스탈린그라드·보로네시·폴타바는 대도시이고 늪이 아니다', () => {
+    const major = [...MOSCOW, ...KHARKOV.slice(0, 4), ...STALINGRAD.slice(0, 5), 'GB F6.05', 'GB F7.05', 'EatG A11.19'];
+    for (const id of major) {
+      const h = map.hex(id)!;
+      expect(h.features.settlement, id).toBe('majorCity');
+      expect(h.terrains.includes('swamp'), id).toBe(false);
+      expect(h.terrains.length, id).toBeGreaterThan(0);
+    }
+    // 아스트라한의 두 헥스는 회색 시가지 (둘레는 실제 늪이라 지형은 그대로)
+    expect(['CB H59.18', 'CB H60.18'].map((id) => map.hex(id)!.features.settlement)).toEqual(['minorCity', 'minorCity']);
+    // 도보 유닛이 모스크바 대도시 헥스로 들어가는 비용이 늪(도보 2 이상)이 아니다
+    const tt = map.terrain.hexTerrain as Record<string, { move: Record<string, number | string> }>;
+    const cost = Math.max(...map.hex('GB E1.28')!.terrains.map((t) => Number(tt[t]!.move['leg'])));
+    expect(cost).toBeLessThan(Number(tt['swamp']!.move['leg']));
+  });
+
   it('소련 보충표의 수정: 독일이 모스크바를 가지면 주사위 −3, 바스쿤차크·아스트라한을 점령하면 항공 보충 −1', () => {
     const feat = CB_FEATURES.find((f) => f.name.startsWith('1.13'))!;
     const roll = (prep: (s: GameState) => void, seed: number) => { const s = build('cbgb2-cb-7-3-7-4'); s.rng = { ...s.rng, seed } as typeof s.rng; prep(s); cbTakeRollSteps(); const lines = feat.beforeArrivals!(s, 'allied'); return { s, lines, step: cbTakeRollSteps()[0]! }; };
