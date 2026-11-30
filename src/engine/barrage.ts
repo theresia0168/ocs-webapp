@@ -28,6 +28,19 @@ export function hasSpotter(s: GameState, map: MapData, hex: HexId, side: Side, f
   return map.neighbors(hex).some((n) => combatUnitsAt(s, n, side).some((u) => !faction || faction.of(u.nationality) === faction.is));
 }
 
+const FACTION_KO: Record<string, string> = { American: '미군', Commonwealth: '영연방', German: '독일', Italian: '이탈리아' };
+
+/** 관측자가 없을 때 왜 없는지 — 인접한 아군이 다른 진영뿐이면 그렇다고 (Sicily II 1.8a), 아니면 인접 아군 없음. 관측자가 있으면 null */
+export function noSpotterReason(s: GameState, map: MapData, hex: HexId, side: Side, faction?: { of: (nationality: string | undefined) => string; is: string }): string | null {
+  if (hasSpotter(s, map, hex, side, faction)) return null;
+  if (faction && hasSpotter(s, map, hex, side)) {
+    const others = [...new Set(map.neighbors(hex).flatMap((n) => combatUnitsAt(s, n, side)).map((u) => faction.of(u.nationality)))];
+    const ko = (f: string) => FACTION_KO[f] ?? f;
+    return `인접 아군은 ${others.map(ko).join('·')} 진영뿐 — 관측자는 쏘는 쪽(${ko(faction.is)})과 같은 진영이어야 함 (1.8a)`;
+  }
+  return '목표에 인접한 아군 전투 유닛 없음 (10.0b)';
+}
+
 /** 게임 규칙에 진영(faction) 구분이 있으면 쏘는 쪽의 진영 (관측자도 같은 진영이어야 함, Sicily II 1.8a) */
 export function spotterFaction(ctx: Ctx, nationality: string | undefined): { of: (n: string | undefined) => string; is: string } | undefined {
   const of = ctx.rules.factionOf;
@@ -52,6 +65,8 @@ function densityRE(units: Unit[]): number {
 export interface BarrageOpts {
   fireType: FireType;
   spotted: boolean;
+  /** 관측자가 없는 이유 (기록·전투 창용, noSpotterReason) */
+  spotNote?: string | null;
   /** 항공기 모두 기지에서 10헥스 이내 (10.2b) */
   shortRange?: boolean;
   /** 전략 폭격기 포함 (14.1e) */
@@ -78,6 +93,7 @@ export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targe
   else if (cats.some((c) => c === 'Close' || c.startsWith('V'))) { col -= 1; notes.push('근접 지형 L1'); }
   const spotted = o.spotted && !o.strat;
   if (!spotted) { col -= 3; notes.push('관측 없음 L3'); }
+  const spotWhy = !spotted ? (o.strat ? '전략 폭격기 포함 — 항상 관측 없음 (14.1e)' : o.spotNote ?? undefined) : undefined;
   if (targets.some((u) => u.mode === 'strat')) { col += 3; notes.push('전략 이동 모드 R3'); }
   if (o.fireType === 'air' && o.shortRange && !o.strat) { col += 1; notes.push('단거리 R1'); }
   const dsh = densityShift(densityRE(targets));
@@ -109,8 +125,8 @@ export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targe
   if (waits) effect += ' — 잃을 유닛은 목표 쪽이 고름 (10.0a)';
   // 18.6a H: 이 포격으로 방어 유닛이 모두 없어졌으면 기록 (그 헥스로의 해안 강습은 ALT로 해결)
   else if (!combatUnitsAt(s, hex, targetSide).length) (s.barrageClearedHexes ??= []).push(hex);
-  const line = `포격 ${hex}: 포격력 ${+strength.toFixed(2)}, 열 ${colLabel(col)}${notes.length ? ' (' + notes.join(', ') + ')' : ''}, 굴림 ${r.total} → ${effect === '-' ? '효과 없음' : effect}`;
-  s.lastBarrage = { id: s.log.length, hex, side: otherSide(targetSide), fire: o.fireType === 'naval' ? 'naval' : o.fireType === 'air' ? 'air' : 'artillery', target: 'units', firers: o.firers ?? [], strength, startCol: colLabel(startCol), shifts: notes, col: colLabel(col), dice: [...r.dice], result: res, effect: effect === '-' ? '효과 없음' : effect, spotted };
+  const line = `포격 ${hex}: 포격력 ${+strength.toFixed(2)}, 열 ${colLabel(col)}${notes.length ? ' (' + notes.join(', ') + ')' : ''}, 굴림 ${r.total} → ${effect === '-' ? '효과 없음' : effect}${spotWhy ? ` · 관측 없음: ${spotWhy}` : ''}`;
+  s.lastBarrage = { id: s.log.length, hex, side: otherSide(targetSide), fire: o.fireType === 'naval' ? 'naval' : o.fireType === 'air' ? 'air' : 'artillery', target: 'units', firers: o.firers ?? [], strength, startCol: colLabel(startCol), shifts: notes, col: colLabel(col), dice: [...r.dice], result: res, effect: effect === '-' ? '효과 없음' : effect, spotted, ...(spotWhy ? { spotWhy } : {}) };
   logp(s, line);
   return line;
 }
@@ -219,7 +235,7 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
   logp(s, payBarrageSupply(s, ctx, firers, cost, plan));
   for (const u of firers) u.fired = true;
   s.barragedHexes.push(hex);
-  if (target === 'units') resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), firers: firers.map((u) => u.name) });
+  if (target === 'units') resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), spotNote: noSpotterReason(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), firers: firers.map((u) => u.name) });
   else resolveFacilityBarrage(s, ctx, hex, strength, target, side, 'artillery', firers.map((u) => u.name));
 }
 
@@ -255,7 +271,7 @@ export function navalBarrage(s: GameState, ctx: Ctx, shipIds: string[], hex: Hex
   if (target === 'units') {
     if (s.barragedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
     s.barragedHexes.push(hex);
-    resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'naval', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, ships[0]!.nationality)), firers: ships.map((x) => x.name) });
+    resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'naval', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, ships[0]!.nationality)), spotNote: noSpotterReason(s, ctx.map, hex, side, spotterFaction(ctx, ships[0]!.nationality)), firers: ships.map((x) => x.name) });
   } else {
     if (s.barragedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
     s.barragedHexes.push(hex);

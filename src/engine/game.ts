@@ -428,7 +428,7 @@ export interface GameState {
   /** 마지막 명령에서 굴린 주사위 눈 (화면 전용: 굴린 뒤 확인할 때까지 보여 줌) */
   lastRolls?: number[] | null;
   /** 방금 한 포격 판정 (화면 전용: 포격 창이 과정을 단계별로 보여 줌). id = 판정 때 기록 줄 위치 */
-  lastBarrage?: { id: number; hex: string; side: Side; fire: 'artillery' | 'naval' | 'air'; target: 'units' | 'port' | 'airbase' | 'trainbusting'; firers: string[]; strength: number; startCol: string; shifts: string[]; col: string; dice: number[]; result: string; effect: string; spotted?: boolean } | null;
+  lastBarrage?: { id: number; hex: string; side: Side; fire: 'artillery' | 'naval' | 'air'; target: 'units' | 'port' | 'airbase' | 'trainbusting'; firers: string[]; strength: number; startCol: string; shifts: string[]; col: string; dice: number[]; result: string; effect: string; spotted?: boolean; /** 관측자가 없는 이유 */ spotWhy?: string } | null;
   lastMission?: { side: Side; type: string; target: string; aircraftIds: string[]; logFrom: number; done: boolean; lines?: string[] } | null;
   /** 타이틀 규칙이 한 진영의 결정을 기다리는 중 (예: Sicily II 시나리오 5 공수 강하의 방어측 요격 선택). 그동안 그 진영의 titleCmd만 받는다 */
   titleWait?: { side: Side; text: string } | null;

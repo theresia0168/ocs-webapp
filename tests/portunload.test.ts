@@ -197,3 +197,20 @@ describe('사령부와 함께 도착 (any HQ)', () => {
     if (cw.length > 1) expect(at[0]).not.toBe(at[1]);
   });
 });
+
+describe('관측자 없는 이유 (10.0b, Sicily II 1.8a)', () => {
+  it('인접 아군이 다른 진영뿐이면 1.8a로, 아무도 없으면 10.0b로 알림', async () => {
+    const { noSpotterReason, spotterFaction } = await import('../src/engine/barrage');
+    const s = structuredClone(start());
+    const T = '40.07';
+    const nb = map.neighbors(T);
+    for (const u of s.units) if (u.hex && (u.hex === T || nb.includes(u.hex))) u.hex = '20.20';
+    const en = s.units.find((u) => u.side === 'axis' && u.kind !== 'transport' && !u.dead)!; en.hex = T;
+    const rn = spotterFaction(ctx, 'British');
+    expect(noSpotterReason(s, map, T, 'allied', rn)).toMatch(/10\.0b/);
+    const us = s.units.find((u) => u.side === 'allied' && u.nationality === 'American' && u.kind !== 'transport' && u.kind !== 'hq' && !u.dead)!;
+    us.hex = nb.find((h) => map.isLand(h))!; delete us.arrivesTurn;
+    expect(noSpotterReason(s, map, T, 'allied', rn)).toMatch(/미군 진영뿐 .*영연방.*1\.8a/);
+    expect(noSpotterReason(s, map, T, 'allied', spotterFaction(ctx, 'American'))).toBeNull();
+  });
+});
