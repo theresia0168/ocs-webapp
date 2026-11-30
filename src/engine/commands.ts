@@ -52,7 +52,7 @@ const REG = {
   resolveAllPending: (c: Ctx, s: GameState) => Actions.titleCmd(c, s, 'allPending'),
   eliminateUnit: noCtx(eliminateUnit), breakdown: Actions.breakdown,
   // 전투
-  attack: Actions.attack, beach: Actions.beach, defSupply: Actions.defSupply,
+  attack: Actions.attack, attackEmpty: Actions.attackEmpty, beach: Actions.beach, defSupply: Actions.defSupply,
   attackerChoice: Actions.attackerChoice, defenderChoice: Actions.defenderChoice, advance: Actions.advance,
   rollSurprise: Actions.rollSurprise, rollCombat: Actions.rollCombat, resultStep: Actions.resultStep, chooseLoss: Actions.chooseLoss, chooseDisplace: Actions.chooseDisplace, placeArrivedSupply: Actions.placeArrivedSupply, placeRepl: Actions.placeRepl,
   // 옛 기보 호환: Sicily II 3.3d 명령은 이제 titleCmd('airborneTrade'·'airborneSkip') — 옛 이름은 넘겨 주기만
@@ -117,7 +117,7 @@ export const isCommand = (x: unknown): x is Command =>
 /** 명령 실행 → 새 상태 (규칙 위반이면 RuleError). 고를 것이 없는 전투 단계는 바로 처리 (되돌리기 한 번에 묶임) */
 const LOSS_OK = new Set<string>(['chooseLoss', 'airPick', 'airAuto', 'chooseReturn', 'chooseIntercept', 'chooseBaseDefense', 'chooseMissionAbort', 'setPortHits', 'setShipping', 'setGroundSupport', 'toggleSupplyPrefer']);
 /** 도착 전 증원을 거르는 명령 (13.6) — 유닛·함선을 움직이거나 싣거나 모드를 바꾸는 것 */
-const NOT_YET_CMDS = new Set<string>(['moveUnits', 'overrun', 'changeMode', 'releaseReserve', 'modeBatch', 'placeFromBox', 'boxToMap', 'mapToBox', 'rail', 'sea', 'lstPort', 'ferry', 'loadTruck', 'unloadTruck', 'moveShip', 'loadLC', 'land', 'portUnload', 'breakout', 'attack', 'artillery', 'naval', 'setupMove']);
+const NOT_YET_CMDS = new Set<string>(['moveUnits', 'overrun', 'changeMode', 'releaseReserve', 'modeBatch', 'placeFromBox', 'boxToMap', 'mapToBox', 'rail', 'sea', 'lstPort', 'ferry', 'loadTruck', 'unloadTruck', 'moveShip', 'loadLC', 'land', 'portUnload', 'breakout', 'attack', 'attackEmpty', 'artillery', 'naval', 'setupMove']);
 export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   if (!isCommand(c)) throw new RuleError('알 수 없는 명령');
   const f = REG[c.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;

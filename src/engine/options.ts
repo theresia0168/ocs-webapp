@@ -22,6 +22,7 @@ export interface OptionalRule {
 
 /** OCS 21장 공용 선택 규칙 중 엔진에 넣은 것 — 모든 타이틀의 새 게임 화면에 (기본 꺼짐). 타이틀이 같은 id를 optionalRules에 두면 그쪽이 우선 */
 export const CORE_OPTIONALS: OptionalRule[] = [
+  { id: '21.8', group: 'core', default: false, text: '21.8 Attacking Empties — 전투 단계에 적이 없는 인접 헥스도 공격: 공격 보급을 평소대로 내고 굴림 없이 그 헥스로 전진 (돌파 없음). 그 턴에 공수 강하한 유닛은 보급 없이' },
   { id: '21.4', group: 'core', default: false, text: '21.4 Long Range Air — 항속의 1/2보다 멀리 날아간 항공기는 공중전 등급 −1, 그런 기체가 낀 포격은 열 왼쪽 1, 그만큼 기지 이동한 전투기는 비활성' },
   { id: '21.2', group: 'core', default: false, text: '21.2 Proportional Loss — 스텝을 잃은 여러 스텝 유닛은 9.11d의 반감 대신 전투력 × 남은 스텝 / 원래 스텝 (반올림, 공격·방어 모두)' },
 ];

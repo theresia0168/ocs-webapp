@@ -703,6 +703,7 @@ export function mapToBox(ctx: Ctx, prev: GameState, unitIds: string[], shipIds: 
 export const Actions = {
   // 전투
   attack: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, o: Parameters<typeof C.declareAttack>[4] = {}) => act(p, (s) => { finishActive(s); C.declareAttack(s, ctx, ids, hex, o); }),
+  attackEmpty: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, plan?: Parameters<typeof C.attackEmpty>[4]) => act(p, (s) => { finishActive(s); C.attackEmpty(s, ctx, ids, hex, plan); }),
   beach: (ctx: Ctx, p: GameState, lcId: string, hex: HexId, o: Parameters<typeof C.beachAssault>[4] = {}) => act(p, (s) => { finishActive(s); C.beachAssault(s, ctx, lcId, hex, o); }),
   /** 타이틀 전용 명령 (GameRules.titleCommand) */
   titleCmd: (ctx: Ctx, p: GameState, id: string, ...args: Array<string | number>) => {

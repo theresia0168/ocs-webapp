@@ -11,7 +11,7 @@ import {
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { autoDisplace, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { autoResolveLosses, barrageCost, barrageTargetHexes, noSpotterReason, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
-import { featureOn, optionOn } from './engine/options';
+import { coreOn, featureOn, optionOn } from './engine/options';
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, towsGlider, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue, replEntryHexes, replCountersAt } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
@@ -19,6 +19,7 @@ import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalT
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit, landedTransportBlock, hasZoc,
+  canAttack,
 } from './engine/units';
 import { loadCounters } from './scenarios/counters';
 import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView';
@@ -1887,6 +1888,17 @@ function renderActions(): void {
       const adj = game.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u) && u.hex && hexDistance(u.hex, selHex!) === 1);
       const why = game.attackedHexes.includes(selHex) ? '이번 단계에 이미 공격받은 헥스 (9.1c)' : adj.length ? '인접한 아군이 모두 공격할 수 없음' : '인접한 아군 전투 유닛이 없음';
       parts.push(`<div><b>${selHex}</b>: 공격할 수 없음 — ${why}</div>` + (game.attackedHexes.includes(selHex) ? '' : adj.map((u) => `<div class="muted">· ${esc(u.name)} — ${esc(attackerIssue(game, ctx, u, selHex!) ?? '')}</div>`).join('')));
+    }
+    // 21.8 Attacking Empties (선택 규칙): 적 전투 유닛이 없는 인접 헥스를 고르면 빈 헥스 공격 버튼
+    if (!t && selHex && coreOn(game, '21.8') && map.isLand(selHex) && !combatUnitsAt(game, selHex, otherSide(side)).length && !game.attackedHexes.includes(selHex)) {
+      const ex = st.id === 'ex.combat';
+      const adj = game.units.filter((u) => u.side === side && onMap(u) && u.hex && hexDistance(u.hex, selHex!) === 1 && canAttack(u) && !u.attacked && (!ex || u.released || u.mode === 'exploit'));
+      const picked = selUnits().filter((u) => adj.includes(u));
+      const use = picked.length ? picked : adj;
+      if (use.length) {
+        const cost = use.filter((u) => u.droppedTurn !== game.pos.turn).reduce((a, u) => a + Math.max(1, stepsLeft(u)), 0);
+        parts.push(`<div><b>${selHex}</b>: 적 전투 유닛 없음 — 빈 헥스 공격 (21.8)</div><div class="muted">${use.map((u) => esc(u.name)).join(', ')}${picked.length ? '' : ' (인접한 공격 가능 유닛 전부 — 일부만 하려면 유닛을 골라 체크)'} · 공격 보급 ${fmtTokens(cost)} (스텝당 1T${cost < use.reduce((a, u) => a + Math.max(1, stepsLeft(u)), 0) ? ', 이번 턴 공수 강하 유닛은 없음 21.8c' : ''}) · 굴림·돌파 없이 그 헥스로 전진</div><div class="btns">${btn(`빈 헥스 공격 → ${selHex}`, `atkEmpty:${use.map((u) => u.id).join(',')}`)}</div>`);
+      }
     }
     if (!t && !tg.size) parts.push(`<div class="muted">공격할 수 있는 적 헥스 없음${game.attackedHexes.length ? ` (이번 단계에 공격받은 헥스 ${game.attackedHexes.length}곳은 회색, 9.1c)` : ''} — '다음 단계 ▶'</div>`);
     else if (!t) parts.push(`<div class="pick">▶ 빨간 테두리 = 공격할 수 있는 적 헥스 ${tg.size}곳. 클릭하면 공격할 수 있는 유닛이 모두 골라지고, 빼고 싶은 유닛은 체크를 풀면 됩니다${game.attackedHexes.length ? ` · 회색 = 이번 단계에 공격받은 헥스 ${game.attackedHexes.length}곳 (9.1c)` : ''}</div>`);
@@ -4237,6 +4249,7 @@ async function onAct(a: string): Promise<void> {
     case 'pfold': pendingFoldKey = x === 'close' ? ($('pending').querySelector('h3')?.textContent ?? '결정 대기').trim() : null; render(); break;
     case 'afold': { const ac = game.airCombat ?? game.lastAirCombat; airFoldKey = x === 'close' && ac ? `${game.airCombat ? 'L' : 'D'}|${ac.mission.target}|${ac.initIds.join(',')}` : null; render(); break; }
     case 'airclose': if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); render(); break;
+    case 'atkEmpty': if (selHex) run(cmd('attackEmpty', x!.split(','), selHex)); break;
     case 'brclose': brClosed = game.lastBarrage?.id ?? -1; render(); break;
     case 'rvnext': { const k = a.slice(7); reveal.set(k, revealN(k) + 1); render(); break; }
     case 'rvall': { const [k, n] = a.slice(6).split(':'); reveal.set(k!, Number(n)); render(); break; }

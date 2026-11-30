@@ -224,6 +224,39 @@ function bestAR(list: Unit[]): Unit {
 }
 
 /** 공격 선언 → 보급 → 승산 → 기습 → 판정. 결과는 s.pending에 남는다 */
+/** 빈 헥스 공격 (선택 규칙 21.8): 적 유닛이 없는(적 전투 유닛이 없는) 인접 헥스를 공격 — 공격 보급은 평소대로 내고(21.8b),
+ * 굴림·돌파 결과 없이 고른 유닛이 그 헥스로 전진. 이번 턴 공수 강하한 유닛은 보급 없이(21.8c). 비전투 유닛만 있으면 9.14 특수 전투 */
+export function attackEmpty(s: GameState, ctx: Ctx, attackerIds: string[], hex: HexId, plan?: SupplyPlan): void {
+  if (!coreOn(s, '21.8')) throw new RuleError('빈 헥스 공격은 선택 규칙 21.8을 켠 판에서만');
+  if (s.pending) throw new RuleError('처리 중인 전투가 있음');
+  const step = currentStep(s.pos);
+  if (step.id !== 'cb.combat' && step.id !== 'ex.combat') throw new RuleError('전투 단계가 아님 (21.8a)');
+  const attackers = attackerIds.map((id) => unitById(s, id));
+  if (!attackers.length) throw new RuleError('공격 유닛을 고르세요');
+  const side = attackers[0]!.side;
+  if (combatUnitsAt(s, hex, otherSide(side)).length) throw new RuleError('적 전투 유닛이 있는 헥스 — 보통 공격으로');
+  if (!ctx.map.isLand(hex)) throw new RuleError('육지 헥스만');
+  if (s.attackedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 단계에 이미 공격받음 (9.1c)');
+  if (ctx.rules.factionOf && new Set(attackers.map((u) => ctx.rules.factionOf!(u.nationality))).size > 1) throw new RuleError('한 공격에는 같은 진영 유닛만 (Sicily II 1.8a)');
+  for (const u of attackers) {
+    if (u.side !== side || !onMap(u)) throw new RuleError(`${u.name}: 같은 진영의 지도 위 유닛만`);
+    if (!canAttack(u)) throw new RuleError(`${u.name}: 공격 불가 (4.4, 9.1e)`);
+    if (u.attacked) throw new RuleError(`${u.name}: 이번 전투 단계에 이미 공격함 (9.1c)`);
+    if (hexDistance(u.hex!, hex) !== 1) throw new RuleError(`${u.name}: 인접하지 않음`);
+    if (!canEnterForCombat(ctx.map, u.hex!, hex, face(u).mobility, false, { weather: s.weather, side })) throw new RuleError(`${u.name}: 이동으로 들어갈 수 없는 헥스 (9.1f)`);
+    if (step.id === 'ex.combat' && !(u.released || u.mode === 'exploit')) throw new RuleError(`${u.name}: 돌파 페이즈에는 해제된 예비·돌파 모드 유닛만 (11.0a)`);
+  }
+  const free = attackers.filter((u) => u.droppedTurn === s.pos.turn); // 21.8c
+  const pay = attackers.filter((u) => !free.includes(u));
+  const notes = pay.length ? payAttackSupply(s, ctx, pay, plan) : [];
+  pruneDumps(s);
+  const from = [...new Set(attackers.map((u) => u.hex!))];
+  for (const u of attackers) { u.hex = hex; u.attacked = true; }
+  s.attackedHexes.push(hex);
+  logp(s, `빈 헥스 공격 (21.8): ${attackers.map((u) => u.name).join(', ')} ${from.join('·')} → ${hex} — 전투 굴림·돌파 없음${notes.length ? ` · ${notes.join(' · ')}` : ''}${free.length ? ` · 이번 턴 공수 강하 유닛은 보급 없음 (21.8c): ${free.map((u) => u.name).join(', ')}` : ''}`);
+  if (enemyNonCombatAt(s, ctx.map, hex, side)) specializedCombat(s, ctx, hex, side, true); // 9.14
+}
+
 export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex: HexId, opts: { overrun?: boolean; arAttacker?: string; arDefender?: string; defenderWithhold?: boolean; askDefender?: boolean; beach?: string; supplyPlan?: SupplyPlan } = {}): void {
   if (s.pending) throw new RuleError('처리 중인 전투가 있음');
   s.lastCombat = null;

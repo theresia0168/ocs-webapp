@@ -301,3 +301,30 @@ describe('21.4 Long Range Air (선택 규칙)', () => {
     expect(s.lastBarrage!.shifts).toContain('장거리 L1 (21.4)');
   });
 });
+
+describe('21.8 Attacking Empties (선택 규칙)', () => {
+  it('켠 판에서 전투 단계에 적 없는 인접 헥스로 보급을 내고 굴림 없이 전진, 끈 판은 거절', async () => {
+    const { canAttack } = await import('../src/engine/units');
+    const { PLAYER_TURN } = await import('../src/engine/sequence');
+    const s0 = structuredClone(start());
+    const side = 'allied' as const;
+    s0.pos = { ...s0.pos, playerTurn: s0.pos.firstPlayer === 'allied' ? 1 : 2, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.combat') };
+    const u = s0.units.find((x) => x.side === side && x.hex === FF && !x.dead && x.kind === 'combat' && (x.faces.combat?.strength ?? 0) > 0 && x.faces.combat?.attackCapable)!;
+    expect(u).toBeTruthy();
+    const H = '40.10';
+    for (const x of s0.units) if (x.hex && (x.hex === H || map.neighbors(H).includes(x.hex))) x.hex = '20.20';
+    u.hex = H; u.orientation = 'combat'; u.mode = null; u.attacked = false; delete u.arrivesTurn;
+    expect(canAttack(u)).toBe(true);
+    const empty = map.neighbors(u.hex!).find((h) => map.isLand(h) && !s0.units.some((x) => x.hex === h && x.side !== side && !x.dead))!;
+    expect(empty).toBeTruthy();
+    expect(() => applyCommand(ctx, s0, cmd('attackEmpty', [u.id], empty))).toThrow(/21\.8/);
+    const s = structuredClone(s0); s.optionals = ['21.8'];
+    let n: GameState;
+    n = applyCommand(ctx, s, cmd('attackEmpty', [u.id], empty));
+    const m = n.units.find((x) => x.id === u.id)!;
+    expect(m.hex).toBe(empty);
+    expect(m.attacked).toBe(true);
+    expect(n.log.some((l) => l.includes('빈 헥스 공격 (21.8)'))).toBe(true);
+    expect(() => applyCommand(ctx, n, cmd('attackEmpty', [m.id], map.neighbors(empty)[0]!))).toThrow();
+  });
+});
