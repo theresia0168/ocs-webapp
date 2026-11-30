@@ -77,14 +77,15 @@ export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: numb
 
 // ---------------- 해상 수송 (19.0f) ----------------
 
-export function portCapacityT(s: GameState, ctx: Ctx, hex: HexId, side: Side, forTrace = false): number {
+/** cloak = 21.12b Cloak of Night (해상 수송만): 적 ZOC 안 항구도 지금 용량까지 — 대신 해상 수송량 4배 */
+export function portCapacityT(s: GameState, ctx: Ctx, hex: HexId, side: Side, forTrace = false, cloak = false): number {
   if (lstPortAt(s, hex, side) && !ctx.map.hex(hex)?.features.port) return 4; // 18.4f D: 1 SP 항구
   const h = ctx.map.hex(hex);
   if (!h?.features.port && !h?.features.ports) return 0;
   const ps = s.ports[hex];
   if (ps && ps.owner && ps.owner !== side) return 0;
   // 19.0a 적 ZOC면 폐쇄 (일반 보급만 무효화 가능)
-  if (inEnemyZoc(s, ctx.map, side, hex)) {
+  if (!cloak && inEnemyZoc(s, ctx.map, side, hex)) {
     if (!forTrace || !combatUnitsAt(s, hex, side).length) return 0;
   }
   return ctx.rules.portCapacityT(ctx.map, hex, ps?.hits ?? 0);
@@ -111,29 +112,34 @@ export function seaShip(s: GameState, ctx: Ctx, unitIds: string[], tokens: numbe
   }
   if (isBox(from) && isBox(to)) throw new RuleError('박스 사이 이동은 해상 수송 대상이 아님');
   { const why = ctx.rules.seaRouteBlocked?.(s, side, from, to, load); if (why) throw new RuleError(why); }
-  const capFrom = isBox(from) ? Infinity : portCapacityT(s, ctx, from, side) - (s.ports[from]?.usedT ?? 0);
-  const capTo = isBox(to) ? Infinity : portCapacityT(s, ctx, to, side) - (s.ports[to]?.usedT ?? 0);
+  // 21.12b Cloak of Night: 적 ZOC로 닫힌 항구도 지금 용량까지 오가지만, 해상 수송량을 평소의 4배 씀 (밤 수송)
+  const cloak = coreOn(s, '21.12b');
+  const pcap = (h: HexId) => portCapacityT(s, ctx, h, side, false, cloak);
+  const night = cloak && [from, to].filter((h) => !isBox(h) && inEnemyZoc(s, ctx.map, side, h));
+  const mult = night && night.length ? 4 : 1;
+  const capFrom = isBox(from) ? Infinity : pcap(from) - (s.ports[from]?.usedT ?? 0);
+  const capTo = isBox(to) ? Infinity : pcap(to) - (s.ports[to]?.usedT ?? 0);
   const single = units.length === 1 && !tokens; // 19.0a 큰 유닛 하나는 전체 용량으로
   if (!single && (load > capFrom || load > capTo)) throw new RuleError(`항구 용량 부족 (출발 ${capFrom}T, 도착 ${capTo}T, 필요 ${load}T)`);
   // 19.0a: 용량보다 큰 유닛 하나는, 그 페이즈에 아무도 안 쓴 용량 > 0 항구에서 전체 용량을 써서 (그 항구의 유일한 싣기·내리기)
   for (const [p, c] of [[from, capFrom], [to, capTo]] as const) {
     if (!single || isBox(p) || load <= c) continue;
-    if (portCapacityT(s, ctx, p, side) <= 0) throw new RuleError(`${p}: 항구 용량 0`);
+    if (pcap(p) <= 0) throw new RuleError(`${p}: 항구 용량 0`);
     if (s.ports[p]?.usedT) throw new RuleError(`${p}: 용량보다 큰 유닛은 그 페이즈에 아무도 쓰지 않은 항구에서만 (19.0a)`);
   }
   const cap = ctx.rules.seaCap(s, side) * 4 - s.seaCapUsed[side] * 4;
-  if (load > cap) throw new RuleError(`해상 수송량 부족 (남음 ${cap}T)`);
+  if (load * mult > cap) throw new RuleError(`해상 수송량 부족 (남음 ${cap}T${mult > 1 ? `, 적 ZOC 항구 ${(night || []).join('·')}라 ${load}T × 4 = ${load * mult}T 필요 — 21.12b` : ''})`);
   if (tokens) {
     const acc = dumpsAt(s, from, side).filter((d) => !d.onUnitId).map((d) => ({ dump: d, via: null }));
     if (!payTokens(acc, tokens)) throw new RuleError('출발 항구 보급 부족');
     s.dumps.push({ id: `D${s.nextId++}`, side, hex: to, tokens, movedBy: 'sea' });
   }
-  for (const p of [from, to]) { if (isBox(p)) continue; const ps = s.ports[p] ?? (s.ports[p] = { owner: side, hits: 0, usedT: 0 }); const c = portCapacityT(s, ctx, p, side); ps.usedT += single && load > c - ps.usedT ? c : load; } // 19.0a 큰 유닛 하나는 전체 용량 (예전 Infinity는 저장하면 null이 됨)
-  s.seaCapUsed[side] += load / 4;
+  for (const p of [from, to]) { if (isBox(p)) continue; const ps = s.ports[p] ?? (s.ports[p] = { owner: side, hits: 0, usedT: 0 }); const c = pcap(p); ps.usedT += single && load > c - ps.usedT ? c : load; } // 19.0a 큰 유닛 하나는 전체 용량 (예전 Infinity는 저장하면 null이 됨)
+  s.seaCapUsed[side] += (load * mult) / 4;
   ctx.rules.afterSeaShip?.(s, side, from, to, load);
   for (const u of units) { u.hex = to; u.moved = true; u.phaseStartHex = to; u.transportUsed = 'sea'; }
   const nm = (h: string) => (isBox(h) ? `${h.slice(4)} 박스` : h);
-  logp(s, `해상 수송: ${nm(from)} → ${nm(to)} (${load}T 환산${tokens ? `, 보급 ${tokens}T` : ''}) — 남은 수송량 ${ctx.rules.seaCap(s, side) * 4 - s.seaCapUsed[side] * 4}T`);
+  logp(s, `해상 수송: ${nm(from)} → ${nm(to)} (${load}T 환산${tokens ? `, 보급 ${tokens}T` : ''}${mult > 1 ? `, 적 ZOC 항구 ${(night || []).join('·')} 밤 수송 — 해상 수송량 ×4 = ${load * mult}T, 21.12b` : ''}) — 남은 수송량 ${ctx.rules.seaCap(s, side) * 4 - s.seaCapUsed[side] * 4}T`);
 }
 
 // ---------------- 수송 유닛 (13.2) ----------------

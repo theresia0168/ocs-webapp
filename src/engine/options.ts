@@ -22,6 +22,7 @@ export interface OptionalRule {
 
 /** OCS 21장 공용 선택 규칙 중 엔진에 넣은 것 — 모든 타이틀의 새 게임 화면에 (기본 꺼짐). 타이틀이 같은 id를 optionalRules에 두면 그쪽이 우선 */
 export const CORE_OPTIONALS: OptionalRule[] = [
+  { id: '21.12b', group: 'core', default: false, text: '21.12b Cloak of Night — 적 ZOC 안 항구도 해상 수송은 지금 용량까지 오갈 수 있음 (19.0a의 폐쇄 대신). 그 항구를 오가는 해상 수송은 해상 수송량을 4배로 씀' },
   { id: '21.12c', group: 'core', default: false, text: '21.12c Strat Column Spacing — 이동 단계를 끝낼 때 한 헥스의 전략 이동 모드 유닛은 3 RE까지 (다단계 유닛 하나·편제 하나면 예외)' },
   { id: '21.12d', group: 'core', default: false, text: '21.12d Strat Direct Draw — 전략 이동 모드 유닛은 보급원에서 직접 보급(12.3a)이 닿는 헥스에서 이동을 끝냄 (사령부 보급 안 됨)' },
   { id: '21.12e', group: 'core', default: false, text: '21.12e Air Transport DRMs — 공수 강하 성공 굴림에 헥스의 아주 막힌 지형 −1, 극히 막힌 지형 −2' },

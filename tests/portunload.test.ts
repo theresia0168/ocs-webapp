@@ -432,3 +432,32 @@ describe('21.9 Reactive Artillery (선택 규칙)', () => {
     expect(artilleryIssue(s, art, tgt) ?? '').not.toMatch(/7\.0a/);
   });
 });
+
+describe('21.12b Cloak of Night (선택 규칙)', () => {
+  it('적 ZOC 항구: 끈 판은 해상 수송 불가, 켠 판은 지금 용량까지 — 해상 수송량 4배', async () => {
+    const { seaShip } = await import('../src/engine/logistics');
+    const { enemyZoc } = await import('../src/engine/movement');
+    const s0 = structuredClone(start());
+    const side = 'allied' as const;
+    const ports = [...map.hexes.keys()].filter((h) => map.hex(h)!.features.port && (!SICILY2_RULES.portUsable || SICILY2_RULES.portUsable(h, side)) && SICILY2_RULES.portCapacityT(map, h, 0) >= 4);
+    const [A, B] = [ports[0]!, ports.find((h) => h !== ports[0])!];
+    for (const x of s0.units) if (x.hex === A || x.hex === B || map.neighbors(B).includes(x.hex ?? '')) x.hex = '20.20';
+    for (const h of [A, B]) s0.ports[h] = { owner: side, hits: 0, usedT: 0 };
+    const u = s0.units.find((x) => x.side === side && x.kind === 'combat' && x.re <= 1 && !x.dead && x.hex === FF) ?? s0.units.find((x) => x.side === side && x.kind === 'combat' && x.re <= 1 && !x.dead)!;
+    Object.assign(u, { hex: A, orientation: 'move', mode: null, mpSpent: 0, moved: false }); delete u.arrivesTurn;
+    // B 옆에 적 전투 유닛 (ZOC)
+    const nb = map.neighbors(B).find((h) => map.isLand(h))!;
+    const foe = s0.units.find((x) => x.side === 'axis' && x.kind === 'combat' && !x.dead && x.hex && !x.hex.includes(':'))!;
+    foe.hex = nb; foe.orientation = 'combat'; foe.mode = null;
+    expect(enemyZoc(s0, map, side).has(B)).toBe(true);
+    s0.seaCapUsed[side] = 0;
+    const off = structuredClone(s0);
+    expect(() => seaShip(off, ctx, [u.id], 0, A, B)).toThrow(/용량/);
+    const on = structuredClone(s0); on.optionals = ['21.12b'];
+    seaShip(on, ctx, [u.id], 0, A, B);
+    expect(on.units.find((x) => x.id === u.id)!.hex).toBe(B);
+    const load = on.ports[A]!.usedT; // 항구 용량은 평소대로
+    expect(on.seaCapUsed[side] * 4).toBe(load * 4);
+    expect(on.log.at(-1)?.text ?? JSON.stringify(on.log.at(-1))).toMatch(/21\.12b/);
+  });
+});
