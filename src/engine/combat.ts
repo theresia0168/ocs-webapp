@@ -517,7 +517,12 @@ function doRetreat(s: GameState, ctx: Ctx, units: Unit[], opt: RetreatOption, as
       for (const u of alive) if (u.mode === 'strat') { logp(s, `  ${u.name}: 전략 이동 모드로 적 ZOC 후퇴 → 제거 (5.8a)`); u.dead = true; u.hex = null; }
       alive = alive.filter((u) => !u.dead);
     }
-    if (i === 1) dgHex(s, h, side); // 9.12a·5.10a B: 둘째 헥스에 들어가는 순간 DG — 그 헥스에 원래 있던 아군 전투 유닛도
+    if (i === 1) {
+      // 9.12a·5.10a B: 둘째 헥스에 들어가는 순간 DG — 그 헥스에 원래 있던 아군 전투 유닛도 (5.10a: 헥스의 모든 전투 유닛)
+      const others = unitsAt(s, h).filter((u) => u.side === side && isCombatUnit(u) && !alive.includes(u) && u.mode !== 'dg');
+      dgHex(s, h, side);
+      logp(s, `  ${h}: 후퇴 둘째 헥스 → DG (9.12a)${others.length ? ` — 그 헥스에 있던 ${others.map((u) => u.name).join(', ')}도 DG (5.10a: 헥스의 모든 전투 유닛)` : ''}`);
+    }
     if (zoc.has(h)) {
       const wasDg = alive.filter((u) => dgBefore.has(u));
       if (wasDg.length && askLoss) { zocLoss++; for (const u of wasDg) zocCand.add(u); }

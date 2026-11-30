@@ -3202,6 +3202,7 @@ describe('DG가 일어난 헥스 (5.10a·c)', () => {
     expect(U('d').mode).toBe('dg');
     expect(U('f').mode).toBe('dg');
     expect(U('t').mode).toBe(null);
+    expect(s.log.join(' ')).toMatch(/후퇴 둘째 헥스 → DG \(9\.12a\) — 그 헥스에 있던 .*도 DG \(5\.10a/); // 왜 DG인지 기록에
   });
 });
 
