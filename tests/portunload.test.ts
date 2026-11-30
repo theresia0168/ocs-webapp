@@ -559,3 +559,29 @@ describe('21.10 Supply Caches (선택 규칙)', () => {
     expect(beginGame(ctx, on).caches).toEqual({ axis: 1, allied: 1 });
   });
 });
+
+describe('21.10b Forage (선택 규칙)', () => {
+  it('보급이 끊긴 사령부가 캐시 하나로 던지기 범위 안 전투 유닛을 일반 보급 — 한 번만', async () => {
+    const { planSupplyPhase, runSupplyPhase } = await import('../src/engine/supply');
+    const s = structuredClone(start());
+    s.optionals = ['21.10']; s.caches = { allied: 1, axis: 1 };
+    const hq = s.units.find((u) => u.side === 'allied' && u.kind === 'hq' && !u.dead)!;
+    const cu = s.units.find((u) => u.side === 'allied' && u.kind === 'combat' && !u.dead && u.steps === 1)!;
+    // 섬 서쪽 끝 외딴 곳: 보급원·저장소에서 멀리
+    const H = [...map.hexes.keys()].filter((h) => map.isLand(h) && Number(h.split('.')[0]) <= 8 && map.neighbors(h).filter((n) => map.isLand(n)).length >= 3).sort()[0]!;
+    const N = map.neighbors(H).find((h) => map.isLand(h))!;
+    for (const x of s.units) if (x.hex === H || x.hex === N) x.hex = '20.20';
+    for (const [u, h] of [[hq, H], [cu, N]] as const) { u.hex = h; delete u.arrivesTurn; u.mode = null; u.outOfSupply = false; u.ateOffMap = false; }
+    s.dumps = s.dumps.filter((d) => !d.hex || !map.hex(d.hex) || Number(d.hex.split('.')[0]) > 20);
+    const p = planSupplyPhase(s, ctx, 'allied');
+    expect(p.forageCand).toContain(hq.id);
+    const off = structuredClone(s); off.supplyPlan = p; runSupplyPhase(off, ctx, 'allied');
+    expect(off.units.find((u) => u.id === cu.id)!.outOfSupply).toBe(true);
+    const on = structuredClone(s); on.supplyPlan = { ...p, forage: [hq.id] }; runSupplyPhase(on, ctx, 'allied');
+    expect(on.units.find((u) => u.id === cu.id)!.outOfSupply).toBe(false);
+    expect(on.caches!.allied).toBe(0);
+    expect(on.units.find((u) => u.id === hq.id)!.foraged).toBe(true);
+    on.caches!.allied = 1;
+    expect(planSupplyPhase(on, ctx, 'allied').forageCand ?? []).not.toContain(hq.id); // 첫 턴만
+  });
+});

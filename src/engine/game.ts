@@ -495,7 +495,7 @@ export interface GameState {
   /** 플레이어가 고른 '먼저 낼' 보급 저장소 헥스 (보급 지출은 소유자가 고름) */
   supplyPrefer?: HexId[];
   /** 보급 페이즈 계획: SP를 쓸 수 있는 후보와 플레이어가 뺀 유닛 (단계를 나갈 때 처리) */
-  supplyPlan?: { side: Side; refill: Array<{ id: string; cost: string }>; feed: Array<{ id: string; cost: string }>; skip: string[] };
+  supplyPlan?: { side: Side; refill: Array<{ id: string; cost: string }>; feed: Array<{ id: string; cost: string }>; skip: string[]; /** 21.10b Forage 후보 사령부 · 고른 것 */ forageCand?: string[]; forage?: string[] };
   /** 아직 확인하지 않은 알림 (UI가 꺼내 간다) */
   notices?: Notice[];
   /** 시나리오 시작 굴림을 했는지 (1.10a 항구 피해 등) */

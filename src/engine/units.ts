@@ -103,6 +103,8 @@ export interface Unit extends UnitDef {
   outOfSupply: boolean;
   /** 지난 보급 페이즈에 일반 보급이 끊겨 지도의 보급 포인트로 먹고 버팀 (12.6c) — 12.8e 첫 턴 면제가 없음 */
   ateOffMap?: boolean;
+  /** 21.10b: 이번에 보급이 끊긴 뒤 이미 Forage를 씀 (다시 일반 보급이 닿으면 풀림) */
+  foraged?: boolean;
   /** 공수 강하로 내린 턴 (12.6h: 그 턴에는 일반 보급 추적이 필요 없음) */
   droppedTurn?: number;
   /** 이번 페이즈 MP 사용, 이동 완료 여부 (6.1g) */

@@ -720,6 +720,17 @@ export function toggleSupplySkip(prev: GameState, unitId: string): GameState {
   return s;
 }
 
+/** 보급 페이즈: 이 사령부의 Forage(21.10b, 보급 캐시 하나)를 켜고 끔 */
+export function toggleForage(prev: GameState, hqId: string): GameState {
+  const s = clone(prev);
+  const p = s.supplyPlan;
+  if (!p?.forageCand?.includes(hqId)) throw new RuleError('Forage를 쓸 수 있는 사령부가 아님 (21.10b)');
+  const f = p.forage ?? [];
+  if (!f.includes(hqId) && f.length >= (s.caches?.[p.side] ?? 0)) throw new RuleError(`보급 캐시가 ${s.caches?.[p.side] ?? 0}개뿐 (21.10)`);
+  p.forage = f.includes(hqId) ? f.filter((x) => x !== hqId) : [...f, hqId];
+  return s;
+}
+
 /** 보급 지출을 먼저 할 저장소 헥스를 켜고 끔 (12.0: 어느 저장소에서 낼지는 소유자가 고름) */
 export function toggleSupplyPrefer(prev: GameState, hex: HexId): GameState {
   const s = clone(prev);
@@ -788,7 +799,7 @@ export const Actions = {
   defenderChoice: (ctx: Ctx, p: GameState, ch: C.SideChoice) => act(p, (s) => C.defenderChoice(s, ctx, ch)),
   advance: (ctx: Ctx, p: GameState, ids: string[]) => act(p, (s) => C.advanceAfterCombat(s, ctx, ids)),
   // 포격
-  artillery: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, target: 'units' | B.FacilityTarget = 'units', plan?: Record<string, number>, shells = 0) => act(p, (s) => B.artilleryBarrage(s, ctx, ids, hex, target, plan, shells)),
+  artillery: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, target: 'units' | B.FacilityTarget = 'units', plan?: Record<string, number>, shells = 0, partial?: number) => act(p, (s) => B.artilleryBarrage(s, ctx, ids, hex, target, plan, shells, partial)),
   naval: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, target: Parameters<typeof B.navalBarrage>[4]) => act(p, (s) => B.navalBarrage(s, ctx, ids, hex, target)),
   // 항공
   refit: (ctx: Ctx, p: GameState, base: string, ids: string[]) => act(p, (s) => A.refit(s, ctx, base, ids)),

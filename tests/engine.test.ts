@@ -340,6 +340,11 @@ describe('포격·항공·상륙', () => {
     expect(h.dumps[0]!.tokens).toBe(7); // 3T − 캐시 2T = 1T
     expect(h.caches!.allied).toBe(0);
     expect(h.log.join(' ')).toMatch(/21\.10a/);
+    // 부분 포격력: Shells를 쓸 때만
+    const g2 = structuredClone(g); g2.caches = { allied: 1, axis: 1 };
+    expect(() => Actions.artillery(ctx, structuredClone(g2), ['art'], '5.08', 'units', undefined, 0, 10)).toThrow(/21\.10a/);
+    const h2 = Actions.artillery(ctx, g2, ['art'], '5.08', 'units', undefined, 1, 10);
+    expect(h2.log.join(' ')).toMatch(/포격력 20 중 10만/);
   });
   it('포격 목표 헥스 먼저: 사거리 안 적 헥스와 쏠 수 있는 포병, 쏜 뒤에는 빠짐', async () => {
     const { barrageTargetHexes, artilleryIssue } = await import('../src/engine/barrage');

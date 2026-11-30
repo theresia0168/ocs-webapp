@@ -215,7 +215,7 @@ export function resolveFacilityBarrage(s: GameState, ctx: Ctx, hex: HexId, stren
 
 // ---------------- 포병 포격 (10.1) ----------------
 
-export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex: HexId, target: 'units' | FacilityTarget = 'units', plan?: SupplyPlan, shells = 0): void {
+export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex: HexId, target: 'units' | FacilityTarget = 'units', plan?: SupplyPlan, shells = 0, partial?: number): void {
   const step = currentStep(s.pos);
   if (!['cb.barrage', 're.barrage', 'ex.barrage'].includes(step.id)) throw new RuleError('포병은 전투 페이즈·반응·돌파 페이즈의 포격 단계에만 (10.0e C·D·E)');
   if (target === 'trainbusting') throw new RuleError('항공 저지은 항공 임무만');
@@ -236,6 +236,13 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
     if (step.id === 'ex.barrage' && !(u.released || u.mode === 'exploit')) throw new RuleError(`${u.name}: 돌파 페이즈에는 해제된 예비·돌파 모드 유닛만`);
     if (hexDistance(u.hex!, hex) > (u.range ?? 0)) throw new RuleError(`${u.name}: 사거리 ${u.range ?? 0} 밖`);
     strength += u.mode === 'dg' ? b / 2 : b; // 5.10b A
+  }
+  // 21.10a: Shells를 쓰면 포격력 일부만으로 쏠 수 있음 (예: 26 중 10)
+  if (partial !== undefined && partial !== strength) {
+    if (shells <= 0) throw new RuleError('포격력 일부만 쏘는 것은 보급 캐시(Shells)를 쓸 때만 (21.10a)');
+    if (!(partial >= 1 && partial < strength)) throw new RuleError(`쏠 포격력은 1 이상 ${strength} 미만 (21.10a)`);
+    logp(s, `포격력 ${strength} 중 ${partial}만 사격 (Shells, 21.10a)`);
+    strength = partial;
   }
   const cost = target === 'units' ? barrageCost(strength) : FACILITY_COLUMNS[colIndex(FACILITY_COLUMNS, strength)]!.costT;
   // 21.10a Shells: 사령부가 던지는 포격 보급을 보급 캐시 마커로 — 마커 하나에 2T (남는 것은 돌려주지 않음)

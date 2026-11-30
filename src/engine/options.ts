@@ -27,7 +27,7 @@ export const CORE_OPTIONALS: OptionalRule[] = [
   { id: '21.12c', group: 'core', default: false, text: '21.12c Strat Column Spacing — 이동 단계를 끝낼 때 한 헥스의 전략 이동 모드 유닛은 3 RE까지 (다단계 유닛 하나·편제 하나면 예외)' },
   { id: '21.12d', group: 'core', default: false, text: '21.12d Strat Direct Draw — 전략 이동 모드 유닛은 보급원에서 직접 보급(12.3a)이 닿는 헥스에서 이동을 끝냄 (사령부 보급 안 됨)' },
   { id: '21.12e', group: 'core', default: false, text: '21.12e Air Transport DRMs — 공수 강하 성공 굴림에 헥스의 아주 막힌 지형 −1, 극히 막힌 지형 −2' },
-  { id: '21.10', group: 'core', default: false, text: '21.10 Supply Caches — 진영마다 보급 캐시 마커(타이틀 수, Sicily 1)를 갖고 시작, 증원 페이즈마다 1d6 ≤ 그 수면 하나 더. Shells(a): 아군 사령부가 보급을 던질 수 있는 포병 포격에 마커 하나당 2T를 대신 냄. (b Forage·부분 포격력은 아직 없음)' },
+  { id: '21.10', group: 'core', default: false, text: '21.10 Supply Caches — 진영마다 보급 캐시 마커(타이틀 수, Sicily 1)를 갖고 시작, 증원 페이즈마다 1d6 ≤ 그 수면 하나 더. Shells(a): 아군 사령부가 보급을 던질 수 있는 포병 포격에 마커 하나당 2T를 대신 냄. Forage(b): 보급 페이즈에 일반 보급이 끊긴 첫 턴의 사령부가 마커 하나로 던지기 범위 안 전투 유닛을 일반 보급. Shells를 쓰면 포병이 포격력 일부만 쏠 수도 있음' },
   { id: '21.11', group: 'core', default: false, text: '21.11 Construction — 진지를 레벨 2 이상으로 올리는 것은 공병 능력 유닛만 (a), 용량이 1 SP 아래로 줄어든 항구의 수리 비용 = 지금 용량 (b), 노획한 진지는 한 레벨 낮아짐 (c)' },
   { id: '21.9', group: 'core', default: false, text: '21.9 Reactive Artillery — 전투·이동 모드 포병(진지 안 포함)은 예비로 두지 않아도 자기 반응 페이즈에 포격 (움직이지는 못함)' },
   { id: '21.5', group: 'core', default: false, text: '21.5 Re-Basing Limits — 한 기지에 턴마다 기지 레벨당 1기만 활성으로 들어옴: 기지 이동에서 활성을 유지하는 전투기(14.11)와 활성으로 도착하는 항공 증원. 넘친 것은 비활성. 공중 활주로 = 레벨 1' },

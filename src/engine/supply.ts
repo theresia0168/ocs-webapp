@@ -747,7 +747,30 @@ export function planSupplyPhase(s: GameState, ctx: Ctx, side: Side): NonNullable
     if (!acc.length || totalTokens(acc) <= 0) continue;
     feed.push({ id: u.id, cost: `RE ${Math.max(currentRE(u), 0.25)} (1T = 2 RE)` });
   }
-  return { side, refill, feed, skip: [] };
+  // 21.10b Forage 후보: 보급 캐시가 있고, 일반 보급이 끊긴 지 첫 턴(아직 Forage를 안 쓴) 사령부
+  const forageCand = coreOn(s, '21.10') && (s.caches?.[side] ?? 0) > 0
+    ? s.units.filter((h) => h.side === side && h.kind === 'hq' && onMap(h) && !h.foraged && !ctx.rules.alwaysSupplied?.(s, ctx.map, h) && !inTraceSupply(s, ctx, h, sources)).map((h) => h.id)
+    : [];
+  return { side, refill, feed, skip: [], ...(forageCand.length ? { forageCand, forage: [] } : {}) };
+}
+
+/** 21.10b Forage로 보급되는 헥스 (고른 사령부들의 보급 던지기 범위) — 캐시를 쓰고 사령부에 표시. 쓸 수 없으면 RuleError */
+function applyForage(s: GameState, ctx: Ctx, side: Side, hqIds: string[], sources: ReturnType<typeof supplyCoverage>): Set<HexId> {
+  const out = new Set<HexId>();
+  if (!hqIds.length) return out;
+  if ((s.caches?.[side] ?? 0) < hqIds.length) throw new RuleError(`보급 캐시가 ${s.caches?.[side] ?? 0}개뿐 — Forage ${hqIds.length}곳 (21.10b)`);
+  const z = zctx(s, ctx.map, side);
+  for (const id of hqIds) {
+    const hq = s.units.find((u) => u.id === id);
+    if (!hq || hq.side !== side || hq.kind !== 'hq' || !onMap(hq)) throw new RuleError('Forage는 지도 위 아군 사령부만 (21.10b)');
+    if (hq.foraged) throw new RuleError(`${hq.name}: 보급이 끊긴 첫 턴에만 Forage (21.10b)`);
+    if (inTraceSupply(s, ctx, hq, sources)) throw new RuleError(`${hq.name}: 일반 보급이 닿는 사령부는 Forage를 쓰지 않음 (21.10b)`);
+    for (const h of throwArea(s, ctx.map, hq, z)) out.add(h);
+    hq.foraged = true;
+    s.caches![side] -= 1;
+    logp(s, `${hq.name}: 보급 캐시로 Forage — 던지기 범위 안 전투 유닛 일반 보급 (21.10b), 남은 캐시 ${s.caches![side]}`);
+  }
+  return out;
 }
 
 export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<string> = new Set()): void {
@@ -776,6 +799,9 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
   // 2) 일반 보급
   const sources = supplyCoverage(s, ctx, side);
   const fmiss = formationTraceMisses(s, ctx, side, sources); // 12.6f
+  // 21.10b: 다시 일반 보급이 닿은 사령부는 Forage 표시를 풂, 고른 사령부의 Forage 범위
+  for (const h of s.units) if (h.side === side && h.kind === 'hq' && h.foraged && onMap(h) && inTraceSupply(s, ctx, h, sources)) h.foraged = false;
+  const forageArea = applyForage(s, ctx, side, s.supplyPlan?.side === side ? s.supplyPlan.forage ?? [] : [], sources);
   const credit = new Map<string, number>(); // 보급 저장소별 남은 RE 배급 (1T = 2 RE)
   const oos: Unit[] = [];
   for (const u of units) {
@@ -783,6 +809,7 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
       logp(s, `${u.name}: 이번 턴 공수 강하 — 일반 보급 추적 필요 없음 (12.6h)`);
       u.outOfSupply = false; continue;
     }
+    if (forageArea.has(u.hex!) && !(inTraceSupply(s, ctx, u, sources) && !fmiss.has(u.id))) { logp(s, `${u.name}: Forage로 일반 보급 (21.10b)`); u.outOfSupply = false; continue; }
     if (ctx.rules.alwaysSupplied?.(s, ctx.map, u) || (inTraceSupply(s, ctx, u, sources) && !fmiss.has(u.id))) {
       if (u.outOfSupply) logp(s, `${u.name}: 보급 회복`);
       u.outOfSupply = false; u.ateOffMap = false; continue;

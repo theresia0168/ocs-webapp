@@ -93,6 +93,8 @@ try { const v = localStorage.getItem('ocs.chips'); if (v === 'key' || v === 'non
 let showSupply = false;
 /** 21.10a 이번 포격에 쓸 보급 캐시 수 (포격 창) */
 let shellsN = 0;
+/** 21.10a Shells와 함께 쏠 포격력 (null = 전부) */
+let shellStr: number | null = null;
 /** 여러 개 고르기 (휴대폰처럼 Ctrl·Shift가 없을 때): 켜면 클릭 = Ctrl+클릭 */
 let multiMode = false;
 /** 마지막 누르기가 손가락·펜인지 (휴대폰·태블릿): 스택을 누르면 펼친 칸이 열리고, 칸에서는 누를 때마다 넣고 빼기 */
@@ -486,7 +488,7 @@ const MOVE_KO: Partial<Record<Command['t'], string>> = {
   assignSetupBase: '배치', autoAssignSetup: '자동 배치', finishSetupSide: '배치 완료', setStartActive: '시작 활성', autoStartActive: '시작 활성 자동', confirmStartActive: '시작 활성 확정',
   placeFromBox: '박스에서 배치', boxToMap: '박스 → 지도', mapToBox: '지도 → 박스', defSupply: '방어 보급', attackerChoice: '공격측 결과', defenderChoice: '방어측 결과', advance: '전진',
   rail: '철도 수송', sea: '해상 수송', loadTruck: '트럭 적재', unloadTruck: '트럭 하역', fuelHq: '사령부 연료', fuelFormation: '포메이션 연료', chooseFirst: '선공 선택',
-  eliminateUnit: '유닛 제거', breakdown: '분견대', moveShip: '함선 이동', loadLC: '상륙정 적재', toggleSupplySkip: '보급 제외', toggleSupplyPrefer: '저장소 ★',
+  eliminateUnit: '유닛 제거', breakdown: '분견대', moveShip: '함선 이동', loadLC: '상륙정 적재', toggleSupplySkip: '보급 제외', toggleForage: 'Forage', toggleSupplyPrefer: '저장소 ★',
 };
 function moveLabel(c: Command): string {
   if (c.t === 'rolled' || c.t === 'rolledEach') { const inner = c.a[1] as Command; return `${moveLabel(inner)} 🎲`; }
@@ -2019,6 +2021,8 @@ function renderActions(): void {
   if (st.id === 'supply' && plan) {
     const row = (it: { id: string; cost: string }) => { const u = U(it.id); return `<label class="uhead"><input type="checkbox" data-act="skip:${it.id}" ${plan.skip.includes(it.id) ? '' : 'checked'}> <span class="uname ${u.side}">${esc(u.name)}</span> <span class="muted">${esc(u.hex ?? '')} · ${esc(it.cost)}</span></label>`; };
     // 고를 것이 없으면 '고르세요' 대신 바로 다음 단계 (한 줄에 한 정보 — 체크 규칙 설명은 고를 것이 있을 때만)
+    // 21.10b Forage: 보급이 막 끊긴 사령부 — 보급 캐시 하나로 던지기 범위 안 전투 유닛 일반 보급
+    if (plan.forageCand?.length) parts.push(`<div><b>🎯 Forage</b> (21.10b, 보급 캐시 ${game.caches?.[plan.side] ?? 0}개 — 보급이 끊긴 첫 턴의 사령부, 던지기 범위 안 전투 유닛 일반 보급)</div>${plan.forageCand.map((id) => { const h = U(id); return `<label class="uhead"><input type="checkbox" data-act="forage:${id}" ${plan.forage?.includes(id) ? 'checked' : ''}> <span class="uname ${h.side}">${esc(h.name)}</span> <span class="muted">${esc(h.hex ?? '')} · 캐시 1개</span></label>`; }).join('')}`);
     if (!plan.refill.length && !plan.feed.length) parts.push(`<div>${SIDE_KO[plan.side]} 보급 페이즈: SP를 쓸 유닛 없음 (탄약 재비축·SP로 일반 보급 대상 없음) — '다음 단계 ▶'를 누르면 일반 보급 확인·손실 판정을 처리합니다</div>`);
     else parts.push(`<div class="pick">▶ ${SIDE_KO[plan.side]} 보급 페이즈: SP를 쓸 유닛을 고르세요 — '다음 단계 ▶'를 누르면 처리</div><div class="muted">일반 보급은 체크를 풀면 SP를 쓰지 않음 · 탄약 재비축은 의무라 체크를 풀면 순서만 뒤로 (12.10e A — SP가 남으면 결국 씀, 모자란 SP는 버려짐 C)</div>`
       + (plan.refill.length ? `<div><b>탄약 재비축</b> (12.10e, 탄약 부족 2T·고갈 4T, 다단계는 RE배)</div>${plan.refill.map(row).join('')}` : '<div class="muted">탄약 재비축할 수 있는 유닛 없음</div>')
@@ -2178,13 +2182,15 @@ function barragePanel(t: BarrageTarget, side: Side): string {
     + (aRows ? `<div class="muted">포병 (같은 진영만 한 번에, 1.8a)</div>${aRows}` : '')
     + (arts.length ? (() => {
       // 10.1b 보급원 표: 모두가 직접 닿는 저장소 하나, 또는 사령부 하나를 거친 저장소들. 유닛 포격만 (시설 포격은 비용이 달라 자동)
-      const full = barrageCost(aStr);
       // 21.10a Shells: 보급 캐시 마커 하나당 2T (사령부가 모든 포병에게 던질 수 있을 때)
       const have = coreOn(game, '21.10') ? game.caches?.[side] ?? 0 : 0;
       const shq = have ? hqThrowingTo(game, map, side, arts.map((u) => u.hex!)) : null;
       if (!shq || shellsN > have) shellsN = shq ? Math.min(shellsN, have) : 0;
+      if (!shellsN || shellStr === null || shellStr >= aStr || shellStr < 1) shellStr = null;
+      const fireStr = shellStr ?? aStr;
+      const full = barrageCost(fireStr);
       const cost = Math.max(0, full - 2 * shellsN);
-      const shellRow = have ? `<div class="btns" style="align-items:center">${shq ? `🎯 보급 캐시 (Shells, 21.10a) ${btn('−', 'shells:-')}<b>${shellsN}</b>${btn('+', 'shells:+')}<span class="muted">가진 ${have}개 · 1개당 2T · ${esc(shq)}가 던짐</span>` : `<span class="muted">🎯 보급 캐시 ${have}개 — 모든 포병에게 보급을 던질 아군 사령부가 없어 못 씀 (21.10a)</span>`}</div>` : '';
+      const shellRow = have ? `<div class="btns" style="align-items:center">${shq ? `🎯 보급 캐시 (Shells, 21.10a) ${btn('−', 'shells:-')}<b>${shellsN}</b>${btn('+', 'shells:+')}<span class="muted">가진 ${have}개 · 1개당 2T · ${esc(shq)}가 던짐</span>${shellsN ? `<label class="muted">쏠 포격력 <input type="number" data-shellstr min="1" max="${aStr}" value="${fireStr}" style="width:5em"> / ${aStr} (일부만 가능)</label>` : ''}` : `<span class="muted">🎯 보급 캐시 ${have}개 — 모든 포병에게 보급을 던질 아군 사령부가 없어 못 씀 (21.10a)</span>`}</div>` : '';
       const src = barrageSupplySources(game, ctx, arts);
       const rows = new Map<string, SupRow>();
       for (const d of src.direct) rows.set(d.id, { id: d.id, hex: dumpHex(game, d) ?? '?', tokens: d.unlimited ? 999 : d.tokens, direct: true, via: [] });
@@ -2195,7 +2201,7 @@ function barragePanel(t: BarrageTarget, side: Side): string {
       const def = cost > 0 ? defaultBarragePlan(game, ctx, arts, cost) : {};
       const tb0 = supplyTable(`B|${t.hex}|${arts.map((u) => u.id).join(',')}`, [...rows.values()].sort((a, b) => a.tokens - b.tokens), def ?? {}, cost, true, '포격 보급원 (저장소 하나에서 직접, 또는 사령부 하나를 거쳐 — 10.1b)');
       const tb = cost > 0 ? tb0 : { html: '', ok: true };
-      return `<div>포병 포격력 <b>${aStr}</b> · 보급 ${fmtTokens(cost)}${shellsN ? ` (원래 ${fmtTokens(full)} − 캐시 ${shellsN}개)` : ''}${def ? '' : ' · <span class="bad">한 저장소·사령부에서 낼 수 없음</span>'}</div>${shellRow}${tb.html}`
+      return `<div>포병 포격력 <b>${aStr}</b>${fireStr !== aStr ? ` 중 <b>${fireStr}</b>만` : ''} · 보급 ${fmtTokens(cost)}${shellsN ? ` (원래 ${fmtTokens(full)} − 캐시 ${shellsN}개)` : ''}${def ? '' : ' · <span class="bad">한 저장소·사령부에서 낼 수 없음</span>'}</div>${shellRow}${tb.html}`
         + `<div class="btns">${tb.ok ? btn(`${t.hex} 포병 포격 (${arts.length})`, 'art:units') : '<button disabled title="보급원에서 낼 양의 합을 맞추세요">포격: 보급 합을 맞추세요</button>'}${btn('항구 포격', 'art:port', '시설 포격 보급은 자동으로 냄')}${btn('항공 기지 포격', 'art:airbase', '시설 포격 보급은 자동으로 냄')}</div>`;
     })() : '')
     + (mixA || mixS ? '<div class="bad">진영이 섞여 있음 — 한 포격에는 같은 진영만 (Sicily II 1.8a). 한쪽 체크를 푸세요</div>' : '')
@@ -4262,7 +4268,7 @@ async function onAct(a: string): Promise<void> {
       const bt = selHex ? barrageTargets().get(selHex) : undefined;
       const ids = (bt ? bt.arts.filter((u) => sel.has(u.id)) : selUnits().filter((u) => (face(u).barrage ?? 0) > 0)).map((u) => u.id);
       const bplan = x === 'units' && supPlan && supKey === `B|${selHex}|${ids.join(',')}` ? supPlan : undefined;
-      if (run(cmd('artillery', ids, selHex!, x as 'units', bplan, x === 'units' ? shellsN : 0))) { for (const id of ids) sel.delete(id); supPlan = null; shellsN = 0; }
+      if (run(cmd('artillery', ids, selHex!, x as 'units', bplan, x === 'units' ? shellsN : 0, x === 'units' && shellsN && shellStr !== null ? shellStr : undefined))) { for (const id of ids) sel.delete(id); supPlan = null; shellsN = 0; shellStr = null; }
       render(); break;
     }
     case 'nav': run(cmd('naval', [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;
@@ -4455,6 +4461,7 @@ async function onAct(a: string): Promise<void> {
       run(cmd('chooseBaseDefense', keep)); break;
     }
     case 'skip': run(cmd('toggleSupplySkip', x!)); break;
+    case 'forage': run(cmd('toggleForage', x!)); break;
     case 'lstport': run(cmd('lstPort', x!)); break;
     case 'autosetup': run(cmd('autoAssignSetup', setupSide(game) ?? undefined)); selAir.clear(); render(); break;
     case 'setupsel': { selAir.clear(); sel.clear(); for (const p2 of game.aircraft) if (p2.setup === a.slice(9) && !p2.dead) selAir.add(p2.id); render(); break; }
@@ -5007,6 +5014,7 @@ async function main(): Promise<void> {
     const t = e.target as HTMLInputElement;
     const toggle = (set: Set<string>, id: string) => { if (t.checked) set.add(id); else set.delete(id); render(); };
     if (t.dataset.sel) toggle(sel, t.dataset.sel);
+    if (t.dataset.shellstr !== undefined) { const v = Math.floor(Number(t.value)); shellStr = Number.isFinite(v) ? v : null; supPlan = null; render(); return; }
     if (t.dataset.selair) toggle(selAir, t.dataset.selair);
     if (t.dataset.selship) toggle(selShip, t.dataset.selship);
     if (t.dataset.atkar) { atkAr = t.dataset.atkar; render(); }

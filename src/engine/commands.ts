@@ -11,7 +11,7 @@ import { otherSide, type Side } from './units';
 import { actingSide, currentStep } from './sequence';
 import {
   Actions, advanceSkippingIdle, describeStep, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
-  placeFromBox, releaseReserve, RuleError, setupMoveUnits, setupSide, toggleSupplyPrefer, toggleSupplySkip,
+  placeFromBox, releaseReserve, RuleError, setupMoveUnits, setupSide, toggleForage, toggleSupplyPrefer, toggleSupplySkip,
 } from './state';
 import { assignSetupBase, autoAssignSetup, autoStartActive, confirmStartActive, setStartActive } from './setup';
 
@@ -65,7 +65,7 @@ const REG = {
   planDrop: noCtx(Actions.planDrop), changeDropPlan: noCtx(Actions.changeDropPlan),
   // 보급·수송
   fuelHq: Actions.fuelHq, fuelUnits: Actions.fuelUnits, fuelFormation: Actions.fuelFormation, breakout: Actions.breakout,
-  toggleSupplySkip: noCtx(toggleSupplySkip), toggleSupplyPrefer: noCtx(toggleSupplyPrefer),
+  toggleSupplySkip: noCtx(toggleSupplySkip), toggleForage: noCtx(toggleForage), toggleSupplyPrefer: noCtx(toggleSupplyPrefer),
   rail: Actions.rail, sea: Actions.sea, lstPort: Actions.lstPort, ferry: Actions.ferry,
   loadTruck: noCtx(Actions.loadTruck), unloadTruck: Actions.unloadTruck,
   splitTransport: Actions.splitTransport, combineTransports: Actions.combineTransports,
@@ -233,7 +233,7 @@ const PRIVATE_CMDS = new Set<string>([
   'assignSetupBase', 'autoAssignSetup', 'finishSetupSide', 'setStartActive', 'autoStartActive', 'confirmStartActive',
   'moveUnits', 'endMove', 'changeMode', 'releaseReserve', 'modeBatch', 'placeFromBox', 'boxToMap', 'mapToBox', 'breakdown',
   'refit', 'rebuildAir', 'consolidate', 'consolidateAir', 'swapFormation', 'planDrop', 'changeDropPlan',
-  'fuelHq', 'fuelUnits', 'fuelFormation', 'toggleSupplySkip', 'toggleSupplyPrefer', 'rail', 'sea', 'ferry',
+  'fuelHq', 'fuelUnits', 'fuelFormation', 'toggleSupplySkip', 'toggleForage', 'toggleSupplyPrefer', 'rail', 'sea', 'ferry',
   'loadTruck', 'unloadTruck', 'makeExtender', 'collapseExtender', 'moveShip', 'moveShips', 'loadLC', 'mergeLC', 'splitLC', 'dukwToSea',
   'rebuild', 'chooseReturn',
 ]);
@@ -258,7 +258,7 @@ export function actorOf(s: GameState, c: Command): Actor {
   if (s.setupPhase) return setupSide(s) ?? 'either';
   switch (c.t) {
     case 'setPortHits': case 'setShipping': case 'setGroundSupport': case 'toggleSupplyPrefer': return 'either';
-    case 'toggleSupplySkip': return s.units.find((u) => u.id === c.a[0])?.side ?? 'either';
+    case 'toggleSupplySkip': case 'toggleForage': return s.units.find((u) => u.id === c.a[0])?.side ?? 'either';
     case 'consolidateAir': return s.aircraft.find((a) => a.id === c.a[0])?.side ?? 'either'; // 13.9 (4): 어느 페이즈든 소유자
     case 'chooseFirst': { const r = s.firstPlayerRolls; return r ? (r.axis > r.allied ? 'axis' : 'allied') : 'either'; } // 2.3: 굴림에서 이긴 쪽이 고름
     // 2.3: 첫 플레이어를 굴린 단계는 이긴 쪽이 고르고 넘김 — 진 쪽이 '다음'으로 기본값(먼저)을 정해 버리지 않게
