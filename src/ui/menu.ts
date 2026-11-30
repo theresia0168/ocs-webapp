@@ -45,7 +45,20 @@ export function optionalList(t: TitleDef, scenarioId: string): OptionalRule[] {
   const own = t.rules.optionalRules ?? [];
   const core = CORE_OPTIONALS.filter((c) => !own.some((x) => x.id === c.id));
   const all: OptionalRule[] = [...core, ...own, ...(t.optionals ?? []).map((x) => ({ ...x, group: 'title' as const, default: false }))];
-  return all.filter((x) => !x.scenarios || x.scenarios.includes(scenarioId));
+  return all.filter((x) => !x.scenarios || x.scenarios.includes(scenarioId)).sort((a, b) => ruleIdCmp(a.id, b.id));
+}
+
+/** 규칙 번호 오름차순: '1.9a' < '3.4c' < '4.1' < '21.2' < '21.11' (점으로 나눈 숫자, 그다음 글자) */
+function ruleIdCmp(a: string, b: string): number {
+  const parts = (x: string) => x.split('.').map((p) => { const m = /^(\d+)([a-z]*)$/i.exec(p); return m ? [Number(m[1]), m[2]!.toLowerCase()] as const : [Infinity, p] as const; });
+  const pa = parts(a), pb = parts(b);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i], y = pb[i];
+    if (!x) return -1; if (!y) return 1;
+    if (x[0] !== y[0]) return x[0] - y[0];
+    if (x[1] !== y[1]) return x[1] < y[1] ? -1 : 1;
+  }
+  return 0;
 }
 
 export class Menu {
