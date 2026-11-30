@@ -19,6 +19,7 @@ import { CBGB2_RULES, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem,
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, arrivalSupplyProblem, arrivalMust, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
+import { cbTakeRollSteps } from '../src/rules/cbgb2/feature';
 import { emergencyCredit, emergencyPool, emergencyTodo } from '../src/rules/cbgb2/emergency';
 import { cbFullCampaign, cbMainEffortNext, cbMainEffortOf, MAIN_EFFORT_CMD, mainEffortTodo } from '../src/rules/cbgb2/supplyTable';
 import { TITLES } from '../src/titles';
@@ -3465,6 +3466,29 @@ describe('Case Blue + GBII 시나리오', () => {
     const noRail = b.find((h) => !onRail(h))!;
     expect(() => applyCommand(ctx, g, cmd('boxToMap', [rr.id], [], noRail))).toThrow(/열차포는 철도 헥스에만/);
   }, 120000);
+
+  it('소련 보충표의 수정: 독일이 모스크바를 가지면 주사위 −3, 바스쿤차크·아스트라한을 점령하면 항공 보충 −1', () => {
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('1.13'))!;
+    const roll = (prep: (s: GameState) => void, seed: number) => { const s = build('cbgb2-cb-7-3-7-4'); s.rng = { ...s.rng, seed } as typeof s.rng; prep(s); cbTakeRollSteps(); const lines = feat.beforeArrivals!(s, 'allied'); return { s, lines, step: cbTakeRollSteps()[0]! }; };
+    // 모스크바 함락: 굴림 단계의 수정에 −3이 보인다
+    const fall = (s: GameState) => { cbMarkers(s).control = { ...(cbMarkers(s).control ?? {}), ...Object.fromEntries(MOSCOW.map((h) => [h, 'axis' as const])) }; };
+    const a = roll(() => undefined, 5), b = roll(fall, 5);
+    expect(a.step.mod).not.toMatch(/모스크바/);
+    expect(b.step.mod).toMatch(/−3\(모스크바 함락\)/);
+    expect(a.step.dice).toEqual(b.step.dice);
+    // 항공 보충 −1: 항공 보충이 나오는 씨앗을 찾아, 아스트라한을 독일이 가진 판과 견준다
+    const take = (s: GameState) => { cbMarkers(s).control = { ...(cbMarkers(s).control ?? {}), 'CB H59.18': 'axis' }; };
+    let seen = false;
+    for (let seed = 1; seed < 60 && !seen; seed++) {
+      const x = roll(() => undefined, seed), y = roll(take, seed);
+      if (x.s.repls.allied.air < 1) continue;
+      seen = true;
+      expect(y.s.repls.allied.air).toBe(x.s.repls.allied.air - 1);
+      expect(y.lines.some((l) => /^※ 항공 보충 −1: 독일이 아스트라한을 점령/.test(l))).toBe(true);
+      expect(x.lines.some((l) => /항공 보충 −1/.test(l))).toBe(false);
+    }
+    expect(seen).toBe(true);
+  });
 
   it('1.5a 주공: 전체 캠페인에서는 달의 마지막 턴에 다음 달 주공을 정할 수 있다 — 그 달부터 보급 상태 +2와 철도 보너스가 옮겨 간다. 작은 판은 도착표대로', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-1-7-2')));

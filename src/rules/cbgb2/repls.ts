@@ -13,7 +13,9 @@ import { d6, roll2d6 } from '../../engine/rng';
 import { currentStep, phasingSide } from '../../engine/sequence';
 import { onMap } from '../../engine/units';
 import { cbDate } from './calendar';
-import { halve, moscowFallen } from './control';
+import { halve, holder, moscowFallen } from './control';
+import { cbOutsideArea } from './area';
+import { ASTRAKHAN, BASKUNCHAK } from './places';
 import { cbMarkers, cbPaxAvailable, cbPeek, cbScenario, cbTakePax, pickIndex, type CbMapSet } from './state';
 import { cbMainEffortOf } from './supplyTable';
 import type { CbFeature } from './feature';
@@ -99,9 +101,19 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   const rolled = roll2d6(s.rng);
   const r = rolled.total;
   const extra = sc.replMod?.[side] ?? 0; // 시나리오의 주사위 수정 (연도 수정에 더한다)
-  const res = { ...cbReplRoll(side, r + extra, d[0]) };
-  const mod = `${d[0] <= 1941 ? ' −1' : d[0] >= 1943 ? ' +1' : ''}${extra ? ` ${extra > 0 ? '+' : '−'}${Math.abs(extra)}(시나리오)` : ''}`;
+  // 소련 보충표의 수정: 독일이 모스크바를 가지면 −3 (표의 'Moscow German Held' — 가정: 4.7과 같은 기준, 대도시 헥스 7개 가운데 4개)
+  const moscow = side === 'allied' && moscowFallen(s) ? -3 : 0;
+  const res = { ...cbReplRoll(side, r + extra + moscow, d[0]) };
+  const mod = `${d[0] <= 1941 ? ' −1' : d[0] >= 1943 ? ' +1' : ''}${extra ? ` ${extra > 0 ? '+' : '−'}${Math.abs(extra)}(시나리오)` : ''}${moscow ? ' −3(모스크바 함락)' : ''}`;
   const lines: string[] = [];
+  // 소련 항공 보충: 독일이 베르흐니 바스쿤차크나 아스트라한을 점령하고 있으면 항공 보충 −1 (가정: 그 밖 항공에서 먼저 빼고, 없으면 전투기에서)
+  if (side === 'allied' && res.fighter + res.otherAir > 0) {
+    const taken = [BASKUNCHAK, ...ASTRAKHAN].filter((h) => !cbOutsideArea(h, s) && holder(s, h) === 'axis');
+    if (taken.length) {
+      if (res.otherAir > 0) res.otherAir -= 1; else res.fighter -= 1;
+      lines.push(`※ 항공 보충 −1: 독일이 ${taken.includes(BASKUNCHAK) ? '바스쿤차크' : '아스트라한'}${taken.length > 1 ? ' 등' : ''}을 점령 (소련 보충표)`);
+    }
+  }
   if (sc.noTruckAttrition?.includes(side) && res.truck < 0) res.truck = 0;
   // 세 세트를 다 쓰지 않으면 포인트마다 주사위: 쓰지 않는 세트로 간 것은 잃는다 (시나리오가 그대로 받게 했으면 배정하지 않는다)
   const all = sets.length === 3 || !!sc.replDirect;
