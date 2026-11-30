@@ -223,6 +223,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   const notes = [...sc.notes];
   const units: Unit[] = [];
   const emergency: Record<Side, Unit[]> = { axis: [], allied: [] }; // 1.14 비상 증원 풀의 본
+  const breakdownPool: Record<string, number> = {}; // 20.0 분견 연대 풀의 카운터 수 (이름별)
   const dumps: Dump[] = [];
   let pooled = 0, approx = 0;
   const start = rules?.startTurn ?? sc.startTurn;
@@ -242,6 +243,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     if (!c) continue;
     const L = r.loc;
     // 오프맵 풀(분견대·경보 부대·비상 증원)과 헥스 밖 구역의 말은 아직 게임에 올리지 않는다
+    if (L.pool === 'Breakdown Regiments') { breakdownPool[c.name] = (breakdownPool[c.name] ?? 0) + 1; continue; } // 20.0 분견 연대의 남은 카운터
     if (L.pool === 'Emergency' && !rules?.noReinforcements && !rules?.noRepl) {
       // 1.14 비상 증원 풀: 본으로 갖고 있다가 보충표·도착표로 방출한다 (emergency.ts)
       const u = unitFromCb(c, null); u.id = r.id;
@@ -295,7 +297,7 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     if (skipped[side]) notes.push(`${who} 유닛 ${skipped[side]}개는 올리지 않음 — 모듈의 Set Up 창에 'Orphan units' 등으로 따로 놓여 있던 것 (시작 유닛이 아님)`);
   }
   for (const f of freeStacks) if (freed[f.hex]) notes.push(`${f.side === 'axis' ? '추축' : '소련'} 유닛 ${freed[f.hex]}개는 게임 전 배치 창에서 놓음 — ${f.where}`);
-  if (pooled) notes.push(`오프맵 풀·보조 구역의 유닛 ${pooled}개는 올리지 않음 (분견대 풀, 경보 부대 등 — 수동)`);
+  if (pooled) notes.push(`오프맵 풀·보조 구역의 유닛 ${pooled}개는 올리지 않음 (경보 부대·파르티잔·코만도 등 — 각 규칙이 따로 만든다)`);
   if (outside) notes.push(`플레이 구역 밖에 놓인 유닛 ${outside}개 제외`);
   if (approx) notes.push(`도착 날짜를 달의 첫 턴으로 둔 증원 ${approx}개 (도착표 날짜 머리글을 못 읽은 달)`);
 
@@ -380,6 +382,16 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     airbases: sc.airbases.filter((b) => map.hex(b.hex) && area(b.hex)).map((b) => ({ ...b })),
     hedgehogs: (sc.hedgehogs ?? []).filter((h) => map.hex(h.hex) && area(h.hex)).map((h) => ({ hex: h.hex, level: h.level, side: nearestSide(h.hex) })),
   });
+  // 20.0 분견 연대의 형판: 카운터 목록의 Breakdown 카운터를 국적별로 (AR이 다른 것이 여럿 — 엔진이 부모 AR 이하에서 고름).
+  // 크림 변형(Cr)·대체판(alt)·예거 판은 같은 값의 다른 그림이라 뺀다
+  {
+    const tpls: Record<string, Array<Omit<UnitDef, 'id' | 'side'>>> = {};
+    for (const c of cf.units.filter((x) => x.breakdown && !/\((Cr|alt)\)|Jager/.test(x.name))) {
+      const u = unitFromCb(c, null);
+      (tpls[c.nationality ?? ''] ??= []).push({ name: u.name, type: u.type, kind: u.kind, nationality: u.nationality, combatClass: u.combatClass, at: u.at, ar: u.ar, re: u.re, steps: u.steps, faces: u.faces, images: u.images, breakdown: true });
+    }
+    s.breakdownTemplates = tpls;
+  }
   if (rules) {
     s.scenario = rules;
     if (rules.reserveMarkers) s.reserveMarkers = { ...rules.reserveMarkers };
@@ -431,6 +443,12 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
   }
   // 자유 배치 박스 유닛의 놓는 조건 — freeSetup.ts가 게임 전 배치에서 지키게 한다
   if (Object.keys(freeRules).length) cb.freeSetup = freeRules;
+  // 20.0 분견 연대 카운터의 한도: 풀의 수 + 시작 때 지도에 놓여 있던 수 (풀이 기록된 판만)
+  if (Object.keys(breakdownPool).length) {
+    const max: Record<string, number> = { ...breakdownPool };
+    for (const u of units) if (u.breakdown && !u.dead && max[u.name] !== undefined) max[u.name] = max[u.name]! + 1;
+    cb.breakdownMax = max;
+  }
   // 1.14 비상 증원 풀
   if (emergency.axis.length + emergency.allied.length) cb.emergency = { tpl: emergency };
   // 6.2 Kharkov 1942: 24 전차 군단의 본 (조건이 되거나 승리 점수를 내고 들여온다 — tk24.ts)

@@ -74,6 +74,7 @@ import { trainsFeature } from './trains';
 import { skiFeature } from './ski';
 import { SOUTH_AIR, SOUTH_AIR_REFIT, SOUTH_BOX, SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southAirRange, southBoxes, southBoxFeature, southBoxFriendly, southBoxInPlay } from './southBox';
 import { replsFeature } from './repls';
+import { cbBreakdownLimit } from './breakdowns';
 import { EMERGENCY_CMD, emergencyFeature, emergencyRelease, emergencyTodo, setEmergencyOoaDue } from './emergency';
 import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases } from './rivals';
 import { sovietArtilleryBlocked } from './sovietArtillery';
@@ -261,6 +262,7 @@ export const CBGB2_RULES: GameRules = {
     return (memo[side] = `1.8${side === 'axis' ? 'a' : 'b'} 진입 헥스: ${parts.join(', ')}`);
   },
   titleTrays: (s, viewer) => freeSetupTrays(s, viewer), // 게임 전 배치 창의 묶음 (조건별)
+  breakdownLimit: cbBreakdownLimit, // 20.0 분견 연대 카운터 장수
   // 1.8c: 제한 진입점의 턴당 RE 한도에는 그곳에 놓는 SP도 든다 (1 SP = 1 RE)
   supplyPlaceProblem: (s, ctx, side, hex, tokens) => arrivalSupplyProblem(s, ctx.map, side, hex, tokens),
   onSupplyPlaced: (s, ctx, side, hex, tokens) => arrivalSupplyPlaced(s, ctx.map, side, hex, tokens),

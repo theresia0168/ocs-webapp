@@ -3465,6 +3465,35 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(() => applyCommand(ctx, g, cmd('boxToMap', [rr.id], [], noRail))).toThrow(/열차포는 철도 헥스에만/);
   }, 120000);
 
+  it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    // 형판: 독일 AR 5·4·3·2, 소련 AR 4·3·2, 헝가리 AR 3·2 … (크림·대체판은 뺀다)
+    const names = (nat: string) => (s.breakdownTemplates[nat] as Array<{ name: string }>).map((t) => t.name);
+    expect(names('German')).toEqual(['Ge AR5 Breakdown Rgt', 'Ge AR4 Breakdown Rgt', 'Ge AR3 Breakdown Rgt', 'Ge AR2 Breakdown Rgt']);
+    expect(names('Soviet')).toEqual(['Sv AR4 Breakdown Rgt', 'Sv AR3 Breakdown Rgt', 'Sv AR2 Breakdown Rgt']);
+    expect(names('Hungarian')).toEqual(['Hun AR3 Breakdown Rgt', 'Hun AR2 Breakdown Rgt']);
+    // 장수: 모듈의 풀에 있는 수 + 시작 때 이미 지도에 놓여 있던 수 (GBII 7.1: 독일 AR4는 풀 12장, 소련 AR3는 풀 18장)
+    const max = cbMarkers(s).breakdownMax!;
+    const live = (name: string) => s.units.filter((u) => u.name === name && !u.dead).length;
+    expect(max['Ge AR4 Breakdown Rgt']).toBe(12 + live('Ge AR4 Breakdown Rgt'));
+    expect(max['Sv AR3 Breakdown Rgt']).toBe(18 + live('Sv AR3 Breakdown Rgt'));
+    // 독일 3스텝 보병 사단 (AR 4)에서 하나 뗀다: AR 4 분견 연대가 같은 헥스에 생기고, 사단은 한 스텝 줄어든다
+    for (let i = 0; i < 80 && !(phasingSide(s.pos) === 'axis' && currentStep(s.pos).groundMove); i++) s = advanceStep(ctx, autoLoss(ctx, s));
+    const div = s.units.find((u) => u.side === 'axis' && u.nationality === 'German' && onMap(u) && u.steps >= 3 && u.stepsLost === 0 && u.combatClass === 'other' && u.ar === 4)!;
+    expect(div).toBeTruthy();
+    s = applyCommand(ctx, s, cmd('breakdown', div.id));
+    const bd = s.units.filter((u) => u.breakdown && u.hex === div.hex && u.name === 'Ge AR4 Breakdown Rgt');
+    expect(bd.length).toBe(1);
+    expect(s.units.find((u) => u.id === div.id)!.stepsLost).toBe(1);
+    // 그 카운터를 다 쓰면 다음으로 높은 AR의 것(AR 3)으로 넘어간다
+    cbMarkers(s).breakdownMax!['Ge AR4 Breakdown Rgt'] = live('Ge AR4 Breakdown Rgt');
+    s = applyCommand(ctx, s, cmd('breakdown', div.id));
+    expect(s.units.filter((u) => u.breakdown && u.hex === div.hex).map((u) => u.name).sort()).toEqual(['Ge AR3 Breakdown Rgt', 'Ge AR4 Breakdown Rgt']);
+    // 풀이 없는 작은 시나리오는 한도 없이
+    const small = beginGame(ctx, build('cbgb2-cb-training-chir-river-battles'));
+    expect(Object.keys(small.breakdownTemplates).length).toBeGreaterThan(0);
+  });
+
   it('1.14 비상 증원 풀: 보충표의 Emergency 수만큼 자기 증원 페이즈에 골라 방출 — 증원 박스의 증원이 되고, 수를 다 쓰면 더 못 꺼낸다 (도착표의 방출은 따로)', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     const pool = emergencyPool(s, 'axis');
