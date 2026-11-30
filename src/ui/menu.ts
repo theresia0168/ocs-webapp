@@ -88,6 +88,11 @@ export class Menu {
     root.addEventListener('change', (e) => {
       const t = e.target as HTMLInputElement;
       if (t.dataset.opt) { const id = t.dataset.opt; if (t.checked) { this.optionals.add(id); this.optOff.delete(id); } else { this.optionals.delete(id); this.optOff.add(id); } }
+      if (t.dataset.opt) { // 다시 그리지 않고 카드 표시·묶음의 켠 수만 고침 (목록 스크롤이 그대로 남게)
+        t.closest('.mrule')?.classList.toggle('on', t.checked);
+        const g = t.closest('.mrgroup'), c = g?.querySelector('.mrhead span');
+        if (g && c) { const all = g.querySelectorAll<HTMLInputElement>('input[data-opt]'); c.textContent = `${[...all].filter((x) => x.checked).length}/${all.length} 켬`; }
+      }
       if (t.id === 'mFile' && t.files?.[0]) void this.importFile(t.files[0]);
     });
     root.addEventListener('keydown', (e) => {
@@ -309,7 +314,7 @@ export class Menu {
     const saves = listSaves();
     return `<div class="mlogo"><div class="mbig">OCS</div><div class="msub">Operational Combat Series</div></div>
       ${cur ? `<button class="mitem mresume" data-m="resume"><b>게임으로 돌아가기</b><span>${esc(cur.titleName)} · ${esc(cur.scenarioName)} · ${esc(cur.where)}</span></button>` : ''}
-      <button class="mitem ${cur ? '' : 'mprimary'}" data-m="new"><b>새 게임</b><span>타이틀 · 시나리오 · 플레이 방식 고르기</span></button>
+      <button class="mitem ${cur ? '' : 'mprimary'}" data-m="new"><b>새 게임</b><span>타이틀 · 시나리오 · 선택 규칙 · 플레이 방식 고르기</span></button>
       <button class="mitem" data-m="load"><b>불러오기</b><span>${saves.length ? `저장 ${saves.length}개` : '저장된 게임 또는 파일'}</span></button>
       ${cur ? '<button class="mitem" data-m="save"><b>저장</b><span>지금 게임을 저장 칸이나 파일로</span></button>' : ''}
       ${this.hooks.online.status()?.role === 'host' ? '<button class="mitem" data-m="room"><b>온라인 방</b><span>초대 코드 · 연결 상태</span></button>'
@@ -377,20 +382,35 @@ export class Menu {
       </div>` : this.scenarioId === DEMO ? '<div class="mdetail">실제 카운터를 가짜 위치에 놓은 연습판입니다. 규칙 판정은 그대로 작동합니다.</div>' : '';
     // 선택 규칙: OCS 21장 공용 선택 규칙과 타이틀 규칙서의 선택 규칙·변형을 나눠서. 규칙서가 기본으로 쓰는 것은 처음부터 켜짐
     const opts = this.scenarioId === DEMO ? [] : optionalList(t, this.scenarioId);
+    // 한 규칙 = 한 카드: 번호 · 이름 (+ 규칙서 기본) / 설명 한 줄. 'id 이름 — 설명' 또는 'id 이름: 설명'을 나눔
+    const ruleCard = (x: OptionalRule) => {
+      const body = x.text.startsWith(x.id) ? x.text.slice(x.id.length).trim() : x.text;
+      const cuts = [[body.indexOf(' — '), 3], [body.indexOf(': '), 2]].filter(([i]) => i! >= 0).sort((p, q) => p[0]! - q[0]!);
+      const [cut, len] = cuts[0] ?? [-1, 0];
+      const name = cut! >= 0 ? body.slice(0, cut) : body;
+      const desc = cut! >= 0 ? body.slice(cut! + len!) : '';
+      const on = this.optChecked(x);
+      return `<label class="mrule ${on ? 'on' : ''}"><input type="checkbox" data-opt="${esc(x.id)}" ${on ? 'checked' : ''}><span class="mrid">${esc(x.id)}</span><span class="mrbody"><span class="mrname"><b>${esc(name)}</b>${x.default ? '<i class="mrdef">규칙서 기본</i>' : ''}</span>${desc ? `<span>${esc(desc)}</span>` : ''}</span></label>`;
+    };
     const optGroup = (g: 'core' | 'title', head: string) => {
       const xs = opts.filter((x) => x.group === g);
-      return xs.length ? `<div class="mk2">${head}</div>${xs.map((x) => `<label class="mcheck"><input type="checkbox" data-opt="${esc(x.id)}" ${this.optChecked(x) ? 'checked' : ''}> ${esc(x.text)}${x.default ? ' <i class="mmuted">규칙서 기본</i>' : ''}</label>`).join('')}` : '';
+      if (!xs.length) return '';
+      const n = xs.filter((x) => this.optChecked(x)).length;
+      return `<div class="mrgroup"><div class="mrhead">${head}<span>${n}/${xs.length} 켬</span></div>${xs.map(ruleCard).join('')}</div>`;
     };
-    const opt = opts.length ? optGroup('core', '공용 선택 규칙 (OCS 21장)') + optGroup('title', `${t.name} 선택 규칙`) : '';
+    const opt = !this.scenarioId ? '<div class="mnote">시나리오를 먼저 고르세요</div>'
+      : !opts.length ? '<div class="mnote">이 시나리오에서 고를 선택 규칙이 없습니다</div>'
+      : optGroup('core', '공용 (OCS 21장)') + optGroup('title', `${esc(t.name)}`);
     const modes = PLAY_MODES.map((p) => `<button class="mopt ${p.id === this.mode ? 'on' : ''}" data-m="mode" data-v="${p.id}" aria-pressed="${p.id === this.mode}" ${p.ready ? '' : 'disabled'}><b>${esc(p.name)}${p.ready ? '' : ' <i>준비 중</i>'}</b><span>${esc(p.text)}</span></button>`).join('');
     const sn = t.sideNames ?? SIDE_KO;
     const sides = this.mode === 'online' ? `<div class="mk2">내 진영 (방장)</div><div class="mlist mrowlist">${(['allied', 'axis'] as const).map((k) => `<button class="mopt ${this.hostSide === k ? 'on' : ''}" data-m="side" data-v="${k}" aria-pressed="${this.hostSide === k}"><b>${esc(sn[k])}</b></button>`).join('')}</div><div class="mnote">시작하면 초대 코드를 만들어 친구에게 보냅니다. 친구는 상대 진영을 맡습니다.</div>` : '';
     const ready = !!this.scenarioId && PLAY_MODES.find((p) => p.id === this.mode)?.ready;
     return `${this.head('새 게임')}
-      <div class="mgrid">
+      <div class="mgrid mgrid4">
         <section><h3><em>1</em>타이틀</h3><div class="mlist">${titles}</div></section>
-        <section><h3><em>2</em>시나리오</h3><div class="mlist mscroll">${scenList}</div>${detail}${opt}</section>
-        <section><h3><em>3</em>플레이 방식</h3><div class="mlist">${modes}</div>${sides}</section>
+        <section><h3><em>2</em>시나리오</h3><div class="mlist mscroll">${scenList}</div>${detail}</section>
+        <section><h3><em>3</em>선택 규칙</h3><div class="mlist mscroll mrules">${opt}</div></section>
+        <section><h3><em>4</em>플레이 방식</h3><div class="mlist">${modes}</div>${sides}</section>
       </div>
       <div class="mfoot"><button data-m="home">취소</button><button class="primary mprimary" data-m="start" ${ready ? '' : 'disabled'}>게임 시작 ▶</button></div>`;
   }
