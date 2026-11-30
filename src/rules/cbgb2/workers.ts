@@ -9,7 +9,7 @@
 //   이들은 보통 전투 유닛이다 (진지 레벨 제한·항공 기지 공사 없음). 스탈린그라드 도시 헥스를 떠날 수 없고, 밀려나면 제거.
 //   1942년 1월 1일의 제거 대상이 아니고 3.5f의 6개 한도에도 세지 않는다.
 //   3.5g 부대는 지상 이동으로도 철도로도 도시 헥스 밖으로 못 나간다 (stalingradWorkerBound, stalingradWorkerRail).
-// 아직 안 넣은 것: 3.5f 부대의 레벨 1을 넘는 진지 공사 금지·항공 기지 공사 가능, 3.5g 부대가 전투로 밀려날 때의 제거(후퇴는 도시 헥스로만 — 직접 지킬 것).
+// 아직 안 넣은 것: 3.5f 부대의 레벨 1을 넘는 진지 공사 금지·항공 기지 공사 가능, (3.5g 부대가 후퇴로 도시 밖에 나가면 다음 단계에 들어설 때 제거한다 — 엔진에 후퇴 직후 훅이 없어 그 사이 잠깐은 지도에 남는다).
 // 가정: 'GBII 48.xx 동쪽'은 서쪽 지도 A·B·C의 48열부터와 동쪽 지도 D·E·F 전체, 'EatG A25.xx 동쪽'은 지도 A의 25열부터와 나머지 EatG 지도 전체.
 
 import type { GameState } from '../../engine/game';
@@ -79,6 +79,12 @@ export function stalingradWorkerProblem(s: GameState, hex: HexId): string | null
 }
 
 function onStepEnter(s: GameState): void {
+  // 3.5g: 스탈린그라드 노동자 경보 부대가 (후퇴로) 도시 헥스 밖에 있으면 제거
+  const out = s.units.filter((u) => u.id.startsWith('swork-') && !u.dead && !!u.hex && !STALINGRAD.includes(u.hex));
+  if (out.length) {
+    logp(s, `3.5g 스탈린그라드 노동자 경보 부대 ${out.length}개 제거 — 도시 헥스를 떠나게 됨 (${out.map((u) => u.hex).join(', ')})`);
+    for (const u of out) { u.dead = true; u.hex = null; }
+  }
   const w = cbPeek(s)?.workers;
   if (!w?.template || w.done) return;
   const d = cbDate(s.pos.turn);

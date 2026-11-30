@@ -2970,6 +2970,15 @@ describe('스탈린그라드 노동자 경보 부대 (3.5g)', () => {
     expect(reach.every((h) => STALINGRAD.includes(h))).toBe(true);
     expect(CBGB2_RULES.railBlocked!(s, { map, side: 'allied', units: [w[0]!], from: w[0]!.hex!, to: out })).toMatch(/3\.5g/);
     expect(CBGB2_RULES.railBlocked!(s, { map, side: 'allied', units: [w[0]!], from: w[0]!.hex!, to: STALINGRAD[3]! })).toBeNull();
+    // 후퇴로 도시 밖에 나가게 되면 제거 (다음 단계에 들어설 때)
+    w[1]!.hex = out;
+    feat.onStepEnter!(s);
+    expect(w[1]!.dead).toBe(true);
+    expect(s.units.filter((u) => u.id.startsWith('swork-') && !u.dead).length).toBe(STALINGRAD_WORKERS - 1);
+    // 1.12g 2: 열차포는 양면 이동력이 0 — 엔진의 9.12b로 후퇴 때 제거된다
+    const rr = build('cbgb2-gbii-7-1').units.filter((u) => /RR (Mortar )?Arty/.test(u.name));
+    expect(rr.length).toBeGreaterThan(0);
+    expect(rr.every((u) => u.faces.move.ma <= 0 && (u.faces.combat?.ma ?? 0) <= 0)).toBe(true);
     // 스탈린그라드가 판에 없는 시나리오에는 없다
     const g = build('cbgb2-gbii-7-1');
     expect(stalingradWorkerProblem(g, city)).toMatch(/도시 헥스에만/);
