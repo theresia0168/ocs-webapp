@@ -11,7 +11,7 @@ import {
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { autoDisplace, isReconUnit, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { autoResolveLosses, barrageCost, barrageTargetHexes, noSpotterReason, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
-import { coreOn, featureOn, optionOn } from './engine/options';
+import { coreOn, featureOn, optionOn, railCapOf, seaCapOf } from './engine/options';
 import { eachPreview, type EachItem } from './engine/commands';
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, towsGlider, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue, replEntryHexes, replCountersAt } from './engine/reinforce';
@@ -1494,7 +1494,7 @@ function boxTip(b: BoxHit): string {
     return `지상 지원 폭격 남은 횟수 (1.9a) · ${cur} · 적 전투 유닛을 노리는 항공 폭격·힙 샷 1회마다 1칸 내려감 · 항공 저지·함선·항구·항공 기지 폭격은 제한 없음 · 칸 클릭 = ${SIDE_KO[trackSide()]} 횟수 설정`;
   }
   if (b.kind === 'ship') {
-    const cur = (['allied', 'axis'] as Side[]).map((sd) => `${SIDE_KO[sd]} ${fmtTokens(Math.max(0, ctx.rules.seaCap(game, sd) * 4 - game.seaCapUsed[sd] * 4))} / ${ctx.rules.seaCap(game, sd)} SP`).join(' · ');
+    const cur = (['allied', 'axis'] as Side[]).map((sd) => `${SIDE_KO[sd]} ${fmtTokens(Math.max(0, seaCapOf(ctx, game, sd) * 4 - game.seaCapUsed[sd] * 4))} / ${seaCapOf(ctx, game, sd)} SP`).join(' · ');
     return `남은 해상 수송량 (연합 3.2a 8 SP, 추축 2.2a 4 SP, 자기 이동 페이즈마다 다시 채움) · ${cur} · 칸 클릭 = ${SIDE_KO[trackSide()]} 수동 조정`;
   }
   const lim = ctx.rules.offMapRefitLimit?.[b.base];
@@ -2025,7 +2025,7 @@ function renderActions(): void {
   if (st.id === 'supply') parts.push('<div class="muted">처리 순서: 탄약 재비축(12.10e) → 일반 보급 확인(12.6, 안 되면 SP로 일반 보급 12.6c) → 보급 부족 유닛 손실 판정(12.8). 결과는 알림 창과 카운터의 \'보급부족\' 표시. 헤더의 \'보급 범위\'로 범위를 볼 수 있음</div>');
   // 이동 단계: 고른 것이 없으면 무엇을 하는지 먼저 (보급 들여오기 안내 등 다른 줄이 있어도)
   if (canMoveAny() && phasingSide(game.pos) === side && !sel.size && !selAir.size && !selShip.size && !parts.some((x) => x.includes('class="pick"'))) parts.push(`<div class="pick">▶ 움직일 유닛을 고르세요 (갈 수 있는 헥스가 파랗게) — 다 움직였으면 '다음 단계 ▶'</div>`);
-  if (st.id === 'mv.move' && phasingSide(game.pos) === acting()) parts.push(`<div class="muted">보급 들여오기: 박스(${Object.entries(ctx.rules.supplyBoxes ?? {}).filter(([p, sd]) => sd === acting() && p.startsWith('box:')).map(([p]) => p.slice(4)).join(', ')})를 클릭 → '해상 수송' (남은 수송량 ${fmtTokens(Math.max(0, ctx.rules.seaCap(game, acting()!) * 4 - game.seaCapUsed[acting()!] * 4))}), 또는 오프맵 기지의 수송기로 항공 수송</div>`);
+  if (st.id === 'mv.move' && phasingSide(game.pos) === acting()) parts.push(`<div class="muted">보급 들여오기: 박스(${Object.entries(ctx.rules.supplyBoxes ?? {}).filter(([p, sd]) => sd === acting() && p.startsWith('box:')).map(([p]) => p.slice(4)).join(', ')})를 클릭 → '해상 수송' (남은 수송량 ${fmtTokens(Math.max(0, seaCapOf(ctx, game, acting()!) * 4 - game.seaCapUsed[acting()!] * 4))}), 또는 오프맵 기지의 수송기로 항공 수송</div>`);
   // 전투
   if ((st.id === 'cb.combat' || st.id === 'ex.combat') && side && !game.pending) {
     const tg = combatTargets();
@@ -2604,7 +2604,7 @@ function renderSupply(): void {
   const mapT = game.dumps.filter((d) => d.side === side && !d.unlimited && dumpHex(game, d) && !dumpHex(game, d)!.startsWith('box:') && !dumpHex(game, d)!.startsWith('off:')).reduce((a, d) => a + d.tokens, 0);
   const boxes = Object.entries(ctx.rules.supplyBoxes ?? {}).filter(([p, sd]) => sd === side && p.startsWith('box:')).map(([p]) => p.slice(4));
   const ff = game.dumps.filter((d) => d.side === side && d.hex === 'box:Floating Forces').reduce((a, d) => a + d.tokens, 0);
-  const seaLeft = ctx.rules.seaCap(game, side) * 4 - game.seaCapUsed[side] * 4;
+  const seaLeft = seaCapOf(ctx, game, side) * 4 - game.seaCapUsed[side] * 4;
   const oos = game.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u) && u.outOfSupply);
   const refs = ctx.rules.supplyPanelRefs; // 타이틀의 규칙 번호 (진영 보급원·철도 없음)
   const rows = [
@@ -2612,8 +2612,8 @@ function renderSupply(): void {
     `<b>보급원</b><span>${src.length ? src.slice(0, 8).map((h) => `<a href="#" data-goto="${h}">${h}</a>`).join(' ') + (src.length > 8 ? ` 외 ${src.length - 8}` : '') : '<span class="bad">없음</span>'}</span>`,
     `<b>지도 위 SP</b><span>${fmtTokens(mapT)}</span>`,
     ...(boxes.length ? [`<b>박스 보급</b><span>${boxes.join(', ')} 무제한${ff ? ` · Floating Forces ${fmtTokens(ff)}` : ''}</span>`] : []),
-    `<b>해상 수송</b><span>남음 ${fmtTokens(Math.max(0, seaLeft))} / ${ctx.rules.seaCap(game, side)} SP</span>`,
-    `<b>철도 수송</b><span>${ctx.rules.railCap(game, side)} SP${ctx.rules.railCap(game, side) ? '' : refs?.noRail ? ` (${refs.noRail})` : ' — 구역별 수송량 표 미입력, 수동'}</span>`,
+    `<b>해상 수송</b><span>남음 ${fmtTokens(Math.max(0, seaLeft))} / ${seaCapOf(ctx, game, side)} SP</span>`,
+    `<b>철도 수송</b><span>${railCapOf(ctx, game, side)} SP${railCapOf(ctx, game, side) ? '' : refs?.noRail ? ` (${refs.noRail})` : ' — 구역별 수송량 표 미입력, 수동'}</span>`,
     `<b>보급 부족</b><span class="${oos.length ? 'bad' : 'ok'}">${oos.length}유닛</span></div>`,
   ];
   const u = selUnits()[0];
@@ -4464,7 +4464,7 @@ async function onAct(a: string): Promise<void> {
       const ids = selUnits().filter((u) => u.hex?.startsWith('box:') && u.side === side2);
       const from = ids[0]?.hex ?? selBox;
       if (!from) { flash('박스를 먼저 고르세요'); return; }
-      const t = await askTokens(`${placeName(from)}에서 같이 보낼 보급 (박스 보급은 무제한)`, Math.max(0, ctx.rules.seaCap(game, side2) * 4 - game.seaCapUsed[side2] * 4), ids.length ? 0 : 4, '해상 수송량 안에서'); if (t === null) return;
+      const t = await askTokens(`${placeName(from)}에서 같이 보낼 보급 (박스 보급은 무제한)`, Math.max(0, seaCapOf(ctx, game, side2) * 4 - game.seaCapUsed[side2] * 4), ids.length ? 0 : 4, '해상 수송량 안에서'); if (t === null) return;
       const ports = [...map.hexes.keys()].filter((h) => map.hex(h)!.features.port && game.ports[h]?.owner === side2 && (!ctx.rules.portUsable || ctx.rules.portUsable(h, side2)));
       if (!ports.length) { flash('쓸 수 있는 아군 항구가 없음 (1.2c)'); return; }
       startPick(`도착 항구 (1.2c 사용 가능 아군 항구)`, ports, (h) => { if (run(cmd('sea', ids.map((u) => u.id), t, from, h))) { sel.clear(); selBox = null; selHex = h; } });
@@ -4668,14 +4668,14 @@ function wireView(): void {
   };
   view.refitLimit = (base) => ctx.rules.offMapRefitLimit?.[base];
   view.onPortHits = (hex, hits) => { if ((game.ports[hex]?.hits ?? 0) !== hits) run(cmd('setPortHits', hex, hits)); };
-  view.shippingCapT = (side) => ctx.rules.seaCap(game, side) * 4;
+  view.shippingCapT = (side) => seaCapOf(ctx, game, side) * 4;
   view.onGroundSupport = (side, n) => { if (game.gsAvail?.[side] !== n) run(cmd('setGroundSupport', side, n)); };
   view.onShipping = (side, t) => run(cmd('setShipping', side, t));
   view.onTrackClick = (b) => {
     const side = trackSide();
     if (b.kind === 'gs') view.onGroundSupport(side, b.n);
     else if (b.kind === 'ship') {
-      const rem = Math.max(0, ctx.rules.seaCap(game, side) * 4 - game.seaCapUsed[side] * 4);
+      const rem = Math.max(0, seaCapOf(ctx, game, side) * 4 - game.seaCapUsed[side] * 4);
       view.onShipping(side, b.unit === 'sp' ? b.n * 4 + (rem % 4) : Math.floor(rem / 4) * 4 + b.n);
     }
   };

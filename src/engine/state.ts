@@ -181,9 +181,25 @@ export function prepareLoaded(ctx: Ctx, s: GameState): GameState {
   return t;
 }
 
+/** 21.6 Convention Tempo (선택 규칙): 시작 때 한 번 — a 지도 위 SP 2배(편제 트럭에 실린 것 제외), b 수송 포인트 2배, c 증원 보급 1.5배 (철도·해상 수송량은 railCapOf·seaCapOf) */
+function conventionTempo(s: GameState, ctx: Ctx): void {
+  const onMapHex = (h: string | null | undefined) => !!h && !!ctx.map.hex(h);
+  let sp = 0, tp = 0, rs = 0;
+  for (const d of s.dumps) {
+    if (d.unlimited || d.tokens <= 0) continue;
+    const carrier = d.onUnitId ? s.units.find((u) => u.id === d.onUnitId) : undefined;
+    if (d.onUnitId ? !carrier || carrier.organic || !onMapHex(carrier.hex) : !onMapHex(d.hex)) continue;
+    sp += d.tokens; d.tokens *= 2;
+  }
+  for (const u of s.units) if (u.kind === 'transport' && !u.dead && u.arrivesTurn === undefined && onMapHex(u.hex) && u.points) { tp += u.points; u.points *= 2; }
+  for (const a of s.supplyArrivals) { const n = Math.floor(a.tokens * 1.5); rs += n - a.tokens; a.tokens = n; }
+  logp(s, `21.6 Convention Tempo: 지도 위 보급 ${sp}T → ${sp * 2}T, 수송 포인트 ${tp} → ${tp * 2}, 증원 보급 +${rs}T, 철도 수송량 2배·해상 수송량 1.5배`);
+}
+
 export function beginGame(ctx: Ctx, prev: GameState): GameState {
   actCtx = ctx;
   const s = clone(prev);
+  if (s.optionals?.includes('21.6')) conventionTempo(s, ctx);
   // 18.2: 시작 배치에서 항모 헥스에 놓인 탑재기를 처음부터 그 항모에 묶음 (같은 헥스의 항모가 여럿이면 항모마다 따로 — 화면도 항모별 기지로)
   if (A.unattachedCarrierPlanes(s)) A.syncCarrierPlanes(ctx, s, s);
   onEnterStep(s, ctx, null);

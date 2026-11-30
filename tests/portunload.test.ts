@@ -532,3 +532,21 @@ describe('여러 척 함선 카운터 이름 (18.1f)', () => {
     expect(isMultiShip({ kind: 'ship', name: 'BB Nelson' })).toBe(false);
   });
 });
+
+describe('21.6 Convention Tempo (선택 규칙)', () => {
+  it('시작 때 지도 위 SP·수송 포인트 2배, 증원 보급 1.5배, 철도 2배·해상 1.5배', async () => {
+    const { railCapOf, seaCapOf } = await import('../src/engine/options');
+    const init = buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-6b.json'), read('data/sicily2/counters.json'), map, { seed: 1 });
+    const off = beginGame(ctx, structuredClone(init));
+    const onInit = structuredClone(init); onInit.optionals = ['21.6'];
+    const on = beginGame(ctx, onInit);
+    const mapT = (s: GameState) => s.dumps.filter((d) => !d.onUnitId && d.hex && map.hex(d.hex) && !d.unlimited).reduce((a, d) => a + d.tokens, 0);
+    expect(mapT(off)).toBeGreaterThan(0);
+    expect(mapT(on)).toBe(mapT(off) * 2);
+    const arr = (s: GameState) => s.supplyArrivals.reduce((a, x) => a + x.tokens, 0);
+    if (arr(off)) expect(arr(on)).toBeGreaterThan(arr(off));
+    expect(seaCapOf(ctx, on, 'allied')).toBe(SICILY2_RULES.seaCap(on, 'allied') * 1.5);
+    expect(railCapOf(ctx, on, 'axis')).toBe(SICILY2_RULES.railCap(on, 'axis') * 2);
+    expect(on.log.join('\n')).toMatch(/21\.6 Convention Tempo/);
+  });
+});
