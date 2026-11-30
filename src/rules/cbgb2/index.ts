@@ -62,7 +62,7 @@ import { cornerFeature } from './corner';
 import { defenseLineFloor, defenseLinesFeature } from './defenseLines';
 import { fortressFeature, fortressFreeDefense, fortressFreeRefit } from './fortress';
 import { guardsCorpsFeature } from './guardsCorps';
-import { ooaFeature } from './ooa';
+import { ooaEmergencyReleases, ooaFeature } from './ooa';
 import { partisanRailCuts, partisansFeature } from './partisans';
 import { NIKOLAYEV_BASES, NIKOLAYEV_HELP, NIKOLAYEV_NAMES, NIKOLAYEV_REFIT, nikolayevRange, NIKOLAYEV, nikolayevInPlay } from './nikolayev';
 import { paxArrivalsFeature } from './paxArrivals';
@@ -74,7 +74,7 @@ import { trainsFeature } from './trains';
 import { skiFeature } from './ski';
 import { SOUTH_AIR, SOUTH_AIR_REFIT, SOUTH_BOX, SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southAirRange, southBoxes, southBoxFeature, southBoxFriendly, southBoxInPlay } from './southBox';
 import { replsFeature } from './repls';
-import { EMERGENCY_CMD, emergencyFeature, emergencyRelease, emergencyTodo } from './emergency';
+import { EMERGENCY_CMD, emergencyFeature, emergencyRelease, emergencyTodo, setEmergencyOoaDue } from './emergency';
 import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases } from './rivals';
 import { sovietArtilleryBlocked } from './sovietArtillery';
 import { stalinFeature } from './stalin';
@@ -136,6 +136,7 @@ export { ALERT_RANGE, alertCap, alertProblem, freeAnchor } from './alertUnits';
 export { rivalsMissionBlocked, rivalsOnCombat, rivalViolations } from './rivals';
 export { cbSupplyEntryHexes } from './supplyTable';
 export { cbEntryEdges } from './area';
+setEmergencyOoaDue((s, side) => ooaEmergencyReleases(s, side)); // 1.14: 도착표가 방출시키는 날짜에 방출 버튼
 setArrivalSouthBox((s) => (southBoxInPlay(s) ? SOUTH_BOX : null)); // 1.8b 6: 소련 증원은 남쪽 끝 박스로도
 setArrivalLimits((s, map) => cbLimitedEntries(s, map)); // 1.8c: 제한 진입점의 턴당 RE 한도
 setArrivalEntryHexes((s, map, side) => cbSupplyEntryHexes(s, map, side)); // 1.8: 증원 유닛도 받은 SP와 같은 진입 헥스로

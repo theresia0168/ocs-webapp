@@ -3496,6 +3496,24 @@ describe('Case Blue + GBII 시나리오', () => {
     s = applyCommand(ctx, s, cmd('titleCmd', btn.cmd, 'ooa', c!));
     expect(arrivalWaiting(s, 'axis').length).toBe(3);
     expect(() => applyCommand(ctx, s, cmd('titleCmd', btn.cmd, 'ooa', c!))).toThrow(/풀에 그 유닛이 없음/);
+    // 도착표가 방출시키는 날짜 (1942년 3월 8일: 122 보병 사단): 보충표의 수가 없어도 방출 버튼과 알림이 뜬다
+    s.pos = { ...s.pos, turn: cbTurn(1942, 3, 8) };
+    atReinf(s, 'axis');
+    for (const u of s.units) if (u.hex === ARRIVAL_BOX.axis && u.arrivesTurn !== undefined) u.arrivesTurn = s.pos.turn + 50;
+    expect(emergencyCredit(s, 'axis')).toBe(0);
+    const rel = emergencyTodo(s);
+    expect(rel.length).toBe(1);
+    expect(rel[0]!.text).toMatch(/추축 비상 증원: 도착표가 이번 턴에 방출 — 20-4-3 Inf Div \(122\) \(1\.14\)/);
+    expect(rel[0]!.buttons[0]!.args[0]).toBe('ooa');
+    expect(ooaNotesDue(s, 'axis').some((l) => /^비상 증원 방출 \[GBII\]: 20-4-3 Inf Div \(122\) — 아직 풀에 있으면/.test(l))).toBe(true);
+    const id122 = emergencyPool(s, 'axis').find((u) => /122 ID/.test(u.name))!.id;
+    s = applyCommand(ctx, s, cmd('titleCmd', rel[0]!.buttons[0]!.cmd, 'ooa', id122));
+    expect(arrivalWaiting(s, 'axis').some((u) => u.id === id122)).toBe(true);
+    // 풀에 추가하는 항목(1941년 12월 1일: 39 기갑 군단 HQ 등)은 알림만
+    s.pos = { ...s.pos, turn: cbTurn(1941, 12, 1) };
+    expect(ooaNotesDue(s, 'axis').some((l) => /^비상 증원 풀에 추가 \[GBII\]: 39 Pz Corps HQ/.test(l))).toBe(true);
+    expect(OOA_NOTES.filter((n) => n[2] === 'emRelease').length).toBe(7);
+    expect(OOA_NOTES.filter((n) => n[2] === 'emAdd').length).toBe(11);
     // 다른 단계·상대 차례에는 방출할 수 없다
     atReinf(s, 'allied');
     expect(() => applyCommand(ctx, s, cmd('titleCmd', btn.cmd, 'ooa', pool[5]!.id))).toThrow(/풀에 그 유닛이 없음|자기 증원 페이즈에만/);

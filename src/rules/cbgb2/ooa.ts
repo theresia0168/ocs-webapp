@@ -48,6 +48,11 @@ export function ooaNotesDue(s: GameState, side: Side): string[] {
     } else if (kind === 'optional') {
       if (set && !sets.includes(set)) continue;
       out.push(`선택 증원${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 받지 않으려면 할 일 칸의 '증원 받지 않기'`);
+    } else if (kind === 'emRelease' || kind === 'emAdd') {
+      if (set && !sets.includes(set)) continue;
+      out.push(kind === 'emRelease'
+        ? `비상 증원 방출${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 아직 풀에 있으면 할 일 칸의 '도착표의 방출'로 꺼냄 (보충표의 수를 쓰지 않음)`
+        : `비상 증원 풀에 추가${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 앱의 풀에는 자동으로 더해지지 않음 (들여올 때는 직접 놓을 것)`);
     } else if (kind === 'exchange') {
       if (set && !sets.includes(set)) continue;
       out.push(`교환${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 옛 유닛을 빼고 그 자리에 새 유닛을 (새 유닛은 '증원 배치' 창에 와 있음: 유닛 패널의 '수동 배치'로 그 헥스에)`);
@@ -59,13 +64,21 @@ export function ooaNotesDue(s: GameState, side: Side): string[] {
   return out;
 }
 
+/** 이번 턴에 도착표가 비상 증원 풀에서 방출시키는 유닛의 글 (1.14 — emergency.ts가 방출 버튼을 띄울 때 쓴다) */
+export function ooaEmergencyReleases(s: GameState, side: Side): string[] {
+  const sets: string[] = cbScenario(s)?.mapSets ?? [];
+  const now = ymd(s.pos.turn), prev = ymd(s.pos.turn - 1) ?? 0;
+  if (!sets.length || !now) return [];
+  return OOA_NOTES.filter(([who, day, kind, set]) => who === side && kind === 'emRelease' && day > prev && day <= now && (!set || sets.includes(set))).map((n) => n[5]);
+}
+
 function notify(s: GameState, side: Side): string[] {
   const due = ooaNotesDue(s, side);
   if (!due.length) return [];
   const who = side === 'axis' ? '추축' : '소련';
   for (const l of due) logp(s, `${who} 도착표: ${l}`);
   // 두 묶음으로: 판에서 빼거나 옮기는 것 / 도착표가 놓는 법을 따로 정한 증원
-  const special = due.filter((l) => /^(놓을 곳 지정|선택 증원)/.test(l)), rest = due.filter((l) => !special.includes(l));
+  const special = due.filter((l) => /^(놓을 곳 지정|선택 증원|비상 증원)/.test(l)), rest = due.filter((l) => !special.includes(l));
   return [
     ...(rest.length ? [`▶ 도착표의 제거·이전 (1.4c) ${rest.length}건 — 유닛 메뉴의 '제거'로 처리 (데드 파일에 있으면 재건하지 않기)`, ...rest.map((l) => `· ${l}`)] : []),
     ...(special.length ? [`▶ 도착표가 놓는 법을 따로 정한 증원 ${special.length}건`, ...special.map((l) => `· ${l}`)] : []),

@@ -6,7 +6,8 @@
 //   방출한 유닛은 증원 박스에 도착한 증원이 되어 보통 증원처럼 놓는다 (1.8 진입 헥스 — arrivals.ts).
 //   보충표로 받은 수는 그 증원 페이즈에만 쓸 수 있다 (가정: 표가 '부를 때' 들여온다 — 모아 둘 수 없음).
 //   도착표가 방출시킨 유닛은 수의 제한 없이 꺼낼 수 있다 (접어 둔 버튼 — 어느 유닛인지는 도착표를 보고 플레이어가 고른다).
-// 아직 안 넣은 것: 풀의 항공기, 도착표의 'Add to Emergency Reinforcements'(유닛을 풀에 더하기), 도착표의 방출을 날짜에 맞춰 알리기.
+//   도착표가 방출시키는 날짜에는 (보충표의 수가 없어도) 방출 버튼이 뜬다 — 그 날짜의 항목은 index.ts가 ooa.ts의 것을 이어 준다.
+// 아직 안 넣은 것: 풀의 항공기, 도착표의 'Add to Emergency Reinforcements'(유닛을 풀에 더하기 — 알림만 한다).
 
 import type { GameState } from '../../engine/game';
 import { logp, RuleError } from '../../engine/game';
@@ -30,6 +31,10 @@ export function emergencyCredit(s: GameState, side: Side): number {
   const c = cbPeek(s)?.emergency?.credit;
   return c && c.side === side && c.turn === s.pos.turn ? c.n : 0;
 }
+
+let ooaDue: (s: GameState, side: Side) => string[] = () => [];
+/** 이번 턴에 도착표가 풀에서 방출시키는 유닛의 글 — index.ts가 ooa.ts의 것을 넣는다 (기능 모듈은 서로를 모른다) */
+export const setEmergencyOoaDue = (f: typeof ooaDue): void => { ooaDue = f; };
 
 const ownReinforcement = (s: GameState, side: Side): boolean => !s.setupPhase && currentStep(s.pos).id === 'reinforcement' && phasingSide(s.pos) === side;
 
@@ -57,17 +62,27 @@ export function emergencyRelease(s: GameState, mode: string, unitId: string): vo
 export function emergencyTodo(s: GameState): Array<{ text: string; note?: string; side?: Side; buttons: Array<{ label: string; title?: string; cmd: string; args: Array<string | { pick: 'choice'; title: string; choices: Array<[string, string]> }> }>; more?: { label: string; buttons: Array<{ label: string; title?: string; cmd: string; args: Array<string | { pick: 'choice'; title: string; choices: Array<[string, string]> }> }> } }> {
   const side = phasingSide(s.pos);
   if (!side || s.over || !ownReinforcement(s, side)) return [];
-  const pool = emergencyPool(s, side), n = emergencyCredit(s, side);
-  if (!pool.length || n < 1) return [];
+  const pool = emergencyPool(s, side), n = emergencyCredit(s, side), due = ooaDue(s, side);
+  if (!pool.length || (n < 1 && !due.length)) return [];
   const choices = pool.map((u): [string, string] => [u.name.replace(/^(Ge|Sv|Axis) /, ''), u.id]);
   const pick = (title: string) => ({ pick: 'choice' as const, title, choices });
-  return [{
+  const ooaBtn = { label: '도착표의 방출 (수 제한 없음)', title: "도착표에 'Release from Emergency Reinforcements' 등으로 적힌 유닛을 꺼낸다 — 보충표의 수를 쓰지 않는다", cmd: EMERGENCY_CMD, args: ['ooa', pick('도착표가 방출시킨 유닛')] };
+  const out: ReturnType<typeof emergencyTodo> = [];
+  if (n >= 1) out.push({
     side,
     text: `${WHO[side]} 비상 증원: 풀의 ${pool.length}개 가운데 ${n}개까지 들여올 수 있음 (1.14) — 하나씩 골라 방출, 안 들여와도 됨`,
     note: '보충표의 Emergency 결과. 크기·종류와 상관없이 카운터 수로 센다. 방출한 유닛은 증원 배치 창에 나와 보통 증원처럼 놓는다. 이번 증원 페이즈에만',
     buttons: [{ label: `비상 증원 방출 (남은 ${n}개)`, title: '풀에서 들여올 유닛 하나를 고른다', cmd: EMERGENCY_CMD, args: ['table', pick(`방출할 비상 증원 (남은 ${n}개)`)] }],
-    more: { label: '도착표가 방출시킨 유닛', buttons: [{ label: '도착표의 방출 (수 제한 없음)', title: "도착표에 'Release from Emergency Reinforcements' 등으로 적힌 유닛을 꺼낸다 — 보충표의 수를 쓰지 않는다", cmd: EMERGENCY_CMD, args: ['ooa', pick('도착표가 방출시킨 유닛')] }] },
-  }];
+    ...(due.length ? {} : { more: { label: '도착표가 방출시킨 유닛', buttons: [ooaBtn] } }),
+  });
+  // 도착표가 이번 턴에 방출시키는 유닛: 보충표의 수와 상관없이 꺼낸다 (이미 꺼냈으면 그대로 둔다)
+  if (due.length) out.push({
+    side,
+    text: `${WHO[side]} 비상 증원: 도착표가 이번 턴에 방출 — ${due.join(' / ')} (1.14)`,
+    note: '아직 풀에 있으면 꺼낸다 (보충표의 수를 쓰지 않음). 어느 카운터인지는 도착표의 이름을 보고 고른다. 이미 꺼냈으면 할 일이 없다',
+    buttons: [ooaBtn],
+  });
+  return out;
 }
 
 export const emergencyFeature: CbFeature = { name: '1.14 비상 증원 풀' };
