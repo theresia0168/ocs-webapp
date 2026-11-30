@@ -2743,7 +2743,7 @@ function renderBarrageWindow(el: HTMLElement): boolean {
     + `<div class="afstep"><div class="aflbl">① 포격력${b.firers.length ? ` · ${esc(b.firers.join(', '))}` : ''}</div><div class="afcalc">${+b.strength.toFixed(2)} → ${esc(b.startCol)} 열</div></div>`
     + (unitsTable ? `<div class="afstep"><div class="aflbl">② 열 이동 (지형·관측·밀도·진지 …)</div><div class="afres">${b.shifts.length ? b.shifts.map((x) => `<span class="chip ab">${esc(x)}</span>`).join('') : '<span class="chip ok">이동 없음</span>'}</div><div class="afnote">최종 열 <b>${esc(b.col)}</b>${b.spotted === false ? ` · 관측자 없음${b.spotWhy ? ` — ${esc(b.spotWhy)}` : ''}` : ''}</div></div>` : '')
     + `<div class="afstep"><div class="aflbl">${unitsTable ? '③ 포격표 굴림 (주사위 2개)' : '② 시설 포격표 굴림 (주사위 1개)'}</div><div class="afdice">${b.dice.map((d) => dieHTML(d, 'landed')).join('')}<span>= <b>${b.dice.reduce((x, y) => x + y, 0)}</b></span></div></div>`
-    + `<div class="afstep"><div class="aflbl">결과</div><div class="afbig">${esc(unitsTable ? (b.result === '-' ? '효과 없음' : b.result) : b.effect)}</div>${unitsTable && b.effect !== b.result ? `<div class="afnote">${esc(b.effect)}</div>` : ''}</div>`
+    + `<div class="afstep"><div class="aflbl">결과</div><div class="afbig">${esc(unitsTable ? (b.result === '-' ? '효과 없음' : b.result) : b.effect)}</div>${unitsTable && b.effect !== b.result && !(b.result === '-' && b.effect === '효과 없음') ? `<div class="afnote">${esc(b.effect)}</div>` : ''}</div>`
     + `</div>`
     + `<div class="afbtns">${btn('닫기', 'brclose')}</div>`;
   return true;
