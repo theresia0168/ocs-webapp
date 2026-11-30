@@ -178,3 +178,22 @@ describe('전투 보급 기록 (12.4)', () => {
     expect(n2[0]).toMatch(/내부 비축 사용 .+ — 닿는 보급/);
   });
 });
+
+describe('사령부와 함께 도착 (any HQ)', () => {
+  it('같은 국적 사령부에 먼저, 둘이면 한 곳에 몰지 않음', async () => {
+    const { placeArrivals } = await import('../src/engine/reinforce');
+    const s = structuredClone(start());
+    const hqs = s.units.filter((u) => u.side === 'allied' && u.kind === 'hq');
+    const cw = hqs.filter((h) => h.nationality !== 'American'), us = hqs.filter((h) => h.nationality === 'American');
+    expect(cw.length && us.length).toBeTruthy();
+    cw.forEach((h, i) => { h.hex = ['40.10', '41.10'][i] ?? '42.10'; delete h.arrivesTurn; });
+    us.forEach((h, i) => { h.hex = ['30.08', '31.08'][i] ?? '32.08'; delete h.arrivesTurn; });
+    const ms = s.units.filter((u) => u.side === 'allied' && u.kind === 'transport').slice(0, 2);
+    ms[0]!.nationality = cw[0]!.nationality; ms[1]!.nationality = cw[0]!.nationality;
+    for (const m of ms) { m.hex = null; m.arriveWithHq = true; m.arrivesTurn = s.pos.turn; }
+    placeArrivals(s, ctx, 'allied', []);
+    const at = ms.map((m) => s.units.find((x) => x.id === m.id)!.hex);
+    expect(at.every((h) => cw.some((c) => c.hex === h))).toBe(true);
+    if (cw.length > 1) expect(at[0]).not.toBe(at[1]);
+  });
+});

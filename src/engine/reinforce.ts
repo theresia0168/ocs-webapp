@@ -77,12 +77,16 @@ export interface SupplyArrival { turn: number; side: Side; hex: HexId; tokens: n
 export function placeArrivals(s: GameState, ctx: Ctx, side: Side, schedule: SupplyArrival[]): void {
   const turn = s.pos.turn;
   const logStart = s.log.length;
+  const hqGot = new Map<string, number>();
   for (const u of s.units) {
     if (u.side !== side || u.arrivesTurn === undefined || u.arrivesTurn > turn) continue;
     u.arrivesTurn = undefined; u.dead = false;
     if (u.arriveWithHq) {
-      const hq = s.units.find((x) => x.side === side && x.kind === 'hq' && onMap(x));
-      if (hq) { u.hex = hq.hex; logp(s, `${u.name}: 사령부(${hq.name})와 함께 배치`); }
+      // 'any HQ': 같은 국적 사령부를 먼저, 그다음 이번 턴에 아직 받지 않은 사령부 (한 곳에 몰리지 않게)
+      const hqs = s.units.filter((x) => x.side === side && x.kind === 'hq' && onMap(x));
+      const got = (h: Unit) => (hqGot.get(h.id) ?? 0);
+      const hq = [...hqs].sort((a, b) => Number(b.nationality === u.nationality) - Number(a.nationality === u.nationality) || got(a) - got(b))[0];
+      if (hq) { u.hex = hq.hex; hqGot.set(hq.id, got(hq) + 1); logp(s, `${u.name}: 사령부(${hq.name})와 함께 배치`); }
     }
     if (!u.hex) { logp(s, `${u.name}: 진입 헥스 미지정 — 배치 필요`); continue; }
     // 13.6b: 지도 가장자리 진입 헥스가 적 유닛으로 막혔으면 가장 가까운 막히지 않은 지도 가장자리 헥스 (가장자리가 아닌 진입 헥스면 가장 가까운 빈 헥스)
