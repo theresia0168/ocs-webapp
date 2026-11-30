@@ -458,6 +458,6 @@ describe('21.12b Cloak of Night (선택 규칙)', () => {
     expect(on.units.find((x) => x.id === u.id)!.hex).toBe(B);
     const load = on.ports[A]!.usedT; // 항구 용량은 평소대로
     expect(on.seaCapUsed[side] * 4).toBe(load * 4);
-    expect(on.log.at(-1)?.text ?? JSON.stringify(on.log.at(-1))).toMatch(/21\.12b/);
+    expect(on.log.at(-1)).toMatch(/21\.12b/);
   });
 });
