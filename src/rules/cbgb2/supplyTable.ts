@@ -143,7 +143,9 @@ export function cbEconomyMods(s: GameState, map: MapData, side: Side): Array<{ n
   if (grozny) out.push({ name: '그로즈니 유전 상실', mod: -1 });
   const line = inPlay([BASKUNCHAK]) ? baskunchakLine(map).filter((h) => !cbOutsideArea(h, s)) : [];
   const railCut = line.length > 0 && (holder(s, BASKUNCHAK) === 'axis' || s.units.some((u) => u.side === 'axis' && !u.dead && !!u.hex && line.includes(u.hex)));
-  if (railCut || axisAll(ASTRAKHAN)) out.push({ name: railCut ? '바스쿤차크 철도 차단' : '아스트라한 상실', mod: -2 });
+  // 1.9 5: 독일이 아스트라한을 점령 — 두 헥스 가운데 하나라도 (소련 보충표의 항공 보충 주가 '하나 또는 둘 다'라고 밝힌 것과 같게 본다)
+  const astrakhan = inPlay(ASTRAKHAN) && ASTRAKHAN.some((h) => holder(s, h) === 'axis');
+  if (railCut || astrakhan) out.push({ name: railCut ? '바스쿤차크 철도 차단' : '아스트라한 상실', mod: -2 });
   if (moscowFallen(s)) out.push({ name: '모스크바 함락', mod: -4 });
   return out;
 }
