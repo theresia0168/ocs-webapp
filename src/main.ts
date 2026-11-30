@@ -1065,6 +1065,21 @@ async function flyMissionTo(type: MissionType, ids: string[], tgt: string): Prom
       }
     }
   }
+  // 21.12a XYZ: Y(목표 기지)에서 다시 실어 Z 기지로 — Y에서 실을 유닛은 Y에 있는 고른 지상 유닛(Ctrl+클릭)
+  if (type === 'transport' && coreOn(game, '21.12a') && !tgt.startsWith('off:')) {
+    const planes = ids.map((id) => game.aircraft.find((p) => p.id === id)).filter((a): a is Aircraft => !!a);
+    const zs = [...game.airbases.filter((b) => b.side === side && b.hex !== tgt).map((b) => b.hex), ...(ctx.rules.offMapBases?.[side] ?? []).map((b) => `off:${b}`)]
+      .filter((z) => z.startsWith('off:') || planes.every((a) => airDistance(ctx, tgt as HexId, z as HexId) <= a.range));
+    if (zs.length) {
+      const z = await dialog({ title: `XYZ 수송? (21.12a) — Y = ${tgt}`, text: `Y에서 다시 싣고 Z 기지에 내린 뒤 비활성. Y에서 실을 유닛은 지금 고른 지상 유닛 중 ${tgt}에 있는 것`, choices: [['아니오 — 보통 수송 (Y에 내리고 귀환)', 'none'], ...zs.map((z): [string, string] => [`Z = ${z.startsWith('off:') ? placeName(z) : z}`, z])] });
+      if (z === null) { render(); return; }
+      if (z !== 'none') {
+        const back = selUnits().filter((u) => u.hex === tgt && u.side === side).map((u) => u.id);
+        const bt = await askTokens(`Y(${tgt})에서 실을 보급`, groundTokens(tgt, side), 0); if (bt === null) { render(); return; }
+        o.xyz = { z, cargoUnitIds: back, cargoTokens: bt };
+      }
+    }
+  }
   selHex = tgt.startsWith('off:') ? selHex : tgt;
   if (run(cmd('mission', o))) selAir.clear();
   render();

@@ -585,3 +585,36 @@ describe('21.10b Forage (선택 규칙)', () => {
     expect(planSupplyPhase(on, ctx, 'allied').forageCand ?? []).not.toContain(hq.id); // 첫 턴만
   });
 });
+
+describe('21.12a XYZ Transport (선택 규칙)', () => {
+  it('Y에 내리고 Y에서 다시 실어 Z 기지에 내린 뒤 비활성, 끈 판은 불가', async () => {
+    const { towsGlider, airDistance } = await import('../src/engine/air');
+    const s0 = structuredClone(start());
+    const [X, Y, Z] = ['40.10', '46.10', '52.10'];
+    for (const h of [X, Y, Z]) { s0.airbases = s0.airbases.filter((b) => b.hex !== h); s0.airbases.push({ hex: h, side: 'allied', level: 3 } as (typeof s0.airbases)[number]); for (const u of s0.units) if (u.hex === h) u.hex = '20.20'; }
+    const tp = s0.aircraft.find((a) => a.side === 'allied' && (a.airType === 'Tpt' || a.airType === 'T/Tpt') && !towsGlider(a) && !a.dead)!;
+    Object.assign(tp, { active: true, flown: false, stepsLost: 0, base: X }); delete tp.arrivesTurn;
+    tp.range = Math.max(airDistance(ctx, X, Y), airDistance(ctx, Y, Z)) + 2;
+    for (const a of s0.aircraft) if (a !== tp && (a.base === Y || a.base === Z)) a.base = 'off:x';
+    s0.dumps.push({ id: 'Dy', side: 'allied', hex: Y, tokens: 4 });
+    const o = { type: 'transport' as const, aircraftIds: [tp.id], target: Y, cargoUnitIds: [], xyz: { z: Z, cargoTokens: 1 } };
+    expect(() => applyCommand(ctx, structuredClone(s0), cmd('mission', o))).toThrow(/21\.12a/);
+    const on = structuredClone(s0); on.optionals = ['21.12a'];
+    const s = applyCommand(ctx, on, cmd('mission', o));
+    const p = s.aircraft.find((a) => a.id === tp.id)!;
+    expect(p.base).toBe(Z); expect(p.active).toBe(false);
+    expect(s.dumps.find((d) => d.id === 'Dy')!.tokens).toBe(3);
+    expect(s.dumps.some((d) => d.hex === Z && d.tokens === 1)).toBe(true);
+  });
+});
+
+describe('21.6d 보충 두 번 (선택 규칙)', () => {
+  it('켠 판은 그룹마다 보충 굴림 두 번', async () => {
+    const { rollRepls } = await import('../src/engine/reinforce');
+    const a = structuredClone(start()), b = structuredClone(start()); b.optionals = ['21.6'];
+    const n0 = a.log.length; rollRepls(a, ctx, 'allied'); const k1 = a.log.slice(n0).filter((l) => l.startsWith('보충 굴림')).length;
+    const n1 = b.log.length; rollRepls(b, ctx, 'allied'); const k2 = b.log.slice(n1).filter((l) => l.startsWith('보충 굴림')).length;
+    expect(k1).toBeGreaterThan(0);
+    expect(k2).toBe(k1 * 2);
+  });
+});

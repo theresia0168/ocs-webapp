@@ -23,6 +23,7 @@ export interface OptionalRule {
 
 /** OCS 21장 공용 선택 규칙 중 엔진에 넣은 것 — 모든 타이틀의 새 게임 화면에 (기본 꺼짐). 타이틀이 같은 id를 optionalRules에 두면 그쪽이 우선 */
 export const CORE_OPTIONALS: OptionalRule[] = [
+  { id: '21.12a', group: 'core', default: false, text: '21.12a XYZ Transport Missions — 항공 수송이 X에서 싣고 Y에 내린 뒤, Y에서 다시 실어 Z 기지에 내리고 비활성. 거리는 두 구간 중 긴 쪽, Z도 요격·대공 대상 (Z의 요격은 방어측 최강 전투기 자동)' },
   { id: '21.12b', group: 'core', default: false, text: '21.12b Cloak of Night — 적 ZOC 안 항구도 해상 수송은 지금 용량까지 오갈 수 있음 (19.0a의 폐쇄 대신). 그 항구를 오가는 해상 수송은 해상 수송량을 4배로 씀' },
   { id: '21.12c', group: 'core', default: false, text: '21.12c Strat Column Spacing — 이동 단계를 끝낼 때 한 헥스의 전략 이동 모드 유닛은 3 RE까지 (다단계 유닛 하나·편제 하나면 예외)' },
   { id: '21.12d', group: 'core', default: false, text: '21.12d Strat Direct Draw — 전략 이동 모드 유닛은 보급원에서 직접 보급(12.3a)이 닿는 헥스에서 이동을 끝냄 (사령부 보급 안 됨)' },
@@ -31,7 +32,7 @@ export const CORE_OPTIONALS: OptionalRule[] = [
   { id: '21.11', group: 'core', default: false, text: '21.11 Construction — 진지를 레벨 2 이상으로 올리는 것은 공병 능력 유닛만 (a), 용량이 1 SP 아래로 줄어든 항구의 수리 비용 = 지금 용량 (b), 노획한 진지는 한 레벨 낮아짐 (c)' },
   { id: '21.9', group: 'core', default: false, text: '21.9 Reactive Artillery — 전투·이동 모드 포병(진지 안 포함)은 예비로 두지 않아도 자기 반응 페이즈에 포격 (움직이지는 못함)' },
   { id: '21.5', group: 'core', default: false, text: '21.5 Re-Basing Limits — 한 기지에 턴마다 기지 레벨당 1기만 활성으로 들어옴: 기지 이동에서 활성을 유지하는 전투기(14.11)와 활성으로 도착하는 항공 증원. 넘친 것은 비활성. 공중 활주로 = 레벨 1' },
-  { id: '21.6', group: 'core', default: false, text: '21.6 Convention Tempo — 빠른 판: 시작 때 지도 위 SP 2배(편제 트럭에 실린 것 제외)·수송 포인트 2배, 철도 수송량 2배, 증원 보급·해상 수송량 1.5배 (d: 보충 표 두 번 굴리기는 아직 없음)' },
+  { id: '21.6', group: 'core', default: false, text: '21.6 Convention Tempo — 빠른 판: 시작 때 지도 위 SP 2배(편제 트럭에 실린 것 제외)·수송 포인트 2배, 철도 수송량 2배, 증원 보급·해상 수송량 1.5배, 증원 페이즈마다 보충 표 두 번 굴림' },
   { id: '21.8', group: 'core', default: false, text: '21.8 Attacking Empties — 전투 단계에 적이 없는 인접 헥스도 공격: 공격 보급을 평소대로 내고 굴림 없이 그 헥스로 전진 (돌파 없음). 그 턴에 공수 강하한 유닛은 보급 없이' },
   { id: '21.4', group: 'core', default: false, text: '21.4 Long Range Air — 항속의 1/2보다 멀리 날아간 항공기는 공중전 등급 −1, 그런 기체가 낀 포격은 열 왼쪽 1, 그만큼 기지 이동한 전투기는 비활성' },
   { id: '21.3', group: 'core', default: false, text: '21.3 Independents — 사단 유닛 없이 독립 유닛만 공격하면 공격 보급 스텝당 2T, 내부 비축 불가. 사단·독립 유닛이 함께 공격하면 AR은 사단 유닛으로 (방어는 해당 없음). 사단 유닛 = 편제 소속이거나 다단계 유닛' },

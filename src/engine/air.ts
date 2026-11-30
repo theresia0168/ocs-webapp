@@ -473,6 +473,8 @@ export interface MissionOpts {
   /** 요격(14.5)을 방어측에게 묻지 않고 자동으로 (가장 강한 전투기) — 시험·일괄 처리용. 기본은 방어측이 고름 */
   autoIntercept?: boolean;
   glider?: boolean;
+  /** 21.12a XYZ 수송 (선택 규칙): Y(target)에서 내리고 다시 실어 Z 기지로 — Z에서 내리고 비활성 */
+  xyz?: { z: string; cargoUnitIds?: string[]; cargoTokens?: number };
 }
 
 /** 글라이더를 끄는 수송기 (카운터 이름의 '+Gldr', 예: Sicily II C-47+Gldr·Halifax+Gldr·Ju.52+Gldr) — 14.10e */
@@ -539,6 +541,19 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
     if (d > a.range * mult) throw new RuleError(`${a.name}: 항속 ${a.range * mult} 밖 (${d}헥스)`);
     if (a.airType === 'S' && (o.type === 'hipshoot' || o.type === 'antiship')) throw new RuleError('전략폭격기는 힙 샷·대함 불가 (14.1e)');
     if (airFace(a).torpedo && ['barrage', 'facility', 'trainbusting', 'hipshoot'].includes(o.type)) throw new RuleError(`${a.name}: 어뢰 폭격기(괄호 속 포격력)는 함선만 공격 — 육상 목표는 어떤 것도 불가 (18.3e)`);
+  }
+  // 21.12a XYZ: 수송 임무만, 거리는 X→Y와 Y→Z 중 긴 쪽, Z는 아군 기지, 두 번째 짐도 용량 안
+  if (o.xyz) {
+    if (!coreOn(s, '21.12a')) throw new RuleError('XYZ 수송은 선택 규칙 21.12a를 켠 판에서만');
+    if (o.type !== 'transport') throw new RuleError('XYZ는 항공 수송 임무만 (21.12a)');
+    if (o.rangeMode && o.rangeMode !== 'normal') throw new RuleError('XYZ 수송은 보통 거리로만 (21.12a — 두 배·절반 거리 14.9e와 함께 쓰지 않음, 가정)');
+    if (isOffMap(target)) throw new RuleError('XYZ의 Y는 지도 위 아군 기지 (21.12a)');
+    const z = o.xyz.z;
+    if (z === target) throw new RuleError('Z는 Y와 다른 기지 (21.12a)');
+    if (isOffMap(z) ? !(ctx.rules.offMapBases?.[side] ?? []).includes(z.slice(4)) : airbaseAt(s, z)?.side !== side) throw new RuleError(`${z}: Z는 아군 기지만 (21.12a)`);
+    for (const a of planes) { const d = airDistance(ctx, target, z); if (d > a.range) throw new RuleError(`${a.name}: Y→Z ${d}헥스가 항속 ${a.range} 밖 (21.12a — 거리는 긴 쪽 구간)`); }
+    const back = cargoLoadT(s, { ...o, cargoUnitIds: o.xyz.cargoUnitIds, cargoTokens: o.xyz.cargoTokens });
+    if (back > transportCapT(planes, o) + 1e-9) throw new RuleError(`Y에서 실을 짐 ${back}T가 수송 용량 ${transportCapT(planes, o)}T 초과 (21.12a)`);
   }
   // 21.4 Long Range Air (선택 규칙): 이번 임무에서 항속의 1/2보다 멀리 나는 기체 — 지난 임무의 표시는 지움
   for (const x of s.aircraft) if (x.longRange) delete x.longRange;
@@ -765,6 +780,7 @@ function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, p
       break;
     case 'transport': {
       airTransport(s, ctx, mission, target, o);
+      if (o.xyz) { xyzSecondLeg(s, ctx, side, mission, target, o.xyz); return; }
       // 14.9e·f 수송기의 귀환: 하역 한도를 넘긴 몫의 수송기(15.0b C·14.9f)와 두 배 거리 수송(A)은 목적지 기지에 비활성으로 남고,
       // 절반 거리 수송(C)은 항속의 1/2 안 기지로만, 보통 거리(B)는 항속 안 아무 기지로
       for (const a of mission) {
@@ -958,6 +974,23 @@ function airTransport(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId
   }
   for (const u of units) { u.hex = target; afterAirTransport(s, u); }
   logp(s, `  항공 수송: ${units.map((u) => u.name).join(', ')}${o.cargoTokens ? ` ${o.cargoTokens}T` : ''} → ${target}`);
+}
+
+/** 21.12a XYZ 둘째 구간: Y에서 다시 실어 Z로. Z도 임무 헥스 — 요격·대공 (요격기는 방어측 최강 전투기를 자동으로, 가정). Z에서 내리고 비활성 */
+function xyzSecondLeg(s: GameState, ctx: Ctx, side: Side, mission: Aircraft[], y: HexId, xyz: NonNullable<MissionOpts['xyz']>): void {
+  // 하역 한도로 Y에 남은(비활성) 수송기는 둘째 구간을 날지 못함
+  let leg = mission.filter((a) => !a.dead && !(a.base === y && !a.active));
+  if (!leg.length) { logp(s, '  XYZ: Z로 갈 수송기 없음 (21.12a)'); return; }
+  for (const a of leg) a.base = y; // Y에서 출발
+  logp(s, `  XYZ 둘째 구간: ${y} → ${xyz.z} (21.12a)`);
+  const z = xyz.z;
+  if (!isOffMap(z) && ((xyz.cargoUnitIds?.length ?? 0) || xyz.cargoTokens)) {
+    leg = defendMission(s, ctx, side, leg, z, 'transport', 'auto', (a) => { a.base = y; a.active = false; logp(s, `  ${a.name}: 이탈 — ${y}에 남아 비활성`); leg = leg.filter((x) => x !== a); });
+  }
+  if (!leg.length) { logp(s, '  XYZ: 둘째 구간 기체 모두 이탈·격파'); return; }
+  if ((xyz.cargoUnitIds?.length ?? 0) || xyz.cargoTokens) airTransport(s, ctx, leg, z, { type: 'transport', aircraftIds: leg.map((a) => a.id), target: z, cargoUnitIds: xyz.cargoUnitIds, cargoTokens: xyz.cargoTokens });
+  for (const a of leg) if (!a.dead) { a.base = z; a.active = false; }
+  logp(s, `  XYZ: ${leg.filter((a) => !a.dead).map((a) => a.name).join(', ')} → ${z}에 비활성 (21.12a)`);
 }
 
 /** 14.9d: 항공 수송되는 페이즈의 MA 1/2 (반응·돌파 페이즈는 그 페이즈의 MA 기준 — 해제 예비가 아니면 0) */

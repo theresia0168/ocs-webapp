@@ -1,6 +1,7 @@
 // 턴 준비 (2.3: 날씨, 첫 플레이어), 증원 (13.6), 보충·재건 (13.5), 분견대 (20.0).
 
-import { featureOn } from './options';
+import { coreOn, featureOn } from './options';
+const featureTempo = (s: GameState): boolean => coreOn(s, '21.6');
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import { activeAirAt, activeAirLimit, combatUnitsAt, rebaseLeft, useRebase, logp, notify, RuleError, unitById, type GameState, type NoticeStep } from './game';
@@ -218,12 +219,13 @@ export function rollRepls(s: GameState, ctx: Ctx, side: Side): void {
     lines.push(`도착표 보너스: Air ${bonus.air}, Pax/Eq 선택 ${bonus.choice}${byGroup ? ` (${groups.join('·')}에 나눔)` : ''}`);
     delete s.bonusRepls![side];
   }
-  for (const g of groups) {
+  const times = featureTempo(s) ? 2 : 1; // 21.6d Convention Tempo: 보충 표를 두 번
+  for (const g of groups) for (let k = 0; k < times; k++) {
     const r = roll2d6(s.rng).total;
     const res = ctx.rules.rollRepl(side, g, r);
     const pool = poolOf(g);
     pool.air += res.air; pool.choice += res.paxOrEq; pool.pax += res.pax;
-    const txt = `${g} 2d6 = ${r} → ${[res.air && `Air ${res.air}`, res.paxOrEq && `Pax/Eq 선택 ${res.paxOrEq}`, res.pax && `Pax ${res.pax}`].filter(Boolean).join(', ') || '없음'}`;
+    const txt = `${g}${times > 1 ? ` (${k + 1}/2, 21.6d)` : ''} 2d6 = ${r} → ${[res.air && `Air ${res.air}`, res.paxOrEq && `Pax/Eq 선택 ${res.paxOrEq}`, res.pax && `Pax ${res.pax}`].filter(Boolean).join(', ') || '없음'}`;
     logp(s, `보충 굴림 (${g}) ${r} → ${txt.split('→ ')[1]}`);
     lines.push(txt);
   }
