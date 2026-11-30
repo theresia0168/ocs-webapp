@@ -443,11 +443,18 @@ export function canMove(s: GameState, u: Unit, o: { overrun?: boolean } = {}): {
   return { ok: true };
 }
 
+/** 이 묶음의 지상 이동에서 못 들어가는 헥스: 진영 공통(forbiddenHex) + 유닛별(unitForbiddenHex — 묶음의 누구라도 못 가면 못 간다) */
+export function moveForbidden(ctx: Ctx, s: GameState, units: Unit[]): ((side: Side, hex: HexId, st?: GameState) => boolean) | undefined {
+  const base = ctx.rules.forbiddenHex, per = ctx.rules.unitForbiddenHex;
+  if (!per) return base;
+  return (side, hex, st) => !!base?.(side, hex, st) || units.some((u) => per(st ?? s, u, hex));
+}
+
 export function reachFor(ctx: Ctx, s: GameState, unitIds: string[]): Map<HexId, ReachNode> {
   const mc = moveContext(s);
   const units = unitIds.map((id) => s.units.find((u) => u.id === id)).filter(Boolean) as Unit[];
   if (!mc || !units.length || units.some((u) => !canMove(s, u).ok)) return new Map();
-  return reachable(s, ctx.map, units, mc.phase, ctx.rules.forbiddenHex);
+  return reachable(s, ctx.map, units, mc.phase, moveForbidden(ctx, s, units));
 }
 
 export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexId): GameState {
@@ -458,7 +465,7 @@ export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexI
   if (new Set(units.map((u) => u.hex)).size > 1) throw new RuleError(`고른 유닛이 서로 다른 헥스에 있음 (${[...new Set(units.map((u) => u.hex))].join(', ')}) — 한 스택씩 옮기세요 (6.1f)`);
   if (s.activeIds.length && !unitIds.every((id) => s.activeIds.includes(id))) finishActive(s);
   const mc = moveContext(s)!;
-  const reach = reachable(s, ctx.map, units, mc.phase, ctx.rules.forbiddenHex);
+  const reach = reachable(s, ctx.map, units, mc.phase, moveForbidden(ctx, s, units));
   const node = reach.get(to);
   if (!node || to === units[0]!.hex) throw new RuleError('갈 수 없는 헥스');
   // 연료 (12.5a)
@@ -468,7 +475,7 @@ export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexI
   // 9.14: 적 비전투 유닛·저장소·항공 기지·항구 헥스에 들어가도 이동은 이어짐 (추가 MP 없음) — 경로 계산만 거기서 끊김
   const halt = node.stop && node.why !== 'capture';
   for (const u of units) {
-    const own = reachable(s, ctx.map, [u], mc.phase, ctx.rules.forbiddenHex).get(to);
+    const own = reachable(s, ctx.map, [u], mc.phase, moveForbidden(ctx, s, [u])).get(to);
     u.hex = to;
     u.mpSpent = own?.spent ?? node.spent;
     // 4.5a A: 트럭 MP로 적 ZOC에 들어오면 이동을 끝내거나 오버런 — 오버런할 수 있게 '이동 끝'은 다른 유닛이 움직이거나 페이즈가 끝날 때

@@ -112,6 +112,8 @@ export interface GameRules {
   transportCapture?: { capturable(u: Unit): boolean; roundUnit?(group: Unit[]): number };
   /** 이 진영 지상 유닛이 들어갈 수 없는 헥스 (Sicily II 1.2d: 연합 → 토) */
   forbiddenHex?(side: Side, hex: HexId, s?: GameState): boolean;
+  /** 이 유닛이 지상 이동으로 들어갈 수 없는 헥스 (유닛마다 다른 제한 — 예: 한 도시를 떠날 수 없는 부대). forbiddenHex에 더해 본다 */
+  unitForbiddenHex?(s: GameState, u: Unit, hex: HexId): boolean;
   /** 시나리오가 지도 일부만 쓸 때 그 구역의 헥스 (null = 지도 전체). 없으면 화면은 양쪽 모두 forbiddenHex인 헥스를 구역 밖으로 본다 */
   playArea?(s: GameState, map: MapData): ReadonlySet<HexId> | null;
   /** 페리 (Sicily II 2.2b): 쓸 수 있는 진영, 노선당 용량(토큰) */

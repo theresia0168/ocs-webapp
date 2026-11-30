@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { hexDistance, setAxialCoords } from '../src/engine/hexgrid';
 import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata';
 import { reachable, search, stepCost } from '../src/engine/movement';
-import { advanceStep, autoSetupAll, beginGame, type GameState } from '../src/engine/state';
+import { advanceStep, autoSetupAll, beginGame, moveForbidden, type GameState } from '../src/engine/state';
 import { autoLoss as baseAutoLoss } from './sicily2-helpers';
 import { inTraceSupply, payDefenseSupply, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { currentRE, isCombatUnit, effectiveAR, effectiveMA, onMap } from '../src/engine/units';
@@ -2958,6 +2958,18 @@ describe('스탈린그라드 노동자 경보 부대 (3.5g)', () => {
     expect(w.every((u) => STALINGRAD.includes(u.hex!) && u.side === 'allied')).toBe(true);
     expect(stalingradWorkerProblem(s, STALINGRAD[3]!)).toMatch(/캠페인에 한 번/);
     expect(() => feat.actions!['worker-stalingrad']!(s, ctx, STALINGRAD[3]!)).toThrow(/캠페인에 한 번/);
+    // 도시 헥스를 떠날 수 없다: 지상 이동으로 닿는 곳은 스탈린그라드 헥스뿐, 철도로도 밖에 못 내린다. 다른 유닛은 그대로
+    const out = map.neighbors(w[0]!.hex!).find((h) => !STALINGRAD.includes(h) && map.isLand(h))!;
+    expect(CBGB2_RULES.unitForbiddenHex!(s, w[0]!, out)).toBe(true);
+    expect(CBGB2_RULES.unitForbiddenHex!(s, w[0]!, STALINGRAD[3]!)).toBe(false);
+    const other = s.units.find((u) => u.side === 'allied' && onMap(u) && !u.id.startsWith('swork-'))!;
+    expect(CBGB2_RULES.unitForbiddenHex!(s, other, out)).toBe(false);
+    for (const u of s.units) if (u.side === 'axis') u.hex = null; // 적 ZOC 없이
+    const reach = [...reachable(s, map, [w[0]!], 'movement', moveForbidden(ctx, s, [w[0]!])).keys()];
+    expect(reach.length).toBeGreaterThan(1);
+    expect(reach.every((h) => STALINGRAD.includes(h))).toBe(true);
+    expect(CBGB2_RULES.railBlocked!(s, { map, side: 'allied', units: [w[0]!], from: w[0]!.hex!, to: out })).toMatch(/3\.5g/);
+    expect(CBGB2_RULES.railBlocked!(s, { map, side: 'allied', units: [w[0]!], from: w[0]!.hex!, to: STALINGRAD[3]! })).toBeNull();
     // 스탈린그라드가 판에 없는 시나리오에는 없다
     const g = build('cbgb2-gbii-7-1');
     expect(stalingradWorkerProblem(g, city)).toMatch(/도시 헥스에만/);

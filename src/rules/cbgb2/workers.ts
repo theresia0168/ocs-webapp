@@ -8,7 +8,8 @@
 //   소련은 곧바로(어느 페이즈든) 노동자 경보 부대 여섯을 스탈린그라드 도시 헥스에 놓는다 (한 헥스에 둘까지).
 //   이들은 보통 전투 유닛이다 (진지 레벨 제한·항공 기지 공사 없음). 스탈린그라드 도시 헥스를 떠날 수 없고, 밀려나면 제거.
 //   1942년 1월 1일의 제거 대상이 아니고 3.5f의 6개 한도에도 세지 않는다.
-// 아직 안 넣은 것: 3.5f 부대의 레벨 1을 넘는 진지 공사 금지·항공 기지 공사 가능, 3.5g 부대가 도시를 떠나지 못하게 막기(직접 지킬 것).
+//   3.5g 부대는 지상 이동으로도 철도로도 도시 헥스 밖으로 못 나간다 (stalingradWorkerBound, stalingradWorkerRail).
+// 아직 안 넣은 것: 3.5f 부대의 레벨 1을 넘는 진지 공사 금지·항공 기지 공사 가능, 3.5g 부대가 전투로 밀려날 때의 제거(후퇴는 도시 헥스로만 — 직접 지킬 것).
 // 가정: 'GBII 48.xx 동쪽'은 서쪽 지도 A·B·C의 48열부터와 동쪽 지도 D·E·F 전체, 'EatG A25.xx 동쪽'은 지도 A의 25열부터와 나머지 EatG 지도 전체.
 
 import type { GameState } from '../../engine/game';
@@ -55,6 +56,12 @@ export function workerProblem(s: GameState, map: MapData, hex: HexId): string | 
   if (s.units.some((u) => u.side === 'axis' && !u.dead && u.kind === 'combat' && !!u.hex && near.has(u.hex))) return '독일 전투 유닛과 인접한 헥스에는 놓을 수 없음 (3.5f)';
   return null;
 }
+
+/** 3.5g: 스탈린그라드 노동자 경보 부대는 도시 헥스를 떠날 수 없다 — 지상 이동 (엔진의 unitForbiddenHex 훅) */
+export const stalingradWorkerBound = (_s: GameState, u: Unit, hex: HexId): boolean => u.id.startsWith('swork-') && !STALINGRAD.includes(hex);
+/** 3.5g: 철도 수송으로도 도시 밖에 내릴 수 없다 (엔진의 railBlocked 훅에 더한다) */
+export const stalingradWorkerRail = (units: Unit[], to: HexId): string | null =>
+  units.some((u) => u.id.startsWith('swork-')) && !STALINGRAD.includes(to) ? '스탈린그라드 노동자 경보 부대는 도시 헥스를 떠날 수 없음 (3.5g)' : null;
 
 export const STALINGRAD_ALERT_RANGE = 5;
 export const STALINGRAD_WORKERS = 6;
