@@ -1,5 +1,6 @@
 // 포격 (OCS 4.3 10.0): 포병·항공·함포, 포격표와 시설 포격표. 함선 대 함선 (18.3c), 해안포 (18.3g).
 
+import { coreOn } from './options';
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData, TerrainKey } from './mapdata';
@@ -231,7 +232,7 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
     if (b <= 0) throw new RuleError(`${u.name}: 포격력 없음`);
     if (u.fired) throw new RuleError(`${u.name}: 이번 페이즈에 이미 포격 (10.0e B)`);
     if (u.mode === 'reserve' || u.mode === 'strat') throw new RuleError(`${u.name}: 예비·전략 이동 모드은 포격 불가 (13.4a)`);
-    if (step.id === 're.barrage' && !u.released) throw new RuleError(`${u.name}: 반응 페이즈에는 해제된 예비만 (7.0a)`);
+    if (step.id === 're.barrage' && !u.released && !reactiveArty(s)) throw new RuleError(`${u.name}: 반응 페이즈에는 해제된 예비만 (7.0a)`);
     if (step.id === 'ex.barrage' && !(u.released || u.mode === 'exploit')) throw new RuleError(`${u.name}: 돌파 페이즈에는 해제된 예비·돌파 모드 유닛만`);
     if (hexDistance(u.hex!, hex) > (u.range ?? 0)) throw new RuleError(`${u.name}: 사거리 ${u.range ?? 0} 밖`);
     strength += u.mode === 'dg' ? b / 2 : b; // 5.10b A
@@ -311,6 +312,10 @@ export function barrageTargets(s: GameState, hex: HexId, side: Side): Unit[] {
 
 // ---------------- 목표 헥스 먼저 고르는 포격 화면용 ----------------
 
+/** 21.9 Reactive Artillery (선택 규칙): 전투·이동 모드 포병(진지 안 포함)은 예비가 아니어도 자기 반응 페이즈에 포격 — 이동은 여전히 안 됨 (21.9b).
+ *  예비·전략 이동 모드는 위에서 이미 거름 */
+function reactiveArty(s: GameState): boolean { return coreOn(s, '21.9'); }
+
 /** 이 포병이 이 헥스를 지금 쏠 수 없는 이유 (쏠 수 있으면 null) — artilleryBarrage와 같은 검사 */
 export function artilleryIssue(s: GameState, u: Unit, hex: HexId): string | null {
   const step = currentStep(s.pos);
@@ -319,7 +324,7 @@ export function artilleryIssue(s: GameState, u: Unit, hex: HexId): string | null
   if ((face(u).barrage ?? 0) <= 0) return '포격력 없음';
   if (u.fired) return '이번 페이즈에 이미 포격 (10.0e B)';
   if (u.mode === 'reserve' || u.mode === 'strat') return '예비·전략 이동 모드 (13.4a)';
-  if (step.id === 're.barrage' && !u.released) return '반응 페이즈에는 해제된 예비만 (7.0a)';
+  if (step.id === 're.barrage' && !u.released && !reactiveArty(s)) return '반응 페이즈에는 해제된 예비만 (7.0a)';
   if (step.id === 'ex.barrage' && !(u.released || u.mode === 'exploit')) return '돌파 페이즈에는 해제된 예비·돌파 모드만';
   if (hexDistance(u.hex!, hex) > (u.range ?? 0)) return `사거리 ${u.range ?? 0} 밖`;
   return null;

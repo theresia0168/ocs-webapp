@@ -415,3 +415,20 @@ describe('21.12 Transport (선택 규칙 c·d·e)', () => {
     expect(JSON.stringify(se.notices.at(-1))).toMatch(/지형 -1 \(21\.12e\)/);
   });
 });
+
+describe('21.9 Reactive Artillery (선택 규칙)', () => {
+  it('반응 페이즈 포격: 끈 판은 해제된 예비만, 켠 판은 전투·이동 모드 포병도', async () => {
+    const { artilleryIssue } = await import('../src/engine/barrage');
+    const { PLAYER_TURN } = await import('../src/engine/sequence');
+    const s = structuredClone(start());
+    // 반응 페이즈 = 비페이즈 진영(추축)이 쏨
+    s.pos = { ...s.pos, playerTurn: s.pos.firstPlayer === 'allied' ? 1 : 2, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 're.barrage') };
+    const art = s.units.find((u) => u.side === 'axis' && (u.faces.combat?.barrage ?? 0) > 0 && !u.dead)!;
+    expect(art).toBeTruthy();
+    art.hex = '40.10'; art.orientation = 'combat'; art.mode = null; art.released = false; art.fired = false; delete art.arrivesTurn;
+    const tgt = map.neighbors('40.10')[0]!;
+    expect(artilleryIssue(s, art, tgt)).toMatch(/7\.0a/);
+    s.optionals = ['21.9'];
+    expect(artilleryIssue(s, art, tgt) ?? '').not.toMatch(/7\.0a/);
+  });
+});
