@@ -11,7 +11,7 @@ import {
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { autoDisplace, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { autoResolveLosses, barrageCost, barrageTargetHexes, noSpotterReason, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
-import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, type AirCombatState, type MissionType } from './engine/air';
+import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, towsGlider, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue, replEntryHexes, replCountersAt } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
 import { defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet, drawPath } from './engine/supply';
@@ -939,10 +939,26 @@ async function flyMissionTo(type: MissionType, ids: string[], tgt: string): Prom
     const base = game.aircraft.find((p) => p.id === ids[0])?.base;
     const t = tgt.startsWith('off:') ? 0 : await askTokens('수송할 보급 (유닛은 체크된 지상 유닛)', base ? groundTokens(base, side) : null, 0); if (t === null) { render(); return; }
     o.cargoTokens = t; o.cargoUnitIds = selUnits().filter((u) => u.hex === base || (base && u.hex === ctx.rules.airBaseBox?.[base])).map((u) => u.id);
+    // 14.10e: 글라이더를 끄는 수송기(+Gldr)가 있으면 글라이더 착륙 (+1). 글라이더 유닛·공수 표시가 없는 유닛은 글라이더로만, 공수 유닛만이면 고름
+    const tow = ids.some((id) => { const a = game.aircraft.find((p) => p.id === id); return !!a && towsGlider(a); });
+    const cargo = o.cargoUnitIds.map((id) => U(id)!).filter(Boolean);
+    if (type === 'drop' && tow && cargo.length) {
+      if (cargo.some(gliderOnly)) o.glider = true;
+      else {
+        const v = await dialog({ title: '공수 강하 방법 (14.10d·e)', text: '글라이더를 끄는 수송기가 임무에 있습니다.', choices: [['글라이더 착륙 (성공 굴림 +1)', 'g'], ['낙하산 강하', 'p']] });
+        if (!v) { render(); return; }
+        o.glider = v === 'g';
+      }
+    }
   }
   selHex = tgt.startsWith('off:') ? selHex : tgt;
   if (run(cmd('mission', o))) selAir.clear();
   render();
+}
+
+/** 글라이더로만 내리는 유닛 (14.10a·e): 공수 표시가 없거나, 카운터가 글라이더 유닛('Gldr') */
+function gliderOnly(u: Unit): boolean {
+  return !u.para || /(^|\s)Gldr(\s|$)/.test(u.name);
 }
 
 /** 9.13b: 공격 헥스가 셋 이상이거나 두 곳이 서로 붙어 있지 않으면 돌파 결과(e)가 나와도 돌파 마커가 붙지 않음 — 선언 전에 알림 */
@@ -1781,12 +1797,15 @@ function renderActions(): void {
     }
     // 공수 강하 계획 (14.10b·c): 공수 표시 유닛을 고르면 계획, 이미 있는 계획은 지연·취소
     const plans = game.dropPlans.filter((p) => U(p.unitId)?.side === side && p.turn >= game.pos.turn);
-    const paraSel = selUnits().filter((u) => u.side === side && u.para && !u.dead && !game.dropPlans.some((p) => p.unitId === u.id));
+    // 14.10a 예외: 글라이더를 끄는 수송기(+Gldr)가 있으면 항공 수송 가능한 전투 유닛(Leg MA 10 이하)도 글라이더 착륙 계획
+    const towAvail = game.aircraft.some((a) => a.side === side && !a.dead && a.arrivesTurn === undefined && towsGlider(a));
+    const gliderOk = (u: Unit) => towAvail && isCombatUnit(u) && u.faces.move.mobility === 'leg' && u.faces.move.ma <= 10;
+    const paraSel = selUnits().filter((u) => u.side === side && (u.para || gliderOk(u)) && !u.dead && !game.dropPlans.some((p) => p.unitId === u.id));
     if (ctx.rules.airDrop?.noPlanning?.includes(side)) parts.push('<div class="muted">공수 강하 계획: 이 게임에서는 이 진영의 계획을 생략합니다 (게임 규칙) — 이동 페이즈에 바로 공수</div>');
     else if (plans.length || paraSel.length || game.units.some((u) => u.side === side && u.para && !u.dead)) {
       parts.push(`<div><b>공수 강하 계획</b> <span class="muted">(14.10b: 2턴 이상 앞서, 전투 유닛 공수는 이동 페이즈에만)</span></div>`
         + plans.map((p) => `<div>${esc(U(p.unitId)!.name)} → ${p.hex}, ${p.turn}턴 ${btn('지연', `dplan:${p.unitId}:delay`, '14.10c: 같은 강하를 다음 턴으로')}${btn('취소', `dplan:${p.unitId}:cancel`, '14.10c: 계획이 없어짐 (다시 하려면 처음부터 2턴 앞서)')}</div>`).join('')
-        + (paraSel.length ? `<div class="btns">${paraSel.map((u) => btn(`계획: ${u.name}`, `dplanNew:${u.id}`)).join('')}</div>` : '<div class="muted">공수 표시 유닛을 고르면 계획을 세울 수 있습니다</div>'));
+        + (paraSel.length ? `<div class="btns">${paraSel.map((u) => btn(`계획: ${u.name}${!u.para ? ' (글라이더)' : ''}`, `dplanNew:${u.id}`)).join('')}</div>` : `<div class="muted">공수 표시 유닛${towAvail ? '이나 글라이더로 내릴 전투 유닛(Leg MA 10 이하, 14.10a·e)' : ''}을 고르면 계획을 세울 수 있습니다</div>`));
     }
   }
   if (st.id === 'reinforcement' && ph) {

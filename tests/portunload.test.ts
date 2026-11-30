@@ -214,3 +214,20 @@ describe('관측자 없는 이유 (10.0b, Sicily II 1.8a)', () => {
     expect(noSpotterReason(s, map, T, 'allied', spotterFaction(ctx, 'American'))).toBeNull();
   });
 });
+
+describe('글라이더 착륙 (14.10a·e)', () => {
+  it('글라이더를 끄는 수송기(+Gldr)가 없으면 글라이더 착륙 거절, 있으면 그 이유로는 거절하지 않음', async () => {
+    const { towsGlider } = await import('../src/engine/air');
+    const s = structuredClone(start());
+    const tpts = s.aircraft.filter((a) => a.side === 'allied' && !a.dead && a.base && a.arrivesTurn === undefined && a.airType === 'T');
+    const plain = tpts.find((a) => !towsGlider(a));
+    const tow = s.aircraft.find((a) => a.side === 'allied' && towsGlider(a));
+    expect(plain && tow).toBeTruthy();
+    for (const a of [plain!, tow!]) { a.active = true; a.flown = false; a.base = plain!.base; a.dead = false; a.stepsLost = 0; delete a.arrivesTurn; }
+    const target = '40.10';
+    expect(() => applyCommand(ctx, s, cmd('mission', { type: 'drop', aircraftIds: [plain!.id], target, glider: true, cargoUnitIds: [] }))).toThrow(/14\.10e/);
+    let err = '';
+    try { applyCommand(ctx, s, cmd('mission', { type: 'drop', aircraftIds: [tow!.id], target, glider: true, cargoUnitIds: [] })); } catch (e) { err = String(e); }
+    expect(err).not.toMatch(/14\.10e/);
+  });
+});

@@ -471,6 +471,11 @@ export interface MissionOpts {
   glider?: boolean;
 }
 
+/** 글라이더를 끄는 수송기 (카운터 이름의 '+Gldr', 예: Sicily II C-47+Gldr·Halifax+Gldr·Ju.52+Gldr) — 14.10e */
+export function towsGlider(a: Aircraft): boolean {
+  return isTransport(a) && /\+\s*Gldr/i.test(a.name);
+}
+
 const MOVE_SEG = ['mv.move', 're.move', 'ex.move'];
 const BARRAGE_SEG = ['mv.barrage', 're.barrage', 'ex.barrage'];
 
@@ -537,6 +542,8 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
     if (!hasSpotter(s, ctx.map, target, side, spotterFaction(ctx, planes[0]!.nationality))) throw new RuleError(`힙 샷은 관측자 필요 (10.0b${ctx.rules.factionOf ? ', 같은 진영 — Sicily II 1.8a' : ''})`);
   }
   if ((o.type === 'barrage' || o.type === 'facility') && s.barragedHexes.includes(target)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
+  // 14.10e: 글라이더 착륙은 글라이더를 끄는 수송기(카운터의 '+Gldr')가 임무에 있을 때만 — 글라이더를 주지 않는 게임에서는 없음
+  if (o.type === 'drop' && o.glider && !planes.some(towsGlider)) throw new RuleError('글라이더 착륙은 글라이더를 끄는 수송기(+Gldr)가 임무에 있어야 함 (14.10e)');
   if (o.type === 'antiship' && !s.ships.some((x) => x.id === o.shipId && x.hex === target && x.side !== side && !x.dead)) throw new RuleError('목표 함선 없음');
   if (o.type === 'transfer') {
     const ab = airbaseAt(s, target);
@@ -964,7 +971,9 @@ function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: 
   if (units.length && dr?.spOnly?.(s, side)) throw new RuleError(side === 'axis' ? '추축 공수는 SP만 — 전투 유닛은 항공 수송으로 (2.3b)' : '7월 14일 턴 뒤로 연합 공수는 SP만 (3.3c)');
   if (units.length) { const why = dr?.targetBlocked?.(s, side, target); if (why) throw new RuleError(why); }
   for (const u of units) {
-    if (!u.para && !o.glider) throw new RuleError(`${u.name}: 공수 표시 유닛만 (14.10a)`);
+    if (!u.para && !o.glider) throw new RuleError(`${u.name}: 공수 표시 유닛만 — 그 밖의 항공 수송 가능 전투 유닛은 글라이더로 (14.10a·e)`);
+    // 14.10a 예외: 글라이더로는 항공 수송할 수 있는 전투 유닛 — 이동 모드, Leg MA 10 이하 (14.9c)
+    if (!u.para && (!isCombatUnit(u) || u.faces.move.mobility !== 'leg' || u.faces.move.ma > 10)) throw new RuleError(`${u.name}: 글라이더로 내릴 수 있는 것은 항공 수송 가능한 전투 유닛 — Leg MA 10 이하 (14.10a, 14.9c)`);
     { const why = landedTransportBlock(u); if (why) throw new RuleError(why); }
     if (u.mode === 'dg') throw new RuleError(`${u.name}: 혼란(DG) 유닛은 항공 수송 불가 (5.10d)`);
     if (u.mode === 'strat') throw new RuleError(`${u.name}: 전략 이동 모드 유닛은 항공 수송 불가 (5.8d)`);
