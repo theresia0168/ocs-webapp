@@ -1735,7 +1735,7 @@ function renderActions(): void {
   if (pick) parts.push(`<div class="pick">▶ ${esc(pick.label)} — 초록 헥스를 클릭 (다른 곳 클릭 = 취소)</div>`
     + (pick.notes?.size ? `<div class="bad">${[...pick.notes].map(([h, t]) => `${hexLink(h)} ${esc(t)}`).join(' · ')}</div>` : ''));
   // 타이틀의 순서 안내 (TitleTodo.steps): 맨 위에 번호 목록
-  for (const td of ctx.rules.titleTodos?.(game, ctx) ?? []) if (td.steps) parts.push(`<div class="roadmap"><div class="muted">${esc(td.text)}</div><ol>${td.steps.map((x) => `<li class="${x.state}">${esc(x.text)}${x.opt ? ' <span class="muted">(선택)</span>' : ''}${x.state === 'done' ? ' ✓' : ''}</li>`).join('')}</ol>${td.note ? `<div class="muted">${esc(td.note)}</div>` : ''}</div>`);
+  for (const td of ctx.rules.titleTodos?.(game, ctx) ?? []) if (td.steps && !(td.side && (net ? mySide() !== td.side : !!viewerSide() && viewerSide() !== td.side))) parts.push(`<div class="roadmap"><div class="muted">${esc(td.text)}</div><ol>${td.steps.map((x) => `<li class="${x.state}">${esc(x.text)}${x.opt ? ' <span class="muted">(선택)</span>' : ''}${x.state === 'done' ? ' ✓' : ''}</li>`).join('')}</ol>${td.note ? `<div class="muted">${esc(td.note)}</div>` : ''}</div>`);
   const sn = spNeed();
   if (sn) {
     const have = sn.direct + sn.viaHq;
@@ -1750,7 +1750,9 @@ function renderActions(): void {
   // 활성 추축 항공 정하기는 배치 창에서 (카운터를 눌러 활성·비활성) — 여기는 가리키는 한 줄
   if (game.airActivation && !game.airActivation.done) parts.push(`<div class="pick">▶ 활성 추축 항공 유닛 정하기 (시나리오 특별 규칙): 아래 배치 창에서 카운터를 눌러 활성·비활성, 다 정하면 '확정'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
   // 타이틀 전용 할 일 (GameRules.titleTodos — 예: Sicily II 3.3d 공수 BG 교환)
-  (ctx.rules.titleTodos?.(game, ctx) ?? []).forEach((td, i) => td.steps ? undefined : parts.push(`<div class="pick">${esc(td.text)}</div>`
+  // 4.9a: 한 진영 전용 할 일은 안개를 켜면(또는 온라인에서) 상대에게 내용 없이 '결정 대기'만 — 안내 글에 상대 유닛·박스 내용이 들어 있음
+  const todoHidden = (side?: Side) => !!side && (net ? mySide() !== side : !!viewerSide() && viewerSide() !== side);
+  (ctx.rules.titleTodos?.(game, ctx) ?? []).forEach((td, i) => td.steps ? undefined : todoHidden(td.side) ? parts.push(`<div class="muted">${SIDE_KO[td.side!]} 플레이어의 결정을 기다리는 중 (내용은 비공개, 4.9a)</div>`) : parts.push(`<div class="pick">${esc(td.text)}</div>`
     + (td.side && (net ? mySide() !== td.side : fogMode === 'curtain' && viewerSide() !== td.side) ? `<div class="muted">${SIDE_KO[td.side]} 플레이어의 결정을 기다리는 중</div>` : (td.buttons.some((b) => b.aircraft) ? `<div class="aircards">${td.buttons.filter((b) => b.aircraft).map((b) => interceptCard(b.aircraft!, `ttodo:${i}:${td.buttons.indexOf(b)}`, td.intercept?.target)).join('')}</div>` : '')
       + `<div class="btns">${td.buttons.map((b, j) => (b.aircraft ? '' : btn(b.label, `ttodo:${i}:${j}`, b.title ?? ''))).join('')}</div>`
     + (td.more ? `<details class="pendlist"><summary class="muted">${esc(td.more.label)}</summary><div class="btns">${td.more.buttons.map((b, j) => btn(b.label, `ttodo:${i}:m${j}`, b.title ?? '')).join('')}</div></details>` : '')
