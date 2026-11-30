@@ -81,7 +81,7 @@ import { sovietArtilleryBlocked } from './sovietArtillery';
 import { stalinFeature } from './stalin';
 import { startDatesFeature } from './startDates';
 import { strategicFeature } from './strategic';
-import { cbRailCapOf, cbSeaCapOf, supplyTableFeature } from './supplyTable';
+import { cbPlanMainEffort, cbRailCapOf, cbSeaCapOf, MAIN_EFFORT_CMD, mainEffortTodo, supplyTableFeature } from './supplyTable';
 import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
@@ -99,7 +99,7 @@ export { cbDate } from './calendar';
 export { cbMarkers, type CbArea, type CbMapSet, type CbMarkers, type CbScenarioInfo } from './state';
 export { cbPlayArea, setCbPlayArea } from './area';
 export { CB_GROUND, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain, type CbWeather } from './weather';
-export { cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbEconomyMods, baskunchakLine } from './supplyTable';
+export { cbFullCampaign, cbMainEffortNext, cbMainEffortOf, mainEffortTodo, MAIN_EFFORT_CMD, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbEconomyMods, baskunchakLine } from './supplyTable';
 export { artyRebuildProblem, truckLossProblem, cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, secondReplProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';
 export { massiveProblem } from './massive';
@@ -243,7 +243,7 @@ export const CBGB2_RULES: GameRules = {
   // 자유 배치 (freeSetup.ts): 책의 조건을 아는 시나리오는 다 놓아야 그 진영의 배치를 마친다. 자동 배치는 조건에 맞는 헥스에 고르게
   autoSetupMapFirst: true, // 항공기 자동 배치: 지도 위 기지 먼저, 니콜라예프·남쪽 끝 박스는 다 찼을 때만
   setupBlock: (s, side) => freeSetupBlock(s, side),
-  titleTodos: (s) => [...freeSetupTodo(s), ...arrivalsTodo(s), ...emergencyTodo(s)],
+  titleTodos: (s) => [...freeSetupTodo(s), ...arrivalsTodo(s), ...emergencyTodo(s), ...mainEffortTodo(s)],
   // 증원표의 증원 박스 옆 설명 (1.8): 그 진영의 증원이 지금 들어올 수 있는 곳 — 가장자리, 열린 진입 도시, 소련은 제한 진입점의 한도와 남쪽 끝 박스
   arrivalWhere(s, box, side) {
     const map = cbMap();
@@ -275,6 +275,7 @@ export const CBGB2_RULES: GameRules = {
   titleCommand(s, ctx, id, args) {
     if (id === ARRIVAL_SOUTH_CMD) { arrivalToSouthBox(s, String(args[0] ?? '')); return; } // 1.8b 6
     if (id === ARRIVAL_DECLINE_CMD) { arrivalDecline(s, String(args[0] ?? '')); return; } // 선택 증원 받지 않기
+    if (id === MAIN_EFFORT_CMD) { cbPlanMainEffort(s, args[0] === 'axis' ? 'axis' : 'allied', String(args[1] ?? '')); return; } // 1.5a 다음 달 주공
     if (id === EMERGENCY_CMD) { emergencyRelease(s, String(args[0] ?? ''), String(args[1] ?? '')); return; } // 1.14 비상 증원 방출
     if (id !== FREE_AUTO_CMD) throw new RuleError(`모르는 명령: ${id}`);
     const side = args[0] === 'axis' ? 'axis' : 'allied';

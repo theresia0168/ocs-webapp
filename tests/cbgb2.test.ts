@@ -20,6 +20,7 @@ import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACK
 import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, arrivalSupplyProblem, arrivalMust, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
 import { emergencyCredit, emergencyPool, emergencyTodo } from '../src/rules/cbgb2/emergency';
+import { cbFullCampaign, cbMainEffortNext, cbMainEffortOf, MAIN_EFFORT_CMD, mainEffortTodo } from '../src/rules/cbgb2/supplyTable';
 import { TITLES } from '../src/titles';
 
 const read = <T,>(p: string): T => JSON.parse(readFileSync(p, 'utf-8')) as T;
@@ -3464,6 +3465,52 @@ describe('Case Blue + GBII 시나리오', () => {
     const noRail = b.find((h) => !onRail(h))!;
     expect(() => applyCommand(ctx, g, cmd('boxToMap', [rr.id], [], noRail))).toThrow(/열차포는 철도 헥스에만/);
   }, 120000);
+
+  it('1.5a 주공: 전체 캠페인에서는 달의 마지막 턴에 다음 달 주공을 정할 수 있다 — 그 달부터 보급 상태 +2와 철도 보너스가 옮겨 간다. 작은 판은 도착표대로', () => {
+    let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-cb-7-1-7-2')));
+    expect(cbFullCampaign(s)).toBe(true);
+    // 정하기 전에는 도착표의 역사적 주공 (1941년 10월: 두 진영 모두 GBII)
+    expect([cbMainEffortOf(s, 'axis'), cbMainEffortOf(s, 'allied')]).toEqual(['GBII', 'GBII']);
+    // 달의 마지막 턴이 아니면 할 일도 없고 정할 수도 없다
+    atReinf(s, 'axis');
+    expect(mainEffortTodo(s)).toEqual([]);
+    expect(() => applyCommand(ctx, s, cmd('titleCmd', MAIN_EFFORT_CMD, 'axis', 'EatG'))).toThrow(/달의 마지막 턴, 자기 증원 페이즈에/);
+    // 10월 29일 추축 증원 페이즈: 다음 달 주공을 EatG로
+    s.pos = { ...s.pos, turn: cbTurn(1941, 10, 29) };
+    atReinf(s, 'axis');
+    const todo = mainEffortTodo(s)[0]!;
+    expect(todo.text).toMatch(/추축 주공 \(1\.5a\): 지금 GBII \(중부\) · 다음 달 GBII \(중부\) \(그대로\)/);
+    expect(todo.buttons.map((b) => b.args[1])).toEqual(['GBII', 'EatG', 'CB']);
+    const railBefore = CBGB2_RULES.railCap!(s, 'axis');
+    s = applyCommand(ctx, s, cmd('titleCmd', MAIN_EFFORT_CMD, 'axis', 'EatG'));
+    expect(cbMainEffortOf(s, 'axis')).toBe('GBII'); // 이번 달은 그대로
+    expect(cbMainEffortNext(s, 'axis')).toBe('EatG');
+    expect(CBGB2_RULES.railCap!(s, 'axis')).toBe(railBefore);
+    expect(mainEffortTodo(s)[0]!.text).toMatch(/다음 달 EatG \(남부\) — 바꾸려면/);
+    // 11월 1일부터 EatG. 소련은 정하지 않았으니 도착표대로 GBII
+    s.pos = { ...s.pos, turn: cbTurn(1941, 11, 1) };
+    expect(cbMainEffortOf(s, 'axis')).toBe('EatG');
+    expect(cbMainEffortOf(s, 'allied')).toBe('GBII');
+    // 세 세트를 다 쓰면 주공이 어디든 보급 상태 +2·철도 보너스는 받는다 — 값은 같고, 보충의 세트 배정(주사위 6)이 달라진다
+    expect(CBGB2_RULES.railCap!(s, 'axis')).toBe(cbRailCap('axis', ['GBII', 'EatG', 'CB'], 1941, 11, false, 'EatG'));
+    // 한 번 정하면 그 뒤로는 도착표를 따르지 않고 그대로 남는다 (1942년 6월의 역사적 주공은 EatG — 정해 둔 CB가 유지되는지)
+    s.pos = { ...s.pos, turn: cbTurn(1941, 11, 29) };
+    atReinf(s, 'axis');
+    s = applyCommand(ctx, s, cmd('titleCmd', MAIN_EFFORT_CMD, 'axis', 'CB'));
+    s.pos = { ...s.pos, turn: cbTurn(1942, 6, 5) };
+    expect(cbMainEffortOf(s, 'axis')).toBe('CB');
+    // 상대 차례에는 정할 수 없다
+    s.pos = { ...s.pos, turn: cbTurn(1942, 6, 29) };
+    atReinf(s, 'allied');
+    expect(() => applyCommand(ctx, s, cmd('titleCmd', MAIN_EFFORT_CMD, 'axis', 'GBII'))).toThrow(/자기 증원 페이즈에/);
+    // 작은 판(GBII만): 도착표의 주공을 따른다 — 할 일도 명령도 없다
+    const g = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    g.pos = { ...g.pos, turn: cbTurn(1941, 10, 29) };
+    atReinf(g, 'axis');
+    expect(cbFullCampaign(g)).toBe(false);
+    expect(mainEffortTodo(g)).toEqual([]);
+    expect(() => applyCommand(ctx, g, cmd('titleCmd', MAIN_EFFORT_CMD, 'axis', 'EatG'))).toThrow(/전체 캠페인에서만/);
+  });
 
   it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));

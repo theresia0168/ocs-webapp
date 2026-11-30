@@ -15,7 +15,7 @@ import { onMap } from '../../engine/units';
 import { cbDate } from './calendar';
 import { halve, moscowFallen } from './control';
 import { cbMarkers, cbPaxAvailable, cbPeek, cbScenario, cbTakePax, pickIndex, type CbMapSet } from './state';
-import { cbMainEffort } from './supplyTable';
+import { cbMainEffortOf } from './supplyTable';
 import type { CbFeature } from './feature';
 import { cbRollStep } from './feature';
 
@@ -109,7 +109,7 @@ function rollCbRepls(s: GameState, side: Side): string[] {
   cbRollStep({ place: `${who} 보충표 (1.13) — 이번 턴에 받는 보충`, dice: [...rolled.dice], mod: `2d6${mod || ' (수정 없음)'}`, result: say(res) });
   let lost = 0;
   if (!all) {
-    const main = cbMainEffort(side, d[0], d[1]);
+    const main = cbMainEffortOf(s, side);
     const setDice: number[] = [];
     for (const k of ['fighter', 'otherAir', 'pax', 'eq'] as const) {
       let keep = 0;

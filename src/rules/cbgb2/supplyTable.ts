@@ -4,13 +4,14 @@ import type { GameRules, GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import type { Side } from '../../engine/units';
-import { logp } from '../../engine/game';
+import { logp, RuleError } from '../../engine/game';
+import { currentStep, phasingSide } from '../../engine/sequence';
 import { roll2d6 } from '../../engine/rng';
 import { cbDate, ym } from './calendar';
 import { cbEdgeSources, cbEntryEdges, cbMap, cbOutsideArea } from './area';
 import { halve, holder, moscowFallen } from './control';
 import { ASTRAKHAN, BASKUNCHAK, OIL_GROZNY, OIL_MAIKOP, SEVASTOPOL } from './places';
-import { cbScenario, type CbMapSet } from './state';
+import { cbMarkers, cbPeek, cbScenario, type CbMapSet } from './state';
 import type { CbFeature } from './feature';
 import { queueSupply } from '../../engine/reinforce';
 import { cbRollStep } from './feature';
@@ -48,6 +49,61 @@ export function cbMainEffort(side: Side, y: number, m: number): CbMapSet {
   if (t <= ym(1942, 3)) return 'GBII';
   if (t === ym(1942, 6)) return 'GBII';
   return 'EatG';
+}
+
+// 1.5a 주공을 플레이어가 정하기 (전체 캠페인): 지금은 '기록'이다 — 엔진의 보급 상태·철도 수송량은 쓰는 지도 세트의 합계 하나라,
+// 세 세트를 다 쓰는 판에서는 주공이 어디든 값이 같다. 세트별 수송량(1.12a)을 따로 세게 되면 이 선택이 그대로 쓰인다.
+/** 세 지도 세트를 다 쓰는 전체 캠페인인가 — 그때만 주공을 플레이어가 정한다 (1.5a) */
+export const cbFullCampaign = (s: GameState): boolean => { const sc = cbScenario(s); return (sc?.mapSets?.length ?? 0) === 3 && !sc?.noMainEffort; };
+
+/**
+ * 지금의 주공 (1.5a): 전체 캠페인에서 플레이어가 정했으면 그것, 아니면 도착표의 역사적 주공.
+ * 주공은 달의 첫 턴에만 바뀐다 — 플레이어는 '다음 달 주공'을 미리 정해 두고, 그 달이 되면 바뀐다
+ */
+export function cbMainEffortOf(s: GameState, side: Side): CbMapSet {
+  const d = cbDate(s.pos.turn) ?? [1941, 10, 1];
+  const e = cbFullCampaign(s) ? cbPeek(s)?.mainEffort?.[side] : undefined;
+  if (e?.next && ym(d[0], d[1]) >= e.next.ym) return e.next.set;
+  return e?.set ?? cbMainEffort(side, d[0], d[1]);
+}
+
+/** 할 일 칸의 '다음 달 주공' 버튼이 내는 타이틀 명령 (인자: 진영, 지도 세트) */
+export const MAIN_EFFORT_CMD = 'mainEffort';
+const SET_KO: Record<CbMapSet, string> = { GBII: 'GBII (중부)', EatG: 'EatG (남부)', CB: 'Case Blue (캅카스)' };
+const lastTurnOfMonth = (s: GameState): boolean => { const a = cbDate(s.pos.turn), b = cbDate(s.pos.turn + 1); return !!a && (!b || b[1] !== a[1]); };
+const ownReinforcement = (s: GameState, side: Side): boolean => !s.setupPhase && currentStep(s.pos).id === 'reinforcement' && phasingSide(s.pos) === side;
+
+/** 다음 달의 주공으로 정해 둔 것 (없으면 지금 것 그대로) */
+export function cbMainEffortNext(s: GameState, side: Side): CbMapSet {
+  const d = cbDate(s.pos.turn) ?? [1941, 10, 1];
+  const e = cbPeek(s)?.mainEffort?.[side];
+  return e?.next && e.next.ym > ym(d[0], d[1]) ? e.next.set : cbMainEffortOf(s, side);
+}
+
+/** 1.5a: 다음 달의 주공을 정한다 — 달의 마지막 턴, 자기 증원 페이즈에 (다음 달 첫 턴부터 그 주공) */
+export function cbPlanMainEffort(s: GameState, side: Side, set: string): void {
+  if (!cbFullCampaign(s)) throw new RuleError('주공은 세 지도 세트를 다 쓰는 전체 캠페인에서만 정함 — 그 밖에는 도착표의 주공을 따름 (1.5a)');
+  if (set !== 'GBII' && set !== 'EatG' && set !== 'CB') throw new RuleError('모르는 지도 세트');
+  if (!ownReinforcement(s, side) || !lastTurnOfMonth(s)) throw new RuleError('다음 달 주공은 달의 마지막 턴, 자기 증원 페이즈에 정함 (1.5a: 주공은 달의 첫 턴에만 바뀜)');
+  const d = cbDate(s.pos.turn)!;
+  const now = cbMainEffortOf(s, side);
+  const e = ((cbMarkers(s).mainEffort ??= {})[side] ??= {});
+  e.set = now; // 지금 것을 굳혀 둔다 (역사적 주공을 따르던 판도 여기서부터는 플레이어가 정한 것)
+  e.next = { set, ym: ym(d[0], d[1]) + 1 };
+  logp(s, `${side === 'axis' ? '추축' : '소련'} 주공 (1.5a): 다음 달부터 ${SET_KO[set]}${set === now ? ' (그대로)' : ` — 지금은 ${SET_KO[now]}`}`);
+}
+
+/** 할 일 칸: 전체 캠페인에서 달의 마지막 턴, 자기 증원 페이즈에 다음 달 주공을 고르는 줄 */
+export function mainEffortTodo(s: GameState): Array<{ text: string; note?: string; side?: Side; buttons: Array<{ label: string; title?: string; cmd: string; args: string[] }> }> {
+  const side = phasingSide(s.pos);
+  if (!side || s.over || !cbFullCampaign(s) || !ownReinforcement(s, side) || !lastTurnOfMonth(s)) return [];
+  const now = cbMainEffortOf(s, side), next = cbMainEffortNext(s, side);
+  return [{
+    side,
+    text: `${side === 'axis' ? '추축' : '소련'} 주공 (1.5a): 지금 ${SET_KO[now]} · 다음 달 ${SET_KO[next]}${next === now ? ' (그대로)' : ''} — 바꾸려면 아래에서 고름`,
+    note: '주공을 둔 지도 세트는 보급 상태 +2와 철도 수송량 보너스를 받는다. 달의 첫 턴에만 바뀌므로 달의 마지막 턴에 다음 달 것을 정해 둔다. 고르지 않으면 지금 것 그대로. ⚠ 앱은 보급·철도 수송량을 세 지도 세트 합계로만 세므로 주공을 바꿔도 받는 양은 같다 — 보너스 수송량을 주공 세트에서만 쓰는 것은 직접 지킬 것',
+    buttons: (['GBII', 'EatG', 'CB'] as const).map((k) => ({ label: `${next === k ? '● ' : ''}다음 달 주공: ${SET_KO[k]}`, cmd: MAIN_EFFORT_CMD, args: [side, k] })),
+  }];
 }
 
 /** 바스쿤차크에서 북쪽으로 가는 철도의 헥스 (1.9 4): 철도 헥스변을 따라 남쪽으로 내려가지 않는 쪽으로만 따라간다 */
@@ -93,10 +149,10 @@ export function cbEconomyMods(s: GameState, map: MapData, side: Side): Array<{ n
 }
 
 /** 보급 상태 (지도 세트 합계 + 주공·스탈린그라드 수송 수정). 유전·아스트라한·모스크바 수정은 판의 상태를 봐야 해서 cbEconomyMods가 따로 낸다 */
-export function cbSupplyStatus(side: Side, sets: CbMapSet[], y: number, m: number, d: number, noMain = false): number {
+export function cbSupplyStatus(side: Side, sets: CbMapSet[], y: number, m: number, d: number, noMain = false, main: CbMapSet = cbMainEffort(side, y, m)): number {
   let st = 0;
   for (const k of sets) st += side === 'axis' ? GE_STATUS[k][gePeriod(y, m)]! : SV_STATUS[k][y <= 1941 ? 0 : 1]!;
-  if (!noMain && sets.includes(cbMainEffort(side, y, m))) st += 2;
+  if (!noMain && sets.includes(main)) st += 2;
   // 소련 '스탈린그라드 수송' −1: 1942년 11월 19일 – 1943년 1월 29일, 그 지역(EatG)이 게임에 없을 때
   if (side === 'allied' && !sets.includes('EatG')) {
     const day = ym(y, m) * 100 + d;
@@ -111,12 +167,12 @@ export function cbSupplyRoll(side: Side, dice: number, status: number): number {
   return t[diceRow(dice)]![Math.max(1, Math.min(t[0]!.length, status)) - 1]!;
 }
 
-export function cbRailCap(side: Side, sets: CbMapSet[], y: number, m: number, noMain = false): number {
+export function cbRailCap(side: Side, sets: CbMapSet[], y: number, m: number, noMain = false, main: CbMapSet = cbMainEffort(side, y, m)): number {
   const t = side === 'axis' ? GE_RAIL : SV_RAIL;
   const i = side === 'axis' ? Math.min(3, gePeriod(y, m)) : y <= 1941 ? 0 : 1;
   let cap = 0;
   for (const k of sets) cap += t[k][i]!;
-  if (!noMain && sets.includes(cbMainEffort(side, y, m))) cap += t.main[i]!;
+  if (!noMain && sets.includes(main)) cap += t.main[i]!;
   return cap;
 }
 
@@ -146,9 +202,9 @@ function supplyRoll(s: GameState, side: Side): string[] {
   const fixed = sc?.supplyStatus;
   if (!sc || (!sc.mapSets?.length && fixed === undefined) || sc.spPerTurn?.[side] !== undefined || !d || !map) return [];
   const sets = sc.mapSets ?? [];
-  const main = cbMainEffort(side, d[0], d[1]);
+  const main = cbMainEffortOf(s, side);
   const mods = cbEconomyMods(s, map, side);
-  const status = (fixed ?? cbSupplyStatus(side, sets, d[0], d[1], d[2], sc.noMainEffort)) + mods.reduce((a, m) => a + m.mod, 0);
+  const status = (fixed ?? cbSupplyStatus(side, sets, d[0], d[1], d[2], sc.noMainEffort, main)) + mods.reduce((a, m) => a + m.mod, 0);
   // 4.7a: 모스크바가 넘어가 있으면 소련 보급표 굴림은 늘 2 (표의 최저 줄)
   const plum = side === 'allied' && moscowFallen(s);
   const rolled = plum ? null : roll2d6(s.rng);
@@ -206,7 +262,7 @@ export const cbRailCapOf: GameRules['railCap'] = (s, side) => {
     if (sc?.railCap?.[side] !== undefined) return sc.railCap[side]!;
     const d = cbDate(s.pos.turn);
     if (!sc?.mapSets?.length || !d) return 0;
-    const base = cbRailCap(side, sc.mapSets, d[0], d[1], sc.noMainEffort);
+    const base = cbRailCap(side, sc.mapSets, d[0], d[1], sc.noMainEffort, cbMainEffortOf(s, side));
     const f = sc.supplyFactor;
     const cap = f ? (f.round === 'up' ? Math.ceil(base * f.mult) : Math.floor(base * f.mult)) : base;
     // 4.7a: 모스크바가 넘어가 있으면 소련 철도 수송량은 절반
