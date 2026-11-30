@@ -13,7 +13,7 @@ import { amphibiousLanding } from './logistics';
 import { captureDisplaceOptions } from './air';
 import { d6, roll2d6 } from './rng';
 import { currentStep } from './sequence';
-import { accessibleDumps, applyStepLosses, attackCostFn, defaultAttackPlan, isDivisional, ensureFuel, extenderCollapseHexes, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx, type SupplyPlan } from './supply';
+import { accessibleDumps, payTokens, applyStepLosses, attackCostFn, defaultAttackPlan, isDivisional, ensureFuel, extenderCollapseHexes, loseStep, payAttackSupply, payDefenseSupply, pruneDumps, type Ctx, type SupplyPlan } from './supply';
 import {
   COMBAT_COLUMNS, COMBAT_TABLE, CAPTURE, parseCombatResult, SURPRISE, AIRBASE_CAPTURE_LOSS_MAX, type TerrainCat,
 } from '../rules/ocs43-charts';
@@ -874,6 +874,34 @@ export function overrun(s: GameState, ctx: Ctx, unitIds: string[], target: HexId
   for (const u of units) u.mpSpent += 3; // 8.1a
   s.activeIds = units.map((u) => u.id);
   declareAttack(s, ctx, unitIds, target, { overrun: true, askDefender, supplyPlan, arAttacker }); // 9.6: 공격측이 AR 유닛을 먼저 밝힘
+}
+
+// ---------------- 정찰 (선택 규칙 21.1) ----------------
+
+/** 21.1: 정찰 유닛 = 연대 이하에 정찰·오토바이·장갑차·기병·코만도 기호. 카운터 자료에 기호가 없어 이름으로 봄 (가정) — 다단계·사단·여단·포병 등은 아님 */
+export function isReconUnit(u: Unit): boolean {
+  if (!isCombatUnit(u) || u.steps > 1 || u.type === 'art' || u.type === 'hq') return false;
+  if (/\b(Div|ID|XX|Bde|Arty|Mortar|Inf|Tk|AG)\b/.test(u.name)) return false;
+  return /\b(Rec|Recon|Rcn|Aufk|Aufkl|Cav|Cdo|Commando|SAS|RM|Ranger|Arm Cars?|MC|Mcy|Kradsch\w*)\b/i.test(u.name);
+}
+
+/** 21.1 Recon: 움직이는 페이즈에 정찰 유닛이 인쇄 MA의 1/4과 1T를 써서 인접 헥스를 정찰 — 상대는 그 헥스의 총 스텝 수와 대전차(9.4e) 중·경 여부를 밝힘 */
+export function recon(s: GameState, ctx: Ctx, unitId: string, hex: HexId, phase: 'movement' | 'reaction' | 'exploitation'): void {
+  if (!coreOn(s, '21.1')) throw new RuleError('정찰은 선택 규칙 21.1을 켠 판에서만');
+  const u = unitById(s, unitId);
+  if (!u.hex || !isReconUnit(u)) throw new RuleError(`${u.name}: 정찰 유닛이 아님 — 연대 이하의 정찰·오토바이·장갑차·기병·코만도 (21.1)`);
+  if (hexDistance(u.hex, hex) !== 1) throw new RuleError('인접 헥스만 정찰 (21.1)');
+  const foes = s.units.filter((x) => x.hex === hex && !x.dead && x.side !== u.side);
+  if (!foes.length) throw new RuleError(`${hex}: 적 유닛이 없음`);
+  const cost = face(u).ma / 4;
+  if (effectiveMA(u, phase) - u.mpSpent < cost) throw new RuleError(`${u.name}: 남은 MP가 인쇄 MA의 1/4(${cost}) 미만 (21.1)`);
+  if (!payTokens(accessibleDumps(s, ctx, u.side, u.hex, u), 1)) throw new RuleError(`${u.name}: 정찰에 쓸 보급 1T가 닿지 않음 (21.1)`);
+  u.mpSpent += cost;
+  if (!s.activeIds.includes(u.id)) s.activeIds = [u.id];
+  const steps = foes.reduce((a, x) => a + stepsLeft(x), 0);
+  const at = foes.some((x) => x.at === 'heavy') ? '중(Heavy) 대전차 있음' : foes.some((x) => x.at === 'light') ? '경(Light) 대전차 있음' : '대전차 없음';
+  logp(s, `정찰: ${u.name} → ${hex} (MP ${cost}·보급 1T, 21.1) — 총 ${steps}스텝 · ${at}`);
+  notify(s, `🔍 ${hex} 정찰 (21.1)`, [`총 스텝 ${steps}`, at, `${u.name}: MP ${cost}·보급 1T 씀`]);
 }
 
 // ---------------- 특수 전투 (9.14) ----------------

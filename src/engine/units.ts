@@ -347,7 +347,7 @@ export function isTransport(a: Aircraft): boolean { return a.airType === 'Tpt' |
 
 /** 여러 척을 묶은 함선 카운터 (구축함·순양함 등 — 18.1f: 손상돼도 정상 속도) */
 export function isMultiShip(sh: Pick<Ship, 'kind' | 'name'>): boolean {
-  return sh.kind === 'ship' && /destroyers|cruisers|DDs|CLs|CAs/i.test(sh.name);
+  return sh.kind === 'ship' && /destroyers|cruisers|\bDDs\b|\bCLs\b|\bCAs\b/i.test(sh.name);
 }
 
 export interface Ship {

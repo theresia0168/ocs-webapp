@@ -501,3 +501,34 @@ describe('21.5 Re-Basing Limits (선택 규칙)', () => {
     expect(on.log.join('\n')).toMatch(/21\.5/);
   });
 });
+
+describe('21.1 Recon (선택 규칙)', () => {
+  it('정찰 유닛이 MA 1/4·1T로 인접 적 헥스의 스텝·대전차를 알아냄 (끈 판은 불가)', async () => {
+    const { isReconUnit } = await import('../src/engine/combat');
+    const s0 = structuredClone(start()); // 연합 이동 단계
+    const r = s0.units.find((u) => u.side === 'allied' && !u.dead && isReconUnit(u))!;
+    expect(r).toBeTruthy();
+    expect(s0.units.filter((u) => isReconUnit(u)).every((u) => u.steps === 1 && !/Div|ID/.test(u.name))).toBe(true);
+    const H = '40.10', T = map.neighbors(H).find((h) => map.isLand(h))!;
+    for (const x of s0.units) if (x.hex === H || x.hex === T) x.hex = '20.20';
+    Object.assign(r, { hex: H, mpSpent: 0, moved: false, orientation: 'move', mode: null }); delete r.arrivesTurn;
+    const foes = s0.units.filter((u) => u.side === 'axis' && !u.dead && u.kind === 'combat').slice(0, 2);
+    for (const f of foes) { f.hex = T; delete f.arrivesTurn; }
+    s0.dumps.push({ id: 'Drc', side: 'allied', hex: H, tokens: 4 });
+    expect(() => applyCommand(ctx, structuredClone(s0), cmd('recon', r.id, T))).toThrow(/21\.1/);
+    const on = structuredClone(s0); on.optionals = ['21.1'];
+    const s = applyCommand(ctx, on, cmd('recon', r.id, T));
+    const steps = foes.reduce((a, f) => a + f.steps - (f.stepsLost ?? 0), 0);
+    expect(s.log.at(-1)).toMatch(new RegExp(`총 ${steps}스텝`));
+    expect(s.units.find((u) => u.id === r.id)!.mpSpent).toBe(r.faces.move.ma / 4);
+    expect(s.dumps.find((d) => d.id === 'Drc')!.tokens).toBe(3);
+  });
+});
+
+describe('여러 척 함선 카운터 이름 (18.1f)', () => {
+  it('DDs·CLs·CAs 이름도 여러 척으로 봄 (정규식의 글자 깨짐 고침)', async () => {
+    const { isMultiShip } = await import('../src/engine/units');
+    for (const n of ['US 3 DDs', 'CW CLs', 'It CAs', 'Destroyers']) expect(isMultiShip({ kind: 'ship', name: n })).toBe(true);
+    expect(isMultiShip({ kind: 'ship', name: 'BB Nelson' })).toBe(false);
+  });
+});

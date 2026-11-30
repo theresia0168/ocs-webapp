@@ -9,7 +9,7 @@ import {
   reachFor, releaseReserve, RuleError, makeCtx, setupMoveTargets, type GameState,
 } from './engine/state';
 import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
-import { autoDisplace, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
+import { autoDisplace, isReconUnit, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { autoResolveLosses, barrageCost, barrageTargetHexes, noSpotterReason, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { coreOn, featureOn, optionOn } from './engine/options';
 import { eachPreview, type EachItem } from './engine/commands';
@@ -2530,6 +2530,11 @@ function selectionActions(): string {
         b.push(`<button data-act="ferry:${u.id}:${i}" ${fs.blocked || fs.leftT <= 0 ? 'disabled' : ''} title="2.2b 노선당 1 SP, 건넌 뒤 이동 불가${fs.blocked ? ' — ' + esc(fs.blocked) : ''}">⛴ 페리 → ${esc(dest.names?.[1] ?? dest.to)} (${dest.to}, 남은 ${fmtTokens(Math.max(0, fs.leftT))})</button>`);
       }
       if (st.id === 'mv.breakout') b.push(btn('탈출 시도', `breakout:${u.id}`, '12.8e'));
+      // 21.1 정찰: 움직이는 단계에 인접 적 헥스마다 버튼
+      if (st.groundMove && coreOn(game, '21.1') && isReconUnit(u) && !u.moved) {
+        const cost = face(u).ma / 4;
+        for (const h of map.neighbors(u.hex!)) if (game.units.some((x) => x.hex === h && !x.dead && x.side !== u.side)) b.push(btn(`🔍 정찰 → ${h}`, `recon:${u.id}:${h}`, `21.1: MP ${cost}·보급 1T — 그 헥스의 총 스텝 수와 대전차(중·경)를 알아냄`));
+      }
       if (game.activeIds.includes(u.id)) b.push(btn('이동 끝', 'endmove'));
       b.push(btn('제거', `kill:${u.id}`, '스택 초과 해소용 (4.8a)'));
     } else if (isDukw(u) && u.side === acting() && u.hex && ctx.rules.lcLoadBoxes?.includes(u.hex) && st.id === 'mv.move') {
@@ -4225,6 +4230,7 @@ async function onAct(a: string): Promise<void> {
       render(); break;
     }
     case 'selnone': sel.clear(); selAir.clear(); selShip.clear(); render(); break;
+    case 'recon': run(cmd('recon', x!, y!)); render(); break;
     case 'dockall': case 'docknone': {
       // 펼친 칸의 아군 카운터를 모두 넣기 / 모두 빼기
       const kind = view.state.expandedKind ?? 'ground', set = dockSet(kind), on = a === 'dockall';

@@ -743,6 +743,13 @@ export const Actions = {
   chooseLoss: (_ctx: Ctx, p: GameState, ids: string[]) => act(p, (s) => B.chooseBarrageLoss(s, ids), true),
   /** 결과 적용 한 단계 (손실 → 옵션 → 후퇴) */
   resultStep: (ctx: Ctx, p: GameState, a: C.ResultAct) => act(p, (s) => C.resultStep(s, ctx, a)),
+  /** 21.1 정찰: 이동 단계에 인접 적 헥스 */
+  recon: (ctx: Ctx, p: GameState, id: string, hex: HexId) => act(p, (s) => {
+    const mc = moveContext(s); if (!mc) throw new RuleError('정찰은 유닛이 움직이는 단계에만 (21.1)');
+    const c = canMove(s, unitById(s, id)); if (!c.ok) throw new RuleError(c.reason);
+    if (s.activeIds.length && !s.activeIds.includes(id)) finishActive(s);
+    C.recon(s, ctx, id, hex, mc.phase);
+  }),
   overrun: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, askDefender = false, plan?: Record<string, number>, arAttacker?: string) => act(p, (s) => {
     const mc = moveContext(s); if (!mc) throw new RuleError('오버런은 이동 단계에만 (9.1a)');
     for (const id of ids) { const c = canMove(s, unitById(s, id), { overrun: true }); if (!c.ok) throw new RuleError(c.reason); }

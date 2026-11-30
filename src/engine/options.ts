@@ -32,6 +32,7 @@ export const CORE_OPTIONALS: OptionalRule[] = [
   { id: '21.8', group: 'core', default: false, text: '21.8 Attacking Empties — 전투 단계에 적이 없는 인접 헥스도 공격: 공격 보급을 평소대로 내고 굴림 없이 그 헥스로 전진 (돌파 없음). 그 턴에 공수 강하한 유닛은 보급 없이' },
   { id: '21.4', group: 'core', default: false, text: '21.4 Long Range Air — 항속의 1/2보다 멀리 날아간 항공기는 공중전 등급 −1, 그런 기체가 낀 포격은 열 왼쪽 1, 그만큼 기지 이동한 전투기는 비활성' },
   { id: '21.3', group: 'core', default: false, text: '21.3 Independents — 사단 유닛 없이 독립 유닛만 공격하면 공격 보급 스텝당 2T, 내부 비축 불가. 사단·독립 유닛이 함께 공격하면 AR은 사단 유닛으로 (방어는 해당 없음). 사단 유닛 = 편제 소속이거나 다단계 유닛' },
+  { id: '21.1', group: 'core', default: false, text: '21.1 Recon — 움직이는 페이즈에 정찰 유닛(연대 이하 정찰·오토바이·장갑차·기병·코만도)이 인쇄 MA의 1/4과 보급 1T를 써서 인접 적 헥스의 총 스텝 수와 대전차(중·경)를 알아냄. 정찰 유닛은 이름으로 판별' },
   { id: '21.2', group: 'core', default: false, text: '21.2 Proportional Loss — 스텝을 잃은 여러 스텝 유닛은 9.11d의 반감 대신 전투력 × 남은 스텝 / 원래 스텝 (반올림, 공격·방어 모두)' },
 ];
 
