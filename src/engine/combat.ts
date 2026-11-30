@@ -309,7 +309,8 @@ function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Uni
   const b = bestDefense(s, ctx.map, attackers, defenders, hex, ds.supplied, !!opts.beach, ds.unsupplied, opts.defTerrain);
   if (opts.defTerrain) summary.push(`방어측이 고른 지형: ${b.defTerrain.label} (9.4b)`);
   summary.push(`방어 지형: ${b.defTerrain.label} (${b.cat})` + Object.entries(b.attackTerrain).map(([h, o]) => ` · ${h}→${o.label}`).join(''));
-  summary.push(`전투력 ${+b.att.toFixed(2)} : ${+b.def.toFixed(2)} → ${b.oddsLabel}`);
+  // 4.1·9.7a: 승산은 반올림, 그 지형 줄에서 그 승산 이하의 가장 높은 칸을 씀 — 둘이 다르면 왜 다른지
+  { const cn = colName(b.cat, b.col); summary.push(`전투력 ${+b.att.toFixed(2)} : ${+b.def.toFixed(2)} → ${b.oddsLabel}${cn && !/[→0]/.test(b.oddsLabel) && cn !== b.oddsLabel ? ` (이 지형 줄에서 쓰는 칸: ${cn} — 9.7a·b)` : ''}`); }
   // 5) DRM
   const hog = hedgehogAt(s, hex);
   const drm = effectiveAR(arA) - arDv;
