@@ -9,6 +9,7 @@ import type { GameRules } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import { hexDistance } from '../../engine/hexgrid';
 import { MOSCOW } from './places';
+import { cbOptionOn } from './state';
 
 export const MMD_RANGE = 5;
 export const isMmd = (name: string): boolean => /(^|\s)MMD(\s|$)/.test(name);
@@ -23,7 +24,8 @@ export const mmdSetupBases: NonNullable<GameRules['setupBases']> = (_s, _ctx, wh
   return inside.length ? inside : null;
 };
 
-export const mmdBlocked: NonNullable<GameRules['missionBlocked']> = (_s, m) => {
+export const mmdBlocked: NonNullable<GameRules['missionBlocked']> = (s, m) => {
+  if (cbOptionOn(s, '6.3c')) return null; // 선택 규칙 6.3c Release of the MMD: 3.4c·d의 제한 없음
   if (m.side !== 'allied' || !m.aircraft?.length || !m.target) return null; // 목표를 고르기 전에는 판정하지 않는다
   const inside = inMmdArea(m.target);
   for (const a of m.aircraft) {

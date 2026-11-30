@@ -334,6 +334,8 @@ export const CBGB2_RULES: GameRules = {
   replEntryHexes: (s, ctx, side) => cbSupplyEntryHexes(s, ctx.map, side),
   revisedRebuilds: true,
   optionalRules: [
+    { id: '6.3a', group: 'title', default: false, text: '6.3a Red God of War — 소련 포병의 제한(3.5e: 같은 헥스의 포병끼리만 한 포격에 합침)을 없앰 (소련 +2)' },
+    { id: '6.3c', group: 'title', default: false, text: '6.3c Release of the MMD — 모스크바 군관구 항공기의 제한(3.4c·d: 모스크바에서 5헥스 안에서만 임무·기지 이동)을 없앰 (소련 +4)' },
     { id: '21.7', group: 'core', default: false, feature: 'revisedRebuilds', text: '21.7 Revised Rebuilds — 보충을 증원 진입점뿐 아니라 일반 보급을 받는 아군 사령부 헥스에도 놓음 (Case Blue 6.1c)' },
   ],
   // 보충 카운터의 그림 (VASSAL 모듈의 Replacement 카운터)

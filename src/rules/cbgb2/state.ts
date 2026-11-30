@@ -52,6 +52,8 @@ export interface CbScenarioInfo {
   area?: CbArea;
 }
 /** 열차포 (RR Arty·RR Mortar Arty — MA 0, 철도로만 다닌다): 철도 헥스에만 놓을 수 있다. 철도 공병(RR Bn)·NKVD 철도 경비 연대는 아니다 */
+/** 이 판에서 Case Blue의 선택 규칙(6.x)을 켰는가 — 게임 시작 때 고른다 (모두 기본 꺼짐이라 기록이 없으면 꺼짐) */
+export const cbOptionOn = (s: { optionals?: string[] }, id: string): boolean => !!s.optionals?.includes(id);
 export const cbRailBound = (u: { name: string }): boolean => /\bRR (Mortar )?Arty\b/.test(u.name);
 /** 철도가 지나는 헥스인가 (철도 헥스변이 하나라도 닿아 있음) */
 export const cbRailHex = (map: { neighbors(h: HexId): HexId[]; side(a: HexId, b: HexId): { railroad?: unknown } | null | undefined }, hex: HexId): boolean => map.neighbors(hex).some((n) => !!map.side(hex, n)?.railroad);

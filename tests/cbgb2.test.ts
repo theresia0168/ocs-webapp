@@ -2179,6 +2179,9 @@ describe('소련 포병 (3.5e)', () => {
     const target = 'GB C1.01';
     expect(sovietArtilleryBlocked(s, { side: 'allied', firers: [a, b], hex: target })).toMatch(/3\.5e/);
     expect(sovietArtilleryBlocked(s, { side: 'allied', firers: [a], hex: target })).toBeNull();
+    // 선택 규칙 6.3a Red God of War를 켠 판: 제한 없음 (다른 선택 규칙만 켠 판은 그대로)
+    expect(sovietArtilleryBlocked({ ...s, optionals: ['6.3a'] }, { side: 'allied', firers: [a, b], hex: target })).toBeNull();
+    expect(sovietArtilleryBlocked({ ...s, optionals: ['6.3c'] }, { side: 'allied', firers: [a, b], hex: target })).toMatch(/3\.5e/);
     b.hex = a.hex;
     expect(sovietArtilleryBlocked(s, { side: 'allied', firers: [a, b], hex: target })).toBeNull();
     const ge = s.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'artillery');
@@ -2405,6 +2408,11 @@ describe('모스크바 군관구 항공기 (3.4c·d)', () => {
     expect(q(s, [a], 'sweep', far)).toMatch(/3\.4c/);
     expect(q(s, [a], 'transfer', far)).toMatch(/기지에만.*3\.4c/);
     expect(q(s, [a], 'sweep', null)).toBeNull(); // 목표를 고르기 전
+    // 선택 규칙 6.3c Release of the MMD를 켠 판: 제한 없음
+    s.optionals = ['6.3c'];
+    expect(q(s, [a], 'sweep', far)).toBeNull();
+    expect(q(s, [a], 'transfer', far)).toBeNull();
+    expect(CBGB2_RULES.optionalRules!.filter((r) => r.group === 'title').map((r) => r.id)).toEqual(['6.3a', '6.3c']);
   });
   it('시작 배치·증원 도착: MMD 항공기는 모스크바 구역 안 기지에만 놓인다 (자동 배치 포함)', () => {
     let s = build('cbgb2-gbii-7-1');
