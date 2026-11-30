@@ -81,6 +81,7 @@ import { sovietArtilleryBlocked } from './sovietArtillery';
 import { stalinFeature } from './stalin';
 import { startDatesFeature } from './startDates';
 import { strategicFeature } from './strategic';
+import { RAILGUN_CMD, railGunMove, railGunsFeature, railGunTodo } from './railGuns';
 import { cbPlanMainEffort, cbRailCapOf, cbSeaCapOf, MAIN_EFFORT_CMD, mainEffortTodo, supplyTableFeature } from './supplyTable';
 import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
@@ -99,6 +100,7 @@ export { cbDate } from './calendar';
 export { cbMarkers, type CbArea, type CbMapSet, type CbMarkers, type CbScenarioInfo } from './state';
 export { cbPlayArea, setCbPlayArea } from './area';
 export { CB_GROUND, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain, type CbWeather } from './weather';
+export { RAILGUN_CMD, railGunMove, railGunTargets, railGunTodo, railGunsReady } from './railGuns';
 export { cbFullCampaign, cbMainEffortNext, cbMainEffortOf, mainEffortTodo, MAIN_EFFORT_CMD, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbEconomyMods, baskunchakLine } from './supplyTable';
 export { artyRebuildProblem, truckLossProblem, cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, secondReplProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';
@@ -159,7 +161,7 @@ export type { CbFeature } from './feature';
 const whereMemo = new WeakMap<object, Partial<Record<'axis' | 'allied', string>>>(); // arrivalWhere의 기억
 
 // arrivalsFeature는 맨 뒤 — 근위 교환·스키·Pax처럼 다른 기능이 증원 페이즈에 먼저 거둬 가는 유닛을 '놓을 증원'으로 세지 않게
-export const CB_FEATURES: CbFeature[] = [freeSetupFeature, emergencyFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature, arrivalsFeature];
+export const CB_FEATURES: CbFeature[] = [freeSetupFeature, emergencyFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature, railGunsFeature, arrivalsFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
@@ -243,7 +245,7 @@ export const CBGB2_RULES: GameRules = {
   // 자유 배치 (freeSetup.ts): 책의 조건을 아는 시나리오는 다 놓아야 그 진영의 배치를 마친다. 자동 배치는 조건에 맞는 헥스에 고르게
   autoSetupMapFirst: true, // 항공기 자동 배치: 지도 위 기지 먼저, 니콜라예프·남쪽 끝 박스는 다 찼을 때만
   setupBlock: (s, side) => freeSetupBlock(s, side),
-  titleTodos: (s) => [...freeSetupTodo(s), ...arrivalsTodo(s), ...emergencyTodo(s), ...mainEffortTodo(s)],
+  titleTodos: (s, ctx) => [...freeSetupTodo(s), ...arrivalsTodo(s), ...emergencyTodo(s), ...mainEffortTodo(s), ...railGunTodo(s, ctx)],
   // 증원표의 증원 박스 옆 설명 (1.8): 그 진영의 증원이 지금 들어올 수 있는 곳 — 가장자리, 열린 진입 도시, 소련은 제한 진입점의 한도와 남쪽 끝 박스
   arrivalWhere(s, box, side) {
     const map = cbMap();
@@ -276,6 +278,7 @@ export const CBGB2_RULES: GameRules = {
     if (id === ARRIVAL_SOUTH_CMD) { arrivalToSouthBox(s, String(args[0] ?? '')); return; } // 1.8b 6
     if (id === ARRIVAL_DECLINE_CMD) { arrivalDecline(s, String(args[0] ?? '')); return; } // 선택 증원 받지 않기
     if (id === MAIN_EFFORT_CMD) { cbPlanMainEffort(s, args[0] === 'axis' ? 'axis' : 'allied', String(args[1] ?? '')); return; } // 1.5a 다음 달 주공
+    if (id === RAILGUN_CMD) { railGunMove(s, ctx, String(args[0] ?? ''), String(args[1] ?? '')); return; } // 1.12g 열차포의 철도 이동
     if (id === EMERGENCY_CMD) { emergencyRelease(s, String(args[0] ?? ''), String(args[1] ?? '')); return; } // 1.14 비상 증원 방출
     if (id !== FREE_AUTO_CMD) throw new RuleError(`모르는 명령: ${id}`);
     const side = args[0] === 'axis' ? 'axis' : 'allied';

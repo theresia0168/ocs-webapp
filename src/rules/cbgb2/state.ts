@@ -67,6 +67,8 @@ export interface CbMarkers {
   artyRepl?: { turn: number; left: number };
   /** 1.13 보충표의 독일 트럭 소모: 아직 골라 없애지 않은 정규 트럭 포인트 (다 없앨 때까지 남는다) */
   truckLoss?: number;
+  /** 1.12g 이번 턴에 철도로 움직여 RR 면이 된 열차포 (정리 페이즈에 되돌린다) — railGuns.ts */
+  railGunsMoved?: string[];
   /** 1.5a 플레이어가 정한 주공 (전체 캠페인만): set = 지금의 주공, next = 그 달(ym)부터 바뀔 주공. 없으면 도착표의 역사적 주공 */
   mainEffort?: Partial<Record<Side, { set?: CbMapSet; next?: { set: CbMapSet; ym: number } }>>;
   /** 20.0 분견 연대 카운터 장수의 한도 (카운터 이름 → 풀의 수 + 시작 때 지도의 수) — breakdowns.ts */
