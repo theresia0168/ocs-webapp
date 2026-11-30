@@ -1,5 +1,6 @@
 // 항공 (OCS 4.3 14.0, 15.0): 정비, 임무, 공중전, 요격, 대공, 항공 수송·공수, 기지 이동, 항공 저지.
 
+import { coreOn } from './options';
 import { featureOn } from './options';
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
@@ -229,12 +230,12 @@ function airCombat(s: GameState, attackers: Aircraft[], defenders: Aircraft[], o
       if (!D.some((a) => !airFace(a).airCombatParen)) break; // 14.3a
       atkSide = D; defSide = A; swapped = true;             // 14.3c
     }
-    const pa = [...atkSide].filter((a) => !airFace(a).airCombatParen).sort((x, y) => airFace(y).airCombat - airFace(x).airCombat)[0]!;
-    const pd = [...defSide].sort((x, y) => airFace(y).airCombat - airFace(x).airCombat)[0]!;
+    const pa = [...atkSide].filter((a) => !airFace(a).airCombatParen).sort((x, y) => acRating(y) - acRating(x))[0]!;
+    const pd = [...defSide].sort((x, y) => acRating(y) - acRating(x))[0]!;
     const r = roll2d6(s.rng);
-    const mod = r.total + airFace(pa).airCombat - airFace(pd).airCombat;
+    const mod = r.total + acRating(pa) - acRating(pd);
     const res = airCombatResult(mod);
-    logp(s, `  공중전: ${pa.name} vs ${pd.name} — ${r.total}+${airFace(pa).airCombat}−${airFace(pd).airCombat}=${mod} → ${res === 'attacker' ? '공격기 이탈' : res === 'both' ? '둘 다 이탈' : '방어기 이탈'}`);
+    logp(s, `  공중전: ${pa.name} vs ${pd.name} — ${r.total}+${acRating(pa)}−${acRating(pd)}=${mod} → ${res === 'attacker' ? '공격기 이탈' : res === 'both' ? '둘 다 이탈' : '방어기 이탈'}`);
     const aborted: Aircraft[] = [];
     if (res !== 'defender') aborted.push(pa);
     if (res !== 'attacker') aborted.push(pd);
@@ -285,7 +286,9 @@ export interface AirCombatState {
     title?: string; titleData?: unknown };
 }
 
-const byRating = (x: Aircraft, y: Aircraft) => airFace(y).airCombat - airFace(x).airCombat;
+/** 공중전 등급: 인쇄 값, 선택 규칙 21.4 A로 항속의 1/2보다 멀리 날아온 기체는 −1 */
+export const acRating = (a: Aircraft) => airFace(a).airCombat - (a.longRange ? 1 : 0);
+const byRating = (x: Aircraft, y: Aircraft) => acRating(y) - acRating(x);
 
 function acAlive(s: GameState, ac: AirCombatState, ids: string[]): Aircraft[] {
   return ids.map((id) => s.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a && !a.dead && a.active && !ac.aborted.includes(a.id));
@@ -342,10 +345,10 @@ function stepAirCombat(s: GameState, ctx: Ctx): void {
 function resolveAirRound(s: GameState, ctx: Ctx, ac: AirCombatState, pa: Aircraft, pd: Aircraft, aSide: Side): void {
   const fa = airFace(pa), fd = airFace(pd);
   const rr = roll2d6(s.rng);
-  const total = rr.total + fa.airCombat - fd.airCombat;
+  const total = rr.total + acRating(pa) - acRating(pd);
   const res = airCombatResult(total);
-  logp(s, `  공중전: ${pa.name} vs ${pd.name} — ${rr.total}+${fa.airCombat}−${fd.airCombat}=${total} → ${res === 'attacker' ? '공격기 이탈' : res === 'both' ? '둘 다 이탈' : '방어기 이탈'}`);
-  const round: AirRound = { aSide, a: pa.id, d: pd.id, aName: pa.name, dName: pd.name, aImg: pa.images?.[pa.stepsLost && pa.images[1] ? 1 : 0] ?? null, dImg: pd.images?.[pd.stepsLost && pd.images[1] ? 1 : 0] ?? null, dice: rr.dice ?? [rr.total], aRating: fa.airCombat, dRating: fd.airCombat, total, result: res, losses: [] };
+  logp(s, `  공중전: ${pa.name} vs ${pd.name} — ${rr.total}+${acRating(pa)}−${acRating(pd)}=${total} → ${res === 'attacker' ? '공격기 이탈' : res === 'both' ? '둘 다 이탈' : '방어기 이탈'}`);
+  const round: AirRound = { aSide, a: pa.id, d: pd.id, aName: pa.name, dName: pd.name, aImg: pa.images?.[pa.stepsLost && pa.images[1] ? 1 : 0] ?? null, dImg: pd.images?.[pd.stepsLost && pd.images[1] ? 1 : 0] ?? null, dice: rr.dice ?? [rr.total], aRating: acRating(pa), dRating: acRating(pd), total, result: res, losses: [] };
   const out: Aircraft[] = [];
   if (res !== 'defender') out.push(pa);
   if (res !== 'attacker') out.push(pd);
@@ -537,6 +540,9 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
     if (a.airType === 'S' && (o.type === 'hipshoot' || o.type === 'antiship')) throw new RuleError('전략폭격기는 힙 샷·대함 불가 (14.1e)');
     if (airFace(a).torpedo && ['barrage', 'facility', 'trainbusting', 'hipshoot'].includes(o.type)) throw new RuleError(`${a.name}: 어뢰 폭격기(괄호 속 포격력)는 함선만 공격 — 육상 목표는 어떤 것도 불가 (18.3e)`);
   }
+  // 21.4 Long Range Air (선택 규칙): 이번 임무에서 항속의 1/2보다 멀리 나는 기체 — 지난 임무의 표시는 지움
+  for (const x of s.aircraft) if (x.longRange) delete x.longRange;
+  if (coreOn(s, '21.4') && !isOffMap(target)) for (const a of planes) if (a.base && airDistance(ctx, a.base, target) > a.range / 2) a.longRange = true;
   if (o.type === 'hipshoot') {
     if (planes.length !== 1) throw new RuleError('힙 샷는 1기만 (14.7d B)');
     if (!ctx.rules.hipShootNationalities.includes(planes[0]!.nationality ?? '')) throw new RuleError('이 국적은 힙 샷 불가 (14.7d B)');
@@ -554,7 +560,7 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
       if (!cvs.some((cv) => carrierRoom(s, ctx, cv, planes))) throw new RuleError(`항모에 실을 수 없음 — 용량 또는 그 항모 전용 기체만 (18.2a)`);
     }
     // 정상 거리의 전투기는 활성으로 도착 (14.11) — 도착 기지의 활성 한도(14.2a)를 넘으면 이전 불가
-    const stay = planes.filter((a) => isFighter(a) && airDistance(ctx, a.base!, target) <= a.range);
+    const stay = planes.filter((a) => isFighter(a) && airDistance(ctx, a.base!, target) <= (coreOn(s, '21.4') ? a.range / 2 : a.range));
     const lim = activeAirLimit(s, target), here = activeAirAt(s, target, new Set(planes.map((a) => a.id)));
     if (here + stay.length > lim) throw new RuleError(`${target}: 활성 항공기 한도 ${lim}기(4 + 기지 레벨, 14.2a) — 이미 활성 ${here}기라 활성 전투기 ${stay.length}기를 옮길 수 없음`);
   }
@@ -679,7 +685,7 @@ export function interceptCandidates(s: GameState, ctx: Ctx, side: Side, target: 
   const subjectToFlak = ['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot'].includes(type) || (['transport', 'drop', 'transfer'].includes(type) && inPZ);
   if (!subjectToFlak || !inPZ) return [];
   return s.aircraft.filter((a) => !a.dead && a.side === en && a.active && isFighter(a) && a.base && airDistance(ctx, a.base, target) <= 10)
-    .sort((x, y) => airFace(y).airCombat - airFace(x).airCombat);
+    .sort((x, y) => acRating(y) - acRating(x));
 }
 
 /** 항공 임무의 나머지 + 귀환 기지 고르기 (14.1c) */
@@ -739,13 +745,13 @@ function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, p
   } else switch (o.type) {
     case 'barrage':
     case 'hipshoot':
-      resolveUnitBarrage(s, ctx.map, target, en, bp, { fireType: 'air', spotted: hasSpotter(s, ctx.map, target, side, spotterFaction(ctx, mission.find((a) => !isTransport(a))?.nationality ?? mission[0]?.nationality)), spotNote: noSpotterReason(s, ctx.map, target, side, spotterFaction(ctx, mission.find((a) => !isTransport(a))?.nationality ?? mission[0]?.nationality)), shortRange: allShort, strat, firers: mission.map((a) => a.name) });
+      resolveUnitBarrage(s, ctx.map, target, en, bp, { fireType: 'air', spotted: hasSpotter(s, ctx.map, target, side, spotterFaction(ctx, mission.find((a) => !isTransport(a))?.nationality ?? mission[0]?.nationality)), spotNote: noSpotterReason(s, ctx.map, target, side, spotterFaction(ctx, mission.find((a) => !isTransport(a))?.nationality ?? mission[0]?.nationality)), shortRange: allShort, longRange: mission.some((a) => a.longRange), strat, firers: mission.map((a) => a.name) });
       break;
     case 'facility':
-      resolveFacilityBarrage(s, ctx, target, bp, o.facility ?? 'airbase', side, 'air', mission.map((a) => a.name));
+      resolveFacilityBarrage(s, ctx, target, bp, o.facility ?? 'airbase', side, 'air', mission.map((a) => a.name), mission.some((a) => a.longRange));
       break;
     case 'trainbusting':
-      resolveFacilityBarrage(s, ctx, target, bp, 'trainbusting', side, 'air', mission.map((a) => a.name));
+      resolveFacilityBarrage(s, ctx, target, bp, 'trainbusting', side, 'air', mission.map((a) => a.name), mission.some((a) => a.longRange));
       break;
     case 'antiship': {
       const t = s.ships.find((x) => x.id === o.shipId && x.hex === target && x.side === en && !x.dead);
@@ -772,9 +778,9 @@ function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, p
     case 'drop': airDrop(s, ctx, mission, target, o); break;
     case 'transfer': {
       for (const a of mission) {
-        const normal = airDistance(ctx, a.base!, target) <= a.range;
+        const normal = airDistance(ctx, a.base!, target) <= a.range && !a.longRange; // 21.4 C: 항속 1/2보다 멀리 옮긴 전투기는 비활성
         a.base = target; a.active = isFighter(a) && normal;
-        logp(s, `  ${a.name} → ${target} ${a.active ? '(활성 유지)' : '(비활성)'}`);
+        logp(s, `  ${a.name} → ${target} ${a.active ? '(활성 유지)' : a.longRange && isFighter(a) ? '(비활성 — 장거리, 21.4 C)' : '(비활성)'}`);
       }
       return;
     }
@@ -797,7 +803,8 @@ export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircra
   if (mission.length && subjectToFlak && inPZ && interceptor) {
     const icpt = interceptor === 'auto' ? interceptCandidates(s, ctx, side, target, type)[0] : interceptor;
     if (icpt) {
-      logp(s, `  요격: ${icpt.name}`);
+      if (coreOn(s, '21.4')) icpt.longRange = airDistance(ctx, icpt.base!, target) > icpt.range / 2; // 21.4 A
+      logp(s, `  요격: ${icpt.name}${icpt.longRange ? ' (장거리 — 공중전 등급 −1, 21.4)' : ''}`);
       // 14.4d: 목표 헥스에 있던 임무 쪽 활성기(예: 수송을 받는 아군 기지의 활성기)도 임무기와 함께 공중전에 참여
       const extras = s.aircraft.filter((a) => !a.dead && a.side === side && a.active && a.base === target && !mission.includes(a));
       if (extras.length) logp(s, `  목표 헥스의 활성기도 공중전 참여: ${extras.map((a) => a.name).join(', ')} (14.4d)`);

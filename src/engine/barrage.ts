@@ -69,6 +69,8 @@ export interface BarrageOpts {
   spotNote?: string | null;
   /** 항공기 모두 기지에서 10헥스 이내 (10.2b) */
   shortRange?: boolean;
+  /** 항속의 1/2보다 멀리 날아간 기체가 있음 — 선택 규칙 21.4 B: 열 왼쪽 1 */
+  longRange?: boolean;
   /** 전략 폭격기 포함 (14.1e) */
   strat?: boolean;
   /** 쏜 유닛·함선·항공기 이름 (화면 기록용) */
@@ -96,6 +98,7 @@ export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targe
   const spotWhy = !spotted ? (o.strat ? '전략 폭격기 포함 — 항상 관측 없음 (14.1e)' : o.spotNote ?? undefined) : undefined;
   if (targets.some((u) => u.mode === 'strat')) { col += 3; notes.push('전략 이동 모드 R3'); }
   if (o.fireType === 'air' && o.shortRange && !o.strat) { col += 1; notes.push('단거리 R1'); }
+  if (o.fireType === 'air' && o.longRange) { col -= 1; notes.push('장거리 L1 (21.4)'); }
   const dsh = densityShift(densityRE(targets));
   if (dsh) { col += dsh; notes.push(`밀도 ${dsh > 0 ? 'R' : 'L'}${Math.abs(dsh)}`); }
   col = Math.max(0, Math.min(BARRAGE_COLUMNS.length - 1, col));
@@ -177,8 +180,9 @@ function colLabel(i: number): string {
 export type FacilityTarget = 'port' | 'airbase' | 'trainbusting';
 
 /** 시설 포격표 (10.0c) */
-export function resolveFacilityBarrage(s: GameState, ctx: Ctx, hex: HexId, strength: number, target: FacilityTarget, bySide: Side, fire: 'artillery' | 'naval' | 'air' = 'artillery', firers: string[] = []): string {
-  const col = colIndex(FACILITY_COLUMNS, strength);
+export function resolveFacilityBarrage(s: GameState, ctx: Ctx, hex: HexId, strength: number, target: FacilityTarget, bySide: Side, fire: 'artillery' | 'naval' | 'air' = 'artillery', firers: string[] = [], longRange = false): string {
+  const startCol = colIndex(FACILITY_COLUMNS, strength);
+  const col = Math.max(0, startCol - (longRange ? 1 : 0)); // 21.4 B: 장거리 기체가 낀 항공 포격은 열 왼쪽 1
   const roll = d6(s.rng);
   const res = FACILITY_TABLE[roll - 1]![col]!;
   let effect = '효과 없음';
@@ -199,9 +203,10 @@ export function resolveFacilityBarrage(s: GameState, ctx: Ctx, hex: HexId, stren
     const ps = s.ports[hex] ?? (s.ports[hex] = { owner: null, hits: 0, usedT: 0 });
     if (res.hits) { ps.hits = Math.min(4, ps.hits + res.hits); effect = `항구 피해 ${res.hits} → 누적 ${ps.hits} (19.0b)`; }
   }
-  const fc = FACILITY_COLUMNS[col]!, fcl = fc.min === -Infinity ? `${fc.max}↓` : fc.max === Infinity ? `${fc.min}+` : fc.min === fc.max ? `${fc.min}` : `${fc.min}-${fc.max}`;
-  const line = `시설 포격 ${hex} (${target}): 포격력 ${+strength.toFixed(2)}, 주사위 ${roll} → ${effect}`;
-  s.lastBarrage = { id: s.log.length, hex, side: bySide, fire, target, firers, strength, startCol: fcl, shifts: [], col: fcl, dice: [roll], result: effect, effect };
+  const lab = (i: number) => { const fc = FACILITY_COLUMNS[i]!; return fc.min === -Infinity ? `${fc.max}↓` : fc.max === Infinity ? `${fc.min}+` : fc.min === fc.max ? `${fc.min}` : `${fc.min}-${fc.max}`; };
+  const fcl = lab(col);
+  const line = `시설 포격 ${hex} (${target}): 포격력 ${+strength.toFixed(2)}${longRange ? `, 열 ${fcl} (장거리 L1, 21.4)` : ''}, 주사위 ${roll} → ${effect}`;
+  s.lastBarrage = { id: s.log.length, hex, side: bySide, fire, target, firers, strength, startCol: lab(startCol), shifts: longRange ? ['장거리 L1 (21.4)'] : [], col: fcl, dice: [roll], result: effect, effect };
   logp(s, line);
   if (target === 'airbase' && res.hits) trimActiveAir(s, hex); // 레벨이 내려가 활성 한도를 넘은 만큼 비활성
   return line;

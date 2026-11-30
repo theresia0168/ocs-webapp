@@ -274,3 +274,30 @@ describe('21.2 Proportional Loss (선택 규칙)', () => {
     expect(on.att / off.att).toBeCloseTo(Math.floor(base * keep + 0.5) / (base / 2), 5);
   });
 });
+
+describe('21.4 Long Range Air (선택 규칙)', () => {
+  it('항속 1/2보다 멀리 나는 기체: 표시·공중전 등급 −1, 포격 열 왼쪽 1', async () => {
+    const { acRating, towsGlider } = await import('../src/engine/air');
+    const { resolveUnitBarrage } = await import('../src/engine/barrage');
+    const s0 = structuredClone(start());
+    // 시나리오 6 시작에는 섬에 연합 기지가 없음 — 시험용 기지 둘
+    for (const h of ['40.10', '46.10']) { s0.airbases = s0.airbases.filter((b) => b.hex !== h); s0.airbases.push({ hex: h, side: 'allied', level: 2 } as (typeof s0.airbases)[number]); for (const u of s0.units) if (u.hex === h) u.hex = '20.20'; }
+    const bases = ['40.10', '46.10'];
+    const tp = s0.aircraft.find((a) => a.side === 'allied' && a.airType === 'T' && !towsGlider(a) && !a.dead)!;
+    const { airDistance } = await import('../src/engine/air');
+    tp.active = true; tp.flown = false; tp.stepsLost = 0; delete tp.arrivesTurn;
+    tp.base = bases[0]!;
+    const far = bases.find((b) => airDistance(ctx, tp.base!, b) > 0)!;
+    expect(far).toBeTruthy();
+    tp.range = airDistance(ctx, tp.base!, far) + 1; // 항속 안이지만 1/2보다 멂
+    const run = (opts?: string[]) => { const s = structuredClone(s0); if (opts) s.optionals = opts; return applyCommand(ctx, s, cmd('mission', { type: 'transport', aircraftIds: [tp.id], target: far, cargoUnitIds: [] })); };
+    expect(run().aircraft.find((a) => a.id === tp.id)!.longRange).toBeFalsy();
+    const on = run(['21.4']).aircraft.find((a) => a.id === tp.id)!;
+    expect(on.longRange).toBe(true);
+    expect(acRating(on)).toBe(acRating({ ...on, longRange: false }) - 1);
+    const s = structuredClone(s0);
+    const tgt = s.units.find((u) => u.side === 'axis' && u.hex && !u.hex.includes(':') && !u.dead && u.kind !== 'transport')!.hex!;
+    resolveUnitBarrage(s, map, tgt, 'axis', 10, { fireType: 'air', spotted: true, longRange: true });
+    expect(s.lastBarrage!.shifts).toContain('장거리 L1 (21.4)');
+  });
+});

@@ -308,6 +308,8 @@ export type AirType = 'F' | 'T' | 'S' | 'Tpt' | 'T/Tpt' | 'F/T';
 export interface AirFace { airCombat: number; airCombatParen: boolean; barrage: number; torpedo?: boolean; capacityT?: number }
 export interface Aircraft {
   id: string;
+  /** 이번 임무에서 항속의 1/2보다 멀리 날아감 (선택 규칙 21.4 Long Range Air) — 임무를 선언할 때·요격에 나설 때 정함 */
+  longRange?: boolean;
   /** 시작 전 배치 대기: GameState.setupGroups 키 */
   setup?: string;
   side: Side;
