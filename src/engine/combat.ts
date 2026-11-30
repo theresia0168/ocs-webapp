@@ -1032,7 +1032,12 @@ export function specializedCombat(s: GameState, ctx: Ctx, hex: HexId, side: Side
   for (const x of s.ships) if (x.portDeployed && !x.dead && x.hex === hex && x.side === en) { x.dead = true; x.hex = null; logp(s, `${x.name} LST 항구 파괴 (18.4f B)`); }
   // 9.14e 진지
   const hog = hedgehogAt(s, hex);
-  if (hog && hog.side === en) { hog.side = side; logp(s, `진지 노획 (9.14e)`); }
+  if (hog && hog.side === en) {
+    hog.side = side;
+    // 21.11c Hog Reduction (선택 규칙): 노획한 진지 카운터는 한 레벨 낮아짐 (레벨 1이면 없어짐). 지도에 인쇄된 진지는 해당 없음
+    if (coreOn(s, '21.11')) { hog.level -= 1; if (hog.level <= 0) s.hedgehogs = s.hedgehogs.filter((h) => h !== hog); logp(s, `진지 노획 (9.14e) — 한 레벨 낮아짐 → ${hog.level > 0 ? `레벨 ${hog.level}` : '없어짐'} (21.11c)`); }
+    else logp(s, `진지 노획 (9.14e)`);
+  }
   // 9.14f 항공 기지
   const ab = airbaseAt(s, hex);
   if (ab && ab.side === en) {

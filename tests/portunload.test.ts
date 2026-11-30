@@ -328,3 +328,39 @@ describe('21.8 Attacking Empties (선택 규칙)', () => {
     expect(() => applyCommand(ctx, n, cmd('attackEmpty', [m.id], map.neighbors(empty)[0]!))).toThrow();
   });
 });
+
+describe('21.11 Construction (선택 규칙)', () => {
+  it('a: 일반 부대는 진지 레벨 1까지, b: 작은 항구 수리비 = 지금 용량, c: 노획한 진지 한 레벨 낮아짐', async () => {
+    const { buildHedgehog, repairPort } = await import('../src/engine/logistics');
+    const { specializedCombat } = await import('../src/engine/combat');
+    const s0 = structuredClone(start()); // 이동 페이즈
+    const side = s0.pos.firstPlayer === 'allied' && s0.pos.playerTurn === 1 ? 'allied' : (await import('../src/engine/sequence')).phasingSide(s0.pos)!;
+    const H = '40.10';
+    for (const x of s0.units) if (x.hex === H) x.hex = '20.20';
+    const inf = s0.units.find((u) => u.side === side && u.kind === 'combat' && u.re >= 1 && !(u as { engineer?: boolean }).engineer && u.faces.combat)!;
+    inf.hex = H; inf.orientation = 'combat'; inf.mode = null; inf.mpSpent = 0; inf.moved = false; inf.constructed = false; delete inf.arrivesTurn;
+    s0.hedgehogs = [{ hex: H, side, level: 1 }];
+    s0.dumps.push({ id: 'dh', side, hex: H, tokens: 40 });
+    // a
+    const ctxH = { map, rules: { ...SICILY2_RULES, buildLimit: undefined } } as Ctx; // Sicily II 1.3은 진지 금지 — 코어 규칙만 보려고 뺌
+    const sa = structuredClone(s0); buildHedgehog(sa, ctxH, H, [inf.id]);
+    expect(sa.hedgehogs.find((h) => h.hex === H)!.level).toBe(2);
+    const sb = structuredClone(s0); sb.optionals = ['21.11'];
+    expect(() => buildHedgehog(sb, ctxH, H, [inf.id])).toThrow(/21\.11a/);
+    // c
+    const sc = structuredClone(s0); sc.optionals = ['21.11']; sc.hedgehogs = [{ hex: H, side: side === 'allied' ? 'axis' : 'allied', level: 2 }];
+    specializedCombat(sc, ctx, H, side, true);
+    expect(sc.hedgehogs.find((h) => h.hex === H)).toEqual(expect.objectContaining({ side, level: 1 }));
+    // b
+    const port = Object.keys(s0.ports).find((h) => ctx.rules.portCapacityT(map, h, 0) > 0)!;
+    let hits = 0; while (hits < 4 && ctx.rules.portCapacityT(map, port, hits) >= 4) hits++;
+    expect(ctx.rules.portCapacityT(map, port, hits)).toBeGreaterThan(0); expect(ctx.rules.portCapacityT(map, port, hits)).toBeLessThan(4);
+    const sd = structuredClone(s0); sd.optionals = ['21.11'];
+    for (const x of sd.units) if (x.hex === port) x.hex = '20.20';
+    sd.ports[port] = { owner: side, hits, usedT: 0 };
+    const eng = sd.units.find((u) => u.side === side && u.kind === 'hq')!; eng.hex = port; eng.orientation = 'combat'; eng.mode = null; eng.mpSpent = 0; eng.moved = false; eng.constructed = false; delete eng.arrivesTurn;
+    sd.dumps.push({ id: 'dp', side, hex: port, tokens: 10 });
+    repairPort(sd, ctx, port, [eng.id]);
+    expect(sd.dumps.find((d) => d.id === 'dp')!.tokens).toBe(10 - ctx.rules.portCapacityT(map, port, hits));
+  });
+});

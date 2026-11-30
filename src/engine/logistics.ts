@@ -1,6 +1,7 @@
 // 수송과 공사: 철도 (13.3), 해상 수송 (19.0f), 수송 유닛 (13.2), 확장기지 (12.7), 보급 저장소 파괴 (12.11a),
 // 함선 이동 (18.1), 상륙정·ALT (18.4, 18.5), 진지 (16.0), 항공 기지 (15.3, 15.4), 항구 (19.0c, d).
 
+import { coreOn } from './options';
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData } from './mapdata';
@@ -689,6 +690,8 @@ export function buildHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[])
   if (hog && hog.side !== side) throw new RuleError('적 진지');
   if (hog && hog.level >= 4) throw new RuleError('최대 레벨 4 (16.0a)');
   if (hog && hog.changedTurn === s.pos.turn) throw new RuleError('턴당 한 레벨만 (16.0b)');
+  // 21.11a Big Hogs (선택 규칙): 레벨 1을 넘게 올리는 것은 공병 능력 유닛만 — 일반 부대는 레벨 1까지
+  if (hog && coreOn(s, '21.11') && !b.engineer) throw new RuleError('레벨 2 이상으로 올리는 것은 공병 능력 유닛만 — 일반 부대는 레벨 1까지 (21.11a)');
   paySP(s, ctx, side, hex, 8, '진지');
   if (hog) { hog.level += 1; hog.changedTurn = s.pos.turn; } else s.hedgehogs.push({ hex, side, level: 1, changedTurn: s.pos.turn });
   commitBuilders(b);
@@ -753,10 +756,13 @@ export function repairPort(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): v
   const ps = s.ports[hex];
   if (!ps || ps.hits <= 0) throw new RuleError('피해 없음');
   if (ps.repairedTurn === s.pos.turn) throw new RuleError('턴당 1 피해만 수리 (19.0d)');
-  paySP(s, ctx, side, hex, 4, '항구 수리');
+  // 21.11b Small Ports (선택 규칙): 피해로 지금 용량이 1 SP(4T) 아래면 수리 비용 = 지금 용량
+  const nowCap = ctx.rules.portCapacityT(ctx.map, hex, ps.hits);
+  const cost = coreOn(s, '21.11') && nowCap < 4 ? Math.max(0, nowCap) : 4;
+  paySP(s, ctx, side, hex, cost, '항구 수리');
   ps.hits -= 1; ps.repairedTurn = s.pos.turn;
   commitBuilders(b);
-  logp(s, `${hex} 항구 수리 → 피해 ${ps.hits}`);
+  logp(s, `${hex} 항구 수리 → 피해 ${ps.hits}${cost !== 4 ? ` (비용 ${cost}T — 작은 항구, 21.11b)` : ''}`);
 }
 
 export function damagePort(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): void {
