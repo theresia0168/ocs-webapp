@@ -140,6 +140,8 @@ export interface AttackPlan {
   hedgehog: number;
 }
 
+const CAT_RANK: Record<TerrainCat, number> = { open: 0, close: 1, vclose: 2, xclose: 3 };
+
 /** 방어측 지형 선택: 최종 열이 가장 낮아지는 조합 (방어측 최선, 9.4b·c) */
 function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: Unit[], hex: HexId, defSupplied: boolean, beach = false, unsupplied: string[] = [], defTerrainKey?: string) {
   const defAt = hexAtLevel(s, hex, defenders);
@@ -169,7 +171,9 @@ function bestDefense(s: GameState, map: MapData, attackers: Unit[], defenders: U
   for (const o of hexOpts) {
     const def = defenders.reduce((a, u) => a + defenseStrength(u, o, defSupplied && !unsupplied.includes(u.id)), 0);
     const { col, label } = oddsColumn(att, def, o.cat);
-    if (col < pickCol || (col === pickCol && def > pickDef)) { pick = o; pickCol = col; pickDef = def; pickLabel = label; }
+    // 열·방어력이 같으면 더 막힌 지형(도시 등)을 표시 — 결과는 같고, '개활지'로 찍히면 헷갈림
+    const tighter = CAT_RANK[o.cat] > CAT_RANK[pick.cat];
+    if (col < pickCol || (col === pickCol && (def > pickDef || (def === pickDef && tighter)))) { pick = o; pickCol = col; pickDef = def; pickLabel = label; }
   }
   return { defTerrain: pick, attackTerrain, att, def: pickDef, col: pickCol, oddsLabel: pickLabel, cat: pick.cat, byHex };
 }

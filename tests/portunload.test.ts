@@ -145,3 +145,19 @@ describe('항공 보충 (13.5f)', () => {
     expect(() => rebuildAircraft(s, planes[0]!.id, planes[0]!.base!, ctx2)).toThrow();
   });
 });
+
+describe('방어 지형 표시 (9.4)', () => {
+  it('어느 지형이든 같은 열·방어력이면 더 막힌 지형(도시)으로 표시', async () => {
+    const { previewAttack } = await import('../src/engine/combat'); const { canAttack } = await import('../src/engine/units');
+    const s = structuredClone(start());
+    const def = s.units.find((u) => u.side === 'axis' && u.hex && !u.dead && u.kind !== 'transport')!;
+    for (const u of s.units) if (u.hex === '34.07' || u.hex === '33.07') u.hex = '40.20';
+    def.hex = '34.07';
+    const att = s.units.filter((u) => u.side === 'allied' && !u.dead && u.kind !== 'transport' && u.hex === FF);
+    for (const u of att) { u.hex = '33.07'; delete u.arrivesTurn; }
+    expect(att.filter(canAttack).length).toBeGreaterThan(0);
+    att.splice(0, att.length, ...att.filter(canAttack));
+    const p = previewAttack(s, ctx, att.map((u) => u.id), '34.07');
+    expect(p.defTerrain.cat).not.toBe('open');
+  });
+});
