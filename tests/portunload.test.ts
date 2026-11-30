@@ -482,3 +482,22 @@ describe('21.3 Independents (선택 규칙)', () => {
     expect(() => payAttackSupply(on, ctx, [U(on, ind.id)])).toThrow(/21\.3/);
   });
 });
+
+describe('21.5 Re-Basing Limits (선택 규칙)', () => {
+  it('기지 이동: 레벨 1 기지에는 활성 유지 전투기 턴에 1기만, 끈 판은 모두', async () => {
+    const { airDistance } = await import('../src/engine/air');
+    const s0 = structuredClone(start());
+    for (const [h, lv] of [['40.10', 2], ['46.10', 1]] as const) { s0.airbases = s0.airbases.filter((b) => b.hex !== h); s0.airbases.push({ hex: h, side: 'allied', level: lv } as (typeof s0.airbases)[number]); for (const u of s0.units) if (u.hex === h) u.hex = '20.20'; }
+    const f0 = s0.aircraft.find((a) => a.side === 'allied' && a.airType === 'F' && !a.dead)!;
+    const fs = s0.aircraft.filter((a) => a.side === 'allied' && a.airType === 'F' && !a.dead && a.nationality === f0.nationality).slice(0, 2);
+    expect(fs.length).toBe(2);
+    for (const a of fs) { a.active = true; a.flown = false; a.stepsLost = 0; delete a.arrivesTurn; a.base = '40.10'; a.range = Math.max(a.range, airDistance(ctx, '40.10', '46.10') + 2); }
+    for (const a of s0.aircraft) if (a.base === '46.10' && !fs.includes(a)) a.base = 'off:x';
+    const run = (opts?: string[]) => { const s = structuredClone(s0); if (opts) s.optionals = opts; return applyCommand(ctx, s, cmd('mission', { type: 'transfer', aircraftIds: fs.map((a) => a.id), target: '46.10' })); };
+    const act = (s: GameState) => s.aircraft.filter((a) => fs.some((f) => f.id === a.id) && a.active).length;
+    expect(act(run())).toBe(2);
+    const on = run(['21.5']);
+    expect(act(on)).toBe(1);
+    expect(on.log.join('\n')).toMatch(/21\.5/);
+  });
+});

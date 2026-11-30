@@ -4,7 +4,7 @@ import { coreOn } from './options';
 import { featureOn } from './options';
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
-import { activeAirAt, activeAirLimit, airbaseAt, combatUnitsAt, dumpsAt, enemyNonCombatAt, logp, RuleError, unitById, unitsAt, type GameRules, type GameState, notify, type NoticeStep } from './game';
+import { activeAirAt, activeAirLimit, airbaseAt, rebaseLeft, useRebase, combatUnitsAt, dumpsAt, enemyNonCombatAt, logp, RuleError, unitById, unitsAt, type GameRules, type GameState, notify, type NoticeStep } from './game';
 import { enemyZoc, negatedHexes } from './movement';
 import { d6, roll2d6 } from './rng';
 import { actingSide, currentStep } from './sequence';
@@ -560,7 +560,7 @@ export function flyMission(s: GameState, ctx: Ctx, o: MissionOpts): void {
       if (!cvs.some((cv) => carrierRoom(s, ctx, cv, planes))) throw new RuleError(`항모에 실을 수 없음 — 용량 또는 그 항모 전용 기체만 (18.2a)`);
     }
     // 정상 거리의 전투기는 활성으로 도착 (14.11) — 도착 기지의 활성 한도(14.2a)를 넘으면 이전 불가
-    const stay = planes.filter((a) => isFighter(a) && airDistance(ctx, a.base!, target) <= (coreOn(s, '21.4') ? a.range / 2 : a.range));
+    const stay = planes.filter((a) => isFighter(a) && airDistance(ctx, a.base!, target) <= (coreOn(s, '21.4') ? a.range / 2 : a.range)).slice(0, rebaseLeft(s, target)); // 21.5: 기지 레벨마다 턴에 1기만 활성 유지
     const lim = activeAirLimit(s, target), here = activeAirAt(s, target, new Set(planes.map((a) => a.id)));
     if (here + stay.length > lim) throw new RuleError(`${target}: 활성 항공기 한도 ${lim}기(4 + 기지 레벨, 14.2a) — 이미 활성 ${here}기라 활성 전투기 ${stay.length}기를 옮길 수 없음`);
   }
@@ -779,8 +779,10 @@ function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, p
     case 'transfer': {
       for (const a of mission) {
         const normal = airDistance(ctx, a.base!, target) <= a.range && !a.longRange; // 21.4 C: 항속 1/2보다 멀리 옮긴 전투기는 비활성
-        a.base = target; a.active = isFighter(a) && normal;
-        logp(s, `  ${a.name} → ${target} ${a.active ? '(활성 유지)' : a.longRange && isFighter(a) ? '(비활성 — 장거리, 21.4 C)' : '(비활성)'}`);
+        const quota = isFighter(a) && normal && rebaseLeft(s, target) <= 0; // 21.5: 이번 턴 이 기지의 활성 유지 몫을 다 씀
+        a.base = target; a.active = isFighter(a) && normal && !quota;
+        if (a.active) useRebase(s, target);
+        logp(s, `  ${a.name} → ${target} ${a.active ? '(활성 유지)' : quota ? '(비활성 — 이번 턴 이 기지의 활성 유지 몫(기지 레벨마다 1)을 다 씀, 21.5)' : a.longRange && isFighter(a) ? '(비활성 — 장거리, 21.4 C)' : '(비활성)'}`);
       }
       return;
     }

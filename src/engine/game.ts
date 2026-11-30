@@ -377,6 +377,8 @@ export interface GameState {
   aircraft: Aircraft[];
   ships: Ship[];
   airbases: AirBase[];
+  /** 21.5 Re-Basing Limits: 이번 턴 기지마다 활성으로 들어온 수 (기지 이동 전투기·활성 증원) */
+  rebaseUsed?: { turn: number; by: Record<string, number> };
   hedgehogs: Hedgehog[];
   ports: Record<HexId, PortState>;
   trainbusting: Trainbusting[];
@@ -597,6 +599,20 @@ export function activeAirLimit(s: GameState, base: string): number {
   const ab = airbaseAt(s, base);
   if (!ab) return Infinity;
   return ab.strip ? 4 : 4 + ab.level;
+}
+
+/** 21.5 Re-Basing Limits (선택 규칙): 이번 턴 이 기지에 활성으로 더 들어올 수 있는 수 — 기지 레벨마다 1 (공중 활주로 = 레벨 1). 끈 판·지도 기지가 아닌 곳은 제한 없음 */
+export function rebaseLeft(s: GameState, base: string): number {
+  if (!s.optionals?.includes('21.5') || base.startsWith('off:')) return Infinity;
+  const ab = airbaseAt(s, base); if (!ab) return Infinity;
+  const used = s.rebaseUsed?.turn === s.pos.turn ? (s.rebaseUsed.by[base] ?? 0) : 0;
+  return Math.max(0, (ab.strip ? 1 : ab.level) - used);
+}
+/** 21.5: 이 기지에 활성으로 하나 들어옴 */
+export function useRebase(s: GameState, base: string): void {
+  if (rebaseLeft(s, base) === Infinity) return;
+  if (s.rebaseUsed?.turn !== s.pos.turn) s.rebaseUsed = { turn: s.pos.turn, by: {} };
+  s.rebaseUsed.by[base] = (s.rebaseUsed.by[base] ?? 0) + 1;
 }
 
 export function activeAirAt(s: GameState, base: string, except?: ReadonlySet<string>): number {

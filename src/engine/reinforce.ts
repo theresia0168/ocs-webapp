@@ -3,7 +3,7 @@
 import { featureOn } from './options';
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
-import { activeAirAt, activeAirLimit, combatUnitsAt, logp, notify, RuleError, unitById, type GameState, type NoticeStep } from './game';
+import { activeAirAt, activeAirLimit, combatUnitsAt, rebaseLeft, useRebase, logp, notify, RuleError, unitById, type GameState, type NoticeStep } from './game';
 import { enemyZoc } from './movement';
 import { d6, roll2d6 } from './rng';
 import { currentStep, phasingSide } from './sequence';
@@ -120,6 +120,11 @@ export function placeArrivals(s: GameState, ctx: Ctx, side: Side, schedule: Supp
         .sort((x, y) => hexDistance(x.hex, want) - hexDistance(y.hex, want) || x.hex.localeCompare(y.hex))[0];
       if (alt) { a.base = alt.hex; note = ` (${want}는 활성 한도 ${activeAirLimit(s, want)}기가 차서 가장 가까운 자리 있는 기지로, 13.6a)`; }
       else { a.active = false; note = ` (활성 자리가 남은 아군 기지가 없어 비활성, 13.6a)`; }
+    }
+    // 21.5 Re-Basing Limits: 한 기지에 활성으로 도착하는 증원은 턴에 기지 레벨마다 1기
+    if (a.active && a.base) {
+      if (rebaseLeft(s, a.base) <= 0) { a.active = false; note += ` (이번 턴 ${a.base}의 활성 도착 몫(기지 레벨마다 1)을 다 써 비활성, 21.5)`; }
+      else useRebase(s, a.base);
     }
     const extra = ctx.rules.onAircraftArrival?.(s, a);
     // 기지가 없거나(타이틀 규칙이 도착하지 못하게 한 경우 등) 죽었으면 '→ null'을 쓰지 않음
