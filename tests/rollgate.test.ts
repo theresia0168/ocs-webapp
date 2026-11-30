@@ -34,3 +34,26 @@ describe('굴리기 전 미리보기 (직접 굴리기)', () => {
     }
   });
 });
+
+describe('하나씩 굴리기 (rolledEach)', () => {
+  it('ALT 한 줄씩: 앞 줄을 굴린 뒤 뒤 줄을 굴려도 앞 줄의 눈·결과는 그대로, 마지막 상태는 같은 값으로 재현', async () => {
+    const { eachPreview } = await import('../src/engine/commands');
+    const s = shipsDone(ctx, autoSetupAll(ctx, beginGame(ctx, buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-5b.json'), read('data/sicily2/counters.json'), map, { seed: 5 }))));
+    const c = cmd('titleCmd', 'landAll');
+    let salts: Array<number | null> = [];
+    let p = eachPreview(ctx, s, c, salts);
+    const n = p.items.length;
+    expect(n).toBe(15); // 9곳 15묶음
+    const fixed: Array<{ dice: number[]; result: string }> = [];
+    for (let k = 0; k < n; k++) {
+      const it = p.items[k]!;
+      for (const i of it.idx) salts[i] = 1000 + k * 7 + i; // k번째 줄을 '굴림'
+      p = eachPreview(ctx, s, c, salts);
+      fixed.push({ dice: p.items[k]!.dice, result: p.items[k]!.result });
+      // 앞서 굴린 줄은 그대로
+      for (let j = 0; j <= k; j++) expect({ dice: p.items[j]!.dice, result: p.items[j]!.result }).toEqual(fixed[j]);
+    }
+    const final = applyCommand(ctx, s, cmd('rolledEach', salts, c));
+    expect(final.log).toEqual(p.next.log);
+  });
+});

@@ -12,6 +12,7 @@ import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
 import { autoDisplace, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { autoResolveLosses, barrageCost, barrageTargetHexes, noSpotterReason, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { coreOn, featureOn, optionOn } from './engine/options';
+import { eachPreview, type EachItem } from './engine/commands';
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, towsGlider, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue, replEntryHexes, replCountersAt } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
@@ -483,7 +484,7 @@ const MOVE_KO: Partial<Record<Command['t'], string>> = {
   eliminateUnit: '유닛 제거', breakdown: '분견대', moveShip: '함선 이동', loadLC: '상륙정 적재', toggleSupplySkip: '보급 제외', toggleSupplyPrefer: '저장소 ★',
 };
 function moveLabel(c: Command): string {
-  if (c.t === 'rolled') { const inner = c.a[1] as Command; return `${moveLabel(inner)} 🎲`; }
+  if (c.t === 'rolled' || c.t === 'rolledEach') { const inner = c.a[1] as Command; return `${moveLabel(inner)} 🎲`; }
   const a = c.a as unknown[];
   const hex = c.t === 'moveUnits' ? a[1] : typeof a[1] === 'string' && /^\d/.test(a[1]) ? a[1] : c.t === 'mission' ? (a[0] as { target?: string })?.target : undefined;
   return `${MOVE_KO[c.t] ?? CMD_KO[c.t] ?? c.t}${hex ? ` → ${hex}` : ''}`;
@@ -574,7 +575,9 @@ async function startReplay(f: SaveFile): Promise<void> {
 // ---------------- 주사위 직접 굴리기 ----------------
 
 /** 굴림 대기: 이 행동은 주사위를 쓰므로 굴릴 진영이 버튼을 눌러야 실행된다 */
-let gate: (GateView & { cmd: Command; salts: number[] }) | null = null;
+let gate: (GateView & { cmd: Command; salts: number[];
+  /** 하나씩 굴리기 (핫시트·직접 굴리기에서 굴림이 여럿일 때): 주사위 순서별 값(누를 때 정함), 지금까지 굴린 줄, 줄 수 */
+  each?: { salts: Array<number | null>; shown: EachItem[]; n: number } }) | null = null;
 /** 핫시트에서 직접 굴리기 (온라인은 늘 켬) */
 let manualDice = true;
 try { manualDice = localStorage.getItem('ocs.manualDice') !== '0'; } catch { /* 저장소 없음 */ }
@@ -682,9 +685,47 @@ function gateWhy(c: Command, lines: string[]): string[] {
 
 function openGate(c: Command, rollers: Actor[], issuer: Side | undefined, why: string[] = [], dice = 2, after?: string, groups?: GateView['groups']): void {
   rollShow = null;
-  gate = { cmd: c, salts: [], label: gateLabel(c, after, groups), rollers, pressed: [], issuer: issuer ?? null, hexes: gateHexes(c), why, dice, ...(groups?.length ? { groups } : {}) };
+  // 굴림이 둘 이상이면 하나씩: 한 줄 굴리고 결과를 본 뒤 다음 줄 (핫시트만 — 온라인은 양쪽이 한 번씩 누르는 지금 방식)
+  const nItems = (groups ?? []).reduce((a, g) => a + g.items.length, 0);
+  const each = !net && nItems > 1 ? { salts: [] as Array<number | null>, shown: [] as EachItem[], n: nItems } : undefined;
+  gate = { cmd: c, salts: [], label: gateLabel(c, after, groups), rollers, pressed: [], issuer: issuer ?? null, hexes: gateHexes(c), why, dice, ...(groups?.length ? { groups } : {}), ...(each ? { each } : {}) };
   if (net?.role === 'host') net.room.broadcastGate(gateView());
   render();
+}
+
+/** 하나씩 굴리기: 다음 줄의 주사위만 지금 정하고 그 줄의 결과를 보여 줌. 다 굴렸으면 행동을 마침 */
+function eachPress(): void {
+  const g = gate; if (!g?.each || g.rolling) return;
+  const e = g.each;
+  try {
+    const p0 = eachPreview(ctx, game, g.cmd, e.salts);
+    const k = e.shown.length;
+    const it = p0.items[k];
+    if (!it) { eachFinish(); return; }
+    for (const i of it.idx) e.salts[i] = randSalt(); // 이 줄의 주사위는 지금 누른 순간에 정함
+    const p1 = eachPreview(ctx, game, g.cmd, e.salts);
+    e.n = p1.items.length;
+    g.rolling = true; render();
+    setTimeout(() => { if (gate !== g) return; g.rolling = false; e.shown = p1.items.slice(0, k + 1); render(); }, 550);
+  } catch (err) { if (!(err instanceof RuleError)) throw err; flash(err.message); }
+}
+/** 다 굴린 뒤: 결과에 딸린 굴림(LST 복귀 등)의 주사위도 지금 정하고 행동을 적용. 이미 한 줄씩 본 굴림 알림은 다시 띄우지 않음 */
+function eachFinish(): void {
+  const g = gate; if (!g?.each) return;
+  const e = g.each;
+  const total = eachPreview(ctx, game, g.cmd, e.salts).total;
+  for (let i = 0; i < total; i++) if (e.salts[i] == null) e.salts[i] = randSalt();
+  const c2 = cmd('rolledEach', e.salts, g.cmd);
+  gate = null;
+  const after = afterGate; afterGate = null;
+  const seen = new Set(e.shown.map((x) => x.title));
+  try {
+    const next = applyCommand(ctx, game, c2);
+    after?.();
+    commit(next, actorOf(game, c2), c2);
+    for (let i = noticeQ.length - 1; i >= 0; i--) { const n = noticeQ[i]!; if (n.tone === 'roll' && !n.followUp && seen.has(n.title)) noticeQ.splice(i, 1); }
+    render();
+  } catch (err) { if (!(err instanceof RuleError)) throw err; flash(err.message); render(); }
 }
 
 /** 굴림 버튼 (side: 누른 진영, 핫시트는 undefined = 아무나 한 번) */
@@ -730,7 +771,7 @@ function resolveGate(): void {
 /** 굴리기 전 취소: 행동을 낸 사람만, 아직 아무도 굴리지 않았을 때 */
 function cancelGate(side: Side | undefined): string | null {
   const g = gate; if (!g) return null;
-  if (g.rolling || g.pressed.length) return '이미 굴리기 시작해서 취소할 수 없습니다';
+  if (g.rolling || g.pressed.length || g.each?.shown.length) return '이미 굴리기 시작해서 취소할 수 없습니다';
   if (side !== undefined && g.issuer && g.issuer !== side) return '행동을 낸 쪽만 취소할 수 있습니다';
   gate = null; afterGate = null;
   if (net?.role === 'host') net.room.broadcastGate(null);
@@ -749,6 +790,7 @@ function onRollButton(what: 'go' | 'cancel' | 'ok'): void {
     else net.room.send({ k: 'rollcancel' });
     renderGate(); return;
   }
+  if (what === 'go' && gate.each) { eachPress(); return; }
   const err = what === 'go' ? pressRoll(me, randSalt()) : cancelGate(me);
   if (err) flash(err);
 }
@@ -814,6 +856,24 @@ function renderGate(): void {
   const dice = grp.length
     ? grp.map((x) => `<div class="ggrp"><div class="ggt">${esc(x.title)}</div>${x.items.slice(0, 8).map((it) => `<div class="ggi"><span class="ggp">${esc(fogLogLine(it.place, fv))}</span><span class="ggd">${blank(Math.max(1, it.n))}</span></div>`).join('')}${x.items.length > 8 ? `<div class="muted">… 외 ${x.items.length - 8}번</div>` : ''}</div>`).join('')
     : blank(Math.min(nd, 6)) + (nd > 6 ? `<span class="rgw">주사위 ${nd}개 — 결과는 한 곳씩 보여 줍니다</span>` : '');
+  if (g.each) {
+    // 하나씩: 굴린 줄은 눈·결과, 지금 줄은 버튼, 남은 줄은 빈 주사위 (지금 줄 근처만 — 길면 앞뒤 몇 줄)
+    const e = g.each, k = e.shown.length, done = k >= e.n;
+    const all = (g.groups ?? []).flatMap((x) => x.items.map((it) => ({ title: x.title, place: it.place, n: it.n })));
+    const rows = all.map((r, i) => {
+      const sh = e.shown[i];
+      const cls = sh ? 'done' : i === k ? 'cur' : '';
+      const dice = sh ? sh.dice.map((v) => dieHTML(v, 'landed')).join('') : blank(Math.max(1, r.n)).replace(/rolling/g, i === k && g.rolling ? 'rolling' : 'blank');
+      return `<div class="ggi ${cls}"><span class="ggp">${esc(fogLogLine(sh?.place ?? r.place, fv))}${sh ? `<br><b class="ggr">${esc(sh.result)}</b>${sh.mod ? ` <span class="muted">${esc(sh.mod)}</span>` : ''}${sh.detail ? `<br><span class="muted">${esc(sh.detail)}</span>` : ''}` : ''}</span><span class="ggd">${dice}</span></div>`;
+    });
+    const from = Math.max(0, Math.min(k - 2, rows.length - 6)), to = Math.min(rows.length, from + 6);
+    el.innerHTML = `<div class="nt">🎲 ${esc(g.label)}<span class="cnt">${Math.min(k + (g.rolling ? 1 : 0), e.n)} / ${e.n}</span></div>`
+      + `<div class="muted">한 번에 하나씩 — 누를 때마다 다음 굴림의 주사위를 그 자리에서 굴립니다</div>`
+      + `<div class="sdice gg"><div class="ggrp">${from ? `<div class="muted">… 앞의 ${from}번</div>` : ''}${rows.slice(from, to).join('')}${to < rows.length ? `<div class="muted">… 뒤에 ${rows.length - to}번</div>` : ''}</div></div>`
+      + `<div class="nf">${!k && !g.rolling ? '<button data-roll="cancel">취소</button>' : ''}${g.rolling ? '' : `<button class="primary" data-roll="go">${done ? '결과 적용 (Enter)' : `🎲 ${k + 1}번째 굴리기 (Enter)`}</button>`}</div>`;
+    if (g.rolling) spinGateDice(el);
+    return;
+  }
   const why = (g.why ?? []).map((w) => fogLogLine(w, fv)); // 안개(4.9a): 상대 지상 유닛 이름은 가림
   el.innerHTML = `<div class="nt">🎲 ${esc(g.label)}<span class="cnt">주사위 굴림</span></div>`
     + (why.length ? `<div class="sp">굴리는 것: ${why.map((w) => `<b>${esc(w)}</b>`).join(' · ')}</div>` : '')
@@ -4609,7 +4669,7 @@ function startHost(side: Side): void {
     onChat: (from: Seat, text: string) => { const m: ChatMsg = { from, text, at: Date.now() }; addChat(m); net?.role === 'host' && net.room.broadcastChat(m); },
     onCmd: (seat, base, c) => {
       if (base !== ver) return '그 사이에 판이 바뀌었습니다 — 화면을 확인하고 다시 해 주세요';
-      if (c.t === 'rolled') return '굴림은 주사위 버튼으로';
+      if (c.t === 'rolled' || c.t === 'rolledEach') return '굴림은 주사위 버튼으로';
       if (!mayIssue(game, c, seat)) return '지금은 그 진영의 차례가 아닙니다';
       try { return execute(c, seat); } catch (e) { console.error(e); return `처리 중 오류: ${String((e as Error)?.message ?? e)}`; }
     },

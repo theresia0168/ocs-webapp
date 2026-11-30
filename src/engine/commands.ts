@@ -88,12 +88,23 @@ const REG = {
   titleCmd: Actions.titleCmd,
   /** 직접 굴린 행동: 굴린 사람이 낸 값(salt)을 주사위 시드에 섞고 원래 명령을 실행 */
   rolled: (c: Ctx, s: GameState, salt: number, inner: unknown): GameState => runRolled(c, s, salt, inner),
+  /** 하나씩 굴린 행동: 주사위마다 굴린 사람이 버튼을 누를 때 낸 값 (i번째 주사위 = salts[i]) */
+  rolledEach: (c: Ctx, s: GameState, salts: Array<number | null>, inner: unknown): GameState => runRolledEach(c, s, salts, inner),
 };
 
 function runRolled(c: Ctx, s: GameState, salt: number, inner: unknown): GameState {
   if (!isCommand(inner) || inner.t === 'rolled' || typeof salt !== 'number') throw new RuleError('잘못된 굴림 명령');
   const f = REG[inner.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
   return f(c, { ...s, rng: { seed: mixSeed(s.rng.seed, salt), ...(s.rng.trace ? { trace: s.rng.trace } : {}) } }, ...(inner.a as unknown[]));
+}
+
+function runRolledEach(c: Ctx, s: GameState, salts: Array<number | null>, inner: unknown): GameState {
+  if (!isCommand(inner) || inner.t === 'rolled' || inner.t === 'rolledEach' || !Array.isArray(salts)) throw new RuleError('잘못된 굴림 명령');
+  const f = REG[inner.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
+  const mixed = salts.reduce<number>((a, x, i) => mixSeed(a, (x ?? 0) ^ i), s.rng.seed);
+  const r = f(c, { ...s, rng: { seed: mixed, each: { base: s.rng.seed, salts, i: 0 }, ...(s.rng.trace ? { trace: s.rng.trace } : {}) } }, ...(inner.a as unknown[]));
+  if (r.rng.each) { const { each: _e, ...rest } = r.rng; r.rng = rest; }
+  return r;
 }
 
 /** 시드에 값 섞기 (32비트 해시) */
@@ -125,7 +136,7 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   if (unattachedCarrierPlanes(s)) { const t = JSON.parse(JSON.stringify(s)) as GameState; syncCarrierPlanes(ctx, t, t); s = t; }
   // 13.6: 아직 도착하지 않은 증원(arrivesTurn)은 박스에 있어도 움직이거나 실을 수 없음 — 이동·수송·모드 명령의 유닛·함선 id를 봄
   {
-    const inner = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1] : c;
+    const inner = (c.t === 'rolled' || c.t === 'rolledEach') && isCommand(c.a[1]) ? c.a[1] : c;
     if (NOT_YET_CMDS.has(inner.t)) {
       const ids = new Set<string>();
       const walk = (v: unknown, d: number): void => { if (d > 3) return; if (typeof v === 'string') ids.add(v); else if (Array.isArray(v)) for (const x of v) walk(x, d + 1); else if (v && typeof v === 'object') walk((v as { id?: unknown }).id, d + 1); };
@@ -136,12 +147,12 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   }
   // 9.14c: 수송 포인트 이탈 위치 고르기가 남았으면 그것부터
   if (s.pendingDisplace) {
-    const t = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;
+    const t = (c.t === 'rolled' || c.t === 'rolledEach') && isCommand(c.a[1]) ? c.a[1].t : c.t;
     if (t !== 'chooseDisplace' && !['setPortHits', 'setShipping', 'setGroundSupport', 'toggleSupplyPrefer'].includes(t)) throw new RuleError(`먼저 ${s.pendingDisplace.from}의 수송 포인트가 이탈할 곳을 고르세요 (9.14c — ${s.pendingDisplace.side === 'axis' ? '추축' : '연합'})`);
   }
   // 10.0a: 포격 손실 고르기가 남았으면 그것부터 (항공 임무의 공중전·귀환 결정과 지도 표시 조정은 그대로 진행할 수 있음)
   if (s.pendingLoss) {
-    const t = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;
+    const t = (c.t === 'rolled' || c.t === 'rolledEach') && isCommand(c.a[1]) ? c.a[1].t : c.t;
     const k = s.pendingLoss.kind ?? 'barrage';
     if (!LOSS_OK.has(t)) throw new RuleError(`먼저 ${s.pendingLoss.hex} ${k === 'attrition' ? '보급 부족' : k === 'retreat' ? '후퇴 중 적 ZOC' : '포격'} 손실 ${s.pendingLoss.n}스텝을 낼 유닛을 고르세요 (${k === 'attrition' ? '12.8b' : k === 'retreat' ? '9.12e' : '10.0a'} — ${s.pendingLoss.side === 'axis' ? '추축' : '연합'})`);
   }
@@ -162,7 +173,7 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   const lm = r !== s ? r.lastMission : null;
   if (lm && !lm.done && !r.pendingIntercept && !r.airCombat && !r.pendingReturn) r.lastMission = { ...lm, done: true, lines: r.log.slice(lm.logFrom) };
   // 4.9: 비공개 행동이 남긴 기록 줄에 진영 표시 (화면이 상대에게는 요약만 보여 줌). 결과 상태는 새 객체라 여기서 바꿔도 됨
-  const inner = c.t === 'rolled' && isCommand(c.a[1]) ? c.a[1].t : c.t;
+  const inner = (c.t === 'rolled' || c.t === 'rolledEach') && isCommand(c.a[1]) ? c.a[1].t : c.t;
   if (actor !== 'either' && PRIVATE_CMDS.has(inner) && r.log.length > n0 && r !== s) {
     const tags: Record<number, Side> = { ...(r.logPriv ?? {}) };
     for (let i = n0; i < r.log.length; i++) tags[i] = actor;
@@ -230,7 +241,7 @@ const PRIVATE_CMDS = new Set<string>([
 /** 그 명령을 낼 수 있는 진영. 'either' = 누구나 (턴 준비 단계, 지도 트랙 직접 조정 등) */
 export type Actor = Side | 'either';
 export function actorOf(s: GameState, c: Command): Actor {
-  if (c.t === 'rolled') return isCommand(c.a[1]) ? actorOf(s, c.a[1]) : 'either';
+  if (c.t === 'rolled' || c.t === 'rolledEach') return isCommand(c.a[1]) ? actorOf(s, c.a[1]) : 'either';
   if (c.t === 'airAuto') return c.a[0]; // 자기 진영의 고르기만 자동으로
   if (c.t === 'chooseLoss' && s.pendingLoss) return s.pendingLoss.side; // 10.0a: 포격 손실은 목표 쪽이 고름
   if (c.t === 'chooseDisplace' && s.pendingDisplace) return s.pendingDisplace.side; // 9.14c: 이탈 위치는 소유자
@@ -299,4 +310,33 @@ export function rollCheck(ctx: Ctx, s: GameState, c: Command, issuer?: Side): { 
   if (both) return { rolls: true, rollers: ['allied', 'axis'], lines: lineRuns[0]!, dice, runs: lineRuns, ...extra };
   const a = actorOf(s, c);
   return { rolls: true, rollers: [a === 'either' ? issuer ?? 'either' : a], lines: lineRuns[0]!, dice, runs: lineRuns, ...extra };
+}
+
+/** 하나씩 굴리기의 한 굴림 (굴림 알림의 한 줄): 어느 주사위(순서 번호)를 썼는지와 결과 */
+export interface EachItem { title: string; place: string; dice: number[]; idx: number[]; result: string; detail?: string; mod?: string }
+
+/**
+ * 하나씩 굴리기: salts(주사위 순서별 값, 아직 안 굴린 것은 null)로 돌려 보고, 굴림 알림의 줄마다 쓴 주사위 순서를 찾는다.
+ * 앞 줄의 주사위가 모두 정해졌으면 그 줄의 결과는 뒤 주사위와 상관없이 고정 — 화면은 정해진 줄만 보여 주고, 다음 줄은 버튼을 누를 때 정함.
+ * 결과에 딸린 굴림(followUp)은 줄로 내지 않음 (그 주사위는 마지막에 함께 정해짐)
+ */
+export function eachPreview(ctx: Ctx, s: GameState, c: Command, salts: Array<number | null>): { next: GameState; items: EachItem[]; total: number } {
+  const next = applyCommand(ctx, s, cmd('rolledEach', salts, c));
+  const rolls = next.lastRolls ?? [];
+  const items: EachItem[] = [];
+  let ptr = 0;
+  for (const n of (next.notices ?? []).slice((s.notices ?? []).length)) {
+    if (n.tone !== 'roll' || n.followUp) continue;
+    for (const st of n.steps ?? []) {
+      const d = st.dice ?? [];
+      if (!d.length) continue;
+      // 주사위 순서에서 이 줄의 눈이 처음 나오는 자리 (앞 줄 뒤에서부터 — 사이의 딸린 굴림은 건너뜀)
+      let at = -1;
+      for (let j = ptr; j + d.length <= rolls.length; j++) if (d.every((v, k) => rolls[j + k] === v)) { at = j; break; }
+      if (at < 0) continue;
+      items.push({ title: n.title, place: st.place, dice: [...d], idx: d.map((_, k) => at + k), result: st.result, ...(st.detail ? { detail: st.detail } : {}), ...(st.mod ? { mod: st.mod } : {}) });
+      ptr = at + d.length;
+    }
+  }
+  return { next, items, total: rolls.length };
 }
