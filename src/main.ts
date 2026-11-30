@@ -1117,10 +1117,11 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
     }
     if (m.right) { flash('선택한 유닛이 갈 수 없는 헥스'); return; }
   }
-  // 함선 이동
-  const ship = selShip.size === 1 ? game.ships.find((x) => x.id === [...selShip][0]) : undefined;
-  if (st.groundMove && ship && ship.hex !== hex && ship.side === acting() && (!map.isLand(hex) || (ship.kind === 'landingCraft' && map.hex(hex)?.coastal))) {
-    if (run(cmd('moveShip', ship.id, hex))) { selHex = hex; render(); return; }
+  // 함선 이동: 고른 함선(같은 헥스, 여러 척이면 함께 — 6.1f)
+  const ships = [...selShip].map((id) => game.ships.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x && !x.dead && !!x.hex && !x.hex.startsWith('box:'));
+  const ship = ships[0];
+  if (st.groundMove && ship && ships.every((x) => x.hex === ship.hex) && ship.hex !== hex && ship.side === acting() && (!map.isLand(hex) || (ships.every((x) => x.kind === 'landingCraft') && map.hex(hex)?.coastal))) {
+    if (run(ships.length > 1 ? cmd('moveShips', ships.map((x) => x.id), hex) : cmd('moveShip', ship.id, hex))) { selHex = hex; render(); return; }
   }
   const keepSelection = st.id.includes('combat') || st.id.includes('barrage') || st.id === 'reinforcement';
   selHex = hex; selBox = null;
@@ -3552,7 +3553,7 @@ function render(): void {
     game,
     selectedHex: selHex,
     selectedIds: new Set([...sel]),
-    reach: st.groundMove && sel.size ? reachFor(ctx, game, [...sel]) : st.groundMove && selShip.size === 1 ? shipReachMap() : null,
+    reach: st.groundMove && sel.size ? reachFor(ctx, game, [...sel]) : st.groundMove && selShip.size ? shipReachMap() : null,
     zoc: showZoc ? enemyZoc(game, map, acting() ?? 'allied') : null,
     chipLevel,
     show: viewShow,
@@ -3923,10 +3924,13 @@ function fueledUnitIds(): Set<string> {
 
 /** 고른 함선 하나가 이번 페이즈에 더 갈 수 있는 헥스 (지상 유닛 이동 범위처럼 지도에 표시) — 자기 차례·이동을 마치지 않은 함선만 */
 function shipReachMap(): Map<HexId, ReachNode> | null {
-  const sh = game.ships.find((x) => x.id === [...selShip][0]);
-  if (!sh || sh.dead || !sh.hex || sh.side !== acting() || sh.moveDone) return null;
+  // 여러 척을 골랐으면 모두 같은 헥스·모두 닿는 헥스만 (가장 느린 함선 기준 — 함께 움직일 수 있는 곳)
+  const shs = [...selShip].map((id) => game.ships.find((x) => x.id === id));
+  const sh = shs[0];
+  if (!sh || shs.some((x) => !x || x.dead || !x.hex || x.hex !== sh.hex || x.side !== acting() || x.moveDone)) return null;
+  const reaches = shs.map((x) => shipReach(game, ctx, x!));
   const out = new Map<HexId, ReachNode>();
-  for (const [hex, spent] of shipReach(game, ctx, sh)) if (hex !== sh.hex) out.set(hex, { hex, spent, prev: null, stop: false });
+  for (const [hex, spent] of reaches[0]!) if (hex !== sh.hex && reaches.every((r) => r.has(hex))) out.set(hex, { hex, spent: Math.max(...reaches.map((r) => r.get(hex)!)), prev: null, stop: false });
   return out.size ? out : null;
 }
 

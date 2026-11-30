@@ -445,6 +445,8 @@ export interface GameState {
   activeIds: string[];
   /** 지금 움직이는 함선 (6.1g: 다른 유닛·함선이 움직이면 이 함선의 이동은 끝) */
   activeShipId?: string;
+  /** 함께 움직이는 중인 함선 묶음 (6.1f·g — 한 헥스의 함선을 골라 같이 옮김). activeShipId는 그 첫 함선 (옛 저장 호환) */
+  activeShipIds?: string[];
   /** 예정된 보급 도착 (시나리오) */
   supplyArrivals: Array<{ turn: number; side: Side; hex: HexId; tokens: number }>;
   /** 국적별 분견대 형판 (20.0g) */

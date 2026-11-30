@@ -70,7 +70,7 @@ const REG = {
   loadTruck: noCtx(Actions.loadTruck), unloadTruck: Actions.unloadTruck,
   splitTransport: Actions.splitTransport, combineTransports: Actions.combineTransports,
   makeExtender: Actions.makeExtender, collapseExtender: noCtx(Actions.collapseExtender), blowDump: noCtx(Actions.blowDump),
-  moveShip: Actions.moveShip, loadLC: Actions.loadLC, land: Actions.land, portUnload: Actions.portUnload,
+  moveShip: Actions.moveShip, moveShips: Actions.moveShips, loadLC: Actions.loadLC, land: Actions.land, portUnload: Actions.portUnload,
   mergeLC: Actions.mergeLC, splitLC: noCtx(Actions.splitLC), dukwToSea: Actions.dukwToSea, dukwToLand: Actions.dukwToLand,
   // 공사
   buildHedgehog: Actions.buildHedgehog, reduceHedgehog: Actions.reduceHedgehog, buildAirbase: Actions.buildAirbase,
@@ -117,7 +117,7 @@ export const isCommand = (x: unknown): x is Command =>
 /** 명령 실행 → 새 상태 (규칙 위반이면 RuleError). 고를 것이 없는 전투 단계는 바로 처리 (되돌리기 한 번에 묶임) */
 const LOSS_OK = new Set<string>(['chooseLoss', 'airPick', 'airAuto', 'chooseReturn', 'chooseIntercept', 'chooseBaseDefense', 'chooseMissionAbort', 'setPortHits', 'setShipping', 'setGroundSupport', 'toggleSupplyPrefer']);
 /** 도착 전 증원을 거르는 명령 (13.6) — 유닛·함선을 움직이거나 싣거나 모드를 바꾸는 것 */
-const NOT_YET_CMDS = new Set<string>(['moveUnits', 'overrun', 'changeMode', 'releaseReserve', 'modeBatch', 'placeFromBox', 'boxToMap', 'mapToBox', 'rail', 'sea', 'lstPort', 'ferry', 'loadTruck', 'unloadTruck', 'moveShip', 'loadLC', 'land', 'portUnload', 'breakout', 'attack', 'attackEmpty', 'artillery', 'naval', 'setupMove']);
+const NOT_YET_CMDS = new Set<string>(['moveUnits', 'overrun', 'changeMode', 'releaseReserve', 'modeBatch', 'placeFromBox', 'boxToMap', 'mapToBox', 'rail', 'sea', 'lstPort', 'ferry', 'loadTruck', 'unloadTruck', 'moveShip', 'moveShips', 'loadLC', 'land', 'portUnload', 'breakout', 'attack', 'attackEmpty', 'artillery', 'naval', 'setupMove']);
 export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   if (!isCommand(c)) throw new RuleError('알 수 없는 명령');
   const f = REG[c.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
@@ -180,17 +180,22 @@ function finishInterrupted(prev: GameState, r: GameState): void {
   // 함선 (6.1g): 함선이 움직이면 그 함선이 '지금 움직이는 것' — 앞서 움직이던 함선·지상 스택은 끝.
   // 지상 유닛이 움직이면 앞서 움직이던 함선은 끝
   const shipBefore = new Map(prev.ships.map((x) => [x.id, x]));
-  const movedShip = r.ships.find((x) => { const p = shipBefore.get(x.id); return !!p && !x.dead && (p.hex !== x.hex || p.mpSpent !== x.mpSpent); });
-  if (movedShip) {
-    if (prev.activeShipId && prev.activeShipId !== movedShip.id) { const old = r.ships.find((x) => x.id === prev.activeShipId); if (old) old.moveDone = true; }
+  const movedShips = r.ships.filter((x) => { const p = shipBefore.get(x.id); return !!p && !x.dead && (p.hex !== x.hex || p.mpSpent !== x.mpSpent); });
+  const prevAct = prev.activeShipIds ?? (prev.activeShipId ? [prev.activeShipId] : []);
+  if (movedShips.length) {
+    // 앞서 움직이던 함선(묶음) 중 이번에 함께 움직이지 않은 것은 이동 끝 — 묶음에서 떨어져 나간 함선도
+    const now = new Set(movedShips.map((x) => x.id));
+    for (const id of prevAct) if (!now.has(id)) { const old = r.ships.find((x) => x.id === id); if (old) old.moveDone = true; }
     for (const id of prev.activeIds) { const u = r.units.find((x) => x.id === id); if (u && u.mpSpent > 0) u.moved = true; }
     r.activeIds = [];
-    r.activeShipId = movedShip.moveDone ? undefined : movedShip.id;
+    const still = movedShips.filter((x) => !x.moveDone).map((x) => x.id);
+    r.activeShipIds = still.length ? still : undefined;
+    r.activeShipId = still[0];
     return;
   }
-  if (prev.activeShipId) {
+  if (prevAct.length) {
     const unitMoved = r.units.some((u) => { const p = prev.units.find((x) => x.id === u.id); return !!p && u.side === p.side && (p.hex !== u.hex || p.mpSpent !== u.mpSpent || (!p.moved && u.moved)); });
-    if (unitMoved) { const old = r.ships.find((x) => x.id === prev.activeShipId); if (old) old.moveDone = true; r.activeShipId = undefined; }
+    if (unitMoved) { for (const id of prevAct) { const old = r.ships.find((x) => x.id === id); if (old) old.moveDone = true; } r.activeShipId = undefined; r.activeShipIds = undefined; }
   }
   if (!prev.activeIds.length) return;
   const act = new Set(prev.activeIds);
@@ -218,7 +223,7 @@ const PRIVATE_CMDS = new Set<string>([
   'moveUnits', 'endMove', 'changeMode', 'releaseReserve', 'modeBatch', 'placeFromBox', 'boxToMap', 'mapToBox', 'breakdown',
   'refit', 'rebuildAir', 'consolidate', 'consolidateAir', 'swapFormation', 'planDrop', 'changeDropPlan',
   'fuelHq', 'fuelUnits', 'fuelFormation', 'toggleSupplySkip', 'toggleSupplyPrefer', 'rail', 'sea', 'ferry',
-  'loadTruck', 'unloadTruck', 'makeExtender', 'collapseExtender', 'moveShip', 'loadLC', 'mergeLC', 'splitLC', 'dukwToSea',
+  'loadTruck', 'unloadTruck', 'makeExtender', 'collapseExtender', 'moveShip', 'moveShips', 'loadLC', 'mergeLC', 'splitLC', 'dukwToSea',
   'rebuild', 'chooseReturn',
 ]);
 

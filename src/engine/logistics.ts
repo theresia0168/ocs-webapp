@@ -333,6 +333,25 @@ export function moveShip(s: GameState, ctx: Ctx, shipId: string, to: HexId): voi
   if (sh.mpSpent >= speed) sh.moveDone = true;
 }
 
+/** 같은 헥스의 함선 여러 척을 함께 옮김 (6.1f 스택 이동처럼) — 모두 그 헥스에 닿아야 함 (가장 느린 함선 기준). 한 명령이라 하나라도 안 되면 아무것도 안 움직임 */
+export function moveShips(s: GameState, ctx: Ctx, ids: string[], to: HexId): void {
+  const uniq = [...new Set(ids)];
+  if (!uniq.length) throw new RuleError('함선을 고르세요');
+  const ships = uniq.map((id) => s.ships.find((x) => x.id === id));
+  const from = ships[0]?.hex;
+  if (ships.some((x) => !x || x.hex !== from)) throw new RuleError('같은 헥스의 함선만 함께 움직임 — 한 스택씩 (6.1f)');
+  if (uniq.length === 1) { moveShip(s, ctx, uniq[0]!, to); return; }
+  // 먼저 모두 닿는지 보고 (속도가 다르면 느린 함선이 막음), 그다음 옮김
+  for (const sh of ships) {
+    if (!sh!.moveDone && shipReach(s, ctx, sh!).has(to)) continue;
+    throw new RuleError(`${sh!.name}: ${sh!.moveDone ? '이미 이동을 마침 (6.1g)' : `${to}까지 닿지 않음 (속도 ${shipSpeed(sh!)})`} — 함께 움직일 수 없음`);
+  }
+  const at = s.log.length;
+  for (const sh of ships) moveShip(s, ctx, sh!.id, to);
+  s.log.splice(at, s.log.length - at);
+  logp(s, `함선 ${ships.length}척: ${from} → ${to} (${ships.map((x) => x!.name).join(', ')})`);
+}
+
 // ---------------- DUKW (18.4e): 수송 포인트 ↔ 상륙정 ----------------
 
 /** 상륙정 이동력 (18.4b: DUKW 8헥스) */

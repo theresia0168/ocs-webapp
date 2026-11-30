@@ -364,3 +364,28 @@ describe('21.11 Construction (선택 규칙)', () => {
     expect(sd.dumps.find((d) => d.id === 'dp')!.tokens).toBe(10 - ctx.rules.portCapacityT(map, port, hits));
   });
 });
+
+describe('함선 여러 척을 함께 이동 (6.1f)', () => {
+  it('같은 헥스의 함선을 한 명령으로 옮기고, 다른 것이 움직이면 묶음 전체가 이동 끝', async () => {
+    const { shipReach } = await import('../src/engine/logistics');
+    const s0 = structuredClone(start());
+    const sea = [...map.hexes.keys()].find((h) => !map.isLand(h) && map.neighbors(h).length === 6 && map.neighbors(h).every((n) => !map.isLand(n)))!;
+    const two = s0.ships.filter((x) => x.side === 'allied' && !x.dead && x.kind !== 'landingCraft' && x.hex && !x.cargoUnits?.length).slice(0, 2);
+    expect(two.length).toBe(2);
+    for (const x of two) { x.hex = sea; x.mpSpent = 0; x.moveDone = false; delete x.arrivesTurn; }
+    const to = [...shipReach(s0, ctx, two[0]!).keys()].find((h) => h !== sea && two.every((x) => shipReach(s0, ctx, x).has(h)))!;
+    expect(to).toBeTruthy();
+    const n = applyCommand(ctx, s0, cmd('moveShips', two.map((x) => x.id), to));
+    expect(two.every((x) => n.ships.find((y) => y.id === x.id)!.hex === to)).toBe(true);
+    expect(n.log.at(-1)).toMatch(/함선 2척/);
+    // 다른 헥스의 함선과 섞으면 거절
+    const s2 = structuredClone(s0); s2.ships.find((x) => x.id === two[1]!.id)!.hex = to;
+    expect(() => applyCommand(ctx, s2, cmd('moveShips', two.map((x) => x.id), sea))).toThrow(/같은 헥스/);
+    // 묶음 중 한 척만 이어서 움직이면 나머지는 이동 끝 (6.1g)
+    const back = [...shipReach(n, ctx, n.ships.find((x) => x.id === two[0]!.id)!).keys()].find((h) => h !== to);
+    if (back) {
+      const m = applyCommand(ctx, n, cmd('moveShip', two[0]!.id, back));
+      expect(m.ships.find((x) => x.id === two[1]!.id)!.moveDone).toBe(true);
+    }
+  });
+});

@@ -91,7 +91,7 @@ function resetPhase(s: GameState): void {
   delete s.hqFuelFrom; // 12.5e: 페이즈마다 한 자리
   for (const a of s.aircraft) a.flown = false;
   for (const sh of s.ships) { sh.firedPhase = false; sh.mpSpent = 0; sh.moveDone = false; }
-  s.activeShipId = undefined;
+  s.activeShipId = undefined; s.activeShipIds = undefined;
   for (const p of Object.values(s.ports)) p.usedT = 0;
   for (const b of s.airbases) b.unloadedT = 0;
   for (const d of s.dumps) { d.unloadedThisPhase = false; d.movedBy = undefined; }
@@ -782,6 +782,7 @@ export const Actions = {
   collapseExtender: (p: GameState, id: string) => act(p, (s) => L.collapseExtender(s, id)),
   blowDump: (p: GameState, hex: HexId, t?: number) => act(p, (s) => L.blowDump(s, hex, t)),
   moveShip: (ctx: Ctx, p: GameState, id: string, to: HexId) => act(p, (s) => L.moveShip(s, ctx, id, to)),
+  moveShips: (ctx: Ctx, p: GameState, ids: string[], to: HexId) => act(p, (s) => L.moveShips(s, ctx, ids, to)),
   loadLC: (ctx: Ctx, p: GameState, lc: string, ids: string[], t: number) => act(p, (s) => L.loadLandingCraft(s, ctx, lc, ids, t)),
   land: (ctx: Ctx, p: GameState, lc: string, hex: HexId) => act(p, (s) => {
     // 18.5e: 수송 포인트는 ALT 상륙으로 내리지 못함 — 아군 항구에서 '항구 하역'(18.5g)으로
