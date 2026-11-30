@@ -416,7 +416,12 @@ function execute(c: Command, issuer: Side | undefined): string | null {
   try {
     if (net || manualDice) {
       const rc = rollCheck(ctx, game, c, issuer);
-      if (rc.rolls) { openGate(c, rc.rollers, issuer, gateWhy(c, rc.lines), c.t === 'rollSurprise' ? 2 : rc.dice, rc.after, rc.groups); return null; }
+      if (rc.rolls) {
+        // 굴림 이름: 돌려 본 모든 경우에 나오는 것만 (결과에 따라 생기는 굴림은 굴린 뒤 결과 알림에서)
+        const whys = (rc.runs ?? [rc.lines]).map((ls) => gateWhy(c, ls));
+        const why = whys[0]!.filter((w) => whys.every((x) => x.includes(w)));
+        openGate(c, rc.rollers, issuer, why, c.t === 'rollSurprise' ? 2 : rc.dice, rc.after, rc.groups); return null;
+      }
     }
     commit(applyCommand(ctx, game, c), by, c);
     return null;

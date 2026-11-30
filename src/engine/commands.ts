@@ -266,21 +266,36 @@ export const mayIssue = (s: GameState, c: Command, side: Side): boolean => { con
 /** 굴리기 전에 보여 줄 굴림 묶음 (결과는 빼고): 알림 제목과 굴림마다 무엇에 대한 것인지·주사위 수 */
 export interface RollGroup { title: string; items: Array<{ place: string; n: number }> }
 
-export function rollCheck(ctx: Ctx, s: GameState, c: Command, issuer?: Side): { rolls: boolean; rollers: Actor[]; lines: string[]; dice: number; after?: string; groups?: RollGroup[] } {
-  const next = applyCommand(ctx, s, c);
-  if (next.rng.seed === s.rng.seed) return { rolls: false, rollers: [], lines: [], dice: 0 };
-  const lines = next.log.slice(s.log.length);
-  const dice = next.lastRolls?.length ?? 0; // 이 행동에서 굴리는 주사위 수 (화면의 빈 주사위 개수)
-  // '다음 단계'면 들어갈 단계와 그 단계의 굴림들 (굴림 알림의 제목·굴림마다의 대상 — 결과는 넣지 않음)
-  const fresh0 = (next.notices ?? []).slice((s.notices ?? []).length).filter((n) => n.tone === 'roll');
-  const groups: RollGroup[] = fresh0.map((n) => ({ title: n.title, items: (n.steps ?? []).map((st) => ({ place: st.place, n: st.dice.length })) }));
-  const after = c.t === 'next' ? describeStep(next) : undefined;
+/**
+ * 이 명령이 주사위를 굴리는가, 누가 굴리는가, 굴리기 전 창에 무엇을 보일까.
+ * 미리 한 번만 돌려 보면 그 결과에 딸린 굴림(ALT 실패 뒤 LST 복귀, 노획 등)까지 드러나 결과가 새어 나간다 —
+ * 그래서 굴린 사람이 낼 값(salt)을 여러 가지로 바꿔 돌려 보고, 모든 경우에 나오는 굴림만 보인다 (결과와 상관없이 처음부터 정해진 굴림).
+ * 실제 결과는 굴림 버튼을 누를 때 낸 값으로 정해진다 ('rolled' 명령). 굴릴 사람은 어느 경우에든 나오는 쪽을 모두 (합집합)
+ */
+export function rollCheck(ctx: Ctx, s: GameState, c: Command, issuer?: Side): { rolls: boolean; rollers: Actor[]; lines: string[]; dice: number; after?: string; groups?: RollGroup[]; runs?: string[][] } {
+  const first = applyCommand(ctx, s, c); // 규칙 위반이면 여기서 RuleError
+  if (first.rng.seed === s.rng.seed) return { rolls: false, rollers: [], lines: [], dice: 0 };
+  const SALTS = [0x1a2b, 0x3c4d, 0x5e6f, 0x7a8b, 0x9cad, 0xbecf];
+  const runs = [first, ...SALTS.map((salt) => { try { return applyCommand(ctx, s, cmd('rolled', salt, c)); } catch { return null; } }).filter((x): x is GameState => !!x)];
+  const linesOf = (n: GameState) => n.log.slice(s.log.length);
+  const groupsOf = (n: GameState): RollGroup[] => (n.notices ?? []).slice((s.notices ?? []).length).filter((x) => x.tone === 'roll')
+    .map((x) => ({ title: x.title, items: (x.steps ?? []).map((st) => ({ place: st.place, n: st.dice.length })) }));
+  // 모든 경우에 나오는 묶음·대상만 (대상 이름에 결과가 섞인 것 — 예: '… 산개 3·5 → 41.09' — 은 경우마다 달라 빠짐)
+  const all = runs.map(groupsOf);
+  const groups: RollGroup[] = all[0]!.filter((g) => all.every((gs) => gs.some((x) => x.title === g.title))).map((g) => ({
+    title: g.title,
+    items: g.items.filter((it) => all.every((gs) => gs.some((x) => x.title === g.title && x.items.some((y) => y.place === it.place))))
+      .map((it) => ({ place: it.place, n: Math.min(...all.map((gs) => gs.find((x) => x.title === g.title)!.items.find((y) => y.place === it.place)!.n)) })),
+  }));
+  const dice = Math.min(...runs.map((n) => n.lastRolls?.length ?? 0)); // 화면의 빈 주사위 수 — 경우마다 다르면 적은 쪽
+  const after = c.t === 'next' ? describeStep(first) : undefined;
   const extra = { ...(after ? { after } : {}), ...(groups.length ? { groups } : {}) };
-  const fresh = lines.join(' / ');
+  const lineRuns = runs.map(linesOf);
   // 상대 진영의 굴림이 섞인 경우 (기록 문구로 찾음 — 문구를 바꾸면 여기도):
   // 요격·대공·공중전(14), 첫 플레이어 결정(2.3), Sicily II 지상 지원 굴림(1.9a 양측), 해안 방어 충성도 검사(2.6b 추축),
-  // LST 복귀 굴림(3.2c C 연합), 항공 기지 노획 굴림(9.14f 기지를 잃는 쪽)
-  if (/요격|대공 사격|공중전|첫 플레이어 결정|지상 지원 폭격 굴림|충성도 검사|\(3\.2c C\)|항공 기지 노획/.test(fresh)) return { rolls: true, rollers: ['allied', 'axis'], lines, dice, ...extra };
+  // LST 복귀 굴림(3.2c C 연합), 항공 기지 노획 굴림(9.14f 기지를 잃는 쪽) — 어느 경우에든 나오면 양쪽이 굴림 (어느 경우인지는 드러내지 않음)
+  const both = lineRuns.some((ls) => /요격|대공 사격|공중전|첫 플레이어 결정|지상 지원 폭격 굴림|충성도 검사|\(3\.2c C\)|항공 기지 노획/.test(ls.join(' / ')));
+  if (both) return { rolls: true, rollers: ['allied', 'axis'], lines: lineRuns[0]!, dice, runs: lineRuns, ...extra };
   const a = actorOf(s, c);
-  return { rolls: true, rollers: [a === 'either' ? issuer ?? 'either' : a], lines, dice, ...extra };
+  return { rolls: true, rollers: [a === 'either' ? issuer ?? 'either' : a], lines: lineRuns[0]!, dice, runs: lineRuns, ...extra };
 }
