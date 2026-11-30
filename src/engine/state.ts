@@ -492,6 +492,12 @@ export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexI
   s.activeIds = halt && node.why !== 'zoc' ? [] : unitIds;
   const why = node.why === 'zoc' ? ' — 적 ZOC 진입으로 정지 (4.5a A — 여기서 오버런만 할 수 있음)' : node.why === 'minimum' ? ' — 최소 1헥스 이동 (6.1c)' : node.why === 'all' ? " — 'All' 지형" : '';
   logp(s, `${units.map((u) => u.name).join(', ')}: ${from} → ${to} (${path.length - 1}헥스, MP ${node.spent})${why}`);
+  // 5.7g: 예비 모드 유닛은 이동 단계가 끝날 때 진지 헥스에 있을 수 없다 — 이동력을 다 써서 진지 헥스에 들어가면 빠져나올 수도 모드를 바꿀 수도 없어
+  // 그 단계를 끝낼 수 없게 되므로 미리 막음 (지나가거나, MP가 남아 다시 나갈 수 있으면 됨)
+  if (hedgehogAt(s, to)?.side === units[0]!.side) {
+    const stuck = units.filter((u) => u.mode === 'reserve' && effectiveMA(u, mc.phase) - (Number.isFinite(u.mpSpent) ? u.mpSpent : Infinity) <= 0);
+    if (stuck.length) throw new RuleError(`예비 모드 유닛은 이동 단계가 끝날 때 진지 헥스에 있을 수 없음 (5.7g) — ${stuck.map((u) => u.name).join(', ')}은 여기서 이동력이 남지 않아 다시 나갈 수 없음`);
+  }
   if (enemyNonCombatAt(s, ctx.map, to, units[0]!.side)) C.specializedCombat(s, ctx, to, units[0]!.side, false);
   return s;
 }
