@@ -93,6 +93,9 @@ try { const v = localStorage.getItem('ocs.chips'); if (v === 'key' || v === 'non
 let showSupply = false;
 /** 여러 개 고르기 (휴대폰처럼 Ctrl·Shift가 없을 때): 켜면 클릭 = Ctrl+클릭 */
 let multiMode = false;
+/** 마지막 누르기가 손가락·펜인지 (휴대폰·태블릿): 스택을 누르면 펼친 칸이 열리고, 칸에서는 누를 때마다 넣고 빼기 */
+let lastPointer = 'mouse';
+const touchUI = (): boolean => lastPointer !== 'mouse';
 /** 전장의 안개 (4.9): off | on | curtain(차례가 바뀌면 화면 가림) */
 let fogMode = 'curtain';
 try { fogMode = localStorage.getItem('ocs.fog') ?? 'curtain'; } catch { /* 저장소 없음 */ }
@@ -1399,12 +1402,14 @@ function renderStackDock(): void {
   const kind = view.state.expandedKind ?? 'ground';
   const unit = kind === 'air' ? '기' : kind === 'ship' ? '척' : '유닛';
   const pre = kind === 'air' ? 'a' : kind === 'ship' ? 's' : 'u';
-  const key = `${hex}|${kind}|${items.map((it) => it.id + (it.group ?? '')).join(',')}`;
+  const key = `${hex}|${kind}|${touchUI() ? 't' : 'm'}|${items.map((it) => it.id + (it.group ?? '')).join(',')}`;
   if (el.dataset.key !== key) {
     // 묶음(항모)별로 나눔
     const groups: Array<{ name?: string; list: typeof items }> = [];
     for (const it of items) { const last = groups[groups.length - 1]; if (last && last.name === it.group) last.list.push(it); else groups.push({ name: it.group, list: [it] }); }
-    el.innerHTML = `<div class="sdh"><b>${hexLink(hex)} · ${items.length}${unit}</b><span class="muted">누르면 고르고 접힘 · Ctrl = 여러 개 · 오른쪽 클릭(길게) = 모드</span><button data-act="expand:${hex}" title="접기 (Esc)">✕</button></div>`
+    el.innerHTML = (touchUI()
+      ? `<div class="sdh touch"><b>${hexLink(hex)} · ${items.length}${unit}</b><span class="sdn"></span><span class="muted">누르면 넣고 빼기 · 길게 = 모드</span><span class="sdb"><button data-act="dockall">모두</button><button data-act="docknone">해제</button><button class="primary" data-act="expand:${hex}" title="접기 (Esc)">✓ 완료</button></span></div>`
+      : `<div class="sdh"><b>${hexLink(hex)} · ${items.length}${unit}</b><span class="sdn"></span><span class="muted">누르면 고르고 접힘 · Ctrl = 여러 개 · 오른쪽 클릭(길게) = 모드</span><button data-act="expand:${hex}" title="접기 (Esc)">✕</button></div>`)
       + `<div class="sdrow">${groups.map((gp) => `<div class="sdg">${gp.name ? `<div class="sdgl">${esc(gp.name)}</div>` : ''}<div class="sdgi">${gp.list.map((it) => `<canvas data-pick="${pre}:${esc(it.id)}" title="${esc(it.name)}"></canvas>`).join('')}</div></div>`).join('')}</div>`;
     el.dataset.key = key;
   }
@@ -1413,7 +1418,28 @@ function renderStackDock(): void {
 function paintStackDock(): void {
   const el = document.getElementById('stackDock'); if (!el || el.hidden) return;
   const kind = view.state.expandedKind ?? 'ground';
-  for (const cv of el.querySelectorAll<HTMLCanvasElement>('canvas[data-pick]')) view.paintCounter(cv, kind, cv.dataset.pick!.slice(2));
+  const set = dockSet(kind);
+  let n = 0;
+  for (const cv of el.querySelectorAll<HTMLCanvasElement>('canvas[data-pick]')) {
+    const id = cv.dataset.pick!.slice(2), on = set.has(id);
+    view.paintCounter(cv, kind, id);
+    cv.classList.toggle('on', on); if (on) n++;
+  }
+  const sn = el.querySelector('.sdn'); if (sn) sn.textContent = n ? `${n}개 고름` : '';
+}
+/** 펼친 칸 종류의 선택 집합 */
+function dockSet(kind: 'ground' | 'air' | 'ship'): Set<string> { return kind === 'air' ? selAir : kind === 'ship' ? selShip : sel; }
+
+/** 손가락으로 지도의 아군 스택(2개 이상)을 눌러 골랐으면 펼친 칸을 열어 둠 — 거기서 누를 때마다 넣고 빼기 (두 번 탭·☑ 없이) */
+function autoDock(hex: string | undefined, kind: 'ground' | 'air' | 'ship', side: Side): void {
+  if (!touchUI() || !hex || !map.hex(hex) || multiMode || pick || replay || game.pending) return;
+  if (view.state.expandedHex === hex && (view.state.expandedKind ?? 'ground') === kind) return;
+  const n = kind === 'air' ? game.aircraft.filter((a) => !a.dead && a.base === hex && a.arrivesTurn === undefined && a.side === side).length
+    : kind === 'ship' ? game.ships.filter((sh) => !sh.dead && sh.hex === hex && sh.arrivesTurn === undefined && sh.side === side).length
+    : unitsAt(hex).filter((u) => u.side === side).length;
+  if (n < 2) return;
+  view.state.expandedHex = hex; view.state.expandedKind = kind;
+  render();
 }
 
 function onStackDblClick(hex: HexId, kind: 'ground' | 'air' | 'ship' = 'ground', hitId?: string): void {
@@ -2376,7 +2402,7 @@ function renderPlace(): void {
     return;
   }
   $('hexTitle').textContent = '헥스';
-  el.innerHTML = selHex ? hexInfo(selHex) : '<div class="muted">지도에서 헥스나 박스를 누르세요.</div><details><summary>조작법</summary><div class="help">카운터 누르기 = 선택<br>Ctrl+누르기 (휴대폰: ☑ 여러 개 고르기) = 넣고 빼기<br>Shift+누르기 (휴대폰: "이 칸 아군 모두") = 스택 전체<br>더블클릭 (휴대폰: 두 번 탭) = 스택 펼치기<br>오른쪽 클릭 (휴대폰: 길게 누르기) = 모드 메뉴<br>파란 헥스 누르기 = 이동 · Esc = 선택 해제 · N = 다음 단계 · Ctrl+Z = 되돌리기</div></details>';
+  el.innerHTML = selHex ? hexInfo(selHex) : '<div class="muted">지도에서 헥스나 박스를 누르세요.</div><details><summary>조작법</summary><div class="help">카운터 누르기 = 선택<br>Ctrl+누르기 (휴대폰: 스택을 누르면 아래에 펼친 칸이 열림 — 거기서 누를 때마다 넣고 빼기, ✓ 완료) = 넣고 빼기<br>Shift+누르기 (휴대폰: "이 칸 아군 모두") = 스택 전체<br>더블클릭 (휴대폰: 두 번 탭) = 스택 펼치기<br>오른쪽 클릭 (휴대폰: 길게 누르기) = 모드 메뉴<br>파란 헥스 누르기 = 이동 · Esc = 선택 해제 · N = 다음 단계 · Ctrl+Z = 되돌리기</div></details>';
 }
 
 /** 오른쪽 가운데: 그 헥스·박스의 유닛 띠 + 선택한 유닛 상세 (스크롤 없이 최대 3개 상세) */
@@ -4183,6 +4209,19 @@ async function onAct(a: string): Promise<void> {
       render(); break;
     }
     case 'selnone': sel.clear(); selAir.clear(); selShip.clear(); render(); break;
+    case 'dockall': case 'docknone': {
+      // 펼친 칸의 아군 카운터를 모두 넣기 / 모두 빼기
+      const kind = view.state.expandedKind ?? 'ground', set = dockSet(kind), on = a === 'dockall';
+      const own = acting() ?? viewerSide();
+      for (const it of view.expandedItems()) {
+        const sd = kind === 'air' ? game.aircraft.find((q) => q.id === it.id)?.side : kind === 'ship' ? game.ships.find((q) => q.id === it.id)?.side : U(it.id)?.side;
+        if (on && own && sd !== own) continue;
+        if (on) set.add(it.id); else set.delete(it.id);
+      }
+      if (on && kind === 'ground') { selAir.clear(); selShip.clear(); }
+      if (view.state.expandedHex) { selHex = view.state.expandedHex; selBox = null; }
+      render(); break;
+    }
     case 'multi': setMulti(!multiMode); break;
     case 'atkall': { const t = selHex ? combatTargets().get(selHex) : undefined; if (t) for (const u of t.eligible) sel.add(u.id); render(); break; }
     case 'atkcancel': sel.clear(); selHex = null; atkAr = null; render(); break;
@@ -4563,8 +4602,9 @@ function wireView(): void {
   view.counterUrl = counterUrl;
   { let t = 0; view.onCounterImage = () => { if (!t) t = requestAnimationFrame(() => { t = 0; paintStackDock(); }); }; }
   view.onHexClick = onHexClick;
-  view.onCounterClick = onCounterClick;
+  view.onCounterClick = (id, m) => { onCounterClick(id, m); const u = U(id); if (u && !m.ctrl && !m.shift && sel.has(id)) autoDock(u.hex ?? undefined, 'ground', u.side); };
   view.onStackDblClick = onStackDblClick;
+  document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType || 'mouse'; }, true);
   view.onCounterMenu = onCounterMenu;
   // 펼친 스택 칸: 오른쪽 클릭(휴대폰은 길게 누르기) = 지도 카운터와 같은 모드 메뉴
   { const dock = $('stackDock');
@@ -4585,8 +4625,8 @@ function wireView(): void {
     dock.addEventListener('pointermove', (e) => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) cancel(); });
     dock.addEventListener('pointerup', cancel); dock.addEventListener('pointercancel', cancel);
   }
-  view.onAirClick = onAirClick;
-  view.onShipClick = onShipClick;
+  view.onAirClick = (id, m) => { onAirClick(id, m); const a = game.aircraft.find((x) => x.id === id); if (a && !m.ctrl && !m.shift && selAir.has(id)) autoDock(a.base ?? undefined, 'air', a.side); };
+  view.onShipClick = (id, m) => { onShipClick(id, m); const sh = game.ships.find((x) => x.id === id); if (sh && !m.ctrl && !m.shift && selShip.has(id)) autoDock(sh.hex ?? undefined, 'ship', sh.side); };
   view.onPlaceClick = onPlaceClick;
   // 끌어다 놓기: 박스·대기 칸의 카운터를 끌면 그것을 고르고, 놓은 헥스(또는 박스)를 누른 것과 같게 — 배치·박스에서 나가기·이동 모두
   view.onCounterDragStart = dragPickStart;
@@ -4914,7 +4954,8 @@ async function main(): Promise<void> {
     if (pk && dockLongFired && pk.closest('#stackDock')) { dockLongFired = false; return; } // 길게 눌러 메뉴를 연 뒤의 탭은 고르기가 아님
     if (pk) {
       const [kind, id] = [pk.dataset.pick!.slice(0, 1), pk.dataset.pick!.slice(2)];
-      const m: ClickMods = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, right: false };
+      const inDock = !!pk.closest('#stackDock');
+      const m: ClickMods = { ctrl: e.ctrlKey || e.metaKey || (inDock && touchUI()), shift: e.shiftKey, right: false }; // 손가락: 펼친 칸에서는 누를 때마다 넣고 빼기 (완료로 접음)
       // 펼친 스택 칸에서 하나를 고르면 접어서 지도(이동 범위 등)를 가리지 않게 — 여러 개 고르기·전진 유닛 고르기 중에는 그대로
       const fold = !!pk.closest('#stackDock') && !m.ctrl && !m.shift && !multiMode && game.pending?.stage !== 'advance';
       if (kind === 'u') onCounterClick(id, m); else if (kind === 'a') onAirClick(id, m); else onShipClick(id, m);
