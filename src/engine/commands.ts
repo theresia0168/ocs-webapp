@@ -313,7 +313,7 @@ export function rollCheck(ctx: Ctx, s: GameState, c: Command, issuer?: Side): { 
 }
 
 /** 하나씩 굴리기의 한 굴림 (굴림 알림의 한 줄): 어느 주사위(순서 번호)를 썼는지와 결과 */
-export interface EachItem { title: string; place: string; dice: number[]; idx: number[]; result: string; detail?: string; mod?: string }
+export interface EachItem { title: string; place: string; dice: number[]; idx: number[]; result: string; detail?: string; mod?: string; hex?: string; severity?: number }
 
 /**
  * 하나씩 굴리기: salts(주사위 순서별 값, 아직 안 굴린 것은 null)로 돌려 보고, 굴림 알림의 줄마다 쓴 주사위 순서를 찾는다.
@@ -334,7 +334,7 @@ export function eachPreview(ctx: Ctx, s: GameState, c: Command, salts: Array<num
       let at = -1;
       for (let j = ptr; j + d.length <= rolls.length; j++) if (d.every((v, k) => rolls[j + k] === v)) { at = j; break; }
       if (at < 0) continue;
-      items.push({ title: n.title, place: st.place, dice: [...d], idx: d.map((_, k) => at + k), result: st.result, ...(st.detail ? { detail: st.detail } : {}), ...(st.mod ? { mod: st.mod } : {}) });
+      items.push({ title: n.title, place: st.place, dice: [...d], idx: d.map((_, k) => at + k), result: st.result, ...(st.detail ? { detail: st.detail } : {}), ...(st.mod ? { mod: st.mod } : {}), ...(st.hex ? { hex: st.hex } : {}), ...(st.severity !== undefined ? { severity: st.severity } : {}) });
       ptr = at + d.length;
     }
   }

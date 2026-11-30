@@ -577,7 +577,7 @@ async function startReplay(f: SaveFile): Promise<void> {
 /** 굴림 대기: 이 행동은 주사위를 쓰므로 굴릴 진영이 버튼을 눌러야 실행된다 */
 let gate: (GateView & { cmd: Command; salts: number[];
   /** 하나씩 굴리기 (핫시트·직접 굴리기에서 굴림이 여럿일 때): 주사위 순서별 값(누를 때 정함), 지금까지 굴린 줄, 줄 수 */
-  each?: { salts: Array<number | null>; shown: EachItem[]; n: number } }) | null = null;
+  each?: { salts: Array<number | null>; shown: EachItem[]; n: number; phase: 'ready' | 'result' | 'summary' } }) | null = null;
 /** 핫시트에서 직접 굴리기 (온라인은 늘 켬) */
 let manualDice = true;
 try { manualDice = localStorage.getItem('ocs.manualDice') !== '0'; } catch { /* 저장소 없음 */ }
@@ -687,8 +687,9 @@ function openGate(c: Command, rollers: Actor[], issuer: Side | undefined, why: s
   rollShow = null;
   // 굴림이 둘 이상이면 하나씩: 한 줄 굴리고 결과를 본 뒤 다음 줄 (핫시트만 — 온라인은 양쪽이 한 번씩 누르는 지금 방식)
   const nItems = (groups ?? []).reduce((a, g) => a + g.items.length, 0);
-  const each = !net && nItems > 1 ? { salts: [] as Array<number | null>, shown: [] as EachItem[], n: nItems } : undefined;
+  const each = !net && nItems > 1 ? { salts: [] as Array<number | null>, shown: [] as EachItem[], n: nItems, phase: 'ready' as const } : undefined;
   gate = { cmd: c, salts: [], label: gateLabel(c, after, groups), rollers, pressed: [], issuer: issuer ?? null, hexes: gateHexes(c), why, dice, ...(groups?.length ? { groups } : {}), ...(each ? { each } : {}) };
+  if (each) eachFocus(); // 하나씩: 지도는 첫 굴림의 헥스로
   if (net?.role === 'host') net.room.broadcastGate(gateView());
   render();
 }
@@ -706,9 +707,31 @@ function eachPress(): void {
     const p1 = eachPreview(ctx, game, g.cmd, e.salts);
     e.n = p1.items.length;
     g.rolling = true; render();
-    setTimeout(() => { if (gate !== g) return; g.rolling = false; e.shown = p1.items.slice(0, k + 1); render(); }, 550);
+    setTimeout(() => { if (gate !== g) return; g.rolling = false; e.shown = p1.items.slice(0, k + 1); e.phase = 'result'; render(); }, 550);
   } catch (err) { if (!(err instanceof RuleError)) throw err; flash(err.message); }
 }
+/** 하나씩 굴리기의 굴림 줄들 (굴리기 전 미리보기의 묶음 — 결과 없이 대상만) */
+const eachRows = (g: NonNullable<typeof gate>) => (g.groups ?? []).flatMap((x) => x.items.map((it) => ({ title: x.title, place: it.place, n: it.n })));
+const placeHex = (place: string): string | null => { const m = /^(\d+\.\d+)/.exec(place); return m && map.hex(m[1]!) ? m[1]! : null; };
+/** 지금 굴릴 줄의 헥스로 지도를 옮겨 강조 (굴림 창의 대상 헥스를 그 하나로 — syncGateCamera가 옮김) */
+function eachFocus(): void {
+  const g = gate; if (!g?.each) return;
+  const r = eachRows(g)[g.each.shown.length];
+  const h = r ? placeHex(r.place) : null;
+  if (h) g.hexes = [h];
+}
+/** 하나씩 굴리기의 버튼: 굴리기 → (결과) 다음 ▶ → 굴리기 … → 요약 ▶ → 확인(적용) */
+function eachGo(): void {
+  const g = gate; if (!g?.each || g.rolling) return;
+  const e = g.each;
+  if (e.phase === 'ready') { eachPress(); return; }
+  if (e.phase === 'result') {
+    if (e.shown.length < e.n) { e.phase = 'ready'; eachFocus(); render(); return; }
+    e.phase = 'summary'; g.hexes = [...new Set(e.shown.map((x) => x.hex ?? placeHex(x.place)).filter((x): x is string => !!x))]; render(); return;
+  }
+  eachFinish();
+}
+
 /** 다 굴린 뒤: 결과에 딸린 굴림(LST 복귀 등)의 주사위도 지금 정하고 행동을 적용. 이미 한 줄씩 본 굴림 알림은 다시 띄우지 않음 */
 function eachFinish(): void {
   const g = gate; if (!g?.each) return;
@@ -790,7 +813,7 @@ function onRollButton(what: 'go' | 'cancel' | 'ok'): void {
     else net.room.send({ k: 'rollcancel' });
     renderGate(); return;
   }
-  if (what === 'go' && gate.each) { eachPress(); return; }
+  if (what === 'go' && gate.each) { eachGo(); return; }
   const err = what === 'go' ? pressRoll(me, randSalt()) : cancelGate(me);
   if (err) flash(err);
 }
@@ -857,20 +880,36 @@ function renderGate(): void {
     ? grp.map((x) => `<div class="ggrp"><div class="ggt">${esc(x.title)}</div>${x.items.slice(0, 8).map((it) => `<div class="ggi"><span class="ggp">${esc(fogLogLine(it.place, fv))}</span><span class="ggd">${blank(Math.max(1, it.n))}</span></div>`).join('')}${x.items.length > 8 ? `<div class="muted">… 외 ${x.items.length - 8}번</div>` : ''}</div>`).join('')
     : blank(Math.min(nd, 6)) + (nd > 6 ? `<span class="rgw">주사위 ${nd}개 — 결과는 한 곳씩 보여 줍니다</span>` : '');
   if (g.each) {
-    // 하나씩: 굴린 줄은 눈·결과, 지금 줄은 버튼, 남은 줄은 빈 주사위 (지금 줄 근처만 — 길면 앞뒤 몇 줄)
-    const e = g.each, k = e.shown.length, done = k >= e.n;
-    const all = (g.groups ?? []).flatMap((x) => x.items.map((it) => ({ title: x.title, place: it.place, n: it.n })));
-    const rows = all.map((r, i) => {
-      const sh = e.shown[i];
-      const cls = sh ? 'done' : i === k ? 'cur' : '';
-      const dice = sh ? sh.dice.map((v) => dieHTML(v, 'landed')).join('') : blank(Math.max(1, r.n)).replace(/rolling/g, i === k && g.rolling ? 'rolling' : 'blank');
-      return `<div class="ggi ${cls}"><span class="ggp">${esc(fogLogLine(sh?.place ?? r.place, fv))}${sh ? `<br><b class="ggr">${esc(sh.result)}</b>${sh.mod ? ` <span class="muted">${esc(sh.mod)}</span>` : ''}${sh.detail ? `<br><span class="muted">${esc(sh.detail)}</span>` : ''}` : ''}</span><span class="ggd">${dice}</span></div>`;
-    });
-    const from = Math.max(0, Math.min(k - 2, rows.length - 6)), to = Math.min(rows.length, from + 6);
-    el.innerHTML = `<div class="nt">🎲 ${esc(g.label)}<span class="cnt">${Math.min(k + (g.rolling ? 1 : 0), e.n)} / ${e.n}</span></div>`
-      + `<div class="muted">한 번에 하나씩 — 누를 때마다 다음 굴림의 주사위를 그 자리에서 굴립니다</div>`
-      + `<div class="sdice gg"><div class="ggrp">${from ? `<div class="muted">… 앞의 ${from}번</div>` : ''}${rows.slice(from, to).join('')}${to < rows.length ? `<div class="muted">… 뒤에 ${rows.length - to}번</div>` : ''}</div></div>`
-      + `<div class="nf">${!k && !g.rolling ? '<button data-roll="cancel">취소</button>' : ''}${g.rolling ? '' : `<button class="primary" data-roll="go">${done ? '결과 적용 (Enter)' : `🎲 ${k + 1}번째 굴리기 (Enter)`}</button>`}</div>`;
+    // 하나씩 (목록 없음): 지금 굴림 하나 — 굴리기 전(대상·빈 주사위) → 굴린 뒤(눈·결과) → 다음 ▶ … → 요약 (안 1: 결과별 숫자 타일 + 문제만 목록)
+    const e = g.each, k = e.shown.length;
+    const rows = eachRows(g);
+    const sev = (v?: number) => (v === undefined ? '' : v >= 3 ? 'bad' : v >= 1 ? 'warn' : 'ok');
+    const head = (r: string) => r.split(' — ')[0]!.trim();
+    let body = '', btn2 = '', cnt = `${Math.min(k, e.n)} / ${e.n}`;
+    if (e.phase === 'summary') {
+      const groupsBy = new Map<string, { n: number; sev?: number }>();
+      for (const x of e.shown) { const h = head(x.result); const o = groupsBy.get(h) ?? { n: 0, sev: x.severity }; o.n++; groupsBy.set(h, o); }
+      const tiles = [...groupsBy].sort((a, b) => (a[1].sev ?? 0) - (b[1].sev ?? 0)).map(([h, o]) => `<div class="etile ${sev(o.sev)}"><b>${o.n}</b><i>${esc(h)}</i></div>`).join('');
+      const bad = e.shown.filter((x) => (x.severity ?? 0) >= 1);
+      const list = bad.length ? `<div class="elist">${bad.map((x) => `<div><span class="etag ${sev(x.severity)}">${esc(head(x.result))}</span><span>${esc(fogLogLine(x.place, fv))}${x.result.includes(' — ') ? ` — ${esc(x.result.split(' — ').slice(1).join(' — '))}` : ''}</span></div>`).join('')}</div>` : '<div class="muted">문제 없이 모두 끝났습니다</div>';
+      body = `<div class="etiles">${tiles}</div>${list}`;
+      btn2 = '확인 (Enter)'; cnt = `${e.n}번`;
+    } else if (e.phase === 'result' && e.shown[k - 1]) {
+      const last = e.shown[k - 1]!;
+      body = `<div class="ggt">${esc(last.title)}</div><div class="eplace">${esc(fogLogLine(last.place, fv))}</div><div class="sdice">${last.dice.map((v) => dieHTML(v, 'landed')).join('')}${last.dice.length === 2 ? `<span class="sum">= ${last.dice[0]! + last.dice[1]!}</span>` : ''}</div>`
+        + `<div class="eres ${sev(last.severity)}">${esc(last.result)}</div>${last.mod ? `<div class="muted">${esc(last.mod)}</div>` : ''}${last.detail ? `<div class="muted">${esc(last.detail)}</div>` : ''}`;
+      const nx = rows[k];
+      btn2 = k < e.n ? `다음 ▶ ${esc(nx ? placeHex(nx.place) ?? '' : '')} (Enter)` : '요약 ▶ (Enter)';
+    } else {
+      const r = rows[k];
+      cnt = `${k + 1} / ${e.n}`;
+      body = r ? `<div class="ggt">${esc(r.title)}</div><div class="eplace">${esc(fogLogLine(r.place, fv))}</div><div class="sdice">${blank(Math.max(1, r.n)).replace(/blank/g, g.rolling ? 'rolling' : 'blank')}${g.rolling ? '' : '<span class="rgw">아직 굴리지 않음</span>'}</div>` : '';
+      btn2 = g.rolling ? '' : '🎲 주사위 굴리기 (Enter)';
+    }
+    const title = e.phase === 'summary' ? `${g.label} — 요약` : g.label;
+    el.innerHTML = `<div class="nt">🎲 ${esc(title)}<span class="cnt">${cnt}</span></div>`
+      + `<div class="eachcard">${body}</div>`
+      + `<div class="nf">${!k && e.phase === 'ready' && !g.rolling ? '<button data-roll="cancel">취소</button>' : ''}${btn2 ? `<button class="primary" data-roll="go">${btn2}</button>` : ''}</div>`;
     if (g.rolling) spinGateDice(el);
     return;
   }
