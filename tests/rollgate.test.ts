@@ -28,6 +28,9 @@ describe('굴리기 전 미리보기 (직접 굴리기)', () => {
         }
       }
       expect(titles.some((t) => /3\.2c|LST 복귀|노획/.test(t))).toBe(false);
+      // 결과에 딸린 굴림 알림은 followUp 표시 — 실제로 굴리면 나오기도 하지만 미리보기에는 없음
+      const real = applyCommand(ctx, s, cmd('rolled', 7, cmd('titleCmd', 'landAll')));
+      for (const n of (real.notices ?? []).slice((s.notices ?? []).length)) if (/3\.2c|노획/.test(n.title)) expect(n.followUp).toBe(true);
     }
   });
 });

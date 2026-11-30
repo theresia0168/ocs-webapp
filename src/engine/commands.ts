@@ -278,7 +278,8 @@ export function rollCheck(ctx: Ctx, s: GameState, c: Command, issuer?: Side): { 
   const SALTS = [0x1a2b, 0x3c4d, 0x5e6f, 0x7a8b, 0x9cad, 0xbecf];
   const runs = [first, ...SALTS.map((salt) => { try { return applyCommand(ctx, s, cmd('rolled', salt, c)); } catch { return null; } }).filter((x): x is GameState => !!x)];
   const linesOf = (n: GameState) => n.log.slice(s.log.length);
-  const groupsOf = (n: GameState): RollGroup[] => (n.notices ?? []).slice((s.notices ?? []).length).filter((x) => x.tone === 'roll')
+  // 결과에 따라 생긴 굴림(followUp — LST 복귀·노획 등)은 아무리 자주 나와도 미리 보이지 않음
+  const groupsOf = (n: GameState): RollGroup[] => (n.notices ?? []).slice((s.notices ?? []).length).filter((x) => x.tone === 'roll' && !x.followUp)
     .map((x) => ({ title: x.title, items: (x.steps ?? []).map((st) => ({ place: st.place, n: st.dice.length })) }));
   // 모든 경우에 나오는 묶음·대상만 (대상 이름에 결과가 섞인 것 — 예: '… 산개 3·5 → 41.09' — 은 경우마다 달라 빠짐)
   const all = runs.map(groupsOf);

@@ -419,7 +419,8 @@ function execute(c: Command, issuer: Side | undefined): string | null {
       if (rc.rolls) {
         // 굴림 이름: 돌려 본 모든 경우에 나오는 것만 (결과에 따라 생기는 굴림은 굴린 뒤 결과 알림에서)
         const whys = (rc.runs ?? [rc.lines]).map((ls) => gateWhy(c, ls));
-        const why = whys[0]!.filter((w) => whys.every((x) => x.includes(w)));
+        // 노획(9.14)·LST 복귀(3.2c C)는 앞 굴림의 결과에 따라서만 생김 — 굴리기 전에는 이름도 보이지 않게
+        const why = whys[0]!.filter((w) => whys.every((x) => x.includes(w)) && !/노획 굴림|LST 복귀/.test(w));
         openGate(c, rc.rollers, issuer, why, c.t === 'rollSurprise' ? 2 : rc.dice, rc.after, rc.groups); return null;
       }
     }

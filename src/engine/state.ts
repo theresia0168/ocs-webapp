@@ -655,7 +655,7 @@ export function shipReturns(s: GameState, ctx: Ctx): void {
     const d = d6(s.rng);
     sh.dead = false; sh.damaged = false; sh.dg = false; sh.hex = r.box; sh.arrivesTurn = s.pos.turn + d;
     logp(s, `${sh.name} 제거 → 주사위 ${d}: ${sh.arrivesTurn}턴에 ${r.box.slice(4)} 박스로 돌아옴 (3.2c C)`);
-    notify(s, `${sh.name} 복귀 예정 (3.2c C)`, [`주사위 ${d} → ${sh.arrivesTurn}턴에 Floating Forces 박스로 증원`], 'roll', [{ place: `${sh.name} (제거됨)`, dice: [d], result: `${sh.arrivesTurn}턴 복귀`, severity: 1 }]);
+    notify(s, `${sh.name} 복귀 예정 (3.2c C)`, [`주사위 ${d} → ${sh.arrivesTurn}턴에 Floating Forces 박스로 증원`], 'roll', [{ place: `${sh.name} (제거됨)`, dice: [d], result: `${sh.arrivesTurn}턴 복귀`, severity: 1 }], true);
   }
 }
 

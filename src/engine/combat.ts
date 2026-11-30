@@ -993,7 +993,7 @@ function captureTransports(s: GameState, ctx: Ctx, group: Unit[], hex: HexId, si
     else { t.dead = true; t.hex = null; for (const d of s.dumps.filter((x) => x.onUnitId === t.id)) d.tokens = 0; lines.push(`${t.name}: 이탈할 곳 없음 → 제거`); }
   }
   for (const l of lines) logp(s, `수송 포인트 노획 (9.14c) ${l}`);
-  notify(s, `수송 포인트 노획 (9.14c) — ${hex}`, lines, 'roll', [{ hex, place: `${hex}의 ${wagon ? '마차·노새' : '트럭'} ${total}포인트`, dice: [r], mod: `${pct}% 노획`, result: lines[0]!.split('= ')[1]!.split(' (')[0]!, detail: lines.slice(1).join(' · ') || undefined, severity: pct >= 75 ? 3 : pct >= 50 ? 2 : pct > 0 ? 1 : 0 }]);
+  notify(s, `수송 포인트 노획 (9.14c) — ${hex}`, lines, 'roll', [{ hex, place: `${hex}의 ${wagon ? '마차·노새' : '트럭'} ${total}포인트`, dice: [r], mod: `${pct}% 노획`, result: lines[0]!.split('= ')[1]!.split(' (')[0]!, detail: lines.slice(1).join(' · ') || undefined, severity: pct >= 75 ? 3 : pct >= 50 ? 2 : pct > 0 ? 1 : 0 }], true);
 }
 
 /** 공격 가능 유닛이 적 비전투 유닛 헥스에 들어갔을 때 (9.14b–h) */
