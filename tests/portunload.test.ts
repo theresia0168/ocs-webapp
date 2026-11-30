@@ -161,3 +161,20 @@ describe('방어 지형 표시 (9.4)', () => {
     expect(p.defTerrain.cat).not.toBe('open');
   });
 });
+
+describe('전투 보급 기록 (12.4)', () => {
+  it('낸 곳과 남은 양을 적고, 내부 비축이면 닿는 보급과 필요량을 적음', async () => {
+    const { payAttackSupply } = await import('../src/engine/supply');
+    const s = structuredClone(start());
+    const u = s.units.find((x) => x.side === 'allied' && x.hex === FF && x.kind !== 'transport' && x.steps >= 1)!;
+    for (const x of s.units) if (x.hex === '33.07') x.hex = '40.20';
+    u.hex = '33.07'; delete u.arrivesTurn;
+    s.dumps = s.dumps.filter((d) => d.hex !== '33.07');
+    s.dumps.push({ id: 'dtest', side: 'allied', hex: '33.07', tokens: 7 });
+    const n1 = payAttackSupply(s, ctx, [u]);
+    expect(n1[0]).toMatch(/← 33\.07 .+ \(남은 /);
+    s.dumps.find((d) => d.id === 'dtest')!.tokens = 0;
+    const n2 = payAttackSupply(s, ctx, [u]);
+    expect(n2[0]).toMatch(/내부 비축 사용 .+ — 닿는 보급/);
+  });
+});

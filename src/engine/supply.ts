@@ -242,6 +242,19 @@ export function defaultAttackPlan(s: GameState, ctx: Ctx, attackers: Unit[]): { 
 
 /** 공격측: 공격 스텝당 1T. 각 유닛이 자기 접근 보급 저장소에서 내고, 없으면 내부 비축. 불가능하면 RuleError.
  * plan이 있으면 그 저장소·양으로만 (유닛마다 닿는 저장소에서) — 모자라거나 남으면 RuleError */
+/** 낸 곳과 남은 양: '← 33.07 7T 중 4T (남은 3T)' — 앞뒤 토큰을 비교 (12.4, 플레이어가 다음 전투를 가늠하게) */
+function paidFrom(s: GameState, before: Map<string, number>): string {
+  const parts: string[] = [];
+  for (const [id, b] of before) {
+    const d = s.dumps.find((x) => x.id === id);
+    if (!d || d.unlimited || d.tokens === b) continue;
+    const where = d.onUnitId ? (s.units.find((x) => x.id === d.onUnitId)?.name ?? '수송') : (dumpHex(s, d) ?? '?');
+    parts.push(`${where} ${fmtTokens(b - d.tokens)} (남은 ${fmtTokens(Math.max(0, d.tokens))})`);
+  }
+  return parts.length ? ` ← ${parts.join(', ')}` : '';
+}
+const tokensOf = (acc: Access[]) => new Map(acc.map((a) => [a.dump.id, a.dump.tokens]));
+
 export function payAttackSupply(s: GameState, ctx: Ctx, attackers: Unit[], plan?: SupplyPlan): string[] {
   const notes: string[] = [];
   const rem: SupplyPlan | null = plan ? { ...plan } : null;
@@ -250,11 +263,13 @@ export function payAttackSupply(s: GameState, ctx: Ctx, attackers: Unit[], plan?
     const cost = Math.max(1, stepsLeft(u));
     const acc = accessibleDumps(s, ctx, u.side, u.hex!, u);
     const organicOnly = acc.length > 0 && acc.every((a) => s.units.find((x) => x.id === a.dump.onUnitId)?.organic);
+    const before = tokensOf(acc);
     if (rem) {
-      if (payFromPlan(s, acc, rem, cost)) { notes.push(`${u.name} 전투 보급 ${fmtTokens(cost)}`); continue; }
+      if (payFromPlan(s, acc, rem, cost)) { notes.push(`${u.name} 전투 보급 ${fmtTokens(cost)}${paidFrom(s, before)}`); continue; }
       // 12.10a: 내부 비축은 보급이 물리적으로 모자랄 때만 — 닿는 곳에 있는데 지정을 안 했으면 다시 고르게
       if (!organicOnly && totalTokens(acc) >= cost) throw new RuleError(`${u.name}: 지정한 보급으로 ${fmtTokens(cost)}를 낼 수 없음 — 이 유닛이 닿는 저장소에서 더 지정하세요`);
-    } else if (acc.length && payTokens(acc, cost)) { notes.push(`${u.name} 전투 보급 ${fmtTokens(cost)}`); continue; }
+    } else if (acc.length && payTokens(acc, cost)) { notes.push(`${u.name} 전투 보급 ${fmtTokens(cost)}${paidFrom(s, before)}`); continue; }
+    const had = totalTokens(acc);
     // 12.10a: 보급이 물리적으로 모자랄 때만 내부 비축 (Organic만 있으면 예외)
     if (acc.length && totalTokens(acc) > 0 && !organicOnly && u.steps > 1) {
       // 12.10h: 다단계 유닛이 부족해서 내부 비축을 쓰면 있던 보급은 버려진다
@@ -262,7 +277,7 @@ export function payAttackSupply(s: GameState, ctx: Ctx, attackers: Unit[], plan?
     }
     if (u.internal === 'exhausted') throw new RuleError(`${u.name}: 전투 보급 없음, 내부 비축 소진 (12.10c) — 공격 불가`);
     u.internal = u.internal === 'ok' ? 'low' : 'exhausted';
-    notes.push(`${u.name} 내부 비축 사용 → ${u.internal === 'low' ? '탄약 부족' : '탄약 고갈'} (12.10b)`);
+    notes.push(`${u.name} 내부 비축 사용 → ${u.internal === 'low' ? '탄약 부족' : '탄약 고갈'} (12.10b) — ${acc.length ? `닿는 보급 ${fmtTokens(had)}, 필요 ${fmtTokens(cost)}${had > 0 && u.steps > 1 && !organicOnly ? ' (있던 것은 버림, 12.10h)' : ''}` : '닿는 보급 없음'}`);
   }
   if (rem) {
     const extra = Object.values(rem).reduce((a, n) => a + n, 0);
@@ -295,7 +310,8 @@ export function payDefenseSupply(s: GameState, ctx: Ctx, defenders: Unit[], with
   }
   for (const u of defenders) {
     const acc = accessibleDumps(s, ctx, side, u.hex!, u);
-    if (payTokens(acc, cost)) return { supplied: true, note: `방어 전투 보급 ${fmtTokens(cost)}` };
+    const before = tokensOf(acc);
+    if (payTokens(acc, cost)) return { supplied: true, note: `방어 전투 보급 ${fmtTokens(cost)}${paidFrom(s, before)}` };
   }
   // 내부 비축: 각 유닛이 따로 (12.10b, d)
   const usable = defenders.filter((u) => u.internal !== 'exhausted');
