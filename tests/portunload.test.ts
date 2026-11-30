@@ -389,3 +389,29 @@ describe('함선 여러 척을 함께 이동 (6.1f)', () => {
     }
   });
 });
+
+describe('21.12 Transport (선택 규칙 c·d·e)', () => {
+  it('c: 한 헥스 전략 이동 모드 3 RE 넘으면 이동 단계를 못 끝냄 · e: 아주 막힌 지형 공수 −1', async () => {
+    const { dropUnitsAt } = await import('../src/engine/air');
+    const s0 = structuredClone(start()); // 연합 이동 단계
+    const H = '40.10';
+    for (const x of s0.units) if (x.hex === H) x.hex = '20.20';
+    const us = s0.units.filter((u) => u.side === 'allied' && u.kind === 'combat' && u.re >= 1 && u.steps === 1 && !u.dead).slice(0, 4);
+    let re = 0; const picked: typeof us = [];
+    for (const u of us) { if (re > 3) break; picked.push(u); re += u.re; }
+    expect(re).toBeGreaterThan(3);
+    picked.forEach((u, i) => { u.hex = H; u.mode = 'strat'; u.orientation = 'move'; u.formation = `f${i}`; delete u.arrivesTurn; });
+    const tryNext = (st: GameState) => { try { applyCommand(ctx, st, cmd('next')); return ''; } catch (e) { return String(e); } };
+    expect(tryNext(structuredClone(s0))).not.toMatch(/21\.12c/);
+    const sc = structuredClone(s0); sc.optionals = ['21.12c'];
+    expect(tryNext(sc)).toMatch(/21\.12c/);
+    // e
+    const mtn = [...map.hexes.keys()].find((h) => map.hex(h)!.terrains.includes('mountain') && map.isLand(h))!;
+    const para = s0.units.find((u) => u.side === 'allied' && u.para && !u.dead)!;
+    const se = structuredClone(s0); se.optionals = ['21.12e']; se.notices = [];
+    const p = se.units.find((u) => u.id === para.id)!; p.hex = null;
+    for (const x of se.units) if (x.hex === mtn) x.hex = '20.20';
+    dropUnitsAt(se, { map, rules: { ...SICILY2_RULES, airDrop: { ...SICILY2_RULES.airDrop, scatter: [] } } } as Ctx, 'allied', mtn, [p], () => false);
+    expect(JSON.stringify(se.notices.at(-1))).toMatch(/지형 -1 \(21\.12e\)/);
+  });
+});

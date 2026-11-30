@@ -22,6 +22,9 @@ export interface OptionalRule {
 
 /** OCS 21장 공용 선택 규칙 중 엔진에 넣은 것 — 모든 타이틀의 새 게임 화면에 (기본 꺼짐). 타이틀이 같은 id를 optionalRules에 두면 그쪽이 우선 */
 export const CORE_OPTIONALS: OptionalRule[] = [
+  { id: '21.12c', group: 'core', default: false, text: '21.12c Strat Column Spacing — 이동 단계를 끝낼 때 한 헥스의 전략 이동 모드 유닛은 3 RE까지 (다단계 유닛 하나·편제 하나면 예외)' },
+  { id: '21.12d', group: 'core', default: false, text: '21.12d Strat Direct Draw — 전략 이동 모드 유닛은 보급원에서 직접 보급(12.3a)이 닿는 헥스에서 이동을 끝냄 (사령부 보급 안 됨)' },
+  { id: '21.12e', group: 'core', default: false, text: '21.12e Air Transport DRMs — 공수 강하 성공 굴림에 헥스의 아주 막힌 지형 −1, 극히 막힌 지형 −2' },
   { id: '21.11', group: 'core', default: false, text: '21.11 Construction — 진지를 레벨 2 이상으로 올리는 것은 공병 능력 유닛만 (a), 용량이 1 SP 아래로 줄어든 항구의 수리 비용 = 지금 용량 (b), 노획한 진지는 한 레벨 낮아짐 (c)' },
   { id: '21.8', group: 'core', default: false, text: '21.8 Attacking Empties — 전투 단계에 적이 없는 인접 헥스도 공격: 공격 보급을 평소대로 내고 굴림 없이 그 헥스로 전진 (돌파 없음). 그 턴에 공수 강하한 유닛은 보급 없이' },
   { id: '21.4', group: 'core', default: false, text: '21.4 Long Range Air — 항속의 1/2보다 멀리 날아간 항공기는 공중전 등급 −1, 그런 기체가 낀 포격은 열 왼쪽 1, 그만큼 기지 이동한 전투기는 비활성' },

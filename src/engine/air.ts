@@ -1001,12 +1001,24 @@ function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: 
     const acc = dumpsAt(s, origin, side).map((d) => ({ dump: d, via: null }));
     if (!payTokens(acc, o.cargoTokens)) throw new RuleError('출발 기지에 보급 부족');
     let ok = 0;
-    for (let i = 0; i < o.cargoTokens; i++) { const r = roll2d6(s.rng).total; if (!enemyCombat && r >= need) ok++; }
+    const tdrm = dropTerrainDrm(s, ctx, target);
+    for (let i = 0; i < o.cargoTokens; i++) { const r = roll2d6(s.rng).total + tdrm; if (!enemyCombat && r >= need) ok++; }
     // 14.10d: 적 비전투 유닛만 있는 헥스에 내리면 9.14 특수 전투 (노획·제거)
     if (ok && enemyNonCombatAt(s, ctx.map, target, side)) specializedCombat(s, ctx, target, side, false);
     if (ok) s.dumps.push({ id: `D${s.nextId++}`, side, hex: target, tokens: ok, movedBy: 'air' });
     logp(s, `  보급 공수 ${o.cargoTokens}T 중 ${ok}T 성공`);
   }
+}
+
+/** 21.12e Air Transport DRMs (선택 규칙): 공수 헥스에 아주 막힌 지형이 있으면 −1, 극히 막힌 지형이면 −2 */
+function dropTerrainDrm(s: GameState, ctx: Ctx, hex: HexId): number {
+  if (!coreOn(s, '21.12e')) return 0;
+  const h = ctx.map.hex(hex); if (!h) return 0;
+  const lines = h.terrains.map((t) => ctx.map.terrain.hexTerrain[t as keyof typeof ctx.map.terrain.hexTerrain]?.combatLine ?? 'Open');
+  if (h.features.settlement) lines.push(ctx.map.terrain.hexFeatures[h.features.settlement]?.combatLine ?? 'Close');
+  if (lines.some((c) => /^Ext/i.test(c))) return -2;
+  if (lines.some((c) => /^V/i.test(c))) return -1;
+  return 0;
 }
 
 function dropNeed(s: GameState, ctx: Ctx, side: Side, hex: HexId): number {
@@ -1042,10 +1054,11 @@ export function dropUnitsAt(s: GameState, ctx: Ctx, side: Side, target: HexId, u
     }
     const lucky = scatterDice.length > 0 && land === target ? 1 : 0;
     const roll = roll2d6(s.rng);
-    const r = roll.total + (glider(u) ? AIR_DROP_SUCCESS.gliderDRM : 0) + sideDrm + lucky;
+    const tdrm = dropTerrainDrm(s, ctx, land!);
+    const r = roll.total + (glider(u) ? AIR_DROP_SUCCESS.gliderDRM : 0) + sideDrm + lucky + tdrm;
     const needHere = land === target ? need : needAt(land!);
     const enemyHere = combatUnitsAt(s, land!, otherSide(side)).length > 0;
-    const mods = [glider(u) && `글라이더 +${AIR_DROP_SUCCESS.gliderDRM}`, sideDrm && `진영 ${sideDrm}`, lucky && '제자리 +1 (3.3e)'].filter(Boolean).join(', ');
+    const mods = [glider(u) && `글라이더 +${AIR_DROP_SUCCESS.gliderDRM}`, sideDrm && `진영 ${sideDrm}`, lucky && '제자리 +1 (3.3e)', tdrm && `지형 ${tdrm} (21.12e)`].filter(Boolean).join(', ');
     if (enemyHere || r < needHere) { u.dead = true; u.hex = null; logp(s, `  ${u.name} 공수 실패 (${r} < ${needHere})`); }
     else {
       u.hex = land!; u.moved = true; u.transportUsed = 'air'; u.droppedTurn = s.pos.turn;

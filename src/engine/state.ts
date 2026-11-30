@@ -1,6 +1,7 @@
 // 게임 진행: 단계 전환 시 자동 처리, 그리고 모든 행동(액션)의 진입점.
 // 모든 액션은 새 상태를 돌려준다(되돌리기·리플레이·네트워크 대전을 쉽게 하려고). 규칙 위반이면 RuleError.
 
+import { coreOn } from './options';
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import {
@@ -11,7 +12,7 @@ import {
 import { enemyZoc, negatedHexes, pathTo, reachable, type ReachNode } from './movement';
 import { d6, newRng } from './rng';
 import { actingSide, currentStep, nextPos, phasingSide, type TurnPos } from './sequence';
-import { ensureFuel, inTraceSupply, runSupplyPhase, planSupplyPhase, breakout as doBreakout, fuelHq, fuelFormation, fuelUnitsFrom, needsFuel, type Ctx } from './supply';
+import { ensureFuel, inTraceSupply, supplyCoverage, runSupplyPhase, planSupplyPhase, breakout as doBreakout, fuelHq, fuelFormation, fuelUnitsFrom, needsFuel, type Ctx } from './supply';
 import * as C from './combat';
 import * as B from './barrage';
 import * as A from './air';
@@ -367,6 +368,23 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
     const mover = actingSide(s.pos);
     const bad = s.units.filter((u) => u.side === mover && onMap(u) && !u.dead && u.mode === 'reserve' && hedgehogAt(s, u.hex!));
     if (bad.length) throw new RuleError(`예비 모드 유닛은 이동 단계가 끝날 때 진지와 같은 헥스에 있을 수 없음 (5.7g): ${bad.map((u) => `${u.name}(${u.hex})`).join(', ')} — 진지 밖으로 옮기거나 예비를 풀고 넘어가세요`);
+    const strat = s.units.filter((u) => u.side === mover && onMap(u) && !u.dead && u.mode === 'strat');
+    // 21.12c Strat Column Spacing (선택 규칙): 한 헥스에서 단계를 끝내는 전략 이동 모드 유닛은 3 RE까지 — 다단계 유닛 하나·편제 하나면 예외
+    if (coreOn(s, '21.12c')) {
+      const byHex = new Map<string, Unit[]>();
+      for (const u of strat) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
+      const over = [...byHex].filter(([, us]) => {
+        if (us.length === 1 || (us[0]!.formation && us.every((u) => u.formation === us[0]!.formation))) return false;
+        return us.reduce((a, u) => a + currentRE(u), 0) > 3;
+      });
+      if (over.length) throw new RuleError(`전략 이동 모드 유닛은 한 헥스에 3 RE까지 (21.12c): ${over.map(([h, us]) => `${h} ${+us.reduce((a, u) => a + currentRE(u), 0).toFixed(2)} RE`).join(', ')} — 흩어 놓거나 모드를 바꾸고 넘어가세요 (넘치면 소유자가 골라 제거)`);
+    }
+    // 21.12d Strat Direct Draw (선택 규칙): 전략 이동 모드 유닛은 보급원에서 직접 보급(12.3a)이 닿는 헥스에서 이동을 끝냄 — 사령부 보급·현지 조달은 안 됨
+    if (coreOn(s, '21.12d') && strat.length) {
+      const cov = supplyCoverage(s, ctx, mover!);
+      const far = strat.filter((u) => !cov.sources.has(u.hex!) && !cov.draw.has(u.hex!));
+      if (far.length) throw new RuleError(`전략 이동 모드 유닛은 보급원에서 직접 보급이 닿는 헥스에서 끝내야 함 (21.12d): ${far.map((u) => `${u.name}(${u.hex})`).join(', ')} — 사령부 보급으로는 안 됨`);
+    }
   }
   finishActive(s);
   const st = currentStep(s.pos);
