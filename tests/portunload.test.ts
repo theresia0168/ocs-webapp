@@ -550,3 +550,12 @@ describe('21.6 Convention Tempo (선택 규칙)', () => {
     expect(on.log.join('\n')).toMatch(/21\.6 Convention Tempo/);
   });
 });
+
+describe('21.10 Supply Caches (선택 규칙)', () => {
+  it('켠 판은 진영마다 타이틀 수(Sicily 1)만큼 갖고 시작, 끈 판은 없음', () => {
+    const init = buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-6b.json'), read('data/sicily2/counters.json'), map, { seed: 1 });
+    expect(beginGame(ctx, structuredClone(init)).caches).toBeUndefined();
+    const on = structuredClone(init); on.optionals = ['21.10'];
+    expect(beginGame(ctx, on).caches).toEqual({ axis: 1, allied: 1 });
+  });
+});

@@ -56,6 +56,17 @@ function throwArea(s: GameState, map: MapData, hq: Unit, z: ZocCtx): Set<HexId> 
   return out;
 }
 
+/** 21.10a: 아군 사령부 하나가 이 헥스들 모두에 보급을 던질 수 있는지 (사령부 자신의 보급 여부와 상관없이) — 그 사령부 이름, 없으면 null */
+export function hqThrowingTo(s: GameState, map: MapData, side: Side, hexes: HexId[]): string | null {
+  const z = zctx(s, map, side);
+  for (const hq of s.units) {
+    if (hq.side !== side || hq.kind !== 'hq' || hq.dead || !hq.hex || !map.hex(hq.hex)) continue;
+    const a = throwArea(s, map, hq, z);
+    if (hexes.every((h) => a.has(h))) return hq.name;
+  }
+  return null;
+}
+
 /** 화면용: 저장소에서 소비 헥스까지 직접 보급 경로 (12.3a — 저장소나 그 인접 헥스에서 5 MP 차량, 적 ZOC는 무효화된 곳만 4.5a B). 없으면 null */
 export function drawPath(s: GameState, ctx: Ctx, side: Side, dumpHexId: HexId, to: HexId): { path: HexId[]; mp: number } | null {
   const z = zctx(s, ctx.map, side);

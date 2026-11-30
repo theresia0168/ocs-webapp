@@ -216,6 +216,8 @@ export interface GameRules {
   barrageBlocked?(s: GameState, m: { side: Side; firers: Unit[]; hex: HexId }): string | null;
   /** 턴당 해상 수송량 (19.0f) */
   seaCap(s: GameState, side: Side): number;
+  /** 21.10 Supply Caches 수 (변경 노트: 시작 때 가진 수 = 증원 페이즈마다 받는 굴림 한계). 없으면 1 */
+  supplyCaches?(s: GameState): number;
   /** 힙 샷 가능 국적 (14.7d B) */
   hipShootNationalities: string[];
   /** 날씨 결정 (17.0). 없으면 날씨 없음 */
@@ -379,6 +381,8 @@ export interface GameState {
   airbases: AirBase[];
   /** 21.5 Re-Basing Limits: 이번 턴 기지마다 활성으로 들어온 수 (기지 이동 전투기·활성 증원) */
   rebaseUsed?: { turn: number; by: Record<string, number> };
+  /** 21.10 Supply Caches: 진영마다 가진 마커 수 (선택 규칙을 켠 판만) */
+  caches?: Record<Side, number>;
   hedgehogs: Hedgehog[];
   ports: Record<HexId, PortState>;
   trainbusting: Trainbusting[];

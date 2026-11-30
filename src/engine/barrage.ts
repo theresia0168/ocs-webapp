@@ -7,11 +7,11 @@ import type { MapData, TerrainKey } from './mapdata';
 import { airbaseAt, combatUnitsAt, dgHex, hedgehogAt, logp, trimActiveAir, RuleError, unitById, type GameState } from './game';
 import { d6, roll2d6 } from './rng';
 import { currentStep, actingSide } from './sequence';
-import { applyStepLosses, loseStep, payBarrageSupply, type Ctx, type SupplyPlan } from './supply';
+import { applyStepLosses, hqThrowingTo, loseStep, payBarrageSupply, type Ctx, type SupplyPlan } from './supply';
 import {
   BARRAGE_COLUMNS, BARRAGE_TABLE, densityShift, FACILITY_COLUMNS, FACILITY_TABLE, shipToShore,
 } from '../rules/ocs43-charts';
-import { currentRE, face, isCombatUnit, isMultiShip, onMap, otherSide, stepsLeft, type Side, type Unit } from './units';
+import { currentRE, face, fmtTokens, isCombatUnit, isMultiShip, onMap, otherSide, stepsLeft, type Side, type Unit } from './units';
 
 export type FireType = 'artillery' | 'air' | 'naval';
 
@@ -215,7 +215,7 @@ export function resolveFacilityBarrage(s: GameState, ctx: Ctx, hex: HexId, stren
 
 // ---------------- 포병 포격 (10.1) ----------------
 
-export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex: HexId, target: 'units' | FacilityTarget = 'units', plan?: SupplyPlan): void {
+export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex: HexId, target: 'units' | FacilityTarget = 'units', plan?: SupplyPlan, shells = 0): void {
   const step = currentStep(s.pos);
   if (!['cb.barrage', 're.barrage', 'ex.barrage'].includes(step.id)) throw new RuleError('포병은 전투 페이즈·반응·돌파 페이즈의 포격 단계에만 (10.0e C·D·E)');
   if (target === 'trainbusting') throw new RuleError('항공 저지은 항공 임무만');
@@ -238,7 +238,19 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
     strength += u.mode === 'dg' ? b / 2 : b; // 5.10b A
   }
   const cost = target === 'units' ? barrageCost(strength) : FACILITY_COLUMNS[colIndex(FACILITY_COLUMNS, strength)]!.costT;
-  logp(s, payBarrageSupply(s, ctx, firers, cost, plan));
+  // 21.10a Shells: 사령부가 던지는 포격 보급을 보급 캐시 마커로 — 마커 하나에 2T (남는 것은 돌려주지 않음)
+  let pay = cost, shellNote = '';
+  if (shells > 0) {
+    if (!coreOn(s, '21.10')) throw new RuleError('보급 캐시는 선택 규칙 21.10을 켠 판에서만');
+    if (target !== 'units') throw new RuleError('보급 캐시(Shells)는 유닛 포격에만 (21.10a)');
+    if ((s.caches?.[side] ?? 0) < shells) throw new RuleError(`보급 캐시 마커가 ${s.caches?.[side] ?? 0}개뿐 (21.10)`);
+    const hq = hqThrowingTo(s, ctx.map, side, firers.map((u) => u.hex!));
+    if (!hq) throw new RuleError('보급 캐시(Shells)는 모든 포병에게 보급을 던질 수 있는 아군 사령부가 있어야 함 (21.10a)');
+    pay = Math.max(0, cost - 2 * shells);
+    s.caches![side] -= shells;
+    shellNote = `보급 캐시 ${shells}개 (Shells, ${hq} — 21.10a) ${fmtTokens(Math.min(cost, 2 * shells))}`;
+  }
+  logp(s, pay > 0 ? payBarrageSupply(s, ctx, firers, pay, plan) + (shellNote ? ` + ${shellNote}` : '') : `포격 보급 ${fmtTokens(cost)}: ${shellNote}`);
   for (const u of firers) u.fired = true;
   s.barragedHexes.push(hex);
   if (target === 'units') resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), spotNote: noSpotterReason(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), firers: firers.map((u) => u.name) });

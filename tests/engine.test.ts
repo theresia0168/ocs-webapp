@@ -329,6 +329,18 @@ describe('포격·항공·상륙', () => {
     expect(g.log.some((l) => l.startsWith('포격 5.08'))).toBe(true);
     expect(() => Actions.artillery(ctx, g, ['art'], '5.08')).toThrow(RuleError);
   });
+  it('21.10a Shells: 사령부가 던지는 포격에 보급 캐시 하나 = 2T, 사령부 없으면 불가', () => {
+    const { ctx, s } = mk();
+    let g = goto(ctx, s, 'cb.barrage');
+    g.optionals = ['21.10']; g.caches = { allied: 1, axis: 1 };
+    expect(() => Actions.artillery(ctx, structuredClone(g), ['art'], '5.08', 'units', undefined, 1)).toThrow(/사령부/);
+    const hq = makeUnit({ id: 'hq', side: 'allied', name: 'HQ', kind: 'hq', faces: { combat: { strength: 1, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 3 }, move: { strength: 1, attackCapable: false, ma: 6, mobility: 'truck', throwRange: 3 } } }, '5.05');
+    g.units.push(hq);
+    const h = Actions.artillery(ctx, g, ['art'], '5.08', 'units', undefined, 1);
+    expect(h.dumps[0]!.tokens).toBe(7); // 3T − 캐시 2T = 1T
+    expect(h.caches!.allied).toBe(0);
+    expect(h.log.join(' ')).toMatch(/21\.10a/);
+  });
   it('포격 목표 헥스 먼저: 사거리 안 적 헥스와 쏠 수 있는 포병, 쏜 뒤에는 빠짐', async () => {
     const { barrageTargetHexes, artilleryIssue } = await import('../src/engine/barrage');
     const { ctx, s } = mk();

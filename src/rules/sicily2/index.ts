@@ -243,6 +243,7 @@ function beforeArrivals(s: GameState, side: Side): { title: string; lines: strin
 export const SICILY2_RULES: GameRules = {
   ruleNames: { label: 'Sicily II', short: '시칠리아', names: SICILY2_RULE_NAMES },
   id: 'sicily2',
+  supplyCaches: () => 1, // 21.10 변경 노트: Sicily '1'
   name: 'Sicily II',
   supplySources,
   alwaysSupplied,

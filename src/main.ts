@@ -16,7 +16,7 @@ import { eachPreview, type EachItem } from './engine/commands';
 import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, towsGlider, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue, replEntryHexes, replCountersAt } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
-import { attackCostFn, independentsOnly, isDivisional, defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet, drawPath } from './engine/supply';
+import { attackCostFn, hqThrowingTo, independentsOnly, isDivisional, defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet, drawPath } from './engine/supply';
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit, landedTransportBlock, hasZoc,
@@ -91,6 +91,8 @@ try { viewShow = JSON.parse(localStorage.getItem('ocs.view') ?? '{}') as ViewSho
 let chipLevel: 'all' | 'key' | 'none' = 'all';
 try { const v = localStorage.getItem('ocs.chips'); if (v === 'key' || v === 'none') chipLevel = v; } catch { /* 저장소 없음 */ }
 let showSupply = false;
+/** 21.10a 이번 포격에 쓸 보급 캐시 수 (포격 창) */
+let shellsN = 0;
 /** 여러 개 고르기 (휴대폰처럼 Ctrl·Shift가 없을 때): 켜면 클릭 = Ctrl+클릭 */
 let multiMode = false;
 /** 마지막 누르기가 손가락·펜인지 (휴대폰·태블릿): 스택을 누르면 펼친 칸이 열리고, 칸에서는 누를 때마다 넣고 빼기 */
@@ -2176,7 +2178,13 @@ function barragePanel(t: BarrageTarget, side: Side): string {
     + (aRows ? `<div class="muted">포병 (같은 진영만 한 번에, 1.8a)</div>${aRows}` : '')
     + (arts.length ? (() => {
       // 10.1b 보급원 표: 모두가 직접 닿는 저장소 하나, 또는 사령부 하나를 거친 저장소들. 유닛 포격만 (시설 포격은 비용이 달라 자동)
-      const cost = barrageCost(aStr);
+      const full = barrageCost(aStr);
+      // 21.10a Shells: 보급 캐시 마커 하나당 2T (사령부가 모든 포병에게 던질 수 있을 때)
+      const have = coreOn(game, '21.10') ? game.caches?.[side] ?? 0 : 0;
+      const shq = have ? hqThrowingTo(game, map, side, arts.map((u) => u.hex!)) : null;
+      if (!shq || shellsN > have) shellsN = shq ? Math.min(shellsN, have) : 0;
+      const cost = Math.max(0, full - 2 * shellsN);
+      const shellRow = have ? `<div class="btns" style="align-items:center">${shq ? `🎯 보급 캐시 (Shells, 21.10a) ${btn('−', 'shells:-')}<b>${shellsN}</b>${btn('+', 'shells:+')}<span class="muted">가진 ${have}개 · 1개당 2T · ${esc(shq)}가 던짐</span>` : `<span class="muted">🎯 보급 캐시 ${have}개 — 모든 포병에게 보급을 던질 아군 사령부가 없어 못 씀 (21.10a)</span>`}</div>` : '';
       const src = barrageSupplySources(game, ctx, arts);
       const rows = new Map<string, SupRow>();
       for (const d of src.direct) rows.set(d.id, { id: d.id, hex: dumpHex(game, d) ?? '?', tokens: d.unlimited ? 999 : d.tokens, direct: true, via: [] });
@@ -2184,9 +2192,10 @@ function barragePanel(t: BarrageTarget, side: Side): string {
         const r = rows.get(d.id) ?? rows.set(d.id, { id: d.id, hex: dumpHex(game, d) ?? '?', tokens: d.unlimited ? 999 : d.tokens, direct: false, via: [] }).get(d.id)!;
         const hx = U(h.hq)?.hex; if (hx && !r.via.includes(hx)) r.via.push(hx);
       }
-      const def = defaultBarragePlan(game, ctx, arts, cost);
-      const tb = supplyTable(`B|${t.hex}|${arts.map((u) => u.id).join(',')}`, [...rows.values()].sort((a, b) => a.tokens - b.tokens), def ?? {}, cost, true, '포격 보급원 (저장소 하나에서 직접, 또는 사령부 하나를 거쳐 — 10.1b)');
-      return `<div>포병 포격력 <b>${aStr}</b> · 보급 ${fmtTokens(cost)}${def ? '' : ' · <span class="bad">한 저장소·사령부에서 낼 수 없음</span>'}</div>${tb.html}`
+      const def = cost > 0 ? defaultBarragePlan(game, ctx, arts, cost) : {};
+      const tb0 = supplyTable(`B|${t.hex}|${arts.map((u) => u.id).join(',')}`, [...rows.values()].sort((a, b) => a.tokens - b.tokens), def ?? {}, cost, true, '포격 보급원 (저장소 하나에서 직접, 또는 사령부 하나를 거쳐 — 10.1b)');
+      const tb = cost > 0 ? tb0 : { html: '', ok: true };
+      return `<div>포병 포격력 <b>${aStr}</b> · 보급 ${fmtTokens(cost)}${shellsN ? ` (원래 ${fmtTokens(full)} − 캐시 ${shellsN}개)` : ''}${def ? '' : ' · <span class="bad">한 저장소·사령부에서 낼 수 없음</span>'}</div>${shellRow}${tb.html}`
         + `<div class="btns">${tb.ok ? btn(`${t.hex} 포병 포격 (${arts.length})`, 'art:units') : '<button disabled title="보급원에서 낼 양의 합을 맞추세요">포격: 보급 합을 맞추세요</button>'}${btn('항구 포격', 'art:port', '시설 포격 보급은 자동으로 냄')}${btn('항공 기지 포격', 'art:airbase', '시설 포격 보급은 자동으로 냄')}</div>`;
     })() : '')
     + (mixA || mixS ? '<div class="bad">진영이 섞여 있음 — 한 포격에는 같은 진영만 (Sicily II 1.8a). 한쪽 체크를 푸세요</div>' : '')
@@ -4231,6 +4240,7 @@ async function onAct(a: string): Promise<void> {
     }
     case 'selnone': sel.clear(); selAir.clear(); selShip.clear(); render(); break;
     case 'recon': run(cmd('recon', x!, y!)); render(); break;
+    case 'shells': shellsN = Math.max(0, shellsN + (x === '+' ? 1 : -1)); supPlan = null; render(); break;
     case 'dockall': case 'docknone': {
       // 펼친 칸의 아군 카운터를 모두 넣기 / 모두 빼기
       const kind = view.state.expandedKind ?? 'ground', set = dockSet(kind), on = a === 'dockall';
@@ -4252,7 +4262,7 @@ async function onAct(a: string): Promise<void> {
       const bt = selHex ? barrageTargets().get(selHex) : undefined;
       const ids = (bt ? bt.arts.filter((u) => sel.has(u.id)) : selUnits().filter((u) => (face(u).barrage ?? 0) > 0)).map((u) => u.id);
       const bplan = x === 'units' && supPlan && supKey === `B|${selHex}|${ids.join(',')}` ? supPlan : undefined;
-      if (run(cmd('artillery', ids, selHex!, x as 'units', bplan))) { for (const id of ids) sel.delete(id); supPlan = null; }
+      if (run(cmd('artillery', ids, selHex!, x as 'units', bplan, x === 'units' ? shellsN : 0))) { for (const id of ids) sel.delete(id); supPlan = null; shellsN = 0; }
       render(); break;
     }
     case 'nav': run(cmd('naval', [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;
