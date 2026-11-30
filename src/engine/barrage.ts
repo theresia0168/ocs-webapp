@@ -176,7 +176,7 @@ export function resolveFacilityBarrage(s: GameState, ctx: Ctx, hex: HexId, stren
       for (const a of s.aircraft) {
         if (a.dead || a.base !== hex || a.side === bySide) continue;
         const die = d6(s.rng);
-        if (die >= res.planeCheck) { a.stepsLost = (a.stepsLost + 1) as 0 | 1 | 2; if (a.stepsLost >= 2) { a.dead = true; a.base = null; } effect += ` · ${a.name} 손실(${die})`; }
+        if (die >= res.planeCheck) { a.stepsLost = (a.stepsLost + 1) as 0 | 1 | 2; if (a.stepsLost >= 2) { a.dead = true; a.base = null; } effect += ` · ${a.name} ${a.dead ? '격파' : '1스텝 손실'} (주사위 ${die})`; }
       }
     }
   } else {

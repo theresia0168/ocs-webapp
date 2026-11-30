@@ -90,6 +90,32 @@ describe('ALT 상륙으로 적 항공 기지 노획 (9.14f)', () => {
   });
 });
 
+describe('ALT 묶음마다 (18.5f)', () => {
+  it('수정치는 묶음마다 따로 받고, 실패·혼합 묶음 몫만큼 상륙정이 줄어듦', async () => {
+    const { amphibiousLanding } = await import('../src/engine/logistics');
+    const s = structuredClone(start());
+    const lc = s.ships.find((x) => x.hex === FF && x.side === 'allied' && /^Landing/.test(x.name))!;
+    const { cargoRE } = await import('../src/engine/units');
+    // 3 RE 묶음이 둘 이상 되게 (18.5f B) — 박스의 연합 전투 유닛을 3 RE가 넘을 때까지
+    const pool = s.units.filter((u) => u.side === 'allied' && u.hex === FF && u.kind !== 'transport' && cargoRE(u) > 0 && cargoRE(u) <= 3);
+    const cargo: typeof pool = []; let re = 0;
+    for (const u of pool) { if (re > 3) break; cargo.push(u); re += cargoRE(u); }
+    expect(re).toBeGreaterThan(3);
+    lc.capacity = 6; lc.cargoUnits = cargo.map((u) => u.id); lc.cargoTokens = 0;
+    for (const u of cargo) { u.hex = null; (u as { onShip?: string }).onShip = lc.id; }
+    const hex = '37.08'; lc.hex = hex;
+    const seen: string[][] = [];
+    // 첫 묶음은 무조건 성공(+20), 둘째 묶음은 무조건 실패(-20)
+    const rules = { ...SICILY2_RULES, altModifiers: (_s: GameState, _m: unknown, _h: string, _sd: string, g: { id: string }[]) => { seen.push(g.map((u) => u.id)); return seen.length === 1 ? [['첫 묶음', 20]] as Array<[string, number]> : [['둘째 묶음', -20]] as Array<[string, number]>; } };
+    const r = amphibiousLanding(s, { map, rules } as Ctx, lc.id, hex);
+    expect(r.loads).toBeGreaterThanOrEqual(2);
+    expect(seen.length).toBe(r.loads); // 묶음마다 한 번씩
+    expect(r.rolls[0]!.res).toBe('ok'); expect(r.rolls[1]!.res).toBe('fail');
+    expect(lc.dead).toBeFalsy();
+    expect(lc.capacity).toBe(6 - Math.round(6 / r.loads)); // 실패 묶음 몫만 파괴
+  });
+});
+
 describe('도착 전 증원 (13.6)', () => {
   it('arrivesTurn이 남은 유닛은 수송·이동 명령에 쓸 수 없음', () => {
     const s = structuredClone(start());

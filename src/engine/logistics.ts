@@ -567,8 +567,7 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
   // 지형: 가장 어려운 것 (18.5f A)
   const key = altTerrainKey(ctx, hex);
   const [failMax, mixedMax] = ctx.rules.alt[key] ?? ctx.rules.alt['open']!;
-  const mods = ctx.rules.altModifiers(s, ctx.map, hex, lc.side, cargo);
-  const drm = mods.reduce((a, [, v]) => a + v, 0);
+  // 수정치는 묶음(ALT 굴림 한 번)마다 — 예: '짐이 모두 코만도·해병이면 +1'은 그 묶음의 짐만 봄 (같은 헥스의 다른 묶음 때문에 빠지지 않게)
   // 3 RE 묶음마다 굴림 (18.5f B)
   const groups: Unit[][] = [];
   let cur: Unit[] = [], re = 0;
@@ -578,6 +577,8 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
   let bad = 0;
   const rolls: AltRoll[] = [];
   for (const g of groups) {
+    const mods = ctx.rules.altModifiers(s, ctx.map, hex, lc.side, g);
+    const drm = mods.reduce((a, [, v]) => a + v, 0);
     const rr = roll2d6(s.rng);
     const r = rr.total + drm;
     const res = r <= failMax ? 'fail' : r <= mixedMax ? 'mixed' : 'ok';
@@ -616,7 +617,13 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
     lc.cargoTokens = 0;
   }
   lc.cargoUnits = [];
-  if (lcLost) {
+  // ALT 표: 실패·혼합 묶음을 실은 상륙정은 파괴 — 전부가 아니면 그 몫(묶음 수 비례)만큼 상륙정 포인트를 줄임 (18.5f B·C)
+  if (bad && !lcLost && lc.capacity && !lc.dukwUnitId) {
+    const cut = Math.max(1, Math.round((lc.capacity * bad) / groups.length));
+    lc.capacity -= cut;
+    logp(s, `  상륙정 ${cut}포인트 파괴 — 실패·혼합 묶음 ${bad}/${groups.length} 몫 (ALT 표, 18.5f)${lc.capacity <= 0 ? ' — 상륙정 모두 잃음' : ` → 남은 ${lc.capacity}포인트`}`);
+  }
+  if (lcLost || (lc.capacity !== undefined && lc.capacity <= 0 && bad)) {
     // 앞선 ALT 뒤 상륙정에 남겨 둔 보급(onUnitId = 상륙정)도 상륙정과 함께 잃음 — 기록 없이 사라지지 않게
     const aboard = s.dumps.filter((d) => d.onUnitId === lc.id && d.tokens > 0);
     const t = aboard.reduce((a, d) => a + d.tokens, 0);
