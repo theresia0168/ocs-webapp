@@ -8,15 +8,19 @@
 // 카운터의 이동력이 0이라 전에는 열차포를 전혀 옮길 수 없었다. 여기서는 할 일 패널의 버튼으로 옮긴다 (유닛 → 도착 헥스 고르기).
 // 가정: '아군 철도 헥스'는 엔진의 철도망과 같다 — 지금 헥스에서 철도 헥스변으로 이어지고 적 전투 유닛·적 ZOC·적이 차지한 헥스를 지나지 않는 곳.
 //   적 ZOC 안에 있는 열차포는 움직이지 못한다 (철도 수송 13.3e와 같게).
-// 아직 안 넣은 것: 도라를 전투 모드로 되돌리는 조건(정리 페이즈에 자동으로 되돌리지 않는다 — 직접 뒤집을 것),
-//   도라의 포격 제한·포격표 칸·진지 레벨 깎기 (1.12h 3·4).
+//   도라의 나머지 (1.12h 2–4)도 여기:
+//   2) 전투 모드로는 할 일 칸의 버튼으로만 (엔진 훅 orientBlocked가 보통 뒤집기를 막는다) — 하차 가능 헥스 · 전투 모드 독일 RR 대대와 4턴 연속 같은 헥스 · 1 SP.
+//   3) 전투 페이즈의 포격 단계에만 쏜다 (barrageBlocked). 4) 포격표 69-116 칸 고정·칸 이동 없음 (barrageColumn), 숫자 결과만큼 진지 레벨을 깎는다 (afterBarrage).
+// 가정: '4턴 연속'은 함께 있기 시작한 턴에서 4턴이 지난 것 (턴 차 ≥ 4). 도라는 다른 포병과 한 포격에 섞지 못한다 (칸이 고정이라).
+//   RR 대대 = 이름이 'RR Bn'으로 끝나는 독일 유닛. 1 SP는 도라의 헥스에서 끌어올 수 있는 보급에서.
 
 import type { GameRules, GameState, TitleTodo } from '../../engine/game';
 import { logp, RuleError } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { currentStep, phasingSide } from '../../engine/sequence';
-import { railNetwork } from '../../engine/supply';
+import { lowerHedgehog } from '../../engine/logistics';
+import { accessibleDumps, payTokens, railCargoNet, railNetwork, totalTokens } from '../../engine/supply';
 import { onMap, type Side, type Unit } from '../../engine/units';
 import { cbOutsideArea } from './area';
 import { cbMarkers, cbPeek, cbRailBound } from './state';
@@ -92,9 +96,96 @@ export function railGunTodo(s: GameState, ctx: Ctx): TitleTodo[] {
   }];
 }
 
+// ---------------- 1.12h 도라 ----------------
+
+export const DORA_CMD = 'cbDoraDeploy';
+export const DORA_TURNS = 4;
+const DORA_COL = 69; // 포격표 69-116 칸
+const isRrBn = (u: Unit): boolean => u.side === 'axis' && /^Ge .* RR Bn$/.test(u.name);
+const doraOf = (s: GameState): Unit | undefined => s.units.find((u) => isDora(u) && !u.dead && onMap(u));
+
+/** 4) 포격표 칸 고정 (엔진 훅 barrageColumn) */
+export const doraColumn: NonNullable<GameRules['barrageColumn']> = (_s, m) =>
+  m.firers.length === 1 && isDora(m.firers[0]!) && m.firers[0]!.orientation === 'combat' ? { strength: DORA_COL, noShifts: true, why: '도라: 69-116 칸 고정, 칸 이동 없음 (1.12h)' } : null;
+
+/** 3) 도라의 포격을 막는 이유 (엔진 훅 barrageBlocked에 더한다) */
+export function doraBarrageBlocked(s: GameState, m: { firers: Unit[] }): string | null {
+  const d = m.firers.find(isDora);
+  if (!d) return null;
+  if (m.firers.length > 1) return '도라는 다른 포병과 한 포격에 합치지 못함 — 혼자 쏜다 (1.12h: 69-116 칸 고정)';
+  if (d.orientation !== 'combat') return '도라는 전투 모드일 때만 쏜다 (1.12h) — RR 면으로는 포격 불가';
+  if (currentStep(s.pos).id !== 'cb.barrage') return '도라는 전투 페이즈에만 쏜다 — 반응·돌파 페이즈 불가 (1.12h)';
+  return null;
+}
+
+/** 4) 숫자 결과만큼 목표 헥스의 진지 레벨을 깎는다 (엔진 훅 afterBarrage) */
+export const doraAfterBarrage: NonNullable<GameRules['afterBarrage']> = (s, ctx, m) => {
+  if (!m.firers.some(isDora) || m.steps < 1) return;
+  const n = lowerHedgehog(s, ctx, m.hex, m.steps);
+  return n > 0 ? [`도라: ${m.hex}의 진지 레벨 ${n} 깎음 (1.12h)`] : undefined;
+};
+
+/** 2) 보통 뒤집기로는 전투 모드가 못 된다 (엔진 훅 orientBlocked) */
+export const doraOrientBlocked: NonNullable<GameRules['orientBlocked']> = (_s, u, to) =>
+  isDora(u) && to === 'combat' ? "도라는 할 일 칸의 '도라 전투 모드로' 버튼으로만 전투 모드가 됨 (1.12h — 하차 가능 헥스, RR 대대와 4턴, 1 SP)" : null;
+
+const cargoMemo = new WeakMap<GameState, Set<HexId>>();
+const detrainable = (s: GameState, ctx: Ctx): Set<HexId> => {
+  let d = cargoMemo.get(s);
+  if (!d) cargoMemo.set(s, (d = railCargoNet(s, ctx, 'axis').detrainable));
+  return d;
+};
+
+/** 도라를 지금 전투 모드로 못 바꾸는 이유 (null = 가능) */
+export function doraProblem(s: GameState, ctx: Ctx): string | null {
+  const d = doraOf(s);
+  if (!d) return '지도 위에 도라가 없음';
+  if (d.orientation === 'combat') return '도라는 이미 전투 모드';
+  if (!inOwnMove(s, 'axis')) return '추축 이동 페이즈에만';
+  if (d.moved) return '이번 페이즈에 움직인 도라는 전투 모드로 못 바꿈';
+  if (!detrainable(s, ctx).has(d.hex!)) return '하차 가능 헥스가 아님 (보급원까지 철도로 이어져야 함)';
+  const t = cbPeek(s)?.dora;
+  const turns = t && t.hex === d.hex ? s.pos.turn - t.since : 0;
+  if (!t || t.hex !== d.hex) return '전투 모드 독일 RR 대대가 같은 헥스에 없음';
+  if (turns < DORA_TURNS) return `RR 대대와 함께 있은 지 ${turns}턴 — ${DORA_TURNS}턴 연속이어야 함`;
+  if (totalTokens(accessibleDumps(s, ctx, 'axis', d.hex!, d)) < 4) return '쓸 수 있는 보급이 1 SP에 못 미침';
+  return null;
+}
+
+/** 도라를 전투 모드로 (1 SP 지불) */
+export function doraDeploy(s: GameState, ctx: Ctx): void {
+  const why = doraProblem(s, ctx);
+  if (why) throw new RuleError(`도라: ${why} (1.12h)`);
+  const d = doraOf(s)!;
+  if (!payTokens(accessibleDumps(s, ctx, 'axis', d.hex!, d), 4)) throw new RuleError('도라: 보급 1 SP를 낼 수 없음 (1.12h)');
+  d.orientation = 'combat';
+  logp(s, `도라를 전투 모드로 (${d.hex}) — 1 SP 지불 (1.12h). 전투 페이즈에 69-116 칸으로 포격`);
+}
+
+/** 할 일 칸: 추축 이동 페이즈에 RR 면의 도라가 지도에 있으면 조건과 버튼 */
+export function doraTodo(s: GameState, ctx: Ctx): TitleTodo[] {
+  const d = doraOf(s);
+  if (!d || d.orientation === 'combat' || !inOwnMove(s, 'axis')) return [];
+  const why = doraProblem(s, ctx);
+  return [{
+    side: 'axis',
+    text: why ? `도라(${d.hex})는 아직 전투 모드로 못 바꿈 — ${why} (1.12h)` : `도라(${d.hex})를 전투 모드로 바꿀 수 있음 — 1 SP (1.12h)`,
+    note: '도라가 전투 모드가 되려면: 하차 가능 헥스에 있고, 전투 모드 독일 RR 대대와 그 헥스에 4턴 연속 쌓여 있었고, 1 SP를 낸다. 전투 모드의 도라는 전투 페이즈에만 포격표 69-116 칸으로 쏘고, 숫자 결과만큼 목표의 진지 레벨을 깎는다.',
+    buttons: why ? [] : [{ label: '도라 전투 모드로 (1 SP)', cmd: DORA_CMD, args: [], hexes: [d.hex!] }],
+  }];
+}
+
 export const railGunsFeature: CbFeature = {
   name: '1.12g 열차포',
   onStepEnter(s) {
+    // 1.12h 2: 도라가 전투 모드 독일 RR 대대와 같은 헥스에 있기 시작한 턴을 적어 둔다 (헥스가 바뀌거나 대대가 없으면 처음부터)
+    const d = doraOf(s);
+    if (d || cbPeek(s)?.dora) {
+      const ok = !!d && s.units.some((x) => x.hex === d.hex && !x.dead && isRrBn(x) && x.orientation === 'combat');
+      const cur = cbPeek(s)?.dora;
+      if (!ok) { if (cur) cbMarkers(s).dora = undefined; }
+      else if (!cur || cur.hex !== d!.hex) cbMarkers(s).dora = { hex: d!.hex!, since: s.pos.turn };
+    }
     // 정리 페이즈: 움직인 열차포를 포격력이 있는 면으로 되돌린다 (도라는 조건이 따로 있어 목록에 넣지 않는다)
     const ids = cbPeek(s)?.railGunsMoved;
     if (!ids?.length || currentStep(s.pos).id !== 'cleanup') return;

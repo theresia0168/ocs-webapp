@@ -81,7 +81,7 @@ import { sovietArtilleryBlocked } from './sovietArtillery';
 import { stalinFeature } from './stalin';
 import { startDatesFeature } from './startDates';
 import { strategicFeature } from './strategic';
-import { RAILGUN_CMD, railGunMove, railGunsFeature, railGunTodo } from './railGuns';
+import { DORA_CMD, doraAfterBarrage, doraBarrageBlocked, doraColumn, doraDeploy, doraOrientBlocked, doraTodo, RAILGUN_CMD, railGunMove, railGunsFeature, railGunTodo } from './railGuns';
 import { cbPlanMainEffort, cbRailCapOf, cbSeaCapOf, cbSupplyCaches, MAIN_EFFORT_CMD, mainEffortTodo, supplyTableFeature } from './supplyTable';
 import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
@@ -100,7 +100,7 @@ export { cbDate } from './calendar';
 export { cbMarkers, type CbArea, type CbMapSet, type CbMarkers, type CbScenarioInfo } from './state';
 export { cbPlayArea, setCbPlayArea } from './area';
 export { CB_GROUND, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain, type CbWeather } from './weather';
-export { RAILGUN_CMD, railGunMove, railGunTargets, railGunTodo, railGunsReady } from './railGuns';
+export { RAILGUN_CMD, railGunMove, railGunTargets, railGunTodo, railGunsReady, DORA_CMD, DORA_TURNS, doraProblem, doraDeploy, doraTodo, doraBarrageBlocked } from './railGuns';
 export { cbSupplyCaches } from './supplyTable';
 export { cbFullCampaign, cbMainEffortNext, cbMainEffortOf, mainEffortTodo, MAIN_EFFORT_CMD, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbEconomyMods, baskunchakLine } from './supplyTable';
 export { artyRebuildProblem, truckLossProblem, cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, secondReplProblem, type CbRepl } from './repls';
@@ -246,7 +246,7 @@ export const CBGB2_RULES: GameRules = {
   // 자유 배치 (freeSetup.ts): 책의 조건을 아는 시나리오는 다 놓아야 그 진영의 배치를 마친다. 자동 배치는 조건에 맞는 헥스에 고르게
   autoSetupMapFirst: true, // 항공기 자동 배치: 지도 위 기지 먼저, 니콜라예프·남쪽 끝 박스는 다 찼을 때만
   setupBlock: (s, side) => freeSetupBlock(s, side),
-  titleTodos: (s, ctx) => [...freeSetupTodo(s), ...arrivalsTodo(s), ...emergencyTodo(s), ...mainEffortTodo(s), ...railGunTodo(s, ctx)],
+  titleTodos: (s, ctx) => [...freeSetupTodo(s), ...arrivalsTodo(s), ...emergencyTodo(s), ...mainEffortTodo(s), ...railGunTodo(s, ctx), ...doraTodo(s, ctx)],
   // 증원표의 증원 박스 옆 설명 (1.8): 그 진영의 증원이 지금 들어올 수 있는 곳 — 가장자리, 열린 진입 도시, 소련은 제한 진입점의 한도와 남쪽 끝 박스
   arrivalWhere(s, box, side) {
     const map = cbMap();
@@ -279,6 +279,7 @@ export const CBGB2_RULES: GameRules = {
     if (id === ARRIVAL_SOUTH_CMD) { arrivalToSouthBox(s, String(args[0] ?? '')); return; } // 1.8b 6
     if (id === ARRIVAL_DECLINE_CMD) { arrivalDecline(s, String(args[0] ?? '')); return; } // 선택 증원 받지 않기
     if (id === MAIN_EFFORT_CMD) { cbPlanMainEffort(s, args[0] === 'axis' ? 'axis' : 'allied', String(args[1] ?? '')); return; } // 1.5a 다음 달 주공
+    if (id === DORA_CMD) { doraDeploy(s, ctx); return; } // 1.12h 도라를 전투 모드로
     if (id === RAILGUN_CMD) { railGunMove(s, ctx, String(args[0] ?? ''), String(args[1] ?? '')); return; } // 1.12g 열차포의 철도 이동
     if (id === EMERGENCY_CMD) { emergencyRelease(s, String(args[0] ?? ''), String(args[1] ?? '')); return; } // 1.14 비상 증원 방출
     if (id !== FREE_AUTO_CMD) throw new RuleError(`모르는 명령: ${id}`);
@@ -313,7 +314,8 @@ export const CBGB2_RULES: GameRules = {
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다
   railBlocked: (s, m) => noRetreatBlocks(s, m) ?? stalingradWorkerRail(m.units, m.to), // + 3.5g 스탈린그라드 노동자 부대는 도시를 못 떠난다
   unitForbiddenHex: stalingradWorkerBound, // 3.5g
-  barrageBlocked: sovietArtilleryBlocked,
+  barrageBlocked: (s, m) => sovietArtilleryBlocked(s, m) ?? doraBarrageBlocked(s, m), // 3.5e, 1.12h
+  barrageColumn: doraColumn, afterBarrage: doraAfterBarrage, orientBlocked: doraOrientBlocked, // 1.12h 도라
   seaCap: cbSeaCapOf,
   supplyCaches: cbSupplyCaches, // 21.10 (변경 노트: GBII 3, EatG 2, CB·주공 1)
   hipShootNationalities: ['German'], // 2.1 독일만. 3.4a 소련 공군은 불가

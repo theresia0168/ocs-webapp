@@ -10,12 +10,12 @@ import { MapData, type HexRecord, type TerrainFile } from '../src/engine/mapdata
 import { reachable, search, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, moveForbidden, type GameState } from '../src/engine/state';
 import { autoLoss as baseAutoLoss } from './sicily2-helpers';
-import { inTraceSupply, payDefenseSupply, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
+import { inTraceSupply, payDefenseSupply, railCargoNet, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
 import { currentRE, isCombatUnit, effectiveAR, effectiveMA, onMap } from '../src/engine/units';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { actingSide as actingSideOf, currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, RAILGUN_CMD, cbDate, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, RAILGUN_CMD, DORA_CMD, DORA_TURNS, doraProblem, cbDate, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, arrivalSupplyProblem, arrivalMust, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
@@ -3626,6 +3626,70 @@ describe('Case Blue + GBII 시나리오', () => {
       const st = sets(id) as string[];
       expect(n(id), id).toBe(st.length === 1 && st[0] === 'GBII' ? 3 : st.length === 1 && st[0] === 'EatG' ? 2 : 1);
     }
+  });
+
+  it('1.12h 도라: 전투 모드는 조건(하차 가능 헥스·RR 대대와 4턴·1 SP)을 채워 버튼으로만, 전투 페이즈에 69-116 칸 고정으로 쏘고 진지를 깎는다', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const dora = s.units.find((u) => u.name === 'Ge Dora RR Arty' && onMap(u))!;
+    expect(dora).toBeTruthy();
+    const other = s.units.find((u) => u.side === 'axis' && u.kind === 'artillery' && onMap(u) && u !== dora)!;
+    // 보통 뒤집기로는 전투 모드가 못 된다 (다른 유닛·이동 모드로는 상관없음)
+    expect(CBGB2_RULES.orientBlocked!(s, dora, 'combat')).toMatch(/1\.12h/);
+    expect(CBGB2_RULES.orientBlocked!(s, dora, 'move')).toBeNull();
+    expect(CBGB2_RULES.orientBlocked!(s, other, 'combat')).toBeNull();
+    // 포격표 칸: 전투 모드의 도라 혼자면 69 고정·칸 이동 없음, 다른 포병은 훅이 나서지 않는다
+    dora.orientation = 'combat';
+    const tgt = map.neighbors(dora.hex!)[0]!;
+    expect(CBGB2_RULES.barrageColumn!(s, { side: 'axis', firers: [dora], hex: tgt, target: 'units' })).toMatchObject({ strength: 69, noShifts: true });
+    expect(CBGB2_RULES.barrageColumn!(s, { side: 'axis', firers: [other], hex: tgt, target: 'units' })).toBeNull();
+    // 쏘는 때: 전투 페이즈의 포격 단계에만, 혼자서만
+    const stepTo = (id: string) => { let p = { ...s.pos, playerTurn: s.pos.firstPlayer === 'axis' ? 1 : 2, stepIndex: 0 } as GameState['pos']; for (let i = 0; i < 60 && currentStep(p).id !== id; i++) p = nextPos(p); s.pos = p; expect(currentStep(s.pos).id).toBe(id); };
+    stepTo('mv.move');
+    expect(CBGB2_RULES.barrageBlocked!(s, { side: 'axis', firers: [dora], hex: tgt })).toMatch(/전투 페이즈에만/);
+    stepTo('cb.barrage');
+    expect(CBGB2_RULES.barrageBlocked!(s, { side: 'axis', firers: [dora], hex: tgt })).toBeNull();
+    expect(CBGB2_RULES.barrageBlocked!(s, { side: 'axis', firers: [dora, other], hex: tgt })).toMatch(/혼자/);
+    dora.orientation = 'move';
+    expect(CBGB2_RULES.barrageBlocked!(s, { side: 'axis', firers: [dora], hex: tgt })).toMatch(/전투 모드일 때만/);
+    expect(CBGB2_RULES.barrageColumn!(s, { side: 'axis', firers: [dora], hex: tgt, target: 'units' })).toBeNull();
+    // 숫자 결과만큼 진지 레벨을 깎는다 (0이 되면 없어진다), 숫자 결과가 아니면 그대로
+    s.hedgehogs = s.hedgehogs.filter((h) => h.hex !== tgt);
+    s.hedgehogs.push({ ...(s.hedgehogs[0] ?? { side: 'allied' }), hex: tgt, level: 3, side: 'allied' } as GameState['hedgehogs'][number]);
+    const after = (steps: number) => CBGB2_RULES.afterBarrage!(s, ctx, { side: 'axis', firers: [dora], hex: tgt, target: 'units', result: steps ? String(steps) : 'DG', steps });
+    expect(after(0)).toBeUndefined();
+    expect(after(2)!.join(' ')).toMatch(/진지 레벨 2 깎음/);
+    expect(s.hedgehogs.find((h) => h.hex === tgt)!.level).toBe(1);
+    after(2);
+    expect(s.hedgehogs.some((h) => h.hex === tgt)).toBe(false);
+    expect(CBGB2_RULES.afterBarrage!(s, ctx, { side: 'axis', firers: [other], hex: tgt, target: 'units', result: '1', steps: 1 })).toBeUndefined();
+    // 전투 모드로 바꾸기: 추축 이동 페이즈, 하차 가능 헥스, RR 대대와 4턴, 1 SP
+    stepTo('mv.move');
+    const home = [...railCargoNet(s, ctx, 'axis').detrainable].find((h) => !s.units.some((u) => u.hex === h))!;
+    expect(home).toBeTruthy();
+    dora.hex = home; dora.moved = false;
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('1.12g'))!;
+    feat.onStepEnter!(s);
+    expect(doraProblem(s, ctx)).toMatch(/RR 대대가 같은 헥스에 없음/);
+    const rr = s.units.find((u) => /^Ge .* RR Bn$/.test(u.name))!;
+    rr.hex = home; rr.dead = false; rr.orientation = 'combat';
+    feat.onStepEnter!(s);
+    expect(cbMarkers(s).dora).toEqual({ hex: home, since: s.pos.turn });
+    expect(doraProblem(s, ctx)).toMatch(/0턴/);
+    cbMarkers(s).dora!.since = s.pos.turn - DORA_TURNS;
+    s.dumps = s.dumps.filter((d) => d.hex !== home);
+    const todoText = () => CBGB2_RULES.titleTodos!(s, ctx).find((t) => /도라/.test(t.text))!;
+    if (doraProblem(s, ctx)) { expect(doraProblem(s, ctx)).toMatch(/1 SP에 못 미침/); expect(todoText().buttons.length).toBe(0); }
+    s.dumps.push({ id: 'DX', side: 'axis', hex: home, tokens: 8 } as GameState['dumps'][number]);
+    expect(doraProblem(s, ctx)).toBeNull();
+    expect(todoText().buttons[0]!.cmd).toBe(DORA_CMD);
+    const s2 = applyCommand(ctx, s, cmd('titleCmd', DORA_CMD));
+    expect(s2.units.find((u) => u.id === dora.id)!.orientation).toBe('combat');
+    expect(s2.dumps.filter((d) => d.side === 'axis').reduce((a, d) => a + d.tokens, 0)).toBe(s.dumps.filter((d) => d.side === 'axis').reduce((a, d) => a + d.tokens, 0) - 4);
+    expect(CBGB2_RULES.titleTodos!(s2, ctx).some((t) => /도라/.test(t.text))).toBe(false);
+    // RR 대대가 떠나면 처음부터
+    rr.hex = null;
+    feat.onStepEnter!(s);
+    expect(cbMarkers(s).dora).toBeUndefined();
   });
 
   it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {
