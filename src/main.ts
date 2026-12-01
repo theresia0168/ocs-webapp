@@ -3153,7 +3153,10 @@ function renderCombatFight(): void {
   let lossSide: 'a' | 'd' | null = null, lossIds: string[] = [], lossN = 0, lossAr = '';
   if (live && mine && p.stage === 'attacker') { const ph = phaseOf('attacker'); lossSide = 'a'; lossIds = p.attackerIds.filter((id) => !U(id).dead); lossN = ph === 'loss' ? r.attacker.loss : ph === 'option' ? r.attacker.option : 0; lossAr = p.arAttacker; }
   if (live && mine && p.stage === 'defender') { const ph = phaseOf('defender'); lossSide = 'd'; lossIds = p.defenderIds.filter((id) => { const u = U(id); return u && !u.dead && u.hex === p.defenderHex; }); lossN = ph === 'loss' ? r.defender.loss : ph === 'option' ? r.defender.option : 0; lossAr = p.arDefender; }
-  const ordering = !!lossSide && lossN >= 2 && lossIds.length > 1;
+  // 고를 것이 있을 때: 이번 단계 손실 + 이미 앞 단계(L)에서 잃은 스텝이 2 이상 — 첫 스텝은 AR 유닛(9.11c)이 입으므로,
+  // L로 AR 유닛이 이미 잃었으면 옵션 손실 한 스텝도 소유자가 고름 (9.11a)
+  const priorLoss = lossSide && (lossSide === 'a' ? phaseOf('attacker') : phaseOf('defender')) === 'option' ? (lossSide === 'a' ? r.attacker.loss : r.defender.loss) : 0;
+  const ordering = !!lossSide && lossN + priorLoss >= 2 && lossIds.length > 1;
   if (ordering) ensureLoss(lossIds, lossAr);
   const orderOf = (id: string) => (id === lossAr ? 1 : lossOrder.indexOf(id) + 2);
   const advancing = live && mine && p.stage === 'advance';
@@ -3278,7 +3281,7 @@ function renderCombatFight(): void {
     const o = rr.option;
     const alive = (isA ? p.attackerIds : p.defenderIds).map(U).filter((u) => u && !u.dead && (isA || u.hex === p.defenderHex));
     const pre = !isA && p.overrun && !p.attackerRetreated ? '<span class="muted">방어측이 헥스를 비우면 오버런 유닛은 모두 자동으로 들어갑니다 (8.0)</span><br>' : '';
-    const order = ordering ? ` — ${isA ? '왼쪽' : '오른쪽'} 카운터를 눌러 손실 순서 (번호 = 스텝을 잃는 차례, AR 유닛이 첫 번째 9.11c)` : '';
+    const order = ordering ? (ph === 'option' && rr.loss > 0 ? ` — ${isA ? '왼쪽' : '오른쪽'} 카운터를 눌러 옵션 손실을 입을 유닛을 고르세요 (AR 유닛은 L에서 먼저 잃음, 모두 한 스텝씩 잃기 전엔 둘째 스텝 없음 9.11c)` : ` — ${isA ? '왼쪽' : '오른쪽'} 카운터를 눌러 손실 순서 (번호 = 스텝을 잃는 차례, AR 유닛이 첫 번째 9.11c)`) : '';
     const reset = ordering && lossPicked.length ? btn('순서 처음으로', 'cblossreset') : '';
     if (ph === 'loss') {
       status = pre + (mine ? `${who}: ① 손실 L${rr.loss} 먼저 적용 (9.10a)${o ? ` — 그다음 옵션 ${o}` : ''}${order}` : wait(sd));
