@@ -11,7 +11,7 @@ import type { MapData } from '../../engine/mapdata';
 import { logp, notify, RuleError } from '../../engine/game';
 import { enemyZoc } from '../../engine/movement';
 import { currentStep, phasingSide } from '../../engine/sequence';
-import { cbStalinHex } from './area';
+import { cbOutsideArea, cbStalinHex } from './area';
 import { cbMarkers, cbPeek, setCbMapMarkers } from './state';
 import type { CbFeature } from './feature';
 
@@ -40,7 +40,7 @@ function railFrom(s: GameState, map: MapData, from: HexId): Set<HexId> {
   if (m && m.from === from) return m.reached;
   const zoc = enemyZoc(s, map, 'allied');
   const enemy = new Set(s.units.filter((u) => u.side === 'axis' && !u.dead && !!u.hex).map((u) => u.hex!));
-  const blocked = (h: HexId) => zoc.has(h) || enemy.has(h) || s.control[h] === 'axis';
+  const blocked = (h: HexId) => zoc.has(h) || enemy.has(h) || s.control[h] === 'axis' || cbOutsideArea(h, s); // 이 판이 쓰지 않는 지도로는 못 지난다
   const reached = new Set<HexId>([from]), q = [from];
   while (q.length) {
     const h = q.pop()!;
@@ -60,6 +60,7 @@ export function evacuateProblem(s: GameState, map: MapData, railLeft: number, to
   if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'mv.move') return '소련 이동 단계에만 (철도 수송)';
   if (to === st.hex) return '이미 이 헥스에 있음';
   if (!isCity(map, to)) return '도시 헥스로만 피난 (4.5)';
+  if (cbOutsideArea(to, s)) return '이 시나리오가 쓰지 않는 지도의 헥스';
   if (s.units.some((u) => u.side === 'axis' && u.hex === to && !u.dead)) return '추축 유닛이 있는 헥스';
   if (!railFrom(s, map, st.hex).has(to)) return `${st.hex}에서 철도로 이어지지 않음 — 피난은 철도로만, 적 유닛·적 ZOC·적이 차지한 헥스는 지나지 못함 (4.5)`;
   if (railLeft < STALIN_RAIL_COST) return `철도 수송량 부족: ${STALIN_RAIL_COST} SP 필요, 남은 ${railLeft}`;
@@ -85,7 +86,7 @@ export const stalinFeature: CbFeature = {
     if (!st?.hex || st.captured || st.offMap || phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'mv.move') return [];
     // 스탈린의 헥스에서: 지도 밖으로 피난 (조건은 실행할 때 본다 — 여기서는 규칙 객체가 없어 보급원을 모른다)
     if (hex === st.hex) return [{ id: 'stalin-off', label: `스탈린을 지도 밖으로 피난 (철도 ${STALIN_RAIL_COST} SP)`, title: `지도 가장자리의 소련 보급원까지 철도로 이어져 있어야 한다. 지도 밖으로 나가면 돌아오지 않는다 — 포획되지 않지만 재건의 사령부 노릇도 못 한다. 독일 전략 승리 점수 +1 (4.5)` }];
-    if (!isCity(map, hex)) return [];
+    if (!isCity(map, hex) || cbOutsideArea(hex, s)) return [];
     // 철도 수송량은 실행할 때 다시 본다 (여기서는 규칙 객체가 없어 남은 양을 모른다)
     const bad = evacuateProblem(s, map, Infinity, hex);
     return [{ id: 'stalin', label: `스탈린을 이 도시로 피난 (철도 ${STALIN_RAIL_COST} SP)`, title: `지금 ${st.hex}. 도시 헥스에서 도시 헥스로 철도로만. 피난할 때마다 독일 전략 승리 점수 +1 (4.5)`, disabled: bad ?? undefined }];

@@ -2180,6 +2180,12 @@ describe('스탈린과 정부 (4.5)', () => {
     expect(s.railCapUsed.allied).toBe(STALIN_RAIL_COST);
     expect(s.mapMarkers!.filter((m) => m.label === 'Stalin')).toEqual([{ hex: tula, image: 'GB2_10_22_S3-R03-C06.png', side: 'allied', label: 'Stalin' }]);
     expect(s.log.some((l) => /스탈린과 정부 피난/.test(l))).toBe(true);
+    // 이 판이 쓰지 않는 지도의 도시에는 피난 버튼이 없고 명령도 거부된다 (GBII 7.4는 GBII 지도만)
+    {
+      const far = hexes.find((h) => h.id.startsWith('CB ') && h.features.settlement === 'majorCity')!.id;
+      expect(CBGB2_RULES.hexActions!(s, map, far).some((a) => a.id === 'stalin')).toBe(false);
+      expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'stalin', far)).toThrow(/쓰지 않는 지도/);
+    }
     // 지도 밖으로: 스탈린의 헥스에 버튼, 보급원까지 철도가 이어져야 하고, 나가면 지도에서 사라져 사령부 노릇도 못 한다
     const at = cbMarkers(s).stalin!.hex;
     expect(CBGB2_RULES.hexActions!(s, map, at).some((a) => a.id === 'stalin-off')).toBe(true);
