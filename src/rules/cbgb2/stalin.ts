@@ -27,7 +27,7 @@ const IMAGE = 'GB2_10_22_S3-R03-C06.png';
 /** 스탈린 마커를 지도에 (포획·지도 밖이면 지운다) */
 export function syncStalinMarker(s: GameState): void {
   const st = cbPeek(s)?.stalin;
-  setCbMapMarkers(s, 'Stalin', st?.hex && !st.captured ? [{ hex: st.hex, image: IMAGE, side: 'allied', label: 'Stalin' }] : []);
+  setCbMapMarkers(s, 'Stalin', st?.hex && !st.captured && !st.offMap ? [{ hex: st.hex, image: IMAGE, side: 'allied', label: 'Stalin' }] : []);
 }
 
 const isCity = (map: MapData, hex: HexId) => { const k = map.hex(hex)?.features.settlement; return k === 'majorCity' || k === 'minorCity'; };
@@ -56,7 +56,7 @@ function railFrom(s: GameState, map: MapData, from: HexId): Set<HexId> {
 /** 피난을 못 하는 이유 (null = 가능) */
 export function evacuateProblem(s: GameState, map: MapData, railLeft: number, to: HexId): string | null {
   const st = cbPeek(s)?.stalin;
-  if (!st?.hex || st.captured) return '스탈린이 지도에 없음';
+  if (!st?.hex || st.captured || st.offMap) return '스탈린이 지도에 없음';
   if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'mv.move') return '소련 이동 단계에만 (철도 수송)';
   if (to === st.hex) return '이미 이 헥스에 있음';
   if (!isCity(map, to)) return '도시 헥스로만 피난 (4.5)';
@@ -69,7 +69,7 @@ export function evacuateProblem(s: GameState, map: MapData, railLeft: number, to
 /** 포획 확인: 독일 공격 가능 유닛이 스탈린의 헥스에 있으면 */
 function checkCapture(s: GameState): string[] {
   const st = cbPeek(s)?.stalin;
-  if (!st?.hex || st.captured || !axisAttackerAt(s, st.hex)) return [];
+  if (!st?.hex || st.captured || st.offMap || !axisAttackerAt(s, st.hex)) return [];
   st.captured = true;
   syncStalinMarker(s);
   logp(s, `4.5 스탈린 포획: 독일 공격 가능 유닛이 ${st.hex}에 들어감`);
@@ -82,13 +82,30 @@ export const stalinFeature: CbFeature = {
   beforeArrivals: (s) => checkCapture(s),
   hexActions(s, map, hex) {
     const st = cbPeek(s)?.stalin;
-    if (!st?.hex || st.captured || phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'mv.move') return [];
-    if (hex === st.hex || !isCity(map, hex)) return [];
+    if (!st?.hex || st.captured || st.offMap || phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'mv.move') return [];
+    // 스탈린의 헥스에서: 지도 밖으로 피난 (조건은 실행할 때 본다 — 여기서는 규칙 객체가 없어 보급원을 모른다)
+    if (hex === st.hex) return [{ id: 'stalin-off', label: `스탈린을 지도 밖으로 피난 (철도 ${STALIN_RAIL_COST} SP)`, title: `지도 가장자리의 소련 보급원까지 철도로 이어져 있어야 한다. 지도 밖으로 나가면 돌아오지 않는다 — 포획되지 않지만 재건의 사령부 노릇도 못 한다. 독일 전략 승리 점수 +1 (4.5)` }];
+    if (!isCity(map, hex)) return [];
     // 철도 수송량은 실행할 때 다시 본다 (여기서는 규칙 객체가 없어 남은 양을 모른다)
     const bad = evacuateProblem(s, map, Infinity, hex);
     return [{ id: 'stalin', label: `스탈린을 이 도시로 피난 (철도 ${STALIN_RAIL_COST} SP)`, title: `지금 ${st.hex}. 도시 헥스에서 도시 헥스로 철도로만. 피난할 때마다 독일 전략 승리 점수 +1 (4.5)`, disabled: bad ?? undefined }];
   },
   actions: {
+    'stalin-off'(s, ctx, hex) {
+      const st = cbMarkers(s).stalin;
+      if (!st?.hex || st.captured || st.offMap || hex !== st.hex) throw new RuleError('스탈린이 이 헥스에 없음');
+      if (phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'mv.move') throw new RuleError('소련 이동 단계에만 (철도 수송)');
+      const reached = railFrom(s, ctx.map, st.hex);
+      if (!ctx.rules.supplySources(s, ctx.map, 'allied').some((h) => reached.has(h))) throw new RuleError(`${st.hex}에서 지도 가장자리의 소련 보급원까지 철도로 이어지지 않음 — 지도 밖으로 피난할 수 없음 (4.5)`);
+      const left = ctx.rules.railCap(s, 'allied') - s.railCapUsed.allied;
+      if (left < STALIN_RAIL_COST) throw new RuleError(`철도 수송량 부족: ${STALIN_RAIL_COST} SP 필요, 남은 ${left}`);
+      s.railCapUsed.allied += STALIN_RAIL_COST;
+      st.offMap = true;
+      st.evacuations = (st.evacuations ?? 0) + 1;
+      syncStalinMarker(s);
+      logp(s, `소련: 스탈린과 정부를 지도 밖으로 피난 (${st.hex}에서, 철도 수송량 ${STALIN_RAIL_COST} SP, 4.5) — 독일 전략 승리 점수 +1 (누적 ${st.evacuations})`);
+      notify(s, '스탈린 피난 (4.5)', [`${st.hex} → 지도 밖 · 철도 수송량 ${STALIN_RAIL_COST} SP 사용`, `독일 전략 승리 점수 +1 (피난 누적 ${st.evacuations}회)`, '스탈린은 돌아오지 않는다 — 포획되지 않지만 재건의 사령부 노릇도 못 함'], 'warn');
+    },
     stalin(s, ctx, hex) {
       const left = ctx.rules.railCap(s, 'allied') - s.railCapUsed.allied;
       const bad = evacuateProblem(s, ctx.map, left, hex);

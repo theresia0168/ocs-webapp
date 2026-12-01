@@ -2180,6 +2180,21 @@ describe('스탈린과 정부 (4.5)', () => {
     expect(s.railCapUsed.allied).toBe(STALIN_RAIL_COST);
     expect(s.mapMarkers!.filter((m) => m.label === 'Stalin')).toEqual([{ hex: tula, image: 'GB2_10_22_S3-R03-C06.png', side: 'allied', label: 'Stalin' }]);
     expect(s.log.some((l) => /스탈린과 정부 피난/.test(l))).toBe(true);
+    // 지도 밖으로: 스탈린의 헥스에 버튼, 보급원까지 철도가 이어져야 하고, 나가면 지도에서 사라져 사령부 노릇도 못 한다
+    const at = cbMarkers(s).stalin!.hex;
+    expect(CBGB2_RULES.hexActions!(s, map, at).some((a) => a.id === 'stalin-off')).toBe(true);
+    s.railCapUsed.allied = 0;
+    {
+      const cut = structuredClone(s);
+      for (const n of map.neighbors(at)) cut.control[n] = 'axis'; // 둘레가 모두 적의 것이면 철도가 끊긴다
+      expect(() => CBGB2_RULES.doHexAction!(cut, ctx, 'stalin-off', at)).toThrow(/철도로 이어지지 않음/);
+    }
+    const ev = cbMarkers(s).stalin!.evacuations!;
+    s = CBGB2_RULES.doHexAction!(s, ctx, 'stalin-off', at);
+    expect(cbMarkers(s).stalin).toMatchObject({ offMap: true, evacuations: ev + 1 });
+    expect((s.mapMarkers ?? []).some((m) => m.label === 'Stalin')).toBe(false);
+    expect(CBGB2_RULES.rebuildHqHexes!(s, 'allied', s.units[0]!)).toEqual([]);
+    expect(CBGB2_RULES.hexActions!(s, map, at).some((a) => /^stalin/.test(a.id))).toBe(false);
   }, 60000);
   it('포획: 독일 공격 가능 유닛이 그 헥스에 들어가면', () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-4')));

@@ -136,7 +136,7 @@ export interface CbMarkers {
   /** 4.7b: 모스크바가 한 번이라도 함락됐으면 파르티잔 공격은 끝 (소련이 되찾아도 계속) */
   partisanBan?: boolean;
   /** 4.5 스탈린과 정부: 있는 헥스, 포획됨, 피난 횟수 (stalin.ts) */
-  stalin?: { hex: HexId; captured?: boolean; evacuations?: number };
+  stalin?: { hex: HexId; captured?: boolean; evacuations?: number; /** 지도 밖으로 피난함 (hex는 떠난 자리) */ offMap?: boolean };
   /** 2.5 독일의 전략 선택, 5.0 연말 전략 승리 점수 기록 (strategic.ts) */
   strategic?: { choice?: 'stalingrad' | 'oil' | 'moscow'; record?: Partial<Record<1941 | 1942, { axis: number; allied: number }>> };
   /** 4.2 스탈린의 후퇴 금지가 풀렸음 (noRetreat.ts) */

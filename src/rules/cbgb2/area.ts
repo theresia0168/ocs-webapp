@@ -276,5 +276,5 @@ export function cbBaseSupplySources(s: GameState, map: MapData, side: Side): Hex
 /** 4.5: 스탈린이 이 판의 지도 위에 있으면 그 헥스 (포획·지도 밖·이 판이 쓰지 않는 지도면 null) — 재건 때 사령부 노릇을 한다 */
 export function cbStalinHex(s: GameState): string | null {
   const st = cbPeek(s)?.stalin;
-  return st?.hex && !st.captured && /^(GB|EatG|CB) /.test(st.hex) && !cbOutsideArea(st.hex, s) ? st.hex : null;
+  return st?.hex && !st.captured && !st.offMap && /^(GB|EatG|CB) /.test(st.hex) && !cbOutsideArea(st.hex, s) ? st.hex : null;
 }
