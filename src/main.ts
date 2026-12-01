@@ -620,7 +620,13 @@ function gateLabel(c: Command, after?: string, groups?: GateView['groups']): str
   return `${CMD_KO[c.t] ?? '행동'}${inCombat && game.pending!.overrun ? ' (오버런)' : ''}${hex ? ` → ${hex}` : ''}`;
 }
 
-const gateView = (): GateView | null => (gate ? { label: gate.label, rollers: gate.rollers, pressed: gate.pressed, issuer: gate.issuer, rolling: gate.rolling, hexes: gate.hexes, why: gate.why, dice: gate.dice, groups: gate.groups } : null);
+const gateView = (): GateView | null => (gate ? { label: gate.label, rollers: gate.rollers, pressed: gate.pressed, issuer: gate.issuer, rolling: gate.rolling, hexes: gate.hexes, why: gate.why, dice: gate.dice, groups: gate.groups, ...(gate.each ? { each: { shown: gate.each.shown, n: gate.each.n, phase: gate.each.phase } } : {}) } : null);
+/** 방장: 지금 굴림 창을 참가자에게 */
+const bcastGate = (): void => { if (net?.role === 'host') net.room.broadcastGate(gateView()); };
+/** 받은 굴림 창 (참가자): 하나씩 굴리기 상태도 그대로 — 진행은 방장이 */
+const gateFromView = (g: GateView | null): typeof gate => { if (!g) return null; const { each, ...rest } = g; return { ...rest, cmd: cmd('next'), salts: [], ...(each ? { each: { ...each, salts: [] as Array<number | null> } } : {}) }; };
+/** 하나씩 굴리기에서 이 진영이 버튼을 누를 수 있는가 (핫시트는 누구나, 온라인은 굴리는 쪽) */
+const eachMine = (g: { rollers: Array<Side | 'either'> }, side: Side | undefined): boolean => !net || side === undefined || g.rollers.includes('either') || g.rollers.includes(side);
 
 /** 굴림 대상 헥스: 타이틀 버튼이 알려 준 것, 아니면 명령 인자 속 헥스 번호 (임무 목표 포함) */
 function gateHexes(c: Command): string[] {
@@ -694,9 +700,9 @@ function gateWhy(c: Command, lines: string[]): string[] {
 
 function openGate(c: Command, rollers: Actor[], issuer: Side | undefined, why: string[] = [], dice = 2, after?: string, groups?: GateView['groups']): void {
   rollShow = null;
-  // 굴림이 둘 이상이면 하나씩: 한 줄 굴리고 결과를 본 뒤 다음 줄 (핫시트만 — 온라인은 양쪽이 한 번씩 누르는 지금 방식)
+  // 굴림이 둘 이상이면 하나씩: 한 줄 굴리고 결과를 본 뒤 다음 줄 — 온라인은 굴리는 쪽이 한 진영일 때 (방장이 진행하고 상태를 참가자에게)
   const nItems = (groups ?? []).reduce((a, g) => a + g.items.length, 0);
-  const each = !net && nItems > 1 ? { salts: [] as Array<number | null>, shown: [] as EachItem[], n: nItems, phase: 'ready' as const } : undefined;
+  const each = nItems > 1 && (!net || rollers.length === 1) ? { salts: [] as Array<number | null>, shown: [] as EachItem[], n: nItems, phase: 'ready' as const } : undefined;
   gate = { cmd: c, salts: [], label: gateLabel(c, after, groups), rollers, pressed: [], issuer: issuer ?? null, hexes: gateHexes(c), why, dice, ...(groups?.length ? { groups } : {}), ...(each ? { each } : {}) };
   if (each) eachFocus(); // 하나씩: 지도는 첫 굴림의 헥스로
   if (net?.role === 'host') net.room.broadcastGate(gateView());
@@ -704,7 +710,7 @@ function openGate(c: Command, rollers: Actor[], issuer: Side | undefined, why: s
 }
 
 /** 하나씩 굴리기: 다음 줄의 주사위만 지금 정하고 그 줄의 결과를 보여 줌. 다 굴렸으면 행동을 마침 */
-function eachPress(): void {
+function eachPress(salt?: number): void {
   const g = gate; if (!g?.each || g.rolling) return;
   const e = g.each;
   try {
@@ -712,11 +718,11 @@ function eachPress(): void {
     const k = e.shown.length;
     const it = p0.items[k];
     if (!it) { eachFinish(); return; }
-    for (const i of it.idx) e.salts[i] = randSalt(); // 이 줄의 주사위는 지금 누른 순간에 정함
+    for (const i of it.idx) e.salts[i] = salt !== undefined ? mixSeed(salt, i) : randSalt(); // 이 줄의 주사위는 지금 누른 순간에 정함 (온라인: 누른 사람이 보낸 값)
     const p1 = eachPreview(ctx, game, g.cmd, e.salts);
     e.n = p1.items.length;
-    g.rolling = true; render();
-    setTimeout(() => { if (gate !== g) return; g.rolling = false; e.shown = p1.items.slice(0, k + 1); e.phase = 'result'; render(); }, 550);
+    g.rolling = true; bcastGate(); render();
+    setTimeout(() => { if (gate !== g) return; g.rolling = false; e.shown = p1.items.slice(0, k + 1); e.phase = 'result'; bcastGate(); render(); }, 550);
   } catch (err) { if (!(err instanceof RuleError)) throw err; flash(err.message); }
 }
 /** 하나씩 굴리기의 굴림 줄들 (굴리기 전 미리보기의 묶음 — 결과 없이 대상만) */
@@ -730,13 +736,13 @@ function eachFocus(): void {
   if (h) g.hexes = [h];
 }
 /** 하나씩 굴리기의 버튼: 굴리기 → (결과) 다음 ▶ → 굴리기 … → 요약 ▶ → 확인(적용) */
-function eachGo(): void {
+function eachGo(salt?: number): void {
   const g = gate; if (!g?.each || g.rolling) return;
   const e = g.each;
-  if (e.phase === 'ready') { eachPress(); return; }
+  if (e.phase === 'ready') { eachPress(salt); return; }
   if (e.phase === 'result') {
-    if (e.shown.length < e.n) { e.phase = 'ready'; eachFocus(); render(); return; }
-    e.phase = 'summary'; g.hexes = [...new Set(e.shown.map((x) => x.hex ?? placeHex(x.place)).filter((x): x is string => !!x))]; render(); return;
+    if (e.shown.length < e.n) { e.phase = 'ready'; eachFocus(); bcastGate(); render(); return; }
+    e.phase = 'summary'; g.hexes = [...new Set(e.shown.map((x) => x.hex ?? placeHex(x.place)).filter((x): x is string => !!x))]; bcastGate(); render(); return;
   }
   eachFinish();
 }
@@ -749,6 +755,7 @@ function eachFinish(): void {
   for (let i = 0; i < total; i++) if (e.salts[i] == null) e.salts[i] = randSalt();
   const c2 = cmd('rolledEach', e.salts, g.cmd);
   gate = null;
+  if (net?.role === 'host') net.room.broadcastGate(null);
   const after = afterGate; afterGate = null;
   const seen = new Set(e.shown.map((x) => x.title));
   try {
@@ -818,11 +825,12 @@ function onRollButton(what: 'go' | 'cancel' | 'ok'): void {
   const me = mySide();
   if (me === null) return;
   if (net?.role === 'guest') {
+    if (what === 'go' && gate.each) { if (eachMine(gate, me)) net.room.send({ k: 'roll', salt: randSalt() }); return; } // 하나씩 굴리기: 방장이 진행
     if (what === 'go') { if (!canRoll(gate, me)) return; gate.rolling = !gate.rollers.some((r) => r !== me && r !== 'either' && !gate!.pressed.includes(r)); net.room.send({ k: 'roll', salt: randSalt() }); if (me) gate.pressed.push(me); }
     else net.room.send({ k: 'rollcancel' });
     renderGate(); return;
   }
-  if (what === 'go' && gate.each) { eachGo(); return; }
+  if (what === 'go' && gate.each) { if (eachMine(gate, me)) eachGo(); return; }
   const err = what === 'go' ? pressRoll(me, randSalt()) : cancelGate(me);
   if (err) flash(err);
 }
@@ -914,6 +922,7 @@ function renderGate(): void {
       cnt = `${k + 1} / ${e.n}`;
       body = r ? `<div class="ggt">${esc(r.title)}</div><div class="eplace">${esc(fogLogLine(r.place, fv))}</div><div class="sdice">${blank(Math.max(1, r.n)).replace(/blank/g, g.rolling ? 'rolling' : 'blank')}${g.rolling ? '' : '<span class="rgw">아직 굴리지 않음</span>'}</div>` : '';
       btn2 = g.rolling ? '' : '🎲 주사위 굴리기 (Enter)';
+      if (!g.rolling && !eachMine(g, mySide() ?? undefined)) { btn2 = ''; body += `<div class="muted">${g.rollers.filter((r) => r !== 'either').map((r) => SIDE_KO[r as Side]).join('·')} 플레이어가 굴리는 중…</div>`; }
     }
     const title = e.phase === 'summary' ? `${g.label} — 요약` : g.label;
     el.innerHTML = `<div class="nt">🎲 ${esc(title)}<span class="cnt">${cnt}</span></div>`
@@ -4814,7 +4823,7 @@ function startHost(side: Side): void {
       if (!mayIssue(game, c, seat)) return '지금은 그 진영의 차례가 아닙니다';
       try { return execute(c, seat); } catch (e) { console.error(e); return `처리 중 오류: ${String((e as Error)?.message ?? e)}`; }
     },
-    onRoll: (seat, salt) => pressRoll(seat, salt),
+    onRoll: (seat, salt) => { if (gate?.each) { if (!eachMine(gate, seat)) return '지금은 상대가 굴릴 차례입니다'; eachGo(salt); return null; } return pressRoll(seat, salt); },
     onRollCancel: (seat) => cancelGate(seat),
     onUndo: (seat, base) => {
       if (gate) return cancelGate(seat);
@@ -4853,7 +4862,7 @@ async function joinOnline(code: string): Promise<string> {
         bindCtx(ctx);
         enterGame(m.game, { mode: 'online', optionals: m.info.optionals }, { record: null, chat: m.chat ?? [] });
         ver = m.ver; ready = true;
-        gate = m.gate ? { ...m.gate, cmd: cmd('next'), salts: [] } : null; renderGate();
+        gate = gateFromView(m.gate); renderGate();
         if (early) { const e = early; early = null; onState(e); }
         menu.hide();
         flashInfo(m.seat === 'watch' ? '관전자로 들어왔습니다' : `${SIDE_KO[m.seat]} 진영으로 참가했습니다`);
@@ -4863,7 +4872,7 @@ async function joinOnline(code: string): Promise<string> {
     onError: (msg) => { netWaiting = false; if (gate) gate.rolling = false; flash(msg); renderNet(); renderGate(); },
     onSeats: () => renderNet(),
     onChat: (msg) => { if (ready) addChat(msg); },
-    onGate: (g) => { netWaiting = false; gate = g ? { ...g, cmd: cmd('next'), salts: [] } : null; if (ready) render(); },
+    onGate: (g) => { netWaiting = false; gate = gateFromView(g); if (ready) render(); },
     onClose: (reason) => { netWaiting = false; flash(reason); renderNet(); if (menu.open) { menu.setError(reason); } },
   });
   net = { role: 'guest', room };

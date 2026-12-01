@@ -5,7 +5,7 @@
 // 자리: 첫 참가자 = 상대 진영, 그다음부터는 관전.
 
 import type { GameState, Notice } from '../engine/game';
-import type { Command } from '../engine/commands';
+import type { Command, EachItem } from '../engine/commands';
 import type { Side } from '../engine/units';
 import { PeerLink } from './p2p';
 import { CHAT_LEN, type ChatMsg } from '../record';
@@ -32,6 +32,8 @@ export interface GateView {
   dice?: number;
   /** 굴림 묶음 (알림 제목 → 굴림마다 대상·주사위 수). 있으면 빈 주사위를 굴림별로 묶어 보여 줌 */
   groups?: Array<{ title: string; items: Array<{ place: string; n: number }> }>;
+  /** 하나씩 굴리기 (방장이 진행): 지금까지 굴린 줄·전체 수·단계 */
+  each?: { shown: EachItem[]; n: number; phase: 'ready' | 'result' | 'summary' };
 }
 
 export interface Welcome {
