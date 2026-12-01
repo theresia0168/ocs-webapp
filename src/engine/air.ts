@@ -973,7 +973,7 @@ function airTransport(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId
     s.dumps.push({ id: `D${s.nextId++}`, side, hex: target, tokens: o.cargoTokens, movedBy: 'air' });
   }
   for (const u of units) { u.hex = target; afterAirTransport(s, u); }
-  logp(s, `  항공 수송: ${units.map((u) => u.name).join(', ')}${o.cargoTokens ? ` ${o.cargoTokens}T` : ''} → ${target}`);
+  logp(s, `  항공 수송: ${[units.map((u) => u.name).join(', '), o.cargoTokens ? `${o.cargoTokens}T` : ''].filter(Boolean).join(' ') || '짐 없음'} → ${target}`);
 }
 
 /** 21.12a XYZ 둘째 구간: Y에서 다시 실어 Z로. Z도 임무 헥스 — 요격·대공 (요격기는 방어측 최강 전투기를 자동으로, 가정). Z에서 내리고 비활성 */
