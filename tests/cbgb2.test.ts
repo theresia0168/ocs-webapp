@@ -84,6 +84,22 @@ describe('독일 경보 대대 배치 (2.6e)', () => {
 });
 
 describe('헝가리 대 루마니아 (2.6b)', () => {
+  it('지상 이동: 상대 나라의 유닛·항공기가 있는 헥스에는 들어가지 못한다 — 독일 유닛, 자기 나라 헥스는 상관없음', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const mk = (id: string, nationality: string, hex: string) => ({ ...structuredClone(s.units.find((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat')!), id, nationality, hex, dead: false });
+    const h1 = 'GB A5.05', h2 = 'GB A6.05', h3 = 'GB A7.05';
+    const hu = mk('HU1', 'Hungarian', h1), ru = mk('RU1', 'Rumanian', h2), ge = mk('GE1', 'German', h3);
+    s.units.push(hu, ru, ge);
+    s.aircraft.push({ ...structuredClone(s.aircraft.find((a) => a.side === 'axis')!), id: 'RUA', nationality: 'Rumanian', base: 'GB A8.05', dead: false, arrivesTurn: undefined } as any);
+    const f = (u: any, hex: string) => CBGB2_RULES.unitForbiddenHex!(s, u, hex);
+    expect(f(hu, h2)).toBe(true); // 루마니아 유닛의 헥스
+    expect(f(ru, h1)).toBe(true);
+    expect(f(hu, 'GB A8.05')).toBe(true); // 루마니아 항공기의 기지
+    expect(f(hu, h3)).toBe(false); // 독일 유닛과는 쌓인다
+    expect(f(hu, h1)).toBe(false);
+    expect(f(ge, h1)).toBe(false);
+    expect(f(ge, h2)).toBe(false);
+  });
   const pair = (s: GameState) => {
     const hu = s.units.find((u) => u.nationality === 'Hungarian' && u.kind === 'combat')!, ru = s.units.find((u) => u.nationality === 'Rumanian' && u.kind === 'combat')!;
     const ge = s.units.find((u) => u.side === 'axis' && u.nationality === 'German' && u.kind === 'combat' && onMap(u))!;

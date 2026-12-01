@@ -3,7 +3,9 @@
 //   어기면(실수로라도) 두 나라의 유닛을 모두 영구 제거한다.
 // 여기서는 어기지 못하게 막는 쪽으로 구현한다 — 규칙의 벌(두 나라 전부 제거)은 자동으로 집행하지 않는다:
 //   - 같은 헥스 공격·같은 임무·상대 나라 항공기가 있는 기지로의 기지 이동은 거부한다.
-//   - 쌓임과 기지 공유는 이동을 막을 훅이 없어, 단계가 바뀔 때 찾아서 경고한다 (한 턴에 같은 자리는 한 번).
+//   - 지상 이동으로 상대 나라의 지상 유닛·항공기가 있는 헥스에 들어가지 못한다 (rivalsForbidden — 엔진 훅 unitForbiddenHex).
+//     가정: 지나가기만 하는 것도 막는다 — 엔진의 이동 계산에 '지나갈 수만 있는 헥스'가 없고, 규칙도 '실수로라도'라고 한다.
+//   - 후퇴·수송 같은 다른 경로로 생긴 쌓임과 기지 공유는 단계가 바뀔 때 찾아서 경고한다 (한 턴에 같은 자리는 한 번).
 
 import type { GameRules, GameState } from '../../engine/game';
 import { logp, notify, RuleError } from '../../engine/game';
@@ -18,6 +20,24 @@ const PENALTY = '헝가리·루마니아 유닛은 함께할 수 없음 (2.6b) �
 export const rivalsOnCombat: NonNullable<GameRules['onCombatDeclared']> = (_s, info) => {
   if (both(info.attackers.map((u) => u.nationality))) throw new RuleError(`헝가리와 루마니아 유닛은 같은 헥스를 함께 공격할 수 없음 (2.6b)`);
   return null;
+};
+
+// 상대 나라가 있는 헥스: 같은 상태에서는 한 번만 센다 (이동 범위 계산이 헥스마다 부른다)
+const rivalMemo = new WeakMap<GameState, Record<string, Set<string>>>();
+function rivalHexes(s: GameState): Record<string, Set<string>> {
+  let m = rivalMemo.get(s);
+  if (!m) {
+    m = { [HU]: new Set<string>(), [RU]: new Set<string>() };
+    for (const u of s.units) if (u.side === 'axis' && !u.dead && u.hex && !u.hex.startsWith('box:') && (u.nationality === HU || u.nationality === RU)) m[u.nationality]!.add(u.hex);
+    for (const a of s.aircraft) if (a.side === 'axis' && !a.dead && a.base && a.arrivesTurn === undefined && (a.nationality === HU || a.nationality === RU)) m[a.nationality]!.add(a.base);
+    rivalMemo.set(s, m);
+  }
+  return m;
+}
+/** 헝가리·루마니아 지상 유닛은 상대 나라의 유닛·항공기가 있는 헥스에 들어가지 못한다 (엔진 훅 unitForbiddenHex — true = 못 들어감) */
+export const rivalsForbidden: NonNullable<GameRules['unitForbiddenHex']> = (s, u, hex) => {
+  if (u.side !== 'axis' || (u.nationality !== HU && u.nationality !== RU)) return false;
+  return rivalHexes(s)[u.nationality === HU ? RU : HU]!.has(hex);
 };
 
 /** 같은 임무를 날 수 없고, 상대 나라 항공기가 있는 기지로 옮길 수 없다 */

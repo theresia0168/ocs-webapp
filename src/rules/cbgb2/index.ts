@@ -76,7 +76,7 @@ import { SOUTH_AIR, SOUTH_AIR_REFIT, SOUTH_BOX, SOUTH_BOX_HELP, SOUTH_BOX_NAMES,
 import { replsFeature } from './repls';
 import { cbBreakdownLimit } from './breakdowns';
 import { EMERGENCY_CMD, emergencyFeature, emergencyRelease, emergencyTodo, setEmergencyOoaDue } from './emergency';
-import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases } from './rivals';
+import { rivalsFeature, rivalsMissionBlocked, rivalsOnCombat, rivalsSetupBases, rivalsForbidden } from './rivals';
 import { sovietArtilleryBlocked } from './sovietArtillery';
 import { stalinFeature, stalinRebuildHq } from './stalin';
 import { startDatesFeature } from './startDates';
@@ -316,7 +316,7 @@ export const CBGB2_RULES: GameRules = {
   railCap: cbRailCapOf,
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다
   railBlocked: (s, m) => noRetreatBlocks(s, m) ?? stalingradWorkerRail(m.units, m.to), // + 3.5g 스탈린그라드 노동자 부대는 도시를 못 떠난다
-  unitForbiddenHex: (s, u, hex) => stalingradWorkerBound(s, u, hex) || trainOffRail(u, hex), // 3.5g, 2.6f
+  unitForbiddenHex: (s, u, hex) => stalingradWorkerBound(s, u, hex) || trainOffRail(u, hex) || rivalsForbidden(s, u, hex), // 3.5g, 2.6f, 2.6b
   afterRetreat: stalingradWorkerAfterRetreat, // 3.5g
   barrageBlocked: (s, m) => sovietArtilleryBlocked(s, m) ?? doraBarrageBlocked(s, m), // 3.5e, 1.12h
   barrageColumn: doraColumn, afterBarrage: doraAfterBarrage, orientBlocked: doraOrientBlocked, // 1.12h 도라
