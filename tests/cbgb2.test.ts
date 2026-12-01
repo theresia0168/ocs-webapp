@@ -2412,7 +2412,7 @@ describe('모스크바 군관구 항공기 (3.4c·d)', () => {
     s.optionals = ['6.3c'];
     expect(q(s, [a], 'sweep', far)).toBeNull();
     expect(q(s, [a], 'transfer', far)).toBeNull();
-    expect(CBGB2_RULES.optionalRules!.filter((r) => r.group === 'title').map((r) => r.id)).toEqual(['6.2f', '6.3a', '6.3c']);
+    expect(CBGB2_RULES.optionalRules!.filter((r) => r.group === 'title').map((r) => r.id)).toEqual(['6.2a', '6.2f', '6.3a', '6.3c']);
     // 선택 규칙 6.2f: 제한 비행 때는 힙 샷 불가 (켠 판만, 비행 정상이면 가능, 다른 임무는 상관없음)
     const hs = (opts: string[], weather: string, type = 'hipshoot') => CBGB2_RULES.missionBlocked!({ ...s, optionals: opts, weather }, { side: 'axis', phase: 'movement', type, dist: [1], aircraft: [s.aircraft.find((x) => x.side === 'axis')!], target: near });
     expect(hs(['6.2f'], '북부 건조 · 남부 건조 · 비행 제한')).toMatch(/6\.2f/);
@@ -3722,6 +3722,14 @@ describe('Case Blue + GBII 시나리오', () => {
     // 이동 페이즈에는 못 쏜다
     for (let i = 0; i < 60 && currentStep(p).id !== 'mv.move'; i++) p = nextPos(p);
     expect(() => applyCommand(ctx, { ...s, pos: p }, cmd('artillery', [dora.id], T))).toThrow();
+  });
+
+  it('선택 규칙 6.2a Better Winterized Locomotives: 독일의 1941년 12월–1942년 1월 보급 상태가 10–11월 칸 값 (GBII 4 → 6), 그 밖의 달·소련은 그대로', () => {
+    // GBII만, 주공 없이: 10–11월 6, 12–1월 4, 2–3월 5
+    const st = (y: number, m: number, w = false) => cbSupplyStatus('axis', ['GBII'], y, m, 1, true, 'GBII', w);
+    expect([st(1941, 11), st(1941, 12), st(1942, 1), st(1942, 2)]).toEqual([6, 4, 4, 5]);
+    expect([st(1941, 11, true), st(1941, 12, true), st(1942, 1, true), st(1942, 2, true)]).toEqual([6, 6, 6, 5]);
+    expect(cbSupplyStatus('allied', ['GBII'], 1941, 12, 1, true, 'GBII', true)).toBe(cbSupplyStatus('allied', ['GBII'], 1941, 12, 1, true, 'GBII'));
   });
 
   it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {

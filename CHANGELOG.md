@@ -9,6 +9,9 @@
 
 ## [Unreleased]
 
+### 추가
+- Case Blue + GBII 선택 규칙 6.2a Better Winterized Locomotives를 새 게임 화면에서 고를 수 있음 (기본 꺼짐) — 켜면 독일 보급표가 1941년 12월–1942년 1월에도 10–11월 칸을 씀
+
 ## [0.51.0] - 2026-12-01
 
 ### 추가

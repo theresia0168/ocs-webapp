@@ -11,7 +11,7 @@ import { cbDate, ym } from './calendar';
 import { cbEdgeSources, cbEntryEdges, cbMap, cbOutsideArea } from './area';
 import { halve, holder, moscowFallen } from './control';
 import { ASTRAKHAN, BASKUNCHAK, OIL_GROZNY, OIL_MAIKOP, SEVASTOPOL } from './places';
-import { cbMarkers, cbPeek, cbScenario, type CbMapSet } from './state';
+import { cbMarkers, cbOptionOn, cbPeek, cbScenario, type CbMapSet } from './state';
 import type { CbFeature } from './feature';
 import { queueSupply } from '../../engine/reinforce';
 import { cbRollStep } from './feature';
@@ -160,9 +160,11 @@ export function cbEconomyMods(s: GameState, map: MapData, side: Side): Array<{ n
 }
 
 /** 보급 상태 (지도 세트 합계 + 주공·스탈린그라드 수송 수정). 유전·아스트라한·모스크바 수정은 판의 상태를 봐야 해서 cbEconomyMods가 따로 낸다 */
-export function cbSupplyStatus(side: Side, sets: CbMapSet[], y: number, m: number, d: number, noMain = false, main: CbMapSet = cbMainEffort(side, y, m)): number {
+export function cbSupplyStatus(side: Side, sets: CbMapSet[], y: number, m: number, d: number, noMain = false, main: CbMapSet = cbMainEffort(side, y, m), winterized = false): number {
   let st = 0;
-  for (const k of sets) st += side === 'axis' ? GE_STATUS[k][gePeriod(y, m)]! : SV_STATUS[k][y <= 1941 ? 0 : 1]!;
+  // 선택 규칙 6.2a Better Winterized Locomotives: 독일은 1941년 12월–1942년 1월 칸 대신 1941년 10–11월 칸을 1942년 2월 1일 전까지 쓴다
+  const gp = winterized && gePeriod(y, m) === 1 ? 0 : gePeriod(y, m);
+  for (const k of sets) st += side === 'axis' ? GE_STATUS[k][gp]! : SV_STATUS[k][y <= 1941 ? 0 : 1]!;
   if (!noMain && sets.includes(main)) st += 2;
   // 소련 '스탈린그라드 수송' −1: 1942년 11월 19일 – 1943년 1월 29일, 그 지역(EatG)이 게임에 없을 때
   if (side === 'allied' && !sets.includes('EatG')) {
@@ -215,7 +217,7 @@ function supplyRoll(s: GameState, side: Side): string[] {
   const sets = sc.mapSets ?? [];
   const main = cbMainEffortOf(s, side);
   const mods = cbEconomyMods(s, map, side);
-  const status = (fixed ?? cbSupplyStatus(side, sets, d[0], d[1], d[2], sc.noMainEffort, main)) + mods.reduce((a, m) => a + m.mod, 0);
+  const status = (fixed ?? cbSupplyStatus(side, sets, d[0], d[1], d[2], sc.noMainEffort, main, cbOptionOn(s, '6.2a'))) + mods.reduce((a, m) => a + m.mod, 0);
   // 4.7a: 모스크바가 넘어가 있으면 소련 보급표 굴림은 늘 2 (표의 최저 줄)
   const plum = side === 'allied' && moscowFallen(s);
   const rolled = plum ? null : roll2d6(s.rng);
