@@ -339,7 +339,7 @@
   body.gating :is(#cbfight, #airfight) .afc.can { animation:none; }
   #pending .retrow { display:flex; align-items:center; gap:8px; margin:5px 0; padding:2px 4px; border-radius:6px; border:1px solid transparent; }
   #pending .retrow[data-act] { cursor:pointer; } #pending .retrow.focus { border-color:#3cd278; background:rgba(60,210,120,.10); } #pending .retrow img { width:30px; height:30px; } #pending .retrow select { margin-left:auto; }
-  #pending { display:none; position:absolute; left:12px; bottom:12px; max-width:min(560px, calc(100% - 24px)); max-height:60%; overflow:auto; background:rgba(24,26,31,.96); border:1px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:13px; }
+  #pending { display:none; position:absolute; z-index:4; left:12px; bottom:12px; max-width:min(560px, calc(100% - 24px)); max-height:60%; overflow:auto; background:rgba(24,26,31,.96); border:1px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:13px; }
   #pending h3 { margin:0 0 6px; font-size:14px; }
   .atkrow { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
   .atkrow label { display:inline-flex; align-items:center; gap:4px; cursor:pointer; }
@@ -610,7 +610,7 @@
   #stackDock canvas { display:block; cursor:pointer; border-radius:4px; }
   #stackDock canvas:hover { background:rgba(255,222,59,.18); }
   /* QA 점검 칸 (지도 왼쪽 위) */
-  #qaPanel { position:absolute; left:12px; top:12px; z-index:7; width:min(360px, calc(100% - 24px), calc(100vw - 24px)); max-height:calc(100% - 24px); overflow-y:auto; overscroll-behavior:contain; background:rgba(24,27,32,.97); border:1px solid #4a505b; border-radius:10px; padding:8px 10px; box-shadow:0 8px 24px rgba(0,0,0,.5); font-size:13px; color:var(--ink); }
+  #qaPanel { position:absolute; left:12px; top:12px; z-index:3; /* 게임 창(결정·알림·굴림·전투)이 위로 */ width:min(360px, calc(100% - 24px), calc(100vw - 24px)); max-height:calc(100% - 24px); overflow-y:auto; overscroll-behavior:contain; background:rgba(24,27,32,.97); border:1px solid #4a505b; border-radius:10px; padding:8px 10px; box-shadow:0 8px 24px rgba(0,0,0,.5); font-size:13px; color:var(--ink); }
   #qaPanel[hidden] { display:none; }
   #qaPanel, #qaPanel * { box-sizing:border-box; } #qaPanel .qasel { max-width:100%; min-width:0; } #qaPanel .qachs span { min-width:0; } #qaPanel .qacard { min-width:0; overflow-wrap:anywhere; }
   #qaPanel .qah { display:flex; align-items:center; gap:8px; } #qaPanel .qah b { color:#ffde7a; font-size:14px; white-space:nowrap; } #qaPanel .qan { color:var(--muted); white-space:nowrap; }
