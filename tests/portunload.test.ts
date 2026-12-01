@@ -144,6 +144,22 @@ describe('항공 보충 (13.5f)', () => {
     expect(planes.every((a) => s.aircraft.find((x) => x.id === a.id)!.stepsLost === 0)).toBe(true);
     expect(() => rebuildAircraft(s, planes[0]!.id, planes[0]!.base!, ctx2)).toThrow();
   });
+  it('훅 airRebuildBlocked: 타이틀이 막은 항공기는 보충이 있어도 재건 안 됨, 다른 항공기는 그대로 (예: CB 3.4e 근위)', async () => {
+    const { rebuildAircraft } = await import('../src/engine/reinforce');
+    const s = structuredClone(start());
+    const PT = (await import('../src/engine/sequence')).PLAYER_TURN;
+    s.pos = { ...s.pos, playerTurn: s.pos.firstPlayer === 'allied' ? 1 : 2, stepIndex: PT.findIndex((x) => x.id === 'reinforcement') };
+    const planes = s.aircraft.filter((a) => a.side === 'allied' && !a.dead && a.base && a.nationality === s.aircraft.find((b) => b.side === 'allied' && !b.dead && b.base)!.nationality).slice(0, 2);
+    for (const a of planes) a.stepsLost = 1;
+    const g = ctx.rules.replGroupOf ? ctx.rules.replGroupOf(planes[0]!.nationality) : null;
+    if (g) { s.replsGroup = { ...(s.replsGroup ?? {}), [g]: { pax: 0, eq: 0, air: 1, choice: 0 } }; } else s.repls.allied = { pax: 0, eq: 0, air: 1, choice: 0 };
+    const bar = planes[0]!.id;
+    const c2 = { ...ctx, rules: { ...ctx.rules, airRebuildBlocked: (_s: GameState, a: { id: string }) => (a.id === bar ? '근위 항공기는 보충으로 못 고침' : null) } };
+    expect(() => rebuildAircraft(s, bar, planes[0]!.base!, c2)).toThrow(/근위 항공기/);
+    rebuildAircraft(s, planes[1]!.id, planes[1]!.base!, c2);
+    expect(s.aircraft.find((x) => x.id === planes[1]!.id)!.stepsLost).toBe(0);
+    expect(s.aircraft.find((x) => x.id === bar)!.stepsLost).toBe(1);
+  });
 });
 
 describe('방어 지형 표시 (9.4)', () => {

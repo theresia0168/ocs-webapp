@@ -2038,7 +2038,7 @@ function renderActions(): void {
       for (const l of list) for (const d of deadF) if (!formationSwapIssue(game, l, d)) swaps.push(btn(`편제 교환: ${l.name} → ${d.name}`, `fswap:${l.id}:${d.id}`, `13.9 (${l.formation ? '2' : '3'}): 죽은 유닛 더미의 ${d.name}(${d.formation})이 이 자리·모드·손실을 이어받고, ${l.name}은 죽은 유닛 더미로`));
       if (swaps.length) parts.push(`<div class="muted">편제 교환 (13.9 2·3): 다른 편제의 죽은 같은 카운터와 맞바꿔 망가진 편제를 채움</div><div class="btns">${swaps.join('')}</div>`);
     }
-    const deadAir = game.aircraft.filter((a) => a.side === ph && (a.dead || a.stepsLost > 0));
+    const deadAir = game.aircraft.filter((a) => a.side === ph && (a.dead || a.stepsLost > 0) && !ctx.rules.airRebuildBlocked?.(game, a));
     // Air 보충은 진영 풀 또는 타이틀의 진영 묶음 풀(예: Sicily II 1.7a 미군·영연방)에 — 어느 쪽이든 남았으면 버튼 (13.5f: Air 1 = 2스텝)
     const airLeft = [p, ...(ctx.rules.replGroupOf ? ctx.rules.replGroups[ph].map((g) => game.replsGroup?.[g]).filter(Boolean) : [])].some((q) => q && (q.air || q.airStep));
     if (deadAir.length && airLeft) parts.push(`<div class="btns">${deadAir.map((a) => btn(`항공 재건: ${a.name}`, `rebuildAir:${a.id}`)).join('')}</div>`);

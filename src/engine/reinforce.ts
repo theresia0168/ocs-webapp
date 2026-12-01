@@ -357,6 +357,8 @@ export function rebuildAircraft(s: GameState, aircraftId: string, base: string, 
   if (!a || a.side !== side) throw new RuleError('아군기 아님');
   const pool = ctx ? replPool(s, ctx, side, a.nationality) : s.repls[side];
   if (!a.dead && a.stepsLost === 0) throw new RuleError('손상 없음');
+  const barred = ctx?.rules.airRebuildBlocked?.(s, a); // 타이틀이 막음
+  if (barred) throw new RuleError(barred);
   // 13.5f: Air 1개 = 항공기 2스텝 — 죽은 항공기는 2스텝, 1스텝 손실기는 1스텝. 헐어 쓰고 남은 스텝(airStep)은 이 페이즈에 다른 항공기에
   const need = a.dead ? 2 : a.stepsLost;
   const have = pool.air * 2 + (pool.airStep ?? 0);
