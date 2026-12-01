@@ -151,9 +151,10 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
     case 'cb.combat': case 'ex.combat': s.attackedHexes = []; for (const u of s.units) u.attacked = false; break;
     case 'cleanup': {
       let n = 0;
+      const dgOff: string[] = [], exOff: string[] = [];
       for (const u of s.units) {
         if (u.side !== ph) continue;
-        if (u.mode === 'dg' || u.mode === 'exploit') { u.mode = null; u.exploitAr = undefined; n++; }
+        if (u.mode === 'dg' || u.mode === 'exploit') { (u.mode === 'dg' ? dgOff : exOff).push(u.name); u.mode = null; u.exploitAr = undefined; n++; }
         if (u.fuel === 'cleanup') u.fuel = 'none';
         u.hqFuelMarker = false; u.released = false;
       }
@@ -163,6 +164,18 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
       s.trainbusting = s.trainbusting.filter((t) => t.bySide === ph); // 비페이즈측이 놓은 마커 제거 (2.3)
       for (const sh of s.ships) if (sh.side === ph) sh.dg = false; // 18.1d
       logp(s, `정리: 혼란·돌파 ${n}개, 연료 마커, 항공 저지 ${before - s.trainbusting.length}개 제거 (2.3)`);
+      // 정리 페이즈에서 뗀 것을 알림으로 (기록에만 남으면 무엇이 풀렸는지 놓침) — 뗀 것이 있을 때만
+      const shipDg = s.ships.filter((sh) => sh.side === ph && !sh.dead).length;
+      const tbOff = before - s.trainbusting.length;
+      if (n || tbOff) {
+        const few = (xs: string[]) => (xs.length > 6 ? `${xs.slice(0, 6).join(', ')} 외 ${xs.length - 6}` : xs.join(', '));
+        notify(s, `${ph === 'axis' ? '추축' : '연합'} 정리 페이즈 (2.3)`, [
+          ...(dgOff.length ? [`DG 해제 ${dgOff.length}: ${few(dgOff)}`] : []),
+          ...(exOff.length ? [`돌파 표시 해제 ${exOff.length}: ${few(exOff)}`] : []),
+          ...(tbOff ? [`상대가 놓은 항공 저지 마커 ${tbOff}개 제거`] : []),
+          `연료 마커·HQ 연료 표시·해제 표시${shipDg ? '·함선 DG' : ''}도 뗌`,
+        ]);
+      }
       break;
     }
   }

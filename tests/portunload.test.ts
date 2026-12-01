@@ -593,6 +593,23 @@ describe('21.3 Independents (선택 규칙)', () => {
   });
 });
 
+describe('정리 페이즈 (2.3)', () => {
+  it('뗀 DG가 있으면 무엇을 뗐는지 알림으로', async () => {
+    const PT = (await import('../src/engine/sequence')).PLAYER_TURN;
+    let s = structuredClone(start());
+    const ci = PT.findIndex((x) => x.id === 'cleanup');
+    s.pos = { ...s.pos, stepIndex: ci - 1 };
+    const side = (await import('../src/engine/sequence')).phasingSide(s.pos)!;
+    const u = s.units.find((x) => x.side === side && !x.dead && x.hex && x.kind === 'combat')!;
+    u.mode = 'dg'; s.notices = [];
+    s = applyCommand(ctx, s, cmd('next'));
+    const n = (s.notices ?? []).find((x) => /정리 페이즈/.test(x.title));
+    expect(n).toBeTruthy();
+    expect(n!.lines.join(' ')).toContain(u.name);
+    expect(s.units.find((x) => x.id === u.id)!.mode).toBe(null);
+  });
+});
+
 describe('21.5 Re-Basing Limits (선택 규칙)', () => {
   it('기지 이동: 레벨 1 기지에는 활성 유지 전투기 턴에 1기만, 끈 판은 모두', async () => {
     const { airDistance } = await import('../src/engine/air');
