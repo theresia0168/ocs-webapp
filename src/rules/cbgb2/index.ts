@@ -92,7 +92,7 @@ import { cbLimitedEntries } from './entry';
 import { FREE_AUTO_CMD, FREE_SETUP_BOX, freeSetupAuto, freeSetupBlock, freeSetupExit, freeSetupFeature, freeSetupTargets, freeSetupTodo, freeSetupTrays, isFreeSetupPick } from './freeSetup';
 export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSetupProblem, type FreeRule } from './freeSetup';
 export { TK24_ENTRY, TK24_UNITS, tk24EastTrigger, tk24Problem } from './tk24';
-import { cbWeatherParse, rollCbWeather } from './weather';
+import { cbWeatherParse, rollCbWeather, hipShootInLimitedFlight } from './weather';
 import { winter41Feature } from './winter41';
 import { stalingradWorkerBound, stalingradWorkerRail, workersFeature } from './workers';
 
@@ -235,7 +235,7 @@ export const CBGB2_RULES: GameRules = {
   // 날씨표 Flight Effects: 제한 비행 = 항공 작전은 자기 정규 이동 페이즈에만 (정비는 평소대로)
   flightAllowed: (weather, phase) => !/비행 제한/.test(weather) || phase === 'movement',
   // 3.4b 소련 공군: 반응 페이즈 불가, 1942년 5월 전에는 이동 페이즈만, 소탕·포격·철도 차단은 20헥스 안
-  missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m) ?? rivalsMissionBlocked(s, m),
+  missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m) ?? rivalsMissionBlocked(s, m) ?? hipShootInLimitedFlight(s, m), // 3.4b, 3.4c·d, 2.6b, 선택 6.2f
   onCombatDeclared: rivalsOnCombat, // 2.6b
   airDrop: { targetBlocked: (s, side, hex) => { const map = cbMap(); return map ? sovietDropBlocked(s, { map, rules: CBGB2_RULES }, side, hex) : null; } }, // 3.4f
   rebuildBlocked: moscowRebuildBlocked, // 4.7c
@@ -338,6 +338,7 @@ export const CBGB2_RULES: GameRules = {
   replEntryHexes: (s, ctx, side) => cbSupplyEntryHexes(s, ctx.map, side),
   revisedRebuilds: true,
   optionalRules: [
+    { id: '6.2f', group: 'title', default: false, text: '6.2f No Hip Shoots during Limited Flight — 제한 비행 때는 힙 샷 불가, 비행이 정상일 때만 (규칙서가 강하게 권함)' },
     { id: '6.3a', group: 'title', default: false, text: '6.3a Red God of War — 소련 포병의 제한(3.5e: 같은 헥스의 포병끼리만 한 포격에 합침)을 없앰 (소련 +2)' },
     { id: '6.3c', group: 'title', default: false, text: '6.3c Release of the MMD — 모스크바 군관구 항공기의 제한(3.4c·d: 모스크바에서 5헥스 안에서만 임무·기지 이동)을 없앰 (소련 +4)' },
     { id: '21.7', group: 'core', default: false, feature: 'revisedRebuilds', text: '21.7 Revised Rebuilds — 보충을 증원 진입점뿐 아니라 일반 보급을 받는 아군 사령부 헥스에도 놓음 (Case Blue 6.1c)' },

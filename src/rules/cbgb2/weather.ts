@@ -37,6 +37,11 @@ export function cbWeather(month: number, day: number, groundDie: number, flightD
 export function cbWeatherText(w: CbWeather): string {
   return `북부 ${GROUND_KO[w.north]} · 남부 ${GROUND_KO[w.south]} · 비행 ${w.limited ? '제한' : '정상'}`;
 }
+/** 선택 규칙 6.2f No Hip Shoots during Limited Flight: 비행이 정상일 때만 힙 샷 (엔진의 '임무를 막는 이유' 훅에 더한다) */
+export function hipShootInLimitedFlight(s: GameState, m: { type: string }): string | null {
+  return m.type === 'hipshoot' && !!s.optionals?.includes('6.2f') && /비행 제한/.test(s.weather ?? '') ? '제한 비행 때는 힙 샷 불가 — 비행이 정상일 때만 (선택 규칙 6.2f)' : null;
+}
+
 export function cbWeatherParse(text: string): CbWeather | null {
   const m = /북부 (.+?) · 남부 (.+?) · 비행 (제한|정상)/.exec(text);
   if (!m) return null;

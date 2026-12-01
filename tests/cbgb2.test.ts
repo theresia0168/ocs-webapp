@@ -2412,7 +2412,13 @@ describe('모스크바 군관구 항공기 (3.4c·d)', () => {
     s.optionals = ['6.3c'];
     expect(q(s, [a], 'sweep', far)).toBeNull();
     expect(q(s, [a], 'transfer', far)).toBeNull();
-    expect(CBGB2_RULES.optionalRules!.filter((r) => r.group === 'title').map((r) => r.id)).toEqual(['6.3a', '6.3c']);
+    expect(CBGB2_RULES.optionalRules!.filter((r) => r.group === 'title').map((r) => r.id)).toEqual(['6.2f', '6.3a', '6.3c']);
+    // 선택 규칙 6.2f: 제한 비행 때는 힙 샷 불가 (켠 판만, 비행 정상이면 가능, 다른 임무는 상관없음)
+    const hs = (opts: string[], weather: string, type = 'hipshoot') => CBGB2_RULES.missionBlocked!({ ...s, optionals: opts, weather }, { side: 'axis', phase: 'movement', type, dist: [1], aircraft: [s.aircraft.find((x) => x.side === 'axis')!], target: near });
+    expect(hs(['6.2f'], '북부 건조 · 남부 건조 · 비행 제한')).toMatch(/6\.2f/);
+    expect(hs(['6.2f'], '북부 건조 · 남부 건조 · 비행 정상')).toBeNull();
+    expect(hs([], '북부 건조 · 남부 건조 · 비행 제한')).toBeNull();
+    expect(hs(['6.2f'], '북부 건조 · 남부 건조 · 비행 제한', 'barrage')).toBeNull();
   });
   it('시작 배치·증원 도착: MMD 항공기는 모스크바 구역 안 기지에만 놓인다 (자동 배치 포함)', () => {
     let s = build('cbgb2-gbii-7-1');
@@ -3690,6 +3696,32 @@ describe('Case Blue + GBII 시나리오', () => {
     rr.hex = null;
     feat.onStepEnter!(s);
     expect(cbMarkers(s).dora).toBeUndefined();
+  });
+
+  it('1.12h 도라의 실제 포격: 포격력 0인 카운터가 69-116 칸에서 칸 이동 없이 굴린다', () => {
+    const s = build('cbgb2-cb-7-3-7-4');
+    const dora = s.units.find((u) => u.name === 'Ge Dora RR Arty' && onMap(u))!;
+    dora.orientation = 'combat';
+    // 추축 유닛과 맞닿은 소련 전투 유닛을 목표로, 도라를 그 5헥스 안의 빈 헥스에
+    const tgtU = s.units.find((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat' && map.neighbors(u.hex!).some((n) => s.units.some((x) => x.side === 'axis' && x.hex === n && x.kind === 'combat' && !x.dead)))!;
+    expect(tgtU).toBeTruthy();
+    const T = tgtU.hex!;
+    dora.hex = hexes.find((h) => map.isLand(h.id) && hexDistance(h.id, T) >= 2 && hexDistance(h.id, T) <= 4 && !s.units.some((u) => u.hex === h.id))!.id;
+    s.dumps.push({ id: 'DX', side: 'axis', hex: dora.hex, tokens: 200 } as GameState['dumps'][number]);
+    let p = { ...s.pos, playerTurn: s.pos.firstPlayer === 'axis' ? 1 : 2, stepIndex: 0 } as GameState['pos'];
+    for (let i = 0; i < 60 && currentStep(p).id !== 'cb.barrage'; i++) p = nextPos(p);
+    s.pos = p;
+    const r = applyCommand(ctx, s, cmd('artillery', [dora.id], T));
+    const lb = r.lastBarrage!;
+    expect(lb.hex).toBe(T);
+    expect(lb.strength).toBe(69);
+    expect(lb.shifts.length).toBe(1);
+    expect(lb.shifts[0]).toMatch(/도라/);
+    expect(lb.startCol).toBe(lb.col);
+    expect(lb.col).toMatch(/69/);
+    // 이동 페이즈에는 못 쏜다
+    for (let i = 0; i < 60 && currentStep(p).id !== 'mv.move'; i++) p = nextPos(p);
+    expect(() => applyCommand(ctx, { ...s, pos: p }, cmd('artillery', [dora.id], T))).toThrow();
   });
 
   it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {
