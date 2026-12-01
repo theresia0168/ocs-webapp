@@ -94,7 +94,7 @@ export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSe
 export { TK24_ENTRY, TK24_UNITS, tk24EastTrigger, tk24Problem } from './tk24';
 import { cbWeatherParse, rollCbWeather, hipShootInLimitedFlight } from './weather';
 import { winter41Feature } from './winter41';
-import { stalingradWorkerBound, stalingradWorkerRail, workerBuildLimit, workersFeature } from './workers';
+import { stalingradWorkerAfterRetreat, stalingradWorkerBound, stalingradWorkerRail, workerBuildLimit, workersFeature } from './workers';
 
 export { cbDate } from './calendar';
 export { cbMarkers, type CbArea, type CbMapSet, type CbMarkers, type CbScenarioInfo } from './state';
@@ -316,7 +316,7 @@ export const CBGB2_RULES: GameRules = {
   railCap: cbRailCapOf,
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다
   railBlocked: (s, m) => noRetreatBlocks(s, m) ?? stalingradWorkerRail(m.units, m.to), // + 3.5g 스탈린그라드 노동자 부대는 도시를 못 떠난다
-  unitForbiddenHex: stalingradWorkerBound, // 3.5g
+  unitForbiddenHex: stalingradWorkerBound, afterRetreat: stalingradWorkerAfterRetreat, // 3.5g
   barrageBlocked: (s, m) => sovietArtilleryBlocked(s, m) ?? doraBarrageBlocked(s, m), // 3.5e, 1.12h
   barrageColumn: doraColumn, afterBarrage: doraAfterBarrage, orientBlocked: doraOrientBlocked, // 1.12h 도라
   seaCap: cbSeaCapOf,
