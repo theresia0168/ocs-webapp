@@ -49,7 +49,14 @@ function barrageSite(k: Kit, spotter: boolean): void {
   const art = k.take('포병', P.arty('allied'), C);
   k.take('목표 유닛', P.inf('axis'), T);
   if (spotter) spot(k, T, art.nationality); // 관측자는 쏘는 쪽과 같은 진영 (Sicily II 1.8a)
-  k.dump(C, 20).mark('목표', T);
+  // 보급원 둘: 2헥스 떨어진 저장소(직접) + 사령부를 거쳐 오는 먼 저장소 — 보급원 고르기·지도 경로 확인용
+  const back = k.land(k.land(C, 3), 3);
+  k.dump(back, 20).mark('목표', T);
+  try {
+    const hqHex = k.land(C, 4);
+    k.take('사령부', (u) => P.hq('allied')(u) && u.nationality === art.nationality, hqHex, { orientation: 'combat' });
+    k.dump(k.land(k.land(k.land(hqHex, 4), 4), 4), 12);
+  } catch { /* 같은 국적 사령부가 없으면 직접 보급만 */ }
 }
 
 /** 항공 시험장: 아군 기지(C)와 비행기, 2헥스 밖 적 유닛 */

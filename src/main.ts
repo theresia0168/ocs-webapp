@@ -375,7 +375,7 @@ function dismissNotice(how: 'one' | 'next' | 'skip' | 'all' = 'next'): void {
 }
 /** 고른 오프맵 박스·기지 ('box:Tunisia', 'off:Malta') */
 let selBox: string | null = null;
-let pick: { label: string; targets: Set<HexId>; onPick: (h: HexId) => void; notes?: Map<HexId, string> } | null = null;
+let pick: { label: string; targets: Set<HexId>; onPick: (h: HexId) => void; notes?: Map<HexId, string>; fold?: boolean } | null = null;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error(`${src} 읽기 실패`)); i.src = src; });
@@ -1112,8 +1112,8 @@ function exploitNote(chosen: Unit[]): string {
 function retreatNotes(opts: Array<{ dest: HexId; zocEntries: number }>): Map<HexId, string> {
   return new Map(opts.filter((o) => o.zocEntries > 0).map((o) => [o.dest, `적 ZOC ${o.zocEntries}곳 지남 — DG, 이미 DG면 1스텝 손실 (9.12e)`]));
 }
-function startPick(label: string, targets: Iterable<HexId>, onPick: (h: HexId) => void, notes?: Map<HexId, string>): void {
-  pick = { label, targets: new Set(targets), onPick, notes };
+function startPick(label: string, targets: Iterable<HexId>, onPick: (h: HexId) => void, notes?: Map<HexId, string>, fold = false): void {
+  pick = { label, targets: new Set(targets), onPick, notes, fold };
   render();
 }
 
@@ -2234,7 +2234,7 @@ function barragePanel(t: BarrageTarget, side: Side): string {
         const hx = U(h.hq)?.hex; if (hx && !r.via.includes(hx)) r.via.push(hx);
       }
       const def = cost > 0 ? defaultBarragePlan(game, ctx, arts, cost) : {};
-      const tb0 = supplyTable(`B|${t.hex}|${arts.map((u) => u.id).join(',')}`, [...rows.values()].sort((a, b) => a.tokens - b.tokens), def ?? {}, cost, true, '포격 보급원 (저장소 하나에서 직접, 또는 사령부 하나를 거쳐 — 10.1b)');
+      const tb0 = supplyTable(`B|${t.hex}|${arts.map((u) => u.id).join(',')}`, [...rows.values()].sort((a, b) => a.tokens - b.tokens), def ?? {}, cost, true, '포격 보급원 (저장소 하나에서 직접, 또는 사령부 하나를 거쳐 — 10.1b)', arts.map((u) => u.hex!), side);
       const tb = cost > 0 ? tb0 : { html: '', ok: true };
       return `<div>포병 포격력 <b>${aStr}</b>${fireStr !== aStr ? ` 중 <b>${fireStr}</b>만` : ''} · 보급 ${fmtTokens(cost)}${shellsN ? ` (원래 ${fmtTokens(full)} − 캐시 ${shellsN}개)` : ''}${freeB ? ` — 보급 없이 (${esc(freeB.why)})` : ''}${def ? '' : ' · <span class="bad">한 저장소·사령부에서 낼 수 없음</span>'}</div>${shellRow}${tb.html}`
         + `<div class="btns">${tb.ok ? btn(`${t.hex} 포병 포격 (${arts.length})`, 'art:units') : '<button disabled title="보급원에서 낼 양의 합을 맞추세요">포격: 보급 합을 맞추세요</button>'}${btn('항구 포격', 'art:port', '시설 포격 보급은 자동으로 냄')}${btn('항공 기지 포격', 'art:airbase', '시설 포격 보급은 자동으로 냄')}</div>`;
@@ -2877,7 +2877,9 @@ const hexLinks = (html: string) => html.replace(/(^|[\s(·,:→])(\d{1,2}\.\d{2}
 /** 전투 보급 지정 (12.4: 어느 저장소에서 낼지는 플레이어가). 열쇠(목표·유닛·전투)가 바뀌면 기본값으로 */
 let supKey = '';
 let supPlan: SupplyPlan | null = null;
-let supView: { def: SupplyPlan; max: Record<string, number>; rows: SupRow[]; need: number } | null = null;
+let supView: { def: SupplyPlan; max: Record<string, number>; rows: SupRow[]; need: number; to: HexId[]; side: Side | null } | null = null;
+/** 이번 그리기에서 보급원 표가 보였나 (보였으면 지도에 보급이 오는 길) */
+let supShown = false;
 /** 보급원을 지도에서: 저장소 헥스를 누를 때마다 그 헥스에서 모자란 만큼(다시 누르면 뺌), 다 차면 창으로 돌아감 */
 function supMapPick(): void {
   if (!supView) return;
@@ -2895,7 +2897,7 @@ function supMapPick(): void {
     }
     supPlan = p;
     if (sum(p) < v.need) supMapPick(); else render();
-  });
+  }, undefined, true); // 창을 접고 지도에서 (보급이 오는 길이 지도에 그려짐)
 }
 type SupRow = { id: string; hex: string; tokens: number; direct: boolean; via: string[]; route?: string };
 function supplyRows(side: Side, units: Unit[], g: GameState = game): SupRow[] {
@@ -2924,6 +2926,28 @@ function defaultDefPlan(side: Side, defs: Unit[], cost: number): SupplyPlan {
   }
   return {};
 }
+/** 지금 보급원 표에서 낼 저장소마다 보급이 오는 길: 직접이면 저장소 → 유닛(12.3a 경로), 사령부면 저장소 → HQ → 유닛(12.3b) */
+function supRoutes(): Array<{ path: HexId[]; n: number; hq?: boolean; label: string }> {
+  const v = supView; if (!v || !v.to.length) return [];
+  const plan = supPlan ?? v.def;
+  const side = v.side ?? acting() ?? 'allied';
+  const out: Array<{ path: HexId[]; n: number; hq?: boolean; label: string }> = [];
+  const seen = new Set<string>();
+  for (const r of v.rows) {
+    if (!plan[r.id] || !map.hex(r.hex) || seen.has(r.hex)) continue;
+    seen.add(r.hex);
+    if (r.direct) {
+      if (v.to.includes(r.hex)) { out.push({ path: [r.hex], n: out.length + 1, label: `${r.hex} 저장소 — 쓰는 유닛과 같은 헥스 (직접)` }); continue; }
+      for (const to of v.to) { const dp = map.hex(to) ? drawPath(game, ctx, side, r.hex, to) : null; if (dp && dp.path.length > 1) { out.push({ path: dp.path, n: out.length + 1, label: `${r.hex} 저장소 → ${to} (직접 ${dp.mp} MP, 12.3a)` }); break; } }
+    } else if (r.via[0]) {
+      const hq = r.via[0];
+      const dp = drawPath(game, ctx, side, r.hex, hq);
+      out.push({ path: dp && dp.path.length > 1 ? dp.path : [r.hex, hq], n: out.length + 1, label: `${r.hex} 저장소 → ${hq} HQ (12.3b)` });
+      for (const to of v.to) if (to !== hq && map.hex(to)) out.push({ path: [hq, to], n: out.length + 1, hq: true, label: `${hq} HQ → ${to} (HQ가 던짐)` });
+    }
+  }
+  return out;
+}
 /** 같은 헥스·같은 길(직접 경로 / 거치는 사령부)의 저장소 묶음 — 표의 한 줄 */
 function groupSupRows(rows: SupRow[]): SupRow[][] {
   const m = new Map<string, SupRow[]>();
@@ -2931,10 +2955,12 @@ function groupSupRows(rows: SupRow[]): SupRow[][] {
   return [...m.values()];
 }
 /** 보급원 표: 닿는 저장소마다 헥스(링크)·남은 양·직접/사령부, 낼 양 −/+ */
-function supplyTable(key: string, rows: SupRow[], def: SupplyPlan, need: number, editable: boolean, what: string): { html: string; ok: boolean; plan: SupplyPlan | undefined } {
+function supplyTable(key: string, rows: SupRow[], def: SupplyPlan, need: number, editable: boolean, what: string, to: HexId[] = [], side: Side | null = null): { html: string; ok: boolean; plan: SupplyPlan | undefined } {
   if (supKey !== key) { supKey = key; supPlan = null; }
   const plan = supPlan ?? def;
-  supView = { def, max: Object.fromEntries(rows.map((r) => [r.id, r.tokens])), rows, need };
+  supView = { def, max: Object.fromEntries(rows.map((r) => [r.id, r.tokens])), rows, need, to: [...new Set(to)], side };
+  supShown = need > 0 && rows.length > 0;
+  const routes = supShown ? supRoutes() : [];
   const sum = Object.values(plan).reduce((a, n) => a + n, 0);
   const ok = sum === need;
   const t = (n: number) => (n >= 999 ? '무제한' : n ? fmtTokens(n) : '0');
@@ -2947,6 +2973,7 @@ function supplyTable(key: string, rows: SupRow[], def: SupplyPlan, need: number,
         + `<span class="spamt">${editable ? `<button data-act="sup:-:${ids}" ${amt ? '' : 'disabled'}>−</button>` : ''}<b>${t(amt)}</b>${editable ? `<button data-act="sup:+:${ids}" ${amt < tok ? '' : 'disabled'}>+</button>` : ''}</span></div>`;
     }).join('')
       : '<div class="afnote">닿는 저장소 없음</div>')
+    + (routes.length ? `<div class="afnote">지도의 주황 화살표가 보급이 오는 길: ${routes.map((r) => `<b>${r.n}</b> ${esc(r.label)}`).join(' · ')}</div>` : '')
     + `<div class="afnote">기본은 ★ 표시한 저장소 → 작은 저장소부터 (큰 SP를 덜 쪼갬). 헥스 번호를 누르면 지도에서 보여 줍니다</div></div>`;
   return { html, ok, plan: supPlan ?? undefined };
 }
@@ -3097,7 +3124,7 @@ function renderCombatFight(): void {
       + `<div class="afnote">최종 전투력과 방어측 전투력·AR·승산은 판정 때 공개 (4.9b)</div>`;
     let supHtml = '', supOk = true, btns = '';
     if (mine) {
-      const st2 = supplyTable(`O|${cs.hex}|${cs.ids.join(',')}`, supplyRows(aside, simUs, sim), dp.plan, dp.need, true, '공격 보급원');
+      const st2 = supplyTable(`O|${cs.hex}|${cs.ids.join(',')}`, supplyRows(aside, simUs, sim), dp.plan, dp.need, true, '공격 보급원', simUs.map((u) => u.hex!), aside);
       supHtml = st2.html; supOk = st2.ok;
       // 확정하기 전에 엔진으로 미리 해 봄 — 규칙상 안 되면 이유를 창 안에 (눌러도 아무 일 없는 것처럼 보이지 않게)
       let why = '';
@@ -3132,7 +3159,7 @@ function renderCombatFight(): void {
         const total = chosen.reduce((x, u) => x + attackCostFn(game, chosen)(u), 0);
         const sup = `<div class="afnote">공격 보급 ${fmtTokens(total)} (${independentsOnly(game, chosen) ? '독립 유닛만 — 스텝당 2T, 내부 비축 불가, 21.3' : '스텝당 1T, 12.4'})${dp.internal.length ? ` · 닿는 보급이 모자라 내부 비축 사용: ${esc(dp.internal.join(', '))}` : ''}</div>`;
         if (mine) {
-          const st2 = supplyTable(`A|${t.hex}|${chosen.map((u) => u.id).join(',')}`, supplyRows(aside, chosen), dp.plan, dp.need, true, '공격 보급원');
+          const st2 = supplyTable(`A|${t.hex}|${chosen.map((u) => u.id).join(',')}`, supplyRows(aside, chosen), dp.plan, dp.need, true, '공격 보급원', chosen.map((u) => u.hex!), aside);
           supHtml = st2.html; supOk = st2.ok;
         }
         // 4.9b: 방어측 전투력·AR·대전차 효과와 승산은 판정 때 서로 '최종 합'만 공개 — 선언 때는 내 쪽 정보와 공개 정보(지형·진지)만
@@ -3274,7 +3301,7 @@ function renderCombatFight(): void {
   } else if (p.stage === 'defSupply') {
     if (mine && p.pre && p.pre.defAvailT >= p.pre.defCost) {
       const defsHere = defsAlive.filter((u) => u.hex === p.defenderHex) as Unit[];
-      const st2 = supplyTable(`D|${p.id}`, supplyRows(dside, defsHere), defaultDefPlan(dside, defsHere, p.pre.defCost), p.pre.defCost, true, '방어 보급원');
+      const st2 = supplyTable(`D|${p.id}`, supplyRows(dside, defsHere), defaultDefPlan(dside, defsHere, p.pre.defCost), p.pre.defCost, true, '방어 보급원', defsHere.map((u) => u.hex!), dside);
       below = st2.html + below; defSupOk = st2.ok;
     }
     status = mine ? `${SIDE_KO[dside]}: ${defsAlive.length > 1 ? 'AR 유닛을 고르고 (9.6) ' : ''}방어 보급을 낼지 고르세요 (9.5)` : wait(dside);
@@ -3733,6 +3760,15 @@ function render(): void {
     if (!viewerHold && !net && fogMode === 'curtain' && nv && lastViewer && nv !== lastViewer && !game.over && noticeQ.length) { curtainWaiting = nv; viewerHold = lastViewer; } }
   syncPlayArea();
   const ms = document.getElementById('mtabSel'); if (ms) ms.textContent = sel.size + selAir.size + selShip.size ? String(sel.size + selAir.size + selShip.size) : '';
+  supShown = false;
+  // 보급원을 지도에서 고르는 동안: 판정 창들을 접고 한 줄 막대만
+  document.body.classList.toggle('supfold', !!pick?.fold);
+  { let bar = document.getElementById('supFoldBar');
+    if (pick?.fold) {
+      if (!bar) { bar = document.createElement('div'); bar.id = 'supFoldBar'; document.querySelector('main')?.appendChild(bar); bar.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-fold="open"]')) { pick = null; render(); } }); }
+      bar.innerHTML = `▸ <b>보급원 고르기</b> — ${esc(pick.label)} <button data-fold="open">창 펼치기</button>`;
+      bar.hidden = false;
+    } else if (bar) bar.hidden = true; }
   renderTop();
   renderActions();
   renderSide();
@@ -3772,6 +3808,7 @@ function render(): void {
     patrol: patrolOverlay(),
     retBases: retOverlay(),
     over: overList(),
+    supRoute: supShown && !replay ? supRoutes() : null,
   };
   renderStackDock();
   renderLossPick();

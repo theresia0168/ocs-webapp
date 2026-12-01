@@ -60,6 +60,8 @@ export interface MapViewState {
   retBases?: { from: HexId; bases: Array<{ hex: HexId; dist: number }>; chosen: string | null } | null;
   /** 스택 초과 헥스 (4.8a): 빨간 점선 테두리 + RE 배지 */
   over?: Array<{ hex: HexId; re: number }>;
+  /** 보급이 오는 길 (보급원 표에서 고른 저장소 → [HQ →] 쓰는 유닛): 번호 붙은 화살표 */
+  supRoute?: Array<{ path: HexId[]; n: number; hq?: boolean }> | null;
 }
 
 /** 지도 아래 받침(트레이)에 그리는 임시 칸: 시작 배치 대기 항공기, 섬 도착 증원 */
@@ -782,6 +784,19 @@ export class MapView {
       const h = this.map.hex(o.hex); if (!h) continue;
       this.path(o.hex); c.strokeStyle = '#ff3b30'; c.lineWidth = 7; c.setLineDash([10, 6]); c.stroke(); c.setLineDash([]);
       this.badge(h.px.x, h.px.y - 52, `⚠ ${+o.re.toFixed(1)} RE`, '#b00020', '#fff', 13);
+    }
+    if (s.supRoute) for (const r of s.supRoute) {
+      const pts = r.path.map((h) => this.map.hex(h)?.px).filter((p): p is { x: number; y: number } => !!p);
+      if (pts.length < 2) continue;
+      c.strokeStyle = 'rgba(30,20,10,0.55)'; c.lineWidth = 14; c.lineJoin = 'round'; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(pts[0]!.x, pts[0]!.y); for (const p of pts.slice(1)) c.lineTo(p.x, p.y); c.stroke();
+      c.strokeStyle = r.hq ? '#f0a020' : '#ff7a2e'; c.lineWidth = 8;
+      c.beginPath(); c.moveTo(pts[0]!.x, pts[0]!.y); for (const p of pts.slice(1)) c.lineTo(p.x, p.y); c.stroke();
+      const a = pts.at(-2)!, b = pts.at(-1)!, ang = Math.atan2(b.y - a.y, b.x - a.x), tip = { x: b.x - Math.cos(ang) * 26, y: b.y - Math.sin(ang) * 26 };
+      c.fillStyle = r.hq ? '#f0a020' : '#ff7a2e'; c.beginPath(); c.moveTo(tip.x, tip.y);
+      c.lineTo(tip.x - Math.cos(ang - 0.5) * 30, tip.y - Math.sin(ang - 0.5) * 30); c.lineTo(tip.x - Math.cos(ang + 0.5) * 30, tip.y - Math.sin(ang + 0.5) * 30); c.closePath(); c.fill();
+      const m = pts[Math.floor((pts.length - 1) / 2)]!, m2 = pts[Math.ceil((pts.length - 1) / 2)]!;
+      this.badge((m.x + m2.x) / 2, (m.y + m2.y) / 2, String(r.n), r.hq ? '#f0a020' : '#ff7a2e', '#1a1208', 18);
     }
     if (s.retBases) for (const b of s.retBases.bases) { const h = this.map.hex(b.hex); if (h) this.badge(h.px.x, h.px.y + 46, `${b.hex === s.retBases.chosen ? '✓ ' : ''}${b.dist}헥스`, b.hex === s.retBases.chosen ? '#ffde3b' : '#1f7a45', b.hex === s.retBases.chosen ? '#1a1208' : '#fff', 13); }
     this.drawFocus();

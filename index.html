@@ -610,6 +610,9 @@
   #stackDock canvas { display:block; cursor:pointer; border-radius:4px; }
   #stackDock canvas:hover { background:rgba(255,222,59,.18); }
   /* QA 점검 칸 (지도 왼쪽 위) */
+  body.supfold #cbfight, body.supfold #airfight, body.supfold #pending, body.supfold #lossPick, body.supfold #qaPanel { display:none !important; }
+  #supFoldBar { position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:6; max-width:min(92vw, 720px); background:#1d2a22; color:#fff; border:2px solid #ff7a2e; border-radius:10px; padding:8px 12px; font-size:14px; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  #supFoldBar button { margin-left:8px; }
   #qaPanel { position:absolute; left:12px; top:12px; z-index:3; /* 게임 창(결정·알림·굴림·전투)이 위로 */ width:min(360px, calc(100% - 24px), calc(100vw - 24px)); max-height:calc(100% - 24px); overflow-y:auto; overscroll-behavior:contain; background:rgba(24,27,32,.97); border:1px solid #4a505b; border-radius:10px; padding:8px 10px; box-shadow:0 8px 24px rgba(0,0,0,.5); font-size:13px; color:var(--ink); }
   #qaPanel[hidden] { display:none; }
   #qaPanel, #qaPanel * { box-sizing:border-box; } #qaPanel .qasel { max-width:100%; min-width:0; } #qaPanel .qachs span { min-width:0; } #qaPanel .qacard { min-width:0; overflow-wrap:anywhere; }
