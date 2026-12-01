@@ -160,6 +160,20 @@ describe('추축 소국 HQ (2.6a)', () => {
       expect(axisHqServes(U('axis', 'German'), U('axis', n)), n).toBe(false);
     }
     expect(axisHqServes(U('axis', 'Hungarian'), U('axis', 'Rumanian'))).toBe(false);
+    // 예외: 추축 보급 페이즈에 Sausage 마커가 놓여 있는 동안에는 독일 HQ가 모든 추축 유닛을 맡는다 (소국 HQ의 제한은 그대로)
+    {
+      const s = build('cbgb2-gbii-7-1');
+      let p = { ...s.pos, playerTurn: s.pos.firstPlayer === 'axis' ? 1 : 2, stepIndex: 0 } as GameState['pos'];
+      for (let i = 0; i < 60 && currentStep(p).id !== 'supply'; i++) p = nextPos(p);
+      s.pos = p;
+      expect(axisHqServes(U('axis', 'German'), U('axis', 'Rumanian'), s)).toBe(false);
+      cbMarkers(s).placed.push({ kind: 'sausage', side: 'axis', hex: 'GB C28.32', turn: s.pos.turn, pt: s.pos.playerTurn } as never);
+      expect(axisHqServes(U('axis', 'German'), U('axis', 'Rumanian'), s)).toBe(true);
+      expect(axisHqServes(U('axis', 'German'), U('axis', 'Italian'), s)).toBe(true);
+      expect(axisHqServes(U('axis', 'Hungarian'), U('axis', 'Rumanian'), s)).toBe(false);
+      // 그 보급 페이즈가 지나면 다시 제한
+      expect(axisHqServes(U('axis', 'German'), U('axis', 'Rumanian'), { ...s, pos: nextPos(s.pos) })).toBe(false);
+    }
     expect(axisHqServes(U('axis', 'German'), U('axis', 'German'))).toBe(true);
     for (const n of ['Slovak', 'Croat', 'Spanish', 'French', 'Belgian', 'Estonian']) expect(axisHqServes(U('axis', 'German'), U('axis', n)), n).toBe(true);
     expect(axisHqServes(U('allied', 'Soviet'), U('allied', 'Czech'))).toBe(true); // 소련 HQ는 제한 없음

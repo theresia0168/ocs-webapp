@@ -105,8 +105,8 @@ function hqDrawMobility(hq: Unit): Mobility {
 }
 
 /** 사단 HQ 제한 (13.1d) */
-function hqMaySupply(hq: Unit, u: Unit | null, ctx?: Ctx): boolean {
-  if (u && ctx?.rules.hqServes && !ctx.rules.hqServes(hq, u)) return false; // Sicily II 1.8c
+function hqMaySupply(hq: Unit, u: Unit | null, ctx?: Ctx, s?: GameState): boolean {
+  if (u && ctx?.rules.hqServes && !ctx.rules.hqServes(hq, u, s)) return false; // Sicily II 1.8c
   if (!hq.divisionalHq || !u) return true;
   if (u.formation && u.formation === hq.formation) return true;
   const independent = !u.formation && u.steps <= 1;
@@ -132,7 +132,7 @@ export function accessibleDumps(s: GameState, ctx: Ctx, side: Side, hex: HexId, 
   // (큰 지도에서 저장소 수백 개마다 경로를 찾으면 몇 분이 걸림). 결과는 같다
   const reach = (mp: number) => Math.ceil(mp / MIN_STEP_MP) + 1;
   const near = (a: HexId, b: HexId, mp: number) => hexDistance(a, b) <= reach(mp);
-  const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && onMap(u) && hqMaySupply(u, consumer, ctx) && near(u.hex!, hex, (face(u).throwRange ?? 0) + 0.5));
+  const hqs = s.units.filter((u) => u.side === side && u.kind === 'hq' && onMap(u) && hqMaySupply(u, consumer, ctx, s) && near(u.hex!, hex, (face(u).throwRange ?? 0) + 0.5));
   const throwCache = (cache as Map<string, Set<HexId>> | undefined) ?? new Map<string, Set<HexId>>();
   for (const d of s.dumps) {
     if (d.side !== side || (d.tokens <= 0 && !d.unlimited)) continue;
@@ -453,7 +453,7 @@ function reachesFormationFuel(s: GameState, ctx: Ctx, u: Unit): boolean {
   const z = zctx(s, ctx.map, u.side);
   if (src.hq) {
     const hq = s.units.find((x) => x.id === src.hq);
-    return !!hq && onMap(hq) && (hq.id === u.id || (hqMaySupply(hq, u, ctx) && throwArea(s, ctx.map, hq, z).has(u.hex!)));
+    return !!hq && onMap(hq) && (hq.id === u.id || (hqMaySupply(hq, u, ctx, s) && throwArea(s, ctx.map, hq, z).has(u.hex!)));
   }
   const d = src.dump ? s.dumps.find((x) => x.id === src.dump) : undefined;
   const dh = (d && dumpHex(s, d)) ?? src.hex;
@@ -689,7 +689,7 @@ export function inTraceSupply(s: GameState, ctx: Ctx, u: Unit, cov?: SupplyCover
   if (!u.hex) return false;
   const c = cov && !(cov instanceof Set) ? cov : supplyCoverage(s, ctx, u.side, cov instanceof Set ? cov : undefined);
   if (c.sources.has(u.hex) || c.draw.has(u.hex)) return true;
-  return c.hqs.some((x) => hqMaySupply(x.hq, u, ctx) && x.area.has(u.hex!));
+  return c.hqs.some((x) => hqMaySupply(x.hq, u, ctx, s) && x.area.has(u.hex!));
 }
 
 /**
@@ -712,7 +712,7 @@ export function formationTraceMisses(s: GameState, ctx: Ctx, side: Side, cov: Su
     for (const u of list) {
       const o: string[] = [];
       if (cov.sources.has(u.hex!) || cov.draw.has(u.hex!)) o.push('direct');
-      for (const x of cov.hqs) if (hqMaySupply(x.hq, u, ctx) && x.area.has(u.hex!)) o.push(x.hq.id);
+      for (const x of cov.hqs) if (hqMaySupply(x.hq, u, ctx, s) && x.area.has(u.hex!)) o.push(x.hq.id);
       opts.set(u.id, o);
     }
     const count = new Map<string, number>();

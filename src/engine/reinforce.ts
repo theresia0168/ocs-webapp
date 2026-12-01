@@ -326,7 +326,7 @@ export function rebuildUnit(s: GameState, ctx: Ctx, unitId: string, hex: HexId, 
   if (combatUnitsAt(s, hex, side === 'axis' ? 'allied' : 'axis').length) throw new RuleError('적 유닛이 있는 헥스에는 재건 불가');
   if (enemyZoc(s, ctx.map, side).has(hex)) throw new RuleError('적 ZOC 안에서는 재건 불가 (4.5a K)');
   const hq = s.units.find((h) => h.side === side && h.kind === 'hq' && onMap(h) && hexDistance(h.hex!, hex) <= 2
-    && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg') && (!ctx.rules.hqServes || ctx.rules.hqServes(h, u)));
+    && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg') && (!ctx.rules.hqServes || ctx.rules.hqServes(h, u, s)));
   const alt = hq ? null : ctx.rules.rebuildHqHexes?.(s, side, u).find((x) => hexDistance(x.hex, hex) <= 2) ?? null; // 타이틀이 HQ처럼 치는 곳
   if (alt) logp(s, `  재건 HQ 대신: ${alt.name} (${alt.hex})`);
   if (!hq && !alt) throw new RuleError(`2헥스 안에 전투 모드 HQ 필요 (13.5a)${ctx.rules.hqServes ? ctx.rules.hqServesNote ?? ' — 연합은 같은 진영(미군·영연방) HQ만 (Sicily II 1.8c)' : ''}`);

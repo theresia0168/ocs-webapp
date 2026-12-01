@@ -205,7 +205,7 @@ export interface GameRules {
   /** 국적 → 진영(faction). 같은 공격·포격·항공 임무에는 한 진영만 (Sicily II 1.8a·b) */
   factionOf?(nationality: string | undefined): string;
   /** 이 HQ가 이 유닛을 보급·재건할 수 있는가 (Sicily II 1.8c: 연합 HQ는 자기 진영만) */
-  hqServes?(hq: import('./units').Unit, u: import('./units').Unit): boolean;
+  hqServes?(hq: import('./units').Unit, u: import('./units').Unit, /** 판의 상태 (그때그때 달라지는 예외용 — 예: Case Blue 2.6a의 Sausage) */ s?: GameState): boolean;
   /** hqServes 때문에 맡을 HQ가 없을 때 오류 문구에 붙일 설명 (없으면 Sicily II 1.8c 문구) */
   hqServesNote?: string;
   /** 턴당 철도 수송량 (13.3b) */
