@@ -268,6 +268,22 @@ describe('전투 (9)', () => {
     expect(du.mode).toBe('dg');
     expect(du.stepsLost).toBe(0);
   });
+    it('훅 afterRetreat: 후퇴가 끝난 바로 뒤 후퇴한 유닛·출발·도착 헥스로 불림 (예: CB 3.5g)', () => {
+    const m = synth();
+    const seen: { ids: string[]; from: string; to: string }[] = [];
+    const base = ctxOf(m);
+    const ctx = { ...base, rules: { ...base.rules, afterRetreat: (st: GameState, _c: unknown, x: { units: { id: string }[]; from: string; to: string }) => { seen.push({ ids: x.units.map((u) => u.id), from: x.from, to: x.to }); const u = st.units.find((v) => v.id === 'd')!; u.dead = true; u.hex = null; } } };
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '6.05'); a.orientation = 'combat';
+    const d = makeUnit(def('d', 'axis', 'leg', 4, { steps: 2, re: 2 }), '6.06');
+    let s = mkState([a, d]);
+    const dest = retreatOptions(s, m, [s.units[1]!], '6.06', 1, ['6.05'])[0]!.dest;
+    s.pos = { ...s.pos, playerTurn: 1, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.combat') };
+    s.pending = { kind: 'combat', id: 1, overrun: false, attackerSide: 'allied', defenderHex: '6.06', attackerIds: ['a'], defenderIds: ['d'], enemyHexesAtStart: ['6.05'], attackHexes: ['6.05'], arAttacker: 'a', arDefender: 'd',
+      result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 1 }, text: 'A Do1' }, stage: 'defender', attackerRetreated: false, suppliedAttackers: ['a'], exploitEligible: false, summary: [] };
+    s = Actions.defenderChoice(ctx, s, { optionAsLoss: 0, retreatTo: dest });
+    expect(seen).toEqual([{ ids: ['d'], from: '6.06', to: dest }]);
+    expect(s.units.find((u) => u.id === 'd')!.dead).toBe(true); // 훅이 바꾼 상태가 남음
+  });
     it('공격 보급이 없고 내부 비축도 소진이면 공격 불가', () => {
     const m = synth();
     const ctx = ctxOf(m, ['5.05', '5.06']);

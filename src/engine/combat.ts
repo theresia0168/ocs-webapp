@@ -547,6 +547,7 @@ function doRetreat(s: GameState, ctx: Ctx, units: Unit[], opt: RetreatOption, as
       logp(s, `  적 ZOC 손실 ${zocLoss}스텝 — 후퇴하던 DG 유닛 중에서 소유자가 고름 (9.12e)`);
     } else applyStepLosses(s, cand, zocLoss, false);
   }
+  { const left = units.filter((u) => !u.dead); if (left.length) ctx.rules.afterRetreat?.(s, ctx, { units: left, from: opt.path[0]!, to: opt.dest }); }
 }
 
 // ---------------- 결과 적용 ----------------

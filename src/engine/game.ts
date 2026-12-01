@@ -233,6 +233,8 @@ export interface GameRules {
   airRebuildBlocked?(s: GameState, a: Aircraft): string | null;
   /** 재건(13.5a)에서 전투 모드 HQ처럼 치는 헥스 (2헥스 안이면 됨) — 예: CB 4.5 스탈린. 이름은 기록에 씀 */
   rebuildHqHexes?(s: GameState, side: Side, u: Unit): { hex: HexId; name: string }[];
+  /** 전투 후퇴(9.12)가 끝난 바로 뒤 — 후퇴한 유닛(살아남은 것)과 출발·도착 헥스. 예: CB 3.5g 도시를 떠난 부대 제거 */
+  afterRetreat?(s: GameState, ctx: { map: MapData; rules: GameRules }, m: { units: Unit[]; from: HexId; to: HexId }): void;
   /** 4.8a 스택 초과를 단계 끝에 막음 (소유자가 제거할 유닛을 고를 때까지 '다음 단계' 불가). 없으면 경고만 — 카운터 RE 판독을 믿을 수 있는 타이틀만 켬 */
   stackingEnforced?: boolean;
   /** 21.10 Supply Caches 수 (변경 노트: 시작 때 가진 수 = 증원 페이즈마다 받는 굴림 한계). 없으면 1 */
