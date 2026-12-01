@@ -57,7 +57,7 @@ import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
 import { redAirBlocked, redAirTransferStaysActive } from './redAirForce';
 import { afterSeaShip, portSourceBlocked, seaRouteBlocked } from './ports';
-import { guardsAirFeature } from './guardsAir';
+import { guardsAirFeature, guardsAirRebuildBlocked } from './guardsAir';
 import { cornerFeature } from './corner';
 import { defenseLineFloor, defenseLinesFeature } from './defenseLines';
 import { fortressFeature, fortressFreeDefense, fortressFreeRefit } from './fortress';
@@ -236,6 +236,7 @@ export const CBGB2_RULES: GameRules = {
   flightAllowed: (weather, phase) => !/비행 제한/.test(weather) || phase === 'movement',
   // 3.4b 소련 공군: 반응 페이즈 불가, 1942년 5월 전에는 이동 페이즈만, 소탕·포격·철도 차단은 20헥스 안
   transferStaysActive: redAirTransferStaysActive, // 선택 6.3b B
+  airRebuildBlocked: guardsAirRebuildBlocked, // 3.4e
   missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m) ?? rivalsMissionBlocked(s, m) ?? hipShootInLimitedFlight(s, m), // 3.4b, 3.4c·d, 2.6b, 선택 6.2f
   onCombatDeclared: rivalsOnCombat, // 2.6b
   airDrop: { targetBlocked: (s, side, hex) => { const map = cbMap(); return map ? sovietDropBlocked(s, { map, rules: CBGB2_RULES }, side, hex) : null; } }, // 3.4f

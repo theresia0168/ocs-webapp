@@ -8,9 +8,9 @@
 // 가정: 새 근위 항공기는 빼는 항공기가 있던 기지에 놓는다 (규칙은 '아무 소련 항공 기지' — 그 뒤 기지 이동으로 옮기면 된다).
 //   시나리오 시작 날짜보다 앞선 전환은 이미 쓴 것으로 보고 세지 않는다 (시작 배치에 반영돼 있다고 봄).
 //   전환으로 온 근위 항공기만 다룬다 — 증원으로 오는 근위 항공기(Pe.2·IL.2 …)는 보통 항공기처럼 둔다.
-// 아직 안 넣은 것: 손상된 근위 항공기의 스텝 회복 막기 (엔진에 항공기 재건 훅이 없음 — 직접 지킬 것).
+//   전환 대상 기종의 근위 항공기는 보통의 항공 보충으로 재건·스텝 회복을 못 한다 (guardsAirRebuildBlocked — 엔진 훅 airRebuildBlocked).
 
-import type { GameState } from '../../engine/game';
+import type { GameRules, GameState } from '../../engine/game';
 import { logp, RuleError } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import { currentStep, phasingSide } from '../../engine/sequence';
@@ -26,6 +26,10 @@ export const GUARDS_AIR: ReadonlyArray<readonly [number, string, number]> = [
 const PREFIX = 'gdair-';
 const ymd = (turn: number): number | null => { const d = cbDate(turn); return d ? d[0] * 10000 + d[1] * 100 + d[2] : null; };
 const isGuards = (a: Aircraft): boolean => /(^|\s)Gd(\s|$)|\(Gd\)/.test(a.name);
+
+/** 3.4e: 근위 항공기(전환 대상 기종)는 보통의 항공 보충으로 재건·스텝 회복을 못 한다 (엔진 훅 airRebuildBlocked) */
+export const guardsAirRebuildBlocked: NonNullable<GameRules['airRebuildBlocked']> = (_s, a) =>
+  a.side === 'allied' && GUARDS_AIR.some(([, name]) => name === a.name) ? `${a.name}: 근위 항공기는 보통의 항공 보충으로 재건·스텝 회복 불가 — 격추되면 전환 풀로 돌아가 다시 전환으로 들여옴 (3.4e)` : null;
 
 /** 지금 전환할 수 있는 근위 항공기: 이름 → 남은 장수 (도착표에 나온 수 − 지금 살아 있는 수) */
 export function guardsAirPool(s: GameState): Record<string, number> {

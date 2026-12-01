@@ -3756,6 +3756,15 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(cbSupplyStatus('allied', ['GBII'], 1941, 12, 1, true, 'GBII', true)).toBe(cbSupplyStatus('allied', ['GBII'], 1941, 12, 1, true, 'GBII'));
   });
 
+  it('3.4e 근위 항공기(전환 대상 기종)는 보통의 항공 보충으로 재건·스텝 회복을 못 한다 — 다른 소련 항공기·추축은 그대로', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const blocked = (name: string, side: 'axis' | 'allied' = 'allied') => CBGB2_RULES.airRebuildBlocked!(s, { name, side } as any);
+    for (const n of ['Sv Gd LaGG.3', 'Sv Gd Yak.7b', 'Sv Gd La.5', 'Sv Gd Yak.9']) expect(blocked(n), n).toMatch(/3\.4e/);
+    expect(blocked('Sv LaGG.3')).toBeNull();
+    expect(blocked('Sv I.16')).toBeNull();
+    expect(blocked('Ge Bf.109f', 'axis')).toBeNull();
+  });
+
   it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     // 형판: 독일 AR 5·4·3·2, 소련 AR 4·3·2, 헝가리 AR 3·2 … (크림·대체판은 뺀다)
