@@ -65,6 +65,11 @@ export function resolveLanding(s: GameState, ctx: Ctx, hex: HexId): void {
   lc.hex = hex; lc.cargoUnits = [...pl.unitIds]; lc.cargoTokens = left;
   const logStart = s.log.length;
   const alt = L.amphibiousLanding(s, ctx, lc.id, hex);
+  // 18.4e A: DUKW는 상륙정처럼 ALT 결과를 따름 — 실패·혼합 묶음에 든 DUKW는 실린 보급과 함께 잃음 (ALT 표: LC destroyed)
+  for (const r of alt.rolls) if (r.res !== 'ok') for (const id of r.unitIds) {
+    const d = unitById(s, id);
+    if (/DUKW/.test(d.name) && !d.dead) { d.dead = true; d.hex = null; logp(s, `  ✖ ${d.name} (DUKW) — ALT ${r.res === 'fail' ? '실패' : '혼합'}, 상륙정처럼 파괴 (18.4e A)`); }
+  }
   for (const [id, t] of onDukw) {
     const d = unitById(s, id);
     if (d.dead) { logp(s, `  ${d.name}에 실린 보급 ${t}T 상실`); continue; }

@@ -479,6 +479,8 @@ describe('VASSAL 시나리오 (data/sicily2/scenarios)', () => {
       for (const p of [...pendD(s)]) s = resolvePendingDrop(ctx, s, p.hex);
       for (const u of s.units) if (u.hex && !u.hex.startsWith('box:')) expect(map.hex(u.hex), `${e.id} ${u.name} ${u.hex}`).toBeTruthy();
       for (let i = 0; i < 30; i++) {
+        // 보급 부족 손실 등 소유자 고르기 (12.8b): 고를 수 있는 유닛에서 스텝이 남은 순서대로
+        if (s.pendingLoss) { const pl = s.pendingLoss; const left = s.units.filter((u) => u.hex === pl.hex && u.side === pl.side && !u.dead && (!pl.unitIds || pl.unitIds.includes(u.id))).flatMap((u) => Array(u.steps - u.stepsLost).fill(u.id)); s = applyCommand(ctx, s, cmd('chooseLoss', left.slice(0, pl.n))); }
         try { s = advanceStep(ctx, s); }
         catch (err) { throw new Error(`${e.id} 단계 ${i}: ${(err as Error).message}`); }
       }
@@ -616,7 +618,9 @@ describe('Sicily II 시나리오 규칙 (규칙서 6.0, 1.2c, 1.4)', () => {
         if (rolls >= 2 && bad >= 1 && bad < rolls) {
           const old = new Set(g0.dumps.map((d) => d.id));
           const kept = g.dumps.filter((d) => !old.has(d.id)).reduce((a, d) => a + d.tokens, 0);
-          const lost = Number(/실린 보급 (\d+)T 상실/.exec(lines.join(' '))?.[1] ?? 0);
+          // 상륙정 몫과 혼합·실패 묶음의 DUKW 몫(18.4e A)을 모두 더함
+          const lost = [...lines.join(' ').matchAll(/실린 보급 (\d+)T 상실/g)].reduce((x, m) => x + Number(m[1]), 0);
+          if (!kept) continue; // 남은 SP가 모두 망가진 묶음의 DUKW에 실렸던 상륙 — 다음 것을 찾음
           expect(kept).toBeGreaterThan(0); // 예전에는 묶음 하나만 혼합이어도 전부 잃었음
           expect(kept + lost).toBe(pl.tokens);
           found = true; break;

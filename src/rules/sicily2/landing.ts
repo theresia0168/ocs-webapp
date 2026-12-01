@@ -53,7 +53,9 @@ export function splitLandingCraftNationality(s: GameState, turn: number): string
 }
 
 export const lcCheck: NonNullable<GameRules['lcCheck']> = (s, op, lcs, units) => {
-  if (op === 'load' && lcs[0]?.hex === FF_BOX && currentStep(s.pos).id !== 'mv.move') return 'Floating Forces 박스의 적재는 이동 페이즈 시작에만 (3.2b)';
+  // 시나리오 5: 이동 페이즈 중간에서 시작하므로, 남겨 둔 상륙정 2포인트는 그 턴 뒤에도 Floating Forces 박스에서 실을 수 있음 (규칙서 6.0 시나리오 5 '나중에 쓰려고 남겨 둠')
+  const s5Held = !!sicilyPeek(s).s5 && s.pos.turn === (s.scenario?.startTurn ?? 1);
+  if (op === 'load' && lcs[0]?.hex === FF_BOX && currentStep(s.pos).id !== 'mv.move' && !s5Held) return 'Floating Forces 박스의 적재는 이동 페이즈 시작에만 (3.2b)';
   if (sicilyPeek(s).lcSplitTurn !== s.pos.turn) return null;
   const fs = new Set(lcs.map((x: Ship) => faction(x.nationality)));
   if (op === 'merge' && fs.size > 1) return '7월 10일에는 미군 몫과 영연방 몫 상륙정을 합칠 수 없음 (1.10b)';

@@ -2,7 +2,8 @@
 // 21.8a·b: 적 유닛이 없는 헥스를 공격하면 전투표 굴림 없이 그 헥스로 전진 (돌파 결과 없음).
 // 엔진 훅으로 꽂힌다: onAirDrop(내린 턴 기록), titleTodos(전투 단계 버튼), titleCommand('emptyAttack').
 
-import { logp, RuleError, unitById, type GameRules, type GameState, type TitleTodo } from '../../engine/game';
+import * as C from '../../engine/combat';
+import { enemyNonCombatAt, logp, RuleError, unitById, type GameRules, type GameState, type TitleTodo } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import { canEnterForCombat } from '../../engine/movement';
 import { currentStep, phasingSide } from '../../engine/sequence';
@@ -43,6 +44,8 @@ export function emptyAttack(s: GameState, ctx: Ctx, unitId: string, hex: HexId):
   const from = u.hex;
   u.hex = hex; u.attacked = true;
   logp(s, `빈 헥스 공격 (3.3f·21.8): ${u.name} ${from} → ${hex} — 보급 비용 없음, 전투 굴림·돌파 없음`);
+  // 9.14f: 전진해 들어간 헥스의 적 저장소·항공 기지·항구 노획 (코어 전투 전진과 같음)
+  if (enemyNonCombatAt(s, ctx.map, hex, u.side)) C.specializedCombat(s, ctx, hex, u.side, false);
 }
 
 /** 지도 카운터 칩: 이번 턴 공수 강하해 아직 공격하지 않은 유닛 — 전투 단계에 빈 헥스 공격 가능 (3.3f) */

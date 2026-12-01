@@ -1,0 +1,88 @@
+// QA 판 s7에서 나온 Sicily II 버그 수정 확인
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { MapData } from '../src/engine/mapdata';
+import { autoSetupAll, beginGame } from '../src/engine/state';
+import { applyCommand, cmd } from '../src/engine/commands';
+import { SICILY2_RULES } from '../src/rules/sicily2';
+import { sicily } from '../src/rules/sicily2/state';
+import { airborneTodos } from '../src/rules/sicily2/airborne';
+import { lcCheck } from '../src/rules/sicily2/landing';
+import type { Ctx } from '../src/engine/supply';
+import { buildSicily2Scenario } from '../src/scenarios/sicily2-build';
+import { shipsDone } from './sicily2-helpers';
+import { PLAYER_TURN } from '../src/engine/sequence';
+
+const read = (p: string) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf-8'));
+
+describe('QA s7 수정 — Sicily II', () => {
+  const map = new MapData(read('data/sicily2/hexes.json'), read('data/sicily2/hexsides.json'), read('data/sicily2/terrain_types.json'), read('data/sicily2/map_meta.json'));
+  const ctx: Ctx = { map, rules: SICILY2_RULES };
+  const start = (seed = 11) => shipsDone(ctx, autoSetupAll(ctx, beginGame(ctx, buildSicily2Scenario(read('data/sicily2/scenarios/sicily2-5b.json'), read('data/sicily2/counters.json'), map, { seed }))));
+
+  it('공수 BG 교환(3.3d) 할 일은 연합 전용 — 추축 보기에는 내용이 안 나옴 (4.9a)', () => {
+    const s = start();
+    const extra = s.units.find((u) => u.para && u.kind === 'combat' && u.formation === '82.Abn')!;
+    const dead = s.units.find((u) => u.para && u.kind === 'combat' && u.formation === '82.Abn' && u.id !== extra.id)!;
+    extra.hex = 'box:Tunisia'; dead.dead = true; dead.hex = null;
+    sicily(s).airborneTrade = { turn: s.pos.turn, extras: [extra.id], formations: ['82.Abn'] };
+    const todos = airborneTodos(s, ctx);
+    expect(todos.length).toBe(1);
+    expect(todos[0]!.side).toBe('allied');
+  });
+
+  it('이탈리아 끝(The Toe) 기지의 정비는 박스 보급으로 무료 (1.2d) — 섬 기지는 아님', () => {
+    const s = start();
+    expect(SICILY2_RULES.freeRefit!(s, ctx, 'axis', '59.31', [])).toBeTruthy();
+    expect(SICILY2_RULES.freeRefit!(s, ctx, 'axis', '49.18', [])).toBeNull();
+    expect(SICILY2_RULES.freeRefit!(s, ctx, 'axis', 'off:South', [])).toBeNull();
+    expect(SICILY2_RULES.freeRefit!(s, ctx, 'allied', '59.31', [])).toBeNull();
+  });
+
+  it('혼합·실패 묶음에 든 DUKW는 상륙정처럼 파괴되고 실린 보급도 잃음 (18.4e A)', () => {
+    // 여러 시드 중 DUKW가 든 묶음이 혼합·실패인 판을 찾는다
+    let checked = 0;
+    for (let seed = 1; seed <= 40 && checked < 3; seed++) {
+      const s0 = start(seed);
+      const n = s0.log.length;
+      const s = applyCommand(ctx, s0, cmd('titleCmd', 'landAll'));
+      const lines = s.log.slice(n);
+      const killed = lines.filter((l) => /\(DUKW\) — ALT/.test(l));
+      for (const l of killed) {
+        const name = l.match(/✖ (.+) \(DUKW\)/)![1]!;
+        const d = s.units.find((u) => u.name === name && u.dead);
+        expect(d).toBeTruthy();
+        expect(s.dumps.some((x) => x.onUnitId === d!.id)).toBe(false);
+        checked++;
+      }
+      // 살아남은 DUKW는 모두 성공한 묶음 — 트럭으로 보급을 해안에
+      for (const l of lines.filter((x) => /트럭으로 바뀌어/.test(x))) expect(l).not.toMatch(/✖/);
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('공수 빈 헥스 공격으로 빈 적 항공 기지에 들어가면 기지 노획 (9.14f)', () => {
+    const s = applyCommand(ctx, start(), cmd('titleCmd', 'landAll'));
+    const ex = structuredClone(s);
+    // 적 유닛이 없는 추축 항공 기지 옆 육지에 이번 턴 강하한 것으로 치는 연합 유닛을 둔다
+    const base = ex.airbases.find((b) => b.side === 'axis' && !b.hex.includes(':') && !ex.units.some((u) => u.hex === b.hex && !u.dead)
+      && map.neighbors(b.hex).some((n) => map.isLand(n) && !ex.units.some((u) => u.hex === n && u.side === 'axis' && !u.dead)))!;
+    const from = map.neighbors(base.hex).find((n) => map.isLand(n) && !ex.units.some((u) => u.hex === n && u.side === 'axis' && !u.dead))!;
+    const u = ex.units.find((x) => x.side === 'allied' && !x.dead && x.hex && !x.hex.includes(':') && /ID$/.test(x.name))!;
+    u.hex = from; u.attacked = false;
+    (sicily(ex).droppedTurn ??= {})[u.id] = ex.pos.turn;
+    ex.pos.stepIndex = PLAYER_TURN.findIndex((x) => x.id === 'cb.combat');
+    const r = applyCommand(ctx, ex, cmd('titleCmd', 'emptyAttack', u.id, base.hex));
+    expect(r.airbases.find((b) => b.hex === base.hex)?.side).toBe('allied');
+  });
+
+  it('시나리오 5: 남겨 둔 상륙정은 그 턴 돌파 페이즈에도 Floating Forces 박스에서 실을 수 있음, 2턴부터는 3.2b대로', () => {
+    const s = start();
+    const lc = s.ships.find((x) => x.kind === 'landingCraft' && x.hex === 'box:Floating Forces' && !/LST/.test(x.name))!;
+    expect(lc).toBeTruthy();
+    s.pos.stepIndex = PLAYER_TURN.findIndex((x) => x.id === 'ex.move'); // 같은 턴 돌파 페이즈 이동 단계
+    expect(lcCheck(s, 'load', [lc], [])).toBeNull();
+    s.pos.turn = 2;
+    expect(lcCheck(s, 'load', [lc], [])).toMatch(/3\.2b/);
+  });
+});

@@ -84,6 +84,7 @@ export const airborneTodos: NonNullable<GameRules['titleTodos']> = (s, ctx) => {
   if (!ex.length || !dead.length) return [];
   const ports = islandArrivalPorts(s, ctx, 'allied');
   const todo: TitleTodo = {
+    side: 'allied', // 연합만 하는 결정 — 추축 보기에는 내용을 숨김 (4.9a)
     text: '▶ 공수 BG 교환 (3.3d): 튀니지의 여분 BG 하나를 없애고, 죽은 BG 하나를 적 ZOC 밖 사용 가능 항구에 재건합니다 (부대 등급·전투력·진영은 달라도 됨). 이번 턴 동안 가능',
     note: `재건 가능: ${dead.map((u) => u.name).join(', ')}`,
     buttons: [

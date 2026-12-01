@@ -306,6 +306,8 @@ export const SICILY2_RULES: GameRules = {
   hipShootNationalities: ['German'], // 2.3a 독일만, 3.3a 연합 불가
   alt: ALT,
   altModifiers,
+  // 1.2d: 이탈리아 끝(The Toe)의 기지는 박스의 개념상 보급으로 정비가 무료 (섬 쪽 기지는 해당 없음)
+  freeRefit: (_s, ctx, side, base) => (side === 'axis' && !base.includes(':') && ctx.map.hex(base) && isToe(ctx.map, base) ? '이탈리아 끝 기지 — 박스 보급으로 무료 (1.2d)' : null),
   replGroups: { allied: ['American', 'Commonwealth'], axis: ['German', 'Italian'] },
   // 1.7a: 진영별로 굴리고, 받은 보충은 그 진영 유닛만 재건
   replGroupOf: (n) => SICILY2_RULES.factionOf!(n),
