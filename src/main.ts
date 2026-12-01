@@ -214,7 +214,7 @@ function takeNotices(next: GameState, prevLogLen: number | null): void {
   { const mi = next.lastMission; if (!replay && mi && (mi.logFrom >= prevLogLen || (game?.lastMission?.logFrom === mi.logFrom && !game.lastMission.done))) return; } // 항공 임무: 임무 창이 끝까지 보여 줌
   { const b = next.lastBarrage; if (!replay && b && b.fire !== 'air' && b.id >= prevLogLen) return; } // 포병·함포 포격: 포격 창이 과정과 결과를 보여 줌
   const fv = replay ? null : viewerSide();
-  const fresh = next.log.slice(prevLogLen).filter((l, j) => { const o = next.logPriv?.[prevLogLen + j]; return !(fv && o && o !== fv); }).filter((l) => /굴림|주사위|ALT|성공|실패|격추|명중|대공|손실|전멸|공수/.test(l));
+  const fresh = next.log.slice(prevLogLen).filter((l, j) => { const o = next.logPriv?.[prevLogLen + j]; return !(fv && o && o !== fv); }).filter((l) => /굴림|주사위|ALT|성공|실패|격추|명중|대공|손실|전멸|공수|제거|스텝 감소|✖/.test(l)); // 손실 뒤에는 어느 유닛이 잃었는지까지
   if (fresh.length) noticeQ.push({ title: '결과', lines: fresh.length > 14 ? [...fresh.slice(0, 14), `… 외 ${fresh.length - 14}건 (기록 참고)`] : fresh, tone: 'roll' });
 }
 
@@ -2985,6 +2985,17 @@ let cbFoldKey: string | null = null;
 let lossPicked: string[] = [];
 let lossBase: string[] = [];
 
+/** 방금 스텝을 잃은 유닛 (전투 창 카운터에 −1·✕ 표시): 전투 id → 유닛 id → 표시 */
+let lossMarks: { id: number; m: Map<string, string> } | null = null;
+let lossBefore: Map<string, { lost: number; dead: boolean }> | null = null;
+function lossSnap(): void { const p = game.pending; lossBefore = p ? new Map([...p.attackerIds, ...p.defenderIds].map((id) => { const u = U(id); return [id, { lost: u?.stepsLost ?? 0, dead: !!u?.dead }]; })) : null; }
+function lossDiff(): void {
+  const p = game.pending ?? game.lastCombat; if (!p || !lossBefore) return;
+  const m = new Map(lossMarks && lossMarks.id === p.id ? lossMarks.m : []);
+  for (const [id, b] of lossBefore) { const u = U(id); if (!u) continue; const d = (u.stepsLost ?? 0) - b.lost; if (u.dead && !b.dead) m.set(id, '✕ 제거'); else if (d > 0) m.set(id, `−${d} 스텝`); }
+  lossMarks = { id: p.id, m }; lossBefore = null;
+}
+const lossMark = (id: string): string | undefined => { const p = game.pending ?? game.lastCombat; return p && lossMarks?.id === p.id ? lossMarks.m.get(id) : undefined; };
 /** 손실 순서 준비: 전투·유닛 묶음이 바뀌면 처음부터 */
 function ensureLoss(ids: string[], arId: string): void {
   const key = `${game.pending?.id}|${ids.join(',')}`;
@@ -3252,13 +3263,13 @@ function renderCombatFight(): void {
   const priorLoss = lossSide && (lossSide === 'a' ? phaseOf('attacker') : phaseOf('defender')) === 'option' ? (lossSide === 'a' ? r.attacker.loss : r.defender.loss) : 0;
   const ordering = !!lossSide && lossN + priorLoss >= 2 && lossIds.length > 1;
   if (ordering) ensureLoss(lossIds, lossAr);
-  const orderOf = (id: string) => (id === lossAr ? 1 : lossOrder.indexOf(id) + 2);
+  const lossBadge = (id: string) => (id === lossAr ? 'AR 먼저' : lossPicked.includes(id) ? '✓ 잃음' : undefined); // 9.11a·c: AR 유닛이 첫 스텝, 그다음은 고른 유닛
   const advancing = live && mine && p.stage === 'advance';
   const atkCard = (id: string) => {
     const u = U(id);
     if (advancing && p.suppliedAttackers.includes(id)) return card(u, { cls: sel.has(id) ? 'up can' : 'can', act: `cbsel:${id}`, badge: sel.has(id) ? '전진' : undefined });
-    if (ordering && lossSide === 'a' && lossIds.includes(id)) return card(u, { cls: id === lossAr ? 'up' : 'can', act: id === lossAr ? undefined : `cbloss:${id}`, badge: String(orderOf(id)) });
-    return card(u, { badge: id === p.arAttacker && c ? 'AR' : undefined });
+    if (ordering && lossSide === 'a' && lossIds.includes(id)) return card(u, { cls: id === lossAr ? 'up' : 'can', act: id === lossAr ? undefined : `cbloss:${id}`, badge: lossBadge(id) });
+    return card(u, { badge: lossMark(id) ?? (id === p.arAttacker && c ? 'AR' : undefined) });
   };
   const dsupPick = live && mine && p.stage === 'defSupply';
   const defsAlive = p.defenderIds.map(U).filter((u) => u && !u.dead);
@@ -3267,8 +3278,8 @@ function renderCombatFight(): void {
   const defCard = (id: string) => {
     const u = U(id);
     if (dsupPick && defsAlive.length > 1) return card(u, { cls: id === curDar ? 'up' : 'can', act: `cbdar:${id}`, badge: id === curDar ? 'AR' : undefined, tag: `방어 ${face(u).strength} · AR${effectiveAR(u)}` });
-    if (ordering && lossSide === 'd' && lossIds.includes(id)) return card(u, { cls: id === lossAr ? 'up' : 'can', act: id === lossAr ? undefined : `cbloss:${id}`, badge: String(orderOf(id)) });
-    return card(u, { badge: id === p.arDefender && c ? 'AR' : undefined, tag: u && !u.dead && u.hex !== p.defenderHex ? `후퇴 → ${u.hex}` : undefined });
+    if (ordering && lossSide === 'd' && lossIds.includes(id)) return card(u, { cls: id === lossAr ? 'up' : 'can', act: id === lossAr ? undefined : `cbloss:${id}`, badge: lossBadge(id) });
+    return card(u, { badge: lossMark(id) ?? (id === p.arDefender && c ? 'AR' : undefined), tag: u && !u.dead && u.hex !== p.defenderHex ? `후퇴 → ${u.hex}` : undefined });
   };
   // 상대 쪽은 맨 위 보이는 유닛만 (판정 뒤에도 — 4.9b는 유닛을 보여 줄 필요가 없다고 함). 후퇴한 유닛은 옮겨 간 헥스의 맨 위
   const where = (ids: string[], fallback: HexId[]) => { const hs = ids.map(U).filter((u) => u && !u.dead && u.hex && !u.hex.startsWith('box:')).map((u) => u.hex!); return hs.length ? hs : fallback; };
@@ -3375,8 +3386,8 @@ function renderCombatFight(): void {
     const o = rr.option;
     const alive = (isA ? p.attackerIds : p.defenderIds).map(U).filter((u) => u && !u.dead && (isA || u.hex === p.defenderHex));
     const pre = !isA && p.overrun && !p.attackerRetreated ? '<span class="muted">방어측이 헥스를 비우면 오버런 유닛은 모두 자동으로 들어갑니다 (8.0)</span><br>' : '';
-    const order = ordering ? (ph === 'option' && rr.loss > 0 ? ` — ${isA ? '왼쪽' : '오른쪽'} 카운터를 눌러 옵션 손실을 입을 유닛을 고르세요 (AR 유닛은 L에서 먼저 잃음, 모두 한 스텝씩 잃기 전엔 둘째 스텝 없음 9.11c)` : ` — ${isA ? '왼쪽' : '오른쪽'} 카운터를 눌러 손실 순서 (번호 = 스텝을 잃는 차례, AR 유닛이 첫 번째 9.11c)`) : '';
-    const reset = ordering && lossPicked.length ? btn('순서 처음으로', 'cblossreset') : '';
+    const order = ordering ? ` — ${isA ? '왼쪽' : '오른쪽'} 카운터를 눌러 스텝을 잃을 유닛을 고르세요 (✓ 표시. ${ph === 'option' && rr.loss > 0 ? 'AR 유닛은 L에서 이미 잃음' : 'AR 유닛이 첫 스텝을 잃음'}, 모두 한 스텝씩 잃기 전엔 둘째 스텝 없음 9.11c)` : '';
+    const reset = ordering && lossPicked.length ? btn('다시 고르기', 'cblossreset') : '';
     if (ph === 'loss') {
       status = pre + (mine ? `${who}: ① 손실 L${rr.loss} 먼저 적용 (9.10a)${o ? ` — 그다음 옵션 ${o}` : ''}${order}` : wait(sd));
       if (mine) btns = reset + btn(`손실 ${rr.loss}스텝 적용`, 'rsl');
@@ -4477,8 +4488,8 @@ async function onAct(a: string): Promise<void> {
     case 'dsup': run(cmd('defSupply', x === 'pay', defAr ?? undefined, x === 'pay' && supKey.startsWith('D|') && supPlan ? supPlan : undefined, defTer ?? undefined, true)); defAr = null; defTer = null; supPlan = null; break;
     case 'srl': run(cmd('rollSurprise')); break;
     case 'crl': run(cmd('rollCombat')); break;
-    case 'rsl': run(cmd('resultStep', { kind: 'loss', order: lossOrder })); break;
-    case 'rso': run(cmd('resultStep', { kind: 'option', asLoss: Number(x), order: lossOrder })); break;
+    case 'rsl': lossSnap(); run(cmd('resultStep', { kind: 'loss', order: lossOrder })); lossDiff(); render(); break;
+    case 'rso': lossSnap(); run(cmd('resultStep', { kind: 'option', asLoss: Number(x), order: lossOrder })); lossDiff(); render(); break;
     case 'rsi': run(cmd('resultStep', { kind: 'ignore' })); break;
     case 'rsok': run(cmd('resultStep', { kind: 'ok' })); break;
     case 'rsr': run(cmd('resultStep', { kind: 'retreat', askLoss: true })); break;
@@ -4567,12 +4578,15 @@ async function onAct(a: string): Promise<void> {
     case 'spplace': { const it = game.supplyToPlace?.find((q) => q.id === x); run(cmd('placeArrivedSupply', x!, z ? `${y}:${z}` : y!, it && spPlaceAmt && spPlaceAmt < it.tokens ? spPlaceAmt : undefined)); spPlaceAmt = 0; render(); break; } // 'off:Malta' 같은 오프맵 기지는 ':'로 나뉨
     case 'lossq':
       if (x === 'reset') lossQ = [];
-      else if (x === 'go') { if (run(cmd('chooseLoss', [...lossQ]))) lossQ = []; }
+      else if (x === 'go') {
+        const picked = [...lossQ], names = [...new Set(picked)].map((id) => { const u = U(id); const n = picked.filter((y) => y === id).length; return u ? `${u.name} −${n}` : ''; }).filter(Boolean).join(', ');
+        if (run(cmd('chooseLoss', picked))) { lossQ = []; const dead = [...new Set(picked)].map(U).filter((u) => u?.dead).map((u) => u!.name); flash(`손실 적용: ${names}${dead.length ? ` · 제거 ${dead.join(', ')}` : ''}`); }
+      }
       else if (game.pendingLoss && lossQ.length < game.pendingLoss.n) lossQ.push(x!);
       render(); break;
     case 'arpick': if (x === 'a') atkAr = y!; else if (x === 'o') ovAr = y!; else defAr = y!; render(); break;
     case 'cbloss': {
-      // 누른 차례대로 AR 다음 손실 순서 (다시 누르면 뺌)
+      // 고른 유닛 (다시 누르면 뺌) — 엔진에는 고른 유닛을 앞에 둔 순서로 보냄 (AR 다음, 9.11a)
       const i = lossPicked.indexOf(x!);
       if (i >= 0) lossPicked.splice(i, 1); else lossPicked.push(x!);
       lossOrder = [...lossPicked, ...lossBase.filter((id) => !lossPicked.includes(id))];
