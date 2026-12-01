@@ -5,7 +5,7 @@
 //   엔진은 다 쓴 형판을 빼고 부모 AR 이하에서 가장 높은 AR의 것을 고른다 (20.0b).
 // 가정: 죽은 분견 연대의 카운터는 다시 쓸 수 있다 — 살아 있는 것(지도·박스·증원 대기)만 센다 (Sicily II의 처리와 같다).
 //   풀이 기록되지 않은 판(작은 시나리오 등)은 한도를 두지 않는다.
-// 1.2a: 'von Stumpfeld' 사단(Ost)은 독일 분견 연대를 쓴다 — 국적이 독일이 아니면 엔진이 형판을 못 찾는다 (아직 안 넣음).
+// 1.2a: 'von Stumpfeld' 사단(Ost)은 독일 분견 연대를 쓴다 — 카운터의 국적이 German이라 따로 할 것이 없다.
 
 import type { GameRules } from '../../engine/game';
 import { cbPeek } from './state';
