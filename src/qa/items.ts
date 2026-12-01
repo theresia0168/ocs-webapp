@@ -250,12 +250,13 @@ export const QA_ITEMS: QaItem[] = [
     setup: (k) => { k.step('mv.move'); } },
 
   // ---------------- 7 증원·보충 ----------------
-  { id: 'rf-arrive', ch: 7, title: '증원 도착 (13.6)', where: '연합 증원 페이즈',
-    todo: ["증원 배치 창에서 유닛을 고른다", '초록 헥스를 누른다 (또는 자동 배치)'], expect: "'증원 배치: 유닛 → 헥스' 기록",
-    setup: (k) => { k.step('reinforcement'); }, check: logHas(/증원/) },
-  { id: 'rf-repl', ch: 7, title: '보충 굴림과 재건 (13.5)', where: '연합 증원 페이즈, 죽은 유닛 있음',
-    todo: ['보충 굴림 알림을 본다', "할 일 칸 '재건' 버튼"], expect: '받은 Pax/Eq로 재건, 쓰지 않은 보충 경고',
-    setup: (k) => { k.step('reinforcement'); } },
+  { id: 'rf-arrive', ch: 7, title: '증원 도착 (13.6)', where: '연합 2턴 정비 페이즈 — 이번 턴 증원 11개가 기다림',
+    todo: ["'다음 단계 ▶'로 증원 페이즈", '증원 배치 창에서 유닛을 고르고 초록 헥스(또는 박스)를 누른다'], expect: "'증원: 유닛 → 튀니지 박스' 기록, 증원 배치 창",
+    setup: (k) => { k.step('refit'); k.s.pos = { ...k.s.pos, turn: 2 }; }, check: logHas(/^증원: /), demo: () => [cmd('next')] },
+  { id: 'rf-repl', ch: 7, title: '보충 굴림과 재건 (13.5)', where: '연합 2턴 정비 페이즈 — 죽은 연합 유닛 하나',
+    todo: ["'다음 단계 ▶'로 증원 페이즈", '보충 굴림 알림을 본다', "할 일 칸 '재건' 버튼으로 죽은 유닛을 살린다"], expect: '받은 Pax/Eq로 재건, 쓰지 않은 보충 경고',
+    setup: (k) => { k.step('refit'); k.s.pos = { ...k.s.pos, turn: 2 }; const u = k.take('죽은 유닛', (x) => P.inf('allied')(x) && !x.noRebuild, null as never); u.dead = true; u.hex = null; },
+    check: logHas(/보충 굴림/), demo: () => [cmd('next')] },
 
   // ---------------- 8 선택 규칙 ----------------
   { id: 'op-recon', ch: 8, title: '21.1 정찰', where: `21.1 켬. 연합 이동 단계. ${C}에 정찰 유닛(레인저·코만도 등), 옆에 추축`,
