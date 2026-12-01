@@ -1131,6 +1131,15 @@ describe("'Replacement Pax' 카운터는 유닛이 아니라 보충", () => {
 });
 
 describe('노획 열차 (2.6f)', () => {
+  it('철도가 지나는 헥스로만 움직인다 — 다른 유닛은 상관없음', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const rail = (h: string) => map.neighbors(h).some((n) => map.side(h, n)?.railroad);
+    const on = hexes.find((h) => h.id.startsWith('GB ') && rail(h.id))!.id, off = hexes.find((h) => h.id.startsWith('GB ') && map.isLand(h.id) && !rail(h.id))!.id;
+    const train = { id: 'T1', name: 'Ge Bryansk Train', side: 'axis' } as any, truck = { id: 'T2', name: 'Ge 4.Pz truck', side: 'axis' } as any;
+    expect(CBGB2_RULES.unitForbiddenHex!(s, train, on)).toBe(false);
+    expect(CBGB2_RULES.unitForbiddenHex!(s, train, off)).toBe(true);
+    expect(CBGB2_RULES.unitForbiddenHex!(s, truck, off)).toBe(false);
+  });
   const feat = () => CB_FEATURES.find((f) => f.name.startsWith('2.6f'))!;
   const trains = (s: GameState) => s.units.filter((u) => / Train$/.test(u.name) && !u.dead && !!u.hex);
   it('독일 유닛이 처음 들어간 헥스에 생긴다 — 한 번만. 소련 유닛이 들어오면 파괴, 1942년 2월 1일 모두 제거', () => {
