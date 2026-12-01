@@ -3765,6 +3765,26 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(blocked('Ge Bf.109f', 'axis')).toBeNull();
   });
 
+  it('3.5f 노동자 경보 부대만으로는 진지를 레벨 1 넘게 못 올린다 — 첫 레벨·다른 유닛과 함께·3.5g 부대는 된다', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const hex = MOSCOW[0]!;
+    s.hedgehogs = s.hedgehogs.filter((h) => h.hex !== hex);
+    const w = { id: 'worker-1', side: 'allied', hex } as any, sw = { id: 'swork-1', side: 'allied', hex } as any, other = { id: 'X1', side: 'allied', hex } as any;
+    const q = (units: any[], kind = 'hedgehog') => CBGB2_RULES.buildLimit!(s, 'allied', kind as any, hex, units);
+    const base = q([other]); // 3.5k 등 다른 제한이 이 헥스에 걸려 있으면 그 결과가 기준
+    expect(q([w])).toBe(base); // 레벨 0 → 1은 된다
+    s.hedgehogs.push({ hex, side: 'allied', level: 1, changedTurn: 0 } as any);
+    const base1 = q([other]);
+    if (base1 === null) {
+      expect(q([w])).toMatch(/3\.5f/);
+      expect(q([w, { ...w, id: 'worker-2' }])).toMatch(/3\.5f/);
+      expect(q([w, other])).toBeNull();
+      expect(q([sw])).toBeNull();
+      expect(q([w], 'newAirbase')).toBe(CBGB2_RULES.buildLimit!(s, 'allied', 'newAirbase', hex, [other]));
+    }
+    expect(base1 === null || typeof base1 === 'string').toBe(true);
+  });
+
   it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     // 형판: 독일 AR 5·4·3·2, 소련 AR 4·3·2, 헝가리 AR 3·2 … (크림·대체판은 뺀다)

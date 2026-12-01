@@ -712,7 +712,7 @@ export function buildHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[])
   const side = phasingSide(s.pos)!;
   const b = builders(s, ctx, hex, ids, true);
   const hog = hedgehogAt(s, hex);
-  { const why = ctx.rules.buildLimit?.(s, side, 'hedgehog', hex); if (why) throw new RuleError(why); }
+  { const why = ctx.rules.buildLimit?.(s, side, 'hedgehog', hex, b.units); if (why) throw new RuleError(why); }
   if (hog && hog.side !== side) throw new RuleError('적 진지');
   if (hog && hog.level >= 4) throw new RuleError('최대 레벨 4 (16.0a)');
   if (hog && hog.changedTurn === s.pos.turn) throw new RuleError('턴당 한 레벨만 (16.0b)');
@@ -753,7 +753,7 @@ export function buildAirbase(s: GameState, ctx: Ctx, hex: HexId, ids: string[], 
   const b = builders(s, ctx, hex, ids, false);
   const ab = airbaseAt(s, hex);
   if (ab && ab.side !== side) throw new RuleError('적 기지');
-  { const why = ctx.rules.buildLimit?.(s, side, strip ? 'strip' : ab && !ab.strip ? 'improveAirbase' : 'newAirbase', hex); if (why) throw new RuleError(why); }
+  { const why = ctx.rules.buildLimit?.(s, side, strip ? 'strip' : ab && !ab.strip ? 'improveAirbase' : 'newAirbase', hex, b.units); if (why) throw new RuleError(why); }
   if (strip) {
     if (!ctx.rules.airStripsAllowed) throw new RuleError('이 게임은 비행장(Air Strip) 불허 (15.2)');
     if (ab) throw new RuleError('이미 기지가 있음');

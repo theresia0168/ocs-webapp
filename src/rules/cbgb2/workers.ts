@@ -9,7 +9,8 @@
 //   이들은 보통 전투 유닛이다 (진지 레벨 제한·항공 기지 공사 없음). 스탈린그라드 도시 헥스를 떠날 수 없고, 밀려나면 제거.
 //   1942년 1월 1일의 제거 대상이 아니고 3.5f의 6개 한도에도 세지 않는다.
 //   3.5g 부대는 지상 이동으로도 철도로도 도시 헥스 밖으로 못 나간다 (stalingradWorkerBound, stalingradWorkerRail).
-// 아직 안 넣은 것: 3.5f 부대의 레벨 1을 넘는 진지 공사 금지·항공 기지 공사 가능, (3.5g 부대가 후퇴로 도시 밖에 나가면 다음 단계에 들어설 때 제거한다 — 엔진에 후퇴 직후 훅이 없어 그 사이 잠깐은 지도에 남는다).
+//   3.5f 부대만으로는 진지를 레벨 1 넘게 올리지 못한다 (workerBuildLimit — 엔진 훅 buildLimit의 작업 유닛).
+// 아직 안 넣은 것: 3.5f 부대의 항공 기지 공사 가능(엔진은 공병 능력 유닛만 — 공병 표시를 주면 도하 지원까지 생겨 넣지 않음), (3.5g 부대가 후퇴로 도시 밖에 나가면 다음 단계에 들어설 때 제거한다 — 엔진에 후퇴 직후 훅이 없어 그 사이 잠깐은 지도에 남는다).
 // 가정: 'GBII 48.xx 동쪽'은 서쪽 지도 A·B·C의 48열부터와 동쪽 지도 D·E·F 전체, 'EatG A25.xx 동쪽'은 지도 A의 25열부터와 나머지 EatG 지도 전체.
 
 import type { GameState } from '../../engine/game';
@@ -62,6 +63,12 @@ export const stalingradWorkerBound = (_s: GameState, u: Unit, hex: HexId): boole
 /** 3.5g: 철도 수송으로도 도시 밖에 내릴 수 없다 (엔진의 railBlocked 훅에 더한다) */
 export const stalingradWorkerRail = (units: Unit[], to: HexId): string | null =>
   units.some((u) => u.id.startsWith('swork-')) && !STALINGRAD.includes(to) ? '스탈린그라드 노동자 경보 부대는 도시 헥스를 떠날 수 없음 (3.5g)' : null;
+
+/** 3.5f 1): 노동자 경보 부대만으로는 진지를 레벨 1 넘게 올리지 못한다 (엔진 훅 buildLimit — 작업 유닛이 모두 3.5f 부대일 때) */
+export function workerBuildLimit(s: GameState, kind: string, hex: HexId, units?: Unit[]): string | null {
+  if (kind !== 'hedgehog' || !units?.length || !units.every(isWorker)) return null;
+  return s.hedgehogs.some((h) => h.hex === hex && h.level >= 1) ? '노동자 경보 부대만으로는 진지를 레벨 1 넘게 올릴 수 없음 (3.5f) — 다른 전투 유닛이나 공병과 함께' : null;
+}
 
 export const STALINGRAD_ALERT_RANGE = 5;
 export const STALINGRAD_WORKERS = 6;

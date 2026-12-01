@@ -168,7 +168,7 @@ export interface GameRules {
   /** 함선이 들어갈 수 없는 헥스 (예: Sicily II 3.4a 기뢰 구역) */
   shipForbiddenHex?(hex: HexId, map: MapData): boolean;
   /** 공사 제한 (예: Sicily II 1.3): 지을 수 없으면 그 이유. kind = 진지·새 항공 기지·기존 기지 개량·비행장 */
-  buildLimit?(s: GameState, side: Side, kind: 'hedgehog' | 'newAirbase' | 'improveAirbase' | 'strip', hex: HexId): string | null;
+  buildLimit?(s: GameState, side: Side, kind: 'hedgehog' | 'newAirbase' | 'improveAirbase' | 'strip', hex: HexId, /** 그 공사를 하는 유닛 (공병이면 그 하나, 아니면 그 헥스의 작업 유닛들) */ units?: Unit[]): string | null;
   /** 해상 수송(19.0)으로 오갈 수 없는 박스 (예: Sicily II 3.2d Floating Forces — 상륙정만) */
   noSeaTransportBoxes?: string[];
   /** 시작 배치 묶음의 타이틀 전용 배치 범위(SetupGroup.where) → 갈 수 있는 기지. 모르는 where면 null (엔진 기본: offmap·carrier·그 밖 = 오프맵 + 아군 기지) */

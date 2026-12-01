@@ -94,7 +94,7 @@ export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSe
 export { TK24_ENTRY, TK24_UNITS, tk24EastTrigger, tk24Problem } from './tk24';
 import { cbWeatherParse, rollCbWeather, hipShootInLimitedFlight } from './weather';
 import { winter41Feature } from './winter41';
-import { stalingradWorkerBound, stalingradWorkerRail, workersFeature } from './workers';
+import { stalingradWorkerBound, stalingradWorkerRail, workerBuildLimit, workersFeature } from './workers';
 
 export { cbDate } from './calendar';
 export { cbMarkers, type CbArea, type CbMapSet, type CbMarkers, type CbScenarioInfo } from './state';
@@ -244,7 +244,7 @@ export const CBGB2_RULES: GameRules = {
   hqServes: axisHqServes, hqServesNote: AXIS_HQ_NOTE, // 2.6a
   defenderAr: nkvdDefenderAr, // 3.5i
   attritionAr: nkvdAttritionAr, // 3.5i
-  buildLimit: hedgehogLimit, // 3.5k
+  buildLimit: (s, side, kind, hex, units) => hedgehogLimit(s, side, kind, hex, units) ?? workerBuildLimit(s, kind, hex, units), // 3.5k, 3.5f
   // 자유 배치 (freeSetup.ts): 책의 조건을 아는 시나리오는 다 놓아야 그 진영의 배치를 마친다. 자동 배치는 조건에 맞는 헥스에 고르게
   autoSetupMapFirst: true, // 항공기 자동 배치: 지도 위 기지 먼저, 니콜라예프·남쪽 끝 박스는 다 찼을 때만
   setupBlock: (s, side) => freeSetupBlock(s, side),
