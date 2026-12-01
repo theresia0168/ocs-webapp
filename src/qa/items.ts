@@ -319,9 +319,12 @@ export const QA_ITEMS: QaItem[] = [
   { id: 'op-hog', ch: 8, title: '21.11 진지 공사', where: '21.11 켬. 레벨 1 진지에 일반 보병',
     todo: ['진지를 레벨 2로 올려 본다'], expect: '공병 능력 유닛만 (21.11a) 거절 문구',
     setup: (k) => { k.step('mv.move').opts('21.11').clear(C, 3); k.take('보병', P.inf('allied'), C); k.s.hedgehogs.push({ hex: C, side: 'allied', level: 1 }); k.dump(C, 8); } },
-  { id: 'op-xyz', ch: 8, title: '21.12a XYZ 수송', where: '21.12a 켬. 수송기, 기지 셋 (X·Y·Z), Y에 보급',
-    todo: ["수송기로 '항공 수송' → Y", "'XYZ 수송?' 창에서 Z 고름 → Y에서 실을 보급"], expect: "'XYZ: … → Z에 비활성 (21.12a)' 기록",
-    setup: (k) => { airSite(k); const Y = k.land(k.land(C, 3), 3), Z = k.land(k.land(Y, 3), 3); k.base(Y, 'allied', 3).base(Z, 'allied', 3).dump(Y, 4).mark('Y', Y).mark('Z', Z); k.plane('수송기', (a) => a.side === 'allied' && isTransport(a), C, { range: 20 }); k.opts('21.12a').step('mv.move'); },
+  { id: 'op-xyz', ch: 8, title: '21.12a XYZ 수송', where: '21.12a 켬. 수송기, 기지 셋 (X·Y·Z), Y에 보급, Z 옆 추축 기지에 활성 전투기 하나',
+    todo: ["수송기로 '항공 수송' → Y", "'XYZ 수송?' 창에서 Z 고름 → Y에서 실을 보급", '추축: Z(또는 Y)에서 요격 결정 창 — 요격기를 고르거나 요격 안 함'], expect: "Z에서도 방어측이 요격을 고르고, 'XYZ: … → Z에 비활성 (21.12a)' 기록",
+    setup: (k) => { airSite(k); const Y = k.land(k.land(C, 3), 3), Z = k.land(k.land(Y, 3), 3); k.base(Y, 'allied', 3).base(Z, 'allied', 3).dump(Y, 4).mark('Y', Y).mark('Z', Z); k.plane('수송기', (a) => a.side === 'allied' && isTransport(a), C, { range: 20 });
+      for (const a of k.s.aircraft) if (a.side === 'axis' && a.active) a.active = false; // 다른 추축기는 끄고
+      const B = k.map.neighbors(Z).find((h) => k.map.isLand(h) && !k.s.airbases.some((b) => b.hex === h))!; k.base(B, 'axis', 2); k.plane('요격기', (a) => a.side === 'axis' && isFighter(a), B);
+      k.opts('21.12a').step('mv.move'); },
     check: logHas(/XYZ/),
     demo: (_s, r) => [cmd('mission', { type: 'transport', aircraftIds: [r.ids['수송기']!], target: r.hex['Y']!, cargoUnitIds: [], autoIntercept: true, xyz: { z: r.hex['Z']!, cargoTokens: 1 } })] },
   { id: 'op-cloak', ch: 8, title: '21.12b 밤 수송', where: '21.12b 켬. 적 ZOC 안 아군 항구로 해상 수송',
