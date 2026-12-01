@@ -227,6 +227,8 @@ export interface GameRules {
   afterBarrage?(s: GameState, ctx: { map: MapData; rules: GameRules }, m: { side: Side; firers: Unit[]; hex: HexId; target: 'units'; result: string; steps: number }): string[] | void;
   /** 유닛을 전투·이동면으로 뒤집지 못하게 (예: 도라는 타이틀 버튼으로만 전투 모드) — 이유 또는 null */
   orientBlocked?(s: GameState, u: Unit, to: 'combat' | 'move'): string | null;
+  /** 기지 이동(14.11) 뒤 정상 거리 전투기가 활성으로 남을 수 있는지 — false면 비활성으로 도착 (예: CB 6.3b B). 없으면 늘 허용 */
+  transferStaysActive?(s: GameState, a: Aircraft, target: HexId): boolean;
   /** 4.8a 스택 초과를 단계 끝에 막음 (소유자가 제거할 유닛을 고를 때까지 '다음 단계' 불가). 없으면 경고만 — 카운터 RE 판독을 믿을 수 있는 타이틀만 켬 */
   stackingEnforced?: boolean;
   /** 21.10 Supply Caches 수 (변경 노트: 시작 때 가진 수 = 증원 페이즈마다 받는 굴림 한계). 없으면 1 */

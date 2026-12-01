@@ -500,6 +500,21 @@ describe('21.5 Re-Basing Limits (선택 규칙)', () => {
     expect(act(on)).toBe(1);
     expect(on.log.join('\n')).toMatch(/21\.5/);
   });
+  it('훅 transferStaysActive: false면 정상 거리 전투기도 비활성으로 도착 (예: CB 6.3b B)', async () => {
+    const { airDistance } = await import('../src/engine/air');
+    const s0 = structuredClone(start());
+    s0.airbases = s0.airbases.filter((b) => b.hex !== '46.10'); s0.airbases.push({ hex: '46.10', side: 'allied', level: 3 } as (typeof s0.airbases)[number]);
+    const f0 = s0.aircraft.find((a) => a.side === 'allied' && a.airType === 'F' && !a.dead)!;
+    const fs = s0.aircraft.filter((a) => a.side === 'allied' && a.airType === 'F' && !a.dead && a.nationality === f0.nationality).slice(0, 2);
+    for (const a of fs) { a.active = true; a.flown = false; a.stepsLost = 0; delete a.arrivesTurn; a.base = '40.10'; a.range = Math.max(a.range, airDistance(ctx, '40.10', '46.10') + 2); }
+    for (const a of s0.aircraft) if (a.base === '46.10' && !fs.includes(a)) a.base = 'off:x';
+    const bar = fs[0]!.id;
+    const c2 = { ...ctx, rules: { ...ctx.rules, transferStaysActive: (_s: GameState, a: { id: string }) => a.id !== bar } };
+    const t = applyCommand(c2, structuredClone(s0), cmd('mission', { type: 'transfer', aircraftIds: fs.map((a) => a.id), target: '46.10' }));
+    expect(t.aircraft.find((a) => a.id === bar)!.active).toBe(false);
+    expect(t.aircraft.find((a) => a.id === fs[1]!.id)!.active).toBe(true);
+    expect(t.log.join('\n')).toMatch(/기지 이동 뒤 활성으로 남지 못함/);
+  });
 });
 
 describe('21.1 Recon (선택 규칙)', () => {
