@@ -24,7 +24,7 @@ import { emptyAttackChips, emptyAttackCommands, emptyAttackTodos, noteLanding } 
 import { buildLimit, carrierAllows, carrierRefitLimit, shipForbiddenHex, shipMoveLimit } from './construction';
 import { mapFlak, noteFlakLoss } from './flak';
 import { truckActions, truckHexActions } from './trucks';
-import { breakdownLimit } from './breakdowns';
+import { breakdownLimit, paxBreakdown, paxBreakdownHexActions } from './breakdowns';
 import { traceFormationOf } from './formations';
 import { cutLandingCraft } from './craftcut';
 import { FF_BOX as LC_BOX, lcCheck } from './landing';
@@ -246,7 +246,10 @@ function beforeArrivals(s: GameState, side: Side): { title: string; lines: strin
 export const SICILY2_RULES: GameRules = {
   ruleNames: { label: 'Sicily II', short: '시칠리아', names: SICILY2_RULE_NAMES },
   id: 'sicily2',
-  supplyCaches: () => 1, // 21.10 변경 노트: Sicily '1'
+  // 21.10 보급 캐시 — 에라타 (2019-09-06) 규칙 10: 시작 때는 양측 0개, 굴림 없이 고정 증원으로
+  //  7월 14일(2턴)·7월 31일(7턴)에 추축 1개·연합 2개씩 (그 턴 자기 증원 페이즈에)
+  supplyCaches: () => 0,
+  supplyCacheArrivals: (s, side) => (s.pos.turn === 2 || s.pos.turn === 7 ? (side === 'axis' ? 1 : 2) : 0),
   name: 'Sicily II',
   supplySources,
   alwaysSupplied,
@@ -268,11 +271,13 @@ export const SICILY2_RULES: GameRules = {
   breakdownLimit, // 1.7b 분견대 카운터 장수
   traceFormationOf, // 2.4 KG Ens·KG Flrd도 12.6f 편제 (연료 편제는 아님)
   noExtenders: true, // 카운터 시트에 확장기지가 없음 (코어 12.7을 쓰지 않음)
-  hexActions: truckHexActions, // 1.6a 편제 트럭 되살리기 (헥스 정보 칸 버튼)
-  doHexAction(prev, _ctx, id, hex) {
-    const [kind, arg] = id.split(':');
-    const f = truckActions[kind!];
-    if (!f || !arg) throw new RuleError(`모르는 행동: ${id}`);
+  // 1.6a 편제 트럭 되살리기 + 에라타 규칙 7 Pax로 분견대 (헥스 정보 칸 버튼)
+  hexActions: (s, map, hex) => [...truckHexActions(s, map, hex), ...paxBreakdownHexActions(s, map, hex)],
+  doHexAction(prev, ctx, id, hex) {
+    const i = id.indexOf(':');
+    const kind = id.slice(0, i), arg = id.slice(i + 1);
+    const f = kind === 'paxBreakdown' ? (s: GameState, a: string, h: HexId) => paxBreakdown(s, ctx.map, a, h) : truckActions[kind];
+    if (!f || i < 0 || !arg) throw new RuleError(`모르는 행동: ${id}`);
     if (prev.titleWait) throw new RuleError(prev.titleWait.text);
     const s = structuredClone(prev);
     f(s, arg, hex);

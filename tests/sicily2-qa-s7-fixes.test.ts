@@ -13,6 +13,9 @@ import { buildSicily2Scenario } from '../src/scenarios/sicily2-build';
 import { shipsDone } from './sicily2-helpers';
 import { PLAYER_TURN } from '../src/engine/sequence';
 import { stepCost } from '../src/engine/movement';
+import { paxBreakdown } from '../src/rules/sicily2/breakdowns';
+import { hexDistance } from '../src/engine/hexgrid';
+import { transportEquivalent } from '../src/engine/units';
 
 const read = (p: string) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf-8'));
 
@@ -93,6 +96,42 @@ describe('QA s7 수정 — Sicily II', () => {
       expect(stepCost(map, '56.32', '57.33', m)).not.toBeNull();
     }
     expect(stepCost(map, '57.33', '57.34', 'truck')).toBeNull(); // 다른 쪽(산악, 도로 없음)은 그대로
+  });
+
+  it('에라타 규칙 7: 재건할 Pax 유닛이 없을 때만 Pax 1로 연합 분견대 (HQ 2헥스 안, 1.7b 장수)', () => {
+    const s = start();
+    s.pos.turn = 2; s.pos.stepIndex = PLAYER_TURN.findIndex((x) => x.id === 'reinforcement');
+    s.pos.firstPlayer = 'allied'; s.pos.playerTurn = 1;
+    const hq = s.units.find((u) => u.side === 'allied' && u.kind === 'hq' && u.nationality === 'American')!;
+    const axisHexes = s.units.filter((u) => u.side === 'axis' && u.hex && !u.dead).map((u) => u.hex!).filter((h) => !h.includes(':'));
+    hq.hex = [...map.hexes.keys()].find((h) => map.isLand(h) && axisHexes.every((a) => hexDistance(a, h) > 4))!;
+    hq.orientation = 'combat'; hq.mode = null;
+    (s.replsGroup ??= {}).American = { pax: 1, eq: 0, air: 0, choice: 0 };
+    const hex = map.neighbors(hq.hex!).find((n) => map.isLand(n) && !s.units.some((u) => u.hex === n && u.side === 'axis'))!;
+    // 다른 재건 대상이 있으면 막힘
+    const victim = s.units.find((u) => u.side === 'allied' && u.nationality === 'American' && u.kind === 'combat' && u.combatClass === 'other' && !u.breakdown && !u.dead && u.arrivesTurn === undefined && !u.noRebuild)!;
+    victim.dead = true; victim.hex = null;
+    expect(() => paxBreakdown(s, map, 'US 5-3-3 Brkdwn', hex)).toThrow(/재건할 유닛/);
+    // 미군 재건 대상이 없으면 됨
+    for (const u of s.units) if (u.side === 'allied' && /American|French/.test(u.nationality ?? '') && (u.dead || u.stepsLost)) { u.noRebuild = true; }
+    paxBreakdown(s, map, 'US 5-3-3 Brkdwn', hex);
+    expect(s.units.some((u) => u.name === 'US 5-3-3 Brkdwn' && u.hex === hex)).toBe(true);
+    expect(s.replsGroup!.American!.pax).toBe(0);
+    expect(() => paxBreakdown(s, map, 'US 5-3-3 Brkdwn', hex)).toThrow(/Pax/);
+  });
+
+  it('에라타 규칙 6: 미 2기갑사단 편제 트럭은 수송 1 RE', () => {
+    const t = start().units.find((u) => u.name === 'US 2.Arm Truck')!;
+    expect(t.transportRE).toBe(1);
+    expect(transportEquivalent(t)).toBe(1); // 6T(1.5포인트)지만 1로
+  });
+
+  it('에라타 규칙 10: 보급 캐시는 시작 0개, 7월 14일·31일에 추축 1·연합 2 고정 도착', () => {
+    const s = start();
+    expect(SICILY2_RULES.supplyCaches!(s)).toBe(0);
+    const at = (turn: number, side: 'axis' | 'allied') => { s.pos.turn = turn; return SICILY2_RULES.supplyCacheArrivals!(s, side); };
+    expect([at(2, 'axis'), at(2, 'allied'), at(7, 'axis'), at(7, 'allied')]).toEqual([1, 2, 1, 2]);
+    expect([at(1, 'axis'), at(3, 'allied'), at(8, 'allied')]).toEqual([0, 0, 0]);
   });
 
   it('시나리오 5: 남겨 둔 상륙정은 그 턴 돌파 페이즈에도 Floating Forces 박스에서 실을 수 있음, 2턴부터는 3.2b대로', () => {

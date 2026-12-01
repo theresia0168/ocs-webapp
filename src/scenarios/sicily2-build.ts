@@ -83,6 +83,8 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
   // 3.2c B: 연합 보병 사단은 해상 수송·수송·ALT·해안 강습에서 3 RE로만 센다 (Unit.transportRE)
   //  ⚠ 해석: '수송(transporting)'은 상륙정·항공·철도 등 수송 전반으로 봄. 대상은 이름이 'ID'로 끝나는 연합 보병 사단
   for (const u of units) if (u.side === 'allied' && /\bID$/.test(u.name) && u.re > 3) u.transportRE = 3;
+  // 에라타 (2019-09-06) 규칙 6: 3.2c B에 추가 — 미 2기갑사단 편제 트럭(6T)은 해상 수송 등에서 1 RE로만 셈
+  for (const u of units) if (u.kind === 'transport' && u.organic && /^US 2\.Arm Truck$/.test(u.name)) u.transportRE = 1;
   // 6.0 b): 편제 트럭과 노새는 언제나 가득 실은 채로 배치 (추가 보급). VASSAL 기록에 짐이 없거나 모자라면 채움 (증원·죽은 유닛 제외)
   {
     let filled = 0;
