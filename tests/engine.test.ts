@@ -284,6 +284,25 @@ describe('전투 (9)', () => {
     expect(seen).toEqual([{ ids: ['d'], from: '6.06', to: dest }]);
     expect(s.units.find((u) => u.id === 'd')!.dead).toBe(true); // 훅이 바꾼 상태가 남음
   });
+    it('9.12c: 두 헥스에서 공격한 공격측도 유닛마다 고른 도착지로 후퇴 (전에는 자동 경로)', () => {
+    const m = synth();
+    const ctx = ctxOf(m);
+    const [h1, h2] = m.neighbors('6.06').filter((h) => m.hex(h)).slice(0, 2) as [string, string];
+    const a1 = makeUnit(def('a1', 'allied', 'leg', 4), h1); a1.orientation = 'combat';
+    const a2 = makeUnit(def('a2', 'allied', 'leg', 4), h2); a2.orientation = 'combat';
+    const d = makeUnit(def('d', 'axis', 'leg', 4), '6.06');
+    let s = mkState([a1, a2, d]);
+    const d1 = retreatOptions(s, m, [s.units[0]!], h1, 1, ['6.06']).map((o) => o.dest);
+    const d2 = retreatOptions(s, m, [s.units[1]!], h2, 1, ['6.06']).map((o) => o.dest);
+    const pick1 = d1.at(-1)!, pick2 = d2.find((x) => x !== pick1)!;
+    s.pos = { ...s.pos, playerTurn: 1, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.combat') };
+    s.pending = { kind: 'combat', id: 1, overrun: false, attackerSide: 'allied', defenderHex: '6.06', attackerIds: ['a1', 'a2'], defenderIds: ['d'], enemyHexesAtStart: [h1, h2], attackHexes: [h1, h2], arAttacker: 'a1', arDefender: 'd',
+      result: { attacker: { loss: 0, option: 1 }, defender: { loss: 0, option: 0 }, text: 'Ao1' }, stage: 'attacker', attackerRetreated: false, suppliedAttackers: ['a1', 'a2'], exploitEligible: false, summary: [] };
+    s = Actions.resultStep(ctx, s, { kind: 'option', asLoss: 0 });
+    s = Actions.resultStep(ctx, s, { kind: 'retreat', split: { a1: pick1, a2: pick2 } });
+    expect(s.units.find((u) => u.id === 'a1')!.hex).toBe(pick1);
+    expect(s.units.find((u) => u.id === 'a2')!.hex).toBe(pick2);
+  });
     it('9.12c: 스택을 나눠 유닛마다 다른 헥스로 후퇴', () => {
     const m = synth();
     const ctx = ctxOf(m);

@@ -3416,7 +3416,7 @@ function renderCombatFight(): void {
       const n = p.rs?.ret ?? 0;
       const hexes = new Set(alive.map((u) => u!.hex));
       status = pre + (mine ? `${who}: ③ ${n}헥스 후퇴 (9.12) — 도착지를 지도에서 고르거나 자동 경로. 스택을 나눠 유닛마다 다른 곳으로 보낼 수도 있음 (9.12c)` : wait(sd));
-      if (mine) btns = (hexes.size === 1 ? btn(`🗺 도착지를 지도에서 (${n}헥스)`, 'rsrpick') : '') + (alive.length > 1 ? btn('유닛마다 따로 후퇴 (9.12c)', 'rsrsplit', '유닛을 하나씩 골라 도착지를 정함 — 같은 곳을 고르면 함께 감') : '') + btn('자동 경로로 후퇴', 'rsr');
+      if (mine) btns = (hexes.size === 1 ? btn(`🗺 도착지를 지도에서 (${n}헥스)`, 'rsrpick') : '') + (alive.length > 1 ? btn(hexes.size > 1 ? '유닛마다 도착지 고르기 (9.12c)' : '유닛마다 따로 후퇴 (9.12c)', 'rsrsplit', hexes.size > 1 ? '여러 헥스에서 공격한 유닛을 하나씩 골라 도착지를 정함 — 안 고르면 자동 경로' : '유닛을 하나씩 골라 도착지를 정함 — 같은 곳을 고르면 함께 감') : '') + btn('자동 경로로 후퇴', 'rsr');
     } else {
       status = pre + (mine ? `${who}: ${rr.loss || o || (rr as { dg?: boolean }).dg ? '남은 결과 없음' : '결과 없음'} — 확인` : wait(sd));
       if (mine) btns = btn('확인', 'rsok');
