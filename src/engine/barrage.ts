@@ -5,7 +5,7 @@ import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData, TerrainKey } from './mapdata';
 import { airbaseAt, combatUnitsAt, dgHex, hedgehogAt, logp, trimActiveAir, RuleError, unitById, type GameRules, type GameState } from './game';
-import { d6, roll2d6 } from './rng';
+import { d6, dieIndex as rngIndex, roll2d6 } from './rng';
 import { currentStep, actingSide } from './sequence';
 import { applyStepLosses, hqThrowingTo, loseStep, payBarrageSupply, type Ctx, type SupplyPlan } from './supply';
 import {
@@ -332,13 +332,7 @@ export function navalBarrage(s: GameState, ctx: Ctx, shipIds: string[], hex: Hex
 }
 
 /** 주사위로 0..n-1 하나 (n ≤ 36, 고르게 — 넘치면 다시 굴림) */
-function dieIndex(s: GameState, n: number): number {
-  if (n <= 1) return 0;
-  for (;;) {
-    const v = n <= 6 ? d6(s.rng) : (d6(s.rng) - 1) * 6 + d6(s.rng);
-    if (v <= n) return v - 1;
-  }
-}
+function dieIndex(s: GameState, n: number): number { return rngIndex(s.rng, n); }
 
 /** 보급 토큰을 1 SP(4T)씩 나눔 — 끝은 남은 만큼 */
 const spChunks = (t: number): number[] => { const out: number[] = []; for (let left = t; left > 0; left -= 4) out.push(Math.min(4, left)); return out; };

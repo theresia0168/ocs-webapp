@@ -35,6 +35,15 @@ export function d6(r: RngState): number {
   return v;
 }
 
+/** 주사위로 0..n-1 하나를 고르게 (n ≤ 36 — 6 이하면 주사위 1개, 넘치면 다시 굴림) */
+export function dieIndex(r: RngState, n: number): number {
+  if (n <= 1) return 0;
+  for (;;) {
+    const v = n <= 6 ? d6(r) : (d6(r) - 1) * 6 + d6(r);
+    if (v <= n) return v - 1;
+  }
+}
+
 export function roll2d6(r: RngState): { total: number; dice: [number, number] } {
   const a = d6(r), b = d6(r);
   return { total: a + b, dice: [a, b] };

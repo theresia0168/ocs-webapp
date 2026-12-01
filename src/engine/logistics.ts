@@ -9,7 +9,7 @@ import {
   airbaseAt, combatUnitsAt, dumpsAt, hedgehogAt, logp, notify, RuleError, stackRE, trimActiveAir, unitById, unitsAt, type GameState,
 } from './game';
 import { enemyZoc, stepCost } from './movement';
-import { d6, roll2d6 } from './rng';
+import { d6, dieIndex, roll2d6 } from './rng';
 import { actingSide, currentStep, phasingSide } from './sequence';
 import { accessibleDumps, ensureFuel, payTokens, railCargoNet, railNetwork, railRoute, traceSources, inTraceSupply, type Ctx } from './supply';
 import { DUMP_BLOW } from '../rules/ocs43-charts';
@@ -613,8 +613,9 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
     let landed = g;
     if (res === 'fail') {
       const kill = Math.ceil(g.length / 2);
-      const shuffled = [...g].sort(() => d6(s.rng) - 3.5);
-      for (const u of shuffled.slice(0, kill)) { u.dead = true; logp(s, `  ✖ ${u.name}`); }
+      // 18.5f C: 잃는 짐은 무작위 — 주사위로 하나씩 고름 (정렬 비교에 주사위를 쓰면 고르게 섞이지 않음)
+      const pool = [...g];
+      for (let i = 0; i < kill && pool.length; i++) { const u = pool.splice(dieIndex(s.rng, pool.length), 1)[0]!; u.dead = true; logp(s, `  ✖ ${u.name} (무작위, 18.5f C)`); }
       landed = g.filter((u) => !u.dead);
     }
     rolls.push({ dice: [...rr.dice], total: r, drm, mods: mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', '), terrain: key, res, units: g.map((u) => u.name), unitIds: g.map((u) => u.id), killed: g.filter((u) => u.dead).map((u) => u.name) });
