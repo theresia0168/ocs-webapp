@@ -1917,7 +1917,7 @@ function renderActions(): void {
   const ph = phasingSide(game.pos);
   const parts: string[] = [];
   const ov = overList();
-  if (ov.length) parts.push(`<div class="bad">⚠ 스택 초과 (4.8a, 10 RE): ${ov.map((o) => `${hexLink(o.hex)} ${SIDE_KO[o.side]} ${+o.re.toFixed(2)} RE`).join(' · ')} — 단계·페이즈가 끝날 때 10 RE를 넘으면 소유자가 유닛을 골라 제거 (유닛 칸의 '제거'). 이동 중에는 잠시 넘어도 됨</div>`);
+  if (ov.length) parts.push(`<div class="bad">⚠ 스택 초과 (4.8a, 10 RE): ${ov.map((o) => `${hexLink(o.hex)} ${SIDE_KO[o.side]} ${+o.re.toFixed(2)} RE`).join(' · ')} ${ctx.rules.stackingEnforced ? ' — 다음 단계로 가기 전에 그 헥스를 눌러 유닛을 골라 제거하거나 옮기세요 (유닛 칸의 「제거」). 넘은 채로는 다음 단계로 가지 않음' : ' — 단계·페이즈가 끝날 때 10 RE를 넘으면 소유자가 유닛을 골라 제거 (유닛 칸의 「제거」). 이동 중에는 잠시 넘어도 됨'}</div>`);
   if (pick) parts.push(`<div class="pick">▶ ${esc(pick.label)} — 초록 헥스를 클릭 (다른 곳 클릭 = 취소)</div>`
     + (pick.notes?.size ? `<div class="bad">${[...pick.notes].map(([h, t]) => `${hexLink(h)} ${esc(t)}`).join(' · ')}</div>` : ''));
   // 타이틀의 순서 안내 (TitleTodo.steps): 맨 위에 번호 목록
@@ -4973,6 +4973,8 @@ async function main(): Promise<void> {
     pick = null;
     // 4.8a: 단계가 끝날 때 스택 초과가 남아 있으면 한 번 묻는다 (카운터 RE 판독이 불확실한 경우가 있어 막지는 않음)
     const ov = overList();
+    // 타이틀이 막는 경우(stackingEnforced): 묻지 않고 알림 — 엔진이 거절하므로 '그래도 진행'은 없음
+    if (ov.length && ctx.rules.stackingEnforced) { flash(`스택 초과 (4.8a): ${ov.map((o) => `${o.hex} ${+o.re.toFixed(2)} RE`).join(', ')} — 그 헥스에서 제거할 유닛을 고르거나 옮긴 뒤 다음 단계로`); selHex = ov[0]!.hex; view.centerOn?.(ov[0]!.hex); render(); return; }
     if (ov.length && !(await askYes('스택 초과가 남아 있습니다 (4.8a)', `${ov.map((o) => `${o.hex} ${SIDE_KO[o.side]} ${+o.re.toFixed(2)} RE`).join(', ')}
 10 RE를 넘는 헥스는 단계가 끝날 때 소유자가 유닛을 골라 제거해야 합니다. 그래도 다음 단계로 갈까요?`, '그래도 진행'))) return;
     // 이동 단계를 한 유닛도 안 움직이고 넘기려 하면 한 번 묻는다 — 빈 단계를 건너뛴 '다음'을 한 번 더 눌러 이동 단계를 통째로 잃지 않게
