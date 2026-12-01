@@ -91,12 +91,18 @@ export const QA_ITEMS: QaItem[] = [
     setup: (k) => { k.step('mv.move').clear(C, 4); for (const u of k.s.units) if (u.side === 'allied' && u.mode === 'reserve') u.mode = null; k.s.reservePool = true; k.s.reserveMarkers = { ...(k.s.reserveMarkers ?? {}), allied: Math.max(2, k.s.reserveMarkers?.allied ?? 0) } as NonNullable<GameState['reserveMarkers']>; /* 시나리오 예비 마커 수 (6은 연합 0) — 점검용으로 2 */ k.take('차량', P.motor('allied'), C); },
     check: (s, r) => unit(s, r, '차량')?.mode === 'reserve',
     demo: (_s, r) => [cmd('changeMode', r.ids['차량']!, 'combat', 'reserve')] },
-  { id: 'mv-zoc', ch: 1, title: '적 ZOC에 들어가면 멈춤 (4.5)', where: `연합 이동 단계. ${C}에 보병, 두 헥스 옆에 추축 유닛`,
-    todo: ['보병을 고른다', '추축 유닛 바로 옆 헥스로 옮긴다', '다시 고른다'], expect: '적 ZOC 헥스에서 더 갈 수 있는 파란 헥스가 없음 (이동 끝)',
-    setup: (k) => { k.step('mv.move').clear(C, 4); k.take('보병', P.inf('allied'), C, { orientation: 'move' }); k.take('적', P.inf('axis'), k.land(k.land(C, 2), 2)); } },
+  { id: 'mv-zoc', ch: 1, title: '적 ZOC에 들어가면 멈춤 (4.5)', where: `연합 이동 단계. ${C}에 바퀴(Truck MP) 유닛, 두 헥스 옆에 전투 모드 추축 유닛 (보병·궤도는 ZOC 영향 없음 4.5a)`,
+    todo: ['바퀴 유닛을 고른다', '추축 유닛 바로 옆 헥스로 옮긴다', '다시 고른다'], expect: '적 ZOC 헥스에서 더 갈 수 있는 파란 헥스가 없음 (이동 끝)',
+    setup: (k) => { k.step('mv.move').clear(C, 4); k.take('바퀴', P.wheeled('allied'), C, { orientation: 'move' }); k.take('적', P.inf('axis'), k.land(k.land(C, 2), 2), { orientation: 'combat' }); } },
   { id: 'mv-overrun', ch: 1, title: '오버런 (8.0)', where: `연합 이동 단계. ${C}에 차량 유닛 둘(이동 모드), 옆 헥스에 약한 추축 보병`,
     todo: ['차량 유닛 둘을 고른다 (Ctrl+클릭, 휴대폰은 펼친 칸)', '추축 보병 헥스를 누른다', "'오버런'"], expect: '오버런 창 — 3 MP 쓰고 기습·판정 굴림',
-    setup: (k) => { attackSite(k); k.step('mv.move'); for (const n of ['공격1', '공격2']) { const u = k.s.units.find((x) => x.id === k.ref.ids[n])!; u.orientation = 'move'; } },
+    setup: (k) => {
+      k.clear(C, 4);
+      const T = k.land(C, 0);
+      const a1 = k.take('공격1', P.motor('allied'), C, { orientation: 'move' });
+      k.take('공격2', (u) => P.motor('allied')(u) && u.nationality === a1.nationality, C, { orientation: 'move' }); // 한 공격은 같은 진영 (Sicily II 1.8a)
+      k.take('방어', P.inf('axis'), T); k.dump(C, 20).mark('목표', T); k.step('mv.move');
+    },
     check: logHas(/오버런/),
     demo: (_s, r) => [cmd('overrun', [r.ids['공격1']!, r.ids['공격2']!], r.hex['목표']!)] },
   { id: 'mv-stack', ch: 1, title: '여러 유닛 함께 이동', where: `연합 이동 단계. ${C}에 보병 둘`,
@@ -139,6 +145,17 @@ export const QA_ITEMS: QaItem[] = [
     },
     check: (s, r) => !!unit(s, r, '방어')?.dead && [unit(s, r, '방어2'), unit(s, r, '방어3')].filter((u) => u?.dead).length === 1,
     demo: (_s, r) => [cmd('resultStep', { kind: 'loss' }), cmd('resultStep', { kind: 'option', asLoss: 1, order: [r.ids['방어3']!, r.ids['방어2']!] })] },
+  { id: 'cb-split', ch: 2, title: '스택을 나눠 후퇴 (9.12c)', where: `방어 결과 'o1', ${C} 옆 헥스에 추축 유닛 셋`,
+    todo: ["전투 창에서 '손실 0스텝 → 1헥스 후퇴'", "'유닛마다 따로 후퇴 (9.12c)'", '유닛마다 강조된 헥스 중 하나를 누른다 — 서로 다른 헥스로'], expect: '추축 유닛들이 고른 헥스로 나뉘어 감, 기록에 \'스택을 나눠 후퇴\'',
+    setup: (k) => {
+      attackSite(k); k.step('cb.combat');
+      const T = k.ref.hex['목표']!;
+      k.take('방어2', P.inf('axis'), T); k.take('방어3', P.inf('axis'), T);
+      const defs = ['방어', '방어2', '방어3'].map((n) => k.ref.ids[n]!);
+      k.s.pending = { kind: 'combat', id: 9902, overrun: false, attackerSide: 'allied', defenderHex: T, attackerIds: [k.ref.ids['공격1']!, k.ref.ids['공격2']!], defenderIds: defs, enemyHexesAtStart: [C], attackHexes: [C], arAttacker: k.ref.ids['공격1']!, arDefender: defs[0]!,
+        result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 1 }, text: 'Do1' }, stage: 'defender', attackerRetreated: false, suppliedAttackers: [], exploitEligible: false, summary: [] } as NonNullable<GameState['pending']>;
+    },
+    check: (s, r) => { const hs = new Set(['방어', '방어2', '방어3'].map((n) => unit(s, r, n)).filter((u) => u && !u.dead && u.hex !== r.hex['목표']).map((u) => u!.hex)); return hs.size >= 2; } },
   { id: 'cb-defsup', ch: 2, title: '방어측 전투 보급 (12.4)', where: '추축이 방어, 방어측 보급이 닿는 저장소 있음',
     todo: ['공격을 선언한다', '방어측 창에서 보급을 낼지 고른다'], expect: '안 내면 방어력 1/2 (내부 비축이 있으면 쓰는지 표시)',
     setup: (k) => { attackSite(k); k.dump(k.ref.hex['목표']!, 8, 'axis'); k.step('cb.combat'); } },
@@ -172,8 +189,13 @@ export const QA_ITEMS: QaItem[] = [
     }, check: logHas(/함포|포격 /),
     demo: (_s, r) => [cmd('naval', [r.ids['함선']!], r.hex['목표']!, 'units')] },
   { id: 'br-loss', ch: 3, title: '포격 손실 고르기 (10.0a)', where: '포격 결과가 손실이고 목표 헥스에 유닛이 둘 이상일 때',
-    todo: ['포격한다 (결과에 손실이 나올 때까지 되돌리기로 다시)', '방어측: 잃을 유닛을 손실 수만큼 누른다'], expect: "'손실 n스텝 확정'으로 적용",
-    setup: (k) => { barrageSite(k, true); k.take('목표 유닛2', P.inf('axis'), k.ref.hex['목표']!); k.step('cb.barrage'); } },
+    todo: ['포병 넷을 모두 체크해 포격한다 (손실이 안 나오면 되돌리기로 다시)', '방어측: 잃을 유닛을 손실 수만큼 누른다'], expect: "'손실 n스텝 확정'으로 적용",
+    setup: (k) => {
+      barrageSite(k, true);
+      const nat = k.s.units.find((u) => u.id === k.ref.ids['포병'])!.nationality;
+      for (const n of ['포병2', '포병3', '포병4']) k.take(n, (u) => P.arty('allied')(u) && u.nationality === nat, C); // 손실이 나올 만큼 포격력
+      k.take('목표 유닛2', P.inf('axis'), k.ref.hex['목표']!); k.step('cb.barrage');
+    } },
 
   // ---------------- 4 항공 임무 ----------------
   { id: 'air-refit', ch: 4, title: '항공 정비 (14.2)', where: `연합 정비 페이즈. ${C} 기지(레벨 3)에 비활성 항공기`,

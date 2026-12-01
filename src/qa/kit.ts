@@ -108,6 +108,8 @@ export const P = {
   fighter: (side: Side) => (u: Unit) => u.side === side && isCombatUnit(u) && u.kind === 'combat' && !!u.faces.combat?.attackCapable && (u.faces.combat?.strength ?? 0) > 0,
   inf: (side: Side) => (u: Unit) => P.fighter(side)(u) && u.faces.move.mobility === 'leg' && u.steps === 1,
   motor: (side: Side) => (u: Unit) => P.fighter(side)(u) && u.faces.move.mobility !== 'leg',
+  /** 바퀴(Truck MP) 전투 유닛 — 적 ZOC에 멈추는 것 (4.5a: Leg·Track은 ZOC 영향 없음) */
+  wheeled: (side: Side) => (u: Unit) => P.fighter(side)(u) && u.faces.move.mobility === 'truck',
   arty: (side: Side) => (u: Unit) => u.side === side && u.kind === 'artillery' && (u.faces.combat?.barrage ?? 0) > 0 && (u.range ?? 0) >= 2,
   hq: (side: Side) => (u: Unit) => u.side === side && u.kind === 'hq',
   truck: (side: Side) => (u: Unit) => u.side === side && u.kind === 'transport' && !u.organic && /truck/i.test(u.name),

@@ -578,8 +578,17 @@ export type ResultAct =
   | { kind: 'loss'; order?: string[] }
   | { kind: 'option'; asLoss: number; order?: string[] }
   | { kind: 'ignore' }
-  | { kind: 'retreat'; to?: HexId; askLoss?: boolean }
+  | { kind: 'retreat'; to?: HexId; askLoss?: boolean; /** 9.12c: 스택을 나눠 후퇴 — 유닛 id → 도착 헥스 (빠진 유닛은 to나 자동 경로로) */ split?: Record<string, HexId> }
   | { kind: 'ok' };
+
+/** 9.12c: 나눠 후퇴 — split에 같은 도착지를 받은 유닛끼리 한 묶음, split에 없는 유닛은 남은 한 묶음 (도착지 순서대로) */
+function groupsBySplit(units: Unit[], split?: Record<string, HexId>): Unit[][] {
+  if (!split) return [units];
+  const by = new Map<string, Unit[]>();
+  for (const u of units) { const k = split[u.id] ?? ''; (by.get(k) ?? by.set(k, []).get(k)!).push(u); }
+  return [...by.values()];
+}
+const splitDest = (list: Unit[], split?: Record<string, HexId>): HexId | undefined => (split ? split[list[0]!.id] : undefined);
 
 function sideAlive(s: GameState, p: PendingCombat, isA: boolean): Unit[] {
   return isA ? p.attackerIds.map((id) => unitById(s, id)).filter((u) => !u.dead)
@@ -650,25 +659,35 @@ export function resultStep(s: GameState, ctx: Ctx, a: ResultAct): void {
       p.attackerRetreated = true;
       const byHex = new Map<HexId, Unit[]>();
       for (const u of left) (byHex.get(u.hex!) ?? byHex.set(u.hex!, []).get(u.hex!)!).push(u);
-      for (const [h, list] of byHex) {
-        const opts = retreatOptions(s, ctx.map, list, h, ret, [p.defenderHex]);
-        // 공격 스택이 한 헥스면 플레이어가 고른 도착지 (9.12c — 후퇴는 각자 자기 유닛), 아니면 자동
-        const pick = (byHex.size === 1 && a.to ? opts.find((x) => x.dest === a.to) : undefined) ?? autoRetreat(opts, [p.defenderHex]);
-        if (!pick) { logp(s, `  ${h}: 후퇴 불가 → 남은 옵션을 손실로`); applyStepLosses(s, list, ret, true, took); continue; }
-        // 9.12d 따라붙기: 그 헥스의 같은 편 Organic 트럭도 함께 (방어측과 같게)
-        const tag = unitsAt(s, h).filter((u) => u.side === list[0]!.side && u.kind === 'transport' && u.organic && !list.includes(u));
-        doRetreat(s, ctx, list, pick, !!a.askLoss);
-        for (const t of tag) t.hex = pick.dest;
-        for (const u of list) if (p.overrun) u.moved = true; // 8.1f
+      for (const [h, all] of byHex) {
+        // 9.12c: 스택째 또는 나눠서 — 나눈 도착지별로 묶음
+        const tag = unitsAt(s, h).filter((u) => u.side === all[0]!.side && u.kind === 'transport' && u.organic && !all.includes(u));
+        groupsBySplit(all, a.split).forEach((list, gi) => {
+          const opts = retreatOptions(s, ctx.map, list, h, ret, [p.defenderHex]);
+          const want = splitDest(list, a.split) ?? (byHex.size === 1 ? a.to : undefined);
+          if (want && a.split && !opts.some((x) => x.dest === want)) throw new RuleError(`${list.map((u) => u.name).join(', ')}: ${want}로는 ${ret}헥스 후퇴할 수 없음 (9.12)`);
+          // 공격 스택이 한 헥스면 플레이어가 고른 도착지 (9.12c — 후퇴는 각자 자기 유닛), 아니면 자동
+          const pick = (want ? opts.find((x) => x.dest === want) : undefined) ?? autoRetreat(opts, [p.defenderHex]);
+          if (!pick) { logp(s, `  ${h}: 후퇴 불가 → 남은 옵션을 손실로`); applyStepLosses(s, list, ret, true, took); return; }
+          doRetreat(s, ctx, list, pick, !!a.askLoss);
+          if (gi === 0) for (const t of tag) t.hex = pick.dest; // 9.12d 따라붙기: 그 헥스의 같은 편 Organic 트럭 (첫 묶음과 함께)
+          for (const u of list) if (p.overrun) u.moved = true; // 8.1f
+        });
       }
       if (p.overrun) s.activeIds = [];
     } else {
       // 9.12d 따라붙기: 같은 헥스의 Organic 트럭
       const tag = unitsAt(s, p.defenderHex).filter((u) => u.side === left[0]!.side && u.kind === 'transport' && u.organic);
-      const opts = retreatOptions(s, ctx.map, left, p.defenderHex, ret, p.enemyHexesAtStart);
-      const pick = (a.to && opts.find((x) => x.dest === a.to)) || autoRetreat(opts, p.attackHexes);
-      if (!pick) { logp(s, '  후퇴할 곳 없음 → 손실로 대체'); applyStepLosses(s, left, ret, true, took); }
-      else { doRetreat(s, ctx, left, pick, !!a.askLoss); for (const t of tag) t.hex = pick.dest; }
+      const groups = groupsBySplit(left, a.split);
+      if (groups.length > 1) logp(s, `  스택을 나눠 후퇴 (9.12c): ${groups.length}묶음`);
+      groups.forEach((list, gi) => {
+        const opts = retreatOptions(s, ctx.map, list, p.defenderHex, ret, p.enemyHexesAtStart);
+        const want = splitDest(list, a.split) ?? a.to;
+        if (want && a.split && !opts.some((x) => x.dest === want)) throw new RuleError(`${list.map((u) => u.name).join(', ')}: ${want}로는 ${ret}헥스 후퇴할 수 없음 (9.12)`);
+        const pick = (want && opts.find((x) => x.dest === want)) || autoRetreat(opts, p.attackHexes);
+        if (!pick) { logp(s, `  ${list.map((u) => u.name).join(', ')}: 후퇴할 곳 없음 → 손실로 대체`); applyStepLosses(s, list, ret, true, took); }
+        else { doRetreat(s, ctx, list, pick, !!a.askLoss); if (gi === 0) for (const t of tag) t.hex = pick.dest; }
+      });
     }
     rs.phase = 'done';
   } else throw new RuleError('이미 끝난 단계');

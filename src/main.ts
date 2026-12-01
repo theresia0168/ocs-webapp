@@ -8,7 +8,7 @@ import {
   Actions, advanceStep, beginGame, prepareLoaded, canMove, changeMode, describeStep, endMove, eliminateUnit, moveContext, moveUnits,
   reachFor, releaseReserve, RuleError, makeCtx, setupMoveTargets, type GameState,
 } from './engine/state';
-import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt } from './engine/game';
+import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt, enemyNonCombatAt } from './engine/game';
 import { autoDisplace, isReconUnit, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { autoResolveLosses, barrageCost, barrageTargetHexes, noSpotterReason, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { coreOn, featureOn, optionOn, railCapOf, seaCapOf } from './engine/options';
@@ -2068,6 +2068,12 @@ function renderActions(): void {
       const why = game.attackedHexes.includes(selHex) ? '이번 단계에 이미 공격받은 헥스 (9.1c)' : adj.length ? '인접한 아군이 모두 공격할 수 없음' : '인접한 아군 전투 유닛이 없음';
       parts.push(`<div><b>${selHex}</b>: 공격할 수 없음 — ${why}</div>` + (game.attackedHexes.includes(selHex) ? '' : adj.map((u) => `<div class="muted">· ${esc(u.name)} — ${esc(attackerIssue(game, ctx, u, selHex!) ?? '')}</div>`).join('')));
     }
+    // 9.0·9.14: 적 전투 유닛이 없는 헥스는 공격 대상이 아님 — 적 비전투 유닛·시설만 있으면 이동해 들어가는 특수 전투(9.14) 안내
+    else if (selHex && map.isLand(selHex) && !coreOn(game, '21.8') && game.units.some((u) => u.side === side && onMap(u) && isCombatUnit(u) && u.hex && hexDistance(u.hex, selHex!) === 1)) {
+      const nc = enemyNonCombatAt(game, map, selHex, side);
+      parts.push(`<div><b>${selHex}</b>: 공격할 수 없음 — 적 전투 유닛이 없는 헥스 (9.0)</div>`
+        + `<div class="muted">${nc ? '적 비전투 유닛·저장소·시설이 있음: 이동·전진으로 들어가면 특수 전투로 노획하거나 쫓아냄 (9.14).' : '빈 헥스: 이동이나 전투 후 전진으로 들어가면 됨. 적 비전투 유닛·시설이 있는 헥스는 들어갈 때 특수 전투 (9.14).'}</div>`);
+    }
     // 21.8 Attacking Empties (선택 규칙): 적 전투 유닛이 없는 인접 헥스를 고르면 빈 헥스 공격 버튼
     if (!t && selHex && coreOn(game, '21.8') && map.isLand(selHex) && !combatUnitsAt(game, selHex, otherSide(side)).length && !game.attackedHexes.includes(selHex)) {
       const ex = st.id === 'ex.combat';
@@ -3312,8 +3318,8 @@ function renderCombatFight(): void {
     } else if (ph === 'retreat') {
       const n = p.rs?.ret ?? 0;
       const hexes = new Set(alive.map((u) => u!.hex));
-      status = pre + (mine ? `${who}: ③ ${n}헥스 후퇴 (9.12) — 도착지를 지도에서 고르거나 자동 경로` : wait(sd));
-      if (mine) btns = (hexes.size === 1 ? btn(`🗺 도착지를 지도에서 (${n}헥스)`, 'rsrpick') : '') + btn('자동 경로로 후퇴', 'rsr');
+      status = pre + (mine ? `${who}: ③ ${n}헥스 후퇴 (9.12) — 도착지를 지도에서 고르거나 자동 경로. 스택을 나눠 유닛마다 다른 곳으로 보낼 수도 있음 (9.12c)` : wait(sd));
+      if (mine) btns = (hexes.size === 1 ? btn(`🗺 도착지를 지도에서 (${n}헥스)`, 'rsrpick') : '') + (alive.length > 1 ? btn('유닛마다 따로 후퇴 (9.12c)', 'rsrsplit', '유닛을 하나씩 골라 도착지를 정함 — 같은 곳을 고르면 함께 감') : '') + btn('자동 경로로 후퇴', 'rsr');
     } else {
       status = pre + (mine ? `${who}: ${rr.loss || o || (rr as { dg?: boolean }).dg ? '남은 결과 없음' : '결과 없음'} — 확인` : wait(sd));
       if (mine) btns = btn('확인', 'rsok');
@@ -4391,6 +4397,22 @@ async function onAct(a: string): Promise<void> {
       const opts = us.length ? retreatOptions(game, map, us, us[0]!.hex!, n, isA ? [p.defenderHex] : p.enemyHexesAtStart) : [];
       if (!opts.length) { flash('후퇴할 곳 없음 — 자동 경로를 누르면 남은 몫은 손실로'); return; }
       startPick(`${isA ? '공격측' : '방어측'} 후퇴 도착지 (${n}헥스)`, opts.map((o2) => o2.dest), (h) => run(cmd('resultStep', { kind: 'retreat', to: h, askLoss: true })));
+      break;
+    }
+    case 'rsrsplit': {
+      // 9.12c: 유닛마다 도착지 — 하나씩 지도에서 고르고, 다 고르면 한 번에 후퇴
+      const p = game.pending!; const isA = p.stage === 'attacker'; const n = p.rs?.ret ?? 0;
+      const us = (isA ? p.attackerIds : p.defenderIds).map(U).filter((u) => u && !u.dead && (isA || u.hex === p.defenderHex)) as Unit[];
+      const split: Record<string, HexId> = {};
+      const next = (i: number): void => {
+        if (i >= us.length) { run(cmd('resultStep', { kind: 'retreat', split, askLoss: true })); render(); return; }
+        const u = us[i]!;
+        const opts = retreatOptions(game, map, [u], u.hex!, n, isA ? [p.defenderHex] : p.enemyHexesAtStart);
+        if (!opts.length) { flash(`${u.name}: 후퇴할 곳 없음 — 자동 경로에 맡김 (남은 몫은 손실)`); next(i + 1); return; }
+        sel.clear(); sel.add(u.id);
+        startPick(`${u.name} 후퇴 도착지 (${n}헥스, ${i + 1}/${us.length})`, opts.map((o2) => o2.dest), (h) => { split[u.id] = h; next(i + 1); });
+      };
+      next(0);
       break;
     }
     case 'cbter': defTer = x === 'auto' ? null : x!; render(); break;

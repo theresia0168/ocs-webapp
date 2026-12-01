@@ -284,6 +284,25 @@ describe('전투 (9)', () => {
     expect(seen).toEqual([{ ids: ['d'], from: '6.06', to: dest }]);
     expect(s.units.find((u) => u.id === 'd')!.dead).toBe(true); // 훅이 바꾼 상태가 남음
   });
+    it('9.12c: 스택을 나눠 유닛마다 다른 헥스로 후퇴', () => {
+    const m = synth();
+    const ctx = ctxOf(m);
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '6.05'); a.orientation = 'combat';
+    const d1 = makeUnit(def('d1', 'axis', 'leg', 4), '6.06');
+    const d2 = makeUnit(def('d2', 'axis', 'leg', 4), '6.06');
+    let s = mkState([a, d1, d2]);
+    const dests = retreatOptions(s, m, [s.units[1]!], '6.06', 1, ['6.05']).map((o) => o.dest);
+    expect(dests.length).toBeGreaterThan(1);
+    s.pos = { ...s.pos, playerTurn: 1, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.combat') };
+    s.pending = { kind: 'combat', id: 1, overrun: false, attackerSide: 'allied', defenderHex: '6.06', attackerIds: ['a'], defenderIds: ['d1', 'd2'], enemyHexesAtStart: ['6.05'], attackHexes: ['6.05'], arAttacker: 'a', arDefender: 'd1',
+      result: { attacker: { loss: 0, option: 0 }, defender: { loss: 0, option: 1 }, text: 'A Do1' }, stage: 'defender', attackerRetreated: false, suppliedAttackers: ['a'], exploitEligible: false, summary: [] };
+    s = Actions.resultStep(ctx, s, { kind: 'option', asLoss: 0 });
+    expect(() => Actions.resultStep(ctx, s, { kind: 'retreat', split: { d1: dests[0]!, d2: '9.09' } })).toThrow(/후퇴할 수 없음/);
+    s = Actions.resultStep(ctx, s, { kind: 'retreat', split: { d1: dests[0]!, d2: dests[1]! } });
+    expect(s.units.find((u) => u.id === 'd1')!.hex).toBe(dests[0]);
+    expect(s.units.find((u) => u.id === 'd2')!.hex).toBe(dests[1]);
+    expect(s.log.join('\n')).toMatch(/나눠 후퇴 \(9\.12c\): 2묶음/);
+  });
     it('공격 보급이 없고 내부 비축도 소진이면 공격 불가', () => {
     const m = synth();
     const ctx = ctxOf(m, ['5.05', '5.06']);
