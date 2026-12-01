@@ -195,6 +195,9 @@ export const QA_ITEMS: QaItem[] = [
       k.mark('목표', T).step('mv.barrage');
     }, check: logHas(/함포|포격 /),
     demo: (_s, r) => [cmd('naval', [r.ids['함선']!], r.hex['목표']!, 'units')] },
+  { id: 'br-facility', ch: 3, title: '시설 포격 — 항공 기지 (10.0c)', where: '포병과 목표, 목표 헥스에 추축 항공 기지(레벨 2)',
+    todo: ['목표 헥스를 누른다', "포격 창 '목표:'에서 '항공 기지 (시설 포격표)'", '포병 체크 → 보급원 확인 → 포격 시작', "'다음'으로 포격력 → 굴림 단계에서 주사위 1개"], expect: '시설 포격표 열과 비용으로, 굴림 뒤 기지 레벨 감소나 항공기 손실 판정',
+    setup: (k) => { barrageSite(k, true); k.base(k.ref.hex['목표']!, 'axis', 2); k.step('cb.barrage'); }, check: logHas(/항공 기지|시설/) },
   { id: 'br-loss', ch: 3, title: '포격 손실 고르기 (10.0a)', where: '포격 결과가 손실이고 목표 헥스에 유닛이 둘 이상일 때',
     todo: ['포병 넷을 모두 체크해 포격한다 (손실이 안 나오면 되돌리기로 다시)', '방어측: 잃을 유닛을 손실 수만큼 누른다'], expect: "'손실 n스텝 확정'으로 적용",
     setup: (k) => {

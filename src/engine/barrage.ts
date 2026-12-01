@@ -20,6 +20,9 @@ function colIndex(cols: Array<{ min: number; max: number }>, strength: number): 
   return Math.max(0, cols.findIndex((c) => v >= c.min && v <= c.max));
 }
 
+/** 시설 포격 보급 (10.0c): 시설 포격표 열의 비용 */
+export function facilityCost(strength: number): number { return FACILITY_COLUMNS[colIndex(FACILITY_COLUMNS, strength)]!.costT; }
+
 export function barrageCost(strength: number): number {
   return BARRAGE_COLUMNS[colIndex(BARRAGE_COLUMNS, strength)]!.costT;
 }
@@ -285,7 +288,7 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
     const extra = ctx.rules.afterBarrage?.(s, ctx, { side, firers, hex, target: 'units', result: res, steps: /^\d$/.test(res) ? Number(res) : 0 });
     if (extra?.length) { for (const l of extra) logp(s, `  ${l}`); if (s.lastBarrage) s.lastBarrage.effect = [s.lastBarrage.effect, ...extra].join(' · '); }
   }
-  else resolveFacilityBarrage(s, ctx, hex, strength, target, side, 'artillery', firers.map((u) => u.name));
+  else { resolveFacilityBarrage(s, ctx, hex, strength, target, side, 'artillery', firers.map((u) => u.name)); if (s.lastBarrage) s.lastBarrage.supply = supLine; }
 }
 
 // ---------------- 함포 (18.3) ----------------
