@@ -55,7 +55,7 @@ import { nkvdAttritionAr, nkvdDefenderAr } from './nkvd';
 import { moscowFeature, moscowRebuildBlocked } from './moscow';
 import { noRetreatBlocks } from './noRetreat';
 import { cbRebuild } from './rebuild';
-import { redAirBlocked } from './redAirForce';
+import { redAirBlocked, redAirTransferStaysActive } from './redAirForce';
 import { afterSeaShip, portSourceBlocked, seaRouteBlocked } from './ports';
 import { guardsAirFeature } from './guardsAir';
 import { cornerFeature } from './corner';
@@ -235,6 +235,7 @@ export const CBGB2_RULES: GameRules = {
   // 날씨표 Flight Effects: 제한 비행 = 항공 작전은 자기 정규 이동 페이즈에만 (정비는 평소대로)
   flightAllowed: (weather, phase) => !/비행 제한/.test(weather) || phase === 'movement',
   // 3.4b 소련 공군: 반응 페이즈 불가, 1942년 5월 전에는 이동 페이즈만, 소탕·포격·철도 차단은 20헥스 안
+  transferStaysActive: redAirTransferStaysActive, // 선택 6.3b B
   missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m) ?? rivalsMissionBlocked(s, m) ?? hipShootInLimitedFlight(s, m), // 3.4b, 3.4c·d, 2.6b, 선택 6.2f
   onCombatDeclared: rivalsOnCombat, // 2.6b
   airDrop: { targetBlocked: (s, side, hex) => { const map = cbMap(); return map ? sovietDropBlocked(s, { map, rules: CBGB2_RULES }, side, hex) : null; } }, // 3.4f
@@ -341,7 +342,7 @@ export const CBGB2_RULES: GameRules = {
     { id: '6.2a', group: 'title', default: false, text: '6.2a Better Winterized Locomotives — 독일 보급표가 1941년 12월–1942년 1월 칸 대신 1941년 10–11월 칸을 1942년 2월 1일 전까지 씀 (독일 +5)' },
     { id: '6.2f', group: 'title', default: false, text: '6.2f No Hip Shoots during Limited Flight — 제한 비행 때는 힙 샷 불가, 비행이 정상일 때만 (규칙서가 강하게 권함)' },
     { id: '6.3a', group: 'title', default: false, text: '6.3a Red God of War — 소련 포병의 제한(3.5e: 같은 헥스의 포병끼리만 한 포격에 합침)을 없앰 (소련 +2)' },
-    { id: '6.3b', group: 'title', default: false, text: '6.3b VVS Restrictions (A) — 소련 항공기의 소탕·포격·철도 차단 거리가 1942년 5월 전에는 10헥스 (그 뒤 20헥스). 장거리 폭격기·수송기(IL-4·TB.3·Pe.8·Li.2·G.2)는 제한 없음. B(전투기 기지 이동 뒤 비활성)는 아직 (독일 +2)' },
+    { id: '6.3b', group: 'title', default: false, text: '6.3b VVS Restrictions — 1942년 5월 전: 소련 항공기의 소탕·포격·철도 차단은 기지에서 10헥스 안(그 뒤 20헥스, 장거리 폭격기·수송기 IL-4·TB.3·Pe.8·Li.2·G.2는 제한 없음), 소련 전투기는 기지 이동 뒤 활성으로 남지 못함 (독일 +2)' },
     { id: '6.3c', group: 'title', default: false, text: '6.3c Release of the MMD — 모스크바 군관구 항공기의 제한(3.4c·d: 모스크바에서 5헥스 안에서만 임무·기지 이동)을 없앰 (소련 +4)' },
     { id: '21.7', group: 'core', default: false, feature: 'revisedRebuilds', text: '21.7 Revised Rebuilds — 보충을 증원 진입점뿐 아니라 일반 보급을 받는 아군 사령부 헥스에도 놓음 (Case Blue 6.1c)' },
   ],

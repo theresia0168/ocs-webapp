@@ -2484,6 +2484,15 @@ describe('소련 공군의 제한 (3.4b)', () => {
     expect(q(at(1942, 8, 1), [45], ['Sv Pe.8'])).toMatch(/20헥스/);
     expect(q(on(1941, 10), [30], ['Sv IL.2'])).toMatch(/10헥스/);
   });
+  it('선택 규칙 6.3b B: 1942년 5월 전에는 소련 전투기가 기지 이동 뒤 활성으로 남지 못한다 (켠 판만, 추축은 상관없음)', () => {
+    const stays = (s: any, side: 'axis' | 'allied') => CBGB2_RULES.transferStaysActive!(s, { side, name: side === 'allied' ? 'Sv I.16' : 'Ge Bf.109f' } as any, 'GB C1.01');
+    const on = (y: number, m: number) => ({ ...at(y, m, 1), optionals: ['6.3b'] });
+    expect(stays(on(1941, 10), 'allied')).toBe(false);
+    expect(stays(on(1942, 4), 'allied')).toBe(false);
+    expect(stays(on(1942, 5), 'allied')).toBe(true);
+    expect(stays(at(1941, 10, 1), 'allied')).toBe(true);
+    expect(stays(on(1941, 10), 'axis')).toBe(true);
+  });
   it('추축 항공기에는 적용하지 않는다', () => {
     expect(blocked(at(1941, 10, 1), 'axis', 'reaction', 'barrage', [45])).toBeNull();
     expect(blocked(at(1941, 10, 1), 'axis', 'exploitation', 'sweep', [45])).toBeNull();
