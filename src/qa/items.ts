@@ -3,6 +3,7 @@
 import type { Command } from '../engine/commands';
 import { applyCommand, cmd } from '../engine/commands';
 import { planSupplyPhase } from '../engine/supply';
+import { currentStep } from '../engine/sequence';
 import type { GameState } from '../engine/game';
 import { isFighter, isTransport, type Side } from '../engine/units';
 import { Kit, P, type QaRef } from './kit';
@@ -103,6 +104,11 @@ export const QA_ITEMS: QaItem[] = [
     setup: (k) => { k.step('mv.move').clear(C, 4); k.take('보병1', P.inf('allied'), C, { orientation: 'move' }); k.take('보병2', P.inf('allied'), C, { orientation: 'move' }); k.mark('출발', C); },
     check: (s, r) => { const a = unit(s, r, '보병1'), b = unit(s, r, '보병2'); return !!a && !!b && a.hex === b.hex && a.hex !== r.hex['출발']; },
     demo: (_s, r) => [cmd('moveUnits', [r.ids['보병1']!, r.ids['보병2']!], '40.09')] },
+  { id: 'mv-overstack', ch: 1, title: '스택 초과 (4.8a)', where: `연합 이동 단계. ${C}에 연합 11 RE 넘게`,
+    todo: ["'다음 단계 ▶'를 누른다 — 막히고 그 헥스로 이동", '그 헥스 유닛 하나를 골라 유닛 칸의 「제거」 (또는 옆으로 옮김)', "'다음 단계 ▶'"], expect: "넘은 채로는 '스택 초과 (4.8a)' 알림, 10 RE 이하가 되면 다음 단계로",
+    setup: (k) => { k.step('mv.move').clear(C, 4); let re = 0; for (let i = 0; re <= 10.5 && i < 20; i++) { const u = k.take(`보병${i}`, (x) => P.inf('allied')(x) && x.re >= 1, C, { orientation: 'move' }); re += u.re; } },
+    check: (s) => currentStep(s.pos).id !== 'mv.move', // 넘은 채로는 다음 단계로 못 가므로, 넘어갔으면 해결한 것
+    demo: (_s, r) => [cmd('eliminateUnit', r.ids['보병0']!), cmd('eliminateUnit', r.ids['보병1']!), cmd('next')] },
   { id: 'mv-undo', ch: 1, title: '되돌리기', where: '연합 이동 단계. 보병 하나',
     todo: ['보병을 한 칸 옮긴다', "위쪽 '되돌리기' (Ctrl+Z)"], expect: '유닛이 원래 헥스로 돌아오고 MP가 되돌아옴',
     setup: (k) => { k.step('mv.move').clear(C, 4); k.take('보병', P.inf('allied'), C, { orientation: 'move' }); } },
@@ -121,6 +127,18 @@ export const QA_ITEMS: QaItem[] = [
   { id: 'cb-advance', ch: 2, title: '전투 후 전진 (9.12g)', where: '같은 공격 상황 (방어측이 헥스를 비울 때)',
     todo: ['방어측이 후퇴·전멸하면', '전진할 유닛을 지도에서 눌러 넣고 빼기 → 전진'], expect: '고른 유닛만 빈 헥스로 들어감',
     setup: (k) => { attackSite(k); k.step('cb.combat'); } },
+  { id: 'cb-optloss', ch: 2, title: '옵션 손실도 잃을 유닛을 고름 (9.11a·c)', where: `방어 결과 'DL1 o1', ${C} 옆 헥스에 추축 1스텝 유닛 셋 (첫째가 AR)`,
+    todo: ["전투 창에서 '손실 1스텝 적용' — AR 유닛이 먼저 잃음", '옵션 단계에서 오른쪽 카운터 하나를 눌러 고른다', "'손실 1스텝 (후퇴 없음)'"], expect: '고른 유닛이 제거됨 (목록 순서가 아니라)',
+    setup: (k) => {
+      attackSite(k); k.step('cb.combat');
+      const T = k.ref.hex['목표']!;
+      k.take('방어2', P.inf('axis'), T); k.take('방어3', P.inf('axis'), T);
+      const defs = ['방어', '방어2', '방어3'].map((n) => k.ref.ids[n]!);
+      k.s.pending = { kind: 'combat', id: 9901, overrun: false, attackerSide: 'allied', defenderHex: T, attackerIds: [k.ref.ids['공격1']!, k.ref.ids['공격2']!], defenderIds: defs, enemyHexesAtStart: [C], attackHexes: [C], arAttacker: k.ref.ids['공격1']!, arDefender: defs[0]!,
+        result: { attacker: { loss: 0, option: 0 }, defender: { loss: 1, option: 1 }, text: 'DL1o1' }, stage: 'defender', attackerRetreated: false, suppliedAttackers: [], exploitEligible: false, summary: [] } as NonNullable<GameState['pending']>;
+    },
+    check: (s, r) => !!unit(s, r, '방어')?.dead && [unit(s, r, '방어2'), unit(s, r, '방어3')].filter((u) => u?.dead).length === 1,
+    demo: (_s, r) => [cmd('resultStep', { kind: 'loss' }), cmd('resultStep', { kind: 'option', asLoss: 1, order: [r.ids['방어3']!, r.ids['방어2']!] })] },
   { id: 'cb-defsup', ch: 2, title: '방어측 전투 보급 (12.4)', where: '추축이 방어, 방어측 보급이 닿는 저장소 있음',
     todo: ['공격을 선언한다', '방어측 창에서 보급을 낼지 고른다'], expect: '안 내면 방어력 1/2 (내부 비축이 있으면 쓰는지 표시)',
     setup: (k) => { attackSite(k); k.dump(k.ref.hex['목표']!, 8, 'axis'); k.step('cb.combat'); } },
