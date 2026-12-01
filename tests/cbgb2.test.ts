@@ -2412,7 +2412,7 @@ describe('모스크바 군관구 항공기 (3.4c·d)', () => {
     s.optionals = ['6.3c'];
     expect(q(s, [a], 'sweep', far)).toBeNull();
     expect(q(s, [a], 'transfer', far)).toBeNull();
-    expect(CBGB2_RULES.optionalRules!.filter((r) => r.group === 'title').map((r) => r.id)).toEqual(['6.2a', '6.2f', '6.3a', '6.3c']);
+    expect(CBGB2_RULES.optionalRules!.filter((r) => r.group === 'title').map((r) => r.id)).toEqual(['6.2a', '6.2f', '6.3a', '6.3b', '6.3c']);
     // 선택 규칙 6.2f: 제한 비행 때는 힙 샷 불가 (켠 판만, 비행 정상이면 가능, 다른 임무는 상관없음)
     const hs = (opts: string[], weather: string, type = 'hipshoot') => CBGB2_RULES.missionBlocked!({ ...s, optionals: opts, weather }, { side: 'axis', phase: 'movement', type, dist: [1], aircraft: [s.aircraft.find((x) => x.side === 'axis')!], target: near });
     expect(hs(['6.2f'], '북부 건조 · 남부 건조 · 비행 제한')).toMatch(/6\.2f/);
@@ -2468,6 +2468,21 @@ describe('소련 공군의 제한 (3.4b)', () => {
     expect(blocked(s, 'allied', 'movement', 'transfer', [60])).toBeNull();
     expect(blocked(s, 'allied', 'movement', 'transport', [40])).toBeNull();
     expect(RED_AIR_RANGE).toBe(20);
+  });
+  it('선택 규칙 6.3b A: 1942년 5월 전에는 10헥스, 그 뒤 20헥스 — 장거리 폭격기·수송기는 제한 없음', () => {
+    const on = (y: number, m: number) => ({ ...at(y, m, 1), optionals: ['6.3b'] });
+    const q = (s: any, dist: number[], names?: string[]) => CBGB2_RULES.missionBlocked!(s, { side: 'allied', phase: 'movement', type: 'barrage', dist, ...(names ? { aircraft: names.map((name) => ({ name })) as any } : {}) });
+    expect(q(on(1941, 10), [10])).toBeNull();
+    expect(q(on(1941, 10), [11])).toMatch(/10헥스 안.*6\.3b.*11헥스/);
+    expect(q(at(1941, 10, 1), [11])).toBeNull(); // 끈 판은 20헥스 그대로
+    expect(q(on(1942, 5), [20])).toBeNull();
+    expect(q(on(1942, 5), [21])).toMatch(/20헥스 안.*3\.4b/);
+    // 장거리 기체는 빼고 본다 (켠 판에서만)
+    expect(q(on(1941, 10), [30, 8], ['Sv IL.4', 'Sv I.16'])).toBeNull();
+    expect(q(on(1941, 10), [30, 12], ['Sv IL.4', 'Sv I.16'])).toMatch(/12헥스/);
+    expect(q(on(1942, 8), [45], ['Sv Pe.8'])).toBeNull();
+    expect(q(at(1942, 8, 1), [45], ['Sv Pe.8'])).toMatch(/20헥스/);
+    expect(q(on(1941, 10), [30], ['Sv IL.2'])).toMatch(/10헥스/);
   });
   it('추축 항공기에는 적용하지 않는다', () => {
     expect(blocked(at(1941, 10, 1), 'axis', 'reaction', 'barrage', [45])).toBeNull();
