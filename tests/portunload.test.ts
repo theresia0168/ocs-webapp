@@ -160,6 +160,24 @@ describe('항공 보충 (13.5f)', () => {
     expect(s.aircraft.find((x) => x.id === planes[1]!.id)!.stepsLost).toBe(0);
     expect(s.aircraft.find((x) => x.id === bar)!.stepsLost).toBe(1);
   });
+  it('훅 rebuildHqHexes: 2헥스 안에 HQ가 없어도 타이틀이 HQ처럼 치는 곳이 있으면 재건 (예: CB 4.5 스탈린)', async () => {
+    const { rebuildUnit } = await import('../src/engine/reinforce');
+    const s = structuredClone(start());
+    const PT = (await import('../src/engine/sequence')).PLAYER_TURN;
+    s.pos = { ...s.pos, playerTurn: s.pos.firstPlayer === 'allied' ? 1 : 2, stepIndex: PT.findIndex((x) => x.id === 'reinforcement') };
+    for (const h of s.units) if (h.side === 'allied' && h.kind === 'hq') h.orientation = 'move'; // 쓸 수 있는 HQ 없음
+    const { enemyZoc } = await import('../src/engine/movement');
+    const zoc = enemyZoc(s, ctx.map, 'allied');
+    const u = s.units.find((x) => x.side === 'allied' && x.kind === 'combat' && !x.dead && !x.noRebuild)!;
+    const hex = [...ctx.map.hexes.keys()].find((h) => ctx.map.isLand(h) && !zoc.has(h) && !s.units.some((e) => e.side === 'axis' && e.hex === h))!;
+    u.dead = true; u.hex = null;
+    expect(() => rebuildUnit(s, ctx, u.id, hex)).toThrow(/전투 모드 HQ 필요/);
+    const c2 = { ...ctx, rules: { ...ctx.rules, rebuildHqHexes: () => [{ hex, name: '스탈린' }] } };
+    let err = '';
+    try { rebuildUnit(s, c2, u.id, hex); } catch (e) { err = String(e); }
+    expect(err).not.toMatch(/HQ 필요/); // HQ 검사는 지나감 (보충이 모자라면 그 이유로 막힐 수는 있음)
+    if (!err) expect(s.log.join('\n')).toMatch(/재건 HQ 대신: 스탈린/);
+  });
 });
 
 describe('방어 지형 표시 (9.4)', () => {

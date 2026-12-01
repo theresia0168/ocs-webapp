@@ -231,6 +231,8 @@ export interface GameRules {
   transferStaysActive?(s: GameState, a: Aircraft, target: HexId): boolean;
   /** 이 항공기를 항공 보충으로 재건·스텝 회복(13.5f)하지 못하게 — 이유 또는 null (예: CB 3.4e 근위 항공기) */
   airRebuildBlocked?(s: GameState, a: Aircraft): string | null;
+  /** 재건(13.5a)에서 전투 모드 HQ처럼 치는 헥스 (2헥스 안이면 됨) — 예: CB 4.5 스탈린. 이름은 기록에 씀 */
+  rebuildHqHexes?(s: GameState, side: Side, u: Unit): { hex: HexId; name: string }[];
   /** 4.8a 스택 초과를 단계 끝에 막음 (소유자가 제거할 유닛을 고를 때까지 '다음 단계' 불가). 없으면 경고만 — 카운터 RE 판독을 믿을 수 있는 타이틀만 켬 */
   stackingEnforced?: boolean;
   /** 21.10 Supply Caches 수 (변경 노트: 시작 때 가진 수 = 증원 페이즈마다 받는 굴림 한계). 없으면 1 */
