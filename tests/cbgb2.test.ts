@@ -2139,6 +2139,13 @@ describe('스탈린과 정부 (4.5)', () => {
     expect(CBGB2_RULES.hexActions!(s, map, KREMLIN).some((a) => a.id === 'stalin')).toBe(false);
     expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'stalin', open)).toThrow(/도시 헥스로만/);
     expect(CBGB2_RULES.hexActions!(s, map, tula).find((a) => a.id === 'stalin')).toMatchObject({ disabled: undefined });
+    // 철도가 끊기면 못 간다: 도착 도시를 추축이 차지한 것으로 두면 철도망에서 빠진다
+    {
+      const cut = structuredClone(s);
+      cut.control[tula] = 'axis';
+      expect(CBGB2_RULES.hexActions!(cut, map, tula).find((a) => a.id === 'stalin')!.disabled).toMatch(/철도로 이어지지 않음/);
+      expect(() => CBGB2_RULES.doHexAction!(cut, ctx, 'stalin', tula)).toThrow(/철도로 이어지지 않음/);
+    }
     const cap = CBGB2_RULES.railCap(s, 'allied');
     s.railCapUsed.allied = cap - 4;
     expect(() => CBGB2_RULES.doHexAction!(s, ctx, 'stalin', tula)).toThrow(/철도 수송량 부족/);

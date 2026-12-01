@@ -9,6 +9,7 @@ import type { GameRules, GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { logp, notify, RuleError } from '../../engine/game';
+import { enemyZoc } from '../../engine/movement';
 import { currentStep, phasingSide } from '../../engine/sequence';
 import { cbStalinHex } from './area';
 import { cbMarkers, cbPeek, setCbMapMarkers } from './state';
@@ -32,6 +33,26 @@ export function syncStalinMarker(s: GameState): void {
 const isCity = (map: MapData, hex: HexId) => { const k = map.hex(hex)?.features.settlement; return k === 'majorCity' || k === 'minorCity'; };
 const axisAttackerAt = (s: GameState, hex: HexId) => s.units.some((u) => u.side === 'axis' && u.hex === hex && !u.dead && (u.kind === 'combat' || u.kind === 'artillery') && (u.faces.combat ?? u.faces.move).attackCapable);
 
+// 스탈린의 헥스에서 철도로 이어진 헥스 (피난은 철도로만 — 적 유닛·적 ZOC·적이 차지한 헥스는 지나지 못한다, 13.3e와 같게). 같은 상태에서는 한 번만 센다
+const railMemo = new WeakMap<GameState, { from: HexId; reached: Set<HexId> }>();
+function railFrom(s: GameState, map: MapData, from: HexId): Set<HexId> {
+  const m = railMemo.get(s);
+  if (m && m.from === from) return m.reached;
+  const zoc = enemyZoc(s, map, 'allied');
+  const enemy = new Set(s.units.filter((u) => u.side === 'axis' && !u.dead && !!u.hex).map((u) => u.hex!));
+  const blocked = (h: HexId) => zoc.has(h) || enemy.has(h) || s.control[h] === 'axis';
+  const reached = new Set<HexId>([from]), q = [from];
+  while (q.length) {
+    const h = q.pop()!;
+    for (const n of map.neighbors(h)) {
+      if (reached.has(n) || !map.side(h, n)?.railroad || blocked(n)) continue;
+      reached.add(n); q.push(n);
+    }
+  }
+  railMemo.set(s, { from, reached });
+  return reached;
+}
+
 /** 피난을 못 하는 이유 (null = 가능) */
 export function evacuateProblem(s: GameState, map: MapData, railLeft: number, to: HexId): string | null {
   const st = cbPeek(s)?.stalin;
@@ -40,6 +61,7 @@ export function evacuateProblem(s: GameState, map: MapData, railLeft: number, to
   if (to === st.hex) return '이미 이 헥스에 있음';
   if (!isCity(map, to)) return '도시 헥스로만 피난 (4.5)';
   if (s.units.some((u) => u.side === 'axis' && u.hex === to && !u.dead)) return '추축 유닛이 있는 헥스';
+  if (!railFrom(s, map, st.hex).has(to)) return `${st.hex}에서 철도로 이어지지 않음 — 피난은 철도로만, 적 유닛·적 ZOC·적이 차지한 헥스는 지나지 못함 (4.5)`;
   if (railLeft < STALIN_RAIL_COST) return `철도 수송량 부족: ${STALIN_RAIL_COST} SP 필요, 남은 ${railLeft}`;
   return null;
 }
@@ -64,7 +86,7 @@ export const stalinFeature: CbFeature = {
     if (hex === st.hex || !isCity(map, hex)) return [];
     // 철도 수송량은 실행할 때 다시 본다 (여기서는 규칙 객체가 없어 남은 양을 모른다)
     const bad = evacuateProblem(s, map, Infinity, hex);
-    return [{ id: 'stalin', label: `스탈린을 이 도시로 피난 (철도 ${STALIN_RAIL_COST} SP)`, title: `지금 ${st.hex}. 도시 헥스에서 도시 헥스로 철도로만. 피난할 때마다 독일 전략 승리 점수 +1 (4.5). 철도가 이어져 있는지는 직접 확인`, disabled: bad ?? undefined }];
+    return [{ id: 'stalin', label: `스탈린을 이 도시로 피난 (철도 ${STALIN_RAIL_COST} SP)`, title: `지금 ${st.hex}. 도시 헥스에서 도시 헥스로 철도로만. 피난할 때마다 독일 전략 승리 점수 +1 (4.5)`, disabled: bad ?? undefined }];
   },
   actions: {
     stalin(s, ctx, hex) {
