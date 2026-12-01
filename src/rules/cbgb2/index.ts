@@ -82,7 +82,7 @@ import { stalinFeature } from './stalin';
 import { startDatesFeature } from './startDates';
 import { strategicFeature } from './strategic';
 import { RAILGUN_CMD, railGunMove, railGunsFeature, railGunTodo } from './railGuns';
-import { cbPlanMainEffort, cbRailCapOf, cbSeaCapOf, MAIN_EFFORT_CMD, mainEffortTodo, supplyTableFeature } from './supplyTable';
+import { cbPlanMainEffort, cbRailCapOf, cbSeaCapOf, cbSupplyCaches, MAIN_EFFORT_CMD, mainEffortTodo, supplyTableFeature } from './supplyTable';
 import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
@@ -101,6 +101,7 @@ export { cbMarkers, type CbArea, type CbMapSet, type CbMarkers, type CbScenarioI
 export { cbPlayArea, setCbPlayArea } from './area';
 export { CB_GROUND, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain, type CbWeather } from './weather';
 export { RAILGUN_CMD, railGunMove, railGunTargets, railGunTodo, railGunsReady } from './railGuns';
+export { cbSupplyCaches } from './supplyTable';
 export { cbFullCampaign, cbMainEffortNext, cbMainEffortOf, mainEffortTodo, MAIN_EFFORT_CMD, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbEconomyMods, baskunchakLine } from './supplyTable';
 export { artyRebuildProblem, truckLossProblem, cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, secondReplProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';
@@ -314,6 +315,7 @@ export const CBGB2_RULES: GameRules = {
   unitForbiddenHex: stalingradWorkerBound, // 3.5g
   barrageBlocked: sovietArtilleryBlocked,
   seaCap: cbSeaCapOf,
+  supplyCaches: cbSupplyCaches, // 21.10 (변경 노트: GBII 3, EatG 2, CB·주공 1)
   hipShootNationalities: ['German'], // 2.1 독일만. 3.4a 소련 공군은 불가
   // 지도 일부만 쓰는 시나리오: 구역 밖으로는 못 나간다 (1.4b: 지도 밖으로 밀려난 유닛은 제거 — 여기서는 진입 자체를 막음)
   forbiddenHex: (_side, hex, s) => cbOutsideArea(hex, s),

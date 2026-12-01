@@ -3617,6 +3617,17 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(cbMarkers(s).railGunsMoved).toEqual([]);
   });
 
+  it('21.10 보급 캐시 수 (변경 노트): GBII만 3, EatG만 2, Case Blue나 지도 세트를 여럿 쓰는 판은 1', () => {
+    const n = (id: string) => CBGB2_RULES.supplyCaches!(build(id));
+    const sets = (id: string) => (build(id).scenario as { mapSets?: string[] } | undefined)?.mapSets ?? [];
+    expect(sets('cbgb2-gbii-7-1')).toEqual(['GBII']);
+    expect(n('cbgb2-gbii-7-1')).toBe(3);
+    for (const id of ['cbgb2-cb-6-2', 'cbgb2-cb-7-9', 'cbgb2-cb-7-1-7-2', 'cbgb2-cb-7-3-7-4']) {
+      const st = sets(id) as string[];
+      expect(n(id), id).toBe(st.length === 1 && st[0] === 'GBII' ? 3 : st.length === 1 && st[0] === 'EatG' ? 2 : 1);
+    }
+  });
+
   it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     // 형판: 독일 AR 5·4·3·2, 소련 AR 4·3·2, 헝가리 AR 3·2 … (크림·대체판은 뺀다)

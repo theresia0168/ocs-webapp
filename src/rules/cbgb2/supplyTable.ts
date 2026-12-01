@@ -54,6 +54,15 @@ export function cbMainEffort(side: Side, y: number, m: number): CbMapSet {
 // 1.5a 주공을 플레이어가 정하기 (전체 캠페인): 지금은 '기록'이다 — 엔진의 보급 상태·철도 수송량은 쓰는 지도 세트의 합계 하나라,
 // 세 세트를 다 쓰는 판에서는 주공이 어디든 값이 같다. 세트별 수송량(1.12a)을 따로 세게 되면 이 선택이 그대로 쓰인다.
 /** 세 지도 세트를 다 쓰는 전체 캠페인인가 — 그때만 주공을 플레이어가 정한다 (1.5a) */
+/**
+ * 공용 선택 규칙 21.10 Supply Caches의 수 (v4.3 변경 노트): GBII 3, EatG 2, Case Blue 또는 주공(Schwerpunkt)을 쓰는 판 1.
+ * 가정: 지도 세트를 둘 이상 쓰는 판은 주공을 쓰는 판으로 보아 1, 지도 세트가 기록되지 않은 작은 시나리오도 1
+ */
+export function cbSupplyCaches(s: GameState): number {
+  const sets = cbScenario(s)?.mapSets ?? [];
+  if (sets.length !== 1) return 1;
+  return sets[0] === 'GBII' ? 3 : sets[0] === 'EatG' ? 2 : 1;
+}
 export const cbFullCampaign = (s: GameState): boolean => { const sc = cbScenario(s); return (sc?.mapSets?.length ?? 0) === 3 && !sc?.noMainEffort; };
 
 /**
