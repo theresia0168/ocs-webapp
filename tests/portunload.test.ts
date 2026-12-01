@@ -129,7 +129,25 @@ describe('도착 전 증원 (13.6)', () => {
 describe('함선 피해 (18.3d)', () => {
   type Sh = GameState['ships'][number];
   const ship = (dg: boolean, damaged = false): Sh => ({ id: 'X', name: '시험함', side: 'allied', kind: 'warship', hex: '10.10', dead: false, damaged, dg, protection: 1, barrage: 10 } as unknown as Sh);
-  const fire = async (seed: number, t: Sh, strength = 12) => { const { antiShip } = await import('../src/engine/barrage'); const s = { rng: { seed }, log: [], ships: [t] } as unknown as GameState; antiShip(s, t, strength, 0); return s.log.join(' '); };
+  const fire = async (seed: number, t: Sh, strength = 12, others: Sh[] = []) => { const { antiShip } = await import('../src/engine/barrage'); const s = { rng: { seed }, log: [], ships: [t, ...others] } as unknown as GameState; antiShip(s, t, strength, 0); return s.log.join(' '); };
+  const lc = (id: string, cap: number, dg: boolean, side = 'allied'): Sh => ({ id, name: id, side, kind: 'landingCraft', hex: '10.10', dead: false, damaged: false, dg, capacity: cap, protection: 1 } as unknown as Sh);
+  it('상륙정 피격: 1포인트를 잃고 그 헥스의 상륙정 모두 DG — 이미 DG인 상륙정은 피격 (18.3d B)', async () => {
+    let seen = false;
+    for (let seed = 1; seed < 3000 && !seen; seed++) {
+      const a = lc('A', 3, false); await fire(seed, a);
+      if (a.capacity !== 2) continue; // 피격 하나만 나온 굴림
+      const t = lc('T', 3, false), calm = lc('C', 2, false), shaken = lc('S', 2, true), foe = lc('F', 2, false, 'axis');
+      const war = ship(false);
+      const log = await fire(seed, t, 12, [calm, shaken, foe, war]);
+      expect(t.capacity).toBe(2); expect(t.dg).toBe(true);
+      expect(calm.capacity).toBe(2); expect(calm.dg).toBe(true); // DG만
+      expect(shaken.capacity).toBe(1); // 이미 DG → 피격 1 (그 피격의 DG가 다시 퍼짐)
+      expect(foe.dg).toBe(false); expect(war.dg).toBe(false); // 다른 진영·상륙정 아닌 함선은 그대로
+      expect(log).toMatch(/상륙정 모두 DG \(18\.3d B\).*S/);
+      seen = true;
+    }
+    expect(seen).toBe(true);
+  });
   it('DG 상태에서 피격 = 피격 + (DG+DG → 피격): 멀쩡한 함선도 한 번에 격침', async () => {
     let seen = false;
     for (let seed = 1; seed < 3000 && !seen; seed++) {

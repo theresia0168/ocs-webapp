@@ -331,27 +331,36 @@ export function antiShip(s: GameState, target: GameState['ships'][number], stren
   const res = BARRAGE_TABLE[r.total - 2]![col]!;
   // 18.3d: 피격 = 손상면(두 번째는 격침) + DG 결과. DG 결과는 첫 번째면 마커만, 두 번째면 마커를 떼고 피격 하나
   //   그래서 DG 상태에서 맞은 피격은 피격 + (DG+DG → 피격) = 두 번 피격이 된다
+  //   상륙정(18.3d B): 피격마다 1포인트를 잃고, 그 헥스의 모든 상륙정에 DG 결과 — 이미 DG인 상륙정은 그것으로 피격
+  //   가정: 퍼진 DG로 생긴 피격은 다시 퍼뜨리지 않음 (글자 그대로면 연쇄가 끝없이 이어져 헥스의 상륙정이 모두 사라짐)
+  type Sh = GameState['ships'][number];
   let hits = 0;
-  const hit = (): void => {
-    if (target.dead) return;
-    hits++;
-    if (target.kind === 'landingCraft') {
-      target.capacity = Math.max(0, (target.capacity ?? 1) - 1);
-      if (!target.capacity) { target.dead = true; target.hex = null; }
-    } else if (target.damaged) { target.dead = true; target.hex = null; }
-    else { target.damaged = true; if (!isMultiShip(target)) target.slow = true; } // 18.1f: 여러 척 카운터는 손상돼도 정상 속도
-    if (!target.dead) dg();
+  const hurt: string[] = [];
+  const hit = (x: Sh, spread = true): void => {
+    if (x.dead) return;
+    if (x === target) hits++; else hurt.push(x.name);
+    if (x.kind === 'landingCraft') {
+      const at = x.hex;
+      x.capacity = Math.max(0, (x.capacity ?? 1) - 1);
+      if (!x.capacity) { x.dead = true; x.hex = null; }
+      if (spread) for (const y of s.ships.filter((z) => z.kind === 'landingCraft' && !z.dead && z.hex === at && z.side === x.side)) dg(y, false);
+      return;
+    }
+    if (x.damaged) { x.dead = true; x.hex = null; }
+    else { x.damaged = true; if (!isMultiShip(x)) x.slow = true; } // 18.1f: 여러 척 카운터는 손상돼도 정상 속도
+    if (!x.dead) dg(x, spread);
   };
-  const dg = (): void => {
-    if (target.dead) return;
-    if (target.dg) { target.dg = false; hit(); } else target.dg = true;
+  const dg = (x: Sh, spread = true): void => {
+    if (x.dead) return;
+    if (x.dg) { x.dg = false; hit(x, spread); } else x.dg = true;
   };
   const wasDg = !!target.dg;
-  if (res === 'DG' || res === '[1/2]') dg();
-  else if (res === '1/2') { if (d6(s.rng) >= 4) hit(); else dg(); }
-  else if (/^\d$/.test(res)) { for (let i = 0; i < Number(res); i++) hit(); }
+  if (res === 'DG' || res === '[1/2]') dg(target);
+  else if (res === '1/2') { if (d6(s.rng) >= 4) hit(target); else dg(target); }
+  else if (/^\d$/.test(res)) { for (let i = 0; i < Number(res); i++) hit(target); }
   const eff = hits ? `${hits} 피격${wasDg ? ' (DG 상태라 DG가 피격으로)' : ''}` : target.dg ? 'DG' : '효과 없음';
   logp(s, `대함 포격 → ${target.name}: 포격력 ${+strength.toFixed(2)}, 굴림 ${r.total} → ${eff}${target.dead ? ' (격침)' : ''} (18.3)`);
+  if (target.kind === 'landingCraft' && hits) logp(s, `  같은 헥스의 상륙정 모두 DG (18.3d B)${hurt.length ? ` — 이미 DG라 피격: ${hurt.join(', ')}` : ''}`);
 }
 
 /** 포격 대상이 될 수 있는 적 전투 유닛이 있나 */
