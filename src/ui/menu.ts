@@ -30,6 +30,8 @@ export interface MenuHooks {
   online: OnlineHooks;
   /** 저장의 기보로 리플레이 보기 */
   replay(f: SaveFile): Promise<void>;
+  /** QA 점검 (기능을 하나씩 확인하는 점검 목록) 열기 */
+  qa(): Promise<void>;
 }
 
 type Screen = 'home' | 'new' | 'load' | 'save' | 'room' | 'join';
@@ -158,6 +160,7 @@ export class Menu {
     if (this.busy) return;
     switch (m) {
       case 'home': case 'new': case 'load': case 'save': case 'room': case 'join': this.go(m); return;
+      case 'qa': this.busy = 'QA 점검을 준비하는 중…'; this.render(); try { await this.hooks.qa(); } catch (e) { this.err = String((e as Error)?.message ?? e); this.render(); } finally { this.busy = ''; } return;
       case 'side': this.hostSide = v as 'allied' | 'axis'; this.render(); return;
       case 'mkinvite': {
         this.busy = '초대 코드를 만드는 중… (연결 주소를 찾느라 몇 초 걸립니다)'; this.err = ''; this.render();
@@ -331,7 +334,8 @@ export class Menu {
       <button class="mitem" data-m="load"><b>불러오기</b><span>${saves.length ? `저장 ${saves.length}개` : '저장된 게임 또는 파일'}</span></button>
       ${cur ? '<button class="mitem" data-m="save"><b>저장</b><span>지금 게임을 저장 칸이나 파일로</span></button>' : ''}
       ${this.hooks.online.status()?.role === 'host' ? '<button class="mitem" data-m="room"><b>온라인 방</b><span>초대 코드 · 연결 상태</span></button>'
-        : `<button class="mitem" data-m="join"><b>온라인 참가</b><span>${this.hooks.online.status() ? '참가 중 — 연결 상태' : '친구가 연 방에 초대 코드로 들어가기'}</span></button>`}`;
+        : `<button class="mitem" data-m="join"><b>온라인 참가</b><span>${this.hooks.online.status() ? '참가 중 — 연결 상태' : '친구가 연 방에 초대 코드로 들어가기'}</span></button>`}
+      <button class="mitem" data-m="qa"><b>QA 점검</b><span>기능을 하나씩 확인하는 점검 목록 — 항목마다 준비된 상황에서 시작 (Sicily II)</span></button>`;
   }
 
   private seatChips(): string {

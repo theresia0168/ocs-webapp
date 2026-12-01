@@ -36,6 +36,8 @@ export interface TitleDef {
   countTurnsOnly?: boolean;
   /** 진영 이름 (없으면 연합·추축) */
   sideNames?: { allied: string; axis: string };
+  /** QA 점검(src/qa)이 바탕으로 쓰는 시나리오 — 점검 항목이 이 타이틀의 지도·카운터로 상황을 만든다 */
+  qaScenario?: string;
 }
 
 /** Case Blue + GBII: 지도·카운터·시나리오 데이터는 하나(data/cbgb2)이고, 메뉴에서는 게임별로 나눠 보인다 */
@@ -61,6 +63,7 @@ const ALL_TITLES: TitleDef[] = [
     rules: SICILY2_RULES,
     scenarios: SICILY2_SCENARIOS,
     demo: demoFromCounters,
+    qaScenario: 'sicily2-6b',
     buildScenario: buildSicily2Scenario,
     optionals: [
       { id: '4.1', text: '4.1 29 PG 사단 방출 굴림 (7월 14일부터, 28일 자동)', scenarios: ['sicily2-5b', 'sicily2-6b'] },

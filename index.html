@@ -609,6 +609,27 @@
   #stackDock .sdgi { display:flex; gap:4px; }
   #stackDock canvas { display:block; cursor:pointer; border-radius:4px; }
   #stackDock canvas:hover { background:rgba(255,222,59,.18); }
+  /* QA 점검 칸 (지도 왼쪽 위) */
+  #qaPanel { position:absolute; left:12px; top:12px; z-index:7; width:min(360px, calc(100% - 24px), calc(100vw - 24px)); max-height:calc(100% - 24px); overflow-y:auto; overscroll-behavior:contain; background:rgba(24,27,32,.97); border:1px solid #4a505b; border-radius:10px; padding:8px 10px; box-shadow:0 8px 24px rgba(0,0,0,.5); font-size:13px; color:var(--ink); }
+  #qaPanel[hidden] { display:none; }
+  #qaPanel, #qaPanel * { box-sizing:border-box; } #qaPanel .qasel { max-width:100%; min-width:0; } #qaPanel .qachs span { min-width:0; } #qaPanel .qacard { min-width:0; overflow-wrap:anywhere; }
+  #qaPanel .qah { display:flex; align-items:center; gap:8px; } #qaPanel .qah b { color:#ffde7a; font-size:14px; white-space:nowrap; } #qaPanel .qan { color:var(--muted); white-space:nowrap; }
+  #qaPanel .qabar { flex:1; height:6px; background:#2c323b; border-radius:3px; overflow:hidden; min-width:40px; } #qaPanel .qabar i { display:block; height:100%; background:#5fbf7a; }
+  #qaPanel .qah button { padding:1px 8px; }
+  #qaPanel .qasel { width:100%; margin:6px 0; background:#2d3138; color:var(--ink); border:1px solid #444a54; border-radius:5px; padding:4px; font:inherit; }
+  #qaPanel .qachs { display:flex; gap:3px; margin-top:6px; } #qaPanel .qachs span { flex:1; text-align:center; font-size:11px; border-radius:3px; background:#2c323b; color:var(--muted); } #qaPanel .qachs span.on { background:#2f4d6e; color:#cfe4ff; } #qaPanel .qachs span.done { background:rgba(80,180,110,.3); color:#7fe09a; }
+  #qaPanel .qachips { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0 6px; }
+  #qaPanel .qachip { padding:2px 8px; font-size:12px; border-radius:12px; } #qaPanel .qachip small { color:var(--muted); } #qaPanel .qachip.on { border-color:#5d9ad4; background:#2f4d6e; } #qaPanel .qachip.done { color:#7fe09a; }
+  #qaPanel .qalist { display:flex; flex-direction:column; gap:2px; margin-bottom:6px; }
+  #qaPanel .qarow { display:flex; gap:6px; text-align:left; background:transparent; border:1px solid transparent; padding:3px 6px; font-size:12.5px; } #qaPanel .qarow span { width:14px; color:#7fe09a; flex:none; } #qaPanel .qarow.on { border-color:#5d9ad4; background:rgba(47,93,138,.25); }
+  #qaPanel .qacard { border:1px solid #3a4250; border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:4px; line-height:1.5; }
+  #qaPanel .qacard b { color:#ffde7a; font-weight:600; } #qaPanel .qak { color:var(--muted); font-size:12px; } #qaPanel .qat { font-size:15px; font-weight:600; }
+  #qaPanel .qast { color:#9fd0ff; } #qaPanel .qast .ok { color:#7fe09a; }
+  #qaPanel .qabtns { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; } #qaPanel .qabtns .bad { color:#ff8a8a; }
+  #qaPanel .qanote { display:flex; gap:6px; align-items:flex-end; } #qaPanel .qanote textarea { flex:1; background:#2d3138; color:var(--ink); border:1px solid #444a54; border-radius:5px; font:inherit; padding:5px; }
+  #qaPanel .qaiss { color:#ffb06b; font-size:12px; }
+  #qaPanel .qafoot { display:flex; gap:6px; justify-content:flex-end; margin-top:8px; }
+  @media (max-width: 900px) { #qaPanel { top:8px; left:8px; width:calc(100vw - 16px); max-width:calc(100vw - 16px); max-height:55%; } }
   #stackDock canvas.on { outline:3px solid #ffde3b; outline-offset:-2px; background:rgba(255,222,59,.22); }
   #stackDock .sdn { color:#ffde3b; font-weight:700; white-space:nowrap; }
   #stackDock .sdh.touch { flex-wrap:wrap; } #stackDock .sdh.touch .muted { flex-basis:100%; order:3; }
@@ -704,7 +725,7 @@
       <div><i class="sw" style="background:rgba(240,200,40,.5)"></i>사령부 보급 범위 · 노란 테두리 = 고른 것</div>
       <div><i class="sw" style="background:#b00020"></i>스택 초과 (빨간 점선 + RE)</div>
     </details>
-  </div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="replayBar" hidden></div><div id="flash"></div><div id="pending"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div><div id="lossPick" hidden role="dialog" aria-live="polite"></div><div id="setupwin" hidden role="dialog" aria-live="polite"></div></main>
+  </div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="replayBar" hidden></div><div id="flash"></div><div id="pending"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div><div id="lossPick" hidden role="dialog" aria-live="polite"></div><div id="setupwin" hidden role="dialog" aria-live="polite"></div><div id="qaPanel" hidden role="complementary" aria-label="QA 점검"></div></main>
   <section id="logdock" data-tab="log"><div class="rsz rsz-log" data-rsz="log" title="끌어서 기록 칸 높이 조절 (두 번 누르면 기본값)"></div><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logExport" title="기록(게임 로그 + 채팅)을 글 파일로 내려받기">⤓ 내보내기</button><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div><div id="chatbar" hidden><input id="chatIn" type="text" maxlength="300" placeholder="메시지 입력 후 Enter" autocomplete="off"><button id="chatSend" class="primary">보내기</button></div></section>
   <aside id="right"><div class="rsz rsz-right" data-rsz="right" title="끌어서 오른쪽 패널 폭 조절 (두 번 누르면 기본값)"></div>
     <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>

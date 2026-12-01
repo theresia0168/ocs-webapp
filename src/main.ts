@@ -28,7 +28,9 @@ import { loadScenario } from './scenarios/vassal';
 import { TITLES, titleById, type PlayMode, type TitleDef } from './titles';
 import { AUTO_SLOT, SAVE_VERSION, newSlotId, writeSave, metaOf, type SaveFile, type SaveMeta } from './saves';
 import { Menu, optionalList, type NewGameOpts } from './ui/menu';
-import { setupSide, finishSetupSide, bindCtx, autoResolveTrivial, advanceSkippingIdle, reserveMarkersFree } from './engine/state';
+import { QaPanel } from './qa/panel';
+import { buildQaItem } from './qa/items';
+import { autoSetupAll, setupSide, finishSetupSide, bindCtx, autoResolveTrivial, advanceSkippingIdle, reserveMarkersFree } from './engine/state';
 import { placeFromBox, boxToMap, mapToBox, toggleSupplyPrefer, toggleSupplySkip, moveForbidden } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive, axisAir, activationNations } from './engine/setup';
 import type { Notice } from './engine/game';
@@ -3752,6 +3754,7 @@ function render(): void {
   };
   renderStackDock();
   renderLossPick();
+  qa?.tick(game);
   const vs = naturalViewer();
   // 가림을 미루는 중 (앞 플레이어가 결과 알림을 보는 중 — 화면은 앞 플레이어 시점 그대로). 알림을 다 보면 dismissNotice가 가림을 띄운다.
   // 그 사이 차례가 다시 바뀌면 기다릴 진영만 바꾸고, 앞 플레이어에게 돌아오면 가림 없이 그대로
@@ -4754,7 +4757,7 @@ let warnedNoRecord = false;
 /** 행동할 때마다 자동 저장 칸을 덮어씀 (잠깐 모아서) */
 function autosave(): void {
   clearTimeout(autoTimer);
-  if (net?.role === 'guest' || replay) return; // 참가자: 판은 방장 브라우저에 저장됨. 리플레이는 저장하지 않음
+  if (net?.role === 'guest' || replay || qa?.active) return; // 참가자: 판은 방장 브라우저에 저장됨. 리플레이·QA 점검은 저장하지 않음
   autoTimer = window.setTimeout(() => { if (game && !replay && net?.role !== 'guest') try { writeSnapshot(snapshot(AUTO_SLOT, '')).catch(() => { /* 저장소 가득·없음 */ }); } catch { /* 저장소 없음 */ } }, 400);
 }
 
@@ -4863,6 +4866,51 @@ async function joinOnline(code: string): Promise<string> {
 }
 type GuestRoomHooks = Parameters<typeof GuestRoom.join>[1];
 
+// ---------------- QA 점검 ----------------
+let qa: QaPanel | null = null;
+/** QA 점검의 바탕 판 (Sicily II 시나리오 6, 배치 끝) — 항목마다 이것을 고쳐 상황을 만든다 */
+let qaBase: GameState | null = null;
+let qaFogPrev: string | null = null;
+async function openQa(): Promise<void> {
+  const t = TITLES.find((x) => x.qaScenario);
+  if (!t) throw new Error('QA 점검 시나리오가 있는 타이틀이 없음');
+  await ensureTitle(t);
+  if (!qaBase) {
+    const sid = t.qaScenario!;
+    const defs = optionalList(t, sid).filter((r) => r.default).map((r) => r.id);
+    const init = t.buildScenario(await loadScenario(t.data, sid), counters, map, { optionals: defs });
+    init.optionals = defs;
+    qaBase = autoSetupAll(ctx, beginGame(ctx, init));
+  }
+  qa ??= new QaPanel($('qaPanel'), {
+    start: async (item) => {
+      const { s, ref } = buildQaItem(item, ctx, qaBase!);
+      leaveOnline();
+      enterGame(s, { mode: 'hotseat', optionals: s.optionals ?? [] });
+      menu.hide();
+      // 그 항목의 자리로 지도를 옮김 (목표·출발 헥스, 없으면 처음 고른 유닛)
+      const at = Object.values(ref.hex)[0] ?? Object.values(ref.ids).map((id) => game.units.find((u) => u.id === id)?.hex ?? game.aircraft.find((a) => a.id === id)?.base ?? game.ships.find((x) => x.id === id)?.hex).find((h) => !!h && !!map.hex(h));
+      if (at && map.hex(at)) { selHex = at; const f = focusPoint(); view.flyToHexes([at], 0.5, f.y, 300, Math.max(f.x, 0.68)); render(); } // QA 칸(왼쪽 위)을 피해 오른쪽에
+      return ref;
+    },
+    saveNow: async (label) => { try { const slot = newSlotId(); await writeSave(snapshot(slot, label)); return slot; } catch { return undefined; } },
+    where: () => whereText(),
+    close: () => closeQa(),
+  });
+  if (qaFogPrev === null) { qaFogPrev = fogMode; fogMode = 'off'; } // 점검 중에는 차례 가림 없이 (안개 항목에서 메뉴로 켤 수 있음)
+  qa.open();
+  await qa.startCurrent();
+  menu.hide();
+  render();
+}
+/** QA 점검 끝: 칸을 닫고 안개 설정을 되돌림 (새 게임·불러오기를 하면 저절로) */
+function endQa(): void {
+  if (!qa?.active) return;
+  qa.hide();
+  if (qaFogPrev !== null) { fogMode = qaFogPrev; qaFogPrev = null; }
+}
+function closeQa(): void { endQa(); menu.show('home'); }
+
 async function main(): Promise<void> {
   document.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#ctxmenu')) closeMenu(); }, true);
   document.addEventListener('wheel', closeMenu, { passive: true });
@@ -4873,6 +4921,7 @@ async function main(): Promise<void> {
       await ensureTitle(t);
       const init = o.scenarioId === 'demo' && t.demo ? t.demo(counters) : t.buildScenario(await loadScenario(t.data, o.scenarioId), counters, map, { optionals: o.optionals });
       init.optionals = [...o.optionals]; // 엔진이 판마다 읽는 선택 규칙 (engine/options.ts)
+      endQa();
       leaveOnline();
       enterGame(beginGame(ctx, init), { mode: o.mode, optionals: o.optionals });
       if (o.mode === 'online') startHost(o.hostSide ?? 'allied');
@@ -4889,6 +4938,7 @@ async function main(): Promise<void> {
     },
     current: () => (game ? { titleName: title.name, scenarioName: replay ? `리플레이 · ${scenarioName()}` : scenarioName(), where: replay ? `${replay.idx} / ${replay.rec.cmds.length}수` : whereText() } : null),
     replay: (f: SaveFile) => startReplay(f),
+    qa: () => openQa(),
     save: async (slot: string | null, label: string): Promise<SaveMeta> => {
       if (net?.role === 'guest') throw new Error('참가자는 저장하지 않습니다 — 판은 방장 브라우저에 자동 저장됩니다');
       if (replay) throw new Error('리플레이는 저장하지 않습니다 (원래 저장 파일에 기보가 있습니다)');
