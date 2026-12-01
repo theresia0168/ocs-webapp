@@ -54,6 +54,15 @@ describe('독일 경보 대대 배치 (2.6e)', () => {
     expect(bn.length).toBe(1);
     expect(bn[0]).toMatchObject({ hex: hq.hex, side: 'axis', name: 'Ge Alert Bn', dead: false });
     expect(cbMarkers(s).massive!.alert).toMatchObject({ left: 2, placed: [hq.hex] });
+    // 스스로 치우기: 그 헥스에 버튼이 뜨고, 치우면 지도에서 사라져 한도에서 빠진다 (다시 놓을 수 있다)
+    {
+      const t = structuredClone(s);
+      expect(feat.hexActions!(t, map, hq.hex!).map((a) => a.id)).toContain('alert-remove');
+      feat.actions!['alert-remove']!(t, ctx, hq.hex!);
+      expect(t.units.some((u) => u.id.startsWith('alert-'))).toBe(false);
+      expect(feat.hexActions!(t, map, hq.hex!).map((a) => a.id)).not.toContain('alert-remove');
+      expect(() => feat.actions!['alert-remove']!(t, ctx, hq.hex!)).toThrow(/경보 대대가 없음/);
+    }
     // Alarm KG HQ: 새로 놓은 헥스에서만, 한 번
     expect(feat.hexActions!(s, map, hq.hex!).map((a) => a.id)).toContain('alarm-kg');
     feat.actions!['alarm-kg']!(s, ctx, hq.hex!);

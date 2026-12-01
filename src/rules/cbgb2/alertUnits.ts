@@ -7,7 +7,8 @@
 //   - 대규모 공세의 첫 턴에는 Alarm KG HQ 하나를 새로 놓은 경보 대대의 헥스에 더한다.
 // 시나리오를 만들 때 카운터 둘을 본(template)으로 상태에 넣어 두고 복사해 놓는다 — 카운터 파일을 모른다.
 // 가정: '금지 지형'은 전부 물인 헥스(바다·호수)로만 본다. 같은 헥스에 놓는 것은 3헥스 안에 안 쓴 '곳'이 남아 있으면 된다.
-// 아직 안 넣은 것: 플레이어가 경보 대대를 스스로 치워 다음 굴림에 다시 쓰기 (지금은 없어진 것만 돌아온다).
+//   - 플레이어는 경보 대대를 언제든 스스로 치울 수 있다 (다음 굴림에 다시 쓰려고) — 그 헥스의 '경보 대대 치우기' 버튼.
+// 가정: 치우는 것은 추축 플레이어 턴 중에, 전투가 진행 중이 아닐 때. 치운 대대는 데드 파일에 가지 않고 그냥 사라진다 (카운터가 풀로 돌아간다).
 
 import type { GameState } from '../../engine/game';
 import { logp, RuleError } from '../../engine/game';
@@ -65,14 +66,26 @@ export const alertFeature: CbFeature = {
   name: '2.6e 독일 경보 부대 배치',
   hexActions(s, map, hex) {
     const al = cbPeek(s)?.massive?.alert;
-    if (!cbPeek(s)?.alertTpl || !al || al.turn !== s.pos.turn || phasingSide(s.pos) !== 'axis' || currentStep(s.pos).id !== 'reinforcement') return [];
-    const out = [];
+    // 스스로 치우기: 추축 플레이어 턴 중 언제든
+    const here = phasingSide(s.pos) === 'axis' && !s.pending ? s.units.filter((u) => isAlert(u) && !u.dead && u.hex === hex).length : 0;
+    const remove = here ? [{ id: 'alert-remove', label: `경보 대대 치우기 (이 헥스 ${here}개 · 지도 위 ${liveAlerts(s)}/${alertCap(s)})`, title: '경보 대대 하나를 지도에서 치운다 — 다음 경보 대대 굴림 때 다시 나올 수 있다 (2.6e). 되돌릴 수 없음' }] : [];
+    if (!cbPeek(s)?.alertTpl || !al || al.turn !== s.pos.turn || phasingSide(s.pos) !== 'axis' || currentStep(s.pos).id !== 'reinforcement') return remove;
+    const out = [...remove];
     const bad = alertProblem(s, map, hex);
     if (al.left > 0) out.push({ id: 'alert-bn', label: `경보 대대 배치 (남은 ${al.left}개 · 지도 위 ${liveAlerts(s)}/${alertCap(s)})`, title: '독일 HQ·추축 항공 기지·독일이 있는 마을/도시에서 3헥스 안에 경보 대대 하나. 한 곳에 하나씩, 적 헥스를 지나 뻗지 못함 (2.6e)', ...(bad ? { disabled: bad } : {}) });
     if (al.kg && al.placed.includes(hex)) out.push({ id: 'alarm-kg', label: 'Alarm KG HQ 배치', title: '대규모 공세의 첫 턴: 새로 놓은 경보 대대의 헥스에 Alarm KG HQ 하나 (2.6e)' });
     return out;
   },
   actions: {
+    'alert-remove'(s, _ctx, hex) {
+      if (phasingSide(s.pos) !== 'axis' || s.pending) throw new RuleError('경보 대대는 추축 플레이어 턴 중, 전투가 진행 중이 아닐 때 치운다 (2.6e)');
+      const i = s.units.findIndex((u) => isAlert(u) && !u.dead && u.hex === hex);
+      if (i < 0) throw new RuleError('이 헥스에 경보 대대가 없음');
+      const [u] = s.units.splice(i, 1);
+      s.dumps = s.dumps.filter((d) => d.onUnitId !== u!.id);
+      s.activeIds = s.activeIds.filter((id) => id !== u!.id);
+      logp(s, `추축: 경보 대대를 ${hex}에서 치움 (2.6e — 다음 굴림에 다시 쓸 수 있음, 지도 위 ${liveAlerts(s)}/${alertCap(s)})`);
+    },
     'alert-bn'(s, ctx, hex) {
       const bad = alertProblem(s, ctx.map, hex);
       if (bad) throw new RuleError(bad);
