@@ -612,6 +612,23 @@ describe('항공 정비 보급원 (15.1B)', () => {
   });
 });
 
+describe('공사 보급원 (13.8d·15.3)', () => {
+  it('고른 저장소에서 먼저 냄, 닿지 않는 저장소는 거절', async () => {
+    const s = structuredClone(start()); // 연합 이동 단계
+    const hex = '40.10';
+    for (const u of s.units) if (u.hex && ['40.10', '40.09', '40.11', '39.10', '41.10'].includes(u.hex)) u.hex = '20.20';
+    s.airbases = s.airbases.filter((b) => b.hex !== hex); s.airbases.push({ hex, side: 'allied', level: 1 } as (typeof s.airbases)[number]);
+    const w = s.units.find((u) => u.side === 'allied' && !u.dead && u.kind === 'hq')!;
+    w.hex = hex; w.orientation = 'combat'; w.mode = null; w.mpSpent = 0; w.moved = false; delete w.arrivesTurn;
+    s.dumps.push({ id: 'Dnear', side: 'allied', hex: '40.09', tokens: 12 }, { id: 'Dfar', side: 'allied', hex: '40.10', tokens: 12 }, { id: 'Daway', side: 'allied', hex: '20.05', tokens: 12 });
+    expect(() => applyCommand(ctx, structuredClone(s), cmd('buildAirbase', hex, [w.id], false, 'Daway'))).toThrow(/닿지 않음/);
+    const t = applyCommand(ctx, s, cmd('buildAirbase', hex, [w.id], false, 'Dnear'));
+    expect(t.dumps.find((d) => d.id === 'Dnear')!.tokens).toBe(8);
+    expect(t.dumps.find((d) => d.id === 'Dfar')!.tokens).toBe(12);
+    expect(t.log.join(' ')).toMatch(/보급 1SP: 40\.09/);
+  });
+});
+
 describe('정리 페이즈 (2.3)', () => {
   it('뗀 DG가 있으면 무엇을 뗐는지 알림으로', async () => {
     const PT = (await import('../src/engine/sequence')).PLAYER_TURN;

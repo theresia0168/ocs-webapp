@@ -6,7 +6,7 @@ import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData } from './mapdata';
 import {
-  airbaseAt, combatUnitsAt, dumpsAt, hedgehogAt, logp, notify, RuleError, stackRE, trimActiveAir, unitById, unitsAt, type GameState,
+  airbaseAt, combatUnitsAt, dumpHex, dumpsAt, hedgehogAt, logp, notify, RuleError, stackRE, trimActiveAir, unitById, unitsAt, type GameState,
 } from './game';
 import { enemyZoc, stepCost } from './movement';
 import { d6, dieIndex, roll2d6 } from './rng';
@@ -14,7 +14,7 @@ import { actingSide, currentStep, phasingSide } from './sequence';
 import { accessibleDumps, ensureFuel, payTokens, railCargoNet, railNetwork, railRoute, traceSources, inTraceSupply, type Ctx } from './supply';
 import { DUMP_BLOW } from '../rules/ocs43-charts';
 import {
-  currentRE, effectiveMA, engineerCapable, face, isCombatUnit, isDukw, onMap, otherSide, transportEquivalent,
+  currentRE, effectiveMA, engineerCapable, face, fmtTokens, isCombatUnit, isDukw, onMap, otherSide, transportEquivalent,
   type Ship, type Side, type Unit, landedTransportBlock, cargoRE, isMultiShip,
 } from './units';
 
@@ -703,13 +703,20 @@ function commitBuilders(b: { units: Unit[] }): void {
   for (const u of b.units) { u.constructed = true; u.moved = true; }
 }
 
-function paySP(s: GameState, ctx: Ctx, side: Side, hex: HexId, t: number, what: string): void {
+/** 공사 보급: src(저장소 id)를 고르면 거기서 먼저, 모자라면 나머지를 ★ → 작은 저장소 순으로. 낸 곳을 기록 */
+function paySP(s: GameState, ctx: Ctx, side: Side, hex: HexId, t: number, what: string, src?: string): void {
   if (t <= 0) return;
   { const free = ctx.rules.freeConstruction?.(s, side, hex, what); if (free) { logp(s, `${what}: 보급 ${t}T 대신 ${free}`); return; } }
-  if (!payTokens(accessibleDumps(s, ctx, side, hex, null), t)) throw new RuleError(`${what}: ${t}T를 받을 보급 저장소 없음`);
+  const acc = accessibleDumps(s, ctx, side, hex, null);
+  if (src && !acc.some((a) => a.dump.id === src)) throw new RuleError(`${what}: 고른 저장소가 이 헥스에 닿지 않음 (12.3)`);
+  if (src) for (const a of acc) a.preferred = a.dump.id === src;
+  const before = new Map(acc.map((a) => [a.dump.id, a.dump.tokens]));
+  if (!payTokens(acc, t)) throw new RuleError(`${what}: ${t}T를 받을 보급 저장소 없음`);
+  const used = [...new Map(acc.map((a) => [a.dump.id, a.dump])).values()].filter((d) => d.tokens !== before.get(d.id)).map((d) => `${dumpHex(s, d) ?? '?'} ${fmtTokens(before.get(d.id)! - d.tokens)}`);
+  if (used.length) logp(s, `  ${what} 보급 ${fmtTokens(t)}: ${used.join(', ')}`);
 }
 
-export function buildHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): void {
+export function buildHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[], src?: string): void {
   const side = phasingSide(s.pos)!;
   const b = builders(s, ctx, hex, ids, true);
   const hog = hedgehogAt(s, hex);
@@ -719,7 +726,7 @@ export function buildHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[])
   if (hog && hog.changedTurn === s.pos.turn) throw new RuleError('턴당 한 레벨만 (16.0b)');
   // 21.11a Big Hogs (선택 규칙): 레벨 1을 넘게 올리는 것은 공병 능력 유닛만 — 일반 부대는 레벨 1까지
   if (hog && coreOn(s, '21.11') && !b.engineer) throw new RuleError('레벨 2 이상으로 올리는 것은 공병 능력 유닛만 — 일반 부대는 레벨 1까지 (21.11a)');
-  paySP(s, ctx, side, hex, 8, '진지');
+  paySP(s, ctx, side, hex, 8, '진지', src);
   if (hog) { hog.level += 1; hog.changedTurn = s.pos.turn; } else s.hedgehogs.push({ hex, side, level: 1, changedTurn: s.pos.turn });
   commitBuilders(b);
   logp(s, `${hex} 진지 → 레벨 ${hedgehogAt(s, hex)!.level} (2 SP)`);
@@ -749,7 +756,7 @@ export function reduceHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[]
   logp(s, `${hex} 진지 감소`);
 }
 
-export function buildAirbase(s: GameState, ctx: Ctx, hex: HexId, ids: string[], strip = false): void {
+export function buildAirbase(s: GameState, ctx: Ctx, hex: HexId, ids: string[], strip = false, src?: string): void {
   const side = phasingSide(s.pos)!;
   const b = builders(s, ctx, hex, ids, false);
   const ab = airbaseAt(s, hex);
@@ -758,15 +765,15 @@ export function buildAirbase(s: GameState, ctx: Ctx, hex: HexId, ids: string[], 
   if (strip) {
     if (!ctx.rules.airStripsAllowed) throw new RuleError('이 게임은 비행장(Air Strip) 불허 (15.2)');
     if (ab) throw new RuleError('이미 기지가 있음');
-    paySP(s, ctx, side, hex, 1, '비행장');
+    paySP(s, ctx, side, hex, 1, '비행장', src);
     s.airbases.push({ hex, side, level: 0, strip: true, builtTurn: s.pos.turn });
   } else if (ab?.strip) {
-    paySP(s, ctx, side, hex, 3, '비행장 → 레벨1');
+    paySP(s, ctx, side, hex, 3, '비행장 → 레벨1', src);
     ab.strip = false; ab.level = 1; ab.builtTurn = s.pos.turn;
   } else {
     if (ab && ab.level >= 3) throw new RuleError('최대 레벨 3 (15.3)');
     if (ab && ab.builtTurn === s.pos.turn) throw new RuleError('턴당 한 레벨만 (15.3)');
-    paySP(s, ctx, side, hex, 4, '항공 기지');
+    paySP(s, ctx, side, hex, 4, '항공 기지', src);
     if (ab) { ab.level += 1; ab.builtTurn = s.pos.turn; } else s.airbases.push({ hex, side, level: 1, builtTurn: s.pos.turn });
   }
   commitBuilders(b);
@@ -788,7 +795,7 @@ export function reduceAirbase(s: GameState, ctx: Ctx, hex: HexId, ids: string[])
   trimActiveAir(s, hex);
 }
 
-export function repairPort(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): void {
+export function repairPort(s: GameState, ctx: Ctx, hex: HexId, ids: string[], src?: string): void {
   const side = phasingSide(s.pos)!;
   const b = builders(s, ctx, hex, ids, false);
   const ps = s.ports[hex];
@@ -797,7 +804,7 @@ export function repairPort(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): v
   // 21.11b Small Ports (선택 규칙): 피해로 지금 용량이 1 SP(4T) 아래면 수리 비용 = 지금 용량
   const nowCap = ctx.rules.portCapacityT(ctx.map, hex, ps.hits);
   const cost = coreOn(s, '21.11') && nowCap < 4 ? Math.max(0, nowCap) : 4;
-  paySP(s, ctx, side, hex, cost, '항구 수리');
+  paySP(s, ctx, side, hex, cost, '항구 수리', src);
   ps.hits -= 1; ps.repairedTurn = s.pos.turn;
   commitBuilders(b);
   logp(s, `${hex} 항구 수리 → 피해 ${ps.hits}${cost !== 4 ? ` (비용 ${cost}T — 작은 항구, 21.11b)` : ''}`);

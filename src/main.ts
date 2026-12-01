@@ -3857,6 +3857,7 @@ function render(): void {
     } else if (bar) bar.hidden = true; }
   renderTop();
   renderActions();
+  renderTools();
   renderSide();
   renderPending();
   renderNotice();
@@ -4779,17 +4780,51 @@ async function onAct(a: string): Promise<void> {
     case 'build': {
       if (!selHex) return;
       const ids = selUnits().map((u) => u.id);
-      const f = ({ hog: 'buildHedgehog', hogdown: 'reduceHedgehog', ab: 'buildAirbase', abdown: 'reduceAirbase', portfix: 'repairPort', portdmg: 'damagePort' } as const)[x as 'hog'];
-      if (f) run(cmd(f, selHex!, ids)); break;
+      const src = buildSrc?.hex === selHex ? buildSrc.id : undefined; // 고른 공사 보급원 (없으면 엔진 추천 순서)
+      if (x === 'hog') run(cmd('buildHedgehog', selHex!, ids, src));
+      else if (x === 'ab') run(cmd('buildAirbase', selHex!, ids, false, src));
+      else if (x === 'portfix') run(cmd('repairPort', selHex!, ids, src));
+      else { const f = ({ hogdown: 'reduceHedgehog', abdown: 'reduceAirbase', portdmg: 'damagePort' } as const)[x as 'hogdown']; if (f) run(cmd(f, selHex!, ids)); }
+      break;
     }
     case 'blow': if (selHex) run(cmd('blowDump', selHex!)); break;
   }
 }
 
+/** 공사 보급원: 고른 헥스에서 먼저 쓸 저장소 (헥스가 바뀌면 추천으로) */
+let buildSrc: { hex: HexId; id: string } | null = null;
+let toolsHtml = '';
 function renderTools(): void {
-  // 공사·보급 저장소 파괴는 이동 페이즈 공통 도구
-  const toolsOn = !game.setupPhase && step().id === 'mv.move' && acting() === phasingSide(game.pos);
-  $('tools').innerHTML = !toolsOn ? '' : `<details class="tools"><summary>공사·파괴 (진지·항공 기지·항구·저장소, 13.8d·15·16장) — 헥스를 고른 뒤</summary><div class="btns">${btn('진지 +', 'build:hog', '16.0b 체크한 유닛이 작업 (1 RE 전투 모드 유닛 또는 공병 능력 유닛)')}${btn('진지 −', 'build:hogdown')}${btn('항공 기지 +', 'build:ab', '15.3 공병 능력')}${btn('항공 기지 −', 'build:abdown')}${btn('항구 수리', 'build:portfix')}${btn('항구 파괴', 'build:portdmg')}${btn('보급 저장소 파괴', 'blow')}</div></details>`;
+  // 공사·보급 저장소 파괴는 이동 페이즈 공통 도구 — 그릴 때마다 (전에는 게임을 열 때 한 번만 그려 단계가 바뀌어도 그대로였음)
+  const el = $('tools');
+  const toolsOn = !game.setupPhase && !replay && step().id === 'mv.move' && acting() === phasingSide(game.pos);
+  let src = '';
+  if (toolsOn && selHex && map.hex(selHex) && !ovDecl) {
+    // 13.8d·15·16: 공사 보급원 — 이 헥스에 닿는 저장소, 추천(★ → 작은 것)을 미리 고름. 지도에 보급이 오는 길
+    const side = acting()!;
+    const acc = accessibleDumps(game, ctx, side, selHex, null);
+    const rows = new Map<string, SupRow>();
+    for (const a of acc) {
+      const r = rows.get(a.dump.id) ?? rows.set(a.dump.id, { id: a.dump.id, hex: dumpHex(game, a.dump) ?? '?', tokens: a.dump.unlimited ? 999 : a.dump.tokens, direct: false, via: [] }).get(a.dump.id)!;
+      if (!a.via) r.direct = true; else { const hx = U(a.via)?.hex; if (hx && !r.via.includes(hx)) r.via.push(hx); }
+    }
+    const pref = new Set(acc.filter((a) => a.preferred).map((a) => a.dump.id));
+    const list = [...rows.values()].sort((x, y) => Number(pref.has(y.id)) - Number(pref.has(x.id)) || x.tokens - y.tokens);
+    if (buildSrc && (buildSrc.hex !== selHex || !rows.has(buildSrc.id))) buildSrc = null;
+    const cur = buildSrc?.id ?? list[0]?.id;
+    if (cur) {
+      const r = rows.get(cur)!;
+      supView = { def: { [cur]: 1 }, max: {}, rows: [r], need: 1, to: [selHex], side }; supKey = `C|${selHex}`; supPlan = null; supShown = true;
+      src = `<div class="muted" style="margin-top:4px">공사 보급원 (${selHex}에 닿는 저장소 — 고른 곳에서 먼저, 모자라면 나머지에서):</div>`
+        + list.map((x, i) => `<label class="arpick" style="display:block"><input type="radio" name="bsrc" data-bsrc="${x.id}" ${x.id === cur ? 'checked' : ''}> ${hexLink(x.hex)} ${x.tokens >= 999 ? '무제한' : fmtTokens(x.tokens)} · ${x.direct ? '직접' : `사령부 ${x.via.join(', ')}`}${i === 0 ? ' <span class="muted">(추천)</span>' : ''}</label>`).join('')
+        + '<div class="muted">지도의 주황 화살표 = 보급이 오는 길</div>';
+    } else src = `<div class="muted" style="margin-top:4px">${selHex}에 닿는 보급 저장소 없음 — 보급이 드는 공사는 못 함</div>`;
+  }
+  const html = !toolsOn ? '' : `<summary>공사·파괴 (진지·항공 기지·항구·저장소, 13.8d·15·16장) — 헥스를 고른 뒤</summary><div class="btns">${btn('진지 +', 'build:hog', '16.0b 체크한 유닛이 작업 (1 RE 전투 모드 유닛 또는 공병 능력 유닛)')}${btn('진지 −', 'build:hogdown')}${btn('항공 기지 +', 'build:ab', '15.3 공병 능력')}${btn('항공 기지 −', 'build:abdown')}${btn('항구 수리', 'build:portfix')}${btn('항구 파괴', 'build:portdmg')}${btn('보급 저장소 파괴', 'blow')}</div>${src}`;
+  if (html === toolsHtml) return;
+  const open = !!el.querySelector('details')?.open;
+  toolsHtml = html;
+  el.innerHTML = html ? `<details class="tools" ${open ? 'open' : ''}>${html}</details>` : '';
 }
 
 // ---------------- 시작 ----------------
@@ -5258,6 +5293,7 @@ async function main(): Promise<void> {
     if (t.dataset.selship) toggle(selShip, t.dataset.selship);
     if (t.dataset.atkar) { atkAr = t.dataset.atkar; render(); }
     if (t.dataset.defar) { defAr = t.dataset.defar; render(); }
+    if (t.dataset.bsrc && selHex) { buildSrc = { hex: selHex, id: t.dataset.bsrc }; render(); }
     if (t.dataset.spamt) { spPlaceAmt = Math.max(0, Math.floor(Number(t.value) || 0)); render(); }
   });
   window.addEventListener('keydown', (e) => {

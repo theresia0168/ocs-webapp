@@ -877,11 +877,11 @@ export const Actions = {
   dukwToSea: (ctx: Ctx, p: GameState, unitId: string) => act(p, (s) => { finishActive(s); L.dukwToSea(s, ctx, unitId); }),
   dukwToLand: (ctx: Ctx, p: GameState, shipId: string, hex: HexId) => act(p, (s) => { L.dukwToLand(s, ctx, shipId, hex); }),
   // 공사
-  buildHedgehog: (ctx: Ctx, p: GameState, hex: HexId, ids: string[]) => act(p, (s) => L.buildHedgehog(s, ctx, hex, ids)),
+  buildHedgehog: (ctx: Ctx, p: GameState, hex: HexId, ids: string[], src?: string) => act(p, (s) => L.buildHedgehog(s, ctx, hex, ids, src)),
   reduceHedgehog: (ctx: Ctx, p: GameState, hex: HexId, ids: string[]) => act(p, (s) => L.reduceHedgehog(s, ctx, hex, ids)),
-  buildAirbase: (ctx: Ctx, p: GameState, hex: HexId, ids: string[], strip = false) => act(p, (s) => L.buildAirbase(s, ctx, hex, ids, strip)),
+  buildAirbase: (ctx: Ctx, p: GameState, hex: HexId, ids: string[], strip = false, src?: string) => act(p, (s) => L.buildAirbase(s, ctx, hex, ids, strip, src)),
   reduceAirbase: (ctx: Ctx, p: GameState, hex: HexId, ids: string[]) => act(p, (s) => L.reduceAirbase(s, ctx, hex, ids)),
-  repairPort: (ctx: Ctx, p: GameState, hex: HexId, ids: string[]) => act(p, (s) => L.repairPort(s, ctx, hex, ids)),
+  repairPort: (ctx: Ctx, p: GameState, hex: HexId, ids: string[], src?: string) => act(p, (s) => L.repairPort(s, ctx, hex, ids, src)),
   damagePort: (ctx: Ctx, p: GameState, hex: HexId, ids: string[]) => act(p, (s) => L.damagePort(s, ctx, hex, ids)),
   /** 지도 위 항구 피해 표에서 카운터를 직접 옮김 (규칙 검사 없음, 기록에 남김) */
   setPortHits: (ctx: Ctx, p: GameState, hex: HexId, hits: number) => act(p, (s) => L.setPortHits(s, ctx, hex, hits)),
