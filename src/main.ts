@@ -13,14 +13,14 @@ import { autoDisplace, isReconUnit, attackSupplyNeed, attackTargets, attackerIss
 import { autoResolveLosses, barrageCost, facilityCost, barrageTargetHexes, noSpotterReason, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { coreOn, featureOn, optionOn, railCapOf, seaCapOf } from './engine/options';
 import { eachPreview, type EachItem } from './engine/commands';
-import { airCombatWaiting, airDistance, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, towsGlider, type AirCombatState, type MissionType } from './engine/air';
+import { airCombatWaiting, airDistance, cargoLoadT, transportCapT, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, towsGlider, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue, replEntryHexes, replCountersAt } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
 import { attackCostFn, hqThrowingTo, independentsOnly, isDivisional, defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet, drawPath } from './engine/supply';
 import {
   airFace, effectiveAR, effectiveMA, face, fmtTokens, isCombatUnit, isDukw, modeName, onMap, otherSide, stepsLeft,
   type Aircraft, type Side, type Unit, landedTransportBlock, hasZoc,
-  canAttack,
+  canAttack, transportEquivalent, isTransport as isTransportPlane,
 } from './engine/units';
 import { loadCounters } from './scenarios/counters';
 import { MapView, type BoxHit, type ClickMods, type TrayBox } from './ui/mapView';
@@ -1304,7 +1304,11 @@ function onCounterClick(id: string, m: ClickMods): void {
   } else {
     sel.clear(); sel.add(id);
   }
-  selShip.clear(); selAir.clear();
+  selShip.clear();
+  // 14.9: 고른 항공기의 기지에 있는 유닛을 누르면 항공기는 그대로 두고 짐으로 더함 (항공기 → 유닛 순서로도 고를 수 있게)
+  const atBase = [...selAir].some((aid) => { const b = game.aircraft.find((x) => x.id === aid)?.base; return !!b && (b === u.hex || ctx.rules.airBaseBox?.[b] === u.hex); });
+  if (!atBase) selAir.clear();
+  else if (!m.ctrl && !m.shift) { sel.clear(); sel.add(id); }
   if (inBoxNow) { selBox = u.hex; selHex = null; } else { selHex = u.hex; selBox = null; }
   render();
 }
@@ -2137,6 +2141,17 @@ function renderActions(): void {
     }).join('');
     const airWhy = [...whys].map(([w, ls]) => `<div class="muted">${esc(ls)}: ${esc(w)}</div>`).join('');
     parts.push(`<div>항공 임무 (${selAir.size}기) — 임무를 고르면 지도에 갈 수 있는 목표가 강조되고, 그중 하나를 누르면 됩니다</div><div class="btns">${airBtns}</div>${airWhy}`);
+    // 14.9 항공 수송·공수: 수송 용량과 지금 실을 짐 (기지의 유닛을 Ctrl+클릭으로 더하고 뺌 — 항공기 선택은 그대로)
+    const planes = [...selAir].map((id) => game.aircraft.find((x) => x.id === id)!).filter(Boolean);
+    if (!st.id.endsWith('barrage') && planes.some(isTransportPlane)) {
+      const base = planes[0]!.base;
+      const cargo = selUnits().filter((u) => base && (u.hex === base || u.hex === ctx.rules.airBaseBox?.[base]));
+      const cap = transportCapT(planes, { type: 'transport' } as Parameters<typeof transportCapT>[1]);
+      const load = cargoLoadT(game, { type: 'transport', cargoUnitIds: cargo.map((u) => u.id), cargoTokens: 0 } as Parameters<typeof cargoLoadT>[1]);
+      parts.push(`<div class="supbox"><div class="suph"><b>✈ 수송 (14.9)</b> — 용량 <b>${fmtTokens(cap)}</b>${load ? ` · 유닛 <b class="${load > cap ? 'bad' : ''}">${fmtTokens(load)}</b>` : ''}</div>`
+        + (cargo.length ? cargo.map((u) => `<div class="sprow on">${thumb(faceImage(u), '')} ${esc(u.name)} <span class="muted">${fmtTokens(transportEquivalent(u) * 4)}</span></div>`).join('') : `<div class="muted">실을 유닛 없음 — 기지 ${base ? (base.startsWith('off:') ? esc(base.slice(4)) : hexLink(base)) : ''}의 유닛을 Ctrl+클릭(휴대폰은 펼친 칸)으로 더하세요</div>`)
+        + `<div class="afnote">보급(SP)은 목표를 고른 뒤 정합니다. 반 거리 임무면 용량 2배 (14.9e C)</div></div>`);
+    }
   }
   // 함선 선택
   if (selShip.size === 1) {

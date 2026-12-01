@@ -911,7 +911,7 @@ function returnToBase(s: GameState, ctx: Ctx, a: Aircraft, from: HexId, keepActi
 }
 
 /** 항공 수송 짐의 크기(T)와 수송기 용량(T) — 14.9c·e, 13.2e(노새) */
-function cargoLoadT(s: GameState, o: MissionOpts): number {
+export function cargoLoadT(s: GameState, o: MissionOpts): number {
   let load = o.cargoTokens ?? 0;
   for (const id of o.cargoUnitIds ?? []) {
     const u = s.units.find((x) => x.id === id); if (!u) continue;
@@ -920,7 +920,7 @@ function cargoLoadT(s: GameState, o: MissionOpts): number {
   }
   return load;
 }
-function transportCapT(planes: Aircraft[], o: MissionOpts): number {
+export function transportCapT(planes: Aircraft[], o: MissionOpts): number {
   const cap = planes.filter(isTransport).reduce((a, x) => a + (airFace(x).capacityT ?? 0), 0);
   return o.rangeMode === 'half' ? cap * 2 : cap; // 14.9e C
 }
