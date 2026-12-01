@@ -65,6 +65,9 @@ export const USABLE_PORTS: Record<Side, HexId[]> = {
   allied: ['52.18', '56.13', '57.11', '56.07', '52.03', '43.05', '40.07', '34.07', '26.09', '17.12', '5.15', '6.19', '13.21', '20.24'],
 };
 
+/** 헥스 번호(열.행)만으로 이탈리아 끝 열인지 (지도 없이 부르는 훅용 — 이탈리아 끝 = 58열 이상) */
+const toeCol = (hex: string): boolean => !hex.includes(':') && Number(hex.split('.')[0]) >= 58;
+
 /** 이탈리아 끝(The Toe): 지도 북동쪽 이탈리아 본토 조각 (1.2d) — 58열 이상의 육지 */
 export function isToe(map: MapData, hex: HexId): boolean {
   const h = map.hex(hex);
@@ -307,6 +310,10 @@ export const SICILY2_RULES: GameRules = {
   alt: ALT,
   altModifiers,
   // 1.2d: 이탈리아 끝(The Toe)의 기지는 박스의 개념상 보급으로 정비가 무료 (섬 쪽 기지는 해당 없음)
+  // 1.2d: 이탈리아 끝에서는 건설도 박스 보급으로 무료, 포병 포격도 무료지만 늘 '관측 없음' 이동 (헥스 번호의 열 = 58 이상)
+  freeConstruction: (_s, side, hex, _what) => (side === 'axis' && toeCol(hex) ? '이탈리아 끝 — 박스 보급 (1.2d)' : null),
+  freeBarrage: (_s, side, firers, _hex) => (side === 'axis' && firers.length && firers.every((u) => !!u.hex && toeCol(u.hex)) ? { why: '이탈리아 끝 — 박스 보급, 늘 관측 없음 (1.2d)', noSpotter: true } : null),
+  stackingEnforced: true, // 4.8a: 스텝·페이즈 끝에 10 RE 넘는 헥스가 있으면 다음 단계로 못 감 (소유자가 정리)
   freeRefit: (_s, ctx, side, base) => (side === 'axis' && !base.includes(':') && ctx.map.hex(base) && isToe(ctx.map, base) ? '이탈리아 끝 기지 — 박스 보급으로 무료 (1.2d)' : null),
   replGroups: { allied: ['American', 'Commonwealth'], axis: ['German', 'Italian'] },
   // 1.7a: 진영별로 굴리고, 받은 보충은 그 진영 유닛만 재건

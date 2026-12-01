@@ -628,7 +628,8 @@ describe('4.8a 스택 초과 막기 (타이틀 stackingEnforced)', () => {
     for (const u of s.units.filter((x) => x.side === 'allied' && x.kind === 'combat' && !x.dead)) { if (re > 10) break; u.hex = H; delete u.arrivesTurn; re += u.re; }
     const strict: Ctx = { map, rules: { ...SICILY2_RULES, stackingEnforced: true } };
     expect(() => applyCommand(strict, structuredClone(s), cmd('next'))).toThrow(/스택 초과 \(10 RE, 4\.8a\)/);
-    const t = applyCommand(ctx, structuredClone(s), cmd('next'));
+    const loose: Ctx = { map, rules: { ...SICILY2_RULES, stackingEnforced: false } }; // Sicily II는 켬 — 끈 경우를 따로
+    const t = applyCommand(loose, structuredClone(s), cmd('next'));
     expect(t.log.join(' ')).toMatch(/⚠ 스택 초과/);
   });
 });

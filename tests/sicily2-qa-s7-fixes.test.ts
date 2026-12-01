@@ -39,6 +39,16 @@ describe('QA s7 수정 — Sicily II', () => {
     expect(SICILY2_RULES.freeRefit!(s, ctx, 'allied', '59.31', [])).toBeNull();
   });
 
+  it('이탈리아 끝에서는 건설·포병 포격도 무료, 포격은 늘 관측 없음 (1.2d) — 섬 쪽은 해당 없음', () => {
+    const s = start();
+    expect(SICILY2_RULES.freeConstruction!(s, 'axis', '59.31', '항공 기지')).toBeTruthy();
+    expect(SICILY2_RULES.freeConstruction!(s, 'axis', '56.31', '항공 기지')).toBeNull();
+    const toe = { hex: '58.32' } as never, isl = { hex: '57.33' } as never;
+    expect(SICILY2_RULES.freeBarrage!(s, 'axis', [toe], '57.32')).toMatchObject({ noSpotter: true });
+    expect(SICILY2_RULES.freeBarrage!(s, 'axis', [toe, isl], '57.32')).toBeNull();
+    expect(SICILY2_RULES.stackingEnforced).toBe(true);
+  });
+
   it('혼합·실패 묶음에 든 DUKW는 상륙정처럼 파괴되고 실린 보급도 잃음 (18.4e A)', () => {
     // 여러 시드 중 DUKW가 든 묶음이 혼합·실패인 판을 찾는다
     let checked = 0;
