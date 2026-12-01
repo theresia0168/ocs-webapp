@@ -209,8 +209,8 @@ export const QA_ITEMS: QaItem[] = [
 
   // ---------------- 4 항공 임무 ----------------
   { id: 'air-refit', ch: 4, title: '항공 정비 (14.2)', where: `연합 정비 페이즈. ${C} 기지(레벨 3)에 비활성 항공기`,
-    todo: ['기지 헥스를 누른다', '비활성기를 고르고 정비'], expect: '항공기가 활성으로',
-    setup: (k) => { k.clear(C, 2).base(C, 'allied', 3); k.plane('비행기', (a) => a.side === 'allied' && isFighter(a), C, { active: false }); k.step('refit'); },
+    todo: ['왼쪽 할 일의 정비 줄에서 추천 보급원을 본다 (바꾸려면 「보급원 바꾸기」)', '「정비」'], expect: '항공기가 활성으로, 기록에 낸 저장소',
+    setup: (k) => { k.clear(C, 2).base(C, 'allied', 3); k.plane('비행기', (a) => a.side === 'allied' && isFighter(a), C, { active: false }); k.dump(k.land(C, 3), 4).dump(k.land(k.land(C, 3), 3), 12); k.step('refit'); }, // 정비 1T를 낼 저장소 둘 (보급원 고르기)
     check: (s, r) => !!air(s, r, '비행기')?.active,
     demo: (_s, r) => [cmd('refit', C, [r.ids['비행기']!])] },
   { id: 'air-barrage', ch: 4, title: '항공 포격 (14.7)', where: `연합 이동 페이즈 포격 단계. ${C} 기지에 폭격기, 2헥스 밖 추축 유닛과 관측자`,

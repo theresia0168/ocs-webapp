@@ -70,7 +70,7 @@ export class Kit {
     const used = new Set(Object.values(this.ref.ids));
     const a = this.s.aircraft.find((x) => !x.dead && !used.has(x.id) && pred(x));
     if (!a) throw new Error(`QA: '${name}' 항공기를 찾지 못함`);
-    delete a.arrivesTurn; delete a.setup;
+    delete a.arrivesTurn; delete a.setup; delete a.carrierId; // 지도 기지로 옮기면 항모와 끊음 (항모 정비 18.2b로 잡히지 않게)
     Object.assign(a, { base, active: true, flown: false, stepsLost: 0 } as Partial<Aircraft>, props);
     this.ref.ids[name] = a.id;
     return a;

@@ -820,7 +820,7 @@ export const Actions = {
   artillery: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, target: 'units' | B.FacilityTarget = 'units', plan?: Record<string, number>, shells = 0, partial?: number) => act(p, (s) => B.artilleryBarrage(s, ctx, ids, hex, target, plan, shells, partial)),
   naval: (ctx: Ctx, p: GameState, ids: string[], hex: HexId, target: Parameters<typeof B.navalBarrage>[4]) => act(p, (s) => B.navalBarrage(s, ctx, ids, hex, target)),
   // 항공
-  refit: (ctx: Ctx, p: GameState, base: string, ids: string[]) => act(p, (s) => A.refit(s, ctx, base, ids)),
+  refit: (ctx: Ctx, p: GameState, base: string, ids: string[], plan?: Record<string, number>) => act(p, (s) => A.refit(s, ctx, base, ids, plan)),
   mission: (ctx: Ctx, p: GameState, o: A.MissionOpts) => act(p, (s) => A.flyMission(s, ctx, o)),
   /** 방어측 요격 결정 (14.5): 전투기 id, null = 요격 안 함 */
   chooseIntercept: (ctx: Ctx, p: GameState, fighterId: string | null) => act(p, (s) => A.chooseIntercept(s, ctx, fighterId), true),

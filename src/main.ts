@@ -1973,6 +1973,20 @@ function renderActions(): void {
       const cvLim = (cv: GameState['ships'][number]) => ctx.rules.carrierRefitLimit?.(cv) ?? (cv.damaged ? 2 : Infinity);
       const label = cvs.length ? `항모 ${cvs.map((cv) => `${esc(cv.name)}${cvLim(cv) !== Infinity ? ` (${cv.damaged ? '손상 — ' : ''}정비 ${cvLim(cv)}기까지)` : ''}`).join(', ')} · ${hexLink(b)}` : esc(isOffMap(b) ? b.slice(4) : b);
       parts.push(`<div>${label}: ${list.map((a) => esc(a.name)).join(', ')} ${btn('정비', `refit:${b}`, cvs.length ? '18.2b: 항모는 실린 기체 전부(손상이면 2기), 보급 없음' : '')}</div>`);
+      // 15.1B: 지도 위 기지의 정비 1T — 추천 저장소를 보여 주고, 바꾸려면 보급원 표
+      if (!cvs.length && !isOffMap(b) && !ctx.rules.freeRefit?.(game, ctx, side, b, list)) {
+        const acc = accessibleDumps(game, ctx, side, b, null);
+        const rows = new Map<string, SupRow>();
+        for (const a of acc) {
+          const r = rows.get(a.dump.id) ?? rows.set(a.dump.id, { id: a.dump.id, hex: dumpHex(game, a.dump) ?? '?', tokens: a.dump.unlimited ? 999 : a.dump.tokens, direct: false, via: [] }).get(a.dump.id)!;
+          if (!a.via) r.direct = true; else { const hx = U(a.via)?.hex; if (hx && !r.via.includes(hx)) r.via.push(hx); }
+        }
+        const pref = new Set(acc.filter((a) => a.preferred).map((a) => a.dump.id));
+        const rec = [...rows.values()].filter((r) => r.tokens >= 1).sort((x, y) => Number(pref.has(y.id)) - Number(pref.has(x.id)) || x.tokens - y.tokens)[0]; // 엔진과 같은 순서 (★ → 작은 저장소)
+        if (!rec) parts.push('<div class="bad" style="margin-left:1em">정비 1T를 받을 저장소 없음 (15.1B)</div>');
+        else if (refitSupBase === b) parts.push(supplyTable(`R|${b}`, [...rows.values()].sort((x, y) => x.tokens - y.tokens), { [rec.id]: 1 }, 1, true, `정비 보급원 — ${b} (15.1B: 1T)`, [b], side).html);
+        else parts.push(`<div class="muted" style="margin-left:1em">보급 1T: ${hexLink(rec.hex)} 저장소 (${rec.direct ? '직접' : `사령부 ${rec.via.join(', ')}`}, 추천) ${btn('보급원 바꾸기', `refitsup:${b}`)}</div>`);
+      }
     }
     // 공수 강하 계획 (14.10b·c): 공수 표시 유닛을 고르면 계획, 이미 있는 계획은 지연·취소
     const plans = game.dropPlans.filter((p) => U(p.unitId)?.side === side && p.turn >= game.pos.turn);
@@ -2886,6 +2900,8 @@ let supPlan: SupplyPlan | null = null;
 let supView: { def: SupplyPlan; max: Record<string, number>; rows: SupRow[]; need: number; to: HexId[]; side: Side | null } | null = null;
 /** 이번 그리기에서 보급원 표가 보였나 (보였으면 지도에 보급이 오는 길) */
 let supShown = false;
+/** 항공 정비 단계에서 보급원 표를 연 기지 */
+let refitSupBase: string | null = null;
 /** 보급원을 지도에서: 저장소 헥스를 누를 때마다 그 헥스에서 모자란 만큼(다시 누르면 뺌), 다 차면 창으로 돌아감 */
 function supMapPick(): void {
   if (!supView) return;
@@ -4343,7 +4359,9 @@ async function onAct(a: string): Promise<void> {
         });
       }
       if (!ids.length) { flash('정비할 항공 유닛이 없거나 정비 한도를 다 씀'); break; }
-      run(cmd('refit', base, ids)); break;
+      const rplan = supPlan && supKey === `R|${base}` ? supPlan : undefined;
+      if (run(cmd('refit', base, ids, rplan))) { refitSupBase = null; supPlan = null; }
+      break;
     }
     case 'rebuild': if (selHex) run(cmd('rebuild', x!, selHex!)); else flash('재건할 헥스를 먼저 선택'); break;
     case 'replput': {
@@ -4421,6 +4439,7 @@ async function onAct(a: string): Promise<void> {
       }
       render(); break;
     }
+    case 'refitsup': refitSupBase = refitSupBase === x ? null : x!; render(); break;
     case 'brtgt': brTarget = x as typeof brTarget; brSteps = null; supPlan = null; shellsN = 0; shellStr = null; render(); break;
     case 'brstep': { const n = Number(x); brSteps = n > 0 ? { key: brKey(), n, nav: y === 'nav' || (n > 1 && !!brSteps?.nav) } : null; render(); break; }
     case 'nav': brSkip = x !== 'ship' && !!brSteps; run(cmd('naval', [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); brSteps = null; render(); break;

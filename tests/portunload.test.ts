@@ -593,6 +593,25 @@ describe('21.3 Independents (선택 규칙)', () => {
   });
 });
 
+describe('항공 정비 보급원 (15.1B)', () => {
+  it('고른 저장소에서 1T를 냄, 닿지 않는 저장소는 거절', async () => {
+    const PT = (await import('../src/engine/sequence')).PLAYER_TURN;
+    const s = structuredClone(start());
+    s.pos = { ...s.pos, playerTurn: s.pos.firstPlayer === 'allied' ? 1 : 2, stepIndex: PT.findIndex((x) => x.id === 'refit') };
+    const base = '40.10';
+    s.airbases = s.airbases.filter((b) => b.hex !== base); s.airbases.push({ hex: base, side: 'allied', level: 3 } as (typeof s.airbases)[number]);
+    for (const u of s.units) if (u.hex === base && u.side === 'axis') u.hex = '20.20';
+    const a = s.aircraft.find((x) => x.side === 'allied' && !x.dead && !x.carrierId)!;
+    a.base = base; a.active = false; delete a.arrivesTurn;
+    s.dumps.push({ id: 'Dnear', side: 'allied', hex: '40.09', tokens: 4 }, { id: 'Dfar', side: 'allied', hex: '40.08', tokens: 12 }, { id: 'Daway', side: 'allied', hex: '20.05', tokens: 8 });
+    expect(() => applyCommand(ctx, structuredClone(s), cmd('refit', base, [a.id], { Daway: 1 }))).toThrow(/닿지 않음/);
+    const t = applyCommand(ctx, s, cmd('refit', base, [a.id], { Dfar: 1 }));
+    expect(t.dumps.find((d) => d.id === 'Dfar')!.tokens).toBe(11);
+    expect(t.dumps.find((d) => d.id === 'Dnear')!.tokens).toBe(4);
+    expect(t.log.at(-1)).toMatch(/40\.08 저장소/);
+  });
+});
+
 describe('정리 페이즈 (2.3)', () => {
   it('뗀 DG가 있으면 무엇을 뗐는지 알림으로', async () => {
     const PT = (await import('../src/engine/sequence')).PLAYER_TURN;

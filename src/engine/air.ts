@@ -4,11 +4,11 @@ import { coreOn } from './options';
 import { featureOn } from './options';
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
-import { activeAirAt, activeAirLimit, airbaseAt, rebaseLeft, useRebase, combatUnitsAt, dumpsAt, enemyNonCombatAt, logp, RuleError, unitById, unitsAt, type GameRules, type GameState, notify, type NoticeStep } from './game';
+import { activeAirAt, activeAirLimit, airbaseAt, dumpHex, rebaseLeft, useRebase, combatUnitsAt, dumpsAt, enemyNonCombatAt, logp, RuleError, unitById, unitsAt, type GameRules, type GameState, notify, type NoticeStep } from './game';
 import { enemyZoc, negatedHexes } from './movement';
 import { d6, roll2d6 } from './rng';
 import { actingSide, currentStep } from './sequence';
-import { accessibleDumps, payTokens, type Ctx } from './supply';
+import { accessibleDumps, payTokens, type Ctx, type SupplyPlan } from './supply';
 import { specializedCombat } from './combat';
 import { hasSpotter, resolveFacilityBarrage, resolveUnitBarrage, antiShip, spotterFaction, noSpotterReason } from './barrage';
 import {
@@ -122,7 +122,7 @@ export function inPatrolZone(s: GameState, ctx: Ctx, side: Side, hex: HexId): bo
 
 // ---------------- 정비 (15.1) ----------------
 
-export function refit(s: GameState, ctx: Ctx, base: string, aircraftIds: string[]): void {
+export function refit(s: GameState, ctx: Ctx, base: string, aircraftIds: string[], plan?: SupplyPlan): void {
   if (currentStep(s.pos).id !== 'refit') throw new RuleError('항공 유닛 정비 페이즈이 아님');
   const side = actingSide(s.pos)!;
   const planes = aircraftIds.map((id) => air(s, id));
@@ -164,13 +164,28 @@ export function refit(s: GameState, ctx: Ctx, base: string, aircraftIds: string[
   const activeNow = s.aircraft.filter((a) => a.base === base && a.active && !a.dead).length;
   if (activeNow + planes.length > activeLimit(s, base)) throw new RuleError(`활성 항공기 한도 ${activeLimit(s, base)} (14.2a)`);
   const free = ctx.rules.freeRefit?.(s, ctx, side, base, planes) ?? null;
+  let from = '';
   if (!free) {
     const acc = accessibleDumps(s, ctx, side, base, null);
-    if (!payTokens(acc, 1)) throw new RuleError('정비 1T를 받을 보급 저장소 없음 (15.1B)');
+    const ids = plan ? Object.entries(plan).filter(([, n]) => n > 0) : [];
+    if (plan) {
+      // 플레이어가 고른 저장소 (보급원 표): 기지에 닿는 저장소에서 합 1T
+      if (ids.reduce((a, [, n]) => a + n, 0) !== 1) throw new RuleError('정비 보급은 1T (15.1B)');
+      const [id] = ids[0]!;
+      const a = acc.find((x) => x.dump.id === id);
+      if (!a) throw new RuleError('그 저장소는 이 기지에 닿지 않음 (12.3)');
+      if (!a.dump.unlimited) { if (a.dump.tokens < 1) throw new RuleError('그 저장소에 보급이 없음'); a.dump.tokens -= 1; }
+      from = ` — ${(dumpHex(s, a.dump) ?? '?')} 저장소${a.via ? ' (사령부 경유)' : ''}`;
+    } else {
+      const before = new Map(acc.map((x) => [x.dump.id, x.dump.tokens]));
+      if (!payTokens(acc, 1)) throw new RuleError('정비 1T를 받을 보급 저장소 없음 (15.1B)');
+      const used = acc.find((x) => x.dump.tokens !== before.get(x.dump.id));
+      if (used) from = ` — ${(dumpHex(s, used.dump) ?? '?')} 저장소`;
+    }
   }
   ab.refitted = true;
   for (const a of planes) a.active = true;
-  logp(s, `${base}: ${planes.map((a) => a.name).join(', ')} 정비 (${free ?? '1T'})`);
+  logp(s, `${base}: ${planes.map((a) => a.name).join(', ')} 정비 (${free ?? `1T${from}`})`);
 }
 
 // ---------------- 감소한 항공기 통합 (13.9 4) ----------------
