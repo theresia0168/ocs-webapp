@@ -588,7 +588,9 @@ export function changeMode(ctx: Ctx, prev: GameState, unitId: string, orientatio
   if (setup) {
     if (u.side !== setupSide(s)) throw new RuleError('지금 배치하는 진영의 유닛만');
     if (!onMap(u) || !isCombatUnit(u) && !(u.kind === 'transport' && u.organic)) throw new RuleError('지도 위 지상 유닛만');
-  } else {
+  }
+  { const why = orientation !== u.orientation ? ctx.rules.orientBlocked?.(s, u, orientation) : null; if (why) throw new RuleError(why); } // 타이틀 규칙 (예: Case Blue 1.12h 도라)
+  if (!setup) {
     if (st.groundMove !== 'movement') throw new RuleError('자발적 모드 변경은 이동 페이즈에만 (5.4)');
     if (u.side !== phasingSide(s.pos)) throw new RuleError('페이즈측 유닛만 (5.4)');
   }
@@ -936,7 +938,7 @@ export function reactionIdle(ctx: Ctx, s: GameState, side: Side): boolean {
   if (s.units.some((u) => u.side === side && onMap(u) && !u.dead && u.mode === 'reserve')) return false;
   if (s.aircraft.some((a) => a.side === side && !a.dead && a.active && !a.flown && a.base && a.arrivesTurn === undefined)) return false;
   if (s.ships.some((x) => x.side === side && !x.dead && x.hex && !x.hex.includes(':') && x.arrivesTurn === undefined)) return false;
-  if (B.barrageTargetHexes(s, side).size) return false;
+  if (B.barrageTargetHexes(s, side, ctx.rules).size) return false;
   const enemy = s.units.filter((u) => u.side !== side && onMap(u) && !u.dead && isCombatUnit(u)).map((u) => u.hex!);
   for (const d of s.dumps) {
     const h = d.side === side && d.tokens > 0 && !d.onUnitId ? dumpHex(s, d) : null;
@@ -969,7 +971,7 @@ function idleSkipReason(ctx: Ctx, s: GameState, stepId: string, side: Side): { k
     return { key: 'mv.breakout', why: `탈출 단계: ${sideKo(side)}에 보급 부족 유닛이 없어 넘김 (12.8e)` };
   if (stepId === 'mv.barrage' && !air() && !ships())
     return { key: 'mv.barrage', why: `항공/함선 포격 단계: ${sideKo(side)}에 활성 항공기·지도 위 함선이 없어 넘김` };
-  if (stepId === 'cb.barrage' && !air() && !ships() && !B.barrageTargetHexes(s, side).size)
+  if (stepId === 'cb.barrage' && !air() && !ships() && !B.barrageTargetHexes(s, side, ctx.rules).size)
     return { key: 'cb.barrage', why: `포병 포격 단계: ${sideKo(side)}에 쏠 수 있는 적 헥스·활성 항공기·함선이 없어 넘김 (10.0)` };
   // 2: 정비할 비활성 항공기도, 세우거나 고칠 공수 강하 계획(14.10b·c)도 없으면 정비 페이즈를 넘김
   if (stepId === 'refit' && Number(s.skipIdleSteps) >= 2) {

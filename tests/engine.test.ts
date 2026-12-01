@@ -346,6 +346,46 @@ describe('포격·항공·상륙', () => {
     const h2 = Actions.artillery(ctx, g2, ['art'], '5.08', 'units', undefined, 1, 10);
     expect(h2.log.join(' ')).toMatch(/포격력 20 중 10만/);
   });
+  it('타이틀 훅 barrageColumn·afterBarrage (예: 도라 1.12h): 포격력 0도 쏘고 칸 이동 없이, 결과 뒤 진지 깎기', async () => {
+    const { lowerHedgehog } = await import('../src/engine/logistics');
+    const { barrageTargetHexes } = await import('../src/engine/barrage');
+    const { ctx, s } = mk();
+    let g = goto(ctx, s, 'cb.barrage');
+    const art = g.units.find((u) => u.id === 'art')!;
+    art.faces.combat!.barrage = 0; art.faces.move.barrage = 0; // 카운터 포격력 0
+    g.hedgehogs.push({ hex: '5.08', side: 'axis', level: 3 });
+    expect(barrageTargetHexes(g, 'allied', ctx.rules).has('5.08')).toBe(false); // 훅 없으면 쏠 수 없음
+    expect(() => Actions.artillery(ctx, structuredClone(g), ['art'], '5.08')).toThrow(/포격력 없음/);
+    const dora: Ctx = { ...ctx, rules: { ...ctx.rules,
+      barrageColumn: (_s, m) => (m.firers.every((u) => u.id === 'art') ? { strength: 80, noShifts: true, why: '69-116 칸 고정 (1.12h)' } : null),
+      afterBarrage: (s2, c2, m) => { const n = lowerHedgehog(s2, c2 as Ctx, m.hex, m.steps); return n ? [`진지 ${n}레벨 깎임 (1.12h)`] : []; } } };
+    expect(barrageTargetHexes(g, 'allied', dora.rules).get('5.08')?.arts.map((u) => u.id)).toEqual(['art']);
+    const h = Actions.artillery(dora, g, ['art'], '5.08');
+    expect(h.lastBarrage!.shifts).toEqual(['69-116 칸 고정 (1.12h)']);
+    expect(h.lastBarrage!.startCol).toBe(h.lastBarrage!.col); // 칸 이동 없음 (진지·관측 등)
+    const steps = /^\d$/.test(h.lastBarrage!.result) ? Number(h.lastBarrage!.result) : 0;
+    const lv = h.hedgehogs.find((x) => x.hex === '5.08')?.level ?? 0;
+    expect(lv).toBe(Math.max(0, 3 - steps));
+    if (steps) expect(h.log.join(' ')).toMatch(/진지 \d레벨 깎임/);
+  });
+  it('타이틀 훅 orientBlocked: 막으면 전투면으로 못 뒤집음 (예: 도라는 타이틀 버튼으로만)', async () => {
+    const { changeMode } = await import('../src/engine/state');
+    const { ctx, s } = mk();
+    const g = goto(ctx, s, 'mv.move');
+    const art = g.units.find((u) => u.id === 'art')!; art.orientation = 'move';
+    const blk: Ctx = { ...ctx, rules: { ...ctx.rules, orientBlocked: (_s, u, to) => (u.id === 'art' && to === 'combat' ? '도라는 타이틀 버튼으로만 (1.12h)' : null) } };
+    expect(() => changeMode(blk, g, 'art', 'combat', null)).toThrow(/1\.12h/);
+    expect(changeMode(ctx, g, 'art', 'combat', null).units.find((u) => u.id === 'art')!.orientation).toBe('combat');
+  });
+  it('lowerHedgehog: 타이틀의 바닥(hedgehogFloor)까지만, 0이면 없앰', async () => {
+    const { lowerHedgehog } = await import('../src/engine/logistics');
+    const { ctx, s } = mk();
+    const g = structuredClone(s); g.hedgehogs.push({ hex: '5.08', side: 'axis', level: 2 });
+    expect(lowerHedgehog(g, ctx, '5.08', 5)).toBe(2); expect(g.hedgehogs.some((x) => x.hex === '5.08')).toBe(false);
+    const f = structuredClone(s); f.hedgehogs.push({ hex: '5.08', side: 'axis', level: 3 });
+    const floor: Ctx = { ...ctx, rules: { ...ctx.rules, hedgehogFloor: () => 1 } };
+    expect(lowerHedgehog(f, floor, '5.08', 5)).toBe(2); expect(f.hedgehogs.find((x) => x.hex === '5.08')!.level).toBe(1);
+  });
   it('포격 목표 헥스 먼저: 사거리 안 적 헥스와 쏠 수 있는 포병, 쏜 뒤에는 빠짐', async () => {
     const { barrageTargetHexes, artilleryIssue } = await import('../src/engine/barrage');
     const { ctx, s } = mk();

@@ -167,7 +167,7 @@ function barrageTargets(): Map<HexId, BarrageTarget> {
   const st = currentStep(game.pos), side = actingSide(game.pos);
   if (!st.id.endsWith('barrage') || !side || game.pending) return new Map();
   const key = `${history.length}|${game.log.length}|${game.pos.turn}.${game.pos.playerTurn}.${game.pos.stepIndex}`;
-  if (btCache?.key !== key) btCache = { key, v: barrageTargetHexes(game, side) };
+  if (btCache?.key !== key) btCache = { key, v: barrageTargetHexes(game, side, ctx.rules) };
   return btCache.v;
 }
 /** 지금 공격할 수 있는 적 헥스 (전투 단계, 행동 진영) */
@@ -2091,7 +2091,7 @@ function renderActions(): void {
       if (selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
         const why = game.barragedHexes.includes(selHex) ? '이번 페이즈에 이미 포격받은 헥스 (10.0e A)' : '사거리 안에 쏠 수 있는 포병·함선 없음';
         const near = game.units.filter((u) => u.side === side && onMap(u) && (face(u).barrage ?? 0) > 0 && hexDistance(u.hex!, selHex!) <= (u.range ?? 0) + 2);
-        parts.push(`<div><b>${selHex}</b>: 포격할 수 없음 — ${why}</div>` + near.map((u) => `<div class="muted">· ${esc(u.name)} — ${esc(artilleryIssue(game, u, selHex!) ?? '')}</div>`).join(''));
+        parts.push(`<div><b>${selHex}</b>: 포격할 수 없음 — ${why}</div>` + near.map((u) => `<div class="muted">· ${esc(u.name)} — ${esc(artilleryIssue(game, u, selHex!, ctx.rules) ?? '')}</div>`).join(''));
       }
       if (!bts.size) parts.push(`<div class="muted">포병·함포로 쏠 수 있는 적 헥스 없음${game.barragedHexes.length ? ' (이미 포격받은 헥스 제외, 10.0e A)' : ''} — 항공 임무는 항공기를 먼저 고르세요. 할 것이 없으면 '다음 단계 ▶'</div>`);
       else parts.push(`<div class="pick">▶ 빨간 테두리 = 포병·함포로 쏠 수 있는 적 헥스 ${bts.size}곳. 클릭하면 사거리 안 포병·함선이 모두 골라집니다${game.barragedHexes.length ? ` · 회색 = 이번 페이즈에 포격받은 헥스 (10.0e A)` : ''}. 항공 임무는 항공기를 먼저 고르세요</div>`);
@@ -2195,7 +2195,8 @@ function barragePanel(t: BarrageTarget, side: Side): string {
     `<div class="uhead atkrow"><label><input type="checkbox" ${data} ${checked ? 'checked' : ''}> ${thumb(img)} <span class="uname ${side}">${esc(name)}</span></label> <span class="muted">${esc(info)}</span></div>`;
   const aRows = t.arts.map((u) => row(sel.has(u.id), `data-sel="${u.id}"`, faceImage(u), u.name + (ctx.rules.factionOf ? fl(u.nationality) : ''), `포격 ${face(u).barrage}${u.mode === 'dg' ? ' (DG ½)' : ''} · 사거리 ${u.range} · 거리 ${hexDistance(u.hex!, t.hex)}`)).join('');
   const sRows = t.ships.map((x) => row(selShip.has(x.id), `data-selship="${x.id}"`, x.images?.[x.damaged ? 1 : 0], x.name + (ctx.rules.factionOf ? fl(x.nationality) : ''), `포격 ${x.damaged ? x.barrageDamaged : x.barrage} · 사거리 ${x.range}`)).join('');
-  const aStr = arts.reduce((a, u) => a + (face(u).barrage ?? 0) / (u.mode === 'dg' ? 2 : 1), 0);
+  const fixedB = arts.length ? ctx.rules.barrageColumn?.(game, { side, firers: arts, hex: t.hex, target: 'units' }) ?? null : null; // 타이틀의 칸 고정 (예: 도라 1.12h)
+  const aStr = fixedB ? fixedB.strength : arts.reduce((a, u) => a + (face(u).barrage ?? 0) / (u.mode === 'dg' ? 2 : 1), 0);
   const sStr = ships.reduce((a, x) => a + (x.damaged ? x.barrageDamaged : x.barrage), 0);
   // 1.8a (Sicily II): 관측자는 쏘는 쪽과 같은 진영 — 고른 포병(없으면 함선)의 진영으로 본다
   const shooter = arts[0]?.nationality ?? ships[0]?.nationality;

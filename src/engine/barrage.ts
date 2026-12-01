@@ -4,7 +4,7 @@ import { coreOn } from './options';
 import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData, TerrainKey } from './mapdata';
-import { airbaseAt, combatUnitsAt, dgHex, hedgehogAt, logp, trimActiveAir, RuleError, unitById, type GameState } from './game';
+import { airbaseAt, combatUnitsAt, dgHex, hedgehogAt, logp, trimActiveAir, RuleError, unitById, type GameRules, type GameState } from './game';
 import { d6, roll2d6 } from './rng';
 import { currentStep, actingSide } from './sequence';
 import { applyStepLosses, hqThrowingTo, loseStep, payBarrageSupply, type Ctx, type SupplyPlan } from './supply';
@@ -76,6 +76,8 @@ export interface BarrageOpts {
   strat?: boolean;
   /** 쏜 유닛·함선·항공기 이름 (화면 기록용) */
   firers?: string[];
+  /** 칸 이동 없이 그 칸에서 (GameRules.barrageColumn의 noShifts) — 기록에는 why 한 줄 */
+  noShifts?: string;
 }
 
 /** 포격표 판정과 적용 (10.0a) */
@@ -87,21 +89,26 @@ export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targe
   const startCol = col;
   const notes: string[] = [];
   const hog = hedgehogAt(s, hex);
-  if (hog) { col -= 1; notes.push('진지 L1'); }
+  const ns = o.noShifts !== undefined;
+  if (hog && !ns) { col -= 1; notes.push('진지 L1'); }
   // 지형: 방어측이 가장 유리한 것을 고름
   const h = map.hex(hex)!;
   const cats = h.terrains.filter((t) => t !== 'sea').map((t) => map.terrain.hexTerrain[t as TerrainKey]?.combatLine ?? 'Open');
   if (h.features.settlement) cats.push(map.terrain.hexFeatures[h.features.settlement]?.combatLine ?? 'Close');
-  if (cats.some((c) => c.startsWith('Ext'))) { col -= 2; notes.push('극근접 지형 L2'); }
+  if (ns) { /* 칸 이동 없음 */ }
+  else if (cats.some((c) => c.startsWith('Ext'))) { col -= 2; notes.push('극근접 지형 L2'); }
   else if (cats.some((c) => c === 'Close' || c.startsWith('V'))) { col -= 1; notes.push('근접 지형 L1'); }
   const spotted = o.spotted && !o.strat;
-  if (!spotted) { col -= 3; notes.push('관측 없음 L3'); }
+  if (!spotted && !ns) { col -= 3; notes.push('관측 없음 L3'); }
   const spotWhy = !spotted ? (o.strat ? '전략 폭격기 포함 — 항상 관측 없음 (14.1e)' : o.spotNote ?? undefined) : undefined;
-  if (targets.some((u) => u.mode === 'strat')) { col += 3; notes.push('전략 이동 모드 R3'); }
-  if (o.fireType === 'air' && o.shortRange && !o.strat) { col += 1; notes.push('단거리 R1'); }
-  if (o.fireType === 'air' && o.longRange) { col -= 1; notes.push('장거리 L1 (21.4)'); }
-  const dsh = densityShift(densityRE(targets));
-  if (dsh) { col += dsh; notes.push(`밀도 ${dsh > 0 ? 'R' : 'L'}${Math.abs(dsh)}`); }
+  if (ns) { if (o.noShifts) notes.push(o.noShifts); }
+  else {
+    if (targets.some((u) => u.mode === 'strat')) { col += 3; notes.push('전략 이동 모드 R3'); }
+    if (o.fireType === 'air' && o.shortRange && !o.strat) { col += 1; notes.push('단거리 R1'); }
+    if (o.fireType === 'air' && o.longRange) { col -= 1; notes.push('장거리 L1 (21.4)'); }
+    const dsh = densityShift(densityRE(targets));
+    if (dsh) { col += dsh; notes.push(`밀도 ${dsh > 0 ? 'R' : 'L'}${Math.abs(dsh)}`); }
+  }
   col = Math.max(0, Math.min(BARRAGE_COLUMNS.length - 1, col));
   const r = roll2d6(s.rng);
   let res = BARRAGE_TABLE[r.total - 2]![col]!;
@@ -225,11 +232,13 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
   if (ctx.rules.factionOf && new Set(firers.map((u) => ctx.rules.factionOf!(u.nationality))).size > 1) throw new RuleError('한 포격에는 같은 진영 유닛만 (Sicily II 1.8a)');
   { const why = ctx.rules.barrageBlocked?.(s, { side, firers, hex }); if (why) throw new RuleError(why); }
   if (s.barragedHexes.includes(hex)) throw new RuleError('이 헥스는 이번 페이즈에 이미 포격받음 (10.0e A)');
+  // 타이틀의 칸 고정 (예: Case Blue 1.12h 도라) — 포격력 0인 유닛도 쏠 수 있음
+  const fixed = target === 'units' ? ctx.rules.barrageColumn?.(s, { side, firers, hex, target }) ?? null : null;
   let strength = 0;
   for (const u of firers) {
     if (u.side !== side || !onMap(u)) throw new RuleError(`${u.name}: 이 단계에 쏠 수 없음`);
     const b = face(u).barrage ?? 0;
-    if (b <= 0) throw new RuleError(`${u.name}: 포격력 없음`);
+    if (b <= 0 && !fixed) throw new RuleError(`${u.name}: 포격력 없음`);
     if (u.fired) throw new RuleError(`${u.name}: 이번 페이즈에 이미 포격 (10.0e B)`);
     if (u.mode === 'reserve' || u.mode === 'strat') throw new RuleError(`${u.name}: 예비·전략 이동 모드은 포격 불가 (13.4a)`);
     if (step.id === 're.barrage' && !u.released && !reactiveArty(s)) throw new RuleError(`${u.name}: 반응 페이즈에는 해제된 예비만 (7.0a)`);
@@ -237,6 +246,7 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
     if (hexDistance(u.hex!, hex) > (u.range ?? 0)) throw new RuleError(`${u.name}: 사거리 ${u.range ?? 0} 밖`);
     strength += u.mode === 'dg' ? b / 2 : b; // 5.10b A
   }
+  if (fixed) strength = fixed.strength;
   // 21.10a: Shells를 쓰면 포격력 일부만으로 쏠 수 있음 (예: 26 중 10)
   if (partial !== undefined && partial !== strength) {
     if (shells <= 0) throw new RuleError('포격력 일부만 쏘는 것은 보급 캐시(Shells)를 쓸 때만 (21.10a)');
@@ -264,7 +274,13 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
   for (const u of firers) u.fired = true;
   s.barragedHexes.push(hex);
   const forceNoSpot = !!free?.noSpotter;
-  if (target === 'units') resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: !forceNoSpot && hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), spotNote: forceNoSpot ? free!.why : noSpotterReason(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), firers: firers.map((u) => u.name) });
+  if (target === 'units') {
+    resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: !forceNoSpot && hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), spotNote: forceNoSpot ? free!.why : noSpotterReason(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), firers: firers.map((u) => u.name), ...(fixed?.noShifts ? { noShifts: fixed.why ?? '' } : {}) });
+    // 타이틀의 결과 뒤 처리 (예: 도라 — 숫자 결과만큼 진지 레벨을 깎음)
+    const res = s.lastBarrage?.result ?? '';
+    const extra = ctx.rules.afterBarrage?.(s, ctx, { side, firers, hex, target: 'units', result: res, steps: /^\d$/.test(res) ? Number(res) : 0 });
+    if (extra?.length) { for (const l of extra) logp(s, `  ${l}`); if (s.lastBarrage) s.lastBarrage.effect = [s.lastBarrage.effect, ...extra].join(' · '); }
+  }
   else resolveFacilityBarrage(s, ctx, hex, strength, target, side, 'artillery', firers.map((u) => u.name));
 }
 
@@ -340,11 +356,11 @@ export function barrageTargets(s: GameState, hex: HexId, side: Side): Unit[] {
 function reactiveArty(s: GameState): boolean { return coreOn(s, '21.9'); }
 
 /** 이 포병이 이 헥스를 지금 쏠 수 없는 이유 (쏠 수 있으면 null) — artilleryBarrage와 같은 검사 */
-export function artilleryIssue(s: GameState, u: Unit, hex: HexId): string | null {
+export function artilleryIssue(s: GameState, u: Unit, hex: HexId, rules?: GameRules): string | null {
   const step = currentStep(s.pos);
   if (!['cb.barrage', 're.barrage', 'ex.barrage'].includes(step.id)) return '포병은 전투·반응·돌파 페이즈의 포격 단계에만 (10.0e)';
   if (u.side !== actingSide(s.pos) || !onMap(u)) return '이 단계에 쏠 수 없음';
-  if ((face(u).barrage ?? 0) <= 0) return '포격력 없음';
+  if ((face(u).barrage ?? 0) <= 0 && !rules?.barrageColumn?.(s, { side: u.side, firers: [u], hex, target: 'units' })) return '포격력 없음';
   if (u.fired) return '이번 페이즈에 이미 포격 (10.0e B)';
   if (u.mode === 'reserve' || u.mode === 'strat') return '예비·전략 이동 모드 (13.4a)';
   if (step.id === 're.barrage' && !u.released && !reactiveArty(s)) return '반응 페이즈에는 해제된 예비만 (7.0a)';
@@ -368,14 +384,14 @@ export function shipIssue(s: GameState, sh: GameState['ships'][number], hex: Hex
 export interface BarrageTarget { hex: HexId; arts: Unit[]; ships: GameState['ships'][number][] }
 
 /** 지금 포병·함포로 포격할 수 있는 적 헥스 (10.0e A: 이번 페이즈에 포격받은 헥스 제외) */
-export function barrageTargetHexes(s: GameState, side: Side): Map<HexId, BarrageTarget> {
+export function barrageTargetHexes(s: GameState, side: Side, rules?: GameRules): Map<HexId, BarrageTarget> {
   const out = new Map<HexId, BarrageTarget>();
-  const arts = s.units.filter((u) => u.side === side && onMap(u) && (face(u).barrage ?? 0) > 0);
+  const arts = s.units.filter((u) => u.side === side && onMap(u) && ((face(u).barrage ?? 0) > 0 || (!!rules?.barrageColumn && u.kind === 'artillery')));
   const ships = s.ships.filter((x) => x.side === side && !x.dead && x.hex && !x.hex.includes(':') && x.barrage > 0);
   const enemy = new Set(s.units.filter((u) => u.side !== side && onMap(u) && isCombatUnit(u)).map((u) => u.hex!));
   for (const hex of enemy) {
     if (s.barragedHexes.includes(hex)) continue;
-    const t: BarrageTarget = { hex, arts: arts.filter((u) => !artilleryIssue(s, u, hex)), ships: ships.filter((x) => !shipIssue(s, x, hex)) };
+    const t: BarrageTarget = { hex, arts: arts.filter((u) => !artilleryIssue(s, u, hex, rules)), ships: ships.filter((x) => !shipIssue(s, x, hex)) };
     if (t.arts.length || t.ships.length) out.set(hex, t);
   }
   return out;

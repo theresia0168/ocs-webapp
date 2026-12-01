@@ -724,6 +724,17 @@ export function buildHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[])
   logp(s, `${hex} 진지 → 레벨 ${hedgehogAt(s, hex)!.level} (2 SP)`);
 }
 
+/** 진지를 n레벨 낮춤 (포격 등 — 작업 유닛 없이). 타이틀의 바닥(hedgehogFloor, 예: Case Blue 4.3 방어선)까지만, 0이 되면 없앰. 실제로 낮춘 레벨 수 */
+export function lowerHedgehog(s: GameState, ctx: Ctx, hex: HexId, n: number): number {
+  const hog = hedgehogAt(s, hex); if (!hog || n <= 0) return 0;
+  const floor = ctx.rules.hedgehogFloor?.(s, hex) ?? 0;
+  const to = Math.max(floor, hog.level - n), cut = hog.level - to;
+  if (cut <= 0) return 0;
+  hog.level = to;
+  if (hog.level <= 0) s.hedgehogs = s.hedgehogs.filter((h) => h !== hog);
+  return cut;
+}
+
 export function reduceHedgehog(s: GameState, ctx: Ctx, hex: HexId, ids: string[]): void {
   const side = phasingSide(s.pos)!;
   const b = builders(s, ctx, hex, ids, true);

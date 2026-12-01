@@ -220,6 +220,13 @@ export interface GameRules {
   freeConstruction?(s: GameState, side: Side, hex: HexId, what: string): string | null;
   /** 포병 포격 보급(10.1b)을 내지 않음 (예: Sicily II 1.2d The Toe). noSpotter = 늘 '올바른 관측자 없음' 열 이동 */
   freeBarrage?(s: GameState, side: Side, firers: Unit[], hex: HexId): { why: string; noSpotter?: boolean } | null;
+  /** 포격 칸 고정 (예: Case Blue 1.12h 도라): 값을 주면 그 포격력으로 시작 칸·보급 비용을 정하고, noShifts면 모든 칸 이동을 건너뜀(기록엔 why 한 줄).
+   *  포격력 0인 유닛도 이 훅이 값을 주면 쏠 수 있음 */
+  barrageColumn?(s: GameState, m: { side: Side; firers: Unit[]; hex: HexId; target: 'units' }): { strength: number; noShifts?: boolean; why?: string } | null;
+  /** 유닛 포격 결과가 정해진 직후 (예: 도라가 진지 레벨을 깎음). result = 표의 결과, steps = 숫자 결과면 그 수. 돌려준 줄은 기록·결과 창에 덧붙임 */
+  afterBarrage?(s: GameState, ctx: { map: MapData; rules: GameRules }, m: { side: Side; firers: Unit[]; hex: HexId; target: 'units'; result: string; steps: number }): string[] | void;
+  /** 유닛을 전투·이동면으로 뒤집지 못하게 (예: 도라는 타이틀 버튼으로만 전투 모드) — 이유 또는 null */
+  orientBlocked?(s: GameState, u: Unit, to: 'combat' | 'move'): string | null;
   /** 4.8a 스택 초과를 단계 끝에 막음 (소유자가 제거할 유닛을 고를 때까지 '다음 단계' 불가). 없으면 경고만 — 카운터 RE 판독을 믿을 수 있는 타이틀만 켬 */
   stackingEnforced?: boolean;
   /** 21.10 Supply Caches 수 (변경 노트: 시작 때 가진 수 = 증원 페이즈마다 받는 굴림 한계). 없으면 1 */
