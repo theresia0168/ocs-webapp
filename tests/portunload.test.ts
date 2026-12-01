@@ -629,6 +629,32 @@ describe('공사 보급원 (13.8d·15.3)', () => {
   });
 });
 
+describe('타이틀 훅: 수송 상한·보급 캐시 고정 도착', () => {
+  it('수송 유닛도 transportRE 상한으로 셈 (Sicily II 에라타 3.2c B)', async () => {
+    const { transportEquivalent } = await import('../src/engine/units');
+    const s = structuredClone(start());
+    const tr = s.units.find((u) => u.kind === 'transport' && (u.points ?? 1) > 1) ?? Object.assign(structuredClone(s.units.find((u) => u.kind === 'transport')!), { points: 1.5 });
+    const p = tr.points ?? 1;
+    expect(transportEquivalent(tr)).toBe(p);
+    tr.transportRE = 1;
+    expect(transportEquivalent(tr)).toBe(Math.min(p, 1));
+  });
+  it('supplyCacheArrivals: 숫자면 굴리지 않고 더함, 0이면 기록 없음, null이면 굴림', async () => {
+    const PT = (await import('../src/engine/sequence')).PLAYER_TURN;
+    const base = structuredClone(start());
+    base.optionals = ['21.10']; base.caches = { axis: 0, allied: 0 };
+    base.pos = { ...base.pos, playerTurn: base.pos.firstPlayer === 'allied' ? 1 : 2, stepIndex: PT.findIndex((x) => x.id === 'reinforcement') - 1 };
+    const go = (fixed: number | null) => { const c2 = { ...ctx, rules: { ...ctx.rules, supplyCacheArrivals: () => fixed } }; return applyCommand(c2, structuredClone(base), cmd('next')); };
+    const two = go(2);
+    expect(two.caches!.allied).toBe(2);
+    expect(two.log.join(' ')).toMatch(/보급 캐시 2개 도착/);
+    const zero = go(0);
+    expect(zero.caches!.allied).toBe(0);
+    expect(zero.log.join(' ')).not.toMatch(/보급 캐시/);
+    expect(go(null).log.join(' ')).toMatch(/보급 캐시 굴림/);
+  });
+});
+
 describe('정리 페이즈 (2.3)', () => {
   it('뗀 DG가 있으면 무엇을 뗐는지 알림으로', async () => {
     const PT = (await import('../src/engine/sequence')).PLAYER_TURN;

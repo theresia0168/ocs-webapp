@@ -136,9 +136,15 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
       R.placeArrivals(s, ctx, ph!, s.supplyArrivals);
       if (s.caches) {
         // 21.10 (변경 노트): 증원 페이즈마다 1d6 ≤ 타이틀 수면 보급 캐시 하나
-        const n = ctx.rules.supplyCaches?.(s) ?? 1, r = d6(s.rng);
-        if (r <= n) s.caches[ph!] = (s.caches[ph!] ?? 0) + 1;
-        logp(s, `보급 캐시 굴림 ${r} (${n} 이하면 받음) → ${r <= n ? '하나 받음' : '없음'}, 가진 수 ${s.caches[ph!]} (21.10)`);
+        const fixed = ctx.rules.supplyCacheArrivals?.(s, ph!) ?? null;
+        if (fixed !== null) {
+          // 타이틀이 정한 고정 도착 — 굴리지 않음, 0이면 기록도 없음
+          if (fixed > 0) { s.caches[ph!] = (s.caches[ph!] ?? 0) + fixed; logp(s, `보급 캐시 ${fixed}개 도착 (고정 증원), 가진 수 ${s.caches[ph!]} (21.10)`); }
+        } else {
+          const n = ctx.rules.supplyCaches?.(s) ?? 1, r = d6(s.rng);
+          if (r <= n) s.caches[ph!] = (s.caches[ph!] ?? 0) + 1;
+          logp(s, `보급 캐시 굴림 ${r} (${n} 이하면 받음) → ${r <= n ? '하나 받음' : '없음'}, 가진 수 ${s.caches[ph!]} (21.10)`);
+        }
       }
       if (s.scenario?.noRepl || s.scenario?.noReplTurns?.[ph!]?.includes(s.pos.turn)) logp(s, `보충 굴림 없음 (시나리오 특별 규칙${s.scenario?.noRepl ? '' : `: ${s.pos.turn}턴 ${ph === 'axis' ? '추축' : '연합'}`})`);
       else R.rollRepls(s, ctx, ph!);
@@ -219,7 +225,7 @@ export function beginGame(ctx: Ctx, prev: GameState): GameState {
   actCtx = ctx;
   const s = clone(prev);
   if (s.optionals?.includes('21.6')) conventionTempo(s, ctx);
-  if (s.optionals?.includes('21.10')) { const n = ctx.rules.supplyCaches?.(s) ?? 1; s.caches = { axis: n, allied: n }; logp(s, `21.10 Supply Caches: 진영마다 보급 캐시 ${n}개로 시작 — 증원 페이즈마다 1d6 ≤ ${n}이면 하나 더`); }
+  if (s.optionals?.includes('21.10')) { const n = ctx.rules.supplyCaches?.(s) ?? 1; s.caches = { axis: n, allied: n }; logp(s, `21.10 Supply Caches: 진영마다 보급 캐시 ${n}개로 시작${ctx.rules.supplyCacheArrivals ? ' — 도착은 게임 규칙대로' : ` — 증원 페이즈마다 1d6 ≤ ${n}이면 하나 더`}`); }
   // 18.2: 시작 배치에서 항모 헥스에 놓인 탑재기를 처음부터 그 항모에 묶음 (같은 헥스의 항모가 여럿이면 항모마다 따로 — 화면도 항모별 기지로)
   if (A.unattachedCarrierPlanes(s)) A.syncCarrierPlanes(ctx, s, s);
   onEnterStep(s, ctx, null);

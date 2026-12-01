@@ -210,7 +210,7 @@ export function cargoRE(u: Unit): number {
 }
 
 export function transportEquivalent(u: Unit): number {
-  if (u.kind === 'transport') return u.points ?? 1;
+  if (u.kind === 'transport') return Math.min(u.points ?? 1, u.transportRE ?? Infinity); // 타이틀 상한 (예: Sicily II 에라타 3.2c B — 미 2기갑 편제 트럭은 1 RE)
   const mv = u.faces.move;
   const re = cargoRE(u);
   return mv.mobility === 'leg' && mv.ma >= 1 && mv.ma <= 6 ? re / 2 : re;

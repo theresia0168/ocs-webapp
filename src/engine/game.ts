@@ -239,6 +239,8 @@ export interface GameRules {
   stackingEnforced?: boolean;
   /** 21.10 Supply Caches 수 (변경 노트: 시작 때 가진 수 = 증원 페이즈마다 받는 굴림 한계). 없으면 1 */
   supplyCaches?(s: GameState): number;
+  /** 21.10 보급 캐시 도착을 굴림 대신 정함 (예: Sicily II 에라타 R10 고정 도착) — 숫자면 그만큼 더함(0이면 기록 없음), null이면 보통 굴림 */
+  supplyCacheArrivals?(s: GameState, side: Side): number | null;
   /** 힙 샷 가능 국적 (14.7d B) */
   hipShootNationalities: string[];
   /** 날씨 결정 (17.0). 없으면 날씨 없음 */
