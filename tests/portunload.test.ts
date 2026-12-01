@@ -662,3 +662,29 @@ describe('타이틀 면제 훅 (freeConstruction·freeBarrage — 예: Sicily II
     expect(r.log.join(' ')).toMatch(/관측 없음/);
   });
 });
+
+describe('21.12a XYZ — Z의 요격은 방어측이 고름', () => {
+  it('Z 근처 적 전투기가 있으면 Z에서 요격 결정 대기, 안 하면 Z에 내리고 비활성', async () => {
+    const { towsGlider, airDistance } = await import('../src/engine/air');
+    const s0 = structuredClone(start());
+    const [X, Y, Z] = ['40.10', '46.10', '52.10'];
+    for (const h of [X, Y, Z]) { s0.airbases = s0.airbases.filter((b) => b.hex !== h); s0.airbases.push({ hex: h, side: 'allied', level: 3 } as (typeof s0.airbases)[number]); for (const u of s0.units) if (u.hex === h) u.hex = '20.20'; }
+    const tp = s0.aircraft.find((a) => a.side === 'allied' && (a.airType === 'Tpt' || a.airType === 'T/Tpt') && !towsGlider(a) && !a.dead)!;
+    Object.assign(tp, { active: true, flown: false, stepsLost: 0, base: X }); delete tp.arrivesTurn;
+    tp.range = Math.max(airDistance(ctx, X, Y), airDistance(ctx, Y, Z)) + 2;
+    for (const a of s0.aircraft) if (a !== tp && a.active && a.side === 'axis') a.active = false; // 다른 적 전투기는 끔
+    const B = map.neighbors(Z).find((h) => map.isLand(h) && !s0.airbases.some((b) => b.hex === h))!;
+    s0.airbases.push({ hex: B, side: 'axis', level: 2 } as (typeof s0.airbases)[number]);
+    const ftr = s0.aircraft.find((a) => a.side === 'axis' && (a.airType === 'F' || a.airType === 'F/T') && !a.dead)!;
+    Object.assign(ftr, { base: B, active: true, flown: false }); delete ftr.arrivesTurn;
+    s0.dumps.push({ id: 'Dy', side: 'allied', hex: Y, tokens: 4 });
+    s0.optionals = ['21.12a'];
+    let s = applyCommand(ctx, s0, cmd('mission', { type: 'transport', aircraftIds: [tp.id], target: Y, cargoUnitIds: [], xyz: { z: Z, cargoTokens: 1 } }));
+    const targets: string[] = [];
+    for (let i = 0; i < 3 && s.pendingIntercept; i++) { targets.push(s.pendingIntercept.target); s = applyCommand(ctx, s, cmd('chooseIntercept', null)); }
+    expect(targets).toContain(Z); // Z에서 방어측이 고름
+    const p = s.aircraft.find((a) => a.id === tp.id)!;
+    expect(p.base).toBe(Z); expect(p.active).toBe(false);
+    expect(s.dumps.some((d) => d.hex === Z && d.tokens === 1)).toBe(true);
+  });
+});
