@@ -93,7 +93,7 @@ import { FREE_AUTO_CMD, FREE_SETUP_BOX, freeSetupAuto, freeSetupBlock, freeSetup
 export { FREE_SETUP_BOX, freeRuleFromLabel, freeSetupLeft, freeSetupMust, freeSetupProblem, type FreeRule } from './freeSetup';
 export { TK24_ENTRY, TK24_UNITS, tk24EastTrigger, tk24Problem } from './tk24';
 import { cbWeatherParse, rollCbWeather, hipShootInLimitedFlight } from './weather';
-import { winter41Feature } from './winter41';
+import { FROST_CMD, frostSwap, frostTodo, winter41Feature } from './winter41';
 import { stalingradWorkerAfterRetreat, stalingradWorkerBound, stalingradWorkerRail, workerBuildLimit, workersFeature } from './workers';
 
 export { cbDate } from './calendar';
@@ -151,7 +151,7 @@ export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicT
 export { evacuateProblem, STALIN_RAIL_COST, syncStalinMarker } from './stalin';
 export { SOUTH_EDGE_STARS, SOUTH_EDGE_STARS_J, SOUTH_EDGE_AIR_STARS, SOUTH_EDGE_STARS_K, GB_VP_CITIES, GROZNY, KHARKOV, KRASNODAR, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SEVASTOPOL, SMOLENSK, STALINGRAD, TUAPSE, KREMLIN, MOSCOW, isMoscow, type VpCity } from './places';
 export { axisVpCities, holder, moscowAxisHexes, moscowFallen, updateControl } from './control';
-export { panjeHexes, winter41Initial, type Winter41 } from './winter41';
+export { panjeHexes, winter41Initial, FROST_CMD, frostSwaps, frostTodo, type Winter41 } from './winter41';
 export { bindCbMap } from './area';
 export { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, ARRIVAL_SOUTH_CMD, arrivalAuto, arrivalMust, arrivalsBlock, arrivalLimitProblem, arrivalTargets, arrivalUsed, isArrivalPick } from './arrivals';
 export { cbLimitedEntries } from './entry';
@@ -249,7 +249,7 @@ export const CBGB2_RULES: GameRules = {
   // 자유 배치 (freeSetup.ts): 책의 조건을 아는 시나리오는 다 놓아야 그 진영의 배치를 마친다. 자동 배치는 조건에 맞는 헥스에 고르게
   autoSetupMapFirst: true, // 항공기 자동 배치: 지도 위 기지 먼저, 니콜라예프·남쪽 끝 박스는 다 찼을 때만
   setupBlock: (s, side) => freeSetupBlock(s, side),
-  titleTodos: (s, ctx) => [...freeSetupTodo(s), ...arrivalsTodo(s), ...emergencyTodo(s), ...mainEffortTodo(s), ...railGunTodo(s, ctx), ...doraTodo(s, ctx)],
+  titleTodos: (s, ctx) => [...freeSetupTodo(s), ...arrivalsTodo(s), ...emergencyTodo(s), ...mainEffortTodo(s), ...railGunTodo(s, ctx), ...doraTodo(s, ctx), ...frostTodo(s)],
   // 증원표의 증원 박스 옆 설명 (1.8): 그 진영의 증원이 지금 들어올 수 있는 곳 — 가장자리, 열린 진입 도시, 소련은 제한 진입점의 한도와 남쪽 끝 박스
   arrivalWhere(s, box, side) {
     const map = cbMap();
@@ -282,6 +282,7 @@ export const CBGB2_RULES: GameRules = {
     if (id === ARRIVAL_SOUTH_CMD) { arrivalToSouthBox(s, String(args[0] ?? '')); return; } // 1.8b 6
     if (id === ARRIVAL_DECLINE_CMD) { arrivalDecline(s, String(args[0] ?? '')); return; } // 선택 증원 받지 않기
     if (id === MAIN_EFFORT_CMD) { cbPlanMainEffort(s, args[0] === 'axis' ? 'axis' : 'allied', String(args[1] ?? '')); return; } // 1.5a 다음 달 주공
+    if (id === FROST_CMD) { frostSwap(s, String(args[0] ?? ''), String(args[1] ?? '')); return; } // 2.3c 동상 손실을 분견 연대로
     if (id === DORA_CMD) { doraDeploy(s, ctx); return; } // 1.12h 도라를 전투 모드로
     if (id === RAILGUN_CMD) { railGunMove(s, ctx, String(args[0] ?? ''), String(args[1] ?? '')); return; } // 1.12g 열차포의 철도 이동
     if (id === EMERGENCY_CMD) { emergencyRelease(s, String(args[0] ?? ''), String(args[1] ?? '')); return; } // 1.14 비상 증원 방출

@@ -15,7 +15,7 @@ import { currentRE, isCombatUnit, effectiveAR, effectiveMA, onMap } from '../src
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { actingSide as actingSideOf, currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, RAILGUN_CMD, DORA_CMD, DORA_TURNS, doraProblem, cbDate, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, FROST_CMD, frostSwaps, RAILGUN_CMD, DORA_CMD, DORA_TURNS, doraProblem, cbDate, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, arrivalSupplyProblem, arrivalMust, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
@@ -3278,6 +3278,32 @@ describe('1941–42년 겨울 (2.3)', () => {
     expect(cbMarkers(build('cbgb2-gbii-7-3')).winter41).toMatchObject({ trucks: true, frost: true, engines: true });
     expect(winter41Initial(1942, 6)).toMatchObject({ engines: true });
   });
+  it('2.3c 동상 손실을 분견 연대에서 대신 잃기: 그 턴 동안 5헥스 안의 같은 나라 분견 연대로 옮기면 연대가 제거되고 사단의 스텝이 돌아온다', () => {
+    const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
+    const div = s.units.find((u) => u.side === 'axis' && u.nationality === 'German' && onMap(u) && u.kind === 'combat' && u.steps >= 3 && u.stepsLost === 0 && /\bID\b/.test(u.name))!;
+    expect(div).toBeTruthy();
+    // 동상으로 한 스텝 잃은 것으로 적는다
+    div.stepsLost = 1;
+    cbMarkers(s).winter41!.frostHits = [{ id: div.id, hex: div.hex!, turn: s.pos.turn }];
+    // 5헥스 안에 분견 연대가 없으면 할 일이 없다
+    for (const u of s.units) if (u.breakdown) { u.dead = true; u.hex = null; }
+    expect(frostSwaps(s)).toEqual([]);
+    expect(CBGB2_RULES.titleTodos!(s, ctx).some((t) => /동상/.test(t.text))).toBe(false);
+    const mk = (id: string, nationality: string, hex: string) => ({ ...structuredClone(div), id, name: 'Ge AR4 Breakdown Rgt', nationality, hex, breakdown: true, steps: 1, stepsLost: 0, dead: false });
+    const near = hexes.find((h) => h.id.startsWith('GB ') && hexDistance(h.id, div.hex!) === 5)!.id, far = hexes.find((h) => h.id.startsWith('GB ') && hexDistance(h.id, div.hex!) === 6)!.id;
+    s.units.push(mk('BD1', 'German', near), mk('BD2', 'German', far), mk('BD3', 'Hungarian', div.hex!));
+    expect(frostSwaps(s).map((x) => x.regiments.map((r) => r.id))).toEqual([['BD1']]); // 6헥스·다른 나라는 안 됨
+    const todo = CBGB2_RULES.titleTodos!(s, ctx).find((t) => /동상/.test(t.text))!;
+    expect(todo.more!.buttons[0]!.cmd).toBe(FROST_CMD);
+    expect(() => applyCommand(ctx, s, cmd('titleCmd', FROST_CMD, div.id, 'BD2'))).toThrow(/5헥스 안/);
+    const s2 = applyCommand(ctx, s, cmd('titleCmd', FROST_CMD, div.id, 'BD1'));
+    expect(s2.units.find((u) => u.id === div.id)!.stepsLost).toBe(0);
+    expect(s2.units.find((u) => u.id === 'BD1')!.dead).toBe(true);
+    expect(frostSwaps(s2)).toEqual([]);
+    // 다음 턴에는 못 옮긴다
+    expect(frostSwaps({ ...s, pos: { ...s.pos, turn: s.pos.turn + 1 } })).toEqual([]);
+  });
+
   it('날씨가 처음 나온 턴에 한 번씩: 수레 징발 → 트럭 소모·동상 → 얼어붙은 엔진', () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1'))); // 1941년 10월 1일, GBII 지도
     const feat = CB_FEATURES.find((f) => f.name.startsWith('2.3'))!;

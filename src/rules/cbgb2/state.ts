@@ -122,7 +122,7 @@ export interface CbMarkers {
   /** 3.5k·1.13b: 독일이 돈 강 북쪽(EatG C7.26–C46.07)으로 건넜다고 플레이어가 표시함 (한 번 켜지면 끝까지) */
   donCrossed?: boolean;
   /** 2.3 1941–42년 겨울 사건의 진행 (winter41.ts) */
-  winter41?: { panje: string[]; mudSeen: boolean; trucks: boolean; frost: boolean; engines: boolean };
+  winter41?: { panje: string[]; mudSeen: boolean; trucks: boolean; frost: boolean; engines: boolean; frostHits?: Array<{ id: string; hex: HexId; turn: number }> };
   /** 점유 추적 (control.ts): 헥스 → 가진 쪽 */
   control?: Record<HexId, Side>;
   /** 4.7 모스크바 함락 효과가 켜져 있다고 알린 상태 */

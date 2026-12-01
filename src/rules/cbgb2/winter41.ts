@@ -5,12 +5,12 @@
 //   2.3d 얼어붙은 엔진 (첫 보통·강한 결빙)               — 추축 노란 기호(기갑류) 유닛마다 주사위, 1–2면 제거
 // 2.3a·b는 1941년 12월 29일까지 안 일어났으면 그 턴에 실행. 1942년 1월 뒤에 시작하는 시나리오는 모두 끝난 것으로 본다.
 
-import type { GameState } from '../../engine/game';
-import { logp } from '../../engine/game';
+import type { GameState, TitleTodo } from '../../engine/game';
+import { logp, RuleError } from '../../engine/game';
 import { d6 } from '../../engine/rng';
 import { loseStep } from '../../engine/supply';
 import { onMap, type Unit } from '../../engine/units';
-import type { HexId } from '../../engine/hexgrid';
+import { hexDistance, type HexId } from '../../engine/hexgrid';
 import { cbMap, cbOutsideArea } from './area';
 import { cbDate } from './calendar';
 import { holder } from './control';
@@ -18,7 +18,7 @@ import { cbMarkers, cbPeek, cbScenario } from './state';
 import type { CbFeature } from './feature';
 import type { CbWeather } from './weather';
 
-export interface Winter41 { /** 끝난 수레 징발: '북부:약한 진창' 등 */ panje: string[]; mudSeen: boolean; trucks: boolean; frost: boolean; engines: boolean }
+export interface Winter41 { /** 끝난 수레 징발: '북부:약한 진창' 등 */ panje: string[]; mudSeen: boolean; trucks: boolean; frost: boolean; engines: boolean; /** 2.3c 동상으로 스텝을 잃은 사단 (그 턴 동안 5헥스 안의 분견 연대로 손실을 옮길 수 있다) */ frostHits?: Array<{ id: string; hex: HexId; turn: number }> }
 
 /**
  * 시나리오 시작 날짜로 본 처음 상태 (GBII 시나리오 책의 Special Rules: 1941년 11월 15일 시작 = 2.3a·b·c 적용됨,
@@ -130,11 +130,11 @@ function afterWeather(s: GameState, w: CbWeather): string[] {
     for (const u of [...s.units]) {
       if (!isInfDivision(u) || u.dead || !onMap(u)) continue;
       n++;
-      if (d6(s.rng) <= 3) { loseStep(s, u); hit.push(u.name); }
+      if (d6(s.rng) <= 3) { (w41.frostHits ??= []).push({ id: u.id, hex: u.hex!, turn: s.pos.turn }); loseStep(s, u); hit.push(u.name); }
     }
     lines.push(`동상 → 사단 ${hit.length}개가 1스텝 손실`);
     if (hit.length) lines.push(`· ${hit.slice(0, 8).join(', ')}${hit.length > 8 ? ` … 외 ${hit.length - 8}개` : ''}`);
-    if (hit.length) lines.push('▶ (선택) 동상 손실을 5헥스 안의 분견 연대에서 대신 잃게 하려면 직접 고치기');
+    if (hit.length && frostSwaps(s).length) lines.push(`▶ (선택) 동상 손실을 5헥스 안의 분견 연대에서 대신 잃기 — 할 일 칸의 버튼 (이번 턴 동안, 사단 ${frostSwaps(s).length}개)`);
     lines.push(`※ 동상 (2.3c): 추축 보병 사단 ${n}개마다 주사위, 1–3이면 1스텝 손실`);
     logp(s, `2.3c 동상: 사단 ${n}개 굴림 → ${hit.length}개가 1스텝 손실`);
   }
@@ -160,6 +160,51 @@ function afterWeather(s: GameState, w: CbWeather): string[] {
     logp(s, `2.3d 얼어붙은 엔진: ${n}개 굴림 → ${hit.length}개 제거`);
   }
   return lines;
+}
+
+// ---------------- 2.3c 동상 손실을 분견 연대에서 대신 잃기 ----------------
+
+export const FROST_CMD = 'cbFrostSwap';
+export const FROST_RANGE = 5;
+/** 이번 턴에 동상으로 스텝을 잃은 사단과, 그 5헥스 안에 살아 있는 같은 나라 분견 연대 */
+export function frostSwaps(s: GameState): Array<{ div: Unit; hex: HexId; regiments: Unit[] }> {
+  const hits = (cbPeek(s)?.winter41?.frostHits ?? []).filter((h) => h.turn === s.pos.turn);
+  const out: Array<{ div: Unit; hex: HexId; regiments: Unit[] }> = [];
+  for (const h of hits) {
+    const div = s.units.find((u) => u.id === h.id);
+    if (!div || div.stepsLost < 1) continue;
+    const regiments = s.units.filter((u) => u.side === 'axis' && u.breakdown && !u.dead && onMap(u) && (u.nationality ?? 'German') === (div.nationality ?? 'German') && hexDistance(u.hex!, h.hex) <= FROST_RANGE);
+    if (regiments.length) out.push({ div, hex: h.hex, regiments });
+  }
+  return out;
+}
+/** 사단의 동상 손실을 분견 연대 하나로 옮긴다: 연대를 제거하고 사단의 스텝을 되돌린다 */
+export function frostSwap(s: GameState, divId: string, regId: string): void {
+  const x = frostSwaps(s).find((o) => o.div.id === divId);
+  if (!x) throw new RuleError('이번 턴에 동상으로 스텝을 잃은 사단이 아니거나, 5헥스 안에 분견 연대가 없음 (2.3c)');
+  const reg = x.regiments.find((u) => u.id === regId);
+  if (!reg) throw new RuleError('그 사단에서 5헥스 안의 같은 나라 분견 연대가 아님 (2.3c)');
+  const from = reg.hex;
+  loseStep(s, reg);
+  x.div.stepsLost -= 1;
+  if (x.div.dead) { x.div.dead = false; x.div.hex = x.hex; } // 마지막 스텝을 잃어 제거됐던 사단은 그 자리로
+  const w41 = cbMarkers(s).winter41!;
+  w41.frostHits = (w41.frostHits ?? []).filter((h) => h.id !== divId);
+  logp(s, `2.3c 동상: ${x.div.name}의 손실을 분견 연대 ${reg.name} (${from})에서 대신 잃음`);
+}
+/** 할 일 칸: 동상이 난 턴 동안, 손실을 분견 연대로 옮길 수 있는 사단마다 버튼 */
+export function frostTodo(s: GameState): TitleTodo[] {
+  if (s.over || s.pending) return [];
+  const xs = frostSwaps(s);
+  if (!xs.length) return [];
+  const short = (n: string) => n.replace(/^(Ge|Axis|Hun|Ru|It) /, '');
+  return [{
+    side: 'axis',
+    text: `동상 손실을 분견 연대에서 대신 잃을 수 있음 — 사단 ${xs.length}개 (2.3c, 이번 턴 동안 · 안 해도 됨)`,
+    note: '동상으로 잃은 스텝은 그 사단에서 5헥스 안의 분견 연대에서 대신 잃을 수 있다. 고르면 그 분견 연대가 제거되고 사단의 스텝이 돌아온다.',
+    buttons: [],
+    more: { label: '동상 손실 옮기기', buttons: xs.map((x) => ({ label: `${short(x.div.name)} (${x.hex})`, cmd: FROST_CMD, args: [x.div.id, { pick: 'choice' as const, title: `${short(x.div.name)} 대신 잃을 분견 연대`, choices: x.regiments.map((r): [string, string] => [`${short(r.name)} (${r.hex})`, r.id]) }], hexes: [x.hex] })) },
+  }];
 }
 
 export const winter41Feature: CbFeature = { name: '2.3 1941–42년 겨울', afterWeather };
