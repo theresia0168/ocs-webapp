@@ -64,6 +64,8 @@ function densityRE(units: Unit[]): number {
 }
 
 export interface BarrageOpts {
+  /** 낸 보급 한 줄 (포격 창 '준비'에 보임) */
+  supply?: string;
   fireType: FireType;
   spotted: boolean;
   /** 관측자가 없는 이유 (기록·전투 창용, noSpotterReason) */
@@ -132,12 +134,13 @@ export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targe
   else if (res === '1/2') {
     const die = d6(s.rng);
     if (die >= 4) { dgAll(); waits = takeLoss(1, '포격 1/2'); effect = `1/2 (주사위 ${die}: 1스텝 + DG)`; } else { effect = `1/2 (주사위 ${die}: DG만)`; dgAll(); }
-  } else if (/^\d$/.test(res)) { dgAll(); waits = takeLoss(Number(res), `포격 ${res}`); }
+  } else if (/^\d$/.test(res)) { dgAll(); waits = takeLoss(Number(res), `포격 ${res}`); effect = `${res}스텝 손실 + DG`; } // 차트: 숫자 = 그만큼 잃고 DG
+  else if (res === 'DG') effect = 'DG — 헥스의 전투 유닛 모두';
   if (waits) effect += ' — 잃을 유닛은 목표 쪽이 고름 (10.0a)';
   // 18.6a H: 이 포격으로 방어 유닛이 모두 없어졌으면 기록 (그 헥스로의 해안 강습은 ALT로 해결)
   else if (!combatUnitsAt(s, hex, targetSide).length) (s.barrageClearedHexes ??= []).push(hex);
   const line = `포격 ${hex}: 포격력 ${+strength.toFixed(2)}, 열 ${colLabel(col)}${notes.length ? ' (' + notes.join(', ') + ')' : ''}, 굴림 ${r.total} → ${effect === '-' ? '효과 없음' : effect}${spotWhy ? ` · 관측 없음: ${spotWhy}` : ''}`;
-  s.lastBarrage = { id: s.log.length, hex, side: otherSide(targetSide), fire: o.fireType === 'naval' ? 'naval' : o.fireType === 'air' ? 'air' : 'artillery', target: 'units', firers: o.firers ?? [], strength, startCol: colLabel(startCol), shifts: notes, col: colLabel(col), dice: [...r.dice], result: res, effect: effect === '-' ? '효과 없음' : effect, spotted, ...(spotWhy ? { spotWhy } : {}) };
+  s.lastBarrage = { id: s.log.length, hex, side: otherSide(targetSide), fire: o.fireType === 'naval' ? 'naval' : o.fireType === 'air' ? 'air' : 'artillery', target: 'units', firers: o.firers ?? [], strength, startCol: colLabel(startCol), shifts: notes, col: colLabel(col), dice: [...r.dice], result: res, effect: effect === '-' ? '효과 없음' : effect, spotted, ...(spotWhy ? { spotWhy } : {}), ...(o.supply ? { supply: o.supply } : {}) };
   logp(s, line);
   return line;
 }
@@ -270,12 +273,13 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
     s.caches![side] -= shells;
     shellNote = `보급 캐시 ${shells}개 (Shells, ${hq} — 21.10a) ${fmtTokens(Math.min(cost, 2 * shells))}`;
   }
-  logp(s, pay > 0 ? payBarrageSupply(s, ctx, firers, pay, plan) + (shellNote ? ` + ${shellNote}` : '') : `포격 보급 ${fmtTokens(cost)}: ${shellNote}`);
+  const supLine = pay > 0 ? payBarrageSupply(s, ctx, firers, pay, plan) + (shellNote ? ` + ${shellNote}` : '') : `포격 보급 ${fmtTokens(cost)}: ${shellNote}`;
+  logp(s, supLine);
   for (const u of firers) u.fired = true;
   s.barragedHexes.push(hex);
   const forceNoSpot = !!free?.noSpotter;
   if (target === 'units') {
-    resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: !forceNoSpot && hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), spotNote: forceNoSpot ? free!.why : noSpotterReason(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), firers: firers.map((u) => u.name), ...(fixed?.noShifts ? { noShifts: fixed.why ?? '' } : {}) });
+    resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { supply: supLine, fireType: 'artillery', spotted: !forceNoSpot && hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), spotNote: forceNoSpot ? free!.why : noSpotterReason(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), firers: firers.map((u) => u.name), ...(fixed?.noShifts ? { noShifts: fixed.why ?? '' } : {}) });
     // 타이틀의 결과 뒤 처리 (예: 도라 — 숫자 결과만큼 진지 레벨을 깎음)
     const res = s.lastBarrage?.result ?? '';
     const extra = ctx.rules.afterBarrage?.(s, ctx, { side, firers, hex, target: 'units', result: res, steps: /^\d$/.test(res) ? Number(res) : 0 });

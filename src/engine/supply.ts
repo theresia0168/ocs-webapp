@@ -397,8 +397,9 @@ export function payBarrageSupply(s: GameState, ctx: Ctx, firers: Unit[], cost: n
     const { direct, hqs } = barrageSupplySources(s, ctx, firers);
     const how = ids.length === 1 && direct.some((d) => d.id === ids[0]) ? '직접 보급' : hqs.some((h) => ids.every((id) => h.dumps.some((d) => d.id === id))) ? '사령부 보급' : null;
     if (!how) throw new RuleError('포격 보급은 모든 포병이 직접 닿는 저장소 하나, 또는 모두에게 던지는 사령부 하나를 거친 저장소에서만 (10.1b)');
+    const where = ids.map((id) => { const d = s.dumps.find((x) => x.id === id)!; return `${dumpHex(s, d) ?? '?'} ${fmtTokens(plan[id]!)}`; }).join(', ');
     for (const id of ids) { const d = s.dumps.find((x) => x.id === id)!; if (!d.unlimited) d.tokens -= plan[id]!; }
-    return `포격 보급 ${fmtTokens(cost)} (${how})`;
+    return `포격 보급 ${fmtTokens(cost)} (${how} — ${where})`;
   }
   const per = firers.map((u) => accessibleDumps(s, ctx, side, u.hex!, u));
   // A) 모두가 직접 보급할 수 있는 보급 저장소 하나
@@ -406,7 +407,7 @@ export function payBarrageSupply(s: GameState, ctx: Ctx, firers: Unit[], cost: n
     if (a.via || a.dump.tokens < cost) continue;
     if (per.every((list) => list.some((x) => !x.via && x.dump.id === a.dump.id))) {
       a.dump.tokens -= cost;
-      return `포격 보급 ${fmtTokens(cost)} (직접 보급)`;
+      return `포격 보급 ${fmtTokens(cost)} (직접 보급 — ${dumpHex(s, a.dump) ?? '?'} 저장소)`;
     }
   }
   // B) 모두에게 던질 수 있는 HQ 하나 (그 HQ는 여러 보급 저장소에서 받을 수 있음)
@@ -414,7 +415,8 @@ export function payBarrageSupply(s: GameState, ctx: Ctx, firers: Unit[], cost: n
   for (const hq of hqIds) {
     if (!per.every((list) => list.some((x) => x.via === hq))) continue;
     const dumps: Dump[] = [...new Set((per[0] ?? []).filter((x) => x.via === hq).map((x) => x.dump))];
-    if (payTokens(dumps.map((d) => ({ dump: d, via: hq })), cost)) return `포격 보급 ${fmtTokens(cost)} (사령부 보급)`;
+    const before = new Map(dumps.map((d) => [d.id, d.tokens]));
+    if (payTokens(dumps.map((d) => ({ dump: d, via: hq })), cost)) { const used = dumps.filter((d) => d.tokens !== before.get(d.id)).map((d) => `${dumpHex(s, d) ?? '?'} ${fmtTokens(before.get(d.id)! - d.tokens)}`).join(', '); return `포격 보급 ${fmtTokens(cost)} (사령부 ${s.units.find((u) => u.id === hq)?.hex ?? '?'} 보급 — ${used})`; }
   }
   throw new RuleError(`포격 보급 ${fmtTokens(cost)}을 한 HQ·보급 저장소에서 낼 수 없음 (10.1b)`);
 }
