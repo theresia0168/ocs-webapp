@@ -2241,7 +2241,7 @@ function barragePanel(t: BarrageTarget, side: Side): string {
     })() : '')
     + (mixA || mixS ? '<div class="bad">진영이 섞여 있음 — 한 포격에는 같은 진영만 (Sicily II 1.8a). 한쪽 체크를 푸세요</div>' : '')
     + (sRows ? `<div class="muted">함선 (지상 목표는 게임 턴당 1번, 18.3a B)</div>${sRows}` : '')
-    + (ships.length ? `<div>함포 포격력 <b>${sStr}</b> (보급 필요 없음)</div><div class="btns">${btn(`${t.hex} 함포 포격 (${ships.length})`, 'nav:units')}${btn('함포: 항구', 'nav:port')}${btn('함포: 기지', 'nav:airbase')}${enemyShips.map((x) => btn(`대함: ${x.name}`, `nav:ship:${x.id}`)).join('')}</div>` : '')
+    + (ships.length ? `<div>함포 포격력 <b>${sStr}</b> (보급 필요 없음)</div><div class="btns">${btn(`${t.hex} 함포 포격 시작 ▶ (${ships.length})`, 'brstep:1:nav', '포격력 → 열 이동을 본 뒤 굴림 단계에서 주사위를 굴림')}${btn('함포: 항구', 'nav:port')}${btn('함포: 기지', 'nav:airbase')}${enemyShips.map((x) => btn(`대함: ${x.name}`, `nav:ship:${x.id}`)).join('')}</div>` : '')
     + `<div class="btns">${btn('목표 취소', 'atkcancel')}</div>`;
 }
 
@@ -3071,10 +3071,10 @@ function renderBarrageWindow(el: HTMLElement): boolean {
 
 /** 포격 판정 창 ① 준비: 쏠 포병·함선, 보급원 표(지도 경로), 포격 버튼 — 쏘면 같은 창이 포격력 → 열 → 굴림 → 결과로 이어짐 */
 /** 포격 창의 단계: 준비(보급원) 뒤 포격력 → 열 이동을 굴리기 전에 보여 주고, '굴림' 단계에서 주사위 (key가 바뀌면 준비로) */
-let brSteps: { key: string; n: number } | null = null;
+let brSteps: { key: string; n: number; nav?: boolean } | null = null;
 /** 다음 포격 결과 창은 굴림 칸부터 (포격력·열 이동은 준비 창에서 이미 봄) */
 let brSkip = false;
-function brKey(): string { return `${selHex}|${[...sel].sort().join(',')}|${JSON.stringify(supPlan)}|${shellsN}|${shellStr}`; }
+function brKey(): string { return `${selHex}|${[...sel].sort().join(',')}|${[...selShip].sort().join(',')}|${JSON.stringify(supPlan)}|${shellsN}|${shellStr}`; }
 /** 쏘기 전에 포격력·열 이동을 미리 (판의 복사본에 명령을 내 보고 굴림 전 값만 씀 — 주사위 값은 버림) */
 function brPreview(): NonNullable<GameState['lastBarrage']> | string {
   const bt = selHex ? barrageTargets().get(selHex) : undefined;
@@ -3082,7 +3082,7 @@ function brPreview(): NonNullable<GameState['lastBarrage']> | string {
   const ids = bt.arts.filter((u) => sel.has(u.id)).map((u) => u.id);
   const bplan = supPlan && supKey === `B|${selHex}|${ids.join(',')}` ? supPlan : undefined;
   try {
-    const g2 = applyCommand(ctx, cloneState(game), cmd('artillery', ids, selHex!, 'units', bplan, shellsN, shellsN && shellStr !== null ? shellStr : undefined));
+    const g2 = applyCommand(ctx, cloneState(game), brSteps?.nav ? cmd('naval', bt.ships.filter((x) => selShip.has(x.id)).map((x) => x.id), selHex!, 'units') : cmd('artillery', ids, selHex!, 'units', bplan, shellsN, shellsN && shellStr !== null ? shellStr : undefined));
     return g2.lastBarrage ?? '포격 결과 없음';
   } catch (e) { return e instanceof Error ? e.message : String(e); }
 }
@@ -3106,12 +3106,12 @@ function renderBarragePrep(el: HTMLElement): boolean {
       const bx = barrageStepBoxes(pv).slice(0, 2);
       const n = brSteps.n;
       const flowSteps = flow.map((nm, i) => `<span class="${i < n ? 'done' : i === n ? 'cur' : ''}">${i < n ? '✓ ' : ''}${i + 1}. ${nm}</span>`).join('<i>›</i>');
-      el.innerHTML = `<div class="afh"><b>💥 포격 → ${hexLink(bt.hex)}</b><span>10.0a · 10.1</span></div>`
+      el.innerHTML = `<div class="afh"><b>💥 ${brSteps.nav ? '함포 사격' : '포격'} → ${hexLink(bt.hex)}</b><span>${brSteps.nav ? '18.3' : '10.0a · 10.1'}</span></div>`
         + `<div class="afflow">${flowSteps}</div>`
         + `<div class="afstat">${n < 3 ? "'다음'을 눌러 한 단계씩 — 주사위는 굴림 단계에서" : '④ 굴림 — 주사위를 굴리면 결과가 나옵니다'}</div>`
         + `<div class="afzone" style="max-width:560px;margin:0 auto;width:100%">${bx.slice(0, n).map((x) => x.html).join('')}`
         + (n >= 3 ? `<div class="afstep"><div class="aflbl">포격표 굴림 (주사위 2개)</div><div class="afdice">${dieHTML(0, 'idle')}${dieHTML(0, 'idle')}</div></div>` : '')
-        + `<div class="afbtns">${btn('← 준비로', 'brstep:0')}${n < 3 ? btn(`다음 ▶ ${['', '열 이동', '굴림'][n]}`, `brstep:${n + 1}`) : btn('🎲 주사위 굴리기', 'art:units')}</div></div>`;
+        + `<div class="afbtns">${btn('← 준비로', 'brstep:0')}${n < 3 ? btn(`다음 ▶ ${['', '열 이동', '굴림'][n]}`, `brstep:${n + 1}`) : btn('🎲 주사위 굴리기', brSteps.nav ? 'nav:units' : 'art:units')}</div></div>`;
     }
   }
   return true;
@@ -4411,8 +4411,8 @@ async function onAct(a: string): Promise<void> {
       }
       render(); break;
     }
-    case 'brstep': { const n = Number(x); brSteps = n > 0 ? { key: brKey(), n } : null; render(); break; }
-    case 'nav': run(cmd('naval', [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); break;
+    case 'brstep': { const n = Number(x); brSteps = n > 0 ? { key: brKey(), n, nav: y === 'nav' || (n > 1 && !!brSteps?.nav) } : null; render(); break; }
+    case 'nav': brSkip = x === 'units' && !!brSteps; run(cmd('naval', [...selShip], selHex!, x === 'ship' ? { shipId: y! } : (x as 'units'))); brSteps = null; render(); break;
     case 'air': {
       // 임무를 먼저 고르고, 지도에서 목표를 고름 — 갈 수 있는 목표(항속·목표 조건)만 강조. 기지 이동·항공 수송은 오프맵 기지 박스도
       const type = x as MissionType, ids = [...selAir];
