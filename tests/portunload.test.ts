@@ -126,6 +126,37 @@ describe('도착 전 증원 (13.6)', () => {
   });
 });
 
+describe('함선 피해 (18.3d)', () => {
+  type Sh = GameState['ships'][number];
+  const ship = (dg: boolean, damaged = false): Sh => ({ id: 'X', name: '시험함', side: 'allied', kind: 'warship', hex: '10.10', dead: false, damaged, dg, protection: 1, barrage: 10 } as unknown as Sh);
+  const fire = async (seed: number, t: Sh, strength = 12) => { const { antiShip } = await import('../src/engine/barrage'); const s = { rng: { seed }, log: [], ships: [t] } as unknown as GameState; antiShip(s, t, strength, 0); return s.log.join(' '); };
+  it('DG 상태에서 피격 = 피격 + (DG+DG → 피격): 멀쩡한 함선도 한 번에 격침', async () => {
+    let seen = false;
+    for (let seed = 1; seed < 3000 && !seen; seed++) {
+      const a = ship(false); await fire(seed, a);
+      if (!(a.damaged && !a.dead)) continue; // DG 없을 때 피격 하나만 나온 굴림
+      const b = ship(true); const log = await fire(seed, b);
+      expect(b.dead).toBe(true);
+      expect(log).toMatch(/DG 상태라/);
+      seen = true;
+    }
+    expect(seen).toBe(true);
+  });
+  it('DG 상태에서 DG 결과(1/2의 실패 포함) = 피격 하나, 그 피격의 DG가 다시 붙음', async () => {
+    let seen = false;
+    for (let seed = 1; seed < 3000 && !seen; seed++) {
+      const a = ship(false); await fire(seed, a, 4);
+      if (!(a.dg && !a.damaged)) continue; // DG 없을 때 DG만 나온 굴림
+      const b = ship(true); await fire(seed, b, 4);
+      expect(b.damaged).toBe(true); expect(b.dead).toBe(false); expect(b.dg).toBe(true);
+      const c = ship(true, true); await fire(seed, c, 4);
+      expect(c.dead).toBe(true);
+      seen = true;
+    }
+    expect(seen).toBe(true);
+  });
+});
+
 describe('항공 보충 (13.5f)', () => {
   it('Air 1개 = 2스텝 — 1스텝 손실기 둘을 고치고, 남은 스텝은 같은 페이즈에', async () => {
     const { rebuildAircraft } = await import('../src/engine/reinforce');

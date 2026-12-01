@@ -329,18 +329,28 @@ export function antiShip(s: GameState, target: GameState['ships'][number], stren
   let col = Math.max(0, Math.min(BARRAGE_COLUMNS.length - 1, colIndex(BARRAGE_COLUMNS, strength) + shift));
   const r = roll2d6(s.rng);
   const res = BARRAGE_TABLE[r.total - 2]![col]!;
-  const hit = () => {
+  // 18.3d: 피격 = 손상면(두 번째는 격침) + DG 결과. DG 결과는 첫 번째면 마커만, 두 번째면 마커를 떼고 피격 하나
+  //   그래서 DG 상태에서 맞은 피격은 피격 + (DG+DG → 피격) = 두 번 피격이 된다
+  let hits = 0;
+  const hit = (): void => {
+    if (target.dead) return;
+    hits++;
     if (target.kind === 'landingCraft') {
       target.capacity = Math.max(0, (target.capacity ?? 1) - 1);
       if (!target.capacity) { target.dead = true; target.hex = null; }
     } else if (target.damaged) { target.dead = true; target.hex = null; }
     else { target.damaged = true; if (!isMultiShip(target)) target.slow = true; } // 18.1f: 여러 척 카운터는 손상돼도 정상 속도
-    target.dg = true;
+    if (!target.dead) dg();
   };
-  let eff = '효과 없음';
-  if (res === 'DG' || res === '[1/2]') { if (target.dg) { target.dg = false; hit(); eff = '두 번째 DG → 피격'; } else { target.dg = true; eff = 'DG'; } }
-  else if (res === '1/2') { if (d6(s.rng) >= 4) { hit(); eff = '피격'; } else { target.dg = true; eff = 'DG'; } }
-  else if (/^\d$/.test(res)) { for (let i = 0; i < Number(res); i++) hit(); eff = `${res} 피격`; }
+  const dg = (): void => {
+    if (target.dead) return;
+    if (target.dg) { target.dg = false; hit(); } else target.dg = true;
+  };
+  const wasDg = !!target.dg;
+  if (res === 'DG' || res === '[1/2]') dg();
+  else if (res === '1/2') { if (d6(s.rng) >= 4) hit(); else dg(); }
+  else if (/^\d$/.test(res)) { for (let i = 0; i < Number(res); i++) hit(); }
+  const eff = hits ? `${hits} 피격${wasDg ? ' (DG 상태라 DG가 피격으로)' : ''}` : target.dg ? 'DG' : '효과 없음';
   logp(s, `대함 포격 → ${target.name}: 포격력 ${+strength.toFixed(2)}, 굴림 ${r.total} → ${eff}${target.dead ? ' (격침)' : ''} (18.3)`);
 }
 
