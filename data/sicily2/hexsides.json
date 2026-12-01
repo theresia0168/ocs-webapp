@@ -1128,6 +1128,7 @@
     {"id": "56.30~56.31", "hexes": ["56.30", "56.31"], "road": true, "railroad": true},
     {"id": "56.31~56.32", "hexes": ["56.31", "56.32"], "road": true, "railroad": true},
     {"id": "56.32~56.33", "hexes": ["56.32", "56.33"], "track": true},
+    {"id": "56.32~57.33", "hexes": ["56.32", "57.33"], "railroad": true, "note": "지도 에라타 — Messina 항구 철도"},
     {"id": "56.33~57.34", "hexes": ["56.33", "57.34"], "track": true},
     {"id": "56.34~57.34", "hexes": ["56.34", "57.34"], "track": true},
     {"id": "57.09~57.10", "hexes": ["57.09", "57.10"], "road": true, "railroad": true},

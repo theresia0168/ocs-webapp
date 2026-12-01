@@ -12,6 +12,7 @@ import type { Ctx } from '../src/engine/supply';
 import { buildSicily2Scenario } from '../src/scenarios/sicily2-build';
 import { shipsDone } from './sicily2-helpers';
 import { PLAYER_TURN } from '../src/engine/sequence';
+import { stepCost } from '../src/engine/movement';
 
 const read = (p: string) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf-8'));
 
@@ -84,6 +85,14 @@ describe('QA s7 수정 — Sicily II', () => {
     ex.pos.stepIndex = PLAYER_TURN.findIndex((x) => x.id === 'cb.combat');
     const r = applyCommand(ctx, ex, cmd('titleCmd', 'emptyAttack', u.id, base.hex));
     expect(r.airbases.find((b) => b.hex === base.hex)?.side).toBe('allied');
+  });
+
+  it('지도 에라타: Messina 항구 57.33 ↔ 56.32 철도 — 트럭·궤도 유닛도 오갈 수 있음 (6.2c)', () => {
+    for (const m of ['truck', 'track'] as const) {
+      expect(stepCost(map, '57.33', '56.32', m)).not.toBeNull();
+      expect(stepCost(map, '56.32', '57.33', m)).not.toBeNull();
+    }
+    expect(stepCost(map, '57.33', '57.34', 'truck')).toBeNull(); // 다른 쪽(산악, 도로 없음)은 그대로
   });
 
   it('시나리오 5: 남겨 둔 상륙정은 그 턴 돌파 페이즈에도 Floating Forces 박스에서 실을 수 있음, 2턴부터는 3.2b대로', () => {
