@@ -6,7 +6,7 @@ import type { HexId } from '../../engine/hexgrid';
 import { hexDistance } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import type { Side } from '../../engine/units';
-import { cbScenario, type CbArea } from './state';
+import { cbPeek, cbScenario, type CbArea } from './state';
 import { applyCbPlaces, cbPortAt, SOUTH_EDGE_STARS } from './places';
 import { installCbWeatherTerrain } from './weather';
 import { installCbWater } from './water';
@@ -271,4 +271,10 @@ export function cbBaseSupplySources(s: GameState, map: MapData, side: Side): Hex
     for (const [hex, p] of Object.entries(s.ports)) if (p.owner === side && cbPortCapacityT(map, hex, p.hits) >= 4) out.add(hex);
   }
   return [...out];
+}
+
+/** 4.5: 스탈린이 이 판의 지도 위에 있으면 그 헥스 (포획·지도 밖·이 판이 쓰지 않는 지도면 null) — 재건 때 사령부 노릇을 한다 */
+export function cbStalinHex(s: GameState): string | null {
+  const st = cbPeek(s)?.stalin;
+  return st?.hex && !st.captured && /^(GB|EatG|CB) /.test(st.hex) && !cbOutsideArea(st.hex, s) ? st.hex : null;
 }

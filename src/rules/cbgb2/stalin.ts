@@ -2,18 +2,25 @@
 //   - 스탈린(과 정부)은 모스크바 크렘린에서 시작한다. 보통 이동은 못 하고, 소련이 철도 수송량 5 SP를 써서 도시 헥스에서 도시 헥스로 피난시킬 수 있다.
 //     피난할 때마다 독일이 전략 승리 점수 1점.
 //   - 전투력이 없고 보급도 쓰지 않는다. 독일 공격 가능 유닛이 그 헥스에 들어가면 포획.
-//   - 유닛 재건 때 사령부 노릇을 할 수 있다 — 아직 미구현 (엔진 재건은 HQ 유닛을 찾는다).
+//   - 유닛 재건 때 사령부 노릇을 할 수 있다 (stalinRebuildHq — 엔진 훅 rebuildHqHexes. 보충표의 포병·싼 소총 사단 재건은 repls.ts가 같은 헥스를 본다).
 // 스탈린은 유닛이 아니라 이 타이틀 상태(s.cb.stalin)와 지도 마커로 둔다 — 엔진의 이동·전투·보급이 건드리지 않게.
 
-import type { GameState } from '../../engine/game';
+import type { GameRules, GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { logp, notify, RuleError } from '../../engine/game';
 import { currentStep, phasingSide } from '../../engine/sequence';
+import { cbStalinHex } from './area';
 import { cbMarkers, cbPeek, setCbMapMarkers } from './state';
 import type { CbFeature } from './feature';
 
 export const STALIN_RAIL_COST = 5;
+
+/** 4.5: 스탈린은 소련 유닛을 재건할 때 사령부 노릇을 한다 (엔진 훅 rebuildHqHexes) */
+export const stalinRebuildHq: NonNullable<GameRules['rebuildHqHexes']> = (s, side) => {
+  const hex = side === 'allied' ? cbStalinHex(s) : null;
+  return hex ? [{ hex, name: '스탈린 (4.5)' }] : [];
+};
 const IMAGE = 'GB2_10_22_S3-R03-C06.png';
 
 /** 스탈린 마커를 지도에 (포획·지도 밖이면 지운다) */

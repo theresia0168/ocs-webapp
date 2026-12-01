@@ -2101,6 +2101,25 @@ describe('스탈린 피난의 전략 승리 점수 (4.5)', () => {
 });
 
 describe('스탈린과 정부 (4.5)', () => {
+  it('재건 때 사령부 노릇: 지도 위의 스탈린 헥스를 소련 재건의 HQ 자리로 낸다 — 포획·추축은 아님, 보충표의 포병 재건도 스탈린 곁에서 된다', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const hq = (side: 'axis' | 'allied') => CBGB2_RULES.rebuildHqHexes!(s, side, s.units[0]!);
+    expect(cbMarkers(s).stalin?.hex).toBe(KREMLIN);
+    expect(hq('allied')).toEqual([{ hex: KREMLIN, name: '스탈린 (4.5)' }]);
+    expect(hq('axis')).toEqual([]);
+    // 소련 HQ를 모두 치워도 스탈린에서 2헥스 안이면 포병 재건의 HQ 조건은 통과한다 (3헥스는 안 됨)
+    for (const u of s.units) if (u.side === 'allied' && u.kind === 'hq') u.hex = null;
+    const two = hexes.find((h) => h.id.startsWith('GB ') && hexDistance(h.id, KREMLIN) === 2)!.id, three = hexes.find((h) => h.id.startsWith('GB ') && hexDistance(h.id, KREMLIN) === 3)!.id;
+    expect(artyRebuildProblem(s, map, two) ?? '').not.toMatch(/HQ/);
+    cbMarkers(s).artyRepl = { turn: s.pos.turn, left: 1 };
+    const dead = s.units.find((u) => u.side === 'allied' && u.kind === 'artillery' && onMap(u))!; dead.dead = true; dead.hex = null;
+    const p2 = artyRebuildProblem(s, map, two), p3 = artyRebuildProblem(s, map, three);
+    if (p3 && /HQ/.test(p3)) expect(p2 ?? '').not.toMatch(/HQ/);
+    cbMarkers(s).stalin!.captured = true;
+    expect(hq('allied')).toEqual([]);
+    const p2c = artyRebuildProblem(s, map, two);
+    if (p3 && /HQ/.test(p3)) expect(p2c).toMatch(/HQ/);
+  });
   const toSovietMove = (id: string) => {
     let s = autoSetupAll(ctx, beginGame(ctx, build(id))), n = 0;
     while (!(phasingSide(s.pos) === 'allied' && currentStep(s.pos).id === 'mv.move') && n < 80) { s = advanceStep(ctx, autoLoss(ctx, s)); n++; }

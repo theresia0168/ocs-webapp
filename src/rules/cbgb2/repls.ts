@@ -17,6 +17,7 @@ import { halve, holder, moscowFallen } from './control';
 import { cbOutsideArea } from './area';
 import { ASTRAKHAN, BASKUNCHAK } from './places';
 import { cbMarkers, cbPaxAvailable, cbPeek, cbScenario, cbTakePax, pickIndex, type CbMapSet } from './state';
+import { cbStalinHex } from './area';
 import { cbMainEffortOf } from './supplyTable';
 import type { CbFeature } from './feature';
 import { cbRollStep } from './feature';
@@ -62,8 +63,14 @@ export function artyRebuildProblem(s: GameState, map: MapData, hex: HexId): stri
   if (!artyPool(s).length) return '데드 파일에 포병·카츄샤 여단이 없음 (1.13)';
   if (!map.hex(hex)) return '지도 헥스가 아님';
   if (enemyZoc(s, map, 'allied').has(hex)) return '적 ZOC 안에서는 재건 불가 (4.5a K)';
-  if (!s.units.some((h) => h.side === 'allied' && h.kind === 'hq' && onMap(h) && hexDistance(h.hex!, hex) <= 2 && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg'))) return '2헥스 안에 전투 모드 HQ 필요 (13.5a)';
+  if (!sovietHqNear(s, hex)) return '2헥스 안에 전투 모드 HQ 필요 (13.5a) — 스탈린도 HQ 노릇을 함 (4.5)';
   return null;
+}
+/** 13.5a의 재건 사령부: 2헥스 안의 전투 모드 소련 HQ, 또는 스탈린 (4.5) */
+function sovietHqNear(s: GameState, hex: HexId): boolean {
+  const st = cbStalinHex(s);
+  if (st && hexDistance(st, hex) <= 2) return true;
+  return s.units.some((h) => h.side === 'allied' && h.kind === 'hq' && onMap(h) && hexDistance(h.hex!, hex) <= 2 && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg'));
 }
 const ARTY_MAX = 8;
 
@@ -87,7 +94,7 @@ export function cheapProblem(s: GameState, map: MapData, hex: HexId): string | n
   if (!cheapPool(s).length) return '데드 파일에 12-2-2·11-1-1·10-0-1 소총 사단이 없음 (1.13a)';
   if (!map.hex(hex)) return '지도 헥스가 아님';
   if (enemyZoc(s, map, 'allied').has(hex)) return '적 ZOC 안에서는 재건 불가 (4.5a K)';
-  if (!s.units.some((h) => h.side === 'allied' && h.kind === 'hq' && onMap(h) && hexDistance(h.hex!, hex) <= 2 && h.orientation === 'combat' && (h.mode === null || h.mode === 'dg'))) return '2헥스 안에 전투 모드 HQ 필요 (13.5a)';
+  if (!sovietHqNear(s, hex)) return '2헥스 안에 전투 모드 HQ 필요 (13.5a) — 스탈린도 HQ 노릇을 함 (4.5)';
   return null;
 }
 
