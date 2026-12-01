@@ -216,6 +216,12 @@ export interface GameRules {
   barrageBlocked?(s: GameState, m: { side: Side; firers: Unit[]; hex: HexId }): string | null;
   /** 턴당 해상 수송량 (19.0f) */
   seaCap(s: GameState, side: Side): number;
+  /** 공사 비용(13.8: 진지·항공 기지·항구 수리)을 보급 대신 개념상 보급으로 (예: Sicily II 1.2d The Toe). 이유를 돌려주면 SP를 내지 않음 */
+  freeConstruction?(s: GameState, side: Side, hex: HexId, what: string): string | null;
+  /** 포병 포격 보급(10.1b)을 내지 않음 (예: Sicily II 1.2d The Toe). noSpotter = 늘 '올바른 관측자 없음' 열 이동 */
+  freeBarrage?(s: GameState, side: Side, firers: Unit[], hex: HexId): { why: string; noSpotter?: boolean } | null;
+  /** 4.8a 스택 초과를 단계 끝에 막음 (소유자가 제거할 유닛을 고를 때까지 '다음 단계' 불가). 없으면 경고만 — 카운터 RE 판독을 믿을 수 있는 타이틀만 켬 */
+  stackingEnforced?: boolean;
   /** 21.10 Supply Caches 수 (변경 노트: 시작 때 가진 수 = 증원 페이즈마다 받는 굴림 한계). 없으면 1 */
   supplyCaches?(s: GameState): number;
   /** 힙 샷 가능 국적 (14.7d B) */

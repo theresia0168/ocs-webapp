@@ -245,8 +245,11 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
     strength = partial;
   }
   const cost = target === 'units' ? barrageCost(strength) : FACILITY_COLUMNS[colIndex(FACILITY_COLUMNS, strength)]!.costT;
+  // 타이틀이 포격 보급을 면제 (예: Sicily II 1.2d The Toe) — 보급을 내지 않고, 늘 관측 없음일 수 있음
+  const free = target === 'units' ? ctx.rules.freeBarrage?.(s, side, firers, hex) ?? null : null;
   // 21.10a Shells: 사령부가 던지는 포격 보급을 보급 캐시 마커로 — 마커 하나에 2T (남는 것은 돌려주지 않음)
-  let pay = cost, shellNote = '';
+  let pay = free ? 0 : cost, shellNote = free ? `보급 없이 — ${free.why}` : '';
+  if (free && shells > 0) throw new RuleError(`보급 캐시가 필요 없는 포격 — ${free.why}`);
   if (shells > 0) {
     if (!coreOn(s, '21.10')) throw new RuleError('보급 캐시는 선택 규칙 21.10을 켠 판에서만');
     if (target !== 'units') throw new RuleError('보급 캐시(Shells)는 유닛 포격에만 (21.10a)');
@@ -260,7 +263,8 @@ export function artilleryBarrage(s: GameState, ctx: Ctx, firerIds: string[], hex
   logp(s, pay > 0 ? payBarrageSupply(s, ctx, firers, pay, plan) + (shellNote ? ` + ${shellNote}` : '') : `포격 보급 ${fmtTokens(cost)}: ${shellNote}`);
   for (const u of firers) u.fired = true;
   s.barragedHexes.push(hex);
-  if (target === 'units') resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), spotNote: noSpotterReason(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), firers: firers.map((u) => u.name) });
+  const forceNoSpot = !!free?.noSpotter;
+  if (target === 'units') resolveUnitBarrage(s, ctx.map, hex, otherSide(side), strength, { fireType: 'artillery', spotted: !forceNoSpot && hasSpotter(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), spotNote: forceNoSpot ? free!.why : noSpotterReason(s, ctx.map, hex, side, spotterFaction(ctx, firers[0]!.nationality)), firers: firers.map((u) => u.name) });
   else resolveFacilityBarrage(s, ctx, hex, strength, target, side, 'artillery', firers.map((u) => u.name));
 }
 

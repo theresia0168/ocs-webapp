@@ -618,3 +618,46 @@ describe('21.6d 보충 두 번 (선택 규칙)', () => {
     expect(k2).toBe(k1 * 2);
   });
 });
+
+describe('4.8a 스택 초과 막기 (타이틀 stackingEnforced)', () => {
+  it('켠 타이틀은 단계 끝에 10 RE 넘는 헥스가 있으면 다음 단계 거절, 끈 타이틀은 경고만', () => {
+    const s = structuredClone(start());
+    const H = '40.10';
+    for (const x of s.units) if (x.hex === H) x.hex = '20.20';
+    let re = 0;
+    for (const u of s.units.filter((x) => x.side === 'allied' && x.kind === 'combat' && !x.dead)) { if (re > 10) break; u.hex = H; delete u.arrivesTurn; re += u.re; }
+    const strict: Ctx = { map, rules: { ...SICILY2_RULES, stackingEnforced: true } };
+    expect(() => applyCommand(strict, structuredClone(s), cmd('next'))).toThrow(/스택 초과 \(10 RE, 4\.8a\)/);
+    const t = applyCommand(ctx, structuredClone(s), cmd('next'));
+    expect(t.log.join(' ')).toMatch(/⚠ 스택 초과/);
+  });
+});
+
+describe('타이틀 면제 훅 (freeConstruction·freeBarrage — 예: Sicily II 1.2d)', () => {
+  it('공사 비용을 내지 않고 기록에 이유, 포병 포격도 보급 없이 늘 관측 없음', async () => {
+    const { PLAYER_TURN } = await import('../src/engine/sequence');
+    const s = structuredClone(start());
+    const H = '40.10';
+    for (const x of s.units) if (x.hex && map.hex(x.hex) && Math.abs(Number(x.hex.split('.')[0]) - 40) <= 3 && Math.abs(Number(x.hex.split('.')[1]) - 10) <= 3) x.hex = '20.20';
+    s.dumps = s.dumps.filter((d) => !d.hex || !map.hex(d.hex) || Math.abs(Number(d.hex.split('.')[0]) - 40) > 6);
+    const eng = s.units.find((u) => u.side === 'allied' && u.kind === 'combat' && u.re >= 1 && u.steps === 1)!;
+    Object.assign(eng, { hex: H, orientation: 'combat', mode: null, mpSpent: 0, moved: false, constructed: false }); delete eng.arrivesTurn;
+    const plain: Ctx = { map, rules: { ...SICILY2_RULES, buildLimit: undefined } }; // 시험: Sicily II의 진지 금지는 빼고
+    const free: Ctx = { map, rules: { ...SICILY2_RULES, buildLimit: undefined, freeConstruction: () => '개념상 보급 (시험)', freeBarrage: () => ({ why: '박스 포격 (시험)', noSpotter: true }) } };
+    expect(() => applyCommand(plain, structuredClone(s), cmd('buildHedgehog', H, [eng.id]))).toThrow(/보급 저장소 없음/);
+    const t = applyCommand(free, structuredClone(s), cmd('buildHedgehog', H, [eng.id]));
+    expect(t.hedgehogs.some((h) => h.hex === H)).toBe(true);
+    expect(t.log.join(' ')).toMatch(/개념상 보급 \(시험\)/);
+    // 포격
+    const b = structuredClone(s);
+    b.pos = { ...b.pos, playerTurn: b.pos.firstPlayer === 'allied' ? 1 : 2, stepIndex: PLAYER_TURN.findIndex((x) => x.id === 'cb.barrage') };
+    const art = b.units.find((u) => u.side === 'allied' && u.kind === 'artillery' && (u.range ?? 0) >= 2 && (u.faces.combat?.barrage ?? 0) > 0)!;
+    Object.assign(art, { hex: H, orientation: 'combat', mode: null, fired: false }); delete art.arrivesTurn;
+    const T = map.neighbors(H).find((h) => map.isLand(h))!;
+    const foe = b.units.find((u) => u.side === 'axis' && u.kind === 'combat' && !u.dead)!; foe.hex = T; delete foe.arrivesTurn;
+    expect(() => applyCommand(ctx, structuredClone(b), cmd('artillery', [art.id], T))).toThrow();
+    const r = applyCommand(free, structuredClone(b), cmd('artillery', [art.id], T));
+    expect(r.log.join(' ')).toMatch(/보급 없이 — 박스 포격 \(시험\)/);
+    expect(r.log.join(' ')).toMatch(/관측 없음/);
+  });
+});

@@ -2206,8 +2206,10 @@ function barragePanel(t: BarrageTarget, side: Side): string {
       if (!shellsN || shellStr === null || shellStr >= aStr || shellStr < 1) shellStr = null;
       const fireStr = shellStr ?? aStr;
       const full = barrageCost(fireStr);
-      const cost = Math.max(0, full - 2 * shellsN);
-      const shellRow = have ? `<div class="btns" style="align-items:center">${shq ? `🎯 보급 캐시 (Shells, 21.10a) ${btn('−', 'shells:-')}<b>${shellsN}</b>${btn('+', 'shells:+')}<span class="muted">가진 ${have}개 · 1개당 2T · ${esc(shq)}가 던짐</span>${shellsN ? `<label class="muted">쏠 포격력 <input type="number" data-shellstr min="1" max="${aStr}" value="${fireStr}" style="width:5em"> / ${aStr} (일부만 가능)</label>` : ''}` : `<span class="muted">🎯 보급 캐시 ${have}개 — 모든 포병에게 보급을 던질 아군 사령부가 없어 못 씀 (21.10a)</span>`}</div>` : '';
+      const freeB = ctx.rules.freeBarrage?.(game, side, arts, t.hex) ?? null; // 타이틀 면제 (예: Sicily II 1.2d The Toe)
+      if (freeB) shellsN = 0;
+      const cost = freeB ? 0 : Math.max(0, full - 2 * shellsN);
+      const shellRow = have && !freeB ? `<div class="btns" style="align-items:center">${shq ? `🎯 보급 캐시 (Shells, 21.10a) ${btn('−', 'shells:-')}<b>${shellsN}</b>${btn('+', 'shells:+')}<span class="muted">가진 ${have}개 · 1개당 2T · ${esc(shq)}가 던짐</span>${shellsN ? `<label class="muted">쏠 포격력 <input type="number" data-shellstr min="1" max="${aStr}" value="${fireStr}" style="width:5em"> / ${aStr} (일부만 가능)</label>` : ''}` : `<span class="muted">🎯 보급 캐시 ${have}개 — 모든 포병에게 보급을 던질 아군 사령부가 없어 못 씀 (21.10a)</span>`}</div>` : '';
       const src = barrageSupplySources(game, ctx, arts);
       const rows = new Map<string, SupRow>();
       for (const d of src.direct) rows.set(d.id, { id: d.id, hex: dumpHex(game, d) ?? '?', tokens: d.unlimited ? 999 : d.tokens, direct: true, via: [] });
@@ -2218,7 +2220,7 @@ function barragePanel(t: BarrageTarget, side: Side): string {
       const def = cost > 0 ? defaultBarragePlan(game, ctx, arts, cost) : {};
       const tb0 = supplyTable(`B|${t.hex}|${arts.map((u) => u.id).join(',')}`, [...rows.values()].sort((a, b) => a.tokens - b.tokens), def ?? {}, cost, true, '포격 보급원 (저장소 하나에서 직접, 또는 사령부 하나를 거쳐 — 10.1b)');
       const tb = cost > 0 ? tb0 : { html: '', ok: true };
-      return `<div>포병 포격력 <b>${aStr}</b>${fireStr !== aStr ? ` 중 <b>${fireStr}</b>만` : ''} · 보급 ${fmtTokens(cost)}${shellsN ? ` (원래 ${fmtTokens(full)} − 캐시 ${shellsN}개)` : ''}${def ? '' : ' · <span class="bad">한 저장소·사령부에서 낼 수 없음</span>'}</div>${shellRow}${tb.html}`
+      return `<div>포병 포격력 <b>${aStr}</b>${fireStr !== aStr ? ` 중 <b>${fireStr}</b>만` : ''} · 보급 ${fmtTokens(cost)}${shellsN ? ` (원래 ${fmtTokens(full)} − 캐시 ${shellsN}개)` : ''}${freeB ? ` — 보급 없이 (${esc(freeB.why)})` : ''}${def ? '' : ' · <span class="bad">한 저장소·사령부에서 낼 수 없음</span>'}</div>${shellRow}${tb.html}`
         + `<div class="btns">${tb.ok ? btn(`${t.hex} 포병 포격 (${arts.length})`, 'art:units') : '<button disabled title="보급원에서 낼 양의 합을 맞추세요">포격: 보급 합을 맞추세요</button>'}${btn('항구 포격', 'art:port', '시설 포격 보급은 자동으로 냄')}${btn('항공 기지 포격', 'art:airbase', '시설 포격 보급은 자동으로 냄')}</div>`;
     })() : '')
     + (mixA || mixS ? '<div class="bad">진영이 섞여 있음 — 한 포격에는 같은 진영만 (Sicily II 1.8a). 한쪽 체크를 푸세요</div>' : '')

@@ -413,8 +413,11 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   const st = currentStep(s.pos);
   if (st.id !== 'reinforcement') {
     const over = L.overstacked(s);
-    // 4.8a: 소유자가 유닛을 골라 제거해야 한다. 카운터 크기(RE) 판독에 불확실한 값(Grp 등)이 있어 진행은 막지 않고 경고만 남긴다.
-    if (over.length) logp(s, `⚠ 스택 초과 (10 RE, 4.8a): ${over.map((o) => `${o.hex}(${o.re} RE)`).join(', ')} — 소유자가 유닛을 제거해야 함`);
+    // 4.8a: 단계·페이즈가 끝날 때 10 RE를 넘으면 소유자가 고른 유닛을 제거 — 고를 때까지 다음 단계로 가지 않음 (이동 중 잠시 넘는 것은 괜찮음)
+    // 타이틀이 RE 판독을 믿을 수 있다고 하면(stackingEnforced) 막고, 아니면 경고만 (카운터 크기 판독이 불확실한 타이틀)
+    const txt = over.map((o) => `${o.hex} ${o.side === 'allied' ? '연합' : '추축'} ${+o.re.toFixed(2)} RE`).join(', ');
+    if (over.length && ctx.rules.stackingEnforced) throw new RuleError(`스택 초과 (10 RE, 4.8a): ${txt} — 단계를 끝내기 전에 소유자가 그 헥스에서 제거할 유닛을 고르세요 (유닛 칸의 '제거', 또는 옮길 수 있으면 옮기기)`);
+    if (over.length) logp(s, `⚠ 스택 초과 (10 RE, 4.8a): ${txt} — 소유자가 유닛을 제거해야 함`);
   }
   if (st.id === 'supply') {
     const plan = s.supplyPlan;

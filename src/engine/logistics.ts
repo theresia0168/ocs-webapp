@@ -704,6 +704,7 @@ function commitBuilders(b: { units: Unit[] }): void {
 
 function paySP(s: GameState, ctx: Ctx, side: Side, hex: HexId, t: number, what: string): void {
   if (t <= 0) return;
+  { const free = ctx.rules.freeConstruction?.(s, side, hex, what); if (free) { logp(s, `${what}: 보급 ${t}T 대신 ${free}`); return; } }
   if (!payTokens(accessibleDumps(s, ctx, side, hex, null), t)) throw new RuleError(`${what}: ${t}T를 받을 보급 저장소 없음`);
 }
 
