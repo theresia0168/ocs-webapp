@@ -11,7 +11,7 @@ import { applyStepLosses, hqThrowingTo, loseStep, payBarrageSupply, type Ctx, ty
 import {
   BARRAGE_COLUMNS, BARRAGE_TABLE, densityShift, FACILITY_COLUMNS, FACILITY_TABLE, shipToShore,
 } from '../rules/ocs43-charts';
-import { currentRE, face, fmtTokens, isCombatUnit, isMultiShip, onMap, otherSide, stepsLeft, type Side, type Unit } from './units';
+import { currentRE, face, fmtTokens, isCombatUnit, isMultiShip, onMap, otherSide, stepsLeft, transportEquivalent, type Side, type Unit } from './units';
 
 export type FireType = 'artillery' | 'air' | 'naval';
 
@@ -324,8 +324,44 @@ export function navalBarrage(s: GameState, ctx: Ctx, shipIds: string[], hex: Hex
   }
 }
 
+/** 주사위로 0..n-1 하나 (n ≤ 36, 고르게 — 넘치면 다시 굴림) */
+function dieIndex(s: GameState, n: number): number {
+  if (n <= 1) return 0;
+  for (;;) {
+    const v = n <= 6 ? d6(s.rng) : (d6(s.rng) - 1) * 6 + d6(s.rng);
+    if (v <= n) return v - 1;
+  }
+}
+
+/** 보급 토큰을 1 SP(4T)씩 나눔 — 끝은 남은 만큼 */
+const spChunks = (t: number): number[] => { const out: number[] = []; for (let left = t; left > 0; left -= 4) out.push(Math.min(4, left)); return out; };
+
+/** 18.3d: 상륙정이 포인트를 잃어 짐이 용량을 넘으면, 넘는 만큼 짐을 무작위로 잃음 (유닛 하나 또는 보급 1 SP씩) */
+function loseCargo(s: GameState, lc: GameState['ships'][number]): void {
+  const cap = lc.capacity ?? 0;
+  const used = (): number => (lc.cargoUnits ?? []).reduce((a, id) => { const u = s.units.find((v) => v.id === id); return a + (u && !u.dead ? transportEquivalent(u) : 0); }, 0) + (lc.cargoTokens ?? 0) / 4;
+  const lost: string[] = [];
+  while (used() > cap + 1e-9) {
+    const items: Array<{ unit?: Unit; tokens?: number }> = [
+      ...(lc.cargoUnits ?? []).map((id) => s.units.find((v) => v.id === id)).filter((u): u is Unit => !!u && !u.dead).map((unit) => ({ unit })),
+      ...spChunks(lc.cargoTokens ?? 0).map((tokens) => ({ tokens })),
+    ];
+    if (!items.length) break;
+    const it = items[dieIndex(s, items.length)]!;
+    if (it.unit) { it.unit.dead = true; it.unit.hex = null; it.unit.onShip = undefined; lc.cargoUnits = (lc.cargoUnits ?? []).filter((id) => id !== it.unit!.id); lost.push(it.unit.name); }
+    else { lc.cargoTokens = (lc.cargoTokens ?? 0) - it.tokens!; lost.push(`보급 ${fmtTokens(it.tokens!)}`); }
+  }
+  if (lost.length) logp(s, `  ${lc.name}에 실린 짐 상실 (무작위, 18.3d): ${lost.join(', ')}`);
+  if (!cap && lc.dukwUnitId) { const d = s.units.find((v) => v.id === lc.dukwUnitId); if (d && !d.dead) { d.dead = true; d.hex = null; d.onShip = undefined; logp(s, `  ${d.name}: DUKW 상실 (18.4e)`); } }
+}
+
 /** 대함 포격 (18.3c, d): 열 이동은 항공 거리만 */
 export function antiShip(s: GameState, target: GameState['ships'][number], strength: number, shift: number): void {
+  // 18.3d: 상륙정을 쏘면 대상은 그 헥스의 (같은 편) 상륙정 중 무작위
+  if (target.kind === 'landingCraft' && target.hex) {
+    const lcs = s.ships.filter((x) => x.kind === 'landingCraft' && !x.dead && x.hex === target.hex && x.side === target.side);
+    if (lcs.length > 1) { const pick = lcs[dieIndex(s, lcs.length)]!; logp(s, `  상륙정 목표는 무작위 (18.3d): ${lcs.length}개 중 ${pick.name}`); target = pick; }
+  }
   let col = Math.max(0, Math.min(BARRAGE_COLUMNS.length - 1, colIndex(BARRAGE_COLUMNS, strength) + shift));
   const r = roll2d6(s.rng);
   const res = BARRAGE_TABLE[r.total - 2]![col]!;
@@ -342,6 +378,7 @@ export function antiShip(s: GameState, target: GameState['ships'][number], stren
     if (x.kind === 'landingCraft') {
       const at = x.hex;
       x.capacity = Math.max(0, (x.capacity ?? 1) - 1);
+      loseCargo(s, x);
       if (!x.capacity) { x.dead = true; x.hex = null; }
       if (spread) for (const y of s.ships.filter((z) => z.kind === 'landingCraft' && !z.dead && z.hex === at && z.side === x.side)) dg(y, false);
       return;

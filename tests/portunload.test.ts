@@ -131,15 +131,42 @@ describe('함선 피해 (18.3d)', () => {
   const ship = (dg: boolean, damaged = false): Sh => ({ id: 'X', name: '시험함', side: 'allied', kind: 'warship', hex: '10.10', dead: false, damaged, dg, protection: 1, barrage: 10 } as unknown as Sh);
   const fire = async (seed: number, t: Sh, strength = 12, others: Sh[] = []) => { const { antiShip } = await import('../src/engine/barrage'); const s = { rng: { seed }, log: [], ships: [t, ...others] } as unknown as GameState; antiShip(s, t, strength, 0); return s.log.join(' '); };
   const lc = (id: string, cap: number, dg: boolean, side = 'allied'): Sh => ({ id, name: id, side, kind: 'landingCraft', hex: '10.10', dead: false, damaged: false, dg, capacity: cap, protection: 1 } as unknown as Sh);
+  it('상륙정을 쏘면 목표는 그 헥스 상륙정 중 무작위, 피격으로 용량을 넘는 짐은 무작위로 잃음 (18.3d)', async () => {
+    const { antiShip } = await import('../src/engine/barrage');
+    const { transportEquivalent } = await import('../src/engine/units');
+    const picked = new Set<string>();
+    let lostSeen = false;
+    const s0 = start();
+    for (let seed = 1; seed < 400 && !(lostSeen && picked.size === 2); seed++) {
+      const s = structuredClone(s0);
+      const u = s.units.find((x) => x.side === 'allied' && x.kind === 'combat' && !x.dead && transportEquivalent(x) === 1)!;
+      u.hex = null; u.onShip = 'A';
+      const A = lc('A', 2, false), B = lc('B', 2, false);
+      A.cargoUnits = [u.id]; A.cargoTokens = 4; // 1 RE + 1 SP = 2
+      s.ships = [A, B]; s.rng = { seed };
+      antiShip(s, A, 12, 0);
+      const hitA = A.capacity !== 2, hitB = B.capacity !== 2;
+      if (hitA) picked.add('A'); if (hitB) picked.add('B');
+      if (hitA && A.capacity === 1) {
+        // 짐 2 → 용량 1: 유닛 또는 보급 1 SP 중 하나만 잃음
+        const unitLost = s.units.find((x) => x.id === u.id)!.dead;
+        expect(unitLost !== ((A.cargoTokens ?? 0) === 0)).toBe(true);
+        expect(s.log.join(' ')).toMatch(/실린 짐 상실 \(무작위, 18\.3d\)/);
+        lostSeen = true;
+      }
+      if (hitA && A.dead) expect(s.units.find((x) => x.id === u.id)!.dead).toBe(true); // 상륙정이 가라앉으면 짐도 모두
+    }
+    expect([...picked].sort()).toEqual(['A', 'B']); // 쏜 것은 A지만 B가 맞기도 함
+    expect(lostSeen).toBe(true);
+  });
   it('상륙정 피격: 1포인트를 잃고 그 헥스의 상륙정 모두 DG — 이미 DG인 상륙정은 피격 (18.3d B)', async () => {
     let seen = false;
     for (let seed = 1; seed < 3000 && !seen; seed++) {
-      const a = lc('A', 3, false); await fire(seed, a);
-      if (a.capacity !== 2) continue; // 피격 하나만 나온 굴림
       const t = lc('T', 3, false), calm = lc('C', 2, false), shaken = lc('S', 2, true), foe = lc('F', 2, false, 'axis');
       const war = ship(false);
       const log = await fire(seed, t, 12, [calm, shaken, foe, war]);
-      expect(t.capacity).toBe(2); expect(t.dg).toBe(true);
+      if (!(t.capacity === 2 && calm.capacity === 2 && /1 피격/.test(log))) continue; // 무작위 목표가 T이고 피격 하나인 굴림만
+      expect(t.dg).toBe(true);
       expect(calm.capacity).toBe(2); expect(calm.dg).toBe(true); // DG만
       expect(shaken.capacity).toBe(1); // 이미 DG → 피격 1 (그 피격의 DG가 다시 퍼짐)
       expect(foe.dg).toBe(false); expect(war.dg).toBe(false); // 다른 진영·상륙정 아닌 함선은 그대로
