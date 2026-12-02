@@ -3721,12 +3721,29 @@ describe('탈출 성공 유닛은 스텝 손실만 남김 (12.8e)', () => {
       u.stepsLost = 1; u.mode = 'dg'; u.internal = 'low'; u.fuel = 'cleanup'; u.released = true; u.exploitAr = 3;
       const s = mkState([u]); s.rng.seed = seed;
       const msg = breakout(s, ctx, s.units[0]!);
-      if (!msg.includes('성공')) continue;
+      if (!msg.includes(': 성공')) continue;
       ok = true;
       expect(s.units[0]).toMatchObject({ stepsLost: 1, mode: null, internal: 'ok', fuel: 'none', released: false, hex: null });
       expect(s.units[0]!.exploitAr).toBeUndefined();
     }
     expect(ok).toBe(true);
+  });
+  it('수송 포인트: 성공 굴림을 모두 먼저, 성공한 포인트만 복귀 턴 굴림 (A12)', () => {
+    const ctx = ctxOf(synth({}, [], 16), ['1.01']);
+    for (let seed = 1; seed <= 20; seed++) {
+      const t = makeUnit({ id: 't', side: 'allied', name: 'Tr', kind: 'transport', points: 4, faces: { move: { strength: 0, attackCapable: false, ma: 12, mobility: 'truck' } } } as UnitDef, '12.12', 'move');
+      const s = mkState([t]); s.rng.seed = seed;
+      const msg = breakout(s, ctx, s.units[0]!);
+      const m = msg.match(/① 성공 굴림[^)]*\) ([\d, ]+) → 성공 (\d) · 실패 (\d)/)!;
+      expect(m).toBeTruthy();
+      const rolls = m[1]!.split(', ').map(Number);
+      const ok = rolls.filter((r) => r >= 5).length;
+      expect(Number(m[2])).toBe(ok);
+      const back = msg.match(/② 복귀 턴 굴림\(성공한 (\d)포인트\) ([\d, ]+)/);
+      if (ok) expect(back![2]!.split(', ').length).toBe(ok); else expect(back).toBeNull();
+      // 성공 포인트 합 = 복귀 묶음의 포인트 합
+      expect(s.units.filter((u) => !u.dead).reduce((a, u) => a + (u.points ?? 0), 0)).toBe(ok);
+    }
   });
 });
 

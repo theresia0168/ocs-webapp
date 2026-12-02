@@ -950,13 +950,15 @@ export function breakout(s: GameState, ctx: Ctx, u: Unit): string {
   // 12.8e: 수송 포인트는 포인트마다 따로 굴림 (첫 턴에만 돌파 가능). 성공한 포인트는 복귀 턴별로 묶어 증원, 실패한 포인트는 죽은 유닛 더미
   const pts = u.kind === 'transport' ? (u.points ?? 1) : 1;
   if (pts > 1) {
-    const back = new Map<number, number>();
-    let fail = 0;
+    // ① 성공 굴림을 포인트마다 모두 굴린 뒤 → ② 성공한 포인트만 복귀 턴 굴림 (한 포인트씩 번갈아 굴리지 않음)
     const rolls: number[] = [];
-    for (let i = 0; i < pts; i++) {
-      const r = d6(s.rng) + 1; rolls.push(r);
-      if (r >= 5) { const b = d6(s.rng); back.set(b, (back.get(b) ?? 0) + 1); } else fail++;
-    }
+    for (let i = 0; i < pts; i++) rolls.push(d6(s.rng) + 1);
+    const ok = rolls.filter((r) => r >= 5).length;
+    const fail = pts - ok;
+    const backRolls: number[] = [];
+    for (let i = 0; i < ok; i++) backRolls.push(d6(s.rng));
+    const back = new Map<number, number>();
+    for (const b of backRolls) back.set(b, (back.get(b) ?? 0) + 1);
     const groups = [...back].sort((a, b) => a[0] - b[0]);
     const base = JSON.parse(JSON.stringify(u)) as Unit;
     const parts: string[] = [];
@@ -972,15 +974,17 @@ export function breakout(s: GameState, ctx: Ctx, u: Unit): string {
       t.points = fail; t.dead = true; t.hex = null; t.arrivesTurn = undefined;
       parts.push(`${fail}포인트 실패 → 제거`);
     }
-    return `${u.name} 탈출 — 포인트마다 굴림 ${rolls.join(', ')} (첫 턴 +1): ${parts.join(', ')} (12.8e)`;
+    return `${u.name} 탈출 — ① 성공 굴림(포인트마다, 첫 턴 +1, 5 이상 성공) ${rolls.join(', ')} → 성공 ${ok} · 실패 ${fail}`
+      + (ok ? ` / ② 복귀 턴 굴림(성공한 ${ok}포인트) ${backRolls.join(', ')}` : '')
+      + `: ${parts.join(', ')} (12.8e)`;
   }
   const roll = d6(s.rng) + (firstTurn ? 1 : 0);
   if (roll >= 5) {
     const back = d6(s.rng);
     u.hex = null; u.arrivesTurn = s.pos.turn + back;
     clearBreakoutMarkers(u);
-    return `${u.name} 탈출 성공 (${roll}) — ${back}턴 뒤 증원으로 복귀`;
+    return `${u.name} 탈출 — ① 성공 굴림 ${roll}${firstTurn ? ' (첫 턴 +1)' : ''}: 성공 / ② 복귀 턴 굴림 ${back}: ${back}턴 뒤 증원으로 복귀 (12.8e)`;
   }
   u.dead = true; u.hex = null;
-  return `${u.name} 탈출 실패 (${roll}) — 제거`;
+  return `${u.name} 탈출 — ① 성공 굴림 ${roll}${firstTurn ? ' (첫 턴 +1)' : ''}: 실패 → 제거 (복귀 턴 굴림 없음, 12.8e)`;
 }
