@@ -712,6 +712,9 @@
   #judgeEmpty { color:var(--muted); font-size:12.5px; padding:18px 8px; text-align:center; line-height:1.6; }
   /* 지도 위에 띄우던 창 → 패널 안 카드 (크기·자리는 패널이 정함) */
   #judgePane :is(#cbfight, #airfight, #notice, #rollGate, #lossPick, #setupwin, #pending) { position:relative !important; inset:auto !important; left:auto !important; top:auto !important; bottom:auto !important; right:auto !important; transform:none !important; width:auto !important; max-width:none !important; max-height:none !important; margin:0 !important; z-index:auto !important; animation:none; flex:none; }
+  /* 창마다 있던 자체 스크롤(overflow:auto + overscroll-behavior:contain)을 끔 — 남아 있으면 창 위에서 휠·끌기를 해도 판정 탭이 내려가지 않음 */
+  #judgePane :is(#cbfight, #airfight, #notice, #rollGate, #lossPick, #setupwin, #pending) { overflow:visible !important; overscroll-behavior:auto !important; }
+  #judgePane #rollGate .sdice.gg { max-height:none; overflow:visible; }
   #judgePane :is(#cbfight, #airfight) { padding:10px; border-radius:10px; overflow:visible; gap:8px; }
   #judgePane :is(#cbfight, #airfight) .afh { flex-wrap:wrap; } #judgePane :is(#cbfight, #airfight) .afh b { font-size:16px; } #judgePane :is(#cbfight, #airfight) .afh span { font-size:11.5px; }
   /* 공격측(임무측) 위 · 판정 가운데 · 방어측 아래 */

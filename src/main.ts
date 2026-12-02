@@ -1952,11 +1952,11 @@ function renderActions(): void {
   }
   const ssd = game.setupPhase && game.setupPhase.idx < game.setupPhase.order.length ? setupSide(game) : null;
   const pend = setupPending(game).filter((a) => !ssd || game.setupGroups?.[a.setup!]?.side === ssd);
-  // 게임 전 배치는 지도 아래 배치 창(#setupwin)에서 — 여기는 가리키는 한 줄만
-  if (ssd) parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: 아래 배치 창에서 놓고 '배치 완료'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
+  // 게임 전 배치는 판정 탭의 배치 창(#setupwin)에서 — 여기는 가리키는 한 줄만
+  if (ssd) parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: 판정 탭의 배치 창에서 놓고 '배치 완료'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
   { const sp = supplyPlaceHtml(); if (sp) parts.push(sp); } // 13.6 받은 보급 놓기
   // 활성 추축 항공 정하기는 배치 창에서 (카운터를 눌러 활성·비활성) — 여기는 가리키는 한 줄
-  if (game.airActivation && !game.airActivation.done) parts.push(`<div class="pick">▶ 활성 추축 항공 유닛 정하기 (시나리오 특별 규칙): 아래 배치 창에서 카운터를 눌러 활성·비활성, 다 정하면 '확정'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
+  if (game.airActivation && !game.airActivation.done) parts.push(`<div class="pick">▶ 활성 추축 항공 유닛 정하기 (시나리오 특별 규칙): 판정 탭의 배치 창에서 카운터를 눌러 활성·비활성, 다 정하면 '확정'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
   // 타이틀 전용 할 일 (GameRules.titleTodos — 예: Sicily II 3.3d 공수 BG 교환)
   // 4.9a: 한 진영 전용 할 일은 안개를 켜면(또는 온라인에서) 상대에게 내용 없이 '결정 대기'만 — 안내 글에 상대 유닛·박스 내용이 들어 있음
   const todoHidden = (side?: Side) => !!side && (net ? mySide() !== side : !!viewerSide() && viewerSide() !== side);
