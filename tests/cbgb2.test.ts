@@ -4021,6 +4021,11 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(ge.size).toBeGreaterThan(20);
     expect(ge.size).toBeLessThan(railHexes / 2);
     expect([...ge].every((h) => h.startsWith('GB '))).toBe(true);
+    // 1942년 이후 판: 마커 없는 선이 고리로 이어져도 전선 너머로 번지지 않는다 (종점의 소련 쪽 이웃에 닿지 않고, 철도망의 절반을 넘지 않는다)
+    const late = build('cbgb2-cb-7-7-7-8');
+    const lg = cbGermanGauge(late, ctx)!;
+    for (const h of cbMarkers(late).railheads!) { expect(lg.has(h.hex), h.hex).toBe(true); for (const n of h.soviet) expect(lg.has(n), `${h.hex}>${n}`).toBe(false); }
+    expect(lg.size).toBeLessThan(1500);
     // 종점 기록이 없는 판은 null (궤간을 따지지 않는다)
     const none = build('cbgb2-cb-training-chir-river-battles');
     if (!cbMarkers(none).railheads) expect(cbGermanGauge(none, ctx)).toBeNull();

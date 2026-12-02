@@ -24,6 +24,9 @@ export interface RailheadMark { hex: string; side?: string; lines: Record<string
 export interface Railhead { hex: HexId; soviet: HexId[] }
 
 const GERMAN_SIDE = 3, SOVIET_SIDE = 2;
+/** 전선 여유: 추축 유닛보다 소련 유닛이 이만큼(헥스) 더 가까운 곳부터 '소련 쪽 땅'.
+ *  3이면 전선에 붙은 종점(B38.09 등)이 끊기고, 6부터 전 시나리오에서 누수 0·끊기는 종점 없음 (2026-12-03 점검) */
+const FRONT_MARGIN = 6;
 /** a에서 b로 가는 방향을 시계 눈금(0–12, 12시 = 위)으로 */
 function clockOf(map: MapData, a: HexId, b: HexId): number | null {
   const A = map.hex(a), B = map.hex(b);
@@ -66,13 +69,29 @@ export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRule
   const { map } = ctx;
   const cut = new Set<string>();
   for (const h of heads) for (const n of h.soviet) { cut.add(`${h.hex}>${n}`); cut.add(`${n}>${h.hex}`); }
+  // 전선: 소련 유닛이 추축 유닛보다 FRONT_MARGIN헥스 이상 더 가까운 곳은 소련 쪽 땅 — 그곳의 철도는 독일 궤간이 아니다 (종점 헥스만 예외).
+  //   마커가 없는 선이 고리 모양으로 이어진 1942년 이후 판에서, 가지치기로 걸러지지 않는 누수를 막는다.
+  const headHex = new Set<HexId>(heads.map((h) => h.hex));
+  const distTo = (side: 'axis' | 'allied'): Map<HexId, number> => {
+    const d = new Map<HexId, number>();
+    let layer: HexId[] = [];
+    for (const u of s.units) if (u.side === side && !u.dead && u.hex && map.hex(u.hex) && !d.has(u.hex)) { d.set(u.hex, 0); layer.push(u.hex); }
+    for (let k = 1; layer.length; k++) {
+      const next: HexId[] = [];
+      for (const h of layer) for (const n of map.neighbors(h)) if (!d.has(n)) { d.set(n, k); next.push(n); }
+      layer = next;
+    }
+    return d;
+  };
+  const dSov = distTo('allied'), dAx = distTo('axis');
+  const sovietLand = (h: HexId) => !headHex.has(h) && (dAx.get(h) ?? 999) - (dSov.get(h) ?? 999) >= FRONT_MARGIN;
   const onRail = (h: HexId) => map.neighbors(h).some((n) => map.side(h, n)?.railroad);
-  const start = ctx.rules.supplySources(s, map, 'axis').filter((h) => !!map.hex(h) && onRail(h) && !cbOutsideArea(h, s));
+  const start = ctx.rules.supplySources(s, map, 'axis').filter((h) => !!map.hex(h) && onRail(h) && !cbOutsideArea(h, s) && !sovietLand(h));
   const seen = new Set<HexId>(start), q = [...start];
   while (q.length) {
     const h = q.pop()!;
     for (const n of map.neighbors(h)) {
-      if (seen.has(n) || !map.side(h, n)?.railroad || cut.has(`${h}>${n}`) || cbOutsideArea(n, s)) continue;
+      if (seen.has(n) || !map.side(h, n)?.railroad || cut.has(`${h}>${n}`) || cbOutsideArea(n, s) || sovietLand(n)) continue;
       seen.add(n); q.push(n);
     }
   }
