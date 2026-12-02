@@ -71,7 +71,7 @@ const REG = {
   loadTruck: noCtx(Actions.loadTruck), unloadTruck: Actions.unloadTruck,
   splitTransport: Actions.splitTransport, combineTransports: Actions.combineTransports,
   makeExtender: Actions.makeExtender, collapseExtender: noCtx(Actions.collapseExtender), blowDump: noCtx(Actions.blowDump),
-  moveShip: Actions.moveShip, moveShips: Actions.moveShips, loadLC: Actions.loadLC, land: Actions.land, queueLand: Actions.queueLand, startAlt: Actions.startAlt, rollAlt: Actions.rollAlt, portUnload: Actions.portUnload,
+  moveShip: Actions.moveShip, moveShips: Actions.moveShips, loadLC: Actions.loadLC, strikeFlak: Actions.strikeFlak, strikeRoll: Actions.strikeRoll, strikeDrop: Actions.strikeDrop, land: Actions.land, queueLand: Actions.queueLand, startAlt: Actions.startAlt, rollAlt: Actions.rollAlt, portUnload: Actions.portUnload,
   mergeLC: Actions.mergeLC, splitLC: noCtx(Actions.splitLC), dukwToSea: Actions.dukwToSea, dukwToLand: Actions.dukwToLand,
   // 공사
   buildHedgehog: Actions.buildHedgehog, reduceHedgehog: Actions.reduceHedgehog, buildAirbase: Actions.buildAirbase,
@@ -157,6 +157,11 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
     const k = s.pendingLoss.kind ?? 'barrage';
     if (!LOSS_OK.has(t)) throw new RuleError(`먼저 ${s.pendingLoss.hex} ${k === 'attrition' ? '보급 부족' : k === 'retreat' ? '후퇴 중 적 ZOC' : '포격'} 손실 ${s.pendingLoss.n}스텝을 낼 유닛을 고르세요 (${k === 'attrition' ? '12.8b' : k === 'retreat' ? '9.12e' : '10.0a'} — ${s.pendingLoss.side === 'axis' ? '추축' : '연합'})`);
   }
+  // 단계별 항공 임무: 대공·포격·공수 판정을 끝낼 때까지 다른 행동 없이 (지도 표시 조정은 그대로)
+  if (s.airStrike) {
+    const t = (c.t === 'rolled' || c.t === 'rolledEach') && isCommand(c.a[1]) ? c.a[1].t : c.t;
+    if (!['strikeFlak', 'strikeRoll', 'strikeDrop', 'setPortHits', 'setShipping', 'setGroundSupport', 'toggleSupplyPrefer'].includes(t)) throw new RuleError(`먼저 항공 임무(${s.airStrike.target})의 판정을 끝내세요 — 판정 탭`);
+  }
   // 18.5f: 헥스의 ALT를 시작했으면 묶음을 다 굴릴 때까지 다른 행동 없이 (지도 표시 조정은 그대로)
   if (s.altRun) {
     const t = (c.t === 'rolled' || c.t === 'rolledEach') && isCommand(c.a[1]) ? c.a[1].t : c.t;
@@ -177,7 +182,7 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   if (r !== s) finishInterrupted(s, r); // 6.1g: 다른 유닛이 움직이기 시작하면 앞 유닛의 이동은 끝
   // 항공 임무가 요격·공중전·중단 결정·귀환까지 모두 끝났으면 화면 요약용으로 그 기록을 묶어 둠
   const lm = r !== s ? r.lastMission : null;
-  if (lm && !lm.done && !r.pendingIntercept && !r.airCombat && !r.pendingReturn) r.lastMission = { ...lm, done: true, lines: r.log.slice(lm.logFrom) };
+  if (lm && !lm.done && !r.pendingIntercept && !r.airCombat && !r.pendingReturn && !r.airStrike) r.lastMission = { ...lm, done: true, lines: r.log.slice(lm.logFrom) };
   // 4.9: 비공개 행동이 남긴 기록 줄에 진영 표시 (화면이 상대에게는 요약만 보여 줌). 결과 상태는 새 객체라 여기서 바꿔도 됨
   const inner = (c.t === 'rolled' || c.t === 'rolledEach') && isCommand(c.a[1]) ? c.a[1].t : c.t;
   if (actor !== 'either' && PRIVATE_CMDS.has(inner) && r.log.length > n0 && r !== s) {

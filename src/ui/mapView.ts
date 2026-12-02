@@ -731,7 +731,12 @@ export class MapView {
     this.drawAreaShade();
     if (s.zoc) this.fill(s.zoc, 'rgba(200,40,40,0.16)');
     const on = (k: keyof NonNullable<MapViewState['show']>) => s.show?.[k] !== false;
-    if (s.game && on('train')) this.fill(s.game.trainbusting.map((t) => t.hex), 'rgba(160,0,200,0.22)');
+    // 14.8b 항공 저지 지대: 마커 헥스(진하게) + 인접 6헥스(옅게) — 마커 카운터는 시설 칸에 (drawFacilities)
+    if (s.game && on('train')) {
+      const tb = s.game.trainbusting.map((t) => t.hex);
+      this.fill([...new Set(tb.flatMap((h) => this.map.neighbors(h)))].filter((h) => !tb.includes(h)), 'rgba(160,0,200,0.13)');
+      this.fill(tb, 'rgba(160,0,200,0.30)');
+    }
     if (s.reach) {
       for (const n of s.reach.values()) { this.path(n.hex); c.fillStyle = n.stop ? 'rgba(255,170,0,0.35)' : 'rgba(40,160,255,0.30)'; c.fill(); }
       c.font = 'bold 24px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -993,6 +998,8 @@ export class MapView {
       c.closePath(); c.fillStyle = '#ffd21f'; c.fill(); c.strokeStyle = '#5a3d00'; c.lineWidth = 2; c.stroke(); c.restore();
     }
     // 진지 (16.0)·항공 기지 (15.0) 카운터: 헥스 아래쪽 왼편·오른편, 유닛 스택 밑에 깔린다
+    // 14.8 항공 저지 마커 카운터 (보라 'TB')
+    if (this.state.show?.train !== false) for (const t of g.trainbusting) { const h = this.map.hex(t.hex); if (h) this.badge(h.px.x, h.px.y - 34, '항공 저지', '#6b2a8a', '#fff', 12); }
     for (const hh of g.hedgehogs) { const h = this.map.hex(hh.hex); if (h) this.drawFacilityCounter(`Hedgehog_${Math.min(4, Math.max(1, hh.level))}.png`, h.px.x + L.hog.x, h.px.y + L.hog.y, L.hog.S, hh.side, `진지${hh.level}`); }
     for (const b of g.airbases) {
       const h = this.map.hex(b.hex); if (!h) continue;

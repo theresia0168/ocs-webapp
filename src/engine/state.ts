@@ -434,6 +434,7 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   }
   finishActive(s);
   const st = currentStep(s.pos);
+  if (s.airStrike) throw new RuleError(`항공 임무(${s.airStrike.target})의 판정을 먼저 끝내세요 — 판정 탭`);
   if (s.altRun || s.altQueue?.length) throw new RuleError(`상륙 대기 ${new Set((s.altQueue ?? []).map((q) => q.hex)).size || 1}헥스 — 다음 단계 전에 'ALT 굴리기'로 굴리세요 (18.5f)`);
   if (st.id !== 'reinforcement') {
     const over = L.overstacked(s);
@@ -873,6 +874,10 @@ export const Actions = {
   // 항공
   refit: (ctx: Ctx, p: GameState, base: string, ids: string[], plan?: Record<string, number>) => act(p, (s) => A.refit(s, ctx, base, ids, plan)),
   mission: (ctx: Ctx, p: GameState, o: A.MissionOpts) => act(p, (s) => A.flyMission(s, ctx, o)),
+  // 단계별 항공 임무 (A2·A3·A4): 대공 굴림 → 포격 굴림 / 공수 짐 하나씩
+  strikeFlak: (ctx: Ctx, p: GameState) => act(p, (s) => A.strikeFlak(s, ctx)),
+  strikeRoll: (ctx: Ctx, p: GameState) => act(p, (s) => A.strikeRoll(s, ctx)),
+  strikeDrop: (ctx: Ctx, p: GameState) => act(p, (s) => A.strikeDrop(s, ctx)),
   /** 방어측 요격 결정 (14.5): 전투기 id, null = 요격 안 함 */
   chooseIntercept: (ctx: Ctx, p: GameState, fighterId: string | null) => act(p, (s) => A.chooseIntercept(s, ctx, fighterId), true),
   /** 방어측 자발적 이탈 (14.3d A): 남아 싸울 기지 항공기 */

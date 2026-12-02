@@ -3917,3 +3917,47 @@ describe('할 것이 없는 돌파 페이즈 넘기기 (11.0)', () => {
     expect(currentStep(advanceSkippingIdle(planCtx, para).pos).id).toBe('refit');
   });
 });
+
+describe('항공 포격을 한 단계씩 (점검 목록 A2 — stepwise)', () => {
+  it('요격 없으면 대공 대기 → strikeFlak → 포격 대기 → strikeRoll에서만 포격표를 굴림', () => {
+    const ctx = ctxOf(synth());
+    const b = { id: 'b', side: 'allied' as const, name: 'bomber', airType: 'T' as const, range: 20, full: { airCombat: 0, airCombatParen: true, barrage: 6 }, reduced: { airCombat: 0, airCombatParen: true, barrage: 3 }, stepsLost: 0 as const, active: true, base: '5.01', flown: false, dead: false };
+    const e = makeUnit(def('e', 'axis', 'leg', 4), '5.08');
+    let g = goto(ctx, mkState([e], { aircraft: [b], airbases: [{ hex: '5.01', side: 'allied', level: 1 }] } as Partial<GameState>), 'mv.barrage');
+    g = Actions.mission(ctx, g, { type: 'barrage', aircraftIds: ['b'], target: '5.08', stepwise: true });
+    expect(g.airStrike?.stage).toBe('flak');
+    expect(g.log.some((l) => /대공 사격 굴림/.test(l))).toBe(false);
+    expect(() => Actions.mission(ctx, g, { type: 'barrage', aircraftIds: ['b'], target: '5.08' })).toThrow();
+    g = Actions.strikeFlak(ctx, g);
+    expect(g.log.some((l) => /대공 사격 굴림/.test(l))).toBe(true);
+    if (!g.airStrike) return; // 격추되면 임무 취소 (드묾)
+    expect(g.airStrike.stage).toBe('strike');
+    const before = g.lastBarrage;
+    g = Actions.strikeRoll(ctx, g);
+    expect(g.airStrike).toBeNull();
+    expect(g.lastBarrage).not.toBe(before);
+    expect(g.lastBarrage!.fire).toBe('air');
+    expect(g.lastBarrage!.stepwise).toBe(true);
+  });
+});
+
+describe('공수 강하를 짐마다 하나씩 (점검 목록 A3 — stepwise)', () => {
+  it('보급 2T: 비행 뒤 판정 대기, strikeDrop 한 번에 1T씩 굴리고, 끝나면 성공한 만큼 놓고 귀환', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.01']);
+    const tpt = { id: 't', side: 'allied' as const, name: 'C-47', airType: 'Tpt', range: 20, full: { airCombat: 0, airCombatParen: true, barrage: 0, capacityT: 2 }, reduced: { airCombat: 0, airCombatParen: true, barrage: 0, capacityT: 1 }, stepsLost: 0 as const, active: true, base: '5.01', flown: false, dead: false };
+    const s0 = mkState([], { airbases: [{ hex: '5.01', side: 'allied', level: 2 }], aircraft: [tpt] as never, dumps: [{ id: 'd', side: 'allied', hex: '5.01', tokens: 8 }] });
+    let g = goto(ctx, s0, 'mv.move');
+    g = Actions.mission(ctx, g, { type: 'drop', aircraftIds: ['t'], target: '5.06', cargoTokens: 2, stepwise: true });
+    expect(g.airStrike?.stage).toBe('drop');
+    expect(g.dumps.find((d) => d.id === 'd')!.tokens).toBe(6); // 출발 기지에서 냄
+    expect(g.log.filter((l) => /보급 공수 1T/.test(l)).length).toBe(0);
+    g = Actions.strikeDrop(ctx, g);
+    expect(g.log.filter((l) => /보급 공수 1T/.test(l)).length).toBe(1);
+    expect(g.airStrike?.dropIdx).toBe(1);
+    g = Actions.strikeDrop(ctx, g);
+    expect(g.airStrike).toBeNull();
+    const ok = g.lastStrikeDrop!.results.filter((r) => r.ok).length;
+    expect(g.dumps.filter((d) => d.hex === '5.06').reduce((a, d) => a + d.tokens, 0)).toBe(ok);
+  });
+});

@@ -472,11 +472,16 @@ export interface GameState {
   altLock?: string;
   /** 보급 페이즈를 돌린 플레이어 턴 ('턴.플레이어턴') — 손실 고르기 뒤 다시 돌리지 않게 (12.8b) */
   supplyRan?: string;
+  /** 단계별 항공 임무 (점검 목록 A2·A3·A4): 요격·공중전 뒤 대공 → 포격(또는 공수 짐 하나씩)을 따로 굴림 */
+  airStrike?: { side: Side; opts: import('./air').MissionOpts; ids: string[]; target: string; hadEnemy: boolean; stage: 'flak' | 'strike' | 'drop';
+    dropItems?: string[]; dropIdx?: number; dropOkT?: number; dropResults?: Array<{ name: string; ok: boolean; hex?: string; dice?: number[]; need?: number; line?: string }> } | null;
+  /** 끝난 단계별 공수의 결과 (화면 요약) */
+  lastStrikeDrop?: { target: string; results: Array<{ name: string; ok: boolean; hex?: string; dice?: number[]; need?: number; line?: string }>; logFrom: number } | null;
   /** 4.5b: 이번 페이즈에 적 ZOC 무효화에 쓴 헥스 ('턴.플레이어턴.페이즈') */
   negUsed?: { key: string; hexes: string[] };
   /** 끝난 헥스의 ALT 요약 (화면용) */
   lastAlt?: { id: number; hex: string; side: Side; groups: string[][]; rolls: import('./logistics').AltRoll[]; lcs: Array<{ name: string; dead: boolean; capacity?: number }> } | null;
-  lastBarrage?: { id: number; hex: string; side: Side; fire: 'artillery' | 'naval' | 'air'; target: 'units' | 'port' | 'airbase' | 'trainbusting' | 'ship'; firers: string[]; strength: number; startCol: string; shifts: string[]; col: string; dice: number[]; result: string; effect: string; spotted?: boolean; /** 관측자가 없는 이유 */ spotWhy?: string; /** 낸 보급 (어디서 몇 T) */ supply?: string } | null;
+  lastBarrage?: { id: number; hex: string; side: Side; fire: 'artillery' | 'naval' | 'air'; target: 'units' | 'port' | 'airbase' | 'trainbusting' | 'ship'; firers: string[]; strength: number; startCol: string; shifts: string[]; col: string; dice: number[]; result: string; effect: string; spotted?: boolean; /** 관측자가 없는 이유 */ spotWhy?: string; /** 낸 보급 (어디서 몇 T) */ supply?: string; /** 단계별 항공 포격의 결과 (포격 창이 굴림 칸부터 보여 줌) */ stepwise?: boolean } | null;
   lastMission?: { side: Side; type: string; target: string; aircraftIds: string[]; logFrom: number; done: boolean; lines?: string[];
     /** 대공 사격 (14.4) — 화면이 굴림을 한 단계씩 보여 주게. need = 명중에 필요한 합, loss = 명중 때 손실표 굴림과 맞은 기체 */
     flak?: { dice: number[]; mod: number; notes: string[]; need: number; loss?: { die: number; victim: string; result: string } } } | null;

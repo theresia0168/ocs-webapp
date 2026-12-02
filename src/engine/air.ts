@@ -492,6 +492,8 @@ export interface MissionOpts {
   xyz?: { z: string; cargoUnitIds?: string[]; cargoTokens?: number };
   /** 21.12a XYZ의 둘째 구간 (엔진 안에서만): Z에 내린 뒤 귀환 없이 Z에 비활성 */
   xyzLeg2?: boolean;
+  /** 판정을 한 단계씩 (화면): 요격·공중전 뒤 대공 → 포격(또는 공수 짐 하나씩)을 따로 굴림 — 옛 기보(없음)는 한 번에 */
+  stepwise?: boolean;
 }
 
 /** 글라이더를 끄는 수송기 (카운터 이름의 '+Gldr', 예: Sicily II C-47+Gldr·Halifax+Gldr·Ju.52+Gldr) — 14.10e */
@@ -723,6 +725,12 @@ export function interceptCandidates(s: GameState, ctx: Ctx, side: Side, target: 
 /** 항공 임무의 나머지 + 귀환 기지 고르기 (14.1c) */
 function finishMission(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, planes: Aircraft[], target: HexId, hadEnemy: boolean, interceptor: Aircraft | null | 'auto'): void {
   finishMissionCore(s, ctx, side, o, planes, target, hadEnemy, interceptor);
+  if (s.airStrike) return; // 단계별 판정이 남음 — 귀환 고르기는 끝난 뒤 (finishStrike)
+  queueReturn(s, ctx, side, o, target);
+}
+
+/** 14.1c 귀환 기지 고르기 대기 (돌아간 기체 중 고를 곳이 둘 이상인 기체) */
+function queueReturn(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, target: HexId): void {
   // 14.1c: 돌아간 기체는 항속 안의 아군 기지 아무 곳으로 — 고를 곳이 둘 이상인 기체가 있으면 임무측이 고를 때까지 멈춤 (기본값 = 원래 기지·가장 가까운 기지)
   const ids = [...new Set(s.returnLog ?? [])].filter((id) => { const a = s.aircraft.find((x) => x.id === id); return !!a && !a.dead && a.side === side && !!a.base; });
   const range = s.returnRange ?? {};
@@ -761,10 +769,108 @@ function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, p
   if ((o.type === 'barrage' || o.type === 'facility') && !s.barragedHexes.includes(target)) s.barragedHexes.push(target);
   let mission = [...planes];
   const abort = (a: Aircraft) => { returnToBase(s, ctx, a, target, false); mission = mission.filter((x) => x !== a); };
-  if (!isOffMap(target)) mission = defendMission(s, ctx, side, mission, target, o.type, interceptor, abort);
+  // 단계별 (화면): 요격·공중전까지만 하고 멈춤 — 대공(14.4) → 포격 굴림 / 공수 짐 하나씩은 따로 명령으로 (판정은 단계마다 그 단계 주사위만)
+  const stepwise = !!o.stepwise && STRIKE_TYPES.has(o.type) && !isOffMap(target);
+  if (stepwise && o.type === 'drop') airDropCheck(s, ctx, planes, target, o);
+  if (!isOffMap(target)) mission = defendMission(s, ctx, side, mission, target, o.type, interceptor, abort, stepwise);
   if (!mission.length) { logp(s, '  임무 기체 모두 이탈·격파 — 임무 취소'); return; }
+  if (stepwise) {
+    const flak = flakApplies(s, ctx, side, target, o.type);
+    let dropItems: string[] | undefined;
+    if (o.type === 'drop') {
+      // 짐 목록: 유닛 하나씩, 보급 1T씩 (14.10d) — 보급은 출발 기지에서 지금 냄
+      if (o.cargoTokens) { const acc = dumpsAt(s, mission[0]!.base!, side).map((d) => ({ dump: d, via: null })); if (!payTokens(acc, o.cargoTokens)) throw new RuleError('출발 기지에 보급 부족'); }
+      dropItems = [...(o.cargoUnitIds ?? []), ...Array.from({ length: o.cargoTokens ?? 0 }, () => 'T')];
+    }
+    s.airStrike = { side, opts: o, ids: mission.map((a) => a.id), target, hadEnemy, stage: flak ? 'flak' : o.type === 'drop' ? 'drop' : 'strike', ...(dropItems ? { dropItems, dropIdx: 0, dropOkT: 0, dropResults: [] } : {}) };
+    logp(s, `  임무기 ${mission.map((a) => a.name).join(', ')} — ${flak ? '대공 사격(14.4) 굴림 대기' : o.type === 'drop' ? '공수 판정 대기' : '포격 굴림 대기'}`);
+    return;
+  }
+  runStrike(s, ctx, side, o, mission, target, hadEnemy);
+}
 
+/** 단계별로 진행하는 임무 종류 (점검 목록 A2·A3·A4) */
+const STRIKE_TYPES = new Set(['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot', 'drop']);
 
+/** 대공 사격 대상인가 (14.4): 항공 포격류는 늘, 수송·공수·기지 이동은 적 경계 영공 안일 때 */
+function flakApplies(s: GameState, ctx: Ctx, side: Side, target: HexId, type: MissionType): boolean {
+  return ['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot'].includes(type) || (['transport', 'drop', 'transfer'].includes(type) && inPatrolZone(s, ctx, otherSide(side), target));
+}
+
+/** 단계별 임무의 다음 단계 — 대공 사격 굴림 (14.4) */
+export function strikeFlak(s: GameState, ctx: Ctx): void {
+  const st = s.airStrike;
+  if (!st || st.stage !== 'flak') throw new RuleError('굴릴 대공 사격이 없음');
+  let mission = st.ids.map((id) => air(s, id)).filter((a) => !a.dead && a.active);
+  mission = missionFlak(s, ctx, st.side, mission, st.target, st.opts.type);
+  st.ids = mission.map((a) => a.id);
+  if (!mission.length) { logp(s, '  임무 기체 모두 격추 — 임무 취소'); finishStrike(s, ctx, []); return; }
+  st.stage = st.opts.type === 'drop' ? 'drop' : 'strike';
+}
+
+/** 단계별 임무 — 포격 굴림 (항공 포격·시설·항공 저지·대공 함선): 남은 기체로 */
+export function strikeRoll(s: GameState, ctx: Ctx): void {
+  const st = s.airStrike;
+  if (!st || st.stage !== 'strike') throw new RuleError('굴릴 포격이 없음');
+  const mission = st.ids.map((id) => air(s, id)).filter((a) => !a.dead && a.active);
+  s.airStrike = null;
+  runStrike(s, ctx, st.side, st.opts, mission, st.target, st.hadEnemy);
+  if (s.lastBarrage && s.lastBarrage.fire === 'air') s.lastBarrage.stepwise = true;
+  queueReturn(s, ctx, st.side, st.opts, st.target);
+}
+
+/** 단계별 공수 (14.10d) — 짐 하나(유닛 하나 또는 보급 1T)의 판정. 마지막 짐이면 기체 귀환 */
+export function strikeDrop(s: GameState, ctx: Ctx): void {
+  const st = s.airStrike;
+  if (!st || st.stage !== 'drop' || !st.dropItems) throw new RuleError('판정할 공수 짐이 없음');
+  const item = st.dropItems[st.dropIdx ?? 0]!;
+  const target = st.target, side = st.side;
+  if (item === 'T') {
+    const need = dropNeed(s, ctx, side, target), tdrm = dropTerrainDrm(s, ctx, target);
+    const enemyCombat = combatUnitsAt(s, target, otherSide(side)).length > 0;
+    const r = roll2d6(s.rng); const tot = r.total + tdrm;
+    const ok = !enemyCombat && tot >= need;
+    if (ok) st.dropOkT = (st.dropOkT ?? 0) + 1;
+    logp(s, `  보급 공수 1T: 굴림 ${r.total}${tdrm ? (tdrm > 0 ? '+' : '') + tdrm : ''}=${tot} (필요 ${need}) → ${ok ? '성공' : '실패'}${enemyCombat ? ' (적 전투 유닛 헥스)' : ''} (14.10d)`);
+    st.dropResults!.push({ name: '보급 1T', ok, dice: [...r.dice], need });
+  } else {
+    const u = unitById(s, item);
+    const n0 = s.log.length;
+    dropUnitsAt(s, ctx, side, target, [u], () => !!st.opts.glider);
+    const where = u.dead ? null : u.hex;
+    st.dropResults!.push({ name: u.name, ok: !u.dead, hex: where ?? undefined, line: s.log.slice(n0).join(' / ') });
+  }
+  st.dropIdx = (st.dropIdx ?? 0) + 1;
+  if (st.dropIdx < st.dropItems.length) return;
+  // 마지막 짐: 보급 놓기 → 9.14 → 귀환
+  const okT = st.dropOkT ?? 0;
+  if (okT && enemyNonCombatAt(s, ctx.map, target, side)) specializedCombat(s, ctx, target, side, false);
+  if (okT) s.dumps.push({ id: `D${s.nextId++}`, side, hex: target, tokens: okT, movedBy: 'air' });
+  const totT = st.dropItems.filter((x) => x === 'T').length;
+  if (totT) logp(s, `  보급 공수 ${totT}T 중 ${okT}T 성공`);
+  const mission = st.ids.map((id) => air(s, id)).filter((a) => !a.dead);
+  finishStrike(s, ctx, mission);
+}
+
+/** 단계별 임무 끝: 남은 기체 귀환 → 귀환 기지 고르기 */
+function finishStrike(s: GameState, ctx: Ctx, mission: Aircraft[]): void {
+  const st = s.airStrike!;
+  s.lastStrikeDrop = st.opts.type === 'drop' ? { target: st.target, results: st.dropResults ?? [], logFrom: s.log.length } : null;
+  s.airStrike = null;
+  for (const a of mission) returnToBase(s, ctx, a, st.target, false);
+  queueReturn(s, ctx, st.side, st.opts, st.target);
+}
+
+/** 대공 미리 보기 (화면): 수정치 — 굴림 없이 */
+export function flakPreview(s: GameState, ctx: Ctx): { mod: number; notes: string[]; need: number } | null {
+  const st = s.airStrike; if (!st || st.stage !== 'flak') return null;
+  const mission = st.ids.map((id) => air(s, id)).filter((a) => !a.dead && a.active);
+  return { ...flakMods(s, ctx, st.side, mission, st.target, st.opts.type), need: FLAK_KILL };
+}
+
+/** 임무 실행 (포격·시설·항공 저지·대함·수송·공수·기지 이동·소탕) → 귀환 */
+function runStrike(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, mission: Aircraft[], target: HexId, hadEnemy: boolean): void {
+  const en = otherSide(side);
   // 임무 실행
   const allShort = mission.every((a) => airDistance(ctx, a.base!, target) <= 10);
   const strat = mission.some((a) => a.airType === 'S');
@@ -829,7 +935,7 @@ function finishMissionCore(s: GameState, ctx: Ctx, side: Side, o: MissionOpts, p
 
 /** 요격(14.5)·대공(14.4): 살아서 임무를 마치는 기체를 돌려준다. 이탈한 기체는 abort로 */
 /** interceptor: 방어측이 고른 요격기, null = 요격 안 함, 'auto' = 가장 강한 전투기가 자동으로 (일괄 처리) */
-export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircraft[], target: HexId, type: MissionType, interceptor: Aircraft | null | 'auto', abort: (a: Aircraft) => void): Aircraft[] {
+export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircraft[], target: HexId, type: MissionType, interceptor: Aircraft | null | 'auto', abort: (a: Aircraft) => void, noFlak = false): Aircraft[] {
   const en = otherSide(side);
   let mission = [...planes];
   const abortX = (a: Aircraft) => { abort(a); mission = mission.filter((x) => x !== a); };
@@ -856,35 +962,47 @@ export function defendMission(s: GameState, ctx: Ctx, side: Side, planes: Aircra
   mission = mission.filter((a) => !a.dead && a.active);
   if (!mission.length) return mission;
 
-  // E) 대공 (14.4)
-  if (subjectToFlak) {
-    let mod = 0; const notes: string[] = [];
-    if (mission.length >= 3) { mod += 1; notes.push('3기 이상 +1'); }
-    if (unitsAt(s, target).some((u) => u.side === en && u.kind === 'hq')) { mod += 1; notes.push('사령부 +1'); }
-    const ab = airbaseAt(s, target);
-    if (ab && ab.side === en && !ab.strip) { mod += ab.level; notes.push(`기지 +${ab.level}`); }
-    const mapFlak = ctx.rules.mapFlak ? ctx.rules.mapFlak(s, ctx.map, target, side) : (ctx.map.hex(target)?.features.flak as number | undefined) ?? 0;
-    // 18.3f: 함선 대공은 그 헥스의 '항공 포격' 임무에만 더해짐 (수송·공수·기지 이동에는 아님). 지도 대공과는 합산
-    const airBarrage = ['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot'].includes(type);
-    const shipFlak = airBarrage ? s.ships.filter((x) => x.hex === target && x.side === en && !x.dead).reduce((a, x) => a + x.flak, 0) : 0;
-    const pf = Math.max(mapFlak, shipFlak) + (mapFlak && shipFlak ? Math.min(mapFlak, shipFlak) : 0);
-    if (pf) { mod += pf; notes.push(`지도·함선 대공 +${pf}`); }
-    if (inPZ) { const f = mission.some(isFighter); mod += f ? 1 : 2; notes.push(`적 경계 영공 ${f ? '+1' : '+2'}`); if (type === 'trainbusting') { mod += 1; notes.push('항공 저지 +1'); } }
-    const r = roll2d6(s.rng);
-    logp(s, `  대공 사격 굴림 ${r.total}+${mod}=${r.total + mod}${notes.length ? ' (' + notes.join(', ') + ')' : ''}`);
-    const fk: NonNullable<GameState['lastMission']>['flak'] | null = s.lastMission ? (s.lastMission.flak = { dice: [...r.dice], mod, notes, need: FLAK_KILL }) : null;
-    if (r.total + mod >= FLAK_KILL) {
-      const tbl = MISSION_LOSS[mission.length]!;
-      const die = d6(s.rng);
-      const pick = tbl[die - 1]!;
-      const byB = [...mission].sort((x, y) => airFace(x).barrage - airFace(y).barrage);
-      const victim = pick === 'W' ? byB[0]! : pick === 'S' ? byB[byB.length - 1]! : mission[pick - 1]!;
-      stepLoss(s, victim);
-      if (fk) fk.loss = { die, victim: victim.name, result: victim.dead ? '격추' : '손상 (1스텝)' };
-      mission = mission.filter((a) => !a.dead);
-    }
-  }
+  // E) 대공 (14.4) — 단계별(noFlak)이면 따로 (strikeFlak)
+  if (subjectToFlak && !noFlak) mission = missionFlak(s, ctx, side, mission, target, type);
   return mission.filter((a) => !a.dead);
+}
+
+/** 대공 사격 수정치 (14.4) */
+function flakMods(s: GameState, ctx: Ctx, side: Side, mission: Aircraft[], target: HexId, type: MissionType): { mod: number; notes: string[] } {
+  const en = otherSide(side);
+  const inPZ = inPatrolZone(s, ctx, en, target);
+  let mod = 0; const notes: string[] = [];
+  if (mission.length >= 3) { mod += 1; notes.push('3기 이상 +1'); }
+  if (unitsAt(s, target).some((u) => u.side === en && u.kind === 'hq')) { mod += 1; notes.push('사령부 +1'); }
+  const ab = airbaseAt(s, target);
+  if (ab && ab.side === en && !ab.strip) { mod += ab.level; notes.push(`기지 +${ab.level}`); }
+  const mapFlak = ctx.rules.mapFlak ? ctx.rules.mapFlak(s, ctx.map, target, side) : (ctx.map.hex(target)?.features.flak as number | undefined) ?? 0;
+  // 18.3f: 함선 대공은 그 헥스의 '항공 포격' 임무에만 더해짐 (수송·공수·기지 이동에는 아님). 지도 대공과는 합산
+  const airBarrage = ['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot'].includes(type);
+  const shipFlak = airBarrage ? s.ships.filter((x) => x.hex === target && x.side === en && !x.dead).reduce((a, x) => a + x.flak, 0) : 0;
+  const pf = Math.max(mapFlak, shipFlak) + (mapFlak && shipFlak ? Math.min(mapFlak, shipFlak) : 0);
+  if (pf) { mod += pf; notes.push(`지도·함선 대공 +${pf}`); }
+  if (inPZ) { const f = mission.some(isFighter); mod += f ? 1 : 2; notes.push(`적 경계 영공 ${f ? '+1' : '+2'}`); if (type === 'trainbusting') { mod += 1; notes.push('항공 저지 +1'); } }
+  return { mod, notes };
+}
+
+/** 대공 사격 굴림 (14.4): 11 이상이면 임무 손실표로 맞는 기체 — 살아남은 기체를 돌려줌 */
+function missionFlak(s: GameState, ctx: Ctx, side: Side, mission: Aircraft[], target: HexId, type: MissionType): Aircraft[] {
+  const { mod, notes } = flakMods(s, ctx, side, mission, target, type);
+  const r = roll2d6(s.rng);
+  logp(s, `  대공 사격 굴림 ${r.total}+${mod}=${r.total + mod}${notes.length ? ' (' + notes.join(', ') + ')' : ''}`);
+  const fk: NonNullable<GameState['lastMission']>['flak'] | null = s.lastMission ? (s.lastMission.flak = { dice: [...r.dice], mod, notes, need: FLAK_KILL }) : null;
+  if (r.total + mod >= FLAK_KILL) {
+    const tbl = MISSION_LOSS[mission.length]!;
+    const die = d6(s.rng);
+    const pick = tbl[die - 1]!;
+    const byB = [...mission].sort((x, y) => airFace(x).barrage - airFace(y).barrage);
+    const victim = pick === 'W' ? byB[0]! : pick === 'S' ? byB[byB.length - 1]! : mission[pick - 1]!;
+    stepLoss(s, victim);
+    if (fk) fk.loss = { die, victim: victim.name, result: victim.dead ? '격추' : '손상 (1스텝)' };
+    mission = mission.filter((a) => !a.dead);
+  }
+    return mission.filter((a) => !a.dead);
 }
 
 /** 범위 안 아군 기지로 귀환해 비활성화. 없으면 격파 */
@@ -1030,6 +1148,27 @@ function afterAirTransport(s: GameState, u: Unit): void {
 function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: MissionOpts): void {
   const side = mission[0]!.side;
   const origin = mission[0]!.base!;
+  const units = airDropCheck(s, ctx, mission, target, o);
+  const need = dropNeed(s, ctx, side, target);
+  const enemyCombat = combatUnitsAt(s, target, otherSide(side)).length > 0;
+  dropUnitsAt(s, ctx, side, target, units, () => !!o.glider);
+  if (o.cargoTokens) {
+    const acc = dumpsAt(s, origin, side).map((d) => ({ dump: d, via: null }));
+    if (!payTokens(acc, o.cargoTokens)) throw new RuleError('출발 기지에 보급 부족');
+    let ok = 0;
+    const tdrm = dropTerrainDrm(s, ctx, target);
+    for (let i = 0; i < o.cargoTokens; i++) { const r = roll2d6(s.rng).total + tdrm; if (!enemyCombat && r >= need) ok++; }
+    // 14.10d: 적 비전투 유닛만 있는 헥스에 내리면 9.14 특수 전투 (노획·제거)
+    if (ok && enemyNonCombatAt(s, ctx.map, target, side)) specializedCombat(s, ctx, target, side, false);
+    if (ok) s.dumps.push({ id: `D${s.nextId++}`, side, hex: target, tokens: ok, movedBy: 'air' });
+    logp(s, `  보급 공수 ${o.cargoTokens}T 중 ${ok}T 성공`);
+  }
+}
+
+/** 공수 강하 조건 검사 (14.10a·b, 타이틀 제한) — 내릴 유닛 목록 */
+function airDropCheck(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: MissionOpts): Unit[] {
+  const side = mission[0]!.side;
+  const origin = mission[0]!.base!;
   const step = currentStep(s.pos);
   const units = (o.cargoUnitIds ?? []).map((id) => unitById(s, id));
   const dr = ctx.rules.airDrop;
@@ -1048,20 +1187,7 @@ function airDrop(s: GameState, ctx: Ctx, mission: Aircraft[], target: HexId, o: 
     if (step.id !== 'mv.move') throw new RuleError('유닛 공수는 이동 페이즈에만 (14.10b)');
     if (!dr?.noPlanning?.includes(side) && !s.dropPlans.some((p) => p.unitId === u.id && p.hex === target && p.turn === s.pos.turn)) throw new RuleError(`${u.name}: 공수 강하 계획 없음 (14.10b)`);
   }
-  const need = dropNeed(s, ctx, side, target);
-  const enemyCombat = combatUnitsAt(s, target, otherSide(side)).length > 0;
-  dropUnitsAt(s, ctx, side, target, units, () => !!o.glider);
-  if (o.cargoTokens) {
-    const acc = dumpsAt(s, origin, side).map((d) => ({ dump: d, via: null }));
-    if (!payTokens(acc, o.cargoTokens)) throw new RuleError('출발 기지에 보급 부족');
-    let ok = 0;
-    const tdrm = dropTerrainDrm(s, ctx, target);
-    for (let i = 0; i < o.cargoTokens; i++) { const r = roll2d6(s.rng).total + tdrm; if (!enemyCombat && r >= need) ok++; }
-    // 14.10d: 적 비전투 유닛만 있는 헥스에 내리면 9.14 특수 전투 (노획·제거)
-    if (ok && enemyNonCombatAt(s, ctx.map, target, side)) specializedCombat(s, ctx, target, side, false);
-    if (ok) s.dumps.push({ id: `D${s.nextId++}`, side, hex: target, tokens: ok, movedBy: 'air' });
-    logp(s, `  보급 공수 ${o.cargoTokens}T 중 ${ok}T 성공`);
-  }
+  return units;
 }
 
 /** 21.12e Air Transport DRMs (선택 규칙): 공수 헥스에 아주 막힌 지형이 있으면 −1, 극히 막힌 지형이면 −2 */

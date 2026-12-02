@@ -13,7 +13,7 @@ import { autoDisplace, isReconUnit, attackSupplyNeed, attackTargets, attackerIss
 import { autoResolveLosses, barrageCost, facilityCost, barrageTargetHexes, noSpotterReason, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { coreOn, featureOn, optionOn, railCapOf, seaCapOf } from './engine/options';
 import { eachPreview, type EachItem } from './engine/commands';
-import { airCombatWaiting, airDistance, cargoLoadT, transportCapT, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, towsGlider, type AirCombatState, type MissionType } from './engine/air';
+import { airCombatWaiting, airDistance, cargoLoadT, transportCapT, consolidateAirIssue, carrierRoom, carriersAt, isOffMap, missionPrecheck, returnOptions, towsGlider, flakPreview, type AirCombatState, type MissionType } from './engine/air';
 import { consolidateIssue, formationSwapIssue, replEntryHexes, replCountersAt } from './engine/reinforce';
 import type { Ctx } from './engine/supply';
 import { attackCostFn, hqThrowingTo, independentsOnly, isDivisional, defaultAttackPlan, ensureFuel, type SupplyPlan, accessibleDumps, totalTokens, barrageSupplySources, defaultBarragePlan, railNetwork, railCargoNet, drawPath } from './engine/supply';
@@ -598,7 +598,7 @@ const randSalt = (): number => { try { return crypto.getRandomValues(new Uint32A
 
 const CMD_KO: Partial<Record<Command['t'], string>> = {
   airPick: '공중전 굴림', airAuto: '공중전 굴림', chooseReturn: '귀환 기지', attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정', chooseBaseDefense: '공중전 준비', chooseMissionAbort: '임무기 이탈',
-  rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', queueLand: '상륙 대기', startAlt: 'ALT 묶음 확정', rollAlt: 'ALT 상륙 굴림 (18.5f)', breakout: '포위 탈출',
+  rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', queueLand: '상륙 대기', startAlt: 'ALT 묶음 확정', rollAlt: 'ALT 상륙 굴림 (18.5f)', strikeFlak: '대공 사격 굴림 (14.4)', strikeRoll: '항공 포격 굴림', strikeDrop: '공수 성공 굴림 (14.10d)', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
   finishSetupSide: '배치 완료', setStartActive: '활성 항공 정하기',
   defSupply: '방어 보급', attackerChoice: '공격측 결과', defenderChoice: '방어측 결과', advance: '전진',
@@ -1096,6 +1096,8 @@ async function flyMissionTo(type: MissionType, ids: string[], tgt: string): Prom
     }
   }
   selHex = tgt.startsWith('off:') ? selHex : tgt;
+  // 점검 목록 A2·A3·A4: 항공 포격·시설·항공 저지·대함·힙 샷·공수는 판정 탭에서 한 단계씩 (대공 → 포격 / 짐 하나씩)
+  if (['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot', 'drop'].includes(type)) { o.stepwise = true; strikeShown = 0; }
   if (run(cmd('mission', o))) selAir.clear();
   render();
 }
@@ -2766,6 +2768,62 @@ function missionStage(): number {
 const acKey = (ac: AirCombatState) => `${ac.mission.target}|${ac.kind}|${ac.initIds.join(',')}|${ac.rounds.length}`;
 
 /** 항공 임무 창: 공중전 밖의 단계(요격 결정·중단 여부·대공·귀환)와 끝난 뒤 요약 — 사용자가 닫을 때까지 */
+// ---- 단계별 항공 임무 (점검 목록 A2·A3·A4): 대공 → 포격력 → 열 이동 → 굴림 → 결과 / 공수 짐 하나씩 ----
+/** 포격 단계에서 지금까지 보인 칸 (0 = 포격력만, 1 = 열 이동까지) */
+let strikeShown = 0;
+let strikeDropClosed = -1;
+const STRIKE_KO: Record<string, string> = { barrage: '항공 포격', hipshoot: '힙 샷', facility: '시설 포격', trainbusting: '항공 저지', antiship: '대함 포격', drop: '공수 강하' };
+function renderStrikeCard(el: HTMLElement): void {
+  el.hidden = false; el.classList.remove('folded');
+  const st = game.airStrike, ld = !st ? game.lastStrikeDrop : null;
+  const A = (id: string) => game.aircraft.find((a) => a.id === id);
+  const acImg = (a: GameState['aircraft'][number] | undefined, tag: string, cls = '') => { const f = a?.images?.[a.stepsLost && a.images[1] ? 1 : 0]; return `<div class="afc ${a?.dead ? 'dead' : cls}" title="${esc(a?.name ?? '')}">${f ? `<img src="${esc(counterUrl(f))}" alt="">` : `<span>${esc(a?.name ?? '?')}</span>`}<span class="tag">${esc(tag)}</span></div>`; };
+  const fk = game.lastMission?.flak;
+  const flakCard = fk ? `<div class="afstep"><div class="aflbl">대공 사격 (14.4) — 합계 ${fk.need} 이상이면 명중</div><div class="afdice">${fk.dice.map((d) => dieHTML(d, 'landed')).join('')}<span>+${fk.mod} = <b>${fk.dice[0]! + fk.dice[1]! + fk.mod}</b></span> <span class="chip ${fk.loss ? 'hit' : 'ok'}">${fk.loss ? '명중' : '명중 없음'}</span></div>${fk.loss ? `<div class="afnote">임무 손실표 ${dieHTML(fk.loss.die, 'landed')} → <b>${esc(fk.loss.victim)}</b> ${esc(fk.loss.result)}</div>` : ''}${fk.notes.length ? `<div class="afnote">수정치: ${esc(fk.notes.join(' · '))}</div>` : ''}</div>` : '';
+  if (ld) {
+    // 공수 끝: 짐마다 결과
+    el.innerHTML = `<div class="afh"><b>🪂 공수 강하 → ${hexLink(ld.target)} · 결과</b><span>14.10d</span></div>`
+      + `<div class="afzone" style="width:100%">${flakCard}${ld.results.map((r) => `<div class="afround"><span class="chip ${r.ok ? 'ok' : 'hit'}">${r.ok ? '성공' : '실패'}</span><span>${esc(r.name)}${r.hex ? ` → ${hexLink(r.hex)}` : ''}</span>${r.dice ? `<span class="muted">${r.dice.join('+')}${r.need ? ` (필요 ${r.need})` : ''}</span>` : ''}</div>`).join('')}</div>`
+      + `<div class="afbtns">${btn('닫기', 'astclose')}</div>`;
+    return;
+  }
+  if (!st) { el.hidden = true; return; }
+  const ko = STRIKE_KO[st.opts.type] ?? '항공 임무';
+  const planes = st.ids.map(A).filter(Boolean) as GameState['aircraft'];
+  const isDrop = st.opts.type === 'drop', unitsTable = st.opts.type === 'barrage' || st.opts.type === 'hipshoot';
+  const steps = isDrop ? ['요격·공중전', '대공', `짐 ${st.dropItems?.length ?? 0}개`, '귀환'] : ['요격·공중전', '대공', '포격력', ...(unitsTable ? ['열 이동'] : []), '굴림', '결과', '귀환'];
+  // 지금 단계: 대공 → (포격력 → 열 이동은 '다음'으로 보임) → 굴림. 마지막 칸까지 보였으면 굴림이 지금 단계
+  const lastBox = unitsTable ? 1 : 0;
+  const cur = st.stage === 'flak' ? 1 : isDrop ? 2 : 2 + Math.min(strikeShown, lastBox) + (strikeShown >= lastBox ? 1 : 0);
+  const flow = `<div class="afflow">${steps.map((n, i) => `<span class="${i < cur ? 'done' : i === cur ? 'cur' : ''}">${i < cur ? '✓ ' : ''}${n}</span>`).join('<i>›</i>')}</div>`;
+  const roster = `<div class="afroster">${planes.map((a) => acImg(a, a.stepsLost ? '손상' : `${(a.stepsLost ? a.reduced : a.full).barrage || '—'}`)).join('')}</div>`;
+  let body = '', btns = '';
+  if (st.stage === 'flak') {
+    const pv = flakPreview(game, ctx);
+    body = `<div class="afstep"><div class="aflbl">대공 사격 (14.4) — 주사위 2개, 합계 ${pv?.need ?? 11} 이상이면 명중</div><div class="afnote">수정치: ${pv?.notes.length ? esc(pv.notes.join(' · ')) : '없음'} = <b>+${pv?.mod ?? 0}</b></div><div class="afdice">${dieHTML(0, 'idle')}${dieHTML(0, 'idle')}</div><div class="afnote">맞으면 임무 손실표(주사위 1개)로 맞는 기체를 정함 — ${isDrop ? '공수 판정' : '포격'}은 이 결과를 본 뒤에</div></div>`;
+    btns = btn('🎲 대공 굴리기', 'astflak');
+  } else if (st.stage === 'strike') {
+    let pv: NonNullable<GameState['lastBarrage']> | null = null;
+    try { const g2 = applyCommand(ctx, cloneState(game), cmd('strikeRoll')); pv = g2.lastBarrage && g2.lastBarrage !== game.lastBarrage ? g2.lastBarrage : null; } catch { pv = null; }
+    const boxes = pv ? barrageStepBoxes(pv).filter((x) => x.name === '포격력' || x.name === '열 이동') : [];
+    const n = Math.min(strikeShown, boxes.length - 1);
+    body = flakCard + (boxes.length ? boxes.slice(0, n + 1).map((x) => x.html).join('') : `<div class="afnote">남은 기체로 ${esc(ko)} — 굴림 단계</div>`)
+      + (n >= boxes.length - 1 ? `<div class="afstep"><div class="aflbl">${pv && pv.target !== 'units' && pv.target !== 'ship' ? '시설 포격표 굴림 (주사위 1개)' : '포격표 굴림 (주사위 2개)'}</div><div class="afdice">${dieHTML(0, 'idle')}${pv && pv.target !== 'units' && pv.target !== 'ship' ? '' : dieHTML(0, 'idle')}</div></div>` : '');
+    btns = n < boxes.length - 1 ? btn(`다음 ▶ ${boxes[n + 1]!.name}`, `astnext:${n + 1}`) : btn('🎲 포격 굴리기', 'astroll');
+  } else {
+    const items = st.dropItems ?? [], idx = st.dropIdx ?? 0;
+    const nm = (x: string) => (x === 'T' ? '보급 1T' : U(x)?.name ?? x);
+    const done = (st.dropResults ?? []).map((r) => `<div class="afround"><span class="chip ${r.ok ? 'ok' : 'hit'}">${r.ok ? '성공' : '실패'}</span><span>${esc(r.name)}${r.hex ? ` → ${hexLink(r.hex)}` : ''}</span>${r.dice ? `<span class="muted">${r.dice.join('+')}${r.need ? ` (필요 ${r.need})` : ''}</span>` : ''}</div>`).join('');
+    const nextU = items[idx] && items[idx] !== 'T' ? U(items[idx]!) : undefined;
+    body = flakCard + done + `<div class="afstep"><div class="aflbl">짐 ${idx + 1}/${items.length} — 공수 성공 굴림 (14.10d${ctx.rules.airDrop?.scatter?.includes(st.side) && nextU ? ' · 산개 먼저' : ''})</div><div class="afroster">${nextU ? `<div class="afc" title="${esc(nextU.name)}">${faceImage(nextU) ? `<img src="${esc(counterUrl(faceImage(nextU)!))}" alt="">` : esc(nextU.name)}</div>` : '<span class="afbig" style="font-size:16px">보급 1T</span>'}</div><div class="afdice">${dieHTML(0, 'idle')}${dieHTML(0, 'idle')}</div><div class="afnote">남은 짐: ${esc(items.slice(idx + 1).map(nm).join(', ') || '없음')}</div></div>`;
+    btns = btn(`🎲 ${nm(items[idx] ?? 'T')} 판정`, 'astdrop');
+  }
+  el.innerHTML = `<div class="afh"><b>✈ ${esc(ko)} → ${hexLink(st.target)}</b><span>${SIDE_KO[st.side]} · 14.4 · ${isDrop ? '14.10d' : st.opts.type === 'trainbusting' ? '14.8' : '14.7 · 10.0'}</span></div>`
+    + flow + `<div class="afside"><h4>임무기 ${planes.length}</h4>${roster}</div>`
+    + `<div class="afzone" style="width:100%">${body}</div>`
+    + `<div class="afbtns">${btns}</div>`;
+}
+
 function renderMissionWindow(el: HTMLElement, m: NonNullable<GameState['lastMission']>): void {
   el.hidden = false;
   const stage = missionStage();
@@ -2841,6 +2899,7 @@ function renderAirFight(): void {
   const lm = !replay && game.lastMission && game.lastMission.logFrom !== missionClosed ? game.lastMission : null;
   const done = !live && game.lastAirCombat && acKey(game.lastAirCombat) !== airFightClosed ? game.lastAirCombat : null;
   // 공중전이 끝나면 먼저 그 결과(마지막 라운드 주사위 포함)를 '다음'을 누를 때까지 보여 주고, 그다음 임무 창이 이어서 — 요약을 닫을 때까지
+  if (!live && !done && !replay && (game.airStrike || (game.lastStrikeDrop && game.lastStrikeDrop.logFrom !== strikeDropClosed))) { renderStrikeCard(el); return; }
   if (!live && !done && lm) { renderMissionWindow(el, lm); return; }
   const ac = live ?? done;
   if (!ac || replay) { el.hidden = true; el.innerHTML = ''; return; }
@@ -3107,9 +3166,9 @@ function revealBoxes(key: string, boxes: Array<{ name: string; html: string }>):
 /** 포병·함포 포격 창 (10.0): 포격력 → 열 이동 → 굴림 → 결과를 한 단계씩 ('다음'), 닫을 때까지. 항공 포격은 항공 임무 창이 보여 줌 */
 function renderBarrageWindow(el: HTMLElement): boolean {
   const b = game.lastBarrage;
-  if (!b || replay || b.fire === 'air' || b.id === brClosed) return false;
+  if (!b || replay || (b.fire === 'air' && !b.stepwise) || b.id === brClosed) return false; // 항공 포격은 단계별로 굴린 것만 (그 밖에는 항공 임무 창)
   el.hidden = false; el.classList.remove('folded');
-  const fireKo = b.fire === 'naval' ? '함포 사격' : '포병 포격';
+  const fireKo = b.fire === 'naval' ? '함포 사격' : b.fire === 'air' ? '항공 포격' : '포병 포격';
   const tgtKo = b.target === 'units' ? '유닛' : b.target === 'port' ? '항구' : b.target === 'airbase' ? '항공 기지' : b.target === 'ship' ? '함선' : '항공 저지';
   const unitsTable = b.target === 'units';
   const boxes = barrageStepBoxes(b);
@@ -4847,6 +4906,11 @@ async function onAct(a: string): Promise<void> {
     case 'airclose': if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); render(); break;
     case 'atkEmpty': if (selHex) run(cmd('attackEmpty', x!.split(','), selHex)); break;
     case 'brclose': brClosed = game.lastBarrage?.id ?? -1; render(); break;
+    case 'astflak': run(cmd('strikeFlak')); strikeShown = 0; render(); break;
+    case 'astnext': strikeShown = Number(x); render(); break;
+    case 'astroll': brSkip = true; run(cmd('strikeRoll')); render(); break;
+    case 'astdrop': run(cmd('strikeDrop')); render(); break;
+    case 'astclose': strikeDropClosed = game.lastStrikeDrop?.logFrom ?? -1; render(); break;
     case 'rvnext': { const k = a.slice(7); reveal.set(k, revealN(k) + 1); render(); break; }
     case 'rvall': { const [k, n] = a.slice(6).split(':'); reveal.set(k!, Number(n)); render(); break; }
     case 'mclose': if (game.lastMission) { missionClosed = game.lastMission.logFrom; if (game.lastAirCombat) airFightClosed = acKey(game.lastAirCombat); } render(); break;
