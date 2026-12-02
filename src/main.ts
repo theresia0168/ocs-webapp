@@ -2063,7 +2063,15 @@ function renderActions(): void {
   }
   const plan = game.supplyPlan;
   if (st.id === 'supply' && plan) {
-    const row = (it: { id: string; cost: string }) => { const u = U(it.id); return `<label class="uhead"><input type="checkbox" data-act="skip:${it.id}" ${plan.skip.includes(it.id) ? '' : 'checked'}> <span class="uname ${u.side}">${esc(u.name)}</span> <span class="muted">${esc(u.hex ?? '')} · ${esc(it.cost)}</span></label>`; };
+    // 유닛마다 SP를 낼 저장소 (12.0): 추천(★ → 작은 것)이 맨 위, 바꾸면 그 저장소부터
+    const srcSel = (u: Unit) => {
+      const acc = accessibleDumps(game, ctx, plan.side, u.hex!, u);
+      const ds = [...new Map(acc.map((a) => [a.dump.id, a])).values()].sort((a, b) => Number(!!b.preferred) - Number(!!a.preferred) || (a.dump.unlimited ? Infinity : a.dump.tokens) - (b.dump.unlimited ? Infinity : b.dump.tokens));
+      if (ds.length < 2) return ds[0] ? `<span class="muted"> · ${esc(dumpHex(game, ds[0].dump) ?? '')} 저장소</span>` : '';
+      const cur = plan.src?.[u.id] ?? '';
+      return ` <select data-ssrc="${u.id}" title="SP를 먼저 낼 저장소 (12.0)">${ds.map((a, i) => `<option value="${i === 0 ? '' : a.dump.id}" ${(i === 0 ? !cur || cur === a.dump.id : cur === a.dump.id) ? 'selected' : ''}>${esc(dumpHex(game, a.dump) ?? '?')} ${a.dump.unlimited ? '무제한' : fmtTokens(a.dump.tokens)}${a.via ? ' (사령부)' : ''}${i === 0 ? ' — 추천' : ''}</option>`).join('')}</select>`;
+    };
+    const row = (it: { id: string; cost: string }) => { const u = U(it.id); return `<label class="uhead"><input type="checkbox" data-act="skip:${it.id}" ${plan.skip.includes(it.id) ? '' : 'checked'}> <span class="uname ${u.side}">${esc(u.name)}</span> <span class="muted">${esc(u.hex ?? '')} · ${esc(it.cost)}</span></label>${srcSel(u)}`; };
     // 고를 것이 없으면 '고르세요' 대신 바로 다음 단계 (한 줄에 한 정보 — 체크 규칙 설명은 고를 것이 있을 때만)
     // 21.10b Forage: 보급이 막 끊긴 사령부 — 보급 캐시 하나로 던지기 범위 안 전투 유닛 일반 보급
     if (plan.forageCand?.length) parts.push(`<div><b>🎯 Forage</b> (21.10b, 보급 캐시 ${game.caches?.[plan.side] ?? 0}개 — 보급이 끊긴 첫 턴의 사령부, 던지기 범위 안 전투 유닛 일반 보급)</div>${plan.forageCand.map((id) => { const h = U(id); return `<label class="uhead"><input type="checkbox" data-act="forage:${id}" ${plan.forage?.includes(id) ? 'checked' : ''}> <span class="uname ${h.side}">${esc(h.name)}</span> <span class="muted">${esc(h.hex ?? '')} · 캐시 1개</span></label>`; }).join('')}`);
@@ -5308,6 +5316,7 @@ async function main(): Promise<void> {
     if (t.dataset.selship) toggle(selShip, t.dataset.selship);
     if (t.dataset.atkar) { atkAr = t.dataset.atkar; render(); }
     if (t.dataset.defar) { defAr = t.dataset.defar; render(); }
+    if (t.dataset.ssrc) { run(cmd('setSupplySrc', t.dataset.ssrc, (t as unknown as HTMLSelectElement).value || null)); render(); return; }
     if (t.dataset.bsrc && selHex) { buildSrc = { hex: selHex, id: t.dataset.bsrc }; render(); }
     if (t.dataset.spamt) { spPlaceAmt = Math.max(0, Math.floor(Number(t.value) || 0)); render(); }
   });

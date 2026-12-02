@@ -744,6 +744,18 @@ export function toggleSupplySkip(prev: GameState, unitId: string): GameState {
   return s;
 }
 
+/** 보급 페이즈: 이 유닛이 SP를 먼저 낼 저장소 (null = 엔진 추천 순서) */
+export function setSupplySrc(prev: GameState, unitId: string, dumpId: string | null): GameState {
+  const s = clone(prev);
+  const p = s.supplyPlan;
+  if (!p) throw new RuleError('보급 페이즈가 아님');
+  if (dumpId && !s.dumps.some((d) => d.id === dumpId && d.side === p.side)) throw new RuleError('없는 저장소');
+  const m = { ...(p.src ?? {}) };
+  if (dumpId) m[unitId] = dumpId; else delete m[unitId];
+  p.src = m;
+  return s;
+}
+
 /** 보급 페이즈: 이 사령부의 Forage(21.10b, 보급 캐시 하나)를 켜고 끔 */
 export function toggleForage(prev: GameState, hqId: string): GameState {
   const s = clone(prev);

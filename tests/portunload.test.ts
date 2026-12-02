@@ -655,6 +655,32 @@ describe('타이틀 훅: 수송 상한·보급 캐시 고정 도착', () => {
   });
 });
 
+describe('보급 페이즈 SP 먹기 보급원 (12.6c·12.0)', () => {
+  it('유닛마다 고른 저장소에서 먼저 먹음', async () => {
+    const { planSupplyPhase, runSupplyPhase } = await import('../src/engine/supply');
+    const { setSupplySrc } = await import('../src/engine/state');
+    const base = structuredClone(start());
+    const u = base.units.find((x) => x.side === 'allied' && !x.dead && x.kind === 'combat' && x.faces.move.mobility === 'leg')!;
+    let found: { s: GameState; a: string; b: string } | null = null;
+    for (const h of [...ctx.map.hexes.keys()].filter((x) => ctx.map.isLand(x)).slice(0, 400)) {
+      const nb = ctx.map.neighbors(h).filter((x) => ctx.map.isLand(x) && !base.units.some((v) => v.hex === x));
+      if (nb.length < 2 || base.units.some((v) => v.hex === h)) continue;
+      const s = structuredClone(base);
+      const v = s.units.find((x) => x.id === u.id)!; v.hex = h; v.mode = null; v.outOfSupply = false;
+      s.dumps.push({ id: 'Da', side: 'allied', hex: nb[0]!, tokens: 4 }, { id: 'Db', side: 'allied', hex: nb[1]!, tokens: 8 });
+      const plan = planSupplyPhase(s, ctx, 'allied');
+      if (plan.feed.some((f) => f.id === u.id)) { s.supplyPlan = plan; found = { s, a: 'Da', b: 'Db' }; break; }
+    }
+    expect(found).not.toBeNull();
+    // 기본(추천): 작은 저장소(Da) / 고르면 Db
+    const s1 = structuredClone(found!.s); runSupplyPhase(s1, ctx, 'allied');
+    expect(s1.dumps.find((d) => d.id === 'Da')!.tokens).toBeLessThan(4);
+    const s2 = setSupplySrc(found!.s, u.id, 'Db'); runSupplyPhase(s2, ctx, 'allied');
+    expect(s2.dumps.find((d) => d.id === 'Db')!.tokens).toBeLessThan(8);
+    expect(s2.dumps.find((d) => d.id === 'Da')!.tokens).toBe(4);
+  });
+});
+
 describe('정리 페이즈 (2.3)', () => {
   it('뗀 DG가 있으면 무엇을 뗐는지 알림으로', async () => {
     const PT = (await import('../src/engine/sequence')).PLAYER_TURN;

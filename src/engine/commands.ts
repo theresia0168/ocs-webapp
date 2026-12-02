@@ -11,7 +11,7 @@ import { otherSide, type Side } from './units';
 import { actingSide, currentStep } from './sequence';
 import {
   Actions, advanceSkippingIdle, describeStep, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
-  placeFromBox, releaseReserve, RuleError, setupMoveUnits, setupSide, toggleForage, toggleSupplyPrefer, toggleSupplySkip,
+  placeFromBox, releaseReserve, RuleError, setupMoveUnits, setupSide, toggleForage, toggleSupplyPrefer, toggleSupplySkip, setSupplySrc,
 } from './state';
 import { assignSetupBase, autoAssignSetup, autoStartActive, confirmStartActive, setStartActive } from './setup';
 
@@ -65,7 +65,7 @@ const REG = {
   planDrop: noCtx(Actions.planDrop), changeDropPlan: noCtx(Actions.changeDropPlan),
   // 보급·수송
   fuelHq: Actions.fuelHq, fuelUnits: Actions.fuelUnits, fuelFormation: Actions.fuelFormation, breakout: Actions.breakout,
-  toggleSupplySkip: noCtx(toggleSupplySkip), toggleForage: noCtx(toggleForage), toggleSupplyPrefer: noCtx(toggleSupplyPrefer),
+  toggleSupplySkip: noCtx(toggleSupplySkip), setSupplySrc: noCtx(setSupplySrc), toggleForage: noCtx(toggleForage), toggleSupplyPrefer: noCtx(toggleSupplyPrefer),
   rail: Actions.rail, sea: Actions.sea, lstPort: Actions.lstPort, ferry: Actions.ferry,
   loadTruck: noCtx(Actions.loadTruck), unloadTruck: Actions.unloadTruck,
   splitTransport: Actions.splitTransport, combineTransports: Actions.combineTransports,

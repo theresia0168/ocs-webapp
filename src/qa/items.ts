@@ -258,8 +258,8 @@ export const QA_ITEMS: QaItem[] = [
     setup: (k) => { k.step('mv.move').clear(C, 4); k.take('트럭', P.truck('allied'), C); k.dump(C, 8); },
     check: logHas(/T 적재$/), demo: (_s, r) => [cmd('loadTruck', r.ids['트럭']!, 4)] },
   { id: 'sp-phase', ch: 5, title: '보급 페이즈 (12.6·12.8)', where: '연합 보급 페이즈. 보급 범위 밖 유닛 하나',
-    todo: ['할 일 칸의 SP 쓸 유닛 체크를 본다', "'다음 단계 ▶'"], expect: "'보급 페이즈: 전투 유닛 n개 중 …' 알림, 보급 부족이면 손실 판정",
-    setup: (k) => { k.clear(C, 3); k.take('보병', P.inf('allied'), C); k.step('supply'); k.s.supplyPlan = planSupplyPhase(k.s, k.ctx, 'allied'); },
+    todo: ['할 일 칸의 SP 쓸 유닛 체크를 본다', '유닛 옆 저장소 고르기에서 먹을 저장소를 바꿔 본다 (맨 위가 추천)', "'다음 단계 ▶'"], expect: "'보급 페이즈: 전투 유닛 n개 중 …' 알림, 기록에 'SP로 일반 보급 — 고른 저장소'",
+    setup: (k) => { k.clear(C, 3); k.take('보병', P.inf('allied'), C); k.dump(k.land(C, 0), 2).dump(k.land(C, 1), 6); k.step('supply'); k.s.supplyPlan = planSupplyPhase(k.s, k.ctx, 'allied'); }, // 먹을 저장소 둘
     check: logHas(/보급 페이즈: 전투 유닛/),
     demo: () => [cmd('next')] },
   { id: 'sp-range', ch: 5, title: '보급 범위 보기', where: '아무 단계',

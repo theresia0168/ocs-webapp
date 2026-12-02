@@ -782,9 +782,12 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
   // 1) 탄약 재비축 (12.10e) — 일반 보급용 소비보다 우선. 할 수 있으면 반드시 (A) — 체크를 푼 유닛은 뒤로 미룰 뿐
   const low = units.filter((u) => u.internal !== 'ok');
   const order = [...low.filter((u) => !skip.has(u.id)), ...low.filter((u) => skip.has(u.id))];
+  const srcOf = s.supplyPlan?.side === side ? s.supplyPlan.src ?? {} : {};
+  /** 고른 저장소를 먼저 (12.0) — 없으면 ★ → 작은 것 순서 그대로 */
+  const firstSrc = (u: Unit, acc: Access[]): Access[] => { const id = srcOf[u.id]; if (id && acc.some((a) => a.dump.id === id)) for (const a of acc) a.preferred = a.dump.id === id; return [...acc].sort((a, b) => Number(!!b.preferred) - Number(!!a.preferred) || (a.dump.unlimited ? Infinity : a.dump.tokens) - (b.dump.unlimited ? Infinity : b.dump.tokens)); };
   for (const u of order) {
     const per = 2 * (u.steps > 1 ? Math.max(1, currentRE(u)) : 1);
-    const acc = accessibleDumps(s, ctx, side, u.hex!, u, { noOrganic: true, cache });
+    const acc = firstSrc(u, accessibleDumps(s, ctx, side, u.hex!, u, { noOrganic: true, cache }));
     if (!acc.length) continue;
     const need = u.internal === 'low' ? per : per * 2;
     const have = totalTokens(acc);
@@ -820,7 +823,7 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
     // 12.6c 보급 포인트로 일반 보급 (전략 이동 모드 불가 12.6e)
     let fed = false;
     if (u.mode !== 'strat' && !skip.has(u.id)) {
-      const acc = accessibleDumps(s, ctx, side, u.hex!, u, { cache });
+      const acc = firstSrc(u, accessibleDumps(s, ctx, side, u.hex!, u, { cache }));
       const re = Math.max(currentRE(u), 0.25);
       for (const a of acc) {
         const c = credit.get(a.dump.id) ?? 0;
@@ -832,7 +835,7 @@ export function runSupplyPhase(s: GameState, ctx: Ctx, side: Side, skip: Set<str
           if (a.dump.tokens >= tNeed) {
             a.dump.tokens -= tNeed;
             credit.set(a.dump.id, (credit.get(a.dump.id) ?? 0) + tNeed * 2 - re);
-            fed = true; logp(s, `${u.name}: 보급 포인트로 일반 보급 (12.6c)`); break;
+            fed = true; logp(s, `${u.name}: 보급 포인트로 일반 보급 — ${dumpHex(s, a.dump) ?? '?'} 저장소 (12.6c)`); break;
           }
         }
       }
