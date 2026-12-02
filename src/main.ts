@@ -4097,7 +4097,16 @@ function syncWork(): void {
     const first = document.querySelector<HTMLElement>('#actions .pick, #actions .todo-alt b');
     const hintEl = [...document.querySelectorAll<HTMLElement>('#step .rule')].find((e) => (e.textContent ?? '').trim().startsWith('·'));
     const stepName = ($('step').firstChild?.textContent ?? '').trim();
-    const txt = (first?.textContent ?? '').replace(/^▶\s*/, '').trim() || (hintEl?.textContent ?? '').replace(/^\s*·\s*/, '').trim() || stepName;
+    // 판정 중이면 그 판정 — 창 제목 · 지금 단계 (예: '⚔ 전투 → 40.11 — 방어측 결과'), 알림·굴림이면 그 제목
+    const vis = (id: string) => { const e = document.getElementById(id); return e && !e.hidden && e.style.display !== 'none' && e.innerHTML.trim() ? e : null; };
+    let judgeTxt = '';
+    const gate = vis('rollGate'), notice = vis('notice'), win = vis('cbfight') ?? vis('airfight');
+    if (gate) judgeTxt = `🎲 주사위 굴리기 — ${(gate.querySelector('.nt')?.textContent ?? '').replace(/^🎲\s*/, '').trim()}`;
+    else if (notice) judgeTxt = `결과 확인 — ${(notice.querySelector('.nt')?.childNodes[0]?.textContent ?? notice.querySelector('.nt')?.textContent ?? '').trim()}`;
+    else if (win) { const t = (win.querySelector('.afh b')?.textContent ?? win.querySelector('.foldt')?.textContent ?? '').trim(); const c = (win.querySelector('.afflow .cur')?.textContent ?? '').trim(); judgeTxt = c ? `${t} — ${c}` : t; }
+    else if (vis('lossPick')) judgeTxt = '잃을 유닛 고르기 — 판정 탭';
+    const firstTxt = (first?.textContent ?? '').replace(/^▶\s*/, '').trim();
+    const txt = (judgeTxt && (!firstTxt || /판정 탭에서 결정/.test(firstTxt)) ? judgeTxt : firstTxt) || judgeTxt || (hintEl?.textContent ?? '').replace(/^\s*·\s*/, '').trim() || stepName;
     if (nt.textContent !== txt) nt.textContent = txt;
   }
 }
