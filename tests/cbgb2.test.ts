@@ -2746,7 +2746,7 @@ describe('자유 배치 (시나리오 시작)', () => {
     expect(trays[0]!.title).toMatch(/자유 배치 9개 — 지도 B의 다른 추축 유닛이 있는 헥스에/);
     expect(CBGB2_RULES.titleTrays!(s, 'allied')).toEqual([]);
     // 할 일 칸에 안내가 뜬다
-    expect(CBGB2_RULES.titleTodos!(s, ctx).map((t) => t.text).join(' ')).toMatch(/자유 배치 9개 남음 — 아래 배치 창의 카운터를 지도의 초록 헥스로 끌어다 놓거나/);
+    expect(CBGB2_RULES.titleTodos!(s, ctx).map((t) => t.text).join(' ')).toMatch(/자유 배치 9개 남음 — 배치 창의 카운터를 지도의 초록 헥스로 끌어다 놓거나/);
     // 박스에서 유닛을 고르면 놓을 수 있는 헥스가 강조되고, 그 헥스를 누르면 놓인다 (boxToMap 명령)
     const targets = CBGB2_RULES.boxes!.exitTargets(s, ctx, [u.id], [])!;
     expect(targets).toContain(ge.hex);
@@ -4351,14 +4351,14 @@ describe('Case Blue + GBII 시나리오', () => {
     for (const u of box) u.arrivesTurn = s.pos.turn + 50;
     box[0]!.arrivesTurn = s.pos.turn; box[1]!.arrivesTurn = s.pos.turn - 1; box[2]!.arrivesTurn = undefined;
     const lines = CBGB2_RULES.beforeArrivals!(s, side)!.lines;
-    const i = lines.findIndex((l) => /^▶ 증원 유닛 3개 놓기 — 아래 '증원 배치' 창의 유닛을 .*초록 진입 헥스.*\(1\.8\)/.test(l));
+    const i = lines.findIndex((l) => /^▶ 증원 유닛 3개 놓기 — '증원 배치' 창의 유닛을 .*초록 진입 헥스.*\(1\.8\)/.test(l));
     expect(i).toBeGreaterThanOrEqual(0);
     expect(lines[i + 1]).toBe('· 이번 턴 도착 2개, 앞서 와서 기다리는 것 1개');
     // 할 일 칸: 자기 증원 페이즈에, 기다리는 유닛만
     atReinf(s, side);
     let todo = arrivalsTodo(s);
     expect(todo.length).toBe(1);
-    expect(todo[0]!.text).toMatch(/^(추축|소련) 증원 유닛 1개가 기다림 — 아래 '증원 배치' 창의 유닛을/);
+    expect(todo[0]!.text).toMatch(/^(추축|소련) 증원 유닛 1개가 기다림 — '증원 배치' 창의 유닛을/);
     expect(CBGB2_RULES.titleTodos!(s, ctx).some((t) => t.text === todo[0]!.text)).toBe(true);
     // 놓으면 사라진다
     const u = arrivalWaiting(s, side)[0]!;

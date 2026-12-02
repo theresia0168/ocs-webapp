@@ -229,7 +229,7 @@ export function arrivalsTodo(s: GameState): Array<{ text: string; note?: string;
   // 받지 않아도 되는 증원 (도착표의 Optional 등): 어느 유닛인지는 플레이어가 안다 — 고르게 한다
   const decline = [{ label: '증원 받지 않기', title: "도착표의 선택(Optional) 증원처럼 받지 않아도 되는 유닛을 판에서 뺀다 (재건 대상도 아님). 잘못 눌렀으면 '되돌리기'", cmd: ARRIVAL_DECLINE_CMD,
     args: [{ pick: 'choice' as const, title: '받지 않을 증원 유닛', choices: us.map((u): [string, string] => [u.name.replace(/^(Ge|Sv|Axis) /, ''), u.id]) }] }];
-  return [{ side, buttons: [...south, ...decline], text: `${WHO[side]} 증원 유닛 ${us.length}개가 기다림 — 아래 '증원 배치' 창의 유닛을 지도의 초록 진입 헥스로 끌거나, 고르고 클릭`,
+  return [{ side, buttons: [...south, ...decline], text: `${WHO[side]} 증원 유닛 ${us.length}개가 기다림 — '증원 배치' 창의 유닛을 지도의 초록 진입 헥스로 끌거나, 고르고 클릭`,
     note: `${names.slice(0, 6).join(', ')}${names.length > 6 ? ' …' : ''}. 진입 헥스 (1.8): 열린 진입 도시와 지도 가장자리의 철도·도로 헥스. 책자가 헥스를 따로 정한 유닛은 유닛 패널의 '수동 배치'로` }];
 }
 
@@ -238,7 +238,7 @@ function arrivalLines(s: GameState, side: Side): string[] {
   const box = s.units.filter((u) => u.side === side && !u.dead && u.hex === ARRIVAL_BOX[side]);
   const now = box.filter((u) => u.arrivesTurn !== undefined && u.arrivesTurn <= s.pos.turn).length, waiting = box.filter((u) => u.arrivesTurn === undefined).length;
   if (!now && !waiting) return [];
-  return [`▶ 증원 유닛 ${now + waiting}개 놓기 — 아래 '증원 배치' 창의 유닛을 지도의 초록 진입 헥스로 끌거나, 고르고 클릭 (1.8)`,
+  return [`▶ 증원 유닛 ${now + waiting}개 놓기 — '증원 배치' 창의 유닛을 지도의 초록 진입 헥스로 끌거나, 고르고 클릭 (1.8)`,
     // 둘이 섞여 있을 때만 나눠 적는다 (시작 턴의 증원은 '기다리는 것'으로 잡혀 '이번 턴 도착 0개'라고 나오던 것)
     ...(now && waiting ? [`· 이번 턴 도착 ${now}개, 앞서 와서 기다리는 것 ${waiting}개`] : [])];
 }

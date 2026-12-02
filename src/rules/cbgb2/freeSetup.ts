@@ -140,7 +140,7 @@ export function freeSetupTodo(s: GameState): Array<{ text: string; note?: string
     const by = new Map<string, { rule?: FreeRule; units: Unit[] }>();
     for (const u of left) { const r = ruleOf(s, u); const k = r ? `${r.kind}:${r.text}` : 'none'; (by.get(k) ?? by.set(k, { rule: r, units: [] }).get(k)!).units.push(u); }
     for (const { rule, units } of by.values()) {
-      out.push({ side, buttons: [], text: `자유 배치 ${units.length}개 남음 — 아래 배치 창의 카운터를 지도의 초록 헥스로 끌어다 놓거나, 고르고 클릭`, note: `${rule?.text ?? '시나리오의 배치 지시대로'}. 다 놓아야 배치를 마칠 수 있음 · ${short(units)}` });
+      out.push({ side, buttons: [], text: `자유 배치 ${units.length}개 남음 — 배치 창의 카운터를 지도의 초록 헥스로 끌어다 놓거나, 고르고 클릭`, note: `${rule?.text ?? '시나리오의 배치 지시대로'}. 다 놓아야 배치를 마칠 수 있음 · ${short(units)}` });
     }
   }
   return out;
