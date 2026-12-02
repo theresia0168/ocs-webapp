@@ -94,11 +94,11 @@ const E = (h: string) => `EatG ${h}`;
 const KHARKOV_42_VP = {
   sides: {
     allied: [
-      { name: '벨고로드', hexes: [E('A34.30')], vp: 2, noTrace: 1 }, { name: '데르가치', hexes: [E('A28.24')], vp: 2, noTrace: 1 },
-      { name: '하리코프', hexes: [...KHARKOV], vp: 2, noTrace: 1 }, { name: '추구예프', hexes: [E('A33.20')], vp: 2, noTrace: 1 },
-      { name: '즈미예프', hexes: [E('A30.18')], vp: 2, noTrace: 1 }, { name: 'A27.20', hexes: [E('A27.20')], vp: 2, noTrace: 1 },
-      { name: '발레칼레야', hexes: [E('A34.14')], vp: 2, noTrace: 1 }, { name: '크라스노그라드', hexes: [E('A20.14')], vp: 2, noTrace: 1 },
-      { name: '로조바야', hexes: [E('A28.07')], vp: 2, noTrace: 1 }, { name: '바르벤코보', hexes: [E('A35.07')], vp: 2, noTrace: 1 },
+      { name: '벨고로드', hexes: [E('A34.30')], vp: 2, noTrace: 1, surround: 1 }, { name: '데르가치', hexes: [E('A28.24')], vp: 2, noTrace: 1, surround: 1 },
+      { name: '하리코프', hexes: [...KHARKOV], vp: 2, noTrace: 1, surround: 1 }, { name: '추구예프', hexes: [E('A33.20')], vp: 2, noTrace: 1, surround: 1 },
+      { name: '즈미예프', hexes: [E('A30.18')], vp: 2, noTrace: 1, surround: 1 }, { name: 'A27.20', hexes: [E('A27.20')], vp: 2, noTrace: 1, surround: 1 },
+      { name: '발레칼레야', hexes: [E('A34.14')], vp: 2, noTrace: 1, surround: 1 }, { name: '크라스노그라드', hexes: [E('A20.14')], vp: 2, noTrace: 1, surround: 1 },
+      { name: '로조바야', hexes: [E('A28.07')], vp: 2, noTrace: 1, surround: 1 }, { name: '바르벤코보', hexes: [E('A35.07')], vp: 2, noTrace: 1, surround: 1 },
     ],
     axis: [
       { name: '하리코프', hexes: [...KHARKOV], vp: 1 }, { name: '로조바야', hexes: [E('A28.07')], vp: 2 },
@@ -109,7 +109,7 @@ const KHARKOV_42_VP = {
   attackLoss: { side: 'axis' as const, per: 3, vp: -1 },
   autoWin: { side: 'allied' as const, name: '하리코프', hexes: [...KHARKOV] },
   manual: [
-    '소련: 위 목표를 차지하지 못했어도 보급선 있는 소련 유닛과 ZOC로 둘러싸면 1 VP. 보급선 없이 차지한 곳의 1 VP는 "보급은 받은" 유닛일 때만',
+    '소련: 보급선 없이 차지한 곳의 1 VP는 "보급은 받은" 유닛일 때만 (앱은 보급선만 본다)',
     '독일: 도네츠 남쪽·A40.xx 서쪽에 보급선 있는 소련 유닛이 없으면 +10',
   ],
 };

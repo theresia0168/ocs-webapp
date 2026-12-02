@@ -9,6 +9,7 @@ import type { GameRules, GameState } from '../../engine/game';
 import { logp } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
+import { enemyZoc } from '../../engine/movement';
 import { inTraceSupply, supplyCoverage } from '../../engine/supply';
 import type { Side, Unit } from '../../engine/units';
 import { axisVpCities, holder, updateControl } from './control';
@@ -136,11 +137,22 @@ export function placeVpCount(s: GameState, ctx: { map: MapData; rules: GameRules
   for (const side of ['allied', 'axis'] as const) {
     const cov = supplyCoverage(s, ctx, side);
     const got: string[] = [];
+    // 둘러싸기 (surround): 보급선 있는 그 진영 유닛이 있는 헥스와, 그 유닛들의 ZOC — 필요할 때 한 번만 센다
+    let ring: { on: Set<HexId>; zoc: Set<HexId> } | null = null;
+    const ringOf = () => {
+      if (ring) return ring;
+      const mine = s.units.filter((u) => u.side === side && !u.dead && !!u.hex && inTraceSupply(s, ctx, u, cov));
+      const other = side === 'axis' ? 'allied' as const : 'axis' as const;
+      return (ring = { on: new Set(mine.map((u) => u.hex!)), zoc: enemyZoc({ ...s, units: [...mine, ...s.units.filter((u) => u.side === other)] }, ctx.map, other) });
+    };
     for (const p of pv.sides[side]) {
       let n = 0;
       for (const h of p.hexes) {
         const here = s.units.filter((u) => u.side === side && u.hex === h && !u.dead && (u.kind === 'combat' || u.kind === 'artillery' || u.kind === 'hq'));
-        if (!here.length) continue;
+        if (!here.length) {
+          if (p.surround) { const r = ringOf(), nb = ctx.map.neighbors(h).filter((x) => ctx.map.isLand(x)); if (nb.length && nb.every((x) => r.on.has(x) || r.zoc.has(x))) n += p.surround; }
+          continue;
+        }
         n += here.some((u) => inTraceSupply(s, ctx, u, cov)) ? p.vp : p.noTrace ?? 0;
       }
       if (n) { vp[side] += n; got.push(`${p.name} ${n}`); }

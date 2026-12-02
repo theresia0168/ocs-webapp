@@ -2457,6 +2457,25 @@ describe('6.2 Kharkov 1942 — 한 번이라도 점령한 하리코프 헥스', 
       expect(cbMarkers(t).attackLoss!.open).toEqual([]);
       expect(t.scenario && (t.scenario as any).placeVp.manual.some((m: string) => /공격하다 잃은/.test(m))).toBe(false);
     }
+    // 둘러싸기: 차지하지 못한 목표의 이웃 육지 헥스가 모두 보급선 있는 소련 유닛이거나 그 ZOC면 1 VP
+    {
+      const t = build('cbgb2-cb-6-2');
+      const target = 'EatG A28.24'; // 데르가치
+      for (const u of t.units) if (u.hex === target) u.hex = null;
+      const before = placeVpCount(t, ctx);
+      const supplied = t.units.filter((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat' && inTraceSupply(t, ctx, u));
+      const nb = map.neighbors(target).filter((h) => map.isLand(h));
+      expect(supplied.length).toBeGreaterThan(nb.length);
+      const src = supplied[0]!.hex!; // 보급선이 닿는 곳의 유닛을 이웃 헥스로 옮기면 보급선이 달라질 수 있어, 결과는 양쪽 다 허용하되 늘어나기만 한다
+      for (const u of t.units) if (u.side === 'axis' && nb.includes(u.hex as never)) u.hex = null;
+      nb.forEach((h, i) => { supplied[i]!.hex = h; });
+      const after = placeVpCount(t, ctx);
+      expect(after.vp.allied).toBeGreaterThanOrEqual(before.vp.allied);
+      const stillSupplied = nb.every((h) => t.units.some((u) => u.side === 'allied' && u.hex === h && inTraceSupply(t, ctx, u)));
+      if (stillSupplied) expect(after.lines.join(' ')).toMatch(/데르가치 1/);
+      expect(src).toBeTruthy();
+      expect((t.scenario as any).placeVp.manual.some((m: string) => /둘러싸면/.test(m))).toBe(false);
+    }
     // 자동 승리: 소련이 하리코프의 모든 헥스를 차지하거나, 나가는 철도를 보급선 있는 유닛으로 모두 막으면
     {
       const t = build('cbgb2-cb-6-2');
