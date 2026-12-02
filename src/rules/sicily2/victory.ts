@@ -33,26 +33,55 @@ export function tally(s: GameState, ctx: Ctx): { steps: number; ships: number; v
   return { steps, ships, vp };
 }
 
+/** 5.1d 상황 점수 판정 (기록하지 않음): 7월 21일(4턴) 또는 8월 3일(8턴) 기준으로 지금 상태를 본다 */
+function judgeSituational(s: GameState, ctx: Ctx, at: 4 | 8): { pts: number; lines: string[]; near: number; cat: boolean; pal: boolean } {
+  const allies = suppliedAllies(s, ctx);
+  const near = allies.length ? Math.min(...allies.map((u) => hexDistance(u.hex!, MESSINA_PORT))) : Infinity;
+  const inCity = (name: string) => { const hs = cityHexes(ctx, name); return allies.some((u) => hs.includes(u.hex!)); };
+  const limit = at === 4 ? 12 : 6;
+  let pts = 0;
+  const lines: string[] = [];
+  if (near <= limit) { pts--; lines.push(`보급받는 연합 전투 유닛이 메시나 항구에서 ${near}헥스 (${limit} 이하) → −1`); }
+  else lines.push(`메시나 항구까지 가장 가까운 보급받는 연합 유닛 ${near === Infinity ? '없음' : near + '헥스'} → 0`);
+  const cat = inCity('Catania'), pal = inCity('Palermo');
+  const plus = at === 4 ? !cat && !pal : !cat || !pal;
+  if (plus) { pts++; lines.push(`연합이 ${at === 4 ? '카타니아와 팔레르모 모두에 없음' : '카타니아나 팔레르모 중 한 곳 이상에 없음'} → +1`); }
+  else lines.push(`카타니아 ${cat ? '있음' : '없음'}, 팔레르모 ${pal ? '있음' : '없음'} → 0`);
+  return { pts, lines, near, cat, pal };
+}
+
 /** 5.1d 상황 점수: 7월 21일(4턴)·8월 3일(8턴) 끝에 판정해서 기록 */
 export function situationalAtTurnEnd(s: GameState, ctx: Ctx, ended: number): string[] {
   if (ended !== 4 && ended !== 8) return [];
   const sc = s.scenario;
   if (!sc || !sc.victory.some((v) => v.startsWith('5.'))) return [];
   if (ended < sc.startTurn) return [];
-  const allies = suppliedAllies(s, ctx);
-  const near = allies.length ? Math.min(...allies.map((u) => hexDistance(u.hex!, MESSINA_PORT))) : Infinity;
-  const inCity = (name: string) => { const hs = cityHexes(ctx, name); return allies.some((u) => hs.includes(u.hex!)); };
-  const limit = ended === 4 ? 12 : 6;
-  let pts = 0;
-  const lines: string[] = [];
-  if (near <= limit) { pts--; lines.push(`보급받는 연합 전투 유닛이 메시나 항구에서 ${near}헥스 (${limit} 이하) → −1`); }
-  else lines.push(`메시나 항구까지 가장 가까운 보급받는 연합 유닛 ${near === Infinity ? '없음' : near + '헥스'} → 0`);
-  const cat = inCity('Catania'), pal = inCity('Palermo');
-  const plus = ended === 4 ? !cat && !pal : !cat || !pal;
-  if (plus) { pts++; lines.push(`연합이 ${ended === 4 ? '카타니아와 팔레르모 모두에 없음' : '카타니아나 팔레르모 중 한 곳 이상에 없음'} → +1`); }
-  else lines.push(`카타니아 ${cat ? '있음' : '없음'}, 팔레르모 ${pal ? '있음' : '없음'} → 0`);
+  const { pts, lines } = judgeSituational(s, ctx, ended as 4 | 8);
   (s.vpSituational ??= []).push({ turn: ended, pts });
   return [`상황 점수 (5.1d, ${ended === 4 ? '7월 21일' : '8월 3일'} 끝): ${pts > 0 ? '+' : ''}${pts}`, ...lines];
+}
+
+/** 승리 조건 칸 (시나리오 4~6, 5.1): 지금 점수와, 다음 판정·끝까지 갔을 때의 예상. 그 밖의 시나리오는 null */
+export function victoryOutlook(s: GameState, ctx: Ctx): string[] | null {
+  const sc = s.scenario;
+  if (!sc || !sc.victory.some((v) => v.startsWith('5.'))) return null;
+  const turn = s.pos.turn;
+  const ta = tally(s, ctx);
+  const done = s.vpSituational ?? [];
+  const sitDone = done.reduce((a, x) => a + x.pts, 0);
+  const pending = ([4, 8] as const).filter((t) => t >= Math.max(turn, sc.startTurn) && !done.some((x) => x.turn === t));
+  const out: string[] = [];
+  out.push(`시간 점수 (5.1b): 지금 끝나면 ${timeVP(turn)} · 8월 31일까지 가면 6 — 8월 10일(10턴) 전에 끝나면 0, 그 뒤 한 턴마다 +1. 게임을 일찍 끝내는 길은 섬의 항구·페리를 모두 잡거나 ZOC로 막는 것 (5.1a)`);
+  out.push(`집계 점수 (5.1c): ${ta.vp} VP — 이탈리아 끝 AR 3+ 추축 스텝 ${ta.steps} + 연합 전투함 피해 ${ta.ships} (감소 2·격침 6, 상륙정 제외) = ${ta.steps + ta.ships} (6마다 +1, 36 이상 6)`);
+  out.push(`상황 점수 (5.1d): 판정 끝 ${sitDone > 0 ? '+' : ''}${sitDone}${done.length ? ` (${done.map((x) => `${x.turn}턴 ${x.pts > 0 ? '+' : ''}${x.pts}`).join(', ')})` : ''}`);
+  for (const at of pending) {
+    const j = judgeSituational(s, ctx, at);
+    out.push(`  다음 판정 ${at === 4 ? '7월 21일(4턴 끝)' : '8월 3일(8턴 끝)'} — 지금 상태라면 ${j.pts > 0 ? '+' : ''}${j.pts}: ${j.lines.join(' / ')}`);
+  }
+  const sitAll = sitDone + pending.reduce((a, at) => a + judgeSituational(s, ctx, at).pts, 0);
+  const proj = 6 + ta.vp + sitAll;
+  out.push(`예상: 이대로 8월 31일까지 가면 합계 ${proj} VP → ${proj >= 7 ? '추축 승리' : proj === 6 ? '무승부' : '연합 승리'} (5.2: 7+ 추축, 6 무승부, 5 이하 연합)`);
+  return out;
 }
 
 /** 시나리오 3: 7월 14일 끝에 아우구스타 점령 여부 기록 */

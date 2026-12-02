@@ -21,6 +21,7 @@ import { airCombatWaiting } from '../../src/engine/air';
 import { allowedBases, setupPending } from '../../src/engine/setup';
 import { fuelSingle, hasFuel, needsFuel } from '../../src/engine/supply';
 import { sicilyPeek } from '../../src/rules/sicily2/state';
+import { victoryOutlook } from '../../src/rules/sicily2/victory';
 import { SICILY2_RULES } from '../../src/rules/sicily2';
 import { buildSicily2Scenario } from '../../src/scenarios/sicily2-build';
 import type { GameState } from '../../src/engine/game';
@@ -134,6 +135,9 @@ function status(s: GameState, me: Side, m: Meta): void {
     console.log(`할 일: 배치 대기 항공기 ${wait.length}기를 기지에 — 자동: {"t":"autoAssignSetup","a":["${me}"]}`);
     for (const [k, ids] of groups) { const g = s.setupGroups?.[k]; console.log(`   ${g?.label ?? k}: ${ids.join(',')} → 기지 ${g ? allowedBases(s, ctx, g).join(' ') : '?'} — {"t":"assignSetupBase","a":[["id",...],"기지"]}`); }
   }
+  // 승리 조건 칸 (시나리오 4~6): 지금 점수, 다음 상황 점수 판정, 끝까지 갔을 때의 예상
+  const vo = victoryOutlook(s, ctx);
+  if (vo) { console.log('-- 승리 조건 (5.0)'); for (const l of vo) console.log(`   ${l}`); }
   for (const t of ctx.rules.titleTodos?.(s, ctx) ?? []) {
     if (t.side && t.side !== me) { console.log('· (상대 결정 대기)'); continue; }
     console.log(`할 일: ${t.text}${t.note ? ` — ${t.note}` : ''}`);
