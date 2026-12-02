@@ -248,7 +248,7 @@ function supplyRoll(s: GameState, side: Side): string[] {
     lines.splice(1, 0, ...extra);
     lines.push(`▶ 받은 ${sp} SP를 놓을 곳 고르기: 지도의 초록 헥스를 누르거나 할 일 칸에서 (나눠 놓아도 됨)`);
   } else if (places.length === 1) lines.splice(1, 0, `· 놓인 곳: ${places[0]} (지도 가장자리 진입 헥스)`);
-  else if (sp > 0) lines.push('▶ 놓을 진입 헥스가 없어 받은 SP를 잃음: 필요하면 직접 추가');
+  else if (sp > 0) lines.push('받은 SP를 놓을 진입 헥스가 없어 잃음');
   cbRollStep({ place: `${who} 보급표 (1.5) — 이번 턴에 받는 SP`, dice: rolled ? [...rolled.dice] : [], mod: `보급 상태 ${status} (${why}${modTxt})${f ? ` · 시나리오 ×${f.mult}` : ''}`, result: `${sp} SP${places.length === 1 ? ` → ${places[0]}` : ''}`, ...(places.length === 1 ? { hex: places[0]! } : {}) });
   logp(s, `${who} 보급표 (1.5): 상태 ${status}, 2d6 ${r} → ${sp} SP`);
   return lines;

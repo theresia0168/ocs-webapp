@@ -172,7 +172,7 @@ export function placeVpCount(s: GameState, ctx: { map: MapData; rules: GameRules
     vp[pv.attackLoss.side] += n;
     lines.push(`${pv.attackLoss.side === 'axis' ? '독일' : '소련'} ${n} VP: 공격하다 잃은 ${re} RE (${pv.attackLoss.per} RE마다 ${pv.attackLoss.vp})`);
   }
-  lines.push('자동으로 세지 않는 것 — 직접 더하거나 빼세요:', ...pv.manual.map((m) => `· ${m}`));
+  lines.push('앱이 세지 않는 항목 (위 점수에 들어 있지 않음):', ...pv.manual.map((m) => `· ${m}`));
   return { vp, lines };
 }
 
@@ -218,7 +218,7 @@ export const cbVictory: NonNullable<GameRules['victory']> = {
       const c = placeVpCount(s, ctx);
       const aw = cbScenario(s)!.placeVp!.autoWin, why = autoWinReason(s, ctx);
       if (aw && why) return { lines: [`자동 승리 조건 충족: ${why} (게임 끝의 상태로 판정 — 지금 상태 기준)`, ...c.lines], verdict: `${aw.side === 'axis' ? '독일' : '소련'} 자동 승리`, winner: aw.side };
-      return { lines: c.lines, verdict: `부분 합계 — 독일 ${c.vp.axis} : 소련 ${c.vp.allied} VP (나머지 항목은 직접)` };
+      return { lines: c.lines, verdict: `부분 합계 — 독일 ${c.vp.axis} : 소련 ${c.vp.allied} VP (앱이 세지 않는 항목 제외)` };
     }
     if (usesStrategic(s)) {
       // 5.0 전략 승리: 2점 이상 앞서야 승리
@@ -236,7 +236,7 @@ export const cbVictory: NonNullable<GameRules['victory']> = {
     const need = threshold(s);
     const lines = [
       `독일 승리 점수 ${vp} (4.6): ${held.length ? held.map((c) => `${c.name} ${c.vp}`).join(', ') : '가진 도시 없음'}`,
-      need === null ? '이 시나리오의 기준 점수를 읽지 못함 — 승리 조건 글과 직접 비교하세요' : `기준: ${need}보다 크면 독일 승리`,
+      need === null ? '이 시나리오의 기준 점수를 읽지 못함 — 합계만 보임 (승패는 판정하지 않음)' : `기준: ${need}보다 크면 독일 승리`,
       '선택 규칙 비용과 스탈린 점수(4.5)는 포함하지 않음. 도시 주인은 턴 시작과 증원 페이즈에 확인한 것',
     ];
     // 눈금: 기준 점수의 두 배 폭 (기준이 한가운데)

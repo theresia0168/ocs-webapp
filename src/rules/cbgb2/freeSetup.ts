@@ -56,7 +56,7 @@ export function freeRuleFromLabel(label: string, side: Side): FreeRule {
   if (/^w\/ any (Russian|friendly) units?$/i.test(label) || /^With any Axis unit$/i.test(label) || /^Any friendly hex$/i.test(label)) return { label, kind: 'must', friendly: true, text: `다른 ${who} 유닛이 있는 헥스에 (${label})` };
   if (/^Any hex$/i.test(label)) return { label, kind: 'must', text: `아무 헥스에 (${label})` };
   if (/orphan|optional play|see rule/i.test(label) || /air ?base/i.test(label)) return { label, kind: 'skip', text: `시작 유닛이 아님 (${label})` };
-  return { label, kind: 'must', unchecked: true, text: `놓는 조건: ${label} — 조건은 직접 지킬 것 (앱은 적 유닛이 없는 구역 안의 육지 헥스면 받음)` };
+  return { label, kind: 'must', unchecked: true, text: `놓는 조건: ${label} — 앱은 이 조건을 확인하지 않음 (적 유닛이 없는 구역 안의 육지 헥스면 받음)` };
 }
 
 const ruleOf = (s: GameState, u: Unit): FreeRule | undefined => cbPeek(s)?.freeSetup?.[u.id];

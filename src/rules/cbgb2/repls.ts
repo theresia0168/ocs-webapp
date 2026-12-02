@@ -161,7 +161,7 @@ function rollCbRepls(s: GameState, side: Side): string[] {
     if (tpl) {
       s.units.push({ ...structuredClone(tpl), id: `repltruck-${s.nextId++}`, points: res.truck, dead: false });
       lines.push(`▶ 트럭 ${res.truck}포인트 증원 — '증원 배치' 창에 나옴 (평소 증원처럼 배치)`);
-    } else lines.push(`▶ 트럭 ${res.truck}포인트 증원 — 직접 추가`);
+    } else lines.push(`트럭 ${res.truck}포인트 증원 — 이 판에는 트럭 카운터가 없어 놓지 못함`);
   }
   if (res.truck < 0 && !onlyCb) {
     const cb = cbMarkers(s);
