@@ -502,8 +502,8 @@ export class MapView {
     const height = this.worldHeight();
     this.scale = Math.min(r.width / width, r.height / height);
     this.ox = (r.width - width * this.scale) / 2;
-    // 세로로 긴 화면(휴대폰)에서는 지도를 위에 붙임 — 가운데 두면 위가 텅 비고 아래쪽 창(배치 창·스택 칸)이 지도를 가림
-    this.oy = r.height > r.width ? Math.min(8, (r.height - height * this.scale) / 2) : (r.height - height * this.scale) / 2;
+    // 가운데에 — 화면 개편(2026-12-02) 뒤로는 배치 창·판정 창이 작업 패널에 있어 지도를 가리지 않음 (전에는 세로 화면에서 위에 붙였음)
+    this.oy = (r.height - height * this.scale) / 2;
     this.draw();
   }
 
