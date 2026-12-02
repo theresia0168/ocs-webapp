@@ -464,6 +464,14 @@ export interface GameState {
   /** 마지막 명령에서 굴린 주사위 눈 (화면 전용: 굴린 뒤 확인할 때까지 보여 줌) */
   lastRolls?: number[] | null;
   /** 방금 한 포격 판정 (화면 전용: 포격 창이 과정을 단계별로 보여 줌). id = 판정 때 기록 줄 위치 */
+  /** 이동 페이즈의 상륙 대기 (18.5f: 상륙정 이동이 모두 끝난 뒤 헥스마다 ALT) */
+  altQueue?: Array<{ hex: string; lcId: string; side: Side }>;
+  /** 지금 굴리는 헥스의 ALT 묶음 (묶음마다 하나씩 굴림) */
+  altRun?: { hex: string; side: Side; groups: string[][]; rolls: import('./logistics').AltRoll[] } | null;
+  /** ALT 굴림을 시작한 플레이어 턴 ('턴.플레이어턴') — 그 뒤 상륙정 이동·상륙 대기 끝 */
+  altLock?: string;
+  /** 끝난 헥스의 ALT 요약 (화면용) */
+  lastAlt?: { id: number; hex: string; side: Side; groups: string[][]; rolls: import('./logistics').AltRoll[]; lcs: Array<{ name: string; dead: boolean; capacity?: number }> } | null;
   lastBarrage?: { id: number; hex: string; side: Side; fire: 'artillery' | 'naval' | 'air'; target: 'units' | 'port' | 'airbase' | 'trainbusting' | 'ship'; firers: string[]; strength: number; startCol: string; shifts: string[]; col: string; dice: number[]; result: string; effect: string; spotted?: boolean; /** 관측자가 없는 이유 */ spotWhy?: string; /** 낸 보급 (어디서 몇 T) */ supply?: string } | null;
   lastMission?: { side: Side; type: string; target: string; aircraftIds: string[]; logFrom: number; done: boolean; lines?: string[];
     /** 대공 사격 (14.4) — 화면이 굴림을 한 단계씩 보여 주게. need = 명중에 필요한 합, loss = 명중 때 손실표 굴림과 맞은 기체 */

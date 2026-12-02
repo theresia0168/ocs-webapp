@@ -38,7 +38,8 @@ import { supplyCoverage, traceSources, inTraceSupply, dumpDrawArea, hqRange, nee
 import { ruleTitle } from './ui/ruleTitles';
 import { openCharts, chartsOpen, type ChartTab, type CrtPreset } from './ui/charts';
 import { visibleTop, visibleTopAir } from './engine/fog';
-import { ferryRoutesFor, ferryStatus, lcLoad, overstacked, shipReach, shipSpeed, splittableLC } from './engine/logistics';
+import { ferryRoutesFor, ferryStatus, lcLoad, overstacked, shipReach, shipSpeed, splittableLC, altQueuedCargo, altDefaultGroups, altMaxGroups, altLine } from './engine/logistics';
+import { cargoRE } from './engine/units';
 import type { ReachNode } from './engine/movement';
 import type { CounterFile } from './scenarios/counters';
 import { actorOf, applyCommand, cmd, mayIssue, mixSeed, rollCheck, type Actor, type Command, type ModeItem } from './engine/commands';
@@ -213,6 +214,8 @@ function takeNotices(next: GameState, prevLogLen: number | null): void {
   if (!replay && game?.pending && next.lastCombat?.id === game.pending.id) return; // 방금 끝난 전투: 전투 창에 결과
   { const mi = next.lastMission; if (!replay && mi && (mi.logFrom >= prevLogLen || (game?.lastMission?.logFrom === mi.logFrom && !game.lastMission.done))) return; } // 항공 임무: 임무 창이 끝까지 보여 줌
   { const b = next.lastBarrage; if (!replay && b && b.fire !== 'air' && b.id >= prevLogLen) return; } // 포병·함포 포격: 포격 창이 과정과 결과를 보여 줌
+  // ALT 상륙 (18.5f): 상륙 대기는 할 일 칸이, 묶음·굴림·결과는 ALT 창이 보여 줌
+  if (!replay && (next.altRun || (next.lastAlt && next.lastAlt.id >= prevLogLen) || (next.altQueue?.length ?? 0) > (game?.altQueue?.length ?? 0))) return;
   const fv = replay ? null : viewerSide();
   const fresh = next.log.slice(prevLogLen).filter((l, j) => { const o = next.logPriv?.[prevLogLen + j]; return !(fv && o && o !== fv); }).filter((l) => /굴림|주사위|ALT|성공|실패|격추|명중|대공|손실|전멸|공수|제거|스텝 감소|✖/.test(l)); // 손실 뒤에는 어느 유닛이 잃었는지까지
   if (fresh.length) noticeQ.push({ title: '결과', lines: fresh.length > 14 ? [...fresh.slice(0, 14), `… 외 ${fresh.length - 14}건 (기록 참고)`] : fresh, tone: 'roll' });
@@ -594,7 +597,7 @@ const randSalt = (): number => { try { return crypto.getRandomValues(new Uint32A
 
 const CMD_KO: Partial<Record<Command['t'], string>> = {
   airPick: '공중전 굴림', airAuto: '공중전 굴림', chooseReturn: '귀환 기지', attack: '전투', overrun: '오버런', beach: '해안 강습', artillery: '포격', naval: '함포 포격', mission: '항공 임무', chooseIntercept: '요격 결정', chooseBaseDefense: '공중전 준비', chooseMissionAbort: '임무기 이탈',
-  rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', breakout: '포위 탈출',
+  rebuild: '재건', rebuildAir: '항공 재건', consolidate: '부대 통합', consolidateAir: '항공기 통합', swapFormation: '편제 교환', planDrop: '공수 강하 계획', changeDropPlan: '공수 계획 변경', refit: '항공 정비', ferry: '페리', land: '상륙', queueLand: '상륙 대기', startAlt: 'ALT 묶음 확정', rollAlt: 'ALT 상륙 굴림 (18.5f)', breakout: '포위 탈출',
   resolvePendingLanding: '상륙', resolvePendingDrop: '공수 강하', resolveAllPending: '상륙·강하', hexAction: '특수 행동', titleCmd: '특수 행동',
   finishSetupSide: '배치 완료', setStartActive: '활성 항공 정하기',
   defSupply: '방어 보급', attackerChoice: '공격측 결과', defenderChoice: '방어측 결과', advance: '전진',
@@ -1931,6 +1934,7 @@ function renderActions(): void {
   const parts: string[] = [];
   const ov = overList();
   if (ov.length) parts.push(`<div class="bad">⚠ 스택 초과 (4.8a, 10 RE): ${ov.map((o) => `${hexLink(o.hex)} ${SIDE_KO[o.side]} ${+o.re.toFixed(2)} RE`).join(' · ')} ${ctx.rules.stackingEnforced ? ' — 다음 단계로 가기 전에 그 헥스를 눌러 유닛을 골라 제거하거나 옮기세요 (유닛 칸의 「제거」). 넘은 채로는 다음 단계로 가지 않음' : ' — 단계·페이즈가 끝날 때 10 RE를 넘으면 소유자가 유닛을 골라 제거 (유닛 칸의 「제거」). 이동 중에는 잠시 넘어도 됨'}</div>`);
+  { const aq = altQueueHtml(); if (aq) parts.push(aq); }
   if (pick) parts.push(`<div class="pick">▶ ${esc(pick.label)} — 초록 헥스를 클릭 (다른 곳 클릭 = 취소)</div>`
     + (pick.notes?.size ? `<div class="bad">${[...pick.notes].map(([h, t]) => `${hexLink(h)} ${esc(t)}`).join(' · ')}</div>` : ''));
   // 타이틀의 순서 안내 (TitleTodo.steps): 맨 위에 번호 목록
@@ -2164,8 +2168,8 @@ function renderActions(): void {
   // 함선 선택
   if (selShip.size === 1) {
     const sh = game.ships.find((x) => x.id === [...selShip][0])!;
-    if (sh.dukwUnitId) parts.push(`<div class="muted">상륙정으로 움직이는 DUKW (18.4e) · 바다 이동 ${+(8 - sh.mpSpent).toFixed(2)}헥스 남음 · 용량 ${sh.capacity ?? 1}${sh.cargoTokens ? ` · 보급 ${fmtTokens(sh.cargoTokens)}` : ''}${sh.cargoUnits?.length ? ` · 유닛 ${sh.cargoUnits.map((id) => esc(U(id)?.name ?? id)).join(', ')}` : ''}</div><div class="btns">${btn('뭍으로 — 수송 포인트로 (선택 헥스, ALT)', 'dukwland', '18.4e A: 해안 육지 헥스에서 ALT 굴림. 실패·혼합이면 DUKW와 실린 보급을 잃음. 성공이면 남은 이동 x3로 계속. 실린 유닛이 있으면 먼저 상륙')}${btn('선택 헥스 유닛 적재 (항구)', 'lcload', '18.4c·18.4e B: 항구에서, 이동 모드·Leg MA 10 이하 전투 유닛과 SP')}${sh.cargoUnits?.length ? btn('유닛 상륙 (선택 헥스, ALT)', 'land') : ''}</div>`);
-    else if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(lcInfo(sh) + `<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 (선택 헥스, ALT)', 'land')}${(sh.cargoUnits?.length || sh.cargoTokens) ? btn('항구 하역 (선택 헥스, ALT 없음)', 'portunload', '18.5g: 아군 항구의 남은 용량으로 짐을 내림 — 수송 포인트·SP도 (18.5e). 내린 유닛은 이 페이즈에 더 움직이지 않음') : ''}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
+    if (sh.dukwUnitId) parts.push(`<div class="muted">상륙정으로 움직이는 DUKW (18.4e) · 바다 이동 ${+(8 - sh.mpSpent).toFixed(2)}헥스 남음 · 용량 ${sh.capacity ?? 1}${sh.cargoTokens ? ` · 보급 ${fmtTokens(sh.cargoTokens)}` : ''}${sh.cargoUnits?.length ? ` · 유닛 ${sh.cargoUnits.map((id) => esc(U(id)?.name ?? id)).join(', ')}` : ''}</div><div class="btns">${btn('뭍으로 — 수송 포인트로 (선택 헥스, ALT)', 'dukwland', '18.4e A: 해안 육지 헥스에서 ALT 굴림. 실패·혼합이면 DUKW와 실린 보급을 잃음. 성공이면 남은 이동 x3로 계속. 실린 유닛이 있으면 먼저 상륙')}${btn('선택 헥스 유닛 적재 (항구)', 'lcload', '18.4c·18.4e B: 항구에서, 이동 모드·Leg MA 10 이하 전투 유닛과 SP')}${sh.cargoUnits?.length ? btn('상륙 대기 (선택 헥스 — ALT는 이동이 끝난 뒤)', 'land', '18.5f: 짐을 그 해안에 상륙 대기로 — 상륙정 이동이 모두 끝나면 할 일 칸의 ALT 굴리기로 헥스마다 굴림') : ''}</div>`);
+    else if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(lcInfo(sh) + `<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 대기 (선택 헥스 — ALT는 이동이 끝난 뒤)', 'land', '18.5f: 짐을 그 해안에 상륙 대기로 — 상륙정 이동이 모두 끝나면 할 일 칸의 ALT 굴리기로 헥스마다 굴림')}${(sh.cargoUnits?.length || sh.cargoTokens) ? btn('항구 하역 (선택 헥스, ALT 없음)', 'portunload', '18.5g: 아군 항구의 남은 용량으로 짐을 내림 — 수송 포인트·SP도 (18.5e). 내린 유닛은 이 페이즈에 더 움직이지 않음') : ''}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
     if (sh.portDeployed && sh.hex) parts.push(`<div class="muted">LST 항구 (1 SP, 18.4f D) · 보급원: ${portSourceWhy(sh.hex, sh.side, true)}</div>`);
     // 해안 강습 (18.6): 전투 단계, 실린 유닛이 있고, 같은·인접 해안 헥스에 적 전투 유닛
     if (st.id === 'cb.combat' && sh.kind === 'landingCraft' && !sh.portDeployed && sh.hex && sh.side === side && sh.cargoUnits?.length) {
@@ -3119,6 +3123,113 @@ function renderBarrageWindow(el: HTMLElement): boolean {
 }
 
 /** 포격 판정 창 ① 준비: 쏠 포병·함선, 보급원 표(지도 경로), 포격 버튼 — 쏘면 같은 창이 포격력 → 열 → 굴림 → 결과로 이어짐 */
+// ---- ALT 상륙 (18.5f): 할 일 칸의 상륙 대기 → 묶음 짜기 → 묶음마다 굴림 → 결과 → 요약 ----
+/** 묶음 짜기 중인 헥스: 유닛 → 묶음 번호 */
+let altPick: { hex: string; asg: Record<string, number>; n: number } | null = null;
+/** 지금 헥스에서 결과를 본(확인한) 묶음 수 — 결과 카드 → '다음'을 눌러야 다음 굴림 카드 */
+let altAck = 0;
+/** 닫은 요약 (lastAlt.id) */
+let altClosed = -1;
+const ALT_KO = { ok: '성공', mixed: '혼합', fail: '실패' } as const;
+const ALT_CLS = { ok: 'ok', mixed: 'ab', fail: 'hit' } as const;
+function altQueueHtml(): string {
+  const side = acting();
+  const q = (game.altQueue ?? []).filter((x) => x.side === side);
+  if (!q.length || step().id !== 'mv.move') return '';
+  const hexes = [...new Set(q.map((x) => x.hex))];
+  const rows = hexes.map((h) => {
+    const { lcs, units } = altQueuedCargo(game, h);
+    const re = units.reduce((a, u) => a + cargoRE(u), 0);
+    return `<li>${hexLink(h)} — ${esc(lcs.map((x) => x.name).join('·'))}, ${+re.toFixed(2)} RE${units.length ? ` (${esc(units.map((u) => u.name).join(', '))})` : ''} ${btn(`🎲 ALT 굴리기 ▶`, `altgo:${h}`, '18.5f: 이 헥스의 짐을 3 RE 묶음으로 짜고 묶음마다 굴림 — 시작하면 이번 페이즈 상륙정 이동은 끝')}</li>`;
+  }).join('');
+  return `<div class="todo-alt" style="border:1px solid #5d9ad4;border-radius:8px;background:rgba(47,93,138,.18);padding:6px 9px;margin:4px 0"><b>상륙 대기 ${hexes.length}헥스</b> <span class="muted">(18.5f — 상륙정 이동을 다 끝낸 뒤 헥스마다 굴림. 상륙 후 이동은 모든 ALT 뒤)</span><ul style="margin:4px 0 0;padding-left:18px">${rows}</ul></div>`;
+}
+function altCard(u: Unit, extra = '', act?: string, dead = false): string {
+  const f = faceImage(u);
+  return `<div class="afc ${dead ? 'dead' : act ? 'can' : ''}" ${act ? `data-act="${act}" role="button" tabindex="0"` : ''} title="${esc(u.name)} · ${+cargoRE(u).toFixed(2)} RE">${f ? `<img src="${esc(counterUrl(f))}" alt="">` : `<span>${esc(u.name)}</span>`}<span class="tag">${esc(extra || `${+cargoRE(u).toFixed(2)} RE`)}</span></div>`;
+}
+function altTableHtml(fail: number, mixed: number, total?: number): string {
+  const hit = total === undefined ? -1 : total <= fail ? 0 : total <= mixed ? 1 : 2;
+  const c = (i: number, t: string) => `<span class="chip ${['hit', 'ab', 'ok'][i]}" style="${hit === i ? 'outline:2px solid #ffde3b' : hit >= 0 ? 'opacity:.45' : ''}">${t}</span>`;
+  return `<div class="afres">${c(0, `실패 ≤${fail}`)}${c(1, `혼합 ${fail + 1}–${mixed}`)}${c(2, `성공 ${mixed + 1}+`)}</div>`;
+}
+function altResultHtml(hex: string, side: Side, r: import('./engine/logistics').AltRoll, label: string): string {
+  const us = r.unitIds.map((id) => U(id)).filter(Boolean) as Unit[];
+  const ln = altLine(game, ctx, hex, side, []);
+  const what = r.res === 'fail' ? '짐의 절반(올림)을 무작위로 잃고 (18.5f C), 남은 유닛 DG · 이 묶음 몫의 상륙정 파괴' : r.res === 'mixed' ? '유닛은 모두 상륙하지만 DG · 이 묶음 몫의 상륙정 파괴' : '모두 상륙 — 상륙 후 이동은 MA의 ½ (모든 ALT 뒤, 18.5h)';
+  return `<div class="afstep"><div class="aflbl">${esc(label)} — ALT 굴림</div><div class="afdice">${r.dice.map((d) => dieHTML(d, 'landed')).join('')}<span>${r.drm ? `${r.drm > 0 ? '+' : ''}${r.drm} ` : ''}= <b>${r.total}</b></span></div>${altTableHtml(ln.failMax, ln.mixedMax, r.total)}</div>`
+    + `<div class="afstep"><div class="aflbl">결과</div><div class="afbig">${ALT_KO[r.res]}</div><div class="afnote">${what}</div><div class="afroster" style="justify-content:center">${us.map((u) => altCard(u, u.dead ? '✕ 제거' : r.res === 'ok' ? '상륙' : 'DG · 상륙', undefined, !!u.dead)).join('')}</div></div>`;
+}
+function renderAltWindow(el: HTMLElement): boolean {
+  if (replay) return false;
+  const run0 = game.altRun, last = game.lastAlt;
+  const flowHtml = (cur: number) => `<div class="afflow">${['묶음 짜기', '굴림', '결과', '요약'].map((n, i) => `<span class="${i < cur ? 'done' : i === cur ? 'cur' : ''}">${i < cur ? '✓ ' : ''}${n}</span>`).join('<i>›</i>')}</div>`;
+  const head = (hex: string, sub: string) => `<div class="afh"><b>🚢 ALT 상륙 → ${hexLink(hex)}</b><span>${esc(sub)} · 18.5f</span></div>`;
+  const gname = (i: number) => `묶음 ${String.fromCharCode(65 + i)}`;
+  if (run0) {
+    const k = run0.rolls.length;
+    if (altAck > k) altAck = k;
+    el.hidden = false; el.classList.remove('folded');
+    const ln = altLine(game, ctx, run0.hex, run0.side, []);
+    if (k > altAck) { // 방금 굴린 묶음의 결과
+      el.innerHTML = head(run0.hex, `${gname(k - 1)} 결과 · ${k}/${run0.groups.length}`) + flowHtml(2)
+        + `<div class="afzone" style="max-width:600px;margin:0 auto;width:100%">${altResultHtml(run0.hex, run0.side, run0.rolls[k - 1]!, gname(k - 1))}</div>`
+        + `<div class="afbtns">${btn(`다음 ▶ ${gname(k)}`, `altack:${k}`)}</div>`;
+      return true;
+    }
+    const g = run0.groups[k]!.map((id) => U(id)).filter(Boolean) as Unit[];
+    const gl = altLine(game, ctx, run0.hex, run0.side, g);
+    el.innerHTML = head(run0.hex, `${gname(k)} · ${k + 1}/${run0.groups.length}`) + flowHtml(1)
+      + `<div class="afstat">${gname(k)} 굴림 — 다른 묶음은 이 결과를 본 뒤에 굴립니다</div>`
+      + `<div class="afzone" style="max-width:600px;margin:0 auto;width:100%"><div class="afstep"><div class="aflbl">ALT 표 — ${esc(ln.key)} 줄 (헥스의 가장 어려운 지형, 18.5f A)</div>${altTableHtml(ln.failMax, ln.mixedMax)}<div class="afnote">수정치: ${gl.mods.length ? esc(gl.mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', ')) : '없음'}</div></div>`
+      + `<div class="afroster" style="justify-content:center">${g.length ? g.map((u) => altCard(u)).join('') : '<span class="muted">유닛 없음 (보급만)</span>'}</div>`
+      + `<div class="afstep"><div class="aflbl">ALT 굴림 (주사위 2개)</div><div class="afdice">${dieHTML(0, 'idle')}${dieHTML(0, 'idle')}</div></div></div>`
+      + `<div class="afbtns">${btn('🎲 주사위 굴리기', 'altroll')}</div>`;
+    return true;
+  }
+  if (altPick) {
+    const p = altPick;
+    const { units } = altQueuedCargo(game, p.hex);
+    if (!units.length) { altPick = null; return false; }
+    for (const u of units) if (p.asg[u.id] === undefined || p.asg[u.id]! >= p.n) p.asg[u.id] = 0;
+    const max = altMaxGroups(units);
+    const boxes = Array.from({ length: p.n }, (_, i) => {
+      const us = units.filter((u) => p.asg[u.id] === i);
+      const re = us.reduce((a, u) => a + cargoRE(u), 0);
+      const over = us.length > 1 && re > 3;
+      const lc = altQueuedCargo(game, p.hex).lcOf;
+      return `<div style="border:1px dashed ${over ? '#ff7a7a' : 'rgba(201,162,39,.55)'};border-radius:10px;padding:6px 8px;margin:4px 0;width:100%"><div style="display:flex;justify-content:space-between;font-size:13px"><b style="color:#ffde7a">${gname(i)} — ${+re.toFixed(2)} RE</b><span class="${over ? 'bad' : 'muted'}">${over ? '3 RE 넘음' : `수정치: ${esc(altLine(game, ctx, p.hex, units[0]!.side, us).mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', ') || '없음')}`}</span></div><div class="afroster">${us.map((u) => altCard(u, `${+cargoRE(u).toFixed(2)} RE · ${game.ships.find((x) => x.id === lc[u.id])?.name ?? ''}`, `altmv:${u.id}`)).join('') || '<span class="muted">비었음</span>'}</div></div>`;
+    }).join('');
+    const tot = units.reduce((a, u) => a + cargoRE(u), 0);
+    el.hidden = false; el.classList.remove('folded');
+    el.innerHTML = head(p.hex, `묶음 짜기 · ${+tot.toFixed(2)} RE`) + flowHtml(0)
+      + `<div class="afstat">${+tot.toFixed(2)} RE → 최소 ${max}묶음 (3 RE까지) — 카운터를 누르면 다음 묶음으로 옮깁니다. 기본은 실은 순서대로</div>`
+      + `<div class="afzone" style="max-width:640px;margin:0 auto;width:100%">${boxes}<div class="afnote">묶음마다 실은 상륙정 몫이 함께 갑니다 — 실패·혼합이면 그 묶음 몫의 상륙정이 파괴 (18.5f B·C). 굴림 수는 가장 적게.</div></div>`
+      + `<div class="afbtns">${btn('취소', 'altcancel')}${btn('실은 순서로 되돌리기', 'altreset')}${btn('이 묶음으로 굴리기 ▶', 'altstart')}</div>`;
+    return true;
+  }
+  if (last && last.id !== altClosed && last.side === acting()) {
+    const k = last.rolls.length;
+    el.hidden = false; el.classList.remove('folded');
+    if (altAck < k) { // 마지막 묶음의 결과
+      const i = k - 1;
+      el.innerHTML = head(last.hex, `${gname(i)} 결과 · ${k}/${k}`) + flowHtml(2)
+        + `<div class="afzone" style="max-width:600px;margin:0 auto;width:100%">${altResultHtml(last.hex, last.side, last.rolls[i]!, gname(i))}</div>`
+        + `<div class="afbtns">${btn('요약 ▶', `altack:${k}`)}</div>`;
+      return true;
+    }
+    const rows = last.rolls.map((r, i) => `<div class="afround"><span class="rn">${String.fromCharCode(65 + i)}</span><span class="chip ${ALT_CLS[r.res]}">${ALT_KO[r.res]} (${r.total})</span><span>${esc(r.units.join(', ') || '짐 없음')}</span>${r.killed.length ? `<span class="bad">✕ ${esc(r.killed.join(', '))}</span>` : ''}</div>`).join('');
+    const lcs = last.lcs.map((x) => `${esc(x.name)}: ${x.dead ? '<span class="bad">파괴</span>' : `남음${x.capacity !== undefined ? ` ${x.capacity}포인트` : ''}`}`).join(' · ');
+    const left = new Set((game.altQueue ?? []).filter((q) => q.side === last.side).map((q) => q.hex)).size;
+    el.innerHTML = head(last.hex, '요약') + flowHtml(3)
+      + `<div class="afzone" style="max-width:600px;margin:0 auto;width:100%"><div class="afrounds">${rows}</div><div class="afnote">상륙정 — ${lcs}</div>`
+      + `<div class="afnote">${left ? `남은 상륙 대기 ${left}헥스 — 할 일 칸에서 이어서 굴리세요. 상륙 후 이동(18.5h)은 모든 ALT가 끝난 뒤 (18.5f D)` : '이번 페이즈 ALT 끝 — 상륙한 유닛은 MA의 ½로 움직일 수 있습니다 (18.5h, 연료 무료)'}</div></div>`
+      + `<div class="afbtns">${btn('닫기', `altclose:${last.id}`)}</div>`;
+    return true;
+  }
+  return false;
+}
+
 /** 포격 창의 단계: 준비(보급원) 뒤 포격력 → 열 이동을 굴리기 전에 보여 주고, '굴림' 단계에서 주사위 (key가 바뀌면 준비로) */
 let brSteps: { key: string; n: number; nav?: boolean } | null = null;
 /** 포격 목표 종류 (10.0a 유닛 / 10.0c 항구·항공 기지) */
@@ -3179,7 +3290,7 @@ function renderCombatFight(): void {
   // 굴림 결과 알림을 먼저: 확인할 때까지 다음 절차 창을 띄우지 않음 (창이 알림을 가려 결과를 못 보던 것)
   if (noticeQ.length && !replay) { el.hidden = true; return; }
   const cs = combatFightState();
-  if (!cs && (renderBarrageWindow(el) || renderBarragePrep(el))) return;
+  if (!cs && (renderAltWindow(el) || renderBarrageWindow(el) || renderBarragePrep(el))) return;
   if (!cs) { el.hidden = true; el.innerHTML = ''; el.classList.remove('folded'); return; }
   el.hidden = false;
   const me = mySide();
@@ -4786,7 +4897,22 @@ async function onAct(a: string): Promise<void> {
     case 'tcomb': run(cmd('combineTransports', selUnits().filter((u) => u.kind === 'transport').map((u) => u.id))); break;
     case 'kill': if (await askYes('이 유닛을 제거할까요?', '스택 초과(4.8a)를 풀 때 씁니다', '제거')) run(cmd('eliminateUnit', x!)); break;
     case 'lcload': { const lc0 = game.ships.find((s2) => s2.id === [...selShip][0]); const t = await askTokens('같이 실을 보급', lc0?.hex ? groundTokens(lc0.hex, lc0.side) : null, 0); if (t === null) return; run(cmd('loadLC', [...selShip][0]!, selUnits().map((u) => u.id), t)); break; }
-    case 'land': if (selHex) run(cmd('land', [...selShip][0]!, selHex!)); break;
+    case 'land': if (selHex) run(cmd('queueLand', [...selShip][0]!, selHex!)); break;
+    case 'altgo': { // 18.5f: 헥스 고르기 → 묶음이 하나뿐이면 바로 굴림 단계, 아니면 묶음 짜기
+      const { units } = altQueuedCargo(game, x!);
+      const def = altDefaultGroups(units);
+      altAck = 0; altClosed = -1;
+      if (def.length <= 1) { altPick = null; run(cmd('startAlt', x!)); }
+      else { altPick = { hex: x!, asg: Object.fromEntries(def.flatMap((g, i) => g.map((u) => [u.id, i]))), n: def.length }; }
+      render(); break;
+    }
+    case 'altmv': if (altPick) { altPick.asg[x!] = ((altPick.asg[x!] ?? 0) + 1) % altPick.n; render(); } break;
+    case 'altreset': if (altPick) { const def = altDefaultGroups(altQueuedCargo(game, altPick.hex).units); altPick.asg = Object.fromEntries(def.flatMap((g, i) => g.map((u) => [u.id, i]))); render(); } break;
+    case 'altcancel': altPick = null; render(); break;
+    case 'altstart': if (altPick) { const p = altPick; const groups = Array.from({ length: p.n }, (_, i) => Object.keys(p.asg).filter((id) => p.asg[id] === i)); if (run(cmd('startAlt', p.hex, groups))) altPick = null; render(); } break;
+    case 'altroll': run(cmd('rollAlt')); render(); break;
+    case 'altack': altAck = Number(x); render(); break;
+    case 'altclose': altClosed = Number(x); altAck = 0; render(); break;
     case 'portunload': if (!selHex) { flash('하역할 항구 헥스를 먼저 고르세요'); return; } run(cmd('portUnload', [...selShip][0]!, selHex)); break;
     case 'lcsplit': {
       const lc = game.ships.find((q) => q.id === x); if (!lc) break;

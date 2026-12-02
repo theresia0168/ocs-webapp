@@ -430,6 +430,7 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   }
   finishActive(s);
   const st = currentStep(s.pos);
+  if (s.altRun || s.altQueue?.length) throw new RuleError(`상륙 대기 ${new Set((s.altQueue ?? []).map((q) => q.hex)).size || 1}헥스 — 다음 단계 전에 'ALT 굴리기'로 굴리세요 (18.5f)`);
   if (st.id !== 'reinforcement') {
     const over = L.overstacked(s);
     // 4.8a: 단계·페이즈가 끝날 때 10 RE를 넘으면 소유자가 고른 유닛을 제거 — 고를 때까지 다음 단계로 가지 않음 (이동 중 잠시 넘는 것은 괜찮음)
@@ -498,6 +499,7 @@ export function canMove(s: GameState, u: Unit, o: { overrun?: boolean } = {}): {
   if (!onMap(u)) return { ok: false, reason: '지도 위에 없음' };
   if (u.moved) return { ok: false, reason: '이미 이동을 마침 (6.1g)' };
   if (u.zocHalt && !o.overrun) return { ok: false, reason: '트럭 이동으로 적 ZOC에 들어와 이동 끝 — 이 헥스에서 오버런만 할 수 있음 (4.5a A)' };
+  if (u.landedMp !== undefined && (s.altRun || (s.altQueue ?? []).some((q) => q.side === u.side))) return { ok: false, reason: '상륙 후 이동은 이번 페이즈의 ALT 굴림이 모두 끝난 뒤 (18.5f D)' };
   if (u.kind === 'extender') return { ok: false, reason: '확장기지은 이동 불가 (12.7)' };
   if (effectiveMA(u, ctx.phase) <= 0) {
     if (ctx.phase !== 'movement') return { ok: false, reason: '해제된 예비·돌파 모드만 이동 가능 (7.0a, 11.0)' };
@@ -888,6 +890,15 @@ export const Actions = {
     L.amphibiousLanding(s, ctx, lc, hex);
     // 9.14: 상륙한 공격 가능 유닛이 적 비전투 유닛·저장소·진지·항공 기지·항구가 있는 헥스에 들어가면 노획 (이동으로 들어갈 때와 같음)
     if (side && s.units.some((u) => u.hex === hex && u.side === side && !u.dead && face(u).attackCapable) && enemyNonCombatAt(s, ctx.map, hex, side)) C.specializedCombat(s, ctx, hex, side, false);
+  }),
+  // 18.5f: 상륙 대기 → 헥스마다 묶음 확정 → 묶음별 굴림 (옛 기보의 'land'는 바로 굴리는 그대로 둠)
+  queueLand: (ctx: Ctx, p: GameState, lc: string, hex: HexId) => act(p, (s) => { finishActive(s); L.queueLanding(s, ctx, lc, hex); }),
+  startAlt: (ctx: Ctx, p: GameState, hex: HexId, groups?: string[][]) => act(p, (s) => { finishActive(s); L.startAlt(s, ctx, hex, groups); }),
+  rollAlt: (ctx: Ctx, p: GameState) => act(p, (s) => {
+    const hex = s.altRun?.hex, side = s.altRun?.side;
+    L.rollAlt(s, ctx);
+    // 18.5f E: 적 비전투 유닛이 있는 헥스는 ALT 뒤 노획 (9.14) — 헥스의 마지막 묶음을 굴린 뒤
+    if (hex && side && !s.altRun && s.units.some((u) => u.hex === hex && u.side === side && !u.dead && face(u).attackCapable) && enemyNonCombatAt(s, ctx.map, hex, side)) C.specializedCombat(s, ctx, hex, side, false);
   }),
   portUnload: (ctx: Ctx, p: GameState, lc: string, hex: HexId) => act(p, (s) => L.portUnload(s, ctx, lc, hex)),
   mergeLC: (ctx: Ctx, p: GameState, ids: string[]) => act(p, (s) => { L.mergeLandingCraft(s, ids, ctx); }),

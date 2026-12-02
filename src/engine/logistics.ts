@@ -329,6 +329,8 @@ export function moveShip(s: GameState, ctx: Ctx, shipId: string, to: HexId): voi
   const sh = s.ships.find((x) => x.id === shipId);
   if (!sh || sh.side !== side || sh.dead || !sh.hex) throw new RuleError('움직일 수 없는 함선');
   if (sh.moveDone) throw new RuleError(`${sh.name}: 이미 이동을 마침 — 다른 유닛·함선이 움직인 뒤에는 다시 움직일 수 없음 (6.1g)`);
+  if (sh.kind === 'landingCraft' && altLocked(s) && currentStep(s.pos).id === 'mv.move') throw new RuleError('ALT 굴림을 시작해 이번 페이즈 상륙정 이동은 끝 (18.5f)');
+  if ((s.altQueue ?? []).some((q) => q.lcId === sh.id)) throw new RuleError(`${sh.name}: 상륙 대기 중 — 되돌리기로 취소`);
   const speed = shipSpeed(sh);
   const dist = shipReach(s, ctx, sh);
   if (!dist.has(to) || to === sh.hex) throw new RuleError(`도달 불가 (속도 ${speed})`);
@@ -580,61 +582,75 @@ export function portUnload(s: GameState, ctx: Ctx, lcId: string, hex: HexId): vo
 }
 /** 상륙 (18.5): ALT 굴림 — 이동 페이즈, 해안 헥스, 적 전투 유닛 없는 곳 */
 export interface AltRoll { dice: number[]; total: number; drm: number; mods: string; terrain: string; res: 'ok' | 'mixed' | 'fail'; units: string[]; killed: string[]; unitIds: string[] }
-export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o: { anyStep?: boolean } = {}): { loads: number; lost: number; rolls: AltRoll[]; lostT: number; keptT: number } {
-  if (!o.anyStep) needStep(s, ['mv.move'], 'ALT 상륙은 이동 페이즈에만 (18.5d)'); // 18.6b 해안 강습을 ALT로 해결할 때는 전투 페이즈
-  const lc = s.ships.find((x) => x.id === lcId);
-  if (!lc || lc.kind !== 'landingCraft' || lc.dead) throw new RuleError('상륙정 없음');
-  if (lc.hex !== hex && !(lc.hex && ctx.map.neighbors(lc.hex).includes(hex))) throw new RuleError('상륙정이 그 해안 헥스(또는 인접 바다)에 있어야 함');
-  const h = ctx.map.hex(hex)!;
-  if (!ctx.map.isLand(hex) || !h.coastal) throw new RuleError('해안 육지 헥스만');
-  if (combatUnitsAt(s, hex, otherSide(lc.side)).length) throw new RuleError('적 전투 유닛이 있는 해안은 ALT 상륙이 아니라 전투 페이즈의 해안 강습으로 (18.6)');
-  const cargo = (lc.cargoUnits ?? []).map((id) => unitById(s, id));
-  for (const u of cargo) if (u.mode !== null) u.mode = null; // 18.5c Combat 또는 Move
-  // 지형: 가장 어려운 것 (18.5f A)
-  const key = altTerrainKey(ctx, hex);
-  const [failMax, mixedMax] = ctx.rules.alt[key] ?? ctx.rules.alt['open']!;
-  // 수정치는 묶음(ALT 굴림 한 번)마다 — 예: '짐이 모두 코만도·해병이면 +1'은 그 묶음의 짐만 봄 (같은 헥스의 다른 묶음 때문에 빠지지 않게)
-  // 3 RE 묶음마다 굴림 (18.5f B)
+
+/** 18.5f B: 실은 순서대로 3 RE 묶음 (한 유닛이 3 RE를 넘으면 혼자 한 묶음) */
+function altGreedyGroups(cargo: Unit[]): Unit[][] {
   const groups: Unit[][] = [];
   let cur: Unit[] = [], re = 0;
   for (const u of cargo) { if (re + cargoRE(u) > 3 && cur.length) { groups.push(cur); cur = []; re = 0; } cur.push(u); re += cargoRE(u); }
   if (cur.length) groups.push(cur);
-  if (!groups.length) groups.push([]);
-  let bad = 0;
-  const rolls: AltRoll[] = [];
-  for (const g of groups) {
-    const mods = ctx.rules.altModifiers(s, ctx.map, hex, lc.side, g);
-    const drm = mods.reduce((a, [, v]) => a + v, 0);
-    const rr = roll2d6(s.rng);
-    const r = rr.total + drm;
-    const res = r <= failMax ? 'fail' : r <= mixedMax ? 'mixed' : 'ok';
-    logp(s, `ALT ${hex} (${key}): ${r - drm}${drm ? (drm > 0 ? '+' : '') + drm : ''}=${r} → ${res === 'fail' ? '실패' : res === 'mixed' ? '혼합' : '성공'}${mods.length ? ' [' + mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', ') + ']' : ''}`);
-    if (res !== 'ok') bad++; // 그 묶음을 실은 상륙정만 파괴 (ALT 표: 실패·혼합 = LC destroyed)
-    let landed = g;
-    if (res === 'fail') {
-      const kill = Math.ceil(g.length / 2);
-      // 18.5f C: 잃는 짐은 무작위 — 주사위로 하나씩 고름 (정렬 비교에 주사위를 쓰면 고르게 섞이지 않음)
-      const pool = [...g];
-      for (let i = 0; i < kill && pool.length; i++) { const u = pool.splice(dieIndex(s.rng, pool.length), 1)[0]!; u.dead = true; logp(s, `  ✖ ${u.name} (무작위, 18.5f C)`); }
-      landed = g.filter((u) => !u.dead);
-    }
-    rolls.push({ dice: [...rr.dice], total: r, drm, mods: mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', '), terrain: key, res, units: g.map((u) => u.name), unitIds: g.map((u) => u.id), killed: g.filter((u) => u.dead).map((u) => u.name) });
-    for (const u of landed) {
-      u.hex = hex;
-      if (res !== 'ok') u.mode = 'dg';
-      u.fuel = 'phase'; // 18.5h 무료 연료
-      u.mpSpent = effectiveMA(u, 'movement') / 2; // 18.5h 상륙 후 이동은 MA의 1/2 (혼란이면 이미 1/2된 MA의 1/2)
-      u.landedMp = u.mpSpent; // 18.5c: 움직이기 전엔 전투·이동 모드를 고를 수 있음 (changeMode)
-      (u as Unit & { onShip?: string }).onShip = undefined;
-    }
+  return groups;
+}
+/** 18.5f B '굴림 수는 가장 적게': 큰 것부터 넣는 묶음 짜기(first-fit decreasing)로 본 최소 묶음 수 */
+function altFfdGroups(cargo: Unit[]): Unit[][] {
+  const bins: { re: number; us: Unit[] }[] = [];
+  for (const u of [...cargo].sort((a, b) => cargoRE(b) - cargoRE(a))) {
+    const r = cargoRE(u);
+    const b = r <= 3 ? bins.find((x) => x.re + r <= 3) : undefined;
+    if (b) { b.us.push(u); b.re += r; } else bins.push({ re: r, us: [u] });
   }
-  // 18.5f B·C: 결과는 3 RE 묶음마다 따로. 파괴된 묶음의 상륙정과 거기 실린 SP만 잃는다.
-  // (어느 상륙정에 SP가 실렸는지는 기록이 없어 묶음 수에 비례해 잃는 것으로 가정)
-  const lcLost = bad === groups.length;
+  return bins.map((b) => b.us);
+}
+/** 기본 묶음: 실은 순서대로 — 그게 최소 수보다 많으면 최소 수로 짠 것 */
+export function altDefaultGroups(cargo: Unit[]): Unit[][] {
+  const g = altGreedyGroups(cargo), f = altFfdGroups(cargo);
+  return g.length <= f.length ? g : f;
+}
+export function altMaxGroups(cargo: Unit[]): number { return Math.max(1, altFfdGroups(cargo).length); }
+
+/** ALT 표 줄과 묶음 하나의 수정치 (화면 미리 보기에도) */
+export function altLine(s: GameState, ctx: Ctx, hex: HexId, side: Side, g: Unit[]): { key: string; failMax: number; mixedMax: number; mods: Array<[string, number]>; drm: number } {
+  const key = altTerrainKey(ctx, hex);
+  const [failMax, mixedMax] = ctx.rules.alt[key] ?? ctx.rules.alt['open']!;
+  const mods = ctx.rules.altModifiers(s, ctx.map, hex, side, g);
+  return { key, failMax, mixedMax, mods, drm: mods.reduce((a, [, v]) => a + v, 0) };
+}
+
+/** 묶음 하나의 ALT 굴림과 결과 (18.5f B·C): 실패면 절반(올림)을 무작위로 잃고, 실패·혼합이면 남은 유닛 DG. 살아남은 유닛은 상륙 */
+function rollAltGroup(s: GameState, ctx: Ctx, hex: HexId, side: Side, g: Unit[]): AltRoll {
+  // 수정치는 묶음(ALT 굴림 한 번)마다 — 예: '짐이 모두 코만도·해병이면 +1'은 그 묶음의 짐만 봄 (같은 헥스의 다른 묶음 때문에 빠지지 않게)
+  const { key, failMax, mixedMax, mods, drm } = altLine(s, ctx, hex, side, g);
+  const rr = roll2d6(s.rng);
+  const r = rr.total + drm;
+  const res = r <= failMax ? 'fail' : r <= mixedMax ? 'mixed' : 'ok';
+  logp(s, `ALT ${hex} (${key}): ${r - drm}${drm ? (drm > 0 ? '+' : '') + drm : ''}=${r} → ${res === 'fail' ? '실패' : res === 'mixed' ? '혼합' : '성공'}${mods.length ? ' [' + mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', ') + ']' : ''}`);
+  let landed = g;
+  if (res === 'fail') {
+    const kill = Math.ceil(g.length / 2);
+    // 18.5f C: 잃는 짐은 무작위 — 주사위로 하나씩 고름 (정렬 비교에 주사위를 쓰면 고르게 섞이지 않음)
+    const pool = [...g];
+    for (let i = 0; i < kill && pool.length; i++) { const u = pool.splice(dieIndex(s.rng, pool.length), 1)[0]!; u.dead = true; logp(s, `  ✖ ${u.name} (무작위, 18.5f C)`); }
+    landed = g.filter((u) => !u.dead);
+  }
+  for (const u of landed) {
+    u.hex = hex;
+    if (res !== 'ok') u.mode = 'dg';
+    u.fuel = 'phase'; // 18.5h 무료 연료
+    u.mpSpent = effectiveMA(u, 'movement') / 2; // 18.5h 상륙 후 이동은 MA의 1/2 (혼란이면 이미 1/2된 MA의 1/2)
+    u.landedMp = u.mpSpent; // 18.5c: 움직이기 전엔 전투·이동 모드를 고를 수 있음 (changeMode)
+    (u as Unit & { onShip?: string }).onShip = undefined;
+  }
+  return { dice: [...rr.dice], total: r, drm, mods: mods.map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`).join(', '), terrain: key, res, units: g.map((u) => u.name), unitIds: g.map((u) => u.id), killed: g.filter((u) => u.dead).map((u) => u.name) };
+}
+
+/** 상륙정 하나의 ALT 뒤처리 (18.5f B·C): 그 상륙정의 짐이 든 묶음 n개 중 실패·혼합 bad개 몫만큼 상륙정 포인트와 실린 SP를 잃음 (전부면 상륙정 파괴).
+ *  (어느 상륙정에 SP가 실렸는지는 기록이 없어 묶음 수에 비례해 잃는 것으로 가정). n이 0이면(유닛 없이 SP만) 잃는 것 없이 해안에 붙음 */
+function finishAltLc(s: GameState, hex: HexId, lc: Ship, n: number, bad: number): { lostT: number; keptT: number } {
+  const lcLost = n > 0 && bad === n;
   let lostTAll = 0, keptTAll = 0;
   if (lc.cargoTokens) {
-    const lostT = lcLost ? lc.cargoTokens : Math.round((lc.cargoTokens * bad) / groups.length);
-    if (lostT) logp(s, `  실린 보급 ${lostT}T 상실 — 파괴된 상륙정 ${bad}/${groups.length}묶음 몫 (ALT 표, 18.5f C)`);
+    const lostT = lcLost ? lc.cargoTokens : n ? Math.round((lc.cargoTokens * bad) / n) : 0;
+    if (lostT) logp(s, `  ${lc.name}: 실린 보급 ${lostT}T 상실 — 파괴된 상륙정 ${bad}/${n}묶음 몫 (ALT 표, 18.5f C)`);
     const keep = lc.cargoTokens - lostT;
     lostTAll = lostT; keptTAll = lcLost ? 0 : keep;
     if (keep > 0 && !lcLost) {
@@ -646,9 +662,9 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
   lc.cargoUnits = [];
   // ALT 표: 실패·혼합 묶음을 실은 상륙정은 파괴 — 전부가 아니면 그 몫(묶음 수 비례)만큼 상륙정 포인트를 줄임 (18.5f B·C)
   if (bad && !lcLost && lc.capacity && !lc.dukwUnitId) {
-    const cut = Math.max(1, Math.round((lc.capacity * bad) / groups.length));
+    const cut = Math.max(1, Math.round((lc.capacity * bad) / n));
     lc.capacity -= cut;
-    logp(s, `  상륙정 ${cut}포인트 파괴 — 실패·혼합 묶음 ${bad}/${groups.length} 몫 (ALT 표, 18.5f)${lc.capacity <= 0 ? ' — 상륙정 모두 잃음' : ` → 남은 ${lc.capacity}포인트`}`);
+    logp(s, `  ${lc.name}: 상륙정 ${cut}포인트 파괴 — 실패·혼합 묶음 ${bad}/${n} 몫 (ALT 표, 18.5f)${lc.capacity <= 0 ? ' — 상륙정 모두 잃음' : ` → 남은 ${lc.capacity}포인트`}`);
   }
   if (lcLost || (lc.capacity !== undefined && lc.capacity <= 0 && bad)) {
     // 앞선 ALT 뒤 상륙정에 남겨 둔 보급(onUnitId = 상륙정)도 상륙정과 함께 잃음 — 기록 없이 사라지지 않게
@@ -658,7 +674,108 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
     lc.dead = true; lc.hex = null;
   }
   else lc.hex = hex;
-  return { loads: groups.length, lost: bad, rolls, lostT: lostTAll, keptT: keptTAll };
+  return { lostT: lostTAll, keptT: keptTAll };
+}
+
+/** 상륙 자리 확인 (18.5d·18.6): 이동 페이즈, 상륙정이 그 해안 헥스(또는 인접 바다)에, 적 전투 유닛 없는 해안 육지 */
+function altSiteCheck(s: GameState, ctx: Ctx, lcId: string, hex: HexId, anyStep?: boolean): Ship {
+  if (!anyStep) needStep(s, ['mv.move'], 'ALT 상륙은 이동 페이즈에만 (18.5d)'); // 18.6b 해안 강습을 ALT로 해결할 때는 전투 페이즈
+  const lc = s.ships.find((x) => x.id === lcId);
+  if (!lc || lc.kind !== 'landingCraft' || lc.dead) throw new RuleError('상륙정 없음');
+  if (lc.hex !== hex && !(lc.hex && ctx.map.neighbors(lc.hex).includes(hex))) throw new RuleError('상륙정이 그 해안 헥스(또는 인접 바다)에 있어야 함');
+  const h = ctx.map.hex(hex)!;
+  if (!ctx.map.isLand(hex) || !h.coastal) throw new RuleError('해안 육지 헥스만');
+  if (combatUnitsAt(s, hex, otherSide(lc.side)).length) throw new RuleError('적 전투 유닛이 있는 해안은 ALT 상륙이 아니라 전투 페이즈의 해안 강습으로 (18.6)');
+  return lc;
+}
+
+/** 상륙정 하나를 그 자리에서 바로 ALT (해안 강습을 ALT로 18.6b, LST 항구 전환 18.4f, 타이틀의 상륙 계획, 옛 기보의 '상륙' 명령) */
+export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o: { anyStep?: boolean } = {}): { loads: number; lost: number; rolls: AltRoll[]; lostT: number; keptT: number } {
+  const lc = altSiteCheck(s, ctx, lcId, hex, o.anyStep);
+  const cargo = (lc.cargoUnits ?? []).map((id) => unitById(s, id));
+  for (const u of cargo) if (u.mode !== null) u.mode = null; // 18.5c Combat 또는 Move
+  const groups = altGreedyGroups(cargo);
+  if (!groups.length) groups.push([]);
+  const rolls = groups.map((g) => rollAltGroup(s, ctx, hex, lc.side, g));
+  const bad = rolls.filter((r) => r.res !== 'ok').length;
+  const t = finishAltLc(s, hex, lc, groups.length, bad);
+  return { loads: groups.length, lost: bad, rolls, ...t };
+}
+
+// ---- 이동 페이즈의 ALT: 상륙 대기 → (상륙정 이동이 다 끝난 뒤) 헥스마다 묶음 짜기 → 묶음별 굴림 (18.5f) ----
+
+/** 이 플레이어 턴에 ALT 굴림을 시작했는가 — 그 뒤로는 상륙정 이동·상륙 대기 끝 (18.5f) */
+export function altLockKey(s: GameState): string { return `${s.pos.turn}.${s.pos.playerTurn}`; }
+export function altLocked(s: GameState): boolean { return s.altLock === altLockKey(s); }
+
+/** 상륙 대기: 굴리지 않고 짐을 그 해안에 내릴 자리로 정함. 상륙정은 이번 페이즈에 더 움직이지 않음 */
+export function queueLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId): void {
+  const lc = altSiteCheck(s, ctx, lcId, hex);
+  if (lc.side !== phasingSide(s.pos)) throw new RuleError('자기 이동 페이즈에만');
+  if (altLocked(s)) throw new RuleError('이번 페이즈의 ALT 굴림을 시작해 상륙정 이동·상륙은 끝 (18.5f — 모든 상륙정 이동이 끝난 뒤 굴림)');
+  if ((s.altQueue ?? []).some((q) => q.lcId === lc.id)) throw new RuleError(`${lc.name}: 이미 상륙 대기`);
+  const units = (lc.cargoUnits ?? []).map((id) => unitById(s, id));
+  const trucks = units.filter((u) => u.kind === 'transport' || u.kind === 'extender');
+  if (trucks.length) throw new RuleError(`수송 포인트는 ALT 상륙으로 내리지 못함: ${trucks.map((u) => u.name).join(', ')} — 아군 항구에서 '항구 하역'으로 (18.5e·18.5g)`);
+  if (!units.length && !lc.cargoTokens) throw new RuleError(`${lc.name}: 내릴 짐이 없음`);
+  (s.altQueue ??= []).push({ hex, lcId: lc.id, side: lc.side });
+  lc.moveDone = true;
+  const re = units.reduce((a, u) => a + cargoRE(u), 0);
+  logp(s, `${lc.name}: ${hex}에 상륙 대기 — ${units.length ? `${units.map((u) => u.name).join(', ')} (${+re.toFixed(2)} RE)` : ''}${lc.cargoTokens ? `${units.length ? ' · ' : ''}보급 ${lc.cargoTokens}T` : ''} (ALT는 상륙정 이동이 모두 끝난 뒤 헥스마다, 18.5f)`);
+}
+
+/** 상륙 대기 헥스의 짐 (상륙정 순서대로) */
+export function altQueuedCargo(s: GameState, hex: HexId): { lcs: Ship[]; units: Unit[]; lcOf: Record<string, string> } {
+  const lcs = (s.altQueue ?? []).filter((q) => q.hex === hex).map((q) => s.ships.find((x) => x.id === q.lcId)).filter((x): x is Ship => !!x && !x.dead);
+  const lcOf: Record<string, string> = {};
+  const units: Unit[] = [];
+  for (const lc of lcs) for (const id of lc.cargoUnits ?? []) { const u = s.units.find((x) => x.id === id); if (u && !u.dead) { units.push(u); lcOf[u.id] = lc.id; } }
+  return { lcs, units, lcOf };
+}
+
+/** 헥스 하나의 ALT 시작: 묶음 확정 (18.5f B — 3 RE까지, 묶음 수는 가장 적게, 짜는 방법은 플레이어 마음대로). 이때부터 이번 페이즈 상륙정 이동은 끝 */
+export function startAlt(s: GameState, ctx: Ctx, hex: HexId, groupIds?: string[][]): void {
+  needStep(s, ['mv.move'], 'ALT 굴림은 이동 페이즈에 (18.5d)');
+  if (s.altRun) throw new RuleError(`${s.altRun.hex}의 ALT 굴림을 먼저 끝내세요`);
+  const { lcs, units } = altQueuedCargo(s, hex);
+  if (!lcs.length) throw new RuleError(`${hex}: 상륙 대기 중인 상륙정이 없음`);
+  if (combatUnitsAt(s, hex, otherSide(lcs[0]!.side)).length) throw new RuleError('적 전투 유닛이 들어온 해안 — 해안 강습으로 (18.6)');
+  let groups: Unit[][];
+  if (groupIds) {
+    const seen = new Set<string>();
+    groups = groupIds.filter((g) => g.length).map((g) => g.map((id) => { const u = units.find((x) => x.id === id); if (!u) throw new RuleError('그 헥스에 상륙 대기 중인 유닛이 아님'); if (seen.has(id)) throw new RuleError(`${u.name}: 두 묶음에 들어 있음`); seen.add(id); return u; }));
+    if (seen.size !== units.length) throw new RuleError('상륙 대기 유닛을 모두 묶음에 넣으세요');
+    for (const g of groups) { const re = g.reduce((a, u) => a + cargoRE(u), 0); if (g.length > 1 && re > 3) throw new RuleError(`묶음 하나는 3 RE까지 (지금 ${+re.toFixed(2)} RE — 18.5f B)`); }
+    const max = altMaxGroups(units);
+    if (groups.length > max) throw new RuleError(`굴림 수는 가장 적게 — ${max}묶음으로 짤 수 있음 (18.5f B)`);
+  } else groups = altDefaultGroups(units);
+  if (!groups.length) groups = [[]];
+  for (const u of units) if (u.mode !== null) u.mode = null; // 18.5c Combat 또는 Move
+  s.altLock = altLockKey(s);
+  s.altRun = { hex, side: lcs[0]!.side, groups: groups.map((g) => g.map((u) => u.id)), rolls: [] };
+  logp(s, `ALT ${hex}: ${groups.length}묶음 — ${groups.map((g, i) => `${String.fromCharCode(65 + i)}: ${g.length ? g.map((u) => u.name).join('·') : '짐 없음'} (${+g.reduce((a, u) => a + cargoRE(u), 0).toFixed(2)} RE)`).join(' / ')} (18.5f B)`);
+}
+
+/** 지금 묶음 하나만 굴림. 마지막 묶음이면 상륙정 뒤처리를 하고 그 헥스의 대기를 끝냄 (적 비전투 유닛이 있으면 그 뒤 노획 9.14 — 18.5f E) */
+export function rollAlt(s: GameState, ctx: Ctx): AltRoll {
+  const run = s.altRun;
+  if (!run) throw new RuleError('굴릴 ALT 묶음이 없음');
+  const idx = run.rolls.length;
+  const g = run.groups[idx]!.map((id) => unitById(s, id));
+  const { lcs, lcOf } = altQueuedCargo(s, run.hex);
+  const r = rollAltGroup(s, ctx, run.hex, run.side, g);
+  run.rolls.push(r);
+  if (run.rolls.length < run.groups.length) return r;
+  // 헥스 끝: 상륙정마다 그 짐이 든 묶음 몫으로
+  const noUnits = run.groups.length === 1 && !run.groups[0]!.length;
+  for (const lc of lcs) {
+    const mine = run.groups.map((gr, i) => ({ gr, r: run.rolls[i]! })).filter((x) => noUnits || x.gr.some((id) => lcOf[id] === lc.id));
+    finishAltLc(s, run.hex, lc, mine.length, mine.filter((x) => x.r.res !== 'ok').length);
+  }
+  s.altQueue = (s.altQueue ?? []).filter((q) => q.hex !== run.hex);
+  s.lastAlt = { id: s.log.length, hex: run.hex, side: run.side, groups: run.groups, rolls: run.rolls, lcs: lcs.map((x) => ({ name: x.name, dead: !!x.dead, capacity: x.capacity })) };
+  s.altRun = null;
+  return r;
 }
 
 // ---------------- 공사 (13.8d, 15.3, 15.4, 16.0, 19.0) ----------------

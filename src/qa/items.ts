@@ -286,7 +286,7 @@ export const QA_ITEMS: QaItem[] = [
     setup: (k) => { k.step('mv.move'); lcAndCargo(k); }, check: logHas(/ 적재$/),
     demo: (_s, r) => [cmd('loadLC', r.ids['상륙정']!, [r.ids['보병']!], 0)] },
   { id: 'sh-alt', ch: 6, title: 'ALT 상륙 (18.5)', where: '짐을 실은 상륙정이 해안 옆 바다에',
-    todo: ['상륙정을 고른다', "'상륙' → 해안 헥스", '하나씩 굴리기로 ALT 판정'], expect: '굴림마다 지도가 그 헥스로, 끝에 요약',
+    todo: ['상륙정을 고르고 해안 헥스를 누른다', "'상륙 대기' → 할 일 칸의 '🎲 ALT 굴리기'", '묶음 → 굴림 → 결과 → 요약 (18.5f)'], expect: '굴리지 않고 상륙 대기로 내리고, ALT 창에서 묶음마다 하나씩 굴림',
     setup: (k) => {
       k.step('mv.move'); lcAndCargo(k);
       const H = '42.05'; k.clear(H, 2);
@@ -294,7 +294,7 @@ export const QA_ITEMS: QaItem[] = [
       const lc = k.s.ships.find((x) => x.id === k.ref.ids['상륙정'])!;
       lc.hex = k.map.neighbors(H).find((n) => !k.map.isLand(n) && k.map.hex(n))!; lc.mpSpent = 0;
       k.mark('해안', H);
-    }, check: logHas(/^ALT /), demo: (_s, r) => [cmd('land', r.ids['상륙정']!, r.hex['해안']!)] },
+    }, check: logHas(/^ALT .+→ (성공|혼합|실패)/), demo: (_s, r) => [cmd('queueLand', r.ids['상륙정']!, r.hex['해안']!), cmd('startAlt', r.hex['해안']!), cmd('rollAlt')] },
   { id: 'sh-gate', ch: 6, title: '하나씩 굴리기 (직접 굴리기)', where: "메뉴 → 설정 '직접 굴리기' 켬",
     todo: ['굴림이 여럿인 행동(ALT 여러 곳 등)을 한다', "'🎲 주사위 굴리기' → '다음 ▶' … → '요약 ▶' → '확인'"], expect: '목록 없이 한 굴림씩, 굴리기 전에 결과가 보이지 않음',
     setup: (k) => { k.step('mv.move'); } },

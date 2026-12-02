@@ -70,7 +70,7 @@ const REG = {
   loadTruck: noCtx(Actions.loadTruck), unloadTruck: Actions.unloadTruck,
   splitTransport: Actions.splitTransport, combineTransports: Actions.combineTransports,
   makeExtender: Actions.makeExtender, collapseExtender: noCtx(Actions.collapseExtender), blowDump: noCtx(Actions.blowDump),
-  moveShip: Actions.moveShip, moveShips: Actions.moveShips, loadLC: Actions.loadLC, land: Actions.land, portUnload: Actions.portUnload,
+  moveShip: Actions.moveShip, moveShips: Actions.moveShips, loadLC: Actions.loadLC, land: Actions.land, queueLand: Actions.queueLand, startAlt: Actions.startAlt, rollAlt: Actions.rollAlt, portUnload: Actions.portUnload,
   mergeLC: Actions.mergeLC, splitLC: noCtx(Actions.splitLC), dukwToSea: Actions.dukwToSea, dukwToLand: Actions.dukwToLand,
   // 공사
   buildHedgehog: Actions.buildHedgehog, reduceHedgehog: Actions.reduceHedgehog, buildAirbase: Actions.buildAirbase,
@@ -128,7 +128,7 @@ export const isCommand = (x: unknown): x is Command =>
 /** 명령 실행 → 새 상태 (규칙 위반이면 RuleError). 고를 것이 없는 전투 단계는 바로 처리 (되돌리기 한 번에 묶임) */
 const LOSS_OK = new Set<string>(['chooseLoss', 'airPick', 'airAuto', 'chooseReturn', 'chooseIntercept', 'chooseBaseDefense', 'chooseMissionAbort', 'setPortHits', 'setShipping', 'setGroundSupport', 'toggleSupplyPrefer']);
 /** 도착 전 증원을 거르는 명령 (13.6) — 유닛·함선을 움직이거나 싣거나 모드를 바꾸는 것 */
-const NOT_YET_CMDS = new Set<string>(['moveUnits', 'overrun', 'changeMode', 'releaseReserve', 'modeBatch', 'placeFromBox', 'boxToMap', 'mapToBox', 'rail', 'sea', 'lstPort', 'ferry', 'loadTruck', 'unloadTruck', 'moveShip', 'moveShips', 'loadLC', 'land', 'portUnload', 'breakout', 'attack', 'attackEmpty', 'recon', 'artillery', 'naval', 'setupMove']);
+const NOT_YET_CMDS = new Set<string>(['moveUnits', 'overrun', 'changeMode', 'releaseReserve', 'modeBatch', 'placeFromBox', 'boxToMap', 'mapToBox', 'rail', 'sea', 'lstPort', 'ferry', 'loadTruck', 'unloadTruck', 'moveShip', 'moveShips', 'loadLC', 'land', 'queueLand', 'portUnload', 'breakout', 'attack', 'attackEmpty', 'recon', 'artillery', 'naval', 'setupMove']);
 export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   if (!isCommand(c)) throw new RuleError('알 수 없는 명령');
   const f = REG[c.t] as (c: Ctx, s: GameState, ...a: unknown[]) => GameState;
@@ -155,6 +155,11 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
     const t = (c.t === 'rolled' || c.t === 'rolledEach') && isCommand(c.a[1]) ? c.a[1].t : c.t;
     const k = s.pendingLoss.kind ?? 'barrage';
     if (!LOSS_OK.has(t)) throw new RuleError(`먼저 ${s.pendingLoss.hex} ${k === 'attrition' ? '보급 부족' : k === 'retreat' ? '후퇴 중 적 ZOC' : '포격'} 손실 ${s.pendingLoss.n}스텝을 낼 유닛을 고르세요 (${k === 'attrition' ? '12.8b' : k === 'retreat' ? '9.12e' : '10.0a'} — ${s.pendingLoss.side === 'axis' ? '추축' : '연합'})`);
+  }
+  // 18.5f: 헥스의 ALT를 시작했으면 묶음을 다 굴릴 때까지 다른 행동 없이 (지도 표시 조정은 그대로)
+  if (s.altRun) {
+    const t = (c.t === 'rolled' || c.t === 'rolledEach') && isCommand(c.a[1]) ? c.a[1].t : c.t;
+    if (t !== 'rollAlt' && !['setPortHits', 'setShipping', 'setGroundSupport', 'toggleSupplyPrefer'].includes(t)) throw new RuleError(`먼저 ${s.altRun.hex}의 ALT 묶음을 굴리세요 (${s.altRun.rolls.length + 1}/${s.altRun.groups.length}, 18.5f)`);
   }
   const actor = actorOf(s, c);
   const n0 = s.log.length;

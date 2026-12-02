@@ -918,3 +918,59 @@ describe('21.12a XYZ — Z의 요격은 방어측이 고름', () => {
     expect(s.dumps.some((d) => d.hex === Z && d.tokens === 1)).toBe(true);
   });
 });
+
+describe('ALT 상륙 대기 → 헥스마다 묶음 → 묶음별 굴림 (18.5f)', () => {
+  /** 미군 상륙정 둘에 1 RE 이하 유닛을 둘씩 싣고, 적이 없는 같은 해안 헥스에 둠 */
+  function twoLc() {
+    let s = start();
+    const lcs = s.ships.filter((x) => x.hex === FF && x.nationality === 'American' && /^Landing/.test(x.name) && (x.capacity ?? 0) >= 3).slice(0, 2);
+    const us = s.units.filter((x) => x.hex === FF && x.nationality === 'American' && x.re <= 1 && x.re > 0 && x.kind !== 'transport' && x.kind !== 'extender').slice(0, 4);
+    s = applyCommand(ctx, s, cmd('loadLC', lcs[0]!.id, us.slice(0, 2).map((u) => u.id), 0));
+    s = applyCommand(ctx, s, cmd('loadLC', lcs[1]!.id, us.slice(2, 4).map((u) => u.id), 0));
+    s = structuredClone(s);
+    const hex = [...map.hexes.keys()].find((h) => map.isLand(h) && map.hex(h)!.coastal && !s.units.some((u) => u.hex === h) && !s.airbases.some((b) => b.hex === h) && !map.hex(h)!.features.port)!;
+    for (const lc of lcs) s.ships.find((x) => x.id === lc.id)!.hex = hex;
+    for (const u of us) s.units.find((x) => x.id === u.id)!.re = 1; // 4 RE → 최소 2묶음
+    return { s, lcs: lcs.map((x) => x.id), us: us.map((u) => u.id), hex };
+  }
+  it('상륙 대기는 굴리지 않고, 다음 단계·상륙정 이동을 막음', () => {
+    const { s: s0, lcs, hex } = twoLc();
+    let s = applyCommand(ctx, s0, cmd('queueLand', lcs[0]!, hex));
+    s = applyCommand(ctx, s, cmd('queueLand', lcs[1]!, hex));
+    expect(s.log.some((l) => l.startsWith('ALT '))).toBe(false);
+    expect(s.altQueue!.length).toBe(2);
+    expect(() => applyCommand(ctx, s, cmd('next'))).toThrow(/18\.5f/);
+    expect(() => applyCommand(ctx, s, cmd('queueLand', lcs[0]!, hex))).toThrow(/이미 상륙 대기/);
+  });
+  it('두 상륙정의 짐을 모아 묶음을 짜고, 묶음마다 한 번씩 굴림', () => {
+    const { s: s0, lcs, us, hex } = twoLc();
+    let s = applyCommand(ctx, s0, cmd('queueLand', lcs[0]!, hex));
+    s = applyCommand(ctx, s, cmd('queueLand', lcs[1]!, hex));
+    const re = us.reduce((a, id) => a + Math.max(1, s.units.find((u) => u.id === id)!.re), 0);
+    // 굴림 수는 가장 적게 — 유닛마다 따로는 안 됨 (4 RE 이하면 2묶음까지)
+    expect(() => applyCommand(ctx, s, cmd('startAlt', hex, us.map((id) => [id])))).toThrow(/가장 적게/);
+    expect(() => applyCommand(ctx, s, cmd('startAlt', hex, [us.slice(0, 3)]))).toThrow(/모두 묶음에/);
+    // 상륙정을 섞어 짬: [첫 상륙정 1 + 둘째 상륙정 1], [나머지]
+    const groups = [[us[0]!, us[2]!], [us[1]!, us[3]!]];
+    s = applyCommand(ctx, s, cmd('startAlt', hex, groups));
+    expect(s.altRun!.groups).toEqual(groups);
+    expect(s.log.filter((l) => l.startsWith('ALT ' + hex + ' (')).length).toBe(0); // 아직 굴리지 않음
+    expect(() => applyCommand(ctx, s, cmd('moveShip', lcs[0]!, hex))).toThrow();
+    s = applyCommand(ctx, s, cmd('rollAlt'));
+    expect(s.altRun!.rolls.length).toBe(1);
+    expect(s.log.filter((l) => l.startsWith(`ALT ${hex} (`)).length).toBe(1); // 첫 묶음만 굴림
+    expect(() => applyCommand(ctx, s, cmd('next'))).toThrow(/18\.5f/);
+    s = applyCommand(ctx, s, cmd('rollAlt'));
+    expect(s.altRun).toBeNull();
+    expect(s.altQueue).toEqual([]);
+    expect(s.lastAlt!.rolls.length).toBe(2);
+    for (const id of us) { const u = s.units.find((x) => x.id === id)!; expect(u.dead || u.hex === hex).toBe(true); }
+    expect(re).toBeGreaterThan(0);
+  });
+  it('묶음 하나에 3 RE를 넘게 넣을 수 없음', () => {
+    const { s: s0, lcs, us, hex } = twoLc();
+    let s = applyCommand(ctx, s0, cmd('queueLand', lcs[0]!, hex));
+    s = applyCommand(ctx, s, cmd('queueLand', lcs[1]!, hex));
+    expect(() => applyCommand(ctx, s, cmd('startAlt', hex, [us, []]))).toThrow(/3 RE까지/);
+  });
+});
