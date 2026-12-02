@@ -370,6 +370,11 @@
   .roadmap li { color:#8a96a3; margin:2px 0; }
   .roadmap li.done { color:#6c7884; text-decoration:line-through; }
   .roadmap li.now { color:#5fe08c; font-weight:600; }
+  .roadmap > summary { cursor:pointer; list-style:none; font-size:12.5px; } .roadmap > summary::-webkit-details-marker { display:none; }
+  .roadmap > summary .rmn { color:#5fe08c; font-weight:600; } .roadmap[open] > summary .rmn { display:none; }
+  #actions .pick.nowdup { display:none; }
+  #wtabs button { white-space:nowrap; font-size:12.5px; }
+  #placePane #tools:not(:empty) { padding:8px 12px 0; }
   .unit.air { border-style:dashed; }
   #ctxmenu { display:none; position:fixed; z-index:20; min-width:230px; max-width:320px; background:#24272e; border:1px solid #4a505b; border-radius:8px; padding:6px; box-shadow:0 6px 20px rgba(0,0,0,.5); font-size:13px; }
   #ctxmenu .mh { display:flex; gap:8px; align-items:center; padding:2px 4px 6px; border-bottom:1px solid #3a3f48; margin-bottom:4px; }
@@ -814,10 +819,11 @@
   </div><div id="replayBar" hidden></div><div id="flash"></div><div id="ticker" hidden title="최근 기록 — 누르면 기록 탭"></div><div id="scenPop" hidden><section id="scensec"><h2>시나리오</h2><div id="scen"></div></section></div></main>
   <aside id="right"><div class="rsz rsz-right" data-rsz="right" title="끌어서 작업 패널 폭 조절 (두 번 누르면 기본값)"></div>
     <div id="nowbar"><span class="k">지금 할 일</span><span id="nowText"></span></div>
-    <nav id="wtabs" role="tablist"><button data-wtab="judge" role="tab">판정<b id="judgeBadge"></b></button><button data-wtab="place" role="tab">헥스·유닛</button><button data-wtab="supply" role="tab">보급</button><button data-wtab="log" role="tab">기록</button><button data-wtab="dead" role="tab" title="죽은 유닛 더미 (Dead Pile) — 제거된 유닛·항공기·함선">제거<b id="deadBadge"></b></button><button data-wtab="qa" role="tab" hidden>QA</button></nav>
+    <nav id="wtabs" role="tablist"><button data-wtab="judge" role="tab">판정<b id="judgeBadge"></b></button><button data-wtab="todo" role="tab">할 일</button><button data-wtab="place" role="tab">헥스·유닛<b id="placeBadge" title="고른 유닛 수"></b></button><button data-wtab="supply" role="tab">보급</button><button data-wtab="log" role="tab">기록</button><button data-wtab="dead" role="tab" title="죽은 유닛 더미 (Dead Pile) — 제거된 유닛·항공기·함선">제거<b id="deadBadge"></b></button><button data-wtab="qa" role="tab" hidden>QA</button></nav>
     <div id="wbody">
       <div class="wpane" id="judgePane" data-pane="judge"><div id="judgeEmpty">지금 판정할 것이 없습니다.<br>공격·포격·항공 임무·상륙을 시작하면 여기서 한 단계씩 진행합니다.</div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="pending"></div><div id="lossPick" hidden role="dialog" aria-live="polite"></div><div id="setupwin" hidden role="dialog" aria-live="polite"></div></div>
-      <div class="wpane" id="placePane" data-pane="place"><section id="actsec" data-tab="actions"><h2>할 일</h2><div id="actions"></div><div id="tools"></div></section>
+      <div class="wpane" id="todoPane" data-pane="todo"><section id="actsec" data-tab="actions"><div id="actions"></div></section></div>
+      <div class="wpane" id="placePane" data-pane="place"><div id="tools"></div>
         <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
         <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)</h2><div id="units"></div></section></div>
       <div class="wpane" id="supplyPane" data-pane="supply"><section id="supsec" data-tab="supply"><h2>보급</h2><div id="supply"></div></section></div>

@@ -1751,10 +1751,10 @@ function stepHint(id: string): string {
   const ph = phasingSide(game.pos);
   switch (id) {
     case 'weather': return hint(ctx.rules.weatherHint ?? '날씨는 자동 굴림 — 결과는 기록에');
-    case 'firstPlayer': return hint('굴림에서 이긴 쪽이 헥스·유닛 탭의 할 일에서 먼저 할 진영을 고름');
+    case 'firstPlayer': return hint('굴림에서 이긴 쪽이 할 일 탭에서 먼저 할 진영을 고름');
     case 'refit': {
       const n = ph ? game.aircraft.filter((a) => a.side === ph && !a.dead && !a.active && a.base && a.arrivesTurn === undefined).length : 0;
-      return hint(n ? `비활성 항공기 ${n}기 — 헥스·유닛 탭의 할 일에서 기지별 '정비' (15.1)` : '정비할 비활성 항공기 없음 — 다음 단계로');
+      return hint(n ? `비활성 항공기 ${n}기 — 할 일 탭에서 기지별 '정비' (15.1)` : '정비할 비활성 항공기 없음 — 다음 단계로');
     }
     case 'mv.breakout': {
       const n = ph ? game.units.filter((u) => u.side === ph && onMap(u) && !u.dead && u.outOfSupply).length : 0;
@@ -1943,7 +1943,9 @@ function renderActions(): void {
   if (pick) parts.push(`<div class="pick">▶ ${esc(pick.label)} — 초록 헥스를 클릭 (다른 곳 클릭 = 취소)</div>`
     + (pick.notes?.size ? `<div class="bad">${[...pick.notes].map(([h, t]) => `${hexLink(h)} ${esc(t)}`).join(' · ')}</div>` : ''));
   // 타이틀의 순서 안내 (TitleTodo.steps): 맨 위에 번호 목록
-  for (const td of ctx.rules.titleTodos?.(game, ctx) ?? []) if (td.steps && !(td.side && (net ? mySide() !== td.side : !!viewerSide() && viewerSide() !== td.side))) parts.push(`<div class="roadmap"><div class="muted">${esc(td.text)}</div><ol>${td.steps.map((x) => `<li class="${x.state}">${esc(x.text)}${x.opt ? ' <span class="muted">(선택)</span>' : ''}${x.state === 'done' ? ' ✓' : ''}</li>`).join('')}</ol>${td.note ? `<div class="muted">${esc(td.note)}</div>` : ''}</div>`);
+  for (const td of ctx.rules.titleTodos?.(game, ctx) ?? []) if (td.steps && !(td.side && (net ? mySide() !== td.side : !!viewerSide() && viewerSide() !== td.side))) { const ni = td.steps.findIndex((x) => x.state === 'now'); const nw = ni >= 0 ? td.steps[ni]! : null;
+    // 순서 목록은 접어 두고 지금 줄만 (눌러 펼침)
+    parts.push(`<details class="roadmap"><summary><span class="muted">${esc(td.text)}${nw ? ` · ${ni + 1}/${td.steps.length}` : ''} ▸</span>${nw ? ` <span class="rmn">${esc(nw.text)}</span>` : ''}</summary><ol>${td.steps.map((x) => `<li class="${x.state}">${esc(x.text)}${x.opt ? ' <span class="muted">(선택)</span>' : ''}${x.state === 'done' ? ' ✓' : ''}</li>`).join('')}</ol>${td.note ? `<div class="muted">${esc(td.note)}</div>` : ''}</details>`); }
   const sn = spNeed();
   if (sn) {
     const have = sn.direct + sn.viaHq;
@@ -4057,9 +4059,9 @@ function renderActivationWin(el: HTMLElement): void {
     + `<div class="swfoot">${why ? `<span class="swwhy">⚠ ${esc(why)}</span>` : ''}${btn('자동 선택', 'act:auto', '국적마다 굴림 수만큼 앞에서부터 활성')}<button class="primary" data-act="act:ok" ${why ? `disabled title="${esc(why)}"` : ''}>확정 → 게임 시작</button></div>`;
 }
 
-// ---- 작업 패널 (2026-12-02 화면 개편): 지도 위 창 대신 오른쪽 패널의 탭 — 판정 · 헥스·유닛 · 보급 · 기록 (+ QA) ----
-type WTab = 'judge' | 'place' | 'supply' | 'log' | 'dead' | 'qa';
-let wtab: WTab = 'place';
+// ---- 작업 패널 (2026-12-02 화면 개편): 지도 위 창 대신 오른쪽 패널의 탭 — 판정 · 할 일 · 헥스·유닛 · 보급 · 기록 · 제거 (+ QA) ----
+type WTab = 'judge' | 'todo' | 'place' | 'supply' | 'log' | 'dead' | 'qa';
+let wtab: WTab = 'todo';
 /** 판정이 생겨 저절로 판정 탭으로 왔을 때 돌아갈 탭 (사용자가 직접 바꾸면 지움) */
 let wtabBack: WTab | null = null;
 let judgeWas = false, qaWas = false;
@@ -4070,6 +4072,7 @@ function setWTab(t: WTab, auto = false): void {
   document.querySelectorAll<HTMLElement>('#wbody .wpane').forEach((p) => p.classList.toggle('on', p.dataset.pane === t));
   if (t === 'log') { const lg = document.getElementById('log'); if (lg) lg.scrollTop = lg.scrollHeight; }
   if (t === 'dead') renderDeadPile();
+  { const pb = document.getElementById('placeBadge'); if (pb && t === 'place') pb.textContent = ''; }
 }
 
 // ---- 죽은 유닛 더미 (Dead Pile): 제거된 지상 유닛·항공기·함선을 진영별로, 최근 것부터 ----
@@ -4125,7 +4128,7 @@ function syncWork(): void {
   const qaOn = !document.getElementById('qaPanel')?.hidden;
   const qb = document.querySelector<HTMLElement>('#wtabs [data-wtab="qa"]'); if (qb) qb.hidden = !qaOn;
   if (qaOn && !qaWas && !on) setWTab('qa', true);
-  if (!qaOn && wtab === 'qa') setWTab('place', true);
+  if (!qaOn && wtab === 'qa') setWTab('todo', true);
   qaWas = qaOn;
   // 지금 할 일 한 줄: 할 일 칸의 첫 안내(▶) → 없으면 머리줄 단계
   const nt = document.getElementById('nowText');
@@ -4150,6 +4153,10 @@ function syncWork(): void {
     // 지도에서 고르는 중이면 그 안내가 먼저, 그다음 판정 탭의 일, 그다음 할 일 칸의 안내
     const txt = (/초록 헥스를 클릭/.test(firstTxt) ? firstTxt : '') || judgeTxt || firstTxt || (hintEl?.textContent ?? '').replace(/^\s*·\s*/, '').trim() || stepName;
     if (nt.textContent !== txt) nt.textContent = txt;
+    // 할 일 탭 맨 위 안내가 '지금 할 일' 줄과 같으면 탭 안의 것은 숨김 (같은 글이 두 번)
+    const dup = first?.classList.contains('pick') && txt === firstTxt ? first : null;
+    document.querySelectorAll<HTMLElement>('#actions .pick.nowdup').forEach((e) => { if (e !== dup) e.classList.remove('nowdup'); });
+    if (dup && !dup.classList.contains('nowdup')) dup.classList.add('nowdup');
   }
 }
 /** 지도 아래 한 줄 기록 띠: 최근 기록 한 줄 (단계 구분선 빼고, 안개면 상대 비공개 줄 빼고) */
@@ -4174,6 +4181,7 @@ function render(): void {
     if (!viewerHold && !net && fogMode === 'curtain' && nv && lastViewer && nv !== lastViewer && !game.over && noticeQ.length) { curtainWaiting = nv; viewerHold = lastViewer; } }
   syncPlayArea();
   const ms = document.getElementById('mtabSel'); if (ms) ms.textContent = sel.size + selAir.size + selShip.size ? String(sel.size + selAir.size + selShip.size) : '';
+  { const pb = document.getElementById('placeBadge'); const n = sel.size + selAir.size + selShip.size; if (pb) pb.textContent = n && wtab !== 'place' ? String(n) : ''; }
   supShown = false;
   // 보급원을 지도에서 고르는 동안: 판정 창들을 접고 한 줄 막대만
   document.body.classList.toggle('supfold', !!pick?.fold);
@@ -5568,7 +5576,7 @@ async function main(): Promise<void> {
   $('zfit').onclick = () => view.fit();
   // 작업 패널 탭·한 줄 기록 띠·시나리오 펼침 (2026-12-02 화면 개편)
   document.querySelectorAll<HTMLElement>('#wtabs [data-wtab]').forEach((b) => { b.onclick = () => setWTab(b.dataset.wtab as WTab); });
-  setWTab('place', true);
+  setWTab('todo', true);
   $('ticker').onclick = () => setWTab('log');
   $('scenBtn').onclick = () => { const p = $('scenPop'); p.hidden = !p.hidden; $('scenBtn').classList.toggle('on', !p.hidden); };
   // 휴대폰: 아래 시트의 '지금 할 일' 줄을 누를 때마다 높이 — 보통 → 크게 → 작게
