@@ -231,7 +231,7 @@ export const scenario5Commands: Record<string, (s: GameState, ctx: Ctx, args: un
 export const scenario5Block: NonNullable<GameRules['blockAdvance']> = (s) => {
   const nl = pendingL(s).length, nd = pendingD(s).length;
   if (currentStep(s.pos).id !== 'mv.move' || (!nl && !nd)) return null;
-  return `시나리오 5: 상륙 대기 ${nl}곳·공수 강하 대기 ${nd}곳을 먼저 판정하세요 (왼쪽 패널 — 판정하지 않으면 그 유닛과 SP가 지도에 올라오지 못함)`;
+  return `시나리오 5: 상륙 대기 ${nl}곳·공수 강하 대기 ${nd}곳을 먼저 판정하세요 (헥스·유닛 탭의 할 일 — 판정하지 않으면 그 유닛과 SP가 지도에 올라오지 못함)`;
 };
 
 /** 상륙 헥스의 사거리 안 연합 함포 합 (ALT 보정과 같은 셈 — index.ts altModifiers) */
