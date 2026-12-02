@@ -959,6 +959,25 @@ describe('Sicily II 1.6b·c 수송 포인트 노획', () => {
       expect(capPts).toBeLessThanOrEqual(2);
     }
   });
+  it('노획할 수 없는 마차는 노획분만 파괴하고 나머지는 남음 (QA s8 L9: 2포인트 중 1포인트 노획분 → 1포인트 파괴, 1포인트 이탈)', () => {
+    let seen = false;
+    for (let seed = 1; seed <= 80; seed++) {
+      const wag = truck('wag', { ma: 10, mob: 'truck', points: 2 });
+      const s = mkState([wag, makeUnit(def('x1', 'axis', 'leg', 4), '5.08')], { seed } as any); // 이탈할 곳 (9.14c)
+      const ctx = ctxOf(synth());
+      specializedCombat(s, ctx, '5.05', 'allied', false);
+      const line = s.log.find((l) => /주사위 \d → \d+% = 1포인트/.test(l));
+      if (!line) continue;
+      seen = true;
+      const w = s.units.find((u) => u.id === 'wag')!;
+      expect(w.dead).toBe(false);
+      expect(w.points).toBe(1);
+      expect(w.side).toBe('axis');
+      expect(w.hex).toBe('5.08');
+      expect(s.units.some((u) => u.side === 'allied' && u.kind === 'transport')).toBe(false);
+    }
+    expect(seen).toBe(true);
+  });
 });
 
 describe('9.14c 수송 포인트 이탈은 소유자가 갈 곳을 고름', () => {

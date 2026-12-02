@@ -1019,7 +1019,13 @@ function captureTransports(s: GameState, ctx: Ctx, group: Unit[], hex: HexId, si
     if (need <= 1e-9) break;
     const p = pts(t);
     if (!canCap(t)) {
-      // 노획할 수 없는 수송 포인트는 '노획분'만큼 파괴 (통째로)
+      // 노획할 수 없는 수송 포인트는 '노획분'만큼만 파괴 (1.6b). 노획분이 카운터보다 작으면 나머지는 아래에서 이탈 (QA s8 L9: 전에는 통째로 파괴)
+      if (p > need + 1e-9) {
+        t.points = p - need;
+        lines.push(`${t.name}: 노획할 수 없는 종류 → ${need}포인트 파괴, ${t.points}포인트 남음${rule ? ' (1.6b)' : ''}`);
+        need = 0;
+        continue;
+      }
       need -= p; t.dead = true; t.hex = null;
       for (const d of s.dumps.filter((x) => x.onUnitId === t.id)) d.tokens = 0;
       lines.push(`${t.name}: 노획할 수 없는 종류 → 파괴 (${p}포인트${rule ? ', 1.6b' : ''})`);
