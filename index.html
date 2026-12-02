@@ -734,6 +734,8 @@
   .stbox > summary { cursor:pointer; font-weight:600; font-size:13px; color:var(--ink); padding:2px 0; }
   .stbox[open] > summary { margin-bottom:6px; }
   #stPane #deadPile { padding:0; }
+  /* 예전 칸 높이 제한(#scensec·#supsec의 max-height + 자체 스크롤)을 풀어 현황 탭 하나로만 스크롤 */
+  #stPane .stbox { max-height:none; overflow:visible; flex:none; }
   #stPane #scen, #stPane #supply { font-size:12.5px; }
   #logPane.on { display:flex; flex-direction:column; }
   #right section { max-height:none !important; flex:none; }
