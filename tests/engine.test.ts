@@ -3989,3 +3989,17 @@ describe('공수 강하를 짐마다 하나씩 (점검 목록 A3 — stepwise)',
     expect(g.dumps.filter((d) => d.hex === '5.06').reduce((a, d) => a + d.tokens, 0)).toBe(ok);
   });
 });
+
+describe('자동 보급 지불 순서 (QA s8 X7·L8)', () => {
+  const D = (id: string, tokens: number) => ({ id, side: 'allied', hex: '1.01', tokens }) as GameState['dumps'][number];
+  it('2헥스 밖 저장소는 가까운 저장소를 다 쓴 뒤에 — 옆 헥스 8T를 두고 9헥스 밖 1T에서 빼지 않음', () => {
+    const far = D('far', 1), near = D('near', 8);
+    expect(payTokens([{ dump: far, via: 'hq', dist: 9 }, { dump: near, via: null, dist: 1 }], 1)).toBe(true);
+    expect([far.tokens, near.tokens]).toEqual([1, 7]);
+  });
+  it('2헥스 안에서는 작은 저장소부터 (큰 SP를 덜 쪼갬)', () => {
+    const a = D('a', 1), b = D('b', 4);
+    expect(payTokens([{ dump: b, via: null, dist: 0 }, { dump: a, via: null, dist: 2 }], 1)).toBe(true);
+    expect([a.tokens, b.tokens]).toEqual([0, 4]);
+  });
+});

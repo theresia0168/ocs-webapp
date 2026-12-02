@@ -113,7 +113,7 @@ function hqMaySupply(hq: Unit, u: Unit | null, ctx?: Ctx, s?: GameState): boolea
   return independent && (!hq.nationality || hq.nationality === u.nationality);
 }
 
-export interface Access { dump: Dump; via: string | null; preferred?: boolean }
+export interface Access { dump: Dump; via: string | null; preferred?: boolean; /** 쓰는 헥스에서 저장소까지 헥스 수 (박스·배 위는 0) — 자동 지불 순서 */ dist?: number }
 
 /** 어떤 헥스(유닛)가 쓸 수 있는 보급 저장소 목록 */
 /** 18.5e: 상륙정에 실린 채인 SP (lc.cargoTokens) — 같은 헥스·인접 헥스 유닛이 직접 씀 (사령부가 던지지 못함). 저장소처럼 다루는 대리 객체 (id 'lc:<함선 id>', 쓰면 상륙정의 짐이 줄어듦) */
@@ -178,6 +178,7 @@ export function accessibleDumps(s: GameState, ctx: Ctx, side: Side, hex: HexId, 
     if (sh.side !== side || sh.dead || sh.kind !== 'landingCraft' || !(sh.cargoTokens ?? 0) || !sh.hex || sh.hex.includes(':')) continue;
     if (hexDistance(sh.hex, hex) <= 1) out.push({ dump: lcDump(sh), via: null });
   }
+  for (const a of out) { const h = dumpHex(s, a.dump); a.dist = h && !h.includes(':') && !hex.includes(':') ? hexDistance(h, hex) : 0; }
   // 플레이어가 고른 저장소를 앞으로 (지불 순서, 포격 A·B 탐색 순서)
   const pref = new Set(s.supplyPrefer ?? []);
   if (pref.size) {
@@ -197,8 +198,15 @@ export function totalTokens(acc: Access[]): number {
 export function payTokens(acc: Access[], tokens: number): boolean {
   if (tokens <= 0) return true;
   const pref = new Set(acc.filter((a) => a.preferred).map((a) => a.dump.id));
-  // ★ 표시한 저장소 먼저, 그다음 작은 저장소부터 (큰 SP를 덜 쪼갬 — 1T·1T·1SP에서 2T면 1T 두 개)
-  const uniq = [...new Map(acc.map((a) => [a.dump.id, a.dump])).values()].sort((a, b) => Number(pref.has(b.id)) - Number(pref.has(a.id)) || a.tokens - b.tokens);
+  // 저장소마다: 직접 닿는가(사령부 경유가 아닌가), 가장 가까운 거리
+  const direct = new Set(acc.filter((a) => !a.via).map((a) => a.dump.id));
+  const dist = new Map<string, number>();
+  // 2헥스 안은 같은 거리로 침 (그 안에서는 작은 것부터) — 먼 저장소는 가까운 것을 다 쓴 뒤에
+  for (const a of acc) { const d = (a.dist ?? 0) <= 2 ? 0 : a.dist!; dist.set(a.dump.id, Math.min(dist.get(a.dump.id) ?? Infinity, d)); }
+  // ★ 표시한 저장소 먼저 → 가까운 것(2헥스 안) → 직접 닿는 것 → 작은 것 (큰 SP를 덜 쪼갬 — 1T·1T·1SP에서 2T면 1T 두 개)
+  // (QA s8 X7·L8: 전에는 거리를 보지 않고 작은 것부터라, 옆 헥스 8T를 두고 9헥스 밖 저장소에서 빼 갔음)
+  const uniq = [...new Map(acc.map((a) => [a.dump.id, a.dump])).values()].sort((a, b) => Number(pref.has(b.id)) - Number(pref.has(a.id))
+    || (dist.get(a.id) ?? 0) - (dist.get(b.id) ?? 0) || Number(direct.has(b.id)) - Number(direct.has(a.id)) || a.tokens - b.tokens);
   if (uniq.some((d) => d.unlimited)) return true; // 오프맵 박스의 무제한 보급 (Sicily II 1.4)
   if (uniq.reduce((a, d) => a + d.tokens, 0) < tokens) return false;
   let left = tokens;
