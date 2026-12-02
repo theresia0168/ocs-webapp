@@ -471,9 +471,13 @@ export function hasFuel(s: GameState, ctx: Ctx, u: Unit): boolean {
 /** 단일 유닛 방식 1T (12.5c C). 실패하면 RuleError */
 export function fuelSingle(s: GameState, ctx: Ctx, u: Unit): string {
   const acc = accessibleDumps(s, ctx, u.side, u.hex!, u);
+  const before = new Map(acc.map((a) => [a.dump.id, a.dump.tokens]));
   if (!payTokens(acc, 1)) throw new RuleError(`${u.name}: 연료 1T를 받을 보급 저장소 없음 (12.5a) — 이동 불가`);
   u.fuel = 'phase';
-  return `${u.name} 연료 1T (단일 유닛, 12.5c C)`;
+  // 어느 저장소에서 냈는지 (★ → 작은 저장소 순, 사령부 경유면 그 사령부)
+  const used = acc.find((a) => a.dump.tokens !== before.get(a.dump.id)) ?? acc.find((a) => a.dump.unlimited);
+  const from = used ? ` — ${dumpHex(s, used.dump) ?? '저장소'}${used.via ? ` (${s.units.find((x) => x.id === used.via)?.name ?? '사령부'} 경유)` : ''}` : '';
+  return `${u.name} 연료 1T${from} (단일 유닛, 12.5c C)`;
 }
 
 /** 단일 유닛 방식 연료를 고른 저장소 하나에서 (12.5c C): 연료가 필요한 유닛마다 1T, 그 저장소에 직접 또는 HQ를 거쳐 닿아야 함 */

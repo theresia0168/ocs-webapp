@@ -2740,6 +2740,14 @@ describe('연료를 고른 저장소에서 (12.5c C)', () => {
     expect(s.dumps.reduce((x, d) => x + d.tokens, 0)).toBe(8);
     expect(() => applyCommand(ctx, goto(ctx, mkState([makeUnit(def('c', 'allied', 'track', 6), '2.02')], { dumps: [{ id: 'far', side: 'allied', hex: '9.09', tokens: 4 }] }), 'mv.move'), cmd('fuelUnits', ['c'], 'far'))).toThrow(/닿지 않음/);
   });
+  it('움직일 때 자동으로 내는 1T도 기록에 낸 저장소가 나옴 (작은 저장소부터)', () => {
+    const ctx = ctxOf(synth(), ['2.02']);
+    let s = mkState([makeUnit(def('a', 'allied', 'track', 6), '2.02')], { dumps: [{ id: 'small', side: 'allied', hex: '2.03', tokens: 2 }, { id: 'big', side: 'allied', hex: '2.02', tokens: 8 }] });
+    s = goto(ctx, s, 'mv.move');
+    s = applyCommand(ctx, s, cmd('moveUnits', ['a'], '3.03'));
+    expect(s.dumps.find((d) => d.id === 'small')!.tokens).toBe(1);
+    expect(s.log.some((l) => /연료 1T — 2\.03 \(단일 유닛, 12\.5c C\)/.test(l))).toBe(true);
+  });
 });
 
 describe('4.7d: 한 페이즈에 수송 수단 하나', () => {
