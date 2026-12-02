@@ -8,7 +8,7 @@ import {
   Actions, advanceStep, beginGame, prepareLoaded, canMove, changeMode, describeStep, endMove, eliminateUnit, moveContext, moveUnits,
   reachFor, releaseReserve, RuleError, makeCtx, setupMoveTargets, type GameState,
 } from './engine/state';
-import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt, enemyNonCombatAt } from './engine/game';
+import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt, enemyNonCombatAt, splitOwn } from './engine/game';
 import { autoDisplace, isReconUnit, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { autoResolveLosses, barrageCost, facilityCost, barrageTargetHexes, noSpotterReason, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { coreOn, featureOn, optionOn, railCapOf, seaCapOf } from './engine/options';
@@ -223,7 +223,8 @@ function takeNotices(next: GameState, prevLogLen: number | null): void {
 
 /** 4.9a: 소유 진영이 정해진 알림(owner)은 안개를 켜고 상대가 볼 때 공개 줄만 */
 function noticeLines(n: Notice, fv: Side | null): string[] {
-  return n.owner && fv && fv !== n.owner && n.publicLines ? n.publicLines : n.lines;
+  const ls = n.owner && fv && fv !== n.owner && n.publicLines ? n.publicLines : n.lines;
+  return ls.filter((l) => { const o = splitOwn(l); return !(o.side && fv && o.side !== fv); }); // 4.9: 상대 전용 줄은 뺌
 }
 /** 지금 보고 있는 알림의 단계 (steps가 있으면 0..n-1, n = 요약) */
 let noticeStep = 0;
@@ -1831,6 +1832,8 @@ try { logTab = localStorage.getItem('ocs.logTab') ?? 'all'; } catch { /* 저장�
 /** 전장의 안개 (4.9a): 기록에서 상대 지상 유닛의 이름·스텝 수를 가림 (항공기는 4.9d로 공개). 보는 진영이 바뀔 때만 다시 만듦 */
 let fogNameCache: { key: string; re: RegExp | null } = { key: '', re: null };
 function fogLogLine(l: string, vs: Side | null): string {
+  // 4.9: 한 진영 전용 줄(§side§) — 안개로 상대가 보면 뺌(빈 줄), 아니면 표시만 뗌
+  { const o = splitOwn(l); if (o.side) { if (vs && o.side !== vs) return ''; l = o.text; } }
   if (!vs) return l;
   const key = `${vs}|${game.units.length}|${game.scenarioId ?? ''}`;
   if (fogNameCache.key !== key) {
@@ -3456,7 +3459,9 @@ function renderCombatFight(): void {
   const right = side('right', dside, '방어측', hideSide(dside) ? fogStack(dside, where(p.defenderIds, [p.defenderHex])) : p.defenderIds.map(defCard).join(''));
   // 기록 줄: 상대 유닛 이름과 스텝 수는 가림 (4.9a — 상대의 스텝 손실은 알 수 없음)
   const oppUnits = vs ? [...p.attackerIds, ...p.defenderIds].map(U).filter((u) => u && u.side !== vs) : [];
+  const ownOk = (l: string) => { const o = splitOwn(l); return !(o.side && vs && o.side !== vs); }; // 4.9: 상대 전용 줄(보급 출처·양, 내부 비축)은 뺌
   const redact = (l: string) => {
+    l = splitOwn(l).text; // 한 진영 전용 줄은 아래에서 거름 (ownOk)
     if (!oppUnits.length) return l;
     let t = l, hit = false;
     for (const u of [...oppUnits].sort((a, b) => b.name.length - a.name.length)) if (t.includes(u.name)) { t = t.split(u.name).join('적 유닛'); hit = true; }
@@ -3509,8 +3514,8 @@ function renderCombatFight(): void {
             const chip = (key: string, label: string) => `<button class="${(defTer ?? 'auto') === key ? 'primary' : ''}" data-act="cbter:${esc(key)}">${esc(label)}</button>`;
             return `<div class="aflbl" style="margin-top:6px">방어 지형 (9.4b)</div><div class="btns" style="justify-content:center">${chip('auto', '가장 유리한 것 (자동)')}${ts.map((t) => chip(t.key, `${t.label} · ${CAT_KO[t.cat] ?? t.cat}`)).join('')}</div>`;
           })())
-      + p.summary.map((l) => `<div class="afnote">${hexLinks(esc(redact(l)))}</div>`).join('');
-  } else zone = p.summary.map((l) => `<div class="afnote">${hexLinks(esc(redact(l)))}</div>`).join('');
+      + p.summary.filter(ownOk).map((l) => `<div class="afnote">${hexLinks(esc(redact(l)))}</div>`).join('');
+  } else zone = p.summary.filter(ownOk).map((l) => `<div class="afnote">${hexLinks(esc(redact(l)))}</div>`).join('');
 
   // 아래: 결과 적용 기록
   const eff = (p.effects ?? []).filter(Boolean);
@@ -3678,7 +3683,7 @@ function renderPendingInner(): void {
     const dside = otherSide(p.attackerSide), pre = p.pre;
     const can = pre.defAvailT >= pre.defCost;
     el.innerHTML = `<h3>${p.overrun ? '오버런' : '전투'} → ${p.defenderHex}: 방어측(${SIDE_KO[dside]}) 보급 결정 (9.5)</h3>`
-      + p.summary.map((l) => `<div>${esc(l)}</div>`).join('')
+      + p.summary.map((l) => `<div>${esc(splitOwn(l).text)}</div>`).join('')
       + `<div>방어 보급 ${fmtTokens(pre.defCost)} 필요 (방어 RE 1 이하면 1T) · 방어 유닛이 쓸 수 있는 SP ${pre.defAvailT >= 999 ? '무제한' : fmtTokens(pre.defAvailT)}${!can && pre.defInternal.length ? ` · 모자라면 내부 비축 사용 (${esc(pre.defInternal.join(', '))} → 탄약 부족/고갈)` : ''}</div>`
       + (() => {
         const defs = p.defenderIds.map(U).filter((u) => u && !u.dead);
@@ -3692,7 +3697,7 @@ function renderPendingInner(): void {
       + `<div class="btns">${btn(can ? `보급 ${fmtTokens(pre.defCost)} 내고 방어` : pre.defInternal.length ? '내부 비축으로 방어' : '보급 없음 — 그대로 진행', 'dsup:pay')}${btn('보급 안 냄 (방어력 ½)', 'dsup:hold')}</div>`;
     return;
   }
-  const parts = [`<h3>${p.beach ? '해안 강습' : p.overrun ? '오버런' : '전투'} → ${p.defenderHex}</h3>`, ...p.summary.map((l) => `<div>${esc(l)}</div>`), `<div class="res">결과: <b>${esc(r.text)}</b></div>`];
+  const parts = [`<h3>${p.beach ? '해안 강습' : p.overrun ? '오버런' : '전투'} → ${p.defenderHex}</h3>`, ...p.summary.map((l) => `<div>${esc(splitOwn(l).text)}</div>`), `<div class="res">결과: <b>${esc(r.text)}</b></div>`];
   if (p.stage === 'attacker') {
     const o = r.attacker.option;
     parts.push(`<div>공격측(${SIDE_KO[p.attackerSide]}): 손실 L${r.attacker.loss}${o ? `, 옵션 ${o}` : ''}${r.attacker.exploit ? `, e${r.attacker.exploit}${p.exploitEligible ? '' : ' (이번 전투는 해당 없음 9.13b)'}` : ''}</div>`);
@@ -4880,6 +4885,7 @@ async function onAct(a: string): Promise<void> {
     case 'collapse': run(cmd('collapseExtender', x!)); break;
     case 'rail': case 'sea': {
       const u = U(x!); const ids = selUnits().filter((v) => v.hex === u.hex).map((v) => v.id);
+      if (k === 'rail' && railCapOf(ctx, game, u.side) <= 0 && !u.railRepair) { flash(`${SIDE_KO[u.side]}은 철도 수송을 쓸 수 없음 (철도 용량 0${ctx.rules.supplyPanelRefs?.noRail ? ` — ${ctx.rules.supplyPanelRefs.noRail}` : ''})`); return; }
       const t = await askTokens('같이 보낼 보급', groundTokens(u.hex!, u.side), 0); if (t === null) return;
       const cands = k === 'rail'
         ? railTargets(u.hex!, u.side)

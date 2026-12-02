@@ -160,7 +160,8 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
       const dgOff: string[] = [], exOff: string[] = [];
       for (const u of s.units) {
         if (u.side !== ph) continue;
-        if (u.mode === 'dg' || u.mode === 'exploit') { (u.mode === 'dg' ? dgOff : exOff).push(u.name); u.mode = null; u.exploitAr = undefined; n++; }
+        // 죽었거나 지도 밖으로 나간 유닛은 목록에 넣지 않음 (QA s8 X4 — 표시만 떼어 둠)
+        if (u.mode === 'dg' || u.mode === 'exploit') { if (!u.dead && onMap(u)) { (u.mode === 'dg' ? dgOff : exOff).push(u.name); n++; } u.mode = null; u.exploitAr = undefined; }
         if (u.fuel === 'cleanup') u.fuel = 'none';
         u.hqFuelMarker = false; u.released = false;
       }
@@ -175,12 +176,15 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
       const tbOff = before - s.trainbusting.length;
       if (n || tbOff) {
         const few = (xs: string[]) => (xs.length > 6 ? `${xs.slice(0, 6).join(', ')} 외 ${xs.length - 6}` : xs.join(', '));
+        const tail = [...(tbOff ? [`상대가 놓은 항공 저지 마커 ${tbOff}개 제거`] : []), `연료 마커·HQ 연료 표시·해제 표시${shipDg ? '·함선 DG' : ''}도 뗌`];
         notify(s, `${ph === 'axis' ? '추축' : '연합'} 정리 페이즈 (2.3)`, [
           ...(dgOff.length ? [`DG 해제 ${dgOff.length}: ${few(dgOff)}`] : []),
           ...(exOff.length ? [`돌파 표시 해제 ${exOff.length}: ${few(exOff)}`] : []),
-          ...(tbOff ? [`상대가 놓은 항공 저지 마커 ${tbOff}개 제거`] : []),
-          `연료 마커·HQ 연료 표시·해제 표시${shipDg ? '·함선 DG' : ''}도 뗌`,
+          ...tail,
         ]);
+        // 4.9a: 상대는 어느 유닛인지 모름 — 안개일 때 상대에게는 개수만
+        const nt = s.notices![s.notices!.length - 1]!;
+        nt.owner = ph!; nt.publicLines = [...(dgOff.length ? [`DG 해제 ${dgOff.length}개`] : []), ...(exOff.length ? [`돌파 표시 해제 ${exOff.length}개`] : []), ...tail];
       }
       break;
     }
@@ -439,10 +443,13 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
     if (over.length && ctx.rules.stackingEnforced) throw new RuleError(`스택 초과 (10 RE, 4.8a): ${txt} — 단계를 끝내기 전에 소유자가 그 헥스에서 제거할 유닛을 고르세요 (유닛 칸의 '제거', 또는 옮길 수 있으면 옮기기)`);
     if (over.length) logp(s, `⚠ 스택 초과 (10 RE, 4.8a): ${txt} — 소유자가 유닛을 제거해야 함`);
   }
-  if (st.id === 'supply') {
+  if (st.id === 'supply' && s.supplyRan !== `${s.pos.turn}.${s.pos.playerTurn}`) {
     const plan = s.supplyPlan;
     runSupplyPhase(s, ctx, plan?.side ?? phasingSide(s.pos)!, new Set(plan?.skip ?? []));
     s.supplyPlan = undefined;
+    // 12.8b: 보급 부족 손실을 소유자가 고를 것이 남으면 보급 페이즈에 머묾 — 다 고른 뒤 '다음 단계'로 (보급 페이즈를 다시 돌리지 않음, QA s8 X10)
+    s.supplyRan = `${s.pos.turn}.${s.pos.playerTurn}`;
+    if (s.pendingLoss) return s;
   }
   if (st.id === 'reinforcement' && ctx.rules.replsExpireEndOfPhase) {
     const side = phasingSide(s.pos)!;
@@ -487,6 +494,22 @@ export function moveContext(s: GameState): { phase: 'movement' | 'reaction' | 'e
 
 const LOSS_RULE = { barrage: '10.0a', attrition: '12.8b', retreat: '9.12e' } as const;
 
+/** 4.5b 무효화 기록의 페이즈 키 */
+function negKey(s: GameState): string { return `${s.pos.turn}.${s.pos.playerTurn}.${currentStep(s.pos).phase}`; }
+/** 4.5b: 이 유닛들이 이 헥스를 떠나면 무효화에 쓴 헥스에 MP를 쓰지 않은 아군 전투 유닛이 하나도 남지 않는가 */
+export function negLeaveBlock(s: GameState, ids: string[]): string | null {
+  if (s.negUsed?.key !== negKey(s)) return null;
+  const moving = new Set(ids);
+  for (const h of s.negUsed.hexes) {
+    const here = s.units.filter((n) => n.hex === h && onMap(n) && isCombatUnit(n) && !n.dead);
+    const leaving = here.filter((n) => moving.has(n.id));
+    if (!leaving.length) continue;
+    const stay = here.filter((n) => !moving.has(n.id) && n.side === leaving[0]!.side && !n.mpSpent && !n.moved);
+    if (!stay.length) return `${h}: 이번 페이즈에 적 ZOC 무효화에 쓴 헥스 — MP를 쓰지 않은 아군 전투 유닛이 하나는 남아야 함 (4.5b). 다른 유닛은 나가도 됨`;
+  }
+  return null;
+}
+
 export function canMove(s: GameState, u: Unit, o: { overrun?: boolean } = {}): { ok: boolean; reason?: string } {
   if (s.pending) return { ok: false, reason: '전투 처리 중' };
   if (s.pendingIntercept) return { ok: false, reason: '요격 결정 대기 중' };
@@ -499,6 +522,7 @@ export function canMove(s: GameState, u: Unit, o: { overrun?: boolean } = {}): {
   if (!onMap(u)) return { ok: false, reason: '지도 위에 없음' };
   if (u.moved) return { ok: false, reason: '이미 이동을 마침 (6.1g)' };
   if (u.zocHalt && !o.overrun) return { ok: false, reason: '트럭 이동으로 적 ZOC에 들어와 이동 끝 — 이 헥스에서 오버런만 할 수 있음 (4.5a A)' };
+  { const nb = isCombatUnit(u) && !u.mpSpent ? negLeaveBlock(s, [u.id]) : null; if (nb) return { ok: false, reason: nb }; }
   if (u.landedMp !== undefined && (s.altRun || (s.altQueue ?? []).some((q) => q.side === u.side))) return { ok: false, reason: '상륙 후 이동은 이번 페이즈의 ALT 굴림이 모두 끝난 뒤 (18.5f D)' };
   if (u.kind === 'extender') return { ok: false, reason: '확장기지은 이동 불가 (12.7)' };
   if (effectiveMA(u, ctx.phase) <= 0) {
@@ -526,6 +550,7 @@ export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexI
   const s = clone(prev);
   const units = unitIds.map((id) => unitById(s, id));
   for (const u of units) { const c = canMove(s, u); if (!c.ok) throw new RuleError(`${u.name}: ${c.reason}`); }
+  { const nb = negLeaveBlock(s, units.filter((u) => isCombatUnit(u) && !u.mpSpent).map((u) => u.id)); if (nb) throw new RuleError(nb); }
   // 6.1f: 함께 움직이는 묶음은 한 헥스에서 출발 — 서로 다른 헥스의 유닛을 한 번에 보내면 '갈 수 없는 헥스' 대신 이유를
   if (new Set(units.map((u) => u.hex)).size > 1) throw new RuleError(`고른 유닛이 서로 다른 헥스에 있음 (${[...new Set(units.map((u) => u.hex))].join(', ')}) — 한 스택씩 옮기세요 (6.1f)`);
   if (s.activeIds.length && !unitIds.every((id) => s.activeIds.includes(id))) finishActive(s);
@@ -554,12 +579,18 @@ export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexI
   if (units.some((u) => face(u).mobility === 'truck')) {
     const zoc = enemyZoc(s, ctx.map, units[0]!.side);
     const ids = new Set(unitIds);
-    const locked: string[] = [];
+    // 헥스를 '무효화에 쓰임'으로 기록 — 그 헥스의 아군 전투 유닛 중 마지막 하나(MP를 쓰지 않은)만 남아 있으면 됨. 나머지는 나가도 됨 (사용자 판정, QA s8 X12)
+    const used: HexId[] = [];
     for (const h of path.slice(1)) {
       if (!zoc.has(h)) continue;
-      for (const n of s.units) if (n.hex === h && n.side === units[0]!.side && !ids.has(n.id) && onMap(n) && isCombatUnit(n) && !n.moved) { n.moved = true; locked.push(`${n.name}(${h})`); }
+      if (s.units.some((n) => n.hex === h && n.side === units[0]!.side && !ids.has(n.id) && onMap(n) && isCombatUnit(n))) used.push(h);
     }
-    if (locked.length) logp(s, `  적 ZOC 무효화에 쓴 유닛은 이번 페이즈에 더 움직일 수 없음 (4.5b): ${locked.join(', ')}`);
+    if (used.length) {
+      const key = negKey(s);
+      if (s.negUsed?.key !== key) s.negUsed = { key, hexes: [] };
+      for (const h of used) if (!s.negUsed.hexes.includes(h)) s.negUsed.hexes.push(h);
+      logp(s, `  적 ZOC 무효화 (4.5b): ${used.join(', ')} — 이번 페이즈 동안 그 헥스에 MP를 쓰지 않은 아군 전투 유닛이 하나는 남아야 함`);
+    }
   }
   s.activeIds = halt && node.why !== 'zoc' ? [] : unitIds;
   const why = node.why === 'zoc' ? ' — 적 ZOC 진입으로 정지 (4.5a A — 여기서 오버런만 할 수 있음)' : node.why === 'minimum' ? ' — 최소 1헥스 이동 (6.1c)' : node.why === 'all' ? " — 'All' 지형" : '';

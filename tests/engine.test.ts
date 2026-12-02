@@ -5,7 +5,7 @@ import { MapData, type HexRecord, type HexsideRecord, type TerrainFile, type Ter
 import { reachable, stepCost } from '../src/engine/movement';
 import { autoSetupAll, finishSetupSide, autoResolveTrivial, advanceSkippingIdle } from '../src/engine/state';
 import { engineerReaches, syncDukws } from '../src/engine/logistics';
-import { Actions, advanceStep, beginGame, changeMode, eliminateUnit, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
+import { Actions, advanceStep, beginGame, canMove, changeMode, eliminateUnit, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
 import { transportEquivalent, airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
 import { accessibleDumps, inTraceSupply, railRoute, runSupplyPhase, type Ctx } from '../src/engine/supply';
@@ -239,6 +239,20 @@ describe('전투 (9)', () => {
     applyStepLosses(s2, [s2.units[0]!, s2.units[1]!], 1, true, took);
     applyStepLosses(s2, [s2.units[0]!, s2.units[1]!], 1, true, took);
     expect(s2.units.map((u) => u.stepsLost)).toEqual([1, 1]);
+  });
+    it('9.12: 결과만큼의 길이 경로가 있으면 적 ZOC를 피해 돌아가는 더 긴 경로는 고르지 않음 (QA s8 X9)', () => {
+    const m = synth();
+    const a = makeUnit(def('a', 'allied', 'leg', 4), '6.05');
+    const b = makeUnit(def('b', 'allied', 'leg', 4), '8.07'); // 바로 뒤쪽에 적 ZOC
+    const d = makeUnit(def('d', 'axis', 'leg', 4), '6.06');
+    const s0 = mkState([a, b, d]);
+    const opts = retreatOptions(s0, m, [s0.units[2]!], '6.06', 2, ['6.05']);
+    expect(opts.length).toBeGreaterThan(0);
+    for (const o of opts) expect(o.path.length - 1).toBe(2);
+    // 2헥스 경로가 모두 막혔을 때만 더 긴 경로 (금지 지형·적 유닛)
+    const ring2 = [...m.hexes.keys()].filter((h) => hexDistance(h, '6.06') === 1 && h !== '6.05');
+    const blocked = retreatOptions(s0, m, [s0.units[2]!], '6.06', 2, ['6.05', ...ring2.slice(0, ring2.length - 1)]);
+    for (const o of blocked) expect(o.path.length - 1).toBeGreaterThanOrEqual(2);
   });
     it('9.12a·e: 2헥스 후퇴의 둘째 헥스가 적 ZOC여도 그 DG만으로는 스텝 손실 없음 (들어가기 전 DG가 아님)', () => {
     const m = synth();
@@ -3343,7 +3357,23 @@ describe('ZOC 무효화에 쓴 유닛 (4.5b)', () => {
     expect(enemyZoc(s, m, 'allied').has('5.07')).toBe(true);
     s = moveUnits(ctx, s, ['t'], '5.07');
     expect(s.units.find((u) => u.id === 't')!.moved).toBe(false);
-    expect(s.units.find((u) => u.id === 'f')!.moved).toBe(true);
+    expect(canMove(s, s.units.find((u) => u.id === 'f')!).ok).toBe(false);
+    expect(s.negUsed?.hexes).toEqual(['5.07']);
+  });
+  it('무효화에 쓴 헥스는 아군 전투 유닛 하나만 남으면 되고, 나머지는 나가도 됨 (QA s8 X12)', () => {
+    const m = synth();
+    const ctx = ctxOf(m, ['5.05']);
+    const t = makeUnit(def('t', 'allied', 'truck', 8), '5.06'); t.orientation = 'combat';
+    const f = makeUnit(def('f', 'allied', 'leg', 4), '5.07'); f.orientation = 'combat';
+    const g = makeUnit(def('g', 'allied', 'leg', 4), '5.07'); g.orientation = 'combat';
+    const e = makeUnit(def('e', 'axis', 'leg', 4), '5.08'); e.orientation = 'combat';
+    let s = mkState([t, f, g, e], { dumps: [{ id: 'sp', side: 'allied', hex: '5.06', tokens: 8 }] });
+    s = goto(ctx, s, 'mv.move');
+    for (const u of s.units) { u.outOfSupply = false; u.mode = null; u.phaseStartHex = u.hex; }
+    s = moveUnits(ctx, s, ['t'], '5.07');
+    expect(() => moveUnits(ctx, s, ['f', 'g'], '5.06')).toThrow(/4\.5b/);
+    s = moveUnits(ctx, s, ['f'], '5.06');
+    expect(canMove(s, s.units.find((u) => u.id === 'g')!).ok).toBe(false);
   });
 });
 

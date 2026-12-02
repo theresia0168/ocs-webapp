@@ -36,6 +36,8 @@ export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: numb
   // 13.3g C: 철도 보수 유닛만 실으면 아무 철도 헥스에서나 타고 내림. 그 밖에는 13.3c 하차 가능 헥스 — 보급원까지 철도로 이어져야 함
   const repair = unitIds.length > 0 && unitIds.every((id) => unitById(s, id).railRepair);
   const onRail = (h: HexId) => ctx.map.neighbors(h).some((n) => ctx.map.side(h, n)?.railroad);
+  // 철도 용량이 0인 진영 (예: Sicily II 1.2a 추축) — 모드·경로 검사보다 먼저 알려 줌 (QA s8 X3)
+  if (!repair && railCapOf(ctx, s, side) <= 0) throw new RuleError(`${side === 'axis' ? '추축' : '연합'}은 이 시나리오에서 철도 수송을 쓸 수 없음 (철도 용량 0${ctx.rules.supplyPanelRefs?.noRail ? ` — ${ctx.rules.supplyPanelRefs.noRail}` : ''})`);
   if (inEnemyZoc(s, ctx.map, side, from) || inEnemyZoc(s, ctx.map, side, to)) throw new RuleError('적 ZOC 안에서는 승차·하차 불가 (13.3e)');
   // 출발·도착 헥스에 철도가 아예 없으면 그렇다고 (경로 없음으로 뭉뚱그리면 적이 없는 후방에서 헷갈림)
   if (!onRail(from)) throw new RuleError(`출발 헥스 ${from}에 철도가 없음 — 철도가 지나는 헥스에서 타야 함 (13.3c)`);

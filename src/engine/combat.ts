@@ -5,7 +5,7 @@ import type { HexId } from './hexgrid';
 import { hexDistance } from './hexgrid';
 import type { MapData, MoveCtx, TerrainKey } from './mapdata';
 import {
-  airbaseAt, combatUnitsAt, dgHex, dumpHex, enemyNonCombatAt, hedgehogAt, logp, notify, RuleError, unitById, unitsAt,
+  airbaseAt, combatUnitsAt, dgHex, dumpHex, enemyNonCombatAt, hedgehogAt, logp, logOwn, notify, ownLine, RuleError, unitById, unitsAt,
   type GameState, type NoticeStep, type PendingCombat,
 } from './game';
 import { ALL, canEnterForCombat, enemyZoc, negatedHexes, stepCost, trainbustCost } from './movement';
@@ -304,7 +304,7 @@ export function declareAttack(s: GameState, ctx: Ctx, attackerIds: string[], hex
   }
   const summary: string[] = [];
   // 2) 보급 (9.2): 공격측이 먼저 내고, 방어측은 그다음에 낼지 정한다 (9.5 B)
-  summary.push(...payAttackSupply(s, ctx, attackers, opts.supplyPlan));
+  summary.push(...payAttackSupply(s, ctx, attackers, opts.supplyPlan).map((l) => ownLine(attackers[0]!.side, l))); // 4.9b: 보급을 어디서 얼마나 냈는지는 공격측만
   if (opts.askDefender) {
     const side = defenders[0]!.side;
     const re = defenders.reduce((a, u) => a + currentRE(u), 0);
@@ -343,7 +343,7 @@ export function defenderSupplyChoice(s: GameState, ctx: Ctx, pay: boolean, arDef
 function resolveAttack(s: GameState, ctx: Ctx, attackers: Unit[], defenders: Unit[], hex: HexId, overrun: boolean, opts: { arAttacker?: string; arDefender?: string; beach?: string; defPlan?: SupplyPlan; defTerrain?: string; stepwise?: boolean }, summary: string[], withhold: boolean): void {
   const step = currentStep(s.pos);
   const ds = payDefenseSupply(s, ctx, defenders, withhold, opts.defPlan);
-  if (ds.note) summary.push(ds.note);
+  if (ds.note) summary.push(withhold ? ds.note : ownLine(defenders[0]!.side, ds.note)); // 4.9: 방어 보급 출처·내부 비축은 방어측만 (보류 → 1/2은 전투력 합계로 드러남)
   // 3) AR 유닛
   // 고른 AR 유닛이 그사이 빠졌으면 (예: Sicily II 2.6b 항복) 남은 유닛 중 최고 AR로 (9.6)
   const arPool = coreOn(s, '21.3') && attackers.some((u) => isDivisional(u) && !u.dead) ? attackers.filter((u) => isDivisional(u) && !u.dead) : attackers; // 21.3: 섞인 공격은 사단 유닛 AR
@@ -439,7 +439,7 @@ export function rollCombat(s: GameState): void {
   ]);
   const atk = p.attackerIds.map((id) => unitById(s, id));
   logp(s, `${p.overrun ? '오버런' : '공격'}: ${atk.map((u) => u.name).join(', ')} → ${hex}`);
-  for (const l of p.summary) logp(s, '  ' + l);
+  for (const l of p.summary) logOwn(s, l, '  ');
 }
 
 const fmt = (n: number) => (n === 0 ? '' : n > 0 ? `+${n}` : `${n}`);
@@ -460,7 +460,7 @@ export function retreatOptions(s: GameState, map: MapData, units: Unit[], from: 
   const forbid = new Set(forbidden);
   for (const u of s.units) if (u.side !== side && onMap(u) && isCombatUnit(u)) forbid.add(u.hex!);
   const mobilities = [...new Set(units.map((u) => u.faces.move.mobility))];
-  const best = new Map<HexId, RetreatOption>();
+  const best = new Map<HexId, RetreatOption>(), long = new Map<HexId, RetreatOption>();
   // BFS 상태: (hex, 경로) — 길이 n+2까지
   type St = { hex: HexId; path: HexId[]; z: number };
   let frontier: St[] = [{ hex: from, path: [from], z: 0 }];
@@ -478,14 +478,17 @@ export function retreatOptions(s: GameState, map: MapData, units: Unit[], from: 
         const ns: St = { hex: nb, path: [...st.path, nb], z };
         next.push(ns);
         if (hexDistance(from, nb) === n) {
-          const o = best.get(nb);
-          if (!o || z < o.zocEntries || (z === o.zocEntries && ns.path.length < o.path.length)) best.set(nb, { dest: nb, path: ns.path, zocEntries: z });
+          // 9.12: 후퇴는 결과만큼의 헥스 — 그 길이의 경로가 있으면 그것만 (적 ZOC를 덜 지나려고 돌아가지 않음). 더 긴 경로는 금지 지형·적 유닛 때문에 n헥스 길이 없을 때만 (QA s8 X9)
+          const tbl = ns.path.length - 1 === n ? best : long;
+          const o = tbl.get(nb);
+          if (!o || z < o.zocEntries || (z === o.zocEntries && ns.path.length < o.path.length)) tbl.set(nb, { dest: nb, path: ns.path, zocEntries: z });
         }
       }
     }
     frontier = next;
   }
-  return [...best.values()].sort((a, b) => a.zocEntries - b.zocEntries || a.path.length - b.path.length);
+  const pool = best.size ? best : long;
+  return [...pool.values()].sort((a, b) => a.zocEntries - b.zocEntries || a.path.length - b.path.length);
 }
 
 /** 자동 후퇴 도착지: ZOC 최소 → 공격 헥스에서 가장 멀리 */

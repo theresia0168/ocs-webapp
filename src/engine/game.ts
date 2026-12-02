@@ -470,6 +470,10 @@ export interface GameState {
   altRun?: { hex: string; side: Side; groups: string[][]; rolls: import('./logistics').AltRoll[] } | null;
   /** ALT 굴림을 시작한 플레이어 턴 ('턴.플레이어턴') — 그 뒤 상륙정 이동·상륙 대기 끝 */
   altLock?: string;
+  /** 보급 페이즈를 돌린 플레이어 턴 ('턴.플레이어턴') — 손실 고르기 뒤 다시 돌리지 않게 (12.8b) */
+  supplyRan?: string;
+  /** 4.5b: 이번 페이즈에 적 ZOC 무효화에 쓴 헥스 ('턴.플레이어턴.페이즈') */
+  negUsed?: { key: string; hexes: string[] };
   /** 끝난 헥스의 ALT 요약 (화면용) */
   lastAlt?: { id: number; hex: string; side: Side; groups: string[][]; rolls: import('./logistics').AltRoll[]; lcs: Array<{ name: string; dead: boolean; capacity?: number }> } | null;
   lastBarrage?: { id: number; hex: string; side: Side; fire: 'artillery' | 'naval' | 'air'; target: 'units' | 'port' | 'airbase' | 'trainbusting' | 'ship'; firers: string[]; strength: number; startCol: string; shifts: string[]; col: string; dice: number[]; result: string; effect: string; spotted?: boolean; /** 관측자가 없는 이유 */ spotWhy?: string; /** 낸 보급 (어디서 몇 T) */ supply?: string } | null;
@@ -699,6 +703,18 @@ export function enemyNonCombatAt(s: GameState, map: MapData, hex: HexId, side: S
 
 export function logp(s: GameState, msg: string): void {
   s.log.push(msg);
+}
+
+/** 4.9: 한 진영만 볼 줄 (예: 전투 보급을 어디서 얼마나 냈는지, 내부 비축 사용). 요약·알림 줄 앞에 표시를 붙이고, 화면은 안개일 때 상대에게서 뺌 */
+export const OWN_MARK = /^§(allied|axis)§/;
+export function ownLine(side: Side, text: string): string { return `§${side}§${text}`; }
+/** 표시를 떼고 그 진영 (없으면 undefined) */
+export function splitOwn(l: string): { side?: Side; text: string } { const m = OWN_MARK.exec(l); return m ? { side: m[1] as Side, text: l.slice(m[0].length) } : { text: l }; }
+/** 기록에 남기되 한 진영 전용 줄이면 그 진영 표시 (logPriv — 상대에게는 '비공개' 요약) */
+export function logOwn(s: GameState, l: string, prefix = ''): void {
+  const o = splitOwn(l);
+  s.log.push(prefix + o.text);
+  if (o.side) s.logPriv = { ...(s.logPriv ?? {}), [s.log.length - 1]: o.side };
 }
 
 /** 플레이어가 꼭 봐야 할 결과 (굴림·도착·보급 결과 등). 화면 위쪽 알림 창으로 하나씩 보여 준다 */

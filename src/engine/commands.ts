@@ -5,6 +5,7 @@
 
 import type { HexId } from './hexgrid';
 import type { GameState } from './game';
+import { notify } from './game';
 import type { Ctx } from './supply';
 import { airCombatWaiting, syncCarrierPlanes, unattachedCarrierPlanes } from './air';
 import { otherSide, type Side } from './units';
@@ -201,7 +202,10 @@ function finishInterrupted(prev: GameState, r: GameState): void {
   if (movedShips.length) {
     // 앞서 움직이던 함선(묶음) 중 이번에 함께 움직이지 않은 것은 이동 끝 — 묶음에서 떨어져 나간 함선도
     const now = new Set(movedShips.map((x) => x.id));
-    for (const id of prevAct) if (!now.has(id)) { const old = r.ships.find((x) => x.id === id); if (old) old.moveDone = true; }
+    const ended: string[] = [];
+    for (const id of prevAct) if (!now.has(id)) { const old = r.ships.find((x) => x.id === id); if (old && !old.moveDone && !old.dead) { old.moveDone = true; ended.push(old.name); } }
+    // 함께 움직이던 함선 중 하나만 따로 움직이면 나머지는 이동 끝 — 놓치지 않게 알림 (QA s8 L5)
+    if (ended.length) notify(r, '함께 움직이던 함선 이동 끝 (6.1g)', [`${ended.join(', ')}: 다른 함선이 따로 움직여 이번 페이즈 이동을 마침`, '묶음으로 계속 움직이려면 함선을 함께 골라 옮기세요'], 'warn');
     for (const id of prev.activeIds) { const u = r.units.find((x) => x.id === id); if (u && u.mpSpent > 0) u.moved = true; }
     r.activeIds = [];
     const still = movedShips.filter((x) => !x.moveDone).map((x) => x.id);

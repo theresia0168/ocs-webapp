@@ -152,7 +152,7 @@ export function resolveUnitBarrage(s: GameState, map: MapData, hex: HexId, targe
 export function chooseBarrageLoss(s: GameState, unitIds: string[]): void {
   const pl = s.pendingLoss;
   if (!pl) throw new RuleError('고를 포격 손실이 없음');
-  if (unitIds.length !== pl.n) throw new RuleError(`스텝을 잃을 유닛을 ${pl.n}번 고르세요 (같은 유닛을 여러 번 골라도 됨)`);
+  if (unitIds.length !== pl.n) throw new RuleError(`${pl.n}스텝 손실 — 잃을 유닛을 ${pl.n}번 고르세요 (지금 ${unitIds.length}번). 같은 유닛에서 두 스텝을 내려면 그 유닛을 두 번 고릅니다${(pl.kind ?? 'barrage') === 'barrage' ? ' (포격 손실은 소유자 마음대로 — 9.11c의 차례 규칙은 전투 손실에만)' : ''}`);
   const left = new Map<string, number>();
   for (const u of combatUnitsAt(s, pl.hex, pl.side)) if (!pl.unitIds || pl.unitIds.includes(u.id)) left.set(u.id, stepsLeft(u));
   for (const id of unitIds) {

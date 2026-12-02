@@ -116,6 +116,18 @@ function hqMaySupply(hq: Unit, u: Unit | null, ctx?: Ctx, s?: GameState): boolea
 export interface Access { dump: Dump; via: string | null; preferred?: boolean }
 
 /** 어떤 헥스(유닛)가 쓸 수 있는 보급 저장소 목록 */
+/** 18.5e: 상륙정에 실린 채인 SP (lc.cargoTokens) — 같은 헥스·인접 헥스 유닛이 직접 씀 (사령부가 던지지 못함). 저장소처럼 다루는 대리 객체 (id 'lc:<함선 id>', 쓰면 상륙정의 짐이 줄어듦) */
+function lcDump(sh: GameState['ships'][number]): Dump {
+  const o = { id: `lc:${sh.id}`, side: sh.side, hex: sh.hex } as Dump;
+  Object.defineProperty(o, 'tokens', { get: () => sh.cargoTokens ?? 0, set: (v: number) => { sh.cargoTokens = v; }, enumerable: true });
+  return o;
+}
+/** 저장소를 id로 (상륙정 짐의 대리 'lc:…'도) */
+export function findDump(s: GameState, id: string): Dump | undefined {
+  if (id.startsWith('lc:')) { const sh = s.ships.find((x) => x.id === id.slice(3)); return sh && !sh.dead && sh.hex && (sh.cargoTokens ?? 0) > 0 ? lcDump(sh) : undefined; }
+  return s.dumps.find((x) => x.id === id);
+}
+
 export function accessibleDumps(s: GameState, ctx: Ctx, side: Side, hex: HexId, consumer: Unit | null, opts: { noOrganic?: boolean; cache?: Map<string, unknown> } = {}): Access[] {
   const { map } = ctx;
   const cache = opts.cache;
@@ -161,6 +173,11 @@ export function accessibleDumps(s: GameState, ctx: Ctx, side: Side, hex: HexId, 
       if (ta.has(hex)) out.push({ dump: d, via: hq.id });
     }
   }
+  // 18.5e: 상륙정에 실린 SP — 같은 헥스·인접 헥스만, 직접 (사령부 경유 없음)
+  if (!hex.startsWith('box:') && !hex.startsWith('off:')) for (const sh of s.ships) {
+    if (sh.side !== side || sh.dead || sh.kind !== 'landingCraft' || !(sh.cargoTokens ?? 0) || !sh.hex || sh.hex.includes(':')) continue;
+    if (hexDistance(sh.hex, hex) <= 1) out.push({ dump: lcDump(sh), via: null });
+  }
   // 플레이어가 고른 저장소를 앞으로 (지불 순서, 포격 A·B 탐색 순서)
   const pref = new Set(s.supplyPrefer ?? []);
   if (pref.size) {
@@ -204,7 +221,7 @@ export type SupplyPlan = Record<string, number>;
 
 function checkPlan(s: GameState, side: Side, plan: SupplyPlan): void {
   for (const [id, n] of Object.entries(plan)) {
-    const d = s.dumps.find((x) => x.id === id);
+    const d = findDump(s, id);
     if (!d || d.side !== side) throw new RuleError('보급 지정: 없는 저장소');
     if (!Number.isInteger(n) || n < 0) throw new RuleError('보급 지정: T 단위 정수만');
     if (!d.unlimited && n > d.tokens) throw new RuleError(`보급 지정: ${dumpHex(s, d) ?? '저장소'}에 ${fmtTokens(d.tokens)}뿐`);
@@ -220,7 +237,7 @@ function payFromPlan(s: GameState, acc: Access[], rem: SupplyPlan, cost: number)
   for (const [id, n] of avail) {
     const take = Math.min(n, left);
     rem[id] = n - take; left -= take;
-    const d = s.dumps.find((x) => x.id === id)!;
+    const d = findDump(s, id)!;
     if (!d.unlimited) d.tokens -= take;
     if (!left) break;
   }
@@ -271,7 +288,7 @@ export function defaultAttackPlan(s: GameState, ctx: Ctx, attackers: Unit[]): { 
 function paidFrom(s: GameState, before: Map<string, number>): string {
   const parts: string[] = [];
   for (const [id, b] of before) {
-    const d = s.dumps.find((x) => x.id === id);
+    const d = findDump(s, id);
     if (!d || d.unlimited || d.tokens === b) continue;
     const where = d.onUnitId ? (s.units.find((x) => x.id === d.onUnitId)?.name ?? '수송') : (dumpHex(s, d) ?? '?');
     parts.push(`${where} ${fmtTokens(b - d.tokens)} (남은 ${fmtTokens(Math.max(0, d.tokens))})`);
@@ -332,7 +349,7 @@ export function payDefenseSupply(s: GameState, ctx: Ctx, defenders: Unit[], with
     for (const [id, n] of Object.entries(plan)) {
       if (!n) continue;
       if (!reach.has(id)) throw new RuleError('방어 유닛이 닿지 않는 저장소');
-      const d = s.dumps.find((x) => x.id === id)!;
+      const d = findDump(s, id)!;
       if (!d.unlimited) d.tokens -= n;
     }
     return { supplied: true, note: `방어 전투 보급 ${fmtTokens(cost)}` };
@@ -397,8 +414,8 @@ export function payBarrageSupply(s: GameState, ctx: Ctx, firers: Unit[], cost: n
     const { direct, hqs } = barrageSupplySources(s, ctx, firers);
     const how = ids.length === 1 && direct.some((d) => d.id === ids[0]) ? '직접 보급' : hqs.some((h) => ids.every((id) => h.dumps.some((d) => d.id === id))) ? '사령부 보급' : null;
     if (!how) throw new RuleError('포격 보급은 모든 포병이 직접 닿는 저장소 하나, 또는 모두에게 던지는 사령부 하나를 거친 저장소에서만 (10.1b)');
-    const where = ids.map((id) => { const d = s.dumps.find((x) => x.id === id)!; return `${dumpHex(s, d) ?? '?'} ${fmtTokens(plan[id]!)}`; }).join(', ');
-    for (const id of ids) { const d = s.dumps.find((x) => x.id === id)!; if (!d.unlimited) d.tokens -= plan[id]!; }
+    const where = ids.map((id) => { const d = findDump(s, id)!; return `${dumpHex(s, d) ?? '?'} ${fmtTokens(plan[id]!)}`; }).join(', ');
+    for (const id of ids) { const d = findDump(s, id)!; if (!d.unlimited) d.tokens -= plan[id]!; }
     return `포격 보급 ${fmtTokens(cost)} (${how} — ${where})`;
   }
   const per = firers.map((u) => accessibleDumps(s, ctx, side, u.hex!, u));
@@ -455,7 +472,7 @@ function reachesFormationFuel(s: GameState, ctx: Ctx, u: Unit): boolean {
     const hq = s.units.find((x) => x.id === src.hq);
     return !!hq && onMap(hq) && (hq.id === u.id || (hqMaySupply(hq, u, ctx, s) && throwArea(s, ctx.map, hq, z).has(u.hex!)));
   }
-  const d = src.dump ? s.dumps.find((x) => x.id === src.dump) : undefined;
+  const d = src.dump ? findDump(s, src.dump) : undefined;
   const dh = (d && dumpHex(s, d)) ?? src.hex;
   return !!dh && (dh === u.hex || hexDistance(dh, u.hex!) <= 1 || drawArea(s, ctx.map, u.side, dh, 'truck', z).has(u.hex!));
 }
@@ -482,7 +499,7 @@ export function fuelSingle(s: GameState, ctx: Ctx, u: Unit): string {
 
 /** 단일 유닛 방식 연료를 고른 저장소 하나에서 (12.5c C): 연료가 필요한 유닛마다 1T, 그 저장소에 직접 또는 HQ를 거쳐 닿아야 함 */
 export function fuelUnitsFrom(s: GameState, ctx: Ctx, units: Unit[], dumpId: string): string[] {
-  const d = s.dumps.find((x) => x.id === dumpId);
+  const d = findDump(s, dumpId);
   if (!d) throw new RuleError('없는 보급 저장소');
   const need = units.filter((u) => needsFuel(u) && !hasFuel(s, ctx, u));
   if (!need.length) return [];

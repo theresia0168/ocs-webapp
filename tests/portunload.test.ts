@@ -688,12 +688,18 @@ describe('정리 페이즈 (2.3)', () => {
     const ci = PT.findIndex((x) => x.id === 'cleanup');
     s.pos = { ...s.pos, stepIndex: ci - 1 };
     const side = (await import('../src/engine/sequence')).phasingSide(s.pos)!;
-    const u = s.units.find((x) => x.side === side && !x.dead && x.hex && x.kind === 'combat')!;
-    u.mode = 'dg'; s.notices = [];
+    const two = s.units.filter((x) => x.side === side && !x.dead && x.kind === 'combat').slice(0, 2);
+    for (const x of two) x.hex = '44.12'; // 지도 위로
+    const u = two[0]!, gone = two[1]!;
+    u.mode = 'dg'; gone.mode = 'dg'; gone.dead = true; s.notices = []; // 죽은 유닛은 목록에 없음 (QA s8 X4)
     s = applyCommand(ctx, s, cmd('next'));
     const n = (s.notices ?? []).find((x) => /정리 페이즈/.test(x.title));
     expect(n).toBeTruthy();
     expect(n!.lines.join(' ')).toContain(u.name);
+    expect(n!.lines.join(' ')).toContain('DG 해제 1:');
+    // 4.9a: 상대에게는 개수만
+    expect(n!.owner).toBe(side);
+    expect(n!.publicLines!.join(' ')).not.toContain(u.name);
     expect(s.units.find((x) => x.id === u.id)!.mode).toBe(null);
   });
 });
@@ -972,5 +978,24 @@ describe('ALT 상륙 대기 → 헥스마다 묶음 → 묶음별 굴림 (18.5f)
     let s = applyCommand(ctx, s0, cmd('queueLand', lcs[0]!, hex));
     s = applyCommand(ctx, s, cmd('queueLand', lcs[1]!, hex));
     expect(() => applyCommand(ctx, s, cmd('startAlt', hex, [us, []]))).toThrow(/3 RE까지/);
+  });
+});
+
+describe('상륙정에 실린 SP를 같은 헥스·인접 유닛이 씀 (18.5e, QA s8 L6)', () => {
+  it('인접 유닛은 직접 쓰고(상륙정 짐이 줄어듦), 2헥스 밖이나 사령부 경유로는 못 씀', async () => {
+    const { accessibleDumps, payTokens, findDump } = await import('../src/engine/supply');
+    const { s: s0, lc } = loaded();
+    const s = structuredClone(s0);
+    const sh = s.ships.find((x) => x.id === lc)!;
+    const land = map.neighbors(sh.hex!).find((h) => map.isLand(h))!;
+    sh.cargoTokens = 12;
+    const acc = accessibleDumps(s, ctx, 'allied', land, null).filter((a) => a.dump.id === `lc:${lc}`);
+    expect(acc.length).toBe(1);
+    expect(acc[0]!.via).toBeNull();
+    expect(payTokens(acc, 3)).toBe(true);
+    expect(sh.cargoTokens).toBe(9);
+    expect(findDump(s, `lc:${lc}`)!.tokens).toBe(9);
+    const far = [...map.hexes.keys()].find((h) => map.isLand(h) && Math.abs(Number(h.split('.')[0]) - Number(sh.hex!.split('.')[0])) >= 3)!;
+    expect(accessibleDumps(s, ctx, 'allied', far, null).some((a) => a.dump.id === `lc:${lc}`)).toBe(false);
   });
 });
