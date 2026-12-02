@@ -2569,7 +2569,7 @@ describe('모스크바 군관구 항공기 (3.4c·d)', () => {
     s.optionals = ['6.3c'];
     expect(q(s, [a], 'sweep', far)).toBeNull();
     expect(q(s, [a], 'transfer', far)).toBeNull();
-    expect(CBGB2_RULES.optionalRules!.filter((r) => r.group === 'title').map((r) => r.id)).toEqual(['6.2a', '6.2f', '6.3a', '6.3b', '6.3c']);
+    expect(CBGB2_RULES.optionalRules!.filter((r) => r.group === 'title').map((r) => r.id)).toEqual(['6.2a', '6.2d', '6.2f', '6.3a', '6.3b', '6.3c']);
     // 선택 규칙 6.2f: 제한 비행 때는 힙 샷 불가 (켠 판만, 비행 정상이면 가능, 다른 임무는 상관없음)
     const hs = (opts: string[], weather: string, type = 'hipshoot') => CBGB2_RULES.missionBlocked!({ ...s, optionals: opts, weather }, { side: 'axis', phase: 'movement', type, dist: [1], aircraft: [s.aircraft.find((x) => x.side === 'axis')!], target: near });
     expect(hs(['6.2f'], '북부 건조 · 남부 건조 · 비행 제한')).toMatch(/6\.2f/);
@@ -3972,6 +3972,23 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(base1 === null || typeof base1 === 'string').toBe(true);
   });
 
+  it('선택 규칙 6.2d Spanish Blue Division: 켠 판에만 스페인 250 보병 사단이 증원으로 온다', () => {
+    const feat = CB_FEATURES.find((f) => f.name.startsWith('1.4c'))!;
+    const waiting = (s: GameState) => s.units.filter((u) => u.name === 'Sp 250 ID' && u.arrivesTurn !== undefined && !onMap(u)).length;
+    const off = build('cbgb2-gbii-7-1');
+    expect(waiting(off)).toBe(1);
+    feat.onStepEnter!(off);
+    expect(waiting(off)).toBe(0);
+    expect(off.units.some((u) => u.name === 'Sp 250 ID')).toBe(false);
+    expect(off.log.some((l) => /6\.2d/.test(l))).toBe(true);
+    feat.onStepEnter!(off); // 다시 불러도 그대로 (기록은 한 번)
+    expect(off.log.filter((l) => /6\.2d/.test(l)).length).toBe(1);
+    const on = build('cbgb2-gbii-7-1');
+    on.optionals = ['6.2d'];
+    feat.onStepEnter!(on);
+    expect(waiting(on)).toBe(1);
+  });
+
   it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {
     let s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     // 형판: 독일 AR 5·4·3·2, 소련 AR 4·3·2, 헝가리 AR 3·2 … (크림·대체판은 뺀다)
@@ -4095,7 +4112,9 @@ describe('Case Blue + GBII 시나리오', () => {
     // GBII 7.1, 1941년 10월 12일: 스페인 250 사단은 선택 증원
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     s.pos = { ...s.pos, turn: cbTurn(1941, 10, 12) };
-    expect(ooaNotesDue(s, 'axis').some((l) => /^선택 증원 \[GBII\]: 20-5-4 Spanish Inf Div \(250 Sp\) — 받지 않으려면 할 일 칸의 '증원 받지 않기'/.test(l))).toBe(true);
+    // 선택 규칙 6.2d를 켠 판에만 알림이 나온다 (끈 판에는 오지 않는다)
+    expect(ooaNotesDue(s, 'axis').some((l) => /250 Sp/.test(l))).toBe(false);
+    expect(ooaNotesDue({ ...s, optionals: ['6.2d'] }, 'axis').some((l) => /^선택 규칙 6\.2d Spanish Blue Division: 20-5-4 Spanish Inf Div \(250 Sp\) 도착/.test(l))).toBe(true);
     // 1942년 10월 1일: 27 기갑 사단은 독일 사령부 헥스나 그 옆에
     s.pos = { ...s.pos, turn: cbTurn(1942, 10, 1) };
     const due = ooaNotesDue(s, 'axis');

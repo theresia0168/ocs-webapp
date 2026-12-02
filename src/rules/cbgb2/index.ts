@@ -344,6 +344,7 @@ export const CBGB2_RULES: GameRules = {
   revisedRebuilds: true,
   optionalRules: [
     { id: '6.2a', group: 'title', default: false, text: '6.2a Better Winterized Locomotives — 독일 보급표가 1941년 12월–1942년 1월 칸 대신 1941년 10–11월 칸을 1942년 2월 1일 전까지 씀 (독일 +5)' },
+    { id: '6.2d', group: 'title', default: false, text: '6.2d Spanish Blue Division — 스페인 250 보병 사단이 1941년 10월 12일 증원으로 옴 (켜지 않으면 오지 않음, 독일 +1)' },
     { id: '6.2f', group: 'title', default: false, text: '6.2f No Hip Shoots during Limited Flight — 제한 비행 때는 힙 샷 불가, 비행이 정상일 때만 (규칙서가 강하게 권함)' },
     { id: '6.3a', group: 'title', default: false, text: '6.3a Red God of War — 소련 포병의 제한(3.5e: 같은 헥스의 포병끼리만 한 포격에 합침)을 없앰 (소련 +2)' },
     { id: '6.3b', group: 'title', default: false, text: '6.3b VVS Restrictions — 1942년 5월 전: 소련 항공기의 소탕·포격·철도 차단은 기지에서 10헥스 안(그 뒤 20헥스, 장거리 폭격기·수송기 IL-4·TB.3·Pe.8·Li.2·G.2는 제한 없음), 소련 전투기는 기지 이동 뒤 활성으로 남지 못함 (독일 +2)' },

@@ -17,7 +17,7 @@ import { logp } from '../../engine/game';
 import type { Side } from '../../engine/units';
 import { cbDate } from './calendar';
 import { OOA_NOTES } from './ooaData';
-import { cbScenario } from './state';
+import { cbOptionOn, cbScenario } from './state';
 import type { CbFeature } from './feature';
 
 const ymd = (turn: number): number | null => { const d = cbDate(turn); return d ? d[0] * 10000 + d[1] * 100 + d[2] : null; };
@@ -47,6 +47,7 @@ export function ooaNotesDue(s: GameState, side: Side): string[] {
       out.push(`놓을 곳 지정${set ? ` [${SET_KO[set]}]` : ''}: ${text} — ${PLACE_KO(to)} ('증원 배치' 창에서 고른 뒤 그 헥스를 누르고 '수동 배치')`);
     } else if (kind === 'optional') {
       if (set && !sets.includes(set)) continue;
+      if (BLUE_DIV_NOTE.test(text)) { if (cbOptionOn(s, '6.2d')) out.push(`선택 규칙 6.2d Spanish Blue Division: ${text} 도착 — 보통 증원처럼 놓음`); continue; } // 끈 판에는 오지 않는다 (onStepEnter가 뺀다)
       out.push(`선택 증원${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 받지 않으려면 할 일 칸의 '증원 받지 않기'`);
     } else if (kind === 'emRelease' || kind === 'emAdd') {
       if (set && !sets.includes(set)) continue;
@@ -85,4 +86,14 @@ function notify(s: GameState, side: Side): string[] {
   ];
 }
 
-export const ooaFeature: CbFeature = { name: '1.4c 도착표의 제거·이전', beforeArrivals: notify };
+/** 선택 규칙 6.2d: 스페인 청색 사단(250 보병 사단)은 이 선택 규칙을 켠 판에만 온다 (도착표의 'Optional' — 1941년 10월 12일) */
+export const BLUE_DIV = 'Sp 250 ID';
+const BLUE_DIV_NOTE = /\(250 Sp\)/;
+function dropBlueDivision(s: GameState): void {
+  if (cbOptionOn(s, '6.2d')) return;
+  const n = s.units.length;
+  s.units = s.units.filter((u) => !(u.name === BLUE_DIV && !u.dead && (!u.hex || u.hex.startsWith('box:')))); // 증원 대기·증원 박스의 것만 (지도에 이미 놓인 것은 그대로)
+  if (s.units.length < n) logp(s, '선택 규칙 6.2d(Spanish Blue Division)를 쓰지 않는 판: 스페인 250 보병 사단은 증원으로 오지 않음');
+}
+
+export const ooaFeature: CbFeature = { name: '1.4c 도착표의 제거·이전', beforeArrivals: notify, onStepEnter: dropBlueDivision };
