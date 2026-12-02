@@ -4095,7 +4095,7 @@ function renderDeadPile(): void {
   const open = wtab === 'st';
   const fresh = new Set(all.filter((r) => !deadSeen!.has(r.id)).map((r) => r.id));
   const badge = document.getElementById('deadBadge'); if (badge) badge.textContent = !open && fresh.size ? String(fresh.size) : '';
-  { const ds = document.getElementById('deadSum'); const n = (sd: Side) => ground(sd).length + air(sd).length + sea(sd).length; const t = all.length ? `연합 ${n('allied')} · 추축 ${n('axis')}${fresh.size ? ` · 새로 ${fresh.size}` : ''}` : '없음'; if (ds && ds.textContent !== t) ds.textContent = t; }
+  { const ds = document.getElementById('deadSum'); const n = (sd: Side) => ground(sd).length + air(sd).length + sea(sd).length; const t = all.length ? `${SIDE_KO.allied} ${n('allied')} · ${SIDE_KO.axis} ${n('axis')}${fresh.size ? ` · 새로 ${fresh.size}` : ''}` : '없음'; if (ds && ds.textContent !== t) ds.textContent = t; }
   if (!open) return;
   const when = (a?: DeadAt) => (a ? `${turnKo(a.turn)} · ${a.side ? `${SIDE_KO[a.side]} ` : ''}${a.phase.replace(/ 페이즈$| 순서$/, '')}` : '—');
   const ord = (a?: DeadAt) => (a ? a.turn : -1);
