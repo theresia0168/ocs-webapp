@@ -61,8 +61,8 @@ export const SOUTH_EDGE_AIR_STARS: readonly HexId[] = ['CB J47.01', 'CB J51.01',
 export const KONOTOP: readonly HexId[] = ['GB C10.08'];
 /** 폴타바 (EatG 지도 A): 대도시 헥스 A11.19와 소도시 헥스 A10.18 — 지도 그림으로 확인 */
 export const POLTAVA: readonly HexId[] = ['EatG A11.19', 'EatG A10.18'];
-/** 드네프로페트롭스크: 드네프르 강가의 대도시 두 헥스와 다리 쪽 소도시 헥스 (지도 데이터의 도시 헥스 — 1.12f의 A14.02 포함) */
-export const DNEPROPETROVSK: readonly HexId[] = ['EatG A13.02', 'EatG A13.03', 'EatG A14.02'];
+/** 드네프로페트롭스크 (지도 그림으로 확인): 붉은 대도시 두 헥스(A13.02·A13.03)와 회색 소도시 세 헥스(A12.02·A14.02·A14.01) */
+export const DNEPROPETROVSK: readonly HexId[] = ['EatG A13.02', 'EatG A13.03', 'EatG A12.02', 'EatG A14.02', 'EatG A14.01'];
 export const KURSK: readonly HexId[] = ['GB C40.10'];
 export const VELIKIYE_LUKI: readonly HexId[] = ['GB A4.11'];
 export const VORONEZH: readonly HexId[] = ['GB F6.05', 'GB F7.05'];
@@ -83,13 +83,13 @@ export const BASKUNCHAK: HexId = 'EatG E14.10';
 export const ASTRAKHAN: readonly HexId[] = ['CB H59.18', 'CB H60.18']; // 1.8b 9: 두 헥스
 export const OIL_GROZNY: readonly HexId[] = ['CB K30.08', 'CB K31.10', 'CB K33.10'];
 export const OIL_MAIKOP: readonly HexId[] = ['CB J32.30', 'CB J27.31', 'CB J26.28'];
-const OTHER_CITIES: ReadonlyArray<{ hexes: readonly HexId[]; kind: VpCity['kind'] }> = [
+const OTHER_CITIES: ReadonlyArray<{ hexes: readonly HexId[]; kind: VpCity['kind']; /** 지도 그림으로 늪이 없음을 확인한 소도시 헥스 (자동 분류가 회색 시가지를 늪으로 읽음) */ noSwamp?: boolean }> = [
   { hexes: ROSTOV, kind: 'majorCity' }, { hexes: STALINGRAD_MAJOR, kind: 'majorCity' }, { hexes: ['EatG D51.33'], kind: 'minorCity' }, { hexes: MAIKOP, kind: 'minorCity' },
   { hexes: KHARKOV_MAJOR, kind: 'majorCity' }, { hexes: ['EatG A28.21', 'EatG A31.22'], kind: 'minorCity' }, { hexes: SEVASTOPOL, kind: 'minorCity' },
   { hexes: GROZNY, kind: 'minorCity' }, { hexes: ['CB G19.03'], kind: 'majorCity' }, { hexes: ['CB G18.03', 'CB G20.02'], kind: 'minorCity' }, { hexes: TUAPSE, kind: 'village' },
   // 지도 그림으로 확인: 폴타바의 붉은 대도시 헥스(자동 분류는 늪), 아스트라한의 회색 시가지 두 헥스
   { hexes: ['EatG A11.19'], kind: 'majorCity' }, { hexes: ASTRAKHAN, kind: 'minorCity' },
-  { hexes: ['EatG A13.02', 'EatG A13.03'], kind: 'majorCity' }, { hexes: ['EatG A14.02'], kind: 'minorCity' }, // 드네프로페트롭스크
+  { hexes: ['EatG A13.02', 'EatG A13.03'], kind: 'majorCity' }, { hexes: ['EatG A12.02', 'EatG A14.02', 'EatG A14.01'], kind: 'minorCity', noSwamp: true }, // 드네프로페트롭스크
 ];
 
 /** 자동 분류가 놓친 정착지를 메모리의 지도에 덧씌운다 (지도마다 한 번) */
@@ -132,7 +132,7 @@ export function applyCbPlaces(map: MapData): void {
       h.features.settlement = c.kind;
       // 자동 분류는 붉은 대도시 그림을 '늪'으로 읽었다 (모스크바·하리코프·스탈린그라드·보로네시 … — 지도 그림에는 늪이 없다).
       // 대도시 헥스의 늪은 지운다: 남겨 두면 도시가 '다른 지형을 따름'이라 이동 비용이 늪으로 계산된다. 회색 소도시 헥스는 그대로 둔다 (실제 늪과 섞인 곳이 있다)
-      if (c.kind === 'majorCity' && h.terrains.includes('swamp')) {
+      if ((c.kind === 'majorCity' || ('noSwamp' in c && c.noSwamp)) && h.terrains.includes('swamp')) {
         const rest = h.terrains.filter((t) => t !== 'swamp');
         h.terrains.splice(0, h.terrains.length, ...(rest.length ? rest : (['open'] as typeof rest)));
       }

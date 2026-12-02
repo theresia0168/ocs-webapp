@@ -2428,7 +2428,10 @@ describe('6.2 Kharkov 1942 — 한 번이라도 점령한 하리코프 헥스', 
     expect(c.vp.allied - base).toBe(1);
     expect(c.lines.some((l) => /점령한 하리코프·폴타바·드네프로페트롭스크 헥스 1\//.test(l))).toBe(true);
     // 폴타바·드네프로페트롭스크의 헥스도 같은 목록에 있다 (전에는 직접 세라고만 안내)
-    expect((s.scenario as any).placeVp.taken!.hexes).toEqual(expect.arrayContaining(['EatG A11.19', 'EatG A10.18', 'EatG A13.02', 'EatG A13.03', 'EatG A14.02']));
+    expect((s.scenario as any).placeVp.taken!.hexes).toEqual(expect.arrayContaining(['EatG A11.19', 'EatG A10.18', 'EatG A13.02', 'EatG A13.03', 'EatG A12.02', 'EatG A14.02', 'EatG A14.01']));
+    // 드네프로페트롭스크의 다섯 헥스는 도시이고 늪이 아니다 (지도 그림으로 확인: 붉은 대도시 둘, 회색 소도시 셋)
+    expect(['EatG A13.02', 'EatG A13.03'].map((h) => map.hex(h)!.features.settlement)).toEqual(['majorCity', 'majorCity']);
+    for (const h of ['EatG A12.02', 'EatG A14.02', 'EatG A14.01']) { expect(map.hex(h)!.features.settlement, h).toBe('minorCity'); expect(map.hex(h)!.terrains.includes('swamp'), h).toBe(false); }
     expect((s.scenario as any).placeVp.manual.some((m: string) => /폴타바/.test(m))).toBe(false);
     expect(s.log.some((l) => /드네프로페트롭스크 헥스 .* 점령 — \+1 VP/.test(l))).toBe(true);
     // 다른 시나리오에서는 아무 일도 없다
