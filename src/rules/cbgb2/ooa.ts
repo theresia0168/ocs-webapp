@@ -47,7 +47,7 @@ export function ooaNotesDue(s: GameState, side: Side): string[] {
       out.push(`놓을 곳 지정${set ? ` [${SET_KO[set]}]` : ''}: ${text} — ${PLACE_KO(to)} ('증원 배치' 창에서 고른 뒤 그 헥스를 누르고 '수동 배치')`);
     } else if (kind === 'optional') {
       if (set && !sets.includes(set)) continue;
-      if (BLUE_DIV_NOTE.test(text)) { if (cbOptionOn(s, '6.2d')) out.push(`선택 규칙 6.2d Spanish Blue Division: ${text} 도착 — 보통 증원처럼 놓음`); continue; } // 끈 판에는 오지 않는다 (onStepEnter가 뺀다)
+      if (BLUE_DIV_NOTE.test(text) && s.optionals) { if (cbOptionOn(s, '6.2d')) out.push(`선택 규칙 6.2d Spanish Blue Division: ${text} 도착 — 보통 증원처럼 놓음`); continue; } // 끈 판에는 오지 않는다 (onStepEnter가 뺀다)
       out.push(`선택 증원${set ? ` [${SET_KO[set]}]` : ''}: ${text} — 받지 않으려면 할 일 칸의 '증원 받지 않기'`);
     } else if (kind === 'emRelease' || kind === 'emAdd') {
       if (set && !sets.includes(set)) continue;
@@ -90,7 +90,8 @@ function notify(s: GameState, side: Side): string[] {
 export const BLUE_DIV = 'Sp 250 ID';
 const BLUE_DIV_NOTE = /\(250 Sp\)/;
 function dropBlueDivision(s: GameState): void {
-  if (cbOptionOn(s, '6.2d')) return;
+  // 선택 규칙을 고르는 틀이 생기기 전의 저장(optionals 없음)은 전과 같게 둔다 — 사단이 오고 '증원 받지 않기'로 뺀다
+  if (!s.optionals || cbOptionOn(s, '6.2d')) return;
   const n = s.units.length;
   s.units = s.units.filter((u) => !(u.name === BLUE_DIV && !u.dead && (!u.hex || u.hex.startsWith('box:')))); // 증원 대기·증원 박스의 것만 (지도에 이미 놓인 것은 그대로)
   if (s.units.length < n) logp(s, '선택 규칙 6.2d(Spanish Blue Division)를 쓰지 않는 판: 스페인 250 보병 사단은 증원으로 오지 않음');

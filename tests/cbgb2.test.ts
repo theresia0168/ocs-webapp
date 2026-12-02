@@ -3977,6 +3977,12 @@ describe('Case Blue + GBII 시나리오', () => {
     const waiting = (s: GameState) => s.units.filter((u) => u.name === 'Sp 250 ID' && u.arrivesTurn !== undefined && !onMap(u)).length;
     const off = build('cbgb2-gbii-7-1');
     expect(waiting(off)).toBe(1);
+    // 선택 규칙 기록이 없는 옛 저장은 전과 같게: 사단이 그대로 온다
+    const old = structuredClone(off);
+    old.optionals = undefined;
+    feat.onStepEnter!(old);
+    expect(waiting(old)).toBe(1);
+    off.optionals = [];
     feat.onStepEnter!(off);
     expect(waiting(off)).toBe(0);
     expect(off.units.some((u) => u.name === 'Sp 250 ID')).toBe(false);
@@ -4113,7 +4119,8 @@ describe('Case Blue + GBII 시나리오', () => {
     const s = autoSetupAll(ctx, beginGame(ctx, build('cbgb2-gbii-7-1')));
     s.pos = { ...s.pos, turn: cbTurn(1941, 10, 12) };
     // 선택 규칙 6.2d를 켠 판에만 알림이 나온다 (끈 판에는 오지 않는다)
-    expect(ooaNotesDue(s, 'axis').some((l) => /250 Sp/.test(l))).toBe(false);
+    expect(ooaNotesDue({ ...s, optionals: [] }, 'axis').some((l) => /250 Sp/.test(l))).toBe(false);
+    expect(ooaNotesDue({ ...s, optionals: undefined }, 'axis').some((l) => /^선택 증원 \[GBII\]: 20-5-4 Spanish Inf Div/.test(l))).toBe(true); // 옛 저장
     expect(ooaNotesDue({ ...s, optionals: ['6.2d'] }, 'axis').some((l) => /^선택 규칙 6\.2d Spanish Blue Division: 20-5-4 Spanish Inf Div \(250 Sp\) 도착/.test(l))).toBe(true);
     // 1942년 10월 1일: 27 기갑 사단은 독일 사령부 헥스나 그 옆에
     s.pos = { ...s.pos, turn: cbTurn(1942, 10, 1) };
