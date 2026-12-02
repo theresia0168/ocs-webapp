@@ -2583,6 +2583,15 @@ describe('트럭 재건은 적의 행동으로 잃은 것만 (13.5e)', () => {
     expect(g.dumps.find((d) => d.id === 'cargo')?.tokens ?? 0).toBe(0);
     expect(g.log.at(-1)).toMatch(/실린 보급 3T도 잃음/);
   });
+  it('명령으로 죽은 유닛 더미에 들어가면 그때(턴·페이즈)가 적히고, 원래 상태는 그대로', () => {
+    const ctx = ctxOf(synth());
+    const tr = makeUnit({ id: 'tr', side: 'allied', name: 'Truck', kind: 'transport', points: 1, faces: { move: { strength: 0, attackCapable: false, ma: 20, mobility: 'truck' } } }, '5.05');
+    const g0 = goto(ctx, mkState([tr]), 'reinforcement');
+    const g = applyCommand(ctx, g0, cmd('eliminateUnit', 'tr'));
+    const u = g.units.find((x) => x.id === 'tr')!;
+    expect(u.deadAt).toEqual({ turn: g0.pos.turn, side: phasingSide(g0.pos), phase: '증원 페이즈' });
+    expect(g0.units.find((x) => x.id === 'tr')!.deadAt).toBeUndefined();
+  });
 });
 
 describe('편제 교환 (13.9 2·3)', () => {

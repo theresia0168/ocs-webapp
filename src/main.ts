@@ -39,7 +39,7 @@ import { ruleTitle } from './ui/ruleTitles';
 import { openCharts, chartsOpen, type ChartTab, type CrtPreset } from './ui/charts';
 import { visibleTop, visibleTopAir } from './engine/fog';
 import { ferryRoutesFor, ferryStatus, lcLoad, overstacked, shipReach, shipSpeed, splittableLC, altQueuedCargo, altDefaultGroups, altMaxGroups, altLine } from './engine/logistics';
-import { cargoRE } from './engine/units';
+import { cargoRE, type DeadAt } from './engine/units';
 import type { ReachNode } from './engine/movement';
 import type { CounterFile } from './scenarios/counters';
 import { actorOf, applyCommand, cmd, mayIssue, mixSeed, rollCheck, type Actor, type Command, type ModeItem } from './engine/commands';
@@ -4058,7 +4058,7 @@ function renderActivationWin(el: HTMLElement): void {
 }
 
 // ---- 작업 패널 (2026-12-02 화면 개편): 지도 위 창 대신 오른쪽 패널의 탭 — 판정 · 헥스·유닛 · 보급 · 기록 (+ QA) ----
-type WTab = 'judge' | 'place' | 'supply' | 'log' | 'qa';
+type WTab = 'judge' | 'place' | 'supply' | 'log' | 'dead' | 'qa';
 let wtab: WTab = 'place';
 /** 판정이 생겨 저절로 판정 탭으로 왔을 때 돌아갈 탭 (사용자가 직접 바꾸면 지움) */
 let wtabBack: WTab | null = null;
@@ -4069,6 +4069,43 @@ function setWTab(t: WTab, auto = false): void {
   document.querySelectorAll<HTMLElement>('#wtabs [data-wtab]').forEach((b) => { const on = b.dataset.wtab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
   document.querySelectorAll<HTMLElement>('#wbody .wpane').forEach((p) => p.classList.toggle('on', p.dataset.pane === t));
   if (t === 'log') { const lg = document.getElementById('log'); if (lg) lg.scrollTop = lg.scrollHeight; }
+  if (t === 'dead') renderDeadPile();
+}
+
+// ---- 죽은 유닛 더미 (Dead Pile): 제거된 지상 유닛·항공기·함선을 진영별로, 최근 것부터 ----
+/** 제거 탭을 열어 본 뒤로 새로 죽은 것 (탭 배지·빨간 테두리). null = 아직 기준 없음 (불러온 직후의 더미는 새 것으로 치지 않음) */
+let deadSeen: Set<string> | null = null;
+let deadGame: GameState | null = null;
+function renderDeadPile(): void {
+  const el = document.getElementById('deadPile'); if (!el) return;
+  type Row = { id: string; name: string; img?: string | null; at?: DeadAt; nr?: string };
+  const ground = (sd: Side): Row[] => game.units.filter((u) => u.side === sd && u.dead)
+    .map((u) => ({ id: u.id, name: u.name, img: u.images?.[0], at: u.deadAt, nr: u.noRebuild || u.selfLost ? '재건 불가' : undefined }));
+  const air = (sd: Side): Row[] => game.aircraft.filter((a) => a.side === sd && a.dead).map((a) => ({ id: a.id, name: a.name, img: a.images?.[0], at: a.deadAt }));
+  const sea = (sd: Side): Row[] => game.ships.filter((x) => x.side === sd && x.dead).map((x) => ({ id: x.id, name: x.name, img: x.images?.[0], at: x.deadAt }));
+  const all = (['allied', 'axis'] as Side[]).flatMap((sd) => [...ground(sd), ...air(sd), ...sea(sd)]);
+  // 새 게임·불러오기면 그때 이미 있던 더미는 본 것으로
+  if (deadGame !== null && game !== deadGame && game.pos.turn < (deadGame.pos.turn ?? 0)) deadSeen = null;
+  deadGame = game;
+  if (!deadSeen) deadSeen = new Set(all.map((r) => r.id));
+  const open = wtab === 'dead';
+  const fresh = new Set(all.filter((r) => !deadSeen!.has(r.id)).map((r) => r.id));
+  const badge = document.getElementById('deadBadge'); if (badge) badge.textContent = !open && fresh.size ? String(fresh.size) : '';
+  if (!open) return;
+  const when = (a?: DeadAt) => (a ? `${turnKo(a.turn)} · ${a.side ? `${SIDE_KO[a.side]} ` : ''}${a.phase.replace(/ 페이즈$| 순서$/, '')}` : '—');
+  const ord = (a?: DeadAt) => (a ? a.turn : -1);
+  const cards = (rs: Row[]) => rs.sort((p, q) => ord(q.at) - ord(p.at)).map((r) => `<div class="dpc${fresh.has(r.id) ? ' new' : ''}" title="${esc(r.name)} — ${esc(when(r.at))}${r.nr ? ` · ${r.nr}` : ''}"><div class="ci">${r.img ? `<img src="${esc(counterUrl(r.img))}" alt="">` : esc(r.name)}</div><span class="nm">${esc(r.name)}</span><span class="when">${esc(locText(when(r.at)))}</span>${r.nr ? `<span class="nr">${r.nr}</span>` : ''}</div>`).join('');
+  const me = viewerSide();
+  const sides: Side[] = me === 'axis' ? ['axis', 'allied'] : ['allied', 'axis'];
+  const body = sides.map((sd) => {
+    const g = ground(sd), a = air(sd), s2 = sea(sd);
+    const n = g.length + a.length + s2.length;
+    const kinds = ([['지상 유닛', g], ['항공기', a], ['함선', s2]] as Array<[string, Row[]]>).filter(([, rs]) => rs.length);
+    return `<div class="dpside"><div class="dph">${SIDE_KO[sd]}${me === sd ? ' (나)' : ''}<span class="muted">${n ? kinds.map(([k, rs]) => `${k} ${rs.length}`).join(' · ') : '없음'}</span></div>`
+      + kinds.map(([k, rs]) => `<div class="dpk">${k}</div><div class="dpgrid">${cards(rs)}</div>`).join('') + '</div>';
+  }).join('');
+  el.innerHTML = all.length ? `<div class="muted" style="font-size:12px;margin-bottom:10px">죽은 유닛 더미 — 최근에 제거된 것부터. 빨간 테두리 = 이 탭을 마지막으로 본 뒤 제거됨</div>${body}` : '<div class="dpempty">아직 제거된 유닛이 없습니다.</div>';
+  for (const r of all) deadSeen.add(r.id);
 }
 /** 판정 탭에 보일 것이 있는가 (전투·공중전·알림·굴림·결정·손실 고르기·배치 창) */
 function judgeActive(): boolean {
@@ -4192,6 +4229,7 @@ function render(): void {
   renderLossPick();
   qa?.tick(game);
   renderTicker();
+  renderDeadPile();
   syncWork();
   const vs = naturalViewer();
   // 가림을 미루는 중 (앞 플레이어가 결과 알림을 보는 중 — 화면은 앞 플레이어 시점 그대로). 알림을 다 보면 dismissNotice가 가림을 띄운다.

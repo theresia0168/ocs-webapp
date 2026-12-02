@@ -88,10 +88,15 @@ export type Orientation = 'combat' | 'move';
 export type ModeMarker = 'reserve' | 'strat' | 'dg' | 'exploit' | null;
 export type Internal = 'ok' | 'low' | 'exhausted';
 
+/** 죽은 유닛 더미에 들어간 때: 턴 · 그때 페이즈 플레이어 (턴 준비면 null) · 페이즈 이름 */
+export interface DeadAt { turn: number; side: Side | null; phase: string }
+
 export interface Unit extends UnitDef {
   hex: HexId | null;
   /** 죽은 유닛 더미 (Dead Pile) */
   dead: boolean;
+  /** 죽은 유닛 더미에 들어간 때 (화면의 '제거' 탭 — 엔진 판정에는 안 씀) */
+  deadAt?: DeadAt;
   /** 증원 대기 (도착 예정 턴) */
   arrivesTurn?: number;
   orientation: Orientation;
@@ -329,6 +334,8 @@ export interface Aircraft {
   flown: boolean;
   arrivesTurn?: number;
   dead: boolean;
+  /** 죽은 유닛 더미에 들어간 때 (화면의 '제거' 탭 — 엔진 판정에는 안 씀) */
+  deadAt?: DeadAt;
   /** 항모 탑재면 함선 id */
   carrierId?: string;
   /** 카운터 이미지 [정상, 손상] */
@@ -385,6 +392,8 @@ export interface Ship {
   /** 상륙정으로 움직이는 DUKW (18.4e): 원래 수송 유닛 id. 그 유닛은 배 위(hex null, onShip = 이 배) */
   dukwUnitId?: string;
   dead: boolean;
+  /** 죽은 유닛 더미에 들어간 때 (화면의 '제거' 탭 — 엔진 판정에는 안 씀) */
+  deadAt?: DeadAt;
   arrivesTurn?: number;
   /** 카운터 이미지 [정상, 손상] */
   images?: [string, string | null];

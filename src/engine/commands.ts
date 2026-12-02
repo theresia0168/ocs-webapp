@@ -8,8 +8,8 @@ import type { GameState } from './game';
 import { notify } from './game';
 import type { Ctx } from './supply';
 import { airCombatWaiting, syncCarrierPlanes, unattachedCarrierPlanes } from './air';
-import { otherSide, type Side } from './units';
-import { actingSide, currentStep } from './sequence';
+import { otherSide, type DeadAt, type Side } from './units';
+import { actingSide, currentStep, phasingSide } from './sequence';
 import {
   Actions, advanceSkippingIdle, describeStep, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
   placeFromBox, releaseReserve, RuleError, setupMoveUnits, setupSide, toggleForage, toggleSupplyPrefer, toggleSupplySkip, setSupplySrc,
@@ -179,6 +179,7 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   delete r.rng.trace;
   r.lastRolls = tr && tr.length ? tr : null;
   if (r !== s) syncCarrierPlanes(ctx, s, r); // 18.2c: 항모 탑재기는 항모를 따라감
+  if (r !== s) stampDead(s, r); // 죽은 유닛 더미에 들어간 때를 적어 둠 (화면의 '제거' 탭)
   if (r !== s) finishInterrupted(s, r); // 6.1g: 다른 유닛이 움직이기 시작하면 앞 유닛의 이동은 끝
   // 항공 임무가 요격·공중전·중단 결정·귀환까지 모두 끝났으면 화면 요약용으로 그 기록을 묶어 둠
   const lm = r !== s ? r.lastMission : null;
@@ -191,6 +192,26 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
     r.logPriv = tags;
   }
   return r;
+}
+
+/** 이번 명령으로 죽은 유닛 더미에 들어간 유닛·항공기·함선에 그때(턴·페이즈)를 적고, 재건돼 살아난 것은 지움. 원래 상태의 객체는 건드리지 않음 */
+function stampDead(prev: GameState, r: GameState): void {
+  let at: DeadAt | null = null;
+  const when = (): DeadAt => at ??= { turn: r.pos.turn, side: phasingSide(r.pos), phase: currentStep(r.pos).phaseKo };
+  const fix = <T extends { id: string; dead: boolean; deadAt?: DeadAt }>(now: T[], before: T[]): T[] => {
+    const was = new Map(before.map((x) => [x.id, x.dead]));
+    let out: T[] | null = null;
+    now.forEach((x, i) => {
+      let y: T | null = null;
+      if (x.dead && !x.deadAt && was.get(x.id) === false) y = { ...x, deadAt: when() };
+      else if (!x.dead && x.deadAt) { y = { ...x }; delete y.deadAt; }
+      if (y) (out ??= [...now])[i] = y;
+    });
+    return out ?? now;
+  };
+  r.units = fix(r.units, prev.units);
+  r.aircraft = fix(r.aircraft, prev.aircraft);
+  r.ships = fix(r.ships, prev.ships);
 }
 
 /**

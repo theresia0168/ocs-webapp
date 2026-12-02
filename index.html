@@ -702,6 +702,21 @@
   #wbody { flex:1; min-height:0; position:relative; }
   .wpane { position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; display:none; }
   .wpane.on { display:block; }
+  /* 죽은 유닛 더미 (제거 탭) */
+  #deadPile { padding:10px 12px 16px; }
+  #deadPile .dpside { margin-bottom:14px; }
+  #deadPile .dph { display:flex; align-items:baseline; gap:8px; font-weight:700; margin:0 0 6px; }
+  #deadPile .dph .muted { font-weight:400; font-size:12px; }
+  #deadPile .dpk { font-size:12px; color:var(--muted); margin:8px 0 4px; }
+  #deadPile .dpgrid { display:flex; flex-wrap:wrap; gap:6px; }
+  #deadPile .dpc { width:72px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:10px; text-align:center; line-height:1.25; }
+  #deadPile .dpc .ci { width:64px; height:64px; border-radius:5px; background:#2a3442; border:1px solid #3d4a5c; display:flex; align-items:center; justify-content:center; overflow:hidden; filter:grayscale(.85); opacity:.75; font-size:10px; }
+  #deadPile .dpc .ci img { width:100%; height:100%; object-fit:contain; }
+  #deadPile .dpc.new .ci { filter:none; opacity:1; box-shadow:0 0 0 2px #ff7a70; }
+  #deadPile .dpc .nm { color:var(--fg, #ddd); max-width:72px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #deadPile .dpc .when { color:var(--muted); }
+  #deadPile .dpc .nr { color:#ff9f8f; }
+  #deadPile .dpempty { color:var(--muted); padding:20px 4px; text-align:center; }
   #judgePane.on { display:flex; flex-direction:column; gap:8px; padding:8px; }
   #logPane.on { display:flex; flex-direction:column; }
   #right section { max-height:none !important; flex:none; }
@@ -799,7 +814,7 @@
   </div><div id="replayBar" hidden></div><div id="flash"></div><div id="ticker" hidden title="최근 기록 — 누르면 기록 탭"></div><div id="scenPop" hidden><section id="scensec"><h2>시나리오</h2><div id="scen"></div></section></div></main>
   <aside id="right"><div class="rsz rsz-right" data-rsz="right" title="끌어서 작업 패널 폭 조절 (두 번 누르면 기본값)"></div>
     <div id="nowbar"><span class="k">지금 할 일</span><span id="nowText"></span></div>
-    <nav id="wtabs" role="tablist"><button data-wtab="judge" role="tab">판정<b id="judgeBadge"></b></button><button data-wtab="place" role="tab">헥스·유닛</button><button data-wtab="supply" role="tab">보급</button><button data-wtab="log" role="tab">기록</button><button data-wtab="qa" role="tab" hidden>QA</button></nav>
+    <nav id="wtabs" role="tablist"><button data-wtab="judge" role="tab">판정<b id="judgeBadge"></b></button><button data-wtab="place" role="tab">헥스·유닛</button><button data-wtab="supply" role="tab">보급</button><button data-wtab="log" role="tab">기록</button><button data-wtab="dead" role="tab" title="죽은 유닛 더미 (Dead Pile) — 제거된 유닛·항공기·함선">제거<b id="deadBadge"></b></button><button data-wtab="qa" role="tab" hidden>QA</button></nav>
     <div id="wbody">
       <div class="wpane" id="judgePane" data-pane="judge"><div id="judgeEmpty">지금 판정할 것이 없습니다.<br>공격·포격·항공 임무·상륙을 시작하면 여기서 한 단계씩 진행합니다.</div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="pending"></div><div id="lossPick" hidden role="dialog" aria-live="polite"></div><div id="setupwin" hidden role="dialog" aria-live="polite"></div></div>
       <div class="wpane" id="placePane" data-pane="place"><section id="actsec" data-tab="actions"><h2>할 일</h2><div id="actions"></div><div id="tools"></div></section>
@@ -807,6 +822,7 @@
         <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)</h2><div id="units"></div></section></div>
       <div class="wpane" id="supplyPane" data-pane="supply"><section id="supsec" data-tab="supply"><h2>보급</h2><div id="supply"></div></section></div>
       <div class="wpane" id="logPane" data-pane="log"><section id="logdock" data-tab="log"><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logExport" title="기록(게임 로그 + 채팅)을 글 파일로 내려받기">⤓ 내보내기</button><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div><div id="chatbar" hidden><input id="chatIn" type="text" maxlength="300" placeholder="메시지 입력 후 Enter" autocomplete="off"><button id="chatSend" class="primary">보내기</button></div></section></div>
+      <div class="wpane" id="deadPane" data-pane="dead"><div id="deadPile"></div></div>
       <div class="wpane" id="qaPane" data-pane="qa"><div id="qaPanel" hidden role="complementary" aria-label="QA 점검"></div></div>
     </div>
   </aside>
