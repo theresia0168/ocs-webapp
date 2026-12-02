@@ -2772,6 +2772,8 @@ const acKey = (ac: AirCombatState) => `${ac.mission.target}|${ac.kind}|${ac.init
 /** 포격 단계에서 지금까지 보인 칸 (0 = 포격력만, 1 = 열 이동까지) */
 let strikeShown = 0;
 let strikeDropClosed = -1;
+/** 단계별로 판정한 임무의 lastMission.logFrom (임무 창 대신 판정 카드·포격 창이 보여 줌) */
+const stepwiseMissions = new Set<number>();
 const STRIKE_KO: Record<string, string> = { barrage: '항공 포격', hipshoot: '힙 샷', facility: '시설 포격', trainbusting: '항공 저지', antiship: '대함 포격', drop: '공수 강하' };
 function renderStrikeCard(el: HTMLElement): void {
   el.hidden = false; el.classList.remove('folded');
@@ -2791,7 +2793,8 @@ function renderStrikeCard(el: HTMLElement): void {
   const ko = STRIKE_KO[st.opts.type] ?? '항공 임무';
   const planes = st.ids.map(A).filter(Boolean) as GameState['aircraft'];
   const isDrop = st.opts.type === 'drop', unitsTable = st.opts.type === 'barrage' || st.opts.type === 'hipshoot';
-  const steps = isDrop ? ['요격·공중전', '대공', `짐 ${st.dropItems?.length ?? 0}개`, '귀환'] : ['요격·공중전', '대공', '포격력', ...(unitsTable ? ['열 이동'] : []), '굴림', '결과', '귀환'];
+  const flakLbl = st.stage !== 'flak' && !fk ? '대공 없음' : '대공'; // 수송·공수가 적 경계 영공 밖이면 대공 사격이 없음 (14.4)
+  const steps = isDrop ? ['요격·공중전', flakLbl, `짐 ${st.dropItems?.length ?? 0}개`, '귀환'] : ['요격·공중전', flakLbl, '포격력', ...(unitsTable ? ['열 이동'] : []), '굴림', '결과', '귀환'];
   // 지금 단계: 대공 → (포격력 → 열 이동은 '다음'으로 보임) → 굴림. 마지막 칸까지 보였으면 굴림이 지금 단계
   const lastBox = unitsTable ? 1 : 0;
   const cur = st.stage === 'flak' ? 1 : isDrop ? 2 : 2 + Math.min(strikeShown, lastBox) + (strikeShown >= lastBox ? 1 : 0);
@@ -2894,13 +2897,15 @@ function renderMissionWindow(el: HTMLElement, m: NonNullable<GameState['lastMiss
 
 function renderAirFight(): void {
   const el = document.getElementById('airfight'); if (!el) return;
+  if (game.airStrike && game.lastMission) stepwiseMissions.add(game.lastMission.logFrom); // 단계별로 판정한 임무 — 끝난 뒤 임무 창이 대공을 다시 보여 주지 않게
   if (noticeQ.length && !replay) { el.hidden = true; return; } // 굴림 결과 알림을 먼저 확인
   const live = game.airCombat ?? null;
   const lm = !replay && game.lastMission && game.lastMission.logFrom !== missionClosed ? game.lastMission : null;
   const done = !live && game.lastAirCombat && acKey(game.lastAirCombat) !== airFightClosed ? game.lastAirCombat : null;
   // 공중전이 끝나면 먼저 그 결과(마지막 라운드 주사위 포함)를 '다음'을 누를 때까지 보여 주고, 그다음 임무 창이 이어서 — 요약을 닫을 때까지
   if (!live && !done && !replay && (game.airStrike || (game.lastStrikeDrop && game.lastStrikeDrop.logFrom !== strikeDropClosed))) { renderStrikeCard(el); return; }
-  if (!live && !done && lm) { renderMissionWindow(el, lm); return; }
+  if (!live && !done && lm && !stepwiseMissions.has(lm.logFrom)) { renderMissionWindow(el, lm); return; }
+  if (!live && !done && lm) { el.hidden = true; el.innerHTML = ''; return; }
   const ac = live ?? done;
   if (!ac || replay) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
@@ -3168,7 +3173,7 @@ function renderBarrageWindow(el: HTMLElement): boolean {
   const b = game.lastBarrage;
   if (!b || replay || (b.fire === 'air' && !b.stepwise) || b.id === brClosed) return false; // 항공 포격은 단계별로 굴린 것만 (그 밖에는 항공 임무 창)
   el.hidden = false; el.classList.remove('folded');
-  const fireKo = b.fire === 'naval' ? '함포 사격' : b.fire === 'air' ? '항공 포격' : '포병 포격';
+  const fireKo = b.fire === 'naval' ? '함포 사격' : b.fire === 'air' ? (b.target === 'trainbusting' ? '항공 저지' : '항공 포격') : '포병 포격';
   const tgtKo = b.target === 'units' ? '유닛' : b.target === 'port' ? '항구' : b.target === 'airbase' ? '항공 기지' : b.target === 'ship' ? '함선' : '항공 저지';
   const unitsTable = b.target === 'units';
   const boxes = barrageStepBoxes(b);
