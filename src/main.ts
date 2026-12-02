@@ -4066,6 +4066,8 @@ let wtab: WTab = 'go';
 /** 판정이 생겨 저절로 진행 탭으로 왔을 때 돌아갈 탭 (사용자가 직접 바꾸면 지움) */
 let wtabBack: WTab | null = null;
 let judgeWas = false, qaWas = false;
+/** 휴대폰 시트를 판정 때문에 저절로 키웠으면 그 전 크기 (끝나면 되돌림) */
+let sheetAuto: 'mid' | 'small' | null = null;
 function setWTab(t: WTab, auto = false): void {
   if (!auto) wtabBack = null;
   wtab = t;
@@ -4124,7 +4126,15 @@ function syncWork(): void {
   // 판정(전투·알림·굴림·결정·배치)이 생기면 진행 탭으로, 끝나면 보던 탭으로
   if (on && !judgeWas && wtab !== 'go') { wtabBack = wtab; setWTab('go', true); }
   else if (!on && judgeWas && wtab === 'go' && wtabBack) { const b = wtabBack; wtabBack = null; setWTab(b, true); }
+  // 휴대폰: 판정(전투·굴림·알림 카드)이 생기면 아래 시트를 크게 펼치고, 끝나면 원래 높이로 (사용자가 손잡이로 바꾸면 그대로 둠)
+  if (on !== judgeWas && window.matchMedia('(max-width: 900px)').matches) {
+    const app = $('app');
+    if (on && !app.classList.contains('sheet-big')) { sheetAuto = app.classList.contains('sheet-small') ? 'small' : 'mid'; app.classList.remove('sheet-small'); app.classList.add('sheet-big'); }
+    else if (!on && sheetAuto) { app.classList.remove('sheet-big'); if (sheetAuto === 'small') app.classList.add('sheet-small'); sheetAuto = null; }
+  }
   judgeWas = on;
+  // 휴대폰: 지도에서 헥스를 고르는 동안(후퇴·목표·기지 등)은 시트를 낮춰 지도를 넓게
+  { const app = $('app'), p = !!pick; if (app.classList.contains('sheet-pick') !== p) app.classList.toggle('sheet-pick', p); }
   const badge = document.getElementById('judgeBadge'); if (badge) badge.textContent = on && wtab !== 'go' ? '!' : '';
   // 판정 중에 고른 유닛(전투에 넣은 유닛 등)은 선택 탭 배지로 세지 않음 — 할 일은 진행 탭
   { const pb = document.getElementById('placeBadge'); if (pb && on && pb.textContent) pb.textContent = ''; }
@@ -5612,7 +5622,7 @@ async function main(): Promise<void> {
   $('ticker').onclick = () => setWTab('log');
   $('scenBtn').onclick = () => { setWTab('st'); const sc = document.getElementById('scensec') as HTMLDetailsElement | null; if (sc) { sc.open = true; sc.scrollIntoView({ block: 'start' }); } };
   // 휴대폰: 아래 시트의 '지금 할 일' 줄을 누를 때마다 높이 — 보통 → 크게 → 작게
-  $('nowbar').onclick = () => { if (!window.matchMedia('(max-width: 900px)').matches) return; const app = $('app'); const big = app.classList.contains('sheet-big'), small = app.classList.contains('sheet-small'); app.classList.toggle('sheet-big', !big && !small); app.classList.toggle('sheet-small', big); };
+  $('nowbar').onclick = () => { if (!window.matchMedia('(max-width: 900px)').matches) return; sheetAuto = null; const app = $('app'); const big = app.classList.contains('sheet-big'), small = app.classList.contains('sheet-small'); app.classList.toggle('sheet-big', !big && !small); app.classList.toggle('sheet-small', big); };
   // 창들이 렌더 밖에서 바뀌어도(굴림 애니메이션·알림 넘김) 탭·배지를 맞춤
   { let queued = false; new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; syncWork(); }); }).observe($('judgePane'), { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); }
   // 휴대폰: 아래 탭으로 패널을 지도 위에 띄움 (같은 탭 다시 누르면 닫힘)

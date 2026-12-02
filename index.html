@@ -777,6 +777,7 @@
   @media (max-width: 900px) {
     #app { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) var(--sheeth, 42vh); height:100%; }
     #app.sheet-big { --sheeth:72vh; } #app.sheet-small { --sheeth:88px; }
+    #app.sheet-pick { --sheeth:140px; } /* 지도에서 헥스를 고르는 동안 (지금 할 일 줄 + 탭이 보일 만큼) */
     header { grid-column:1; }
     main { grid-row:2; grid-column:1; }
     #right { display:flex !important; position:static !important; grid-row:3; grid-column:1; max-height:none; border-left:none; border-top:2px solid var(--accent); box-shadow:none; z-index:auto; }
