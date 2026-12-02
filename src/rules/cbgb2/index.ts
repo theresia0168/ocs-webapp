@@ -84,7 +84,7 @@ import { strategicFeature } from './strategic';
 import { DORA_CMD, doraAfterBarrage, doraBarrageBlocked, doraColumn, doraDeploy, doraOrientBlocked, doraTodo, RAILGUN_CMD, railGunMove, railGunsFeature, railGunTodo } from './railGuns';
 import { cbPlanMainEffort, cbRailCapOf, cbSeaCapOf, cbSupplyCaches, MAIN_EFFORT_CMD, mainEffortTodo, supplyTableFeature } from './supplyTable';
 import { tankCorpsFeature } from './tankCorps';
-import { cbVictory, placeVpFeature } from './victory';
+import { cbVictory, placeVpFeature, attackLossDeclared } from './victory';
 export { placeVpCount, placeVpFeature } from './victory';
 import { tk24Feature } from './tk24';
 import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, ARRIVAL_SOUTH_CMD, arrivalSupplyPlaced, arrivalSupplyProblem, arrivalAuto, arrivalDecline, arrivalsBlock, arrivalExit, arrivalsFeature, arrivalsTodo, arrivalToSouthBox, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits, setArrivalSouthBox } from './arrivals';
@@ -239,7 +239,7 @@ export const CBGB2_RULES: GameRules = {
   airRebuildBlocked: guardsAirRebuildBlocked, // 3.4e
   rebuildHqHexes: stalinRebuildHq, // 4.5
   missionBlocked: (s, m) => redAirBlocked(s, m) ?? mmdBlocked(s, m) ?? rivalsMissionBlocked(s, m) ?? hipShootInLimitedFlight(s, m), // 3.4b, 3.4c·d, 2.6b, 선택 6.2f
-  onCombatDeclared: rivalsOnCombat, // 2.6b
+  onCombatDeclared: (s, info) => { const r = rivalsOnCombat(s, info); attackLossDeclared(s, info.attackers); return r; }, // 2.6b, 6.2 공격 손실 점수
   airDrop: { targetBlocked: (s, side, hex) => { const map = cbMap(); return map ? sovietDropBlocked(s, { map, rules: CBGB2_RULES }, side, hex) : null; } }, // 3.4f
   rebuildBlocked: moscowRebuildBlocked, // 4.7c
   hqServes: axisHqServes, hqServesNote: AXIS_HQ_NOTE, // 2.6a

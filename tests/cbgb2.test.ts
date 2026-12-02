@@ -2434,6 +2434,29 @@ describe('6.2 Kharkov 1942 — 한 번이라도 점령한 하리코프 헥스', 
     for (const h of ['EatG A12.02', 'EatG A14.02', 'EatG A14.01']) { expect(map.hex(h)!.features.settlement, h).toBe('minorCity'); expect(map.hex(h)!.terrains.includes('swamp'), h).toBe(false); }
     expect((s.scenario as any).placeVp.manual.some((m: string) => /폴타바/.test(m))).toBe(false);
     expect(s.log.some((l) => /드네프로페트롭스크 헥스 .* 점령 — \+1 VP/.test(l))).toBe(true);
+    // 공격하다 잃은 추축 RE: 선언 때 적어 두고, 잃은 만큼 더해 3 RE마다 독일 −1
+    {
+      const t = build('cbgb2-cb-6-2');
+      const base = placeVpCount(t, ctx).vp.axis;
+      const atk = t.units.filter((u) => u.side === 'axis' && onMap(u) && u.kind === 'combat' && u.steps > 1 && u.stepsLost === 0 && u.re >= 3).slice(0, 2);
+      expect(atk.length).toBe(2);
+      CBGB2_RULES.onCombatDeclared!(t, { hex: 'EatG A30.18', overrun: false, attackers: atk, defenders: [] });
+      expect(placeVpCount(t, ctx).vp.axis).toBe(base); // 아직 잃은 것이 없다
+      atk[0]!.stepsLost = 2; // 2 RE
+      atk[1]!.stepsLost = 1; // 1 RE → 합 3
+      const c2 = placeVpCount(t, ctx);
+      expect(c2.vp.axis).toBe(base - 1);
+      expect(c2.lines.some((l) => /공격하다 잃은 3 RE/.test(l))).toBe(true);
+      feat.onStepEnter!(t); // 단계가 바뀌면 합계로 굳는다
+      expect(cbMarkers(t).attackLoss).toMatchObject({ re: 3, open: [] });
+      atk[0]!.stepsLost = 3; // 그 뒤의 손실(공격이 아님)은 세지 않는다
+      expect(placeVpCount(t, ctx).vp.axis).toBe(base - 1);
+      // 소련의 공격은 세지 않는다
+      const sv2 = t.units.filter((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat').slice(0, 1);
+      CBGB2_RULES.onCombatDeclared!(t, { hex: 'EatG A30.18', overrun: false, attackers: sv2, defenders: [] });
+      expect(cbMarkers(t).attackLoss!.open).toEqual([]);
+      expect(t.scenario && (t.scenario as any).placeVp.manual.some((m: string) => /공격하다 잃은/.test(m))).toBe(false);
+    }
     // 다른 시나리오에서는 아무 일도 없다
     const o = build('cbgb2-gbii-5-1');
     feat.onStepEnter!(o);
@@ -2447,7 +2470,7 @@ describe('6.2 Kharkov 1942의 승리 점수 (차지한 곳 부분 합계)', () =
     const r0 = CBGB2_RULES.victory!.evaluate(s, ctx);
     expect(r0.verdict).toMatch(/부분 합계/);
     expect(r0.winner).toBeUndefined();
-    expect(r0.lines.join(' / ')).toMatch(/공격하다 잃은 추축 3 RE마다 −1/);
+    expect(r0.lines.join(' / ')).toMatch(/공격하다 잃은 0 RE/);
     expect(usesStrategic(s)).toBe(false);
     // 독일 유닛을 이쥼에: 보급선이 있으면 5, 없으면 2
     const before = placeVpCount(s, ctx).vp.axis;

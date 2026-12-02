@@ -10,7 +10,7 @@ import { logp } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { inTraceSupply, supplyCoverage } from '../../engine/supply';
-import type { Side } from '../../engine/units';
+import type { Side, Unit } from '../../engine/units';
 import { axisVpCities, holder, updateControl } from './control';
 import { cbMarkers, cbPeek, cbScenario } from './state';
 import type { CbFeature } from './feature';
@@ -69,6 +69,35 @@ function cityVictory(s: GameState): { lines: string[]; verdict: string; winner: 
   };
 }
 
+// ---------------- 공격하다 잃은 RE (placeVp.attackLoss — 6.2: 추축 3 RE마다 −1) ----------------
+// 전투를 선언할 때 공격 유닛의 RE를 적어 두고, 다음 전투 선언이나 단계가 바뀔 때 그 유닛들이 잃은 RE를 더한다.
+// 가정: 한 스텝 = 1 RE (여러 스텝 유닛), 한 스텝 유닛은 제거될 때 제 RE. 공격 유닛이 그 전투의 후퇴로 잃은 것도 센다.
+const reNow = (u: Unit): number => (u.dead ? 0 : u.steps > 1 ? Math.max(0, u.re - u.stepsLost) : u.re);
+function attackLossOpen(s: GameState): number {
+  let n = 0;
+  for (const o of cbPeek(s)?.attackLoss?.open ?? []) { const u = s.units.find((x) => x.id === o.id); n += Math.max(0, o.re - (u ? reNow(u) : 0)); }
+  return n;
+}
+/** 열어 둔 공격의 손실을 합계에 넣고 닫는다 */
+function attackLossSettle(s: GameState): void {
+  const al = cbPeek(s)?.attackLoss;
+  if (!al?.open?.length) return;
+  const lost = attackLossOpen(s);
+  const st = cbMarkers(s).attackLoss!;
+  st.re += lost; st.open = [];
+  if (lost) logp(s, `승리 점수: 공격하다 잃은 RE ${lost} (합계 ${st.re})`);
+}
+/** 전투 선언 때 (엔진 훅 onCombatDeclared에서 부른다): 그 진영의 공격이면 공격 유닛의 RE를 적어 둔다 */
+export function attackLossDeclared(s: GameState, attackers: Unit[]): void {
+  const cfg = cbScenario(s)?.placeVp?.attackLoss;
+  if (!cfg || !attackers.length || attackers[0]!.side !== cfg.side) return;
+  attackLossSettle(s);
+  const st = (cbMarkers(s).attackLoss ??= { re: 0 });
+  st.open = attackers.map((u) => ({ id: u.id, re: reNow(u) }));
+}
+/** 지금까지 공격하다 잃은 RE (열려 있는 공격 포함) */
+export const attackLossRe = (s: GameState): number => (cbPeek(s)?.attackLoss?.re ?? 0) + attackLossOpen(s);
+
 /** 차지한 곳으로 세는 승리 점수 (시나리오의 placeVp) — 자동으로 셀 수 있는 부분만 */
 export function placeVpCount(s: GameState, ctx: { map: MapData; rules: GameRules }): { vp: Record<Side, number>; lines: string[] } {
   const pv = cbScenario(s)!.placeVp!;
@@ -96,6 +125,11 @@ export function placeVpCount(s: GameState, ctx: { map: MapData; rules: GameRules
   }
   // 6.2: 24 전차 군단을 증원 페이즈에 값을 치르고 들여왔으면 소련 −2
   if (cbPeek(s)?.tk24?.used === 'bought') { vp.allied -= 2; lines.push('소련 −2 VP: 24 전차 군단을 증원 페이즈에 투입'); }
+  if (pv.attackLoss) {
+    const re = attackLossRe(s), n = Math.floor(re / pv.attackLoss.per) * pv.attackLoss.vp;
+    vp[pv.attackLoss.side] += n;
+    lines.push(`${pv.attackLoss.side === 'axis' ? '독일' : '소련'} ${n} VP: 공격하다 잃은 ${re} RE (${pv.attackLoss.per} RE마다 ${pv.attackLoss.vp})`);
+  }
   lines.push('자동으로 세지 않는 것 — 직접 더하거나 빼세요:', ...pv.manual.map((m) => `· ${m}`));
   return { vp, lines };
 }
@@ -107,6 +141,7 @@ export function placeVpCount(s: GameState, ctx: { map: MapData; rules: GameRules
 export const placeVpFeature: CbFeature = {
   name: '시나리오 승리 점수 — 한 번이라도 점령한 헥스',
   onStepEnter(s) {
+    attackLossSettle(s);
     const t = cbScenario(s)?.placeVp?.taken;
     if (!t) return;
     const got = cbPeek(s)?.takenVp ?? [];

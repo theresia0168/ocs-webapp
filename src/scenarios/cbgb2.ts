@@ -106,10 +106,10 @@ const KHARKOV_42_VP = {
     ],
   },
   taken: { side: 'allied' as const, name: '하리코프·폴타바·드네프로페트롭스크', hexes: [...KHARKOV, ...POLTAVA, ...DNEPROPETROVSK], vp: 1 },
+  attackLoss: { side: 'axis' as const, per: 3, vp: -1 },
   manual: [
     '소련: 위 목표를 차지하지 못했어도 보급선 있는 소련 유닛과 ZOC로 둘러싸면 1 VP. 보급선 없이 차지한 곳의 1 VP는 "보급은 받은" 유닛일 때만',
     '독일: 도네츠 남쪽·A40.xx 서쪽에 보급선 있는 소련 유닛이 없으면 +10',
-    '독일: 공격하다 잃은 추축 3 RE마다 −1',
     '자동 승리: 소련이 보급선 있는 유닛으로 하리코프에서 나가는 철도를 모두 차지하거나 하리코프를 점령',
   ],
 };

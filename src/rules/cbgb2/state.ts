@@ -44,7 +44,7 @@ export interface CbScenarioInfo {
    * 게임 끝에 차지한 곳으로 세는 승리 점수 (예: 6.2). 헥스마다: 그 진영의 보급선 있는 유닛이 차지하면 vp, 차지했지만 보급선이 없으면 noTrace(없으면 0).
    * 자동으로 못 세는 항목은 manual에 적어 승리 창에 함께 보인다 — 그래서 합계는 '부분 합계'이고 승패는 내지 않는다
    */
-  placeVp?: { sides: Record<Side, Array<{ name: string; hexes: HexId[]; vp: number; noTrace?: number }>>; manual: string[]; /** 시나리오 동안 한 번이라도 점령하면 헥스마다 점수 (끝까지 지킬 필요 없음) */ taken?: { side: Side; name: string; hexes: HexId[]; vp: number } };
+  placeVp?: { sides: Record<Side, Array<{ name: string; hexes: HexId[]; vp: number; noTrace?: number }>>; manual: string[]; /** 시나리오 동안 한 번이라도 점령하면 헥스마다 점수 (끝까지 지킬 필요 없음) */ taken?: { side: Side; name: string; hexes: HexId[]; vp: number }; /** 공격하다 잃은 그 진영 RE마다의 점수 (per RE마다 vp) */ attackLoss?: { side: Side; per: number; vp: number } };
   /** 평소 보급원에 더하는 헥스 (시나리오 책의 'Supply Sources: Normal plus …') */
   extraSources?: Partial<Record<Side, HexId[]>>;
   /** 이 시나리오에는 주공(Schwerpunkt)이 없다 — 보급 상태 +2·철도 보너스 없음 (예: 7.9) */
@@ -132,6 +132,8 @@ export interface CbMarkers {
   tk24?: import('./tk24').Tk24;
   /** 시나리오 승리 점수: 한 번이라도 점령한 헥스 (placeVp.taken) */
   takenVp?: HexId[];
+  /** 시나리오 승리 점수: 공격하다 잃은 RE (placeVp.attackLoss) — open = 지금 공격 중인 유닛의 공격 전 RE, re = 지금까지 잃은 합 */
+  attackLoss?: { open?: Array<{ id: string; re: number }>; re: number };
   moscowFallen?: boolean;
   /** 4.7b: 모스크바가 한 번이라도 함락됐으면 파르티잔 공격은 끝 (소련이 되찾아도 계속) */
   partisanBan?: boolean;
