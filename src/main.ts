@@ -346,7 +346,7 @@ function introCard(n: Notice): string {
   return `<div class="ichips"><span class="ichip">${turnKo(sc.startTurn)} ~ ${turnKo(game.lastTurn)}</span><span class="ichip">첫 플레이어 <span class="schip ${sc.firstPlayer}">${SIDE_KO[sc.firstPlayer]}</span></span>${game.setupPhase ? `<span class="ichip">배치 ${order}</span>` : ''}</div>`
     + `<div class="isec">승리 조건</div><ul class="ilist">${sc.victory.map((v) => `<li>${rich(v)}</li>`).join('')}</ul>`
     + (special.length ? `<div class="isec">특별 규칙</div><ul class="ilist">${special.map((v) => `<li>${rich(v)}</li>`).join('')}${sc.special.length > 4 ? `<li class="muted">… 왼쪽 '시나리오' 칸에 ${sc.special.length - 4}개 더</li>` : ''}</ul>` : '')
-    + (game.setupPhase ? `<div class="inext">▶ 먼저 <b>게임 전 배치</b>: ${order} 순서로 ${game.aircraft.some((a) => a.setup) ? '지도 아래(또는 왼쪽 패널)의 배치 대기 항공기를 기지에 놓고, ' : ''}지상 유닛의 시작 모드(예비 등)를 정합니다</div>` : '');
+    + (game.setupPhase ? `<div class="inext">▶ 먼저 <b>게임 전 배치</b>: ${order} 순서로 ${game.aircraft.some((a) => a.setup) ? '판정 탭의 배치 창에서 배치 대기 항공기를 기지에 놓고, ' : ''}지상 유닛의 시작 모드(예비 등)를 정합니다</div>` : '');
 }
 
 /** Enter: 다음 단계 → 요약 → 다음 알림. skip: 요약으로. all: 모두 닫기 */
@@ -1628,7 +1628,7 @@ function modeMenu(u: Unit): { items: MenuItem[]; note?: string } {
  */
 function setupResizers(onLogDrag: () => void): void {
   const app = $('app');
-  const LIM = { left: [180, 600], right: [200, 640], log: [80, 0] } as const;
+  const LIM = { left: [180, 600], right: [320, 640], log: [80, 0] } as const; // 작업 패널(오른쪽)은 판정 카드가 들어가므로 320px 이상
   const apply = (k: 'left' | 'right' | 'log', v: number | null) => {
     const prop = k === 'left' ? '--leftw' : k === 'right' ? '--rightw' : '--logh';
     if (v === null) app.style.removeProperty(prop); else app.style.setProperty(prop, `${Math.round(v)}px`);
@@ -1731,7 +1731,7 @@ function renderTop(): void {
   if (game.over) {
     // 끝난 뒤에는 다음 턴의 단계 이름 대신 종료와 판정
     const v = ctx.rules.victory?.evaluate(game, ctx);
-    $('step').innerHTML = `<span class="todo">게임 종료</span> — ${esc(v?.verdict ?? '승리 조건으로 판정')} <span class="muted">(${Math.min(game.pos.turn, game.lastTurn)}턴까지 · 판정 내역은 왼쪽 시나리오 칸)</span>`;
+    $('step').innerHTML = `<span class="todo">게임 종료</span> — ${esc(v?.verdict ?? '승리 조건으로 판정')} <span class="muted">(${Math.min(game.pos.turn, game.lastTurn)}턴까지 · 판정 내역은 머리줄의 시나리오 단추)</span>`;
     ($('undo') as HTMLButtonElement).disabled = history.length === 0;
     return;
   }
@@ -1749,10 +1749,10 @@ function stepHint(id: string): string {
   const ph = phasingSide(game.pos);
   switch (id) {
     case 'weather': return hint(ctx.rules.weatherHint ?? '날씨는 자동 굴림 — 결과는 기록에');
-    case 'firstPlayer': return hint('굴림에서 이긴 쪽이 왼쪽 패널에서 먼저 할 진영을 고름');
+    case 'firstPlayer': return hint('굴림에서 이긴 쪽이 헥스·유닛 탭의 할 일에서 먼저 할 진영을 고름');
     case 'refit': {
       const n = ph ? game.aircraft.filter((a) => a.side === ph && !a.dead && !a.active && a.base && a.arrivesTurn === undefined).length : 0;
-      return hint(n ? `비활성 항공기 ${n}기 — 왼쪽 패널에서 기지별 '정비' (15.1)` : '정비할 비활성 항공기 없음 — 다음 단계로');
+      return hint(n ? `비활성 항공기 ${n}기 — 헥스·유닛 탭의 할 일에서 기지별 '정비' (15.1)` : '정비할 비활성 항공기 없음 — 다음 단계로');
     }
     case 'mv.breakout': {
       const n = ph ? game.units.filter((u) => u.side === ph && onMap(u) && !u.dead && u.outOfSupply).length : 0;
@@ -2191,7 +2191,7 @@ function renderActions(): void {
     const mv = canMoveAny();
     // 전투·공중전·손실 고르기 등 진행 중인 절차가 있으면 '할 일 없음'이 아니라 그 창에서
     const busy = (game.pending && game.pending.stage !== 'done') ? '전투' : game.airCombat ? '공중전' : (game.pendingLoss || game.pendingDisplace) ? '손실·이탈 고르기' : game.pendingReturn ? '귀환 기지 고르기' : game.pendingIntercept ? '요격 고르기' : '';
-    const head = busy ? `▶ ${busy} 진행 중 — 열린 창에서 결정하세요 (접었으면 창 머리를 눌러 펼침)`
+    const head = busy ? `▶ ${busy} 진행 중 — 판정 탭에서 결정하세요`
       : mv
       ? `▶ 움직일 유닛을 고르세요 (갈 수 있는 헥스가 파랗게) — 다 움직였으면 '다음 단계 ▶'`
       : st.groundMove ? `이 단계에 움직일 수 있는 유닛이 없습니다 — '다음 단계 ▶'` : `이 단계에서 할 일이 없습니다 — '다음 단계 ▶'`;
@@ -2808,7 +2808,7 @@ function renderMissionWindow(el: HTMLElement, m: NonNullable<GameState['lastMiss
   if (!m.done) {
     // 결정이 창 밖(아래 결정 칸·지도)에 있는 동안은 접힌 막대로 — 지도를 가리지 않게. 펼치면 지금까지의 경과
     const pi = game.pendingIntercept, pr = game.pendingReturn;
-    const now = pi?.stage === 'abort' ? '임무측: 남은 임무기로 계속할지 정하는 중 (아래 결정 칸)' : pi ? '방어측: 요격할지 정하는 중 (아래 결정 칸·지도의 경계 영공)' : pr ? '돌아갈 기지를 고르는 중 (지도의 초록 기지 또는 아래 결정 칸)' : '진행 중';
+    const now = pi?.stage === 'abort' ? '임무측: 남은 임무기로 계속할지 정하는 중 (판정 탭의 결정 칸)' : pi ? '방어측: 요격할지 정하는 중 (판정 탭의 결정 칸·지도의 경계 영공)' : pr ? '돌아갈 기지를 고르는 중 (지도의 초록 기지 또는 판정 탭의 결정 칸)' : '진행 중';
     if (missionOpen !== m.logFrom) {
       el.classList.add('folded');
       el.innerHTML = `<span class="foldt">${head} · ${esc(now)}</span>${btn('경과 보기', 'mopen')}`;
@@ -3320,11 +3320,12 @@ function renderCombatFight(): void {
   const flowBar = (cur: number, overrun: boolean) => `<div class="afflow">${FLOW.map((n, i) => `<span class="${i < cur ? 'done' : i === cur ? 'cur' : ''}">${i < cur ? '✓ ' : ''}${i === 6 && overrun ? '필수 전진' : n}</span>`).join('<i>›</i>')}</div>`;
   let flowHtml = '';
   const frame = (title: string, rule: string, status: string, left: string, zone: string, right: string, below: string, btns: string, fk: string) => {
-    const forced = !!pick; // 지도에서 고르는 중 (후퇴 도착지 등) — 창을 접어 지도를 보여 줌
-    const folded = forced || cbFoldKey === fk;
+    // 작업 패널 안이라 지도를 가리지 않음 — 지도에서 고르는 중(후퇴 도착지 등)에도 접지 않고 안내 한 줄만
+    const folded = cbFoldKey === fk;
     el.classList.toggle('folded', folded);
-    if (folded) { el.innerHTML = `<span class="foldt">⚔ ${title} · ${forced ? `지도에서 고르세요: ${esc(pick!.label)}` : status}</span>${forced ? btn('취소', 'cbpickcancel') : btn('펼치기', 'cbfold:open')}`; return; }
+    if (folded) { el.innerHTML = `<span class="foldt">⚔ ${title} · ${status}</span>${btn('펼치기', 'cbfold:open')}`; return; }
     el.innerHTML = `<div class="afh"><b>⚔ ${title}</b><span>${rule} <button class="foldbtn" data-act="cbfold:close" title="잠시 접어 두고 지도 보기">접기 ▾</button></span></div>`
+      + (pick ? `<div class="afstat">🗺 지도에서 고르세요: ${esc(pick.label)} ${btn('취소', 'cbpickcancel')}</div>` : '')
       + flowHtml
       + `<div class="afstat">${status}</div>`
       + `<div class="afgrid">${left}<div class="afzone">${zone}</div>${right}</div>` + below
@@ -3987,6 +3988,66 @@ function renderActivationWin(el: HTMLElement): void {
     + `<div class="swfoot">${why ? `<span class="swwhy">⚠ ${esc(why)}</span>` : ''}${btn('자동 선택', 'act:auto', '국적마다 굴림 수만큼 앞에서부터 활성')}<button class="primary" data-act="act:ok" ${why ? `disabled title="${esc(why)}"` : ''}>확정 → 게임 시작</button></div>`;
 }
 
+// ---- 작업 패널 (2026-12-02 화면 개편): 지도 위 창 대신 오른쪽 패널의 탭 — 판정 · 헥스·유닛 · 보급 · 기록 (+ QA) ----
+type WTab = 'judge' | 'place' | 'supply' | 'log' | 'qa';
+let wtab: WTab = 'place';
+/** 판정이 생겨 저절로 판정 탭으로 왔을 때 돌아갈 탭 (사용자가 직접 바꾸면 지움) */
+let wtabBack: WTab | null = null;
+let judgeWas = false, qaWas = false;
+function setWTab(t: WTab, auto = false): void {
+  if (!auto) wtabBack = null;
+  wtab = t;
+  document.querySelectorAll<HTMLElement>('#wtabs [data-wtab]').forEach((b) => { const on = b.dataset.wtab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+  document.querySelectorAll<HTMLElement>('#wbody .wpane').forEach((p) => p.classList.toggle('on', p.dataset.pane === t));
+  if (t === 'log') { const lg = document.getElementById('log'); if (lg) lg.scrollTop = lg.scrollHeight; }
+}
+/** 판정 탭에 보일 것이 있는가 (전투·공중전·알림·굴림·결정·손실 고르기·배치 창) */
+function judgeActive(): boolean {
+  const shown = (id: string) => { const e = document.getElementById(id); return !!e && !e.hidden && e.style.display !== 'none' && getComputedStyle(e).display !== 'none' && e.innerHTML.trim() !== ''; };
+  return ['cbfight', 'airfight', 'notice', 'rollGate', 'lossPick', 'pending', 'setupwin'].some(shown);
+}
+/** 렌더 뒤(그리고 창이 따로 바뀔 때) 탭·배지·한 줄 안내를 맞춤 */
+function syncWork(): void {
+  const on = judgeActive();
+  // 같은 값을 다시 쓰지 않음 — 판정 탭을 지켜보는 MutationObserver가 다시 불러 끝없이 도는 것을 막음
+  const empty = document.getElementById('judgeEmpty'); if (empty && empty.hidden !== on) empty.hidden = on;
+  if (on && !judgeWas && wtab !== 'judge') { wtabBack = wtab; setWTab('judge', true); }
+  else if (!on && judgeWas && wtab === 'judge' && wtabBack) { const b = wtabBack; wtabBack = null; setWTab(b, true); }
+  judgeWas = on;
+  const badge = document.getElementById('judgeBadge'); if (badge) badge.textContent = on && wtab !== 'judge' ? '!' : '';
+  // QA 점검 중이면 QA 탭 (처음 켜질 때 그 탭으로)
+  const qaOn = !document.getElementById('qaPanel')?.hidden;
+  const qb = document.querySelector<HTMLElement>('#wtabs [data-wtab="qa"]'); if (qb) qb.hidden = !qaOn;
+  if (qaOn && !qaWas && !on) setWTab('qa', true);
+  if (!qaOn && wtab === 'qa') setWTab('place', true);
+  qaWas = qaOn;
+  // 지금 할 일 한 줄: 할 일 칸의 첫 안내(▶) → 없으면 머리줄 단계
+  const nt = document.getElementById('nowText');
+  if (nt) {
+    // 할 일 칸의 첫 안내(▶·상륙 대기) → 머리줄 단계 안내(· …) → 단계 이름
+    const first = document.querySelector<HTMLElement>('#actions .pick, #actions .todo-alt b');
+    const hintEl = [...document.querySelectorAll<HTMLElement>('#step .rule')].find((e) => (e.textContent ?? '').trim().startsWith('·'));
+    const stepName = ($('step').firstChild?.textContent ?? '').trim();
+    const txt = (first?.textContent ?? '').replace(/^▶\s*/, '').trim() || (hintEl?.textContent ?? '').replace(/^\s*·\s*/, '').trim() || stepName;
+    if (nt.textContent !== txt) nt.textContent = txt;
+  }
+}
+/** 지도 아래 한 줄 기록 띠: 최근 기록 한 줄 (단계 구분선 빼고, 안개면 상대 비공개 줄 빼고) */
+function renderTicker(): void {
+  const el = document.getElementById('ticker'); if (!el) return;
+  const fv = replay ? null : viewerSide();
+  let line = '';
+  for (let i = game.log.length - 1; i >= 0 && i >= game.log.length - 40; i--) {
+    const l = game.log[i]!;
+    if (l.startsWith('→')) continue;
+    const o = game.logPriv?.[i];
+    if (fv && o && o !== fv) continue;
+    line = fogLogLine(l.trim(), fv); if (line) break;
+  }
+  el.hidden = !line || !!game.setupPhase;
+  if (line) el.innerHTML = `<span class="muted">최근</span><span class="tk">${esc(locText(line))}</span><span class="more">기록 ▸</span>`;
+}
+
 function render(): void {
   // 핫시트 차례 가림을 미룰지 먼저 정한다 — 앞 플레이어가 결과 알림을 보는 동안은 화면 전체를 그 시점으로
   { const nv = naturalViewer();
@@ -3999,7 +4060,7 @@ function render(): void {
   { let bar = document.getElementById('supFoldBar');
     if (pick?.fold) {
       if (!bar) { bar = document.createElement('div'); bar.id = 'supFoldBar'; document.querySelector('main')?.appendChild(bar); bar.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-fold="open"]')) { pick = null; render(); } }); }
-      bar.innerHTML = `▸ <b>보급원 고르기</b> — ${esc(pick.label)} <button data-fold="open">창 펼치기</button>`;
+      bar.innerHTML = `🗺 <b>지도에서 고르기</b> — ${esc(pick.label)} <button data-fold="open">그만</button>`;
       bar.hidden = false;
     } else if (bar) bar.hidden = true; }
   renderTop();
@@ -4047,6 +4108,8 @@ function render(): void {
   renderStackDock();
   renderLossPick();
   qa?.tick(game);
+  renderTicker();
+  syncWork();
   const vs = naturalViewer();
   // 가림을 미루는 중 (앞 플레이어가 결과 알림을 보는 중 — 화면은 앞 플레이어 시점 그대로). 알림을 다 보면 dismissNotice가 가림을 띄운다.
   // 그 사이 차례가 다시 바뀌면 기다릴 진영만 바꾸고, 앞 플레이어에게 돌아오면 가림 없이 그대로
@@ -5377,6 +5440,15 @@ async function main(): Promise<void> {
   rpBar.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.dataset.rp === 'seek') onReplayButton('seek', t.value); });
   $('zout').onclick = () => view.zoomCenter(1 / 1.4);
   $('zfit').onclick = () => view.fit();
+  // 작업 패널 탭·한 줄 기록 띠·시나리오 펼침 (2026-12-02 화면 개편)
+  document.querySelectorAll<HTMLElement>('#wtabs [data-wtab]').forEach((b) => { b.onclick = () => setWTab(b.dataset.wtab as WTab); });
+  setWTab('place', true);
+  $('ticker').onclick = () => setWTab('log');
+  $('scenBtn').onclick = () => { const p = $('scenPop'); p.hidden = !p.hidden; $('scenBtn').classList.toggle('on', !p.hidden); };
+  // 휴대폰: 아래 시트의 '지금 할 일' 줄을 누를 때마다 높이 — 보통 → 크게 → 작게
+  $('nowbar').onclick = () => { if (!window.matchMedia('(max-width: 900px)').matches) return; const app = $('app'); const big = app.classList.contains('sheet-big'), small = app.classList.contains('sheet-small'); app.classList.toggle('sheet-big', !big && !small); app.classList.toggle('sheet-small', big); };
+  // 창들이 렌더 밖에서 바뀌어도(굴림 애니메이션·알림 넘김) 탭·배지를 맞춤
+  { let queued = false; new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; syncWork(); }); }).observe($('judgePane'), { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); }
   // 휴대폰: 아래 탭으로 패널을 지도 위에 띄움 (같은 탭 다시 누르면 닫힘)
   const setTab = (tab: string) => {
     const app = $('app');

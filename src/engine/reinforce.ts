@@ -57,7 +57,7 @@ export function rollFirstPlayer(s: GameState, ctx?: Ctx): Side {
   const winner: Side = a > b ? 'axis' : 'allied';
   s.pos.firstPlayer = winner;
   logp(s, `첫 플레이어 결정: 추축 ${a}, 연합 ${b} → ${winner === 'axis' ? '추축' : '연합'}이 선택 (기본: 먼저 진행)`);
-  notify(s, `${ctx?.rules.turnName?.(s.pos.turn) ?? `${s.pos.turn}턴`} 첫 플레이어 결정 (2.3)`, [`추축 ${a} : 연합 ${b} → ${winner === 'axis' ? '추축' : '연합'}이 이김`, '이긴 쪽이 먼저 할지 나중에 할지 고름 (왼쪽 패널 버튼, 기본은 먼저)'], 'roll');
+  notify(s, `${ctx?.rules.turnName?.(s.pos.turn) ?? `${s.pos.turn}턴`} 첫 플레이어 결정 (2.3)`, [`추축 ${a} : 연합 ${b} → ${winner === 'axis' ? '추축' : '연합'}이 이김`, '이긴 쪽이 먼저 할지 나중에 할지 고름 (헥스·유닛 탭의 할 일 버튼, 기본은 먼저)'], 'roll');
   return winner;
 }
 

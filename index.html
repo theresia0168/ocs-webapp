@@ -610,7 +610,7 @@
   #stackDock canvas { display:block; cursor:pointer; border-radius:4px; }
   #stackDock canvas:hover { background:rgba(255,222,59,.18); }
   /* QA 점검 칸 (지도 왼쪽 위) */
-  body.supfold #cbfight, body.supfold #airfight, body.supfold #pending, body.supfold #lossPick, body.supfold #qaPanel { display:none !important; }
+  /* (지도에서 고르는 동안 창을 숨기던 규칙은 작업 패널로 옮기며 없앰 — 2026-12-02) */
   #supFoldBar { position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:6; max-width:min(92vw, 720px); background:#1d2a22; color:#fff; border:2px solid #ff7a2e; border-radius:10px; padding:8px 12px; font-size:14px; box-shadow:0 4px 14px rgba(0,0,0,.35); }
   #supFoldBar button { margin-left:8px; }
   #qaPanel { position:absolute; left:12px; top:12px; z-index:3; /* 게임 창(결정·알림·굴림·전투)이 위로 */ width:min(360px, calc(100% - 24px), calc(100vw - 24px)); max-height:calc(100% - 24px); overflow-y:auto; overscroll-behavior:contain; background:rgba(24,27,32,.97); border:1px solid #4a505b; border-radius:10px; padding:8px 10px; box-shadow:0 8px 24px rgba(0,0,0,.5); font-size:13px; color:var(--ink); }
@@ -684,6 +684,65 @@
     #pending { bottom:8px; left:8px; right:8px; max-width:none; }
     #zoombar { bottom:8px; right:8px; }
   }
+
+  /* ===== 화면 배치 개편 (2026-12-02): 지도 + 오른쪽 작업 패널 하나 — 판정·알림·굴림·결정 창은 패널의 '판정' 탭에 카드로 ===== */
+  #app { grid-template-rows:auto minmax(0,1fr); grid-template-columns:minmax(0,1fr) var(--rightw, 380px); }
+  header { grid-column:1/3; }
+  main { grid-row:2; grid-column:1; }
+  #right { grid-row:2; grid-column:2; display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+  #nowbar { flex:none; padding:6px 10px 7px; background:#1c2a3a; border-bottom:1px solid var(--line); font-size:13px; color:#fff; line-height:1.4; max-height:4.6em; overflow:hidden; }
+  #nowbar .k { display:block; font-size:10.5px; color:#9cc3ea; font-weight:700; letter-spacing:.04em; }
+  #wtabs { display:flex; flex:none; border-bottom:1px solid var(--line); }
+  #wtabs button { flex:1; background:none; border:none; border-bottom:2px solid transparent; border-radius:0; padding:7px 0; color:var(--muted); font-size:13px; position:relative; }
+  #wtabs button:hover { background:#262a31; }
+  #wtabs button.on { color:#fff; border-bottom-color:var(--accent); font-weight:600; }
+  #wtabs button b { position:absolute; top:2px; right:6px; background:var(--accent); color:#111; font-size:10px; border-radius:8px; padding:0 5px; line-height:15px; }
+  #wtabs button b:empty { display:none; }
+  #wtabs button[hidden] { display:none; }
+  #wbody { flex:1; min-height:0; position:relative; }
+  .wpane { position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; display:none; }
+  .wpane.on { display:block; }
+  #judgePane.on { display:flex; flex-direction:column; gap:8px; padding:8px; }
+  #logPane.on { display:flex; flex-direction:column; }
+  #right section { max-height:none !important; flex:none; }
+  #right #selsec { overflow:visible !important; }
+  #logdock { grid-row:auto; grid-column:auto; height:auto !important; flex:1; min-height:0; border-top:none; }
+  #logdock.collapsed #log { display:block; } #logfold { display:none; }
+  #log .lline { white-space:normal; }
+  #judgeEmpty { color:var(--muted); font-size:12.5px; padding:18px 8px; text-align:center; line-height:1.6; }
+  /* 지도 위에 띄우던 창 → 패널 안 카드 (크기·자리는 패널이 정함) */
+  #judgePane :is(#cbfight, #airfight, #notice, #rollGate, #lossPick, #setupwin, #pending) { position:relative !important; inset:auto !important; left:auto !important; top:auto !important; bottom:auto !important; right:auto !important; transform:none !important; width:auto !important; max-width:none !important; max-height:none !important; margin:0 !important; z-index:auto !important; animation:none; flex:none; }
+  #judgePane :is(#cbfight, #airfight) { padding:10px; border-radius:10px; overflow:visible; gap:8px; }
+  #judgePane :is(#cbfight, #airfight) .afh { flex-wrap:wrap; } #judgePane :is(#cbfight, #airfight) .afh b { font-size:16px; } #judgePane :is(#cbfight, #airfight) .afh span { font-size:11.5px; }
+  /* 공격측(임무측) 위 · 판정 가운데 · 방어측 아래 */
+  #judgePane :is(#cbfight, #airfight) .afgrid { grid-template-columns:minmax(0,1fr); gap:8px; }
+  #judgePane :is(#cbfight, #airfight) .afside.right .afroster { justify-content:flex-start; } #judgePane :is(#cbfight, #airfight) .afside.right h4 { text-align:left; }
+  #judgePane :is(#cbfight, #airfight) .afc { width:58px; height:58px; }
+  #judgePane :is(#cbfight, #airfight) .afduel .afc { width:78px; height:78px; }
+  #judgePane :is(#cbfight, #airfight) .afbtns { position:sticky; bottom:-10px; z-index:2; background:#1b1e23; margin:2px -10px -10px; padding:8px 10px; border-top:1px solid var(--line); border-radius:0 0 10px 10px; }
+  #judgePane .foldbtn { display:none !important; }
+  #judgePane :is(#cbfight, #airfight).folded { flex-direction:row; flex-wrap:wrap; }
+  #judgePane #pending { display:none; }
+  #judgePane #notice .nf, #judgePane #rollGate .nf { position:sticky; bottom:-10px; }
+  #qaPane #qaPanel { position:relative !important; inset:auto !important; left:auto !important; top:auto !important; width:auto !important; max-width:none !important; max-height:none !important; box-shadow:none; border:none; border-radius:0; }
+  /* 지도 위에는 확대 단추·기록 한 줄 띠·지도 고르기 안내만 */
+  #ticker { position:absolute; left:12px; right:60px; bottom:12px; z-index:3; display:flex; gap:8px; align-items:center; background:rgba(24,26,31,.9); border:1px solid #3a3f48; border-radius:8px; padding:4px 10px; font-size:12.5px; color:#cfd4dc; cursor:pointer; overflow:hidden; white-space:nowrap; }
+  #ticker[hidden], #stackDock:not([hidden]) ~ #ticker, body.replaying #ticker { display:none; }
+  #ticker .tk { overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0; }
+  #ticker .muted { flex:none; } #ticker .more { color:#5d9ad4; flex:none; }
+  #scenPop { position:absolute; right:12px; top:8px; z-index:7; width:min(340px, calc(100% - 24px)); max-height:calc(100% - 16px); overflow-y:auto; background:rgba(28,31,36,.98); border:1px solid #4a505b; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+  #scenPop[hidden] { display:none; }
+  #scenBtn.on { background:#2f5d8a; border-color:#5d9ad4; }
+  @media (max-width: 900px) {
+    #app { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) var(--sheeth, 42vh); height:100%; }
+    #app.sheet-big { --sheeth:72vh; } #app.sheet-small { --sheeth:88px; }
+    header { grid-column:1; }
+    main { grid-row:2; grid-column:1; }
+    #right { display:flex !important; position:static !important; grid-row:3; grid-column:1; max-height:none; border-left:none; border-top:2px solid var(--accent); box-shadow:none; z-index:auto; }
+    #logdock { display:flex !important; position:static !important; height:auto !important; box-shadow:none; border-top:none; }
+    #nowbar { cursor:pointer; } #nowbar::before { content:''; display:block; width:40px; height:4px; border-radius:2px; background:#556; margin:0 auto 4px; }
+    #ticker { right:52px; bottom:8px; }
+  }
 </style>
 </head>
 <body>
@@ -695,14 +754,11 @@
     <button id="chartBtn" title="차트: 전투 결과표·지형 효과표·포격표 등 (C)">차트</button>
     <span id="netStatus" hidden></span>
     <div id="step">불러오는 중…</div>
+    <button id="scenBtn" title="시나리오·점수·예비 마커">시나리오 ▾</button>
     <button id="undo" title="Ctrl+Z">되돌리기</button>
     <button id="next" class="primary" title="N">다음 단계 ▶</button>
     <button id="fit">전체 보기</button>
   </header>
-  <aside id="left"><div class="rsz rsz-left" data-rsz="left" title="끌어서 왼쪽 패널 폭 조절 (두 번 누르면 기본값)"></div>
-    <section id="actsec" data-tab="actions"><h2>지금 할 일</h2><div id="actions"></div><div id="tools"></div></section>
-    <section id="scensec" data-tab="actions"><h2>시나리오</h2><div id="scen"></div></section>
-  </aside>
   <main><canvas id="map"></canvas><div id="stackDock" hidden></div><div id="zoombar"><button id="zmulti" title="여러 개 고르기: 켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭과 같음)" aria-label="여러 개 고르기" aria-pressed="false">☑</button><button id="viewBtn" title="지도 표시 켜고 끄기 (V)" aria-label="지도 표시 켜고 끄기" aria-expanded="false">👁</button><button id="chipLevel" aria-label="카운터 상태 표시 양">◉</button><span class="zsep" aria-hidden="true"></span><button id="zin" title="확대 (+)" aria-label="확대">+</button><button id="zout" title="축소 (-)" aria-label="축소">−</button><button id="zfit" title="전체 보기 (0)" aria-label="전체 보기">⤢</button></div><div id="viewMenu" hidden role="dialog" aria-label="지도 표시">
     <div class="vmh">보기·설정 <span>(V)</span></div>
     <div class="vmsec">겹쳐 칠하기</div>
@@ -728,17 +784,22 @@
       <div><i class="sw" style="background:rgba(240,200,40,.5)"></i>사령부 보급 범위 · 노란 테두리 = 고른 것</div>
       <div><i class="sw" style="background:#b00020"></i>스택 초과 (빨간 점선 + RE)</div>
     </details>
-  </div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="replayBar" hidden></div><div id="flash"></div><div id="pending"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div><div id="lossPick" hidden role="dialog" aria-live="polite"></div><div id="setupwin" hidden role="dialog" aria-live="polite"></div><div id="qaPanel" hidden role="complementary" aria-label="QA 점검"></div></main>
-  <section id="logdock" data-tab="log"><div class="rsz rsz-log" data-rsz="log" title="끌어서 기록 칸 높이 조절 (두 번 누르면 기본값)"></div><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logExport" title="기록(게임 로그 + 채팅)을 글 파일로 내려받기">⤓ 내보내기</button><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div><div id="chatbar" hidden><input id="chatIn" type="text" maxlength="300" placeholder="메시지 입력 후 Enter" autocomplete="off"><button id="chatSend" class="primary">보내기</button></div></section>
-  <aside id="right"><div class="rsz rsz-right" data-rsz="right" title="끌어서 오른쪽 패널 폭 조절 (두 번 누르면 기본값)"></div>
-    <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
-    <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)</h2><div id="units"></div></section>
-    <section id="supsec" data-tab="supply"><h2>보급</h2><div id="supply"></div></section>
+  </div><div id="replayBar" hidden></div><div id="flash"></div><div id="ticker" hidden title="최근 기록 — 누르면 기록 탭"></div><div id="scenPop" hidden><section id="scensec"><h2>시나리오</h2><div id="scen"></div></section></div></main>
+  <aside id="right"><div class="rsz rsz-right" data-rsz="right" title="끌어서 작업 패널 폭 조절 (두 번 누르면 기본값)"></div>
+    <div id="nowbar"><span class="k">지금 할 일</span><span id="nowText"></span></div>
+    <nav id="wtabs" role="tablist"><button data-wtab="judge" role="tab">판정<b id="judgeBadge"></b></button><button data-wtab="place" role="tab">헥스·유닛</button><button data-wtab="supply" role="tab">보급</button><button data-wtab="log" role="tab">기록</button><button data-wtab="qa" role="tab" hidden>QA</button></nav>
+    <div id="wbody">
+      <div class="wpane" id="judgePane" data-pane="judge"><div id="judgeEmpty">지금 판정할 것이 없습니다.<br>공격·포격·항공 임무·상륙을 시작하면 여기서 한 단계씩 진행합니다.</div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="pending"></div><div id="lossPick" hidden role="dialog" aria-live="polite"></div><div id="setupwin" hidden role="dialog" aria-live="polite"></div></div>
+      <div class="wpane" id="placePane" data-pane="place"><section id="actsec" data-tab="actions"><h2>할 일</h2><div id="actions"></div><div id="tools"></div></section>
+        <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
+        <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)</h2><div id="units"></div></section></div>
+      <div class="wpane" id="supplyPane" data-pane="supply"><section id="supsec" data-tab="supply"><h2>보급</h2><div id="supply"></div></section></div>
+      <div class="wpane" id="logPane" data-pane="log"><section id="logdock" data-tab="log"><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logExport" title="기록(게임 로그 + 채팅)을 글 파일로 내려받기">⤓ 내보내기</button><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div><div id="chatbar" hidden><input id="chatIn" type="text" maxlength="300" placeholder="메시지 입력 후 Enter" autocomplete="off"><button id="chatSend" class="primary">보내기</button></div></section></div>
+      <div class="wpane" id="qaPane" data-pane="qa"><div id="qaPanel" hidden role="complementary" aria-label="QA 점검"></div></div>
+    </div>
   </aside>
 </div>
-<nav id="mtabs" aria-label="패널">
-  <button data-mtab="">지도</button><button data-mtab="actions">할 일</button><button data-mtab="place">유닛<b id="mtabSel"></b></button><button data-mtab="supply">보급</button><button data-mtab="log">기록</button>
-</nav>
+
 <div id="tip"></div>
 <div id="ctxmenu"></div>
 <div id="dialog" hidden></div>
