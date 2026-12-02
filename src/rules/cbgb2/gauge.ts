@@ -6,6 +6,9 @@
 //   (GBII 7.1의 종점 11개를 철도 헥스변과 맞춰 확인).
 // 계산: 추축 가장자리 보급원에서 철도 헥스변을 따라 퍼지되, 종점 헥스에서 '소련 궤간 쪽' 이웃으로는 넘지 않는다. 닿은 헥스 = 독일 궤간.
 //   플레이 구역 밖의 철도로는 따라가지 않는다 (판 밖 지도로 돌아 들어가지 않게).
+//   종점과 소련 쪽 이웃 사이는 양쪽 방향 모두 막는다. 그런 다음 '막다른 가지'를 쳐 낸다: 보급원도 종점도 아닌데 이어진 곳이 하나뿐인 헥스를
+//   되풀이해 지운다 — 마커는 선의 한쪽 끝에만 놓이므로(예: GBII 7.1의 스몰렌스크–로슬라블 선은 로슬라블 쪽에만 '소련 쪽' 표시가 있다)
+//   다른 끝에서 그 선으로 들어간 것은 종점에 닿지 못하는 막다른 가지가 된다. 독일 궤간 = 보급원과 종점을 잇는 길 위의 헥스.
 // 아직 안 넣은 것: 궤간에 따른 철도 수송 제한(엔진의 철도망에 조건을 거는 훅 필요), 철도 공병의 궤간 전환, 1.12f 드네프르 다리,
 //   2.6f 노획 열차의 독일 궤간 진입 금지. 그래서 지금은 어디에도 연결하지 않았다 — 계산이 맞는지 먼저 본다.
 
@@ -62,7 +65,7 @@ export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRule
   if (hit) return hit;
   const { map } = ctx;
   const cut = new Set<string>();
-  for (const h of heads) for (const n of h.soviet) cut.add(`${h.hex}>${n}`);
+  for (const h of heads) for (const n of h.soviet) { cut.add(`${h.hex}>${n}`); cut.add(`${n}>${h.hex}`); }
   const onRail = (h: HexId) => map.neighbors(h).some((n) => map.side(h, n)?.railroad);
   const start = ctx.rules.supplySources(s, map, 'axis').filter((h) => !!map.hex(h) && onRail(h) && !cbOutsideArea(h, s));
   const seen = new Set<HexId>(start), q = [...start];
@@ -73,6 +76,19 @@ export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRule
       seen.add(n); q.push(n);
     }
   }
+  // 막다른 가지 치기: 보급원·종점이 아니면서 이어진 곳이 하나 이하인 헥스를 되풀이해 지운다
+  const keep = new Set<HexId>([...start, ...heads.map((h) => h.hex)]);
+  const links = (h: HexId) => map.neighbors(h).filter((n) => seen.has(n) && !!map.side(h, n)?.railroad && !cut.has(`${h}>${n}`));
+  const leaves = [...seen].filter((h) => !keep.has(h) && links(h).length <= 1);
+  while (leaves.length) {
+    const h = leaves.pop()!;
+    if (!seen.has(h)) continue;
+    const nb = links(h);
+    seen.delete(h);
+    for (const n of nb) if (!keep.has(n) && links(n).length <= 1) leaves.push(n);
+  }
+  // 어디에도 이어지지 않은 보급원은 뺀다 (가장자리의 소련 궤간 선 위 보급원)
+  for (const h of start) if (!links(h).length && !heads.some((x) => x.hex === h)) seen.delete(h);
   memo.set(s, seen);
   return seen;
 }

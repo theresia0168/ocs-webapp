@@ -4010,6 +4010,11 @@ describe('Case Blue + GBII 시나리오', () => {
     // 종점 헥스는 독일 궤간이고, 그 너머 소련 쪽 이웃과 모스크바는 아니다
     for (const h of heads) expect(ge.has(h.hex), h.hex).toBe(true);
     expect(ge.has('GB B15.23')).toBe(false);
+    // 스몰렌스크–로슬라블 선은 로슬라블(B16.10) 쪽에만 '소련 쪽' 표시가 있다 — 스몰렌스크에서 들어가도 막다른 가지라 독일 궤간이 아니다
+    for (const h of heads) for (const n of h.soviet) expect(ge.has(n), `${h.hex}>${n}`).toBe(false);
+    expect(ge.has('GB B15.14')).toBe(false);
+    // 독일 궤간 위에 선 소련 유닛이 없다
+    expect(s.units.filter((u) => u.side === 'allied' && !u.dead && !!u.hex && ge.has(u.hex)).length).toBe(0);
     expect(MOSCOW.some((h) => ge.has(h))).toBe(false);
     // 독일 궤간은 철도망의 일부일 뿐이다 (판 밖 지도로 돌아 들어가 전부가 되지 않는다)
     const railHexes = hexes.filter((h) => h.id.startsWith('GB ') && map.neighbors(h.id).some((n) => map.side(h.id, n)?.railroad)).length;
