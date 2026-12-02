@@ -98,6 +98,36 @@ export function attackLossDeclared(s: GameState, attackers: Unit[]): void {
 /** 지금까지 공격하다 잃은 RE (열려 있는 공격 포함) */
 export const attackLossRe = (s: GameState): number => (cbPeek(s)?.attackLoss?.re ?? 0) + attackLossOpen(s);
 
+/**
+ * 자동 승리 (placeVp.autoWin — 6.2: 소련이 하리코프를 점령하거나, 하리코프에서 나가는 철도를 보급선 있는 유닛으로 모두 차지).
+ * 가정: '점령' = 도시의 모든 헥스를 그 진영이 차지 (마지막으로 들어간 쪽). '나가는 철도를 모두 차지' = 도시 헥스에서 철도를 따라
+ *   어느 진영의 보급원(지도 가장자리)에도 닿지 못함 — 보급선 있는 그 진영 전투 유닛이 있는 헥스는 지나지 못한다고 보고 따진다.
+ * 돌려주는 것: 자동 승리의 이유 (없으면 null)
+ */
+export function autoWinReason(s: GameState, ctx: { map: MapData; rules: GameRules }): string | null {
+  const aw = cbScenario(s)?.placeVp?.autoWin;
+  if (!aw) return null;
+  const who = aw.side === 'axis' ? '독일' : '소련';
+  if (aw.hexes.every((h) => holder(s, h) === aw.side)) return `${who}이 ${aw.name}의 모든 헥스를 차지`;
+  const cov = supplyCoverage(s, ctx, aw.side);
+  const block = new Set<HexId>();
+  for (const u of s.units) if (u.side === aw.side && !u.dead && u.hex && (u.kind === 'combat' || u.kind === 'artillery' || u.kind === 'hq') && inTraceSupply(s, ctx, u, cov)) block.add(u.hex);
+  const goals = new Set<HexId>([...ctx.rules.supplySources(s, ctx.map, 'axis'), ...ctx.rules.supplySources(s, ctx.map, 'allied')]);
+  const seen = new Set<HexId>(aw.hexes.filter((h) => !block.has(h))), q = [...seen];
+  let rails = false;
+  while (q.length) {
+    const h = q.pop()!;
+    if (goals.has(h)) return null; // 열린 철도가 하나라도 있다
+    for (const n of ctx.map.neighbors(h)) {
+      if (!ctx.map.side(h, n)?.railroad) continue;
+      rails = true;
+      if (seen.has(n) || block.has(n)) continue;
+      seen.add(n); q.push(n);
+    }
+  }
+  return rails || !seen.size ? `${who}이 보급선 있는 유닛으로 ${aw.name}에서 나가는 철도를 모두 차지` : null;
+}
+
 /** 차지한 곳으로 세는 승리 점수 (시나리오의 placeVp) — 자동으로 셀 수 있는 부분만 */
 export function placeVpCount(s: GameState, ctx: { map: MapData; rules: GameRules }): { vp: Record<Side, number>; lines: string[] } {
   const pv = cbScenario(s)!.placeVp!;
@@ -172,7 +202,12 @@ export const cbVictory: NonNullable<GameRules['victory']> = {
   evaluate(s, ctx) {
     if (cbScenario(s)?.hexVictory) return hexVictory(s, ctx);
     if (cbScenario(s)?.cityVictory) return cityVictory(s);
-    if (cbScenario(s)?.placeVp) { const c = placeVpCount(s, ctx); return { lines: c.lines, verdict: `부분 합계 — 독일 ${c.vp.axis} : 소련 ${c.vp.allied} VP (나머지 항목은 직접)` }; }
+    if (cbScenario(s)?.placeVp) {
+      const c = placeVpCount(s, ctx);
+      const aw = cbScenario(s)!.placeVp!.autoWin, why = autoWinReason(s, ctx);
+      if (aw && why) return { lines: [`자동 승리 조건 충족: ${why} (게임 끝의 상태로 판정 — 지금 상태 기준)`, ...c.lines], verdict: `${aw.side === 'axis' ? '독일' : '소련'} 자동 승리`, winner: aw.side };
+      return { lines: c.lines, verdict: `부분 합계 — 독일 ${c.vp.axis} : 소련 ${c.vp.allied} VP (나머지 항목은 직접)` };
+    }
     if (usesStrategic(s)) {
       // 5.0 전략 승리: 2점 이상 앞서야 승리
       const t = strategicTotals(s);

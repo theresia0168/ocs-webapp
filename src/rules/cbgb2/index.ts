@@ -85,7 +85,7 @@ import { DORA_CMD, doraAfterBarrage, doraBarrageBlocked, doraColumn, doraDeploy,
 import { cbPlanMainEffort, cbRailCapOf, cbSeaCapOf, cbSupplyCaches, MAIN_EFFORT_CMD, mainEffortTodo, supplyTableFeature } from './supplyTable';
 import { tankCorpsFeature } from './tankCorps';
 import { cbVictory, placeVpFeature, attackLossDeclared } from './victory';
-export { placeVpCount, placeVpFeature } from './victory';
+export { placeVpCount, placeVpFeature, autoWinReason } from './victory';
 import { tk24Feature } from './tk24';
 import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, ARRIVAL_SOUTH_CMD, arrivalSupplyPlaced, arrivalSupplyProblem, arrivalAuto, arrivalDecline, arrivalsBlock, arrivalExit, arrivalsFeature, arrivalsTodo, arrivalToSouthBox, arrivalTargets, isArrivalPick, setArrivalEntryHexes, setArrivalLimits, setArrivalSouthBox } from './arrivals';
 import { cbLimitedEntries } from './entry';
