@@ -102,6 +102,7 @@ export { cbPlayArea, setCbPlayArea } from './area';
 export { CB_GROUND, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain, type CbWeather } from './weather';
 export { RAILGUN_CMD, railGunMove, railGunTargets, railGunTodo, railGunsReady, DORA_CMD, DORA_TURNS, doraProblem, doraDeploy, doraTodo, doraBarrageBlocked } from './railGuns';
 export { cbSupplyCaches } from './supplyTable';
+export { cbGermanGauge, railheadsFromMarks } from './gauge';
 export { cbFullCampaign, cbMainEffortNext, cbMainEffortOf, mainEffortTodo, MAIN_EFFORT_CMD, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbEconomyMods, baskunchakLine } from './supplyTable';
 export { artyRebuildProblem, truckLossProblem, cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, secondReplProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';

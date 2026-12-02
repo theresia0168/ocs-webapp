@@ -132,6 +132,8 @@ export interface CbMarkers {
   tk24?: import('./tk24').Tk24;
   /** 시나리오 승리 점수: 한 번이라도 점령한 헥스 (placeVp.taken) */
   takenVp?: HexId[];
+  /** 1.12b 독일 철도 종점: 헥스와, 그 헥스에서 넘어가지 못하는(소련 궤간 쪽) 이웃 — gauge.ts */
+  railheads?: Array<{ hex: HexId; soviet: HexId[] }>;
   /** 시나리오 승리 점수: 공격하다 잃은 RE (placeVp.attackLoss) — open = 지금 공격 중인 유닛의 공격 전 RE, re = 지금까지 잃은 합 */
   attackLoss?: { open?: Array<{ id: string; re: number }>; re: number };
   moscowFallen?: boolean;

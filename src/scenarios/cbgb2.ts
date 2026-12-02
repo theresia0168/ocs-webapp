@@ -17,6 +17,7 @@ import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, typ
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
 import { FREE_SETUP_BOX, freeRuleFromLabel, type FreeRule, TK24_UNITS, CB_PORTS, GUARDS_AIR, KOR_BNS, RONA_BNS, TRAINS, isMmd, KHARKOV, POLTAVA, DNEPROPETROVSK, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { railheadsFromMarks, type RailheadMark } from '../rules/cbgb2/gauge';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -215,6 +216,7 @@ interface CbScenarioFile extends Omit<ScenarioFile, 'units'> {
   hedgehogs?: Array<{ hex: string; level: number }>;
   boards?: string[];
   pools?: Record<string, number>;
+  railheads?: RailheadMark[];
 }
 
 function unitFromCb(c: CounterUnit, hex: HexId | null): Unit {
@@ -472,6 +474,8 @@ export function buildCbgb2Scenario(file: ScenarioFile, cf: CounterFile, map: Map
     for (const u of units) if (u.breakdown && !u.dead && max[u.name] !== undefined) max[u.name] = max[u.name]! + 1;
     cb.breakdownMax = max;
   }
+  // 1.12b 독일 철도 종점 (모듈의 종점 마커 — 아직 계산·조회만, gauge.ts)
+  { const heads = railheadsFromMarks(map, (sc.railheads ?? []).filter((r) => r.side !== 'allied')); if (heads.length) cb.railheads = heads; }
   // 1.14 비상 증원 풀
   if (emergency.axis.length + emergency.allied.length + emergencyLater.length) cb.emergency = { tpl: emergency, ...(emergencyLater.length ? { later: emergencyLater } : {}) };
   // 6.2 Kharkov 1942: 24 전차 군단의 본 (조건이 되거나 승리 점수를 내고 들여온다 — tk24.ts)

@@ -1,0 +1,78 @@
+// Case Blue + GBII 1.12b Rail Gauge — 독일 궤간 구간의 계산 (아직 게임 효과 없음: 계산과 조회만).
+//   시작 때의 독일 철도 종점은 시나리오 배치에 있다. 두 진영 모두 자기 궤간의 철도 헥스에서만 철도 수송량을 쓸 수 있고,
+//   종점 헥스 자체는 독일 궤간이다. 독일은 철도 공병으로 종점을 밀고, 소련은 되돌릴 수 있다.
+// 자료: VASSAL 모듈의 종점 마커 — 헥스마다 여섯 방향의 값 (1 = 선 없음, 3 = 독일 궤간 쪽, 2 = 소련 궤간 쪽).
+//   짝수 시(12·2·4·6·8·10)는 이웃 헥스의 방향 그대로, 홀수 시(1·3·…)는 그 방향에 가장 가까운 철도 이웃으로 읽는다
+//   (GBII 7.1의 종점 11개를 철도 헥스변과 맞춰 확인).
+// 계산: 추축 가장자리 보급원에서 철도 헥스변을 따라 퍼지되, 종점 헥스에서 '소련 궤간 쪽' 이웃으로는 넘지 않는다. 닿은 헥스 = 독일 궤간.
+//   플레이 구역 밖의 철도로는 따라가지 않는다 (판 밖 지도로 돌아 들어가지 않게).
+// 아직 안 넣은 것: 궤간에 따른 철도 수송 제한(엔진의 철도망에 조건을 거는 훅 필요), 철도 공병의 궤간 전환, 1.12f 드네프르 다리,
+//   2.6f 노획 열차의 독일 궤간 진입 금지. 그래서 지금은 어디에도 연결하지 않았다 — 계산이 맞는지 먼저 본다.
+
+import type { GameRules, GameState } from '../../engine/game';
+import type { HexId } from '../../engine/hexgrid';
+import type { MapData } from '../../engine/mapdata';
+import { cbOutsideArea } from './area';
+import { cbPeek } from './state';
+
+/** 시나리오 파일의 종점 마커 한 개 */
+export interface RailheadMark { hex: string; side?: string; lines: Record<string, number> }
+/** 상태에 넣어 두는 종점: 헥스와, 그 헥스에서 넘어가지 못하는(소련 궤간 쪽) 이웃 */
+export interface Railhead { hex: HexId; soviet: HexId[] }
+
+const GERMAN_SIDE = 3, SOVIET_SIDE = 2;
+/** a에서 b로 가는 방향을 시계 눈금(0–12, 12시 = 위)으로 */
+function clockOf(map: MapData, a: HexId, b: HexId): number | null {
+  const A = map.hex(a), B = map.hex(b);
+  if (!A || !B) return null;
+  let ang = (Math.atan2(B.px.x - A.px.x, -(B.px.y - A.px.y)) * 180) / Math.PI;
+  if (ang < 0) ang += 360;
+  return ang / 30;
+}
+const clockGap = (x: number, y: number): number => { const d = Math.abs(x - y) % 12; return Math.min(d, 12 - d); };
+
+/** 종점 마커 → 상태의 종점 (소련 궤간 쪽 이웃을 철도 헥스변으로 찾는다). 지도에 없는 헥스·철도가 없는 방향은 버린다 */
+export function railheadsFromMarks(map: MapData, marks: readonly RailheadMark[]): Railhead[] {
+  const out: Railhead[] = [];
+  for (const m of marks) {
+    if (!map.hex(m.hex) || !Object.values(m.lines).includes(GERMAN_SIDE)) continue;
+    const railNb = map.neighbors(m.hex).filter((n) => map.side(m.hex, n)?.railroad);
+    const soviet: HexId[] = [];
+    for (const [k, v] of Object.entries(m.lines)) {
+      if (v !== SOVIET_SIDE) continue;
+      const want = Number(k.split(':')[0]) % 12;
+      let best: HexId | null = null, gap = 99;
+      for (const n of railNb) { const c = clockOf(map, m.hex, n); if (c === null) continue; const g = clockGap(c, want); if (g < gap) { gap = g; best = n; } }
+      if (best && gap <= 1.6 && !soviet.includes(best)) soviet.push(best);
+    }
+    out.push({ hex: m.hex, soviet });
+  }
+  return out;
+}
+
+const memo = new WeakMap<GameState, Set<HexId>>();
+/**
+ * 지금의 독일 궤간 철도 헥스 (종점이 기록된 판만 — 없으면 null: 궤간을 따지지 않는다).
+ * 추축 보급원에서 철도를 따라, 종점 헥스의 소련 궤간 쪽으로는 넘지 않고, 플레이 구역 안으로만.
+ */
+export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRules }): Set<HexId> | null {
+  const heads = cbPeek(s)?.railheads;
+  if (!heads?.length) return null;
+  const hit = memo.get(s);
+  if (hit) return hit;
+  const { map } = ctx;
+  const cut = new Set<string>();
+  for (const h of heads) for (const n of h.soviet) cut.add(`${h.hex}>${n}`);
+  const onRail = (h: HexId) => map.neighbors(h).some((n) => map.side(h, n)?.railroad);
+  const start = ctx.rules.supplySources(s, map, 'axis').filter((h) => !!map.hex(h) && onRail(h) && !cbOutsideArea(h, s));
+  const seen = new Set<HexId>(start), q = [...start];
+  while (q.length) {
+    const h = q.pop()!;
+    for (const n of map.neighbors(h)) {
+      if (seen.has(n) || !map.side(h, n)?.railroad || cut.has(`${h}>${n}`) || cbOutsideArea(n, s)) continue;
+      seen.add(n); q.push(n);
+    }
+  }
+  memo.set(s, seen);
+  return seen;
+}
