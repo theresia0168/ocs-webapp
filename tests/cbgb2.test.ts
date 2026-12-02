@@ -4026,6 +4026,14 @@ describe('Case Blue + GBII 시나리오', () => {
     const lg = cbGermanGauge(late, ctx)!;
     for (const h of cbMarkers(late).railheads!) { expect(lg.has(h.hex), h.hex).toBe(true); for (const n of h.soviet) expect(lg.has(n), `${h.hex}>${n}`).toBe(false); }
     expect(lg.size).toBeLessThan(1500);
+    // 작은 판: 종점으로 오는 선이 플레이 구역 밖을 지나도, 종점과 그 독일 쪽 선은 독일 궤간이다 (CB 6.2의 A41.03·A26.05)
+    const small = build('cbgb2-cb-6-2');
+    const sg = cbGermanGauge(small, ctx)!;
+    for (const h of cbMarkers(small).railheads!) {
+      expect(sg.has(h.hex), h.hex).toBe(true);
+      expect(map.neighbors(h.hex).some((n) => sg.has(n) && !!map.side(h.hex, n)?.railroad), h.hex).toBe(true);
+      for (const n of h.soviet) expect(sg.has(n), `${h.hex}>${n}`).toBe(false);
+    }
     // 종점 기록이 없는 판은 null (궤간을 따지지 않는다)
     const none = build('cbgb2-cb-training-chir-river-battles');
     if (!cbMarkers(none).railheads) expect(cbGermanGauge(none, ctx)).toBeNull();

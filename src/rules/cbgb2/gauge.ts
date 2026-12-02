@@ -71,7 +71,7 @@ export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRule
   for (const h of heads) for (const n of h.soviet) { cut.add(`${h.hex}>${n}`); cut.add(`${n}>${h.hex}`); }
   // 전선: 소련 유닛이 추축 유닛보다 FRONT_MARGIN헥스 이상 더 가까운 곳은 소련 쪽 땅 — 그곳의 철도는 독일 궤간이 아니다 (종점 헥스만 예외).
   //   마커가 없는 선이 고리 모양으로 이어진 1942년 이후 판에서, 가지치기로 걸러지지 않는 누수를 막는다.
-  const headHex = new Set<HexId>(heads.map((h) => h.hex));
+  const headHex = new Set<HexId>(heads.map((h) => h.hex).filter((h) => !cbOutsideArea(h, s))); // 플레이 구역 밖의 종점은 버린다
   const distTo = (side: 'axis' | 'allied'): Map<HexId, number> => {
     const d = new Map<HexId, number>();
     let layer: HexId[] = [];
@@ -87,7 +87,9 @@ export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRule
   const sovietLand = (h: HexId) => !headHex.has(h) && (dAx.get(h) ?? 999) - (dSov.get(h) ?? 999) >= FRONT_MARGIN;
   const onRail = (h: HexId) => map.neighbors(h).some((n) => map.side(h, n)?.railroad);
   const start = ctx.rules.supplySources(s, map, 'axis').filter((h) => !!map.hex(h) && onRail(h) && !cbOutsideArea(h, s) && !sovietLand(h));
-  const seen = new Set<HexId>(start), q = [...start];
+  // 종점 헥스 자체는 언제나 독일 궤간이다 — 종점에서도 거꾸로(독일 쪽으로) 퍼진다. 작은 판에서는 종점으로 오는 선이 플레이 구역 밖을 지나
+  //   보급원과 이어지지 않기도 하므로, 추축 쪽 땅에서 구역 밖으로 나가는 철도 헥스(edgeExit)도 '보급원과 같은 끝'으로 본다.
+  const seen = new Set<HexId>([...start, ...headHex]), q = [...seen];
   while (q.length) {
     const h = q.pop()!;
     for (const n of map.neighbors(h)) {
@@ -96,7 +98,8 @@ export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRule
     }
   }
   // 막다른 가지 치기: 보급원·종점이 아니면서 이어진 곳이 하나 이하인 헥스를 되풀이해 지운다
-  const keep = new Set<HexId>([...start, ...heads.map((h) => h.hex)]);
+  const edgeExit = (h: HexId) => (dAx.get(h) ?? 999) <= (dSov.get(h) ?? 999) && map.neighbors(h).some((n) => !!map.side(h, n)?.railroad && cbOutsideArea(n, s));
+  const keep = new Set<HexId>([...start, ...headHex, ...[...seen].filter(edgeExit)]);
   const links = (h: HexId) => map.neighbors(h).filter((n) => seen.has(n) && !!map.side(h, n)?.railroad && !cut.has(`${h}>${n}`));
   const leaves = [...seen].filter((h) => !keep.has(h) && links(h).length <= 1);
   while (leaves.length) {
