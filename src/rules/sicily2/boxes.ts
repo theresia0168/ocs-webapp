@@ -131,7 +131,8 @@ export const setupBases: NonNullable<GameRules['setupBases']> = (_s, ctx, where,
     case 'sicily': return own.filter((h) => !isToeHex(ctx, h));
     case 'sicilyOrToe': return own;
     case 'toeOrOffmap': return [...off, ...own.filter((h) => isToeHex(ctx, h))];
-    default: return null;
+    // 'hexes:A,B' = 이 기지들 중에서 (에라타 시나리오 6 역사적 배치)
+    default: return where.startsWith('hexes:') ? own.filter((h) => where.slice(6).split(',').includes(h)) : null;
   }
 };
 

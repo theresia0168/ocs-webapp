@@ -212,6 +212,23 @@ export function buildSicily2Scenario(sc: ScenarioFile, cf: CounterFile, map: Map
     for (const u of s.units) if (u.coastal && onMap(u) && allied.some((a) => hexDistance(a.hex!, u.hex!) <= rules.cdPassedNear!)) u.loyalty = 'passed';
   }
   s.setupGroups = sc.setupGroups ?? {};
+  // 에라타 (2019-09-06) 시나리오 6 (선택): 시나리오 5 역사적 추축 항공 배치 — '섬에 배치' 기체를 정해진 기지에.
+  //  * 표시(감소)는 VASSAL 기록의 감소 상태와 같음. Bf.109G 셋은 '49.17 옆 기지' — 그 옆 추축 기지(49.16·49.18) 중에서 플레이어가 고름
+  if (opts.has('E6') && sc.id === 'sicily2-5b') {
+    const pool = s.aircraft.filter((a) => a.setup === 'axis:sicily');
+    const take = (re: RegExp, reduced: boolean) => { const i = pool.findIndex((a) => re.test(a.name) && (a.stepsLost > 0) === reduced); return i < 0 ? null : pool.splice(i, 1)[0]!; };
+    const plan: Array<[RegExp, boolean, string]> = [
+      [/^Ge Bf\.109G$/, false, '17.12'], [/^Ge Bf\.109G$/, false, '7.19'], [/^Ge Fw\.190/, false, '46.06'],
+      [/^It MC\.202$/, false, '7.19'], [/^It Ju\.87$/, true, '7.19'], [/^It MC\.202$/, false, '12.14'],
+      [/^It MC\.202$/, true, '52.19'], [/^It MC\.205$/, true, '21.24'], [/^It Bf\.109$/, true, '17.12'],
+    ];
+    const missing: string[] = [];
+    for (const [re, red, base] of plan) { const a = take(re, red); if (a) { a.base = base; a.setup = undefined; } else missing.push(`${re.source}${red ? '*' : ''}`); }
+    const near = map.neighbors('49.17').filter((h) => s.airbases.some((b) => b.hex === h && b.side === 'axis')).sort();
+    s.setupGroups['axis:hist4917'] = { side: 'axis', where: `hexes:${near.join(',')}`, label: '49.17 옆 기지 (에라타 시나리오 6 역사적 배치)' };
+    for (const a of pool.filter((x) => /^Ge Bf\.109G$/.test(x.name)).slice(0, 3)) a.setup = 'axis:hist4917';
+    if (missing.length) notes.push(`에라타 시나리오 6: 배치표와 맞는 기체를 못 찾음 — ${missing.join(', ')}`);
+  }
   // 3.4b 항모 탑재기는 자기 항모에 (CV-F = Formidable, CV-I = Indomitable)
   for (const a of s.aircraft) {
     if (a.setup !== 'carrier') continue;

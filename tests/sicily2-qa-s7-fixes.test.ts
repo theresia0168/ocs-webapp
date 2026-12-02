@@ -134,6 +134,29 @@ describe('QA s7 수정 — Sicily II', () => {
     expect([at(1, 'axis'), at(3, 'allied'), at(8, 'allied')]).toEqual([0, 0, 0]);
   });
 
+  it('에라타 시나리오 6 (선택): 시나리오 5 역사적 추축 항공 배치 — 정해진 기지, Bf.109G 셋은 49.17 옆 기지에서 고름', () => {
+    const sc = read('data/sicily2/scenarios/sicily2-5b.json'), cf = read('data/sicily2/counters.json');
+    const off = buildSicily2Scenario(sc, cf, map, { seed: 1 });
+    expect(off.aircraft.filter((a) => a.setup === 'axis:sicily').length).toBe(12);
+    const s = buildSicily2Scenario(sc, cf, map, { seed: 1, optionals: ['E6'] });
+    expect(s.scenarioNotes?.some((n) => /에라타 시나리오 6/.test(n))).toBeFalsy();
+    const at = (b: string) => s.aircraft.filter((a) => a.base === b).map((a) => `${a.name}${a.stepsLost ? '*' : ''}`).sort();
+    expect(at('7.19')).toEqual(['Ge Bf.109G', 'It Ju.87*', 'It MC.202']);
+    expect(at('17.12')).toEqual(['Ge Bf.109G', 'It Bf.109*']);
+    expect(at('46.06')).toEqual(['Ge Fw.190A-5']);
+    expect(at('12.14')).toEqual(['It MC.202']);
+    expect(at('52.19')).toEqual(['It MC.202*']);
+    expect(at('21.24')).toEqual(['It MC.205*']);
+    const hist = s.aircraft.filter((a) => a.setup === 'axis:hist4917');
+    expect(hist.map((a) => a.name)).toEqual(['Ge Bf.109G', 'Ge Bf.109G', 'Ge Bf.109G']);
+    expect(s.aircraft.some((a) => a.setup === 'axis:sicily')).toBe(false);
+    const own = s.airbases.filter((b) => b.side === 'axis').map((b) => b.hex);
+    expect(SICILY2_RULES.setupBases!(s, ctx, s.setupGroups!['axis:hist4917']!.where, own, [])).toEqual(['49.16', '49.18']);
+    // 자동 배치도 그 두 기지에만
+    const done = autoSetupAll(ctx, beginGame(ctx, s));
+    for (const a of done.aircraft.filter((x) => hist.some((h) => h.id === x.id))) expect(['49.16', '49.18']).toContain(a.base);
+  });
+
   it('시나리오 5: 남겨 둔 상륙정은 그 턴 돌파 페이즈에도 Floating Forces 박스에서 실을 수 있음, 2턴부터는 3.2b대로', () => {
     const s = start();
     const lc = s.ships.find((x) => x.kind === 'landingCraft' && x.hex === 'box:Floating Forces' && !/LST/.test(x.name))!;
