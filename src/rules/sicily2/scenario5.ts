@@ -84,7 +84,14 @@ export function resolveLanding(s: GameState, ctx: Ctx, hex: HexId): void {
   }
   for (const [id, t] of onDukw) {
     const d = unitById(s, id);
-    if (d.dead) { logp(s, `  ${d.name}에 실린 보급 ${t}T 상실`); continue; }
+    if (d.dead) {
+      // DUKW는 그 묶음의 상륙정 — 상륙정은 파괴돼도 화물(SP 포함)은 실패에서만 절반을 잃음 (ALT 표, 사용자 판정 2026-12-02)
+      const fail = alt.rolls.some((r) => r.res === 'fail' && r.unitIds.includes(id));
+      const lost = fail ? Math.floor(t / 2) : 0;
+      if (lost) { alt.lostT += lost; logp(s, `  ${d.name}에 실린 보급 ${lost}T 상실 (실패 — 화물 절반, 18.5f C)`); }
+      if (t - lost > 0) { s.dumps.push({ id: `D${s.nextId++}`, side: pl.side, hex, tokens: t - lost }); alt.beachT += t - lost; logp(s, `  ${d.name} 파괴 — 살아남은 보급 ${t - lost}T는 ${hex}에 저장소로 남음`); }
+      continue;
+    }
     s.dumps.push({ id: `D${s.nextId++}`, side: pl.side, hex: null, tokens: t, onUnitId: d.id });
     logp(s, `  ${d.name}: 트럭으로 바뀌어 보급 ${t}T를 해안에 (18.4e)`);
   }
@@ -99,12 +106,12 @@ export function resolveLanding(s: GameState, ctx: Ctx, hex: HexId): void {
   // 9.14f: 상륙한 공격 가능 유닛이 적 비전투 유닛·저장소·항공 기지·항구가 있는 헥스에 들어가면 노획 (코어 'land'와 같음)
   if (s.units.some((u) => u.hex === hex && u.side === pl.side && !u.dead && face(u).attackCapable) && enemyNonCombatAt(s, ctx.map, hex, pl.side)) C.specializedCombat(s, ctx, hex, pl.side, false);
   const lines = s.log.slice(logStart).filter((l) => l.startsWith('ALT') || l.includes('✖') || l.includes('보급'));
-  const RES_KO = { ok: '성공', mixed: '혼합 — 상륙정 파괴, 유닛 DG', fail: '실패 — 상륙정과 화물 절반 이상 파괴, 유닛 DG' } as const;
+  const RES_KO = { ok: '성공', mixed: '혼합 — 상륙정 파괴, 유닛 DG', fail: '실패 — 상륙정과 화물(유닛·SP) 절반 파괴, 유닛 DG' } as const;
   const TER_KO: Record<string, string> = { open: '개활지', village: '마을', lowhills: '낮은 구릉', hills: '구릉', rough: '험지·산지', city: '도시', port: '항구' };
   const steps: NoticeStep[] = alt.rolls.map((r, k) => ({
     hex, unitIds: r.unitIds, place: `${hex} 상륙 (ALT${alt.rolls.length > 1 ? ` ${k + 1}/${alt.rolls.length}` : ''}) · ${r.units.join(', ') || '보급만'}`,
     dice: r.dice, mod: `${r.drm ? `수정 ${r.drm > 0 ? '+' : ''}${r.drm}${r.mods ? ` (${r.mods})` : ''} = ${r.total}` : `= ${r.total}`} · ALT 표 ${TER_KO[r.terrain] ?? r.terrain}`,
-    result: RES_KO[r.res], detail: [r.killed.length ? `제거: ${r.killed.join(', ')}` : '', k === alt.rolls.length - 1 && (alt.keptT || alt.lostT) ? `보급: 상륙정에 남음 ${alt.keptT}T${alt.lostT ? `, 상실 ${alt.lostT}T` : ''}` : ''].filter(Boolean).join(' · ') || undefined,
+    result: RES_KO[r.res], detail: [r.killed.length ? `제거: ${r.killed.join(', ')}` : '', k === alt.rolls.length - 1 && (alt.keptT || alt.lostT || alt.beachT) ? `보급: ${[alt.keptT ? `상륙정에 남음 ${alt.keptT}T` : '', alt.beachT ? `해안 저장소 ${alt.beachT}T` : '', alt.lostT ? `상실 ${alt.lostT}T` : ''].filter(Boolean).join(', ')}` : ''].filter(Boolean).join(' · ') || undefined,
     severity: r.res === 'ok' ? 0 : r.res === 'mixed' ? 2 : 3,
   }));
   notify(s, `ALT 상륙 판정 — ${hex}`, lines, 'roll', steps);

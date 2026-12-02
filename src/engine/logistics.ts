@@ -647,36 +647,42 @@ function rollAltGroup(s: GameState, ctx: Ctx, hex: HexId, side: Side, g: Unit[])
 
 /** 상륙정 하나의 ALT 뒤처리 (18.5f B·C): 그 상륙정의 짐이 든 묶음 n개 중 실패·혼합 bad개 몫만큼 상륙정 포인트와 실린 SP를 잃음 (전부면 상륙정 파괴).
  *  (어느 상륙정에 SP가 실렸는지는 기록이 없어 묶음 수에 비례해 잃는 것으로 가정). n이 0이면(유닛 없이 SP만) 잃는 것 없이 해안에 붙음 */
-function finishAltLc(s: GameState, hex: HexId, lc: Ship, n: number, bad: number): { lostT: number; keptT: number } {
-  const lcLost = n > 0 && bad === n;
-  let lostTAll = 0, keptTAll = 0;
-  if (lc.cargoTokens) {
-    const lostT = lcLost ? lc.cargoTokens : n ? Math.round((lc.cargoTokens * bad) / n) : 0;
-    if (lostT) logp(s, `  ${lc.name}: 실린 보급 ${lostT}T 상실 — 파괴된 상륙정 ${bad}/${n}묶음 몫 (ALT 표, 18.5f C)`);
-    const keep = lc.cargoTokens - lostT;
-    lostTAll = lostT; keptTAll = lcLost ? 0 : keep;
-    if (keep > 0 && !lcLost) {
-      logp(s, `  보급 ${keep}T는 남은 상륙정에 — 인접 유닛이 직접 보급으로 씀 (18.5e)`);
-      s.dumps.push({ id: `D${s.nextId++}`, side: lc.side, hex: null, tokens: keep, onUnitId: lc.id });
-    }
-    lc.cargoTokens = 0;
-  }
+function finishAltLc(s: GameState, hex: HexId, lc: Ship, n: number, bad: number, fail = 0): { lostT: number; keptT: number; beachT: number } {
+  let lostTAll = 0, keptTAll = 0, beachT = 0;
   lc.cargoUnits = [];
   // ALT 표: 실패·혼합 묶음을 실은 상륙정은 파괴 — 전부가 아니면 그 몫(묶음 수 비례)만큼 상륙정 포인트를 줄임 (18.5f B·C)
-  if (bad && !lcLost && lc.capacity && !lc.dukwUnitId) {
+  if (bad && bad < n && lc.capacity && !lc.dukwUnitId) {
     const cut = Math.max(1, Math.round((lc.capacity * bad) / n));
     lc.capacity -= cut;
     logp(s, `  ${lc.name}: 상륙정 ${cut}포인트 파괴 — 실패·혼합 묶음 ${bad}/${n} 몫 (ALT 표, 18.5f)${lc.capacity <= 0 ? ' — 상륙정 모두 잃음' : ` → 남은 ${lc.capacity}포인트`}`);
   }
-  if (lcLost || (lc.capacity !== undefined && lc.capacity <= 0 && bad)) {
-    // 앞선 ALT 뒤 상륙정에 남겨 둔 보급(onUnitId = 상륙정)도 상륙정과 함께 잃음 — 기록 없이 사라지지 않게
-    const aboard = s.dumps.filter((d) => d.onUnitId === lc.id && d.tokens > 0);
-    const t = aboard.reduce((a, d) => a + d.tokens, 0);
-    if (t) { for (const d of aboard) d.tokens = 0; lostTAll += t; logp(s, `  상륙정에 남아 있던 보급 ${t}T도 상실 (상륙정 파괴, 18.5f C)`); }
-    lc.dead = true; lc.hex = null;
+  const lcDead = (n > 0 && bad === n) || (lc.capacity !== undefined && lc.capacity <= 0 && bad > 0);
+  // ALT 표: 실패만 화물(유닛·SP 모두)의 절반 이상을 잃음 — 혼합은 상륙정만 파괴, 화물은 무사 (사용자 판정 2026-12-02).
+  // SP는 묶음마다 1/n씩 실렸다고 보고, 실패 묶음 몫의 절반을 잃음 (남는 쪽을 올림: 7T → 3T 상실, 4T 남음)
+  const halfLost = (t: number) => (n ? Math.floor((t * fail) / n / 2) : 0);
+  // 상륙정에 실린 보급: 이번에 실은 것 + 앞선 ALT 뒤 상륙정에 남겨 둔 것(onUnitId = 상륙정)
+  const aboard = s.dumps.filter((d) => d.onUnitId === lc.id && d.tokens > 0);
+  const total = (lc.cargoTokens ?? 0) + aboard.reduce((a, d) => a + d.tokens, 0);
+  lc.cargoTokens = 0;
+  if (total > 0) {
+    const lost = halfLost(total);
+    const keep = total - lost;
+    lostTAll = lost;
+    if (lost) logp(s, `  ${lc.name}: 실린 보급 ${lost}T 상실 — 실패 묶음 ${fail}/${n} 몫의 절반 (ALT 표, 18.5f C)`);
+    if (!lcDead) {
+      if (aboard.length) { aboard[0]!.tokens = keep; for (const d of aboard.slice(1)) d.tokens = 0; }
+      else if (keep > 0) s.dumps.push({ id: `D${s.nextId++}`, side: lc.side, hex: null, tokens: keep, onUnitId: lc.id });
+      keptTAll = keep;
+      if (keep > 0) logp(s, `  보급 ${keep}T는 남은 상륙정에 — 같은·인접 헥스 유닛이 직접 보급으로 씀 (18.5e)`);
+    } else {
+      // 상륙정이 모두 파괴되면 살아남은 보급은 해안 헥스에 저장소로 남김 (사용자 판정 — ALT 표는 화물 절반만 잃음)
+      for (const d of aboard) d.tokens = 0;
+      if (keep > 0) { s.dumps.push({ id: `D${s.nextId++}`, side: lc.side, hex, tokens: keep }); beachT = keep; logp(s, `  상륙정은 모두 파괴 — 살아남은 보급 ${keep}T는 ${hex}에 저장소로 남음 (ALT 표: 화물은 실패에서만 절반을 잃음)`); }
+    }
   }
+  if (lcDead) { lc.dead = true; lc.hex = null; }
   else lc.hex = hex;
-  return { lostT: lostTAll, keptT: keptTAll };
+  return { lostT: lostTAll, keptT: keptTAll, beachT };
 }
 
 /** 상륙 자리 확인 (18.5d·18.6): 이동 페이즈, 상륙정이 그 해안 헥스(또는 인접 바다)에, 적 전투 유닛 없는 해안 육지 */
@@ -692,7 +698,7 @@ function altSiteCheck(s: GameState, ctx: Ctx, lcId: string, hex: HexId, anyStep?
 }
 
 /** 상륙정 하나를 그 자리에서 바로 ALT (해안 강습을 ALT로 18.6b, LST 항구 전환 18.4f, 타이틀의 상륙 계획, 옛 기보의 '상륙' 명령) */
-export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o: { anyStep?: boolean } = {}): { loads: number; lost: number; rolls: AltRoll[]; lostT: number; keptT: number } {
+export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: HexId, o: { anyStep?: boolean } = {}): { loads: number; lost: number; rolls: AltRoll[]; lostT: number; keptT: number; beachT: number } {
   const lc = altSiteCheck(s, ctx, lcId, hex, o.anyStep);
   const cargo = (lc.cargoUnits ?? []).map((id) => unitById(s, id));
   for (const u of cargo) if (u.mode !== null) u.mode = null; // 18.5c Combat 또는 Move
@@ -700,7 +706,7 @@ export function amphibiousLanding(s: GameState, ctx: Ctx, lcId: string, hex: Hex
   if (!groups.length) groups.push([]);
   const rolls = groups.map((g) => rollAltGroup(s, ctx, hex, lc.side, g));
   const bad = rolls.filter((r) => r.res !== 'ok').length;
-  const t = finishAltLc(s, hex, lc, groups.length, bad);
+  const t = finishAltLc(s, hex, lc, groups.length, bad, rolls.filter((r) => r.res === 'fail').length);
   return { loads: groups.length, lost: bad, rolls, ...t };
 }
 
@@ -772,7 +778,7 @@ export function rollAlt(s: GameState, ctx: Ctx): AltRoll {
   const noUnits = run.groups.length === 1 && !run.groups[0]!.length;
   for (const lc of lcs) {
     const mine = run.groups.map((gr, i) => ({ gr, r: run.rolls[i]! })).filter((x) => noUnits || x.gr.some((id) => lcOf[id] === lc.id));
-    finishAltLc(s, run.hex, lc, mine.length, mine.filter((x) => x.r.res !== 'ok').length);
+    finishAltLc(s, run.hex, lc, mine.length, mine.filter((x) => x.r.res !== 'ok').length, mine.filter((x) => x.r.res === 'fail').length);
   }
   s.altQueue = (s.altQueue ?? []).filter((q) => q.hex !== run.hex);
   s.lastAlt = { id: s.log.length, hex: run.hex, side: run.side, groups: run.groups, rolls: run.rolls, lcs: lcs.map((x) => ({ name: x.name, dead: !!x.dead, capacity: x.capacity })) };

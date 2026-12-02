@@ -87,7 +87,32 @@ describe('QA s8 수정 — Sicily II', () => {
       const rngr = s.units.find((u) => pl.unitIds.includes(u.id) && /Ranger|Rngr/.test(u.name))!;
       if (!rngr.dead && rngr.mode !== 'dg') expect(dukwDead).toBe(false);
       if (rngr.mode === 'dg') expect(dukwDead).toBe(true);
+      // 파괴된 DUKW의 보급: 혼합이면 모두, 실패면 절반(올림)이 해안 저장소로 남음 — 잃는 화물은 실패에서만 (ALT 표)
+      if (dukwDead) {
+        const t = Math.min(pl.tokens, Math.round((s.units.find((u) => u.id === dukw)!.points ?? 1) * 4));
+        const fail = s.log.some((l) => /\(DUKW\) — ALT 실패/.test(l));
+        const beach = s.dumps.filter((d) => d.hex === '33.07' && !d.onUnitId).reduce((a, d) => a + d.tokens, 0);
+        if (t > 0) expect(beach).toBe(fail ? t - Math.floor(t / 2) : t);
+      }
     }
     expect(checked).toBeGreaterThan(0);
+  });
+
+  it('ALT 혼합은 상륙정만 파괴 — 실린 보급은 잃지 않음, 실패는 절반(남는 쪽 올림)', () => {
+    let mixed = 0, fail = 0;
+    for (let seed = 1; seed <= 60 && (mixed < 2 || fail < 1); seed++) {
+      let s = start(seed);
+      const pl = sicilyPeek(s).pendingLandings!.find((p) => p.lcIds.length && p.tokens > 0 && !p.unitIds.some((id) => /DUKW/.test(s.units.find((u) => u.id === id)!.name)));
+      if (!pl) continue;
+      const before = s.dumps.reduce((a, d) => a + d.tokens, 0);
+      s = applyCommand(ctx, s, cmd('titleCmd', 'landPending', pl.hex));
+      const rolls = s.log.filter((l) => l.startsWith(`ALT ${pl.hex}`));
+      const nFail = rolls.filter((l) => /→ 실패/.test(l)).length;
+      const after = s.dumps.reduce((a, d) => a + d.tokens, 0);
+      const lost = before + pl.tokens - after;
+      if (!nFail) { expect(lost).toBe(0); if (rolls.some((l) => /→ 혼합/.test(l))) mixed++; }
+      else { expect(lost).toBeLessThanOrEqual(Math.floor(pl.tokens / 2)); fail++; }
+    }
+    expect(mixed + fail).toBeGreaterThan(0);
   });
 });
