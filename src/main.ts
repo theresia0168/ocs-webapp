@@ -2092,7 +2092,12 @@ function renderActions(): void {
   if (st.id === 'supply') parts.push('<div class="muted">처리 순서: 탄약 재비축(12.10e) → 일반 보급 확인(12.6, 안 되면 SP로 일반 보급 12.6c) → 보급 부족 유닛 손실 판정(12.8). 결과는 알림 창과 카운터의 \'보급부족\' 표시. 헤더의 \'보급 범위\'로 범위를 볼 수 있음</div>');
   // 이동 단계: 고른 것이 없으면 무엇을 하는지 먼저 (보급 들여오기 안내 등 다른 줄이 있어도)
   if (canMoveAny() && phasingSide(game.pos) === side && !sel.size && !selAir.size && !selShip.size && !parts.some((x) => x.includes('class="pick"'))) parts.push(`<div class="pick">▶ 움직일 유닛을 고르세요 (갈 수 있는 헥스가 파랗게) — 다 움직였으면 '다음 단계 ▶'</div>`);
-  if (st.id === 'mv.move' && phasingSide(game.pos) === acting()) parts.push(`<div class="muted">보급 들여오기: 박스(${Object.entries(ctx.rules.supplyBoxes ?? {}).filter(([p, sd]) => sd === acting() && p.startsWith('box:')).map(([p]) => p.slice(4)).join(', ')})를 클릭 → '해상 수송' (남은 수송량 ${fmtTokens(Math.max(0, seaCapOf(ctx, game, acting()!) * 4 - game.seaCapUsed[acting()!] * 4))}), 또는 오프맵 기지의 수송기로 항공 수송</div>`);
+  // 보급 들여오기 안내: 이 진영에 보급 박스가 있을 때만 (없는 판 — 예: GBII 7.1 — 에서는 빈 괄호 줄을 숨김). 해상 수송량이 0이면 그 말은 뺌
+  if (st.id === 'mv.move' && phasingSide(game.pos) === acting()) {
+    const boxes = Object.entries(ctx.rules.supplyBoxes ?? {}).filter(([p, sd]) => sd === acting() && p.startsWith('box:')).map(([p]) => p.slice(4));
+    const seaLeft = Math.max(0, seaCapOf(ctx, game, acting()!) * 4 - game.seaCapUsed[acting()!] * 4);
+    if (boxes.length) parts.push(`<div class="muted">보급 들여오기: 박스(${esc(boxes.join(', '))})를 클릭 → ${seaLeft > 0 ? `'해상 수송' (남은 수송량 ${fmtTokens(seaLeft)}), 또는 ` : ''}오프맵 기지의 수송기로 항공 수송</div>`);
+  }
   // 전투
   if ((st.id === 'cb.combat' || st.id === 'ex.combat') && side && !game.pending) {
     const tg = combatTargets();
