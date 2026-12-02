@@ -214,7 +214,7 @@ function takeNotices(next: GameState, prevLogLen: number | null): void {
   if (!replay && game?.pending && next.lastCombat?.id === game.pending.id) return; // 방금 끝난 전투: 전투 창에 결과
   { const mi = next.lastMission; if (!replay && mi && (mi.logFrom >= prevLogLen || (game?.lastMission?.logFrom === mi.logFrom && !game.lastMission.done))) return; } // 항공 임무: 임무 창이 끝까지 보여 줌
   { const b = next.lastBarrage; if (!replay && b && b.fire !== 'air' && b.id >= prevLogLen) return; } // 포병·함포 포격: 포격 창이 과정과 결과를 보여 줌
-  // ALT 상륙 (18.5f): 상륙 대기는 할 일 칸이, 묶음·굴림·결과는 ALT 창이 보여 줌
+  // ALT 상륙 (18.5f): 상륙 대기는 진행 탭이, 묶음·굴림·결과는 ALT 창이 보여 줌
   if (!replay && (next.altRun || (next.lastAlt && next.lastAlt.id >= prevLogLen) || (next.altQueue?.length ?? 0) > (game?.altQueue?.length ?? 0))) return;
   const fv = replay ? null : viewerSide();
   const fresh = next.log.slice(prevLogLen).filter((l, j) => { const o = next.logPriv?.[prevLogLen + j]; return !(fv && o && o !== fv); }).filter((l) => /굴림|주사위|ALT|성공|실패|격추|명중|대공|손실|전멸|공수|제거|스텝 감소|✖/.test(l)); // 손실 뒤에는 어느 유닛이 잃었는지까지
@@ -346,7 +346,7 @@ function introCard(n: Notice): string {
   return `<div class="ichips"><span class="ichip">${turnKo(sc.startTurn)} ~ ${turnKo(game.lastTurn)}</span><span class="ichip">첫 플레이어 <span class="schip ${sc.firstPlayer}">${SIDE_KO[sc.firstPlayer]}</span></span>${game.setupPhase ? `<span class="ichip">배치 ${order}</span>` : ''}</div>`
     + `<div class="isec">승리 조건</div><ul class="ilist">${sc.victory.map((v) => `<li>${rich(v)}</li>`).join('')}</ul>`
     + (special.length ? `<div class="isec">특별 규칙</div><ul class="ilist">${special.map((v) => `<li>${rich(v)}</li>`).join('')}${sc.special.length > 4 ? `<li class="muted">… 왼쪽 '시나리오' 칸에 ${sc.special.length - 4}개 더</li>` : ''}</ul>` : '')
-    + (game.setupPhase ? `<div class="inext">▶ 먼저 <b>게임 전 배치</b>: ${order} 순서로 ${game.aircraft.some((a) => a.setup) ? '판정 탭의 배치 창에서 배치 대기 항공기를 기지에 놓고, ' : ''}지상 유닛의 시작 모드(예비 등)를 정합니다</div>` : '');
+    + (game.setupPhase ? `<div class="inext">▶ 먼저 <b>게임 전 배치</b>: ${order} 순서로 ${game.aircraft.some((a) => a.setup) ? '배치 창에서 배치 대기 항공기를 기지에 놓고, ' : ''}지상 유닛의 시작 모드(예비 등)를 정합니다</div>` : '');
 }
 
 /** Enter: 다음 단계 → 요약 → 다음 알림. skip: 요약으로. all: 모두 닫기 */
@@ -1096,7 +1096,7 @@ async function flyMissionTo(type: MissionType, ids: string[], tgt: string): Prom
     }
   }
   selHex = tgt.startsWith('off:') ? selHex : tgt;
-  // 점검 목록 A2·A3·A4: 항공 포격·시설·항공 저지·대함·힙 샷·공수는 판정 탭에서 한 단계씩 (대공 → 포격 / 짐 하나씩)
+  // 점검 목록 A2·A3·A4: 항공 포격·시설·항공 저지·대함·힙 샷·공수는 진행 탭에서 한 단계씩 (대공 → 포격 / 짐 하나씩)
   if (['barrage', 'facility', 'trainbusting', 'antiship', 'hipshoot', 'drop'].includes(type)) { o.stepwise = true; strikeShown = 0; }
   if (run(cmd('mission', o))) selAir.clear();
   render();
@@ -1751,10 +1751,10 @@ function stepHint(id: string): string {
   const ph = phasingSide(game.pos);
   switch (id) {
     case 'weather': return hint(ctx.rules.weatherHint ?? '날씨는 자동 굴림 — 결과는 기록에');
-    case 'firstPlayer': return hint('굴림에서 이긴 쪽이 할 일 탭에서 먼저 할 진영을 고름');
+    case 'firstPlayer': return hint('굴림에서 이긴 쪽이 진행 탭에서 먼저 할 진영을 고름');
     case 'refit': {
       const n = ph ? game.aircraft.filter((a) => a.side === ph && !a.dead && !a.active && a.base && a.arrivesTurn === undefined).length : 0;
-      return hint(n ? `비활성 항공기 ${n}기 — 할 일 탭에서 기지별 '정비' (15.1)` : '정비할 비활성 항공기 없음 — 다음 단계로');
+      return hint(n ? `비활성 항공기 ${n}기 — 진행 탭에서 기지별 '정비' (15.1)` : '정비할 비활성 항공기 없음 — 다음 단계로');
     }
     case 'mv.breakout': {
       const n = ph ? game.units.filter((u) => u.side === ph && onMap(u) && !u.dead && u.outOfSupply).length : 0;
@@ -1836,6 +1836,7 @@ let fogNameCache: { key: string; re: RegExp | null } = { key: '', re: null };
 function fogLogLine(l: string, vs: Side | null): string {
   // 4.9: 한 진영 전용 줄(§side§) — 안개로 상대가 보면 뺌(빈 줄), 아니면 표시만 뗌
   { const o = splitOwn(l); if (o.side) { if (vs && o.side !== vs) return ''; l = o.text; } }
+  l = l.replace(/^(시나리오: .*?) — [^—]*\.vsav\s*$/, '$1'); // 시나리오를 만든 VASSAL 저장 파일 이름은 화면에 안 보임
   if (!vs) return l;
   const key = `${vs}|${game.units.length}|${game.scenarioId ?? ''}`;
   if (fogNameCache.key !== key) {
@@ -1949,16 +1950,16 @@ function renderActions(): void {
   const sn = spNeed();
   if (sn) {
     const have = sn.direct + sn.viaHq;
-    parts.push(`<div class="${have >= sn.need ? '' : 'bad'}">${esc(sn.what)}: 필요 ${fmtTokens(sn.need)} · 쓸 수 있는 SP 직접 ${fmtTokens(sn.direct)}, 사령부 경유 ${fmtTokens(sn.viaHq)}${have < sn.need ? ' — 모자람' : ''}</div>`
+    parts.push(`<div class="${have >= sn.need ? 'muted' : 'warnln'}">${esc(sn.what)}: 필요 ${fmtTokens(sn.need)} · 쓸 수 있는 SP 직접 ${fmtTokens(sn.direct)}, 사령부 경유 ${fmtTokens(sn.viaHq)}${have < sn.need ? ' — 모자람' : ''}</div>`
       + `<div class="muted">지도의 초록 고리 = 직접 보급, 노랑 고리 = 사령부 경유(점선 = 거쳐 가는 사령부). 고리 안 SP를 클릭하면 ★ 그 저장소부터 씀 (다시 클릭 = 해제)</div>`);
   }
   const ssd = game.setupPhase && game.setupPhase.idx < game.setupPhase.order.length ? setupSide(game) : null;
   const pend = setupPending(game).filter((a) => !ssd || game.setupGroups?.[a.setup!]?.side === ssd);
-  // 게임 전 배치는 판정 탭의 배치 창(#setupwin)에서 — 여기는 가리키는 한 줄만
-  if (ssd) parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: 판정 탭의 배치 창에서 놓고 '배치 완료'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
+  // 게임 전 배치는 진행 탭의 배치 창(#setupwin)에서 — 여기는 가리키는 한 줄만
+  if (ssd) parts.push(`<div class="pick">▶ 게임 전 배치 — ${SIDE_KO[ssd]} 차례: 배치 창에서 놓고 '배치 완료'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
   { const sp = supplyPlaceHtml(); if (sp) parts.push(sp); } // 13.6 받은 보급 놓기
   // 활성 추축 항공 정하기는 배치 창에서 (카운터를 눌러 활성·비활성) — 여기는 가리키는 한 줄
-  if (game.airActivation && !game.airActivation.done) parts.push(`<div class="pick">▶ 활성 추축 항공 유닛 정하기 (시나리오 특별 규칙): 판정 탭의 배치 창에서 카운터를 눌러 활성·비활성, 다 정하면 '확정'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
+  if (game.airActivation && !game.airActivation.done) parts.push(`<div class="pick">▶ 활성 추축 항공 유닛 정하기 (시나리오 특별 규칙): 배치 창에서 카운터를 눌러 활성·비활성, 다 정하면 '확정'${setupFold ? ` ${btn('배치 창 펼치기', 'setupfold')}` : ''}</div>`);
   // 타이틀 전용 할 일 (GameRules.titleTodos — 예: Sicily II 3.3d 공수 BG 교환)
   // 4.9a: 한 진영 전용 할 일은 안개를 켜면(또는 온라인에서) 상대에게 내용 없이 '결정 대기'만 — 안내 글에 상대 유닛·박스 내용이 들어 있음
   const todoHidden = (side?: Side) => !!side && (net ? mySide() !== side : !!viewerSide() && viewerSide() !== side);
@@ -2180,8 +2181,8 @@ function renderActions(): void {
   // 함선 선택
   if (selShip.size === 1) {
     const sh = game.ships.find((x) => x.id === [...selShip][0])!;
-    if (sh.dukwUnitId) parts.push(`<div class="muted">상륙정으로 움직이는 DUKW (18.4e) · 바다 이동 ${+(8 - sh.mpSpent).toFixed(2)}헥스 남음 · 용량 ${sh.capacity ?? 1}${sh.cargoTokens ? ` · 보급 ${fmtTokens(sh.cargoTokens)}` : ''}${sh.cargoUnits?.length ? ` · 유닛 ${sh.cargoUnits.map((id) => esc(U(id)?.name ?? id)).join(', ')}` : ''}</div><div class="btns">${btn('뭍으로 — 수송 포인트로 (선택 헥스, ALT)', 'dukwland', '18.4e A: 해안 육지 헥스에서 ALT 굴림. 실패·혼합이면 DUKW와 실린 보급을 잃음. 성공이면 남은 이동 x3로 계속. 실린 유닛이 있으면 먼저 상륙')}${btn('선택 헥스 유닛 적재 (항구)', 'lcload', '18.4c·18.4e B: 항구에서, 이동 모드·Leg MA 10 이하 전투 유닛과 SP')}${sh.cargoUnits?.length ? btn('상륙 대기 (선택 헥스 — ALT는 이동이 끝난 뒤)', 'land', '18.5f: 짐을 그 해안에 상륙 대기로 — 상륙정 이동이 모두 끝나면 할 일 칸의 ALT 굴리기로 헥스마다 굴림') : ''}</div>`);
-    else if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(lcInfo(sh) + `<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 대기 (선택 헥스 — ALT는 이동이 끝난 뒤)', 'land', '18.5f: 짐을 그 해안에 상륙 대기로 — 상륙정 이동이 모두 끝나면 할 일 칸의 ALT 굴리기로 헥스마다 굴림')}${(sh.cargoUnits?.length || sh.cargoTokens) ? btn('항구 하역 (선택 헥스, ALT 없음)', 'portunload', '18.5g: 아군 항구의 남은 용량으로 짐을 내림 — 수송 포인트·SP도 (18.5e). 내린 유닛은 이 페이즈에 더 움직이지 않음') : ''}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
+    if (sh.dukwUnitId) parts.push(`<div class="muted">상륙정으로 움직이는 DUKW (18.4e) · 바다 이동 ${+(8 - sh.mpSpent).toFixed(2)}헥스 남음 · 용량 ${sh.capacity ?? 1}${sh.cargoTokens ? ` · 보급 ${fmtTokens(sh.cargoTokens)}` : ''}${sh.cargoUnits?.length ? ` · 유닛 ${sh.cargoUnits.map((id) => esc(U(id)?.name ?? id)).join(', ')}` : ''}</div><div class="btns">${btn('뭍으로 — 수송 포인트로 (선택 헥스, ALT)', 'dukwland', '18.4e A: 해안 육지 헥스에서 ALT 굴림. 실패·혼합이면 DUKW와 실린 보급을 잃음. 성공이면 남은 이동 x3로 계속. 실린 유닛이 있으면 먼저 상륙')}${btn('선택 헥스 유닛 적재 (항구)', 'lcload', '18.4c·18.4e B: 항구에서, 이동 모드·Leg MA 10 이하 전투 유닛과 SP')}${sh.cargoUnits?.length ? btn('상륙 대기 (선택 헥스 — ALT는 이동이 끝난 뒤)', 'land', '18.5f: 짐을 그 해안에 상륙 대기로 — 상륙정 이동이 모두 끝나면 진행 탭의 ALT 굴리기로 헥스마다 굴림') : ''}</div>`);
+    else if (sh.kind === 'landingCraft' && !sh.portDeployed) parts.push(lcInfo(sh) + `<div class="btns">${btn('선택 헥스 유닛 적재', 'lcload')}${btn('상륙 대기 (선택 헥스 — ALT는 이동이 끝난 뒤)', 'land', '18.5f: 짐을 그 해안에 상륙 대기로 — 상륙정 이동이 모두 끝나면 진행 탭의 ALT 굴리기로 헥스마다 굴림')}${(sh.cargoUnits?.length || sh.cargoTokens) ? btn('항구 하역 (선택 헥스, ALT 없음)', 'portunload', '18.5g: 아군 항구의 남은 용량으로 짐을 내림 — 수송 포인트·SP도 (18.5e). 내린 유닛은 이 페이즈에 더 움직이지 않음') : ''}${/LST/.test(sh.name) && sh.hex && map.isLand(sh.hex) ? btn('LST 항구로 전환 (ALT)', `lstport:${sh.id}`, '18.4f: 1 SP 항구 = 보급원. 실린 짐도 같은 굴림으로 내림') : ''}</div>`);
     if (sh.portDeployed && sh.hex) parts.push(`<div class="muted">LST 항구 (1 SP, 18.4f D) · 보급원: ${portSourceWhy(sh.hex, sh.side, true)}</div>`);
     // 해안 강습 (18.6): 전투 단계, 실린 유닛이 있고, 같은·인접 해안 헥스에 적 전투 유닛
     if (st.id === 'cb.combat' && sh.kind === 'landingCraft' && !sh.portDeployed && sh.hex && sh.side === side && sh.cargoUnits?.length) {
@@ -2200,7 +2201,7 @@ function renderActions(): void {
     const mv = canMoveAny();
     // 전투·공중전·손실 고르기 등 진행 중인 절차가 있으면 '할 일 없음'이 아니라 그 창에서
     const busy = (game.pending && game.pending.stage !== 'done') ? '전투' : game.airCombat ? '공중전' : (game.pendingLoss || game.pendingDisplace) ? '손실·이탈 고르기' : game.pendingReturn ? '귀환 기지 고르기' : game.pendingIntercept ? '요격 고르기' : '';
-    const head = busy ? `▶ ${busy} 진행 중 — 판정 탭에서 결정하세요`
+    const head = busy ? `▶ ${busy} 진행 중 — 진행 탭에서 결정하세요`
       : mv
       ? `▶ 움직일 유닛을 고르세요 (갈 수 있는 헥스가 파랗게) — 다 움직였으면 '다음 단계 ▶'`
       : st.groundMove ? `이 단계에 움직일 수 있는 유닛이 없습니다 — '다음 단계 ▶'` : `이 단계에서 할 일이 없습니다 — '다음 단계 ▶'`;
@@ -2876,7 +2877,7 @@ function renderMissionWindow(el: HTMLElement, m: NonNullable<GameState['lastMiss
   if (!m.done) {
     // 결정이 창 밖(아래 결정 칸·지도)에 있는 동안은 접힌 막대로 — 지도를 가리지 않게. 펼치면 지금까지의 경과
     const pi = game.pendingIntercept, pr = game.pendingReturn;
-    const now = pi?.stage === 'abort' ? '임무측: 남은 임무기로 계속할지 정하는 중 (판정 탭의 결정 칸)' : pi ? '방어측: 요격할지 정하는 중 (판정 탭의 결정 칸·지도의 경계 영공)' : pr ? '돌아갈 기지를 고르는 중 (지도의 초록 기지 또는 판정 탭의 결정 칸)' : '진행 중';
+    const now = pi?.stage === 'abort' ? '임무측: 남은 임무기로 계속할지 정하는 중 (진행 탭의 결정 칸)' : pi ? '방어측: 요격할지 정하는 중 (진행 탭의 결정 칸·지도의 경계 영공)' : pr ? '돌아갈 기지를 고르는 중 (지도의 초록 기지 또는 진행 탭의 결정 칸)' : '진행 중';
     if (missionOpen !== m.logFrom) {
       el.classList.add('folded');
       el.innerHTML = `<span class="foldt">${head} · ${esc(now)}</span>${btn('경과 보기', 'mopen')}`;
@@ -3197,7 +3198,7 @@ function renderBarrageWindow(el: HTMLElement): boolean {
 }
 
 /** 포격 판정 창 ① 준비: 쏠 포병·함선, 보급원 표(지도 경로), 포격 버튼 — 쏘면 같은 창이 포격력 → 열 → 굴림 → 결과로 이어짐 */
-// ---- ALT 상륙 (18.5f): 할 일 칸의 상륙 대기 → 묶음 짜기 → 묶음마다 굴림 → 결과 → 요약 ----
+// ---- ALT 상륙 (18.5f): 진행 탭의 상륙 대기 → 묶음 짜기 → 묶음마다 굴림 → 결과 → 요약 ----
 /** 묶음 짜기 중인 헥스: 유닛 → 묶음 번호 */
 let altPick: { hex: string; asg: Record<string, number>; n: number } | null = null;
 /** 지금 헥스에서 결과를 본(확인한) 묶음 수 — 결과 카드 → '다음'을 눌러야 다음 굴림 카드 */
@@ -3297,7 +3298,7 @@ function renderAltWindow(el: HTMLElement): boolean {
     const left = new Set((game.altQueue ?? []).filter((q) => q.side === last.side).map((q) => q.hex)).size;
     el.innerHTML = head(last.hex, '요약') + flowHtml(3)
       + `<div class="afzone" style="max-width:600px;margin:0 auto;width:100%"><div class="afrounds">${rows}</div><div class="afnote">상륙정 — ${lcs}</div>`
-      + `<div class="afnote">${left ? `남은 상륙 대기 ${left}헥스 — 할 일 칸에서 이어서 굴리세요. 상륙 후 이동(18.5h)은 모든 ALT가 끝난 뒤 (18.5f D)` : '이번 페이즈 ALT 끝 — 상륙한 유닛은 MA의 ½로 움직일 수 있습니다 (18.5h, 연료 무료)'}</div></div>`
+      + `<div class="afnote">${left ? `남은 상륙 대기 ${left}헥스 — 진행 탭에서 이어서 굴리세요. 상륙 후 이동(18.5h)은 모든 ALT가 끝난 뒤 (18.5f D)` : '이번 페이즈 ALT 끝 — 상륙한 유닛은 MA의 ½로 움직일 수 있습니다 (18.5h, 연료 무료)'}</div></div>`
       + `<div class="afbtns">${btn('닫기', `altclose:${last.id}`)}</div>`;
     return true;
   }
@@ -4059,10 +4060,10 @@ function renderActivationWin(el: HTMLElement): void {
     + `<div class="swfoot">${why ? `<span class="swwhy">⚠ ${esc(why)}</span>` : ''}${btn('자동 선택', 'act:auto', '국적마다 굴림 수만큼 앞에서부터 활성')}<button class="primary" data-act="act:ok" ${why ? `disabled title="${esc(why)}"` : ''}>확정 → 게임 시작</button></div>`;
 }
 
-// ---- 작업 패널 (2026-12-02 화면 개편): 지도 위 창 대신 오른쪽 패널의 탭 — 판정 · 할 일 · 헥스·유닛 · 보급 · 기록 · 제거 (+ QA) ----
-type WTab = 'judge' | 'todo' | 'place' | 'supply' | 'log' | 'dead' | 'qa';
-let wtab: WTab = 'todo';
-/** 판정이 생겨 저절로 판정 탭으로 왔을 때 돌아갈 탭 (사용자가 직접 바꾸면 지움) */
+// ---- 작업 패널 (2026-12-02 화면 개편, 같은 날 탭 넷으로): 진행(판정 + 할 일) · 선택(헥스·유닛) · 기록 · 현황(시나리오·보급·죽은 유닛) (+ QA) ----
+type WTab = 'go' | 'sel' | 'log' | 'st' | 'qa';
+let wtab: WTab = 'go';
+/** 판정이 생겨 저절로 진행 탭으로 왔을 때 돌아갈 탭 (사용자가 직접 바꾸면 지움) */
 let wtabBack: WTab | null = null;
 let judgeWas = false, qaWas = false;
 function setWTab(t: WTab, auto = false): void {
@@ -4071,8 +4072,8 @@ function setWTab(t: WTab, auto = false): void {
   document.querySelectorAll<HTMLElement>('#wtabs [data-wtab]').forEach((b) => { const on = b.dataset.wtab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
   document.querySelectorAll<HTMLElement>('#wbody .wpane').forEach((p) => p.classList.toggle('on', p.dataset.pane === t));
   if (t === 'log') { const lg = document.getElementById('log'); if (lg) lg.scrollTop = lg.scrollHeight; }
-  if (t === 'dead') renderDeadPile();
-  { const pb = document.getElementById('placeBadge'); if (pb && t === 'place') pb.textContent = ''; }
+  if (t === 'st') renderDeadPile();
+  { const pb = document.getElementById('placeBadge'); if (pb && t === 'sel') pb.textContent = ''; }
 }
 
 // ---- 죽은 유닛 더미 (Dead Pile): 제거된 지상 유닛·항공기·함선을 진영별로, 최근 것부터 ----
@@ -4091,9 +4092,10 @@ function renderDeadPile(): void {
   if (deadGame !== null && game !== deadGame && game.pos.turn < (deadGame.pos.turn ?? 0)) deadSeen = null;
   deadGame = game;
   if (!deadSeen) deadSeen = new Set(all.map((r) => r.id));
-  const open = wtab === 'dead';
+  const open = wtab === 'st';
   const fresh = new Set(all.filter((r) => !deadSeen!.has(r.id)).map((r) => r.id));
   const badge = document.getElementById('deadBadge'); if (badge) badge.textContent = !open && fresh.size ? String(fresh.size) : '';
+  { const ds = document.getElementById('deadSum'); const n = (sd: Side) => ground(sd).length + air(sd).length + sea(sd).length; const t = all.length ? `연합 ${n('allied')} · 추축 ${n('axis')}${fresh.size ? ` · 새로 ${fresh.size}` : ''}` : '없음'; if (ds && ds.textContent !== t) ds.textContent = t; }
   if (!open) return;
   const when = (a?: DeadAt) => (a ? `${turnKo(a.turn)} · ${a.side ? `${SIDE_KO[a.side]} ` : ''}${a.phase.replace(/ 페이즈$| 순서$/, '')}` : '—');
   const ord = (a?: DeadAt) => (a ? a.turn : -1);
@@ -4110,7 +4112,7 @@ function renderDeadPile(): void {
   el.innerHTML = all.length ? `<div class="muted" style="font-size:12px;margin-bottom:10px">죽은 유닛 더미 — 최근에 제거된 것부터. 빨간 테두리 = 이 탭을 마지막으로 본 뒤 제거됨</div>${body}` : '<div class="dpempty">아직 제거된 유닛이 없습니다.</div>';
   for (const r of all) deadSeen.add(r.id);
 }
-/** 판정 탭에 보일 것이 있는가 (전투·공중전·알림·굴림·결정·손실 고르기·배치 창) */
+/** 진행 탭에 보일 것이 있는가 (전투·공중전·알림·굴림·결정·손실 고르기·배치 창) */
 function judgeActive(): boolean {
   const shown = (id: string) => { const e = document.getElementById(id); return !!e && !e.hidden && e.style.display !== 'none' && getComputedStyle(e).display !== 'none' && e.innerHTML.trim() !== ''; };
   return ['cbfight', 'airfight', 'notice', 'rollGate', 'lossPick', 'pending', 'setupwin'].some(shown);
@@ -4118,22 +4120,22 @@ function judgeActive(): boolean {
 /** 렌더 뒤(그리고 창이 따로 바뀔 때) 탭·배지·한 줄 안내를 맞춤 */
 function syncWork(): void {
   const on = judgeActive();
-  // 같은 값을 다시 쓰지 않음 — 판정 탭을 지켜보는 MutationObserver가 다시 불러 끝없이 도는 것을 막음
-  const empty = document.getElementById('judgeEmpty'); if (empty && empty.hidden !== on) empty.hidden = on;
-  if (on && !judgeWas && wtab !== 'judge') { wtabBack = wtab; setWTab('judge', true); }
-  else if (!on && judgeWas && wtab === 'judge' && wtabBack) { const b = wtabBack; wtabBack = null; setWTab(b, true); }
+  // 같은 값을 다시 쓰지 않음 — 진행 탭을 지켜보는 MutationObserver가 다시 불러 끝없이 도는 것을 막음
+  // 판정(전투·알림·굴림·결정·배치)이 생기면 진행 탭으로, 끝나면 보던 탭으로
+  if (on && !judgeWas && wtab !== 'go') { wtabBack = wtab; setWTab('go', true); }
+  else if (!on && judgeWas && wtab === 'go' && wtabBack) { const b = wtabBack; wtabBack = null; setWTab(b, true); }
   judgeWas = on;
-  const badge = document.getElementById('judgeBadge'); if (badge) badge.textContent = on && wtab !== 'judge' ? '!' : '';
+  const badge = document.getElementById('judgeBadge'); if (badge) badge.textContent = on && wtab !== 'go' ? '!' : '';
   // QA 점검 중이면 QA 탭 (처음 켜질 때 그 탭으로)
   const qaOn = !document.getElementById('qaPanel')?.hidden;
   const qb = document.querySelector<HTMLElement>('#wtabs [data-wtab="qa"]'); if (qb) qb.hidden = !qaOn;
   if (qaOn && !qaWas && !on) setWTab('qa', true);
-  if (!qaOn && wtab === 'qa') setWTab('todo', true);
+  if (!qaOn && wtab === 'qa') setWTab('go', true);
   qaWas = qaOn;
-  // 지금 할 일 한 줄: 할 일 칸의 첫 안내(▶) → 없으면 머리줄 단계
+  // 지금 할 일 한 줄: 진행 탭의 첫 안내(▶) → 없으면 머리줄 단계
   const nt = document.getElementById('nowText');
   if (nt) {
-    // 할 일 칸의 첫 안내(▶·상륙 대기) → 머리줄 단계 안내(· …) → 단계 이름
+    // 진행 탭의 첫 안내(▶·상륙 대기) → 머리줄 단계 안내(· …) → 단계 이름
     const first = document.querySelector<HTMLElement>('#actions .pick, #actions .todo-alt b');
     const hintEl = [...document.querySelectorAll<HTMLElement>('#step .rule')].find((e) => (e.textContent ?? '').trim().startsWith('·'));
     const stepName = ($('step').firstChild?.textContent ?? '').trim();
@@ -4146,14 +4148,23 @@ function syncWork(): void {
     if (gate) judgeTxt = `🎲 주사위 굴리기 — ${ntText(gate)}`;
     else if (notice) judgeTxt = `결과 확인 — ${ntText(notice)}`;
     else if (win) { const t = (win.querySelector('.afh b')?.textContent ?? win.querySelector('.foldt')?.textContent ?? '').trim(); const c = (win.querySelector('.afflow .cur')?.textContent ?? '').trim(); judgeTxt = c ? `${t} — ${c}` : t; }
-    else if (vis('lossPick')) judgeTxt = '잃을 유닛 고르기 — 판정 탭';
+    else if (vis('lossPick')) judgeTxt = '잃을 유닛 고르기 — 진행 탭';
     // 결정 칸(요격·귀환 기지·이탈 등)이 떠 있으면 그 결정이 지금 할 일
     { const pd = vis('pending'); const h = pd?.querySelector('h3')?.textContent?.trim(); if (h && !gate && !notice) judgeTxt = h; }
     const firstTxt = (first?.textContent ?? '').replace(/^▶\s*/, '').trim();
-    // 지도에서 고르는 중이면 그 안내가 먼저, 그다음 판정 탭의 일, 그다음 할 일 칸의 안내
-    const txt = (/초록 헥스를 클릭/.test(firstTxt) ? firstTxt : '') || judgeTxt || firstTxt || (hintEl?.textContent ?? '').replace(/^\s*·\s*/, '').trim() || stepName;
+    // 지도에서 고르는 중이면 그 안내가 먼저, 그다음 진행 탭의 일, 그다음 진행 탭의 안내
+    // 유닛을 골라 두었으면 그 유닛과 다음 동작 (이동 단계면 파란 헥스)
+    let selTxt = '';
+    { const n = sel.size + selAir.size + selShip.size;
+      if (n) {
+        const first = sel.size ? U([...sel][0]!)?.name : selAir.size ? game.aircraft.find((a) => a.id === [...selAir][0])?.name : game.ships.find((x) => x.id === [...selShip][0])?.name;
+        const who = `${first ?? ''}${n > 1 ? ` 외 ${n - 1}` : ''}`;
+        const where = wtab === 'sel' ? '' : ' (버튼은 선택 탭)';
+        selTxt = sel.size && step().groundMove && !replay ? `${who} — 파란 헥스를 누르면 그리로${where}` : `${who} 고름${where || ' — 아래 버튼'}`;
+      } }
+    const txt = (/초록 헥스를 클릭/.test(firstTxt) ? firstTxt : '') || judgeTxt || selTxt || firstTxt || (hintEl?.textContent ?? '').replace(/^\s*·\s*/, '').trim() || stepName;
     if (nt.textContent !== txt) nt.textContent = txt;
-    // 할 일 탭 맨 위 안내가 '지금 할 일' 줄과 같으면 탭 안의 것은 숨김 (같은 글이 두 번)
+    // 진행 탭 맨 위 안내가 '지금 할 일' 줄과 같으면 탭 안의 것은 숨김 (같은 글이 두 번)
     const dup = first?.classList.contains('pick') && txt === firstTxt ? first : null;
     document.querySelectorAll<HTMLElement>('#actions .pick.nowdup').forEach((e) => { if (e !== dup) e.classList.remove('nowdup'); });
     if (dup && !dup.classList.contains('nowdup')) dup.classList.add('nowdup');
@@ -4181,7 +4192,7 @@ function render(): void {
     if (!viewerHold && !net && fogMode === 'curtain' && nv && lastViewer && nv !== lastViewer && !game.over && noticeQ.length) { curtainWaiting = nv; viewerHold = lastViewer; } }
   syncPlayArea();
   const ms = document.getElementById('mtabSel'); if (ms) ms.textContent = sel.size + selAir.size + selShip.size ? String(sel.size + selAir.size + selShip.size) : '';
-  { const pb = document.getElementById('placeBadge'); const n = sel.size + selAir.size + selShip.size; if (pb) pb.textContent = n && wtab !== 'place' ? String(n) : ''; }
+  { const pb = document.getElementById('placeBadge'); const n = sel.size + selAir.size + selShip.size; if (pb) pb.textContent = n && wtab !== 'sel' ? String(n) : ''; }
   supShown = false;
   // 보급원을 지도에서 고르는 동안: 판정 창들을 접고 한 줄 막대만
   document.body.classList.toggle('supfold', !!pick?.fold);
@@ -4453,7 +4464,7 @@ function supplyPlaceOk(it: NonNullable<GameState['supplyToPlace']>[number]): str
   const amt = spPlaceAmt && spPlaceAmt < it.tokens ? spPlaceAmt : it.tokens;
   return it.hexes.filter((h) => { try { return !f(game, ctx, it.side, h, amt); } catch { return true; } });
 }
-/** 할 일 칸: 받은 보급 — 얼마를 받았고, 어디에 놓을지 (나눠 놓기) */
+/** 진행 탭: 받은 보급 — 얼마를 받았고, 어디에 놓을지 (나눠 놓기) */
 function supplyPlaceHtml(): string {
   const list = (game.supplyToPlace ?? []).filter((x) => x.side === phasingSide(game.pos));
   if (!list.length || step().id !== 'reinforcement') return '';
@@ -5222,12 +5233,22 @@ async function ensureTitle(t: TitleDef): Promise<void> {
   loadedTitle = t.id;
 }
 
+/** 지도(·펼친 스택 칸)에서 유닛·헥스를 누르면 선택 탭으로. 지도에서 고르는 중·판정 중이면 그대로 — 그 일은 진행 탭 */
+function toSel(f: () => void): void {
+  const busy = !!pick || judgeActive() || !!game.pendingDisplace || !!game.pendingLoss;
+  const key = () => `${[...sel].join()}|${[...selAir].join()}|${[...selShip].join()}|${selHex ?? ''}`;
+  const k0 = key();
+  f();
+  if (busy || wtab === 'sel' || judgeActive() || pick) return;
+  if (key() !== k0 && (sel.size || selAir.size || selShip.size || selHex)) { setWTab('sel', true); syncWork(); }
+}
+
 function wireView(): void {
   const tip = $('tip');
   view.counterUrl = counterUrl;
   { let t = 0; view.onCounterImage = () => { if (!t) t = requestAnimationFrame(() => { t = 0; paintStackDock(); }); }; }
-  view.onHexClick = onHexClick;
-  view.onCounterClick = (id, m) => { onCounterClick(id, m); const u = U(id); if (u && !m.ctrl && !m.shift && sel.has(id)) autoDock(u.hex ?? undefined, 'ground', u.side); };
+  view.onHexClick = (h, m) => toSel(() => onHexClick(h, m));
+  view.onCounterClick = (id, m) => { toSel(() => onCounterClick(id, m)); const u = U(id); if (u && !m.ctrl && !m.shift && sel.has(id)) autoDock(u.hex ?? undefined, 'ground', u.side); };
   view.onStackDblClick = onStackDblClick;
   document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType || 'mouse'; }, true);
   view.onCounterMenu = onCounterMenu;
@@ -5250,8 +5271,8 @@ function wireView(): void {
     dock.addEventListener('pointermove', (e) => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) cancel(); });
     dock.addEventListener('pointerup', cancel); dock.addEventListener('pointercancel', cancel);
   }
-  view.onAirClick = (id, m) => { onAirClick(id, m); const a = game.aircraft.find((x) => x.id === id); if (a && !m.ctrl && !m.shift && selAir.has(id)) autoDock(a.base ?? undefined, 'air', a.side); };
-  view.onShipClick = (id, m) => { onShipClick(id, m); const sh = game.ships.find((x) => x.id === id); if (sh && !m.ctrl && !m.shift && selShip.has(id)) autoDock(sh.hex ?? undefined, 'ship', sh.side); };
+  view.onAirClick = (id, m) => { toSel(() => onAirClick(id, m)); const a = game.aircraft.find((x) => x.id === id); if (a && !m.ctrl && !m.shift && selAir.has(id)) autoDock(a.base ?? undefined, 'air', a.side); };
+  view.onShipClick = (id, m) => { toSel(() => onShipClick(id, m)); const sh = game.ships.find((x) => x.id === id); if (sh && !m.ctrl && !m.shift && selShip.has(id)) autoDock(sh.hex ?? undefined, 'ship', sh.side); };
   view.onPlaceClick = onPlaceClick;
   // 끌어다 놓기: 박스·대기 칸의 카운터를 끌면 그것을 고르고, 놓은 헥스(또는 박스)를 누른 것과 같게 — 배치·박스에서 나가기·이동 모두
   view.onCounterDragStart = dragPickStart;
@@ -5576,9 +5597,9 @@ async function main(): Promise<void> {
   $('zfit').onclick = () => view.fit();
   // 작업 패널 탭·한 줄 기록 띠·시나리오 펼침 (2026-12-02 화면 개편)
   document.querySelectorAll<HTMLElement>('#wtabs [data-wtab]').forEach((b) => { b.onclick = () => setWTab(b.dataset.wtab as WTab); });
-  setWTab('todo', true);
+  setWTab('go', true);
   $('ticker').onclick = () => setWTab('log');
-  $('scenBtn').onclick = () => { const p = $('scenPop'); p.hidden = !p.hidden; $('scenBtn').classList.toggle('on', !p.hidden); };
+  $('scenBtn').onclick = () => { setWTab('st'); const sc = document.getElementById('scensec') as HTMLDetailsElement | null; if (sc) { sc.open = true; sc.scrollIntoView({ block: 'start' }); } };
   // 휴대폰: 아래 시트의 '지금 할 일' 줄을 누를 때마다 높이 — 보통 → 크게 → 작게
   $('nowbar').onclick = () => { if (!window.matchMedia('(max-width: 900px)').matches) return; const app = $('app'); const big = app.classList.contains('sheet-big'), small = app.classList.contains('sheet-small'); app.classList.toggle('sheet-big', !big && !small); app.classList.toggle('sheet-small', big); };
   // 창들이 렌더 밖에서 바뀌어도(굴림 애니메이션·알림 넘김) 탭·배지를 맞춤
@@ -5641,7 +5662,8 @@ async function main(): Promise<void> {
       const m: ClickMods = { ctrl: e.ctrlKey || e.metaKey || (inDock && touchUI()), shift: e.shiftKey, right: false }; // 손가락: 펼친 칸에서는 누를 때마다 넣고 빼기 (완료로 접음)
       // 펼친 스택 칸에서 하나를 고르면 접어서 지도(이동 범위 등)를 가리지 않게 — 여러 개 고르기·전진 유닛 고르기 중에는 그대로
       const fold = !!pk.closest('#stackDock') && !m.ctrl && !m.shift && !multiMode && game.pending?.stage !== 'advance';
-      if (kind === 'u') onCounterClick(id, m); else if (kind === 'a') onAirClick(id, m); else onShipClick(id, m);
+      const pickIt = () => { if (kind === 'u') onCounterClick(id, m); else if (kind === 'a') onAirClick(id, m); else onShipClick(id, m); };
+      if (pk.closest('#stackDock')) toSel(pickIt); else pickIt();
       if (fold && view.state.expandedHex) { view.state.expandedHex = null; render(); }
       return;
     }

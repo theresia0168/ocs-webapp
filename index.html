@@ -374,7 +374,7 @@
   .roadmap > summary .rmn { color:#5fe08c; font-weight:600; } .roadmap[open] > summary .rmn { display:none; }
   #actions .pick.nowdup { display:none; }
   #wtabs button { white-space:nowrap; font-size:12.5px; }
-  #placePane #tools:not(:empty) { padding:8px 12px 0; }
+  #placePane #tools:not(:empty) { padding:8px 12px; }
   .unit.air { border-style:dashed; }
   #ctxmenu { display:none; position:fixed; z-index:20; min-width:230px; max-width:320px; background:#24272e; border:1px solid #4a505b; border-radius:8px; padding:6px; box-shadow:0 6px 20px rgba(0,0,0,.5); font-size:13px; }
   #ctxmenu .mh { display:flex; gap:8px; align-items:center; padding:2px 4px 6px; border-bottom:1px solid #3a3f48; margin-bottom:4px; }
@@ -701,7 +701,7 @@
   #wtabs button { flex:1; background:none; border:none; border-bottom:2px solid transparent; border-radius:0; padding:7px 0; color:var(--muted); font-size:13px; position:relative; }
   #wtabs button:hover { background:#262a31; }
   #wtabs button.on { color:#fff; border-bottom-color:var(--accent); font-weight:600; }
-  #wtabs button b { position:absolute; top:2px; right:6px; background:var(--accent); color:#111; font-size:10px; border-radius:8px; padding:0 5px; line-height:15px; }
+  #wtabs button b { display:inline-block; vertical-align:1px; margin-left:4px; background:var(--accent); color:#111; font-size:10px; border-radius:8px; padding:0 5px; line-height:15px; }
   #wtabs button b:empty { display:none; }
   #wtabs button[hidden] { display:none; }
   #wbody { flex:1; min-height:0; position:relative; }
@@ -722,7 +722,19 @@
   #deadPile .dpc .when { color:var(--muted); }
   #deadPile .dpc .nr { color:#ff9f8f; }
   #deadPile .dpempty { color:var(--muted); padding:20px 4px; text-align:center; }
-  #judgePane.on { display:flex; flex-direction:column; gap:8px; padding:8px; }
+  #judgePane { display:flex; flex-direction:column; gap:8px; padding:8px 8px 0; }
+  #judgePane:not(:has(> :not([hidden]):not(:empty))) { display:none; }
+  #goPane #actsec { border-bottom:none; }
+  .warnln { color:#ffb06b; font-size:12.5px; }
+  #judgePane #setupwin .swfold { display:none; }
+  /* 현황 탭: 접는 칸 셋 */
+  #stPane { padding:8px; }
+  #stPane.on { display:flex; flex-direction:column; gap:8px; }
+  .stbox { border:1px solid var(--line); border-radius:8px; background:#22262c; padding:6px 10px; flex:none; }
+  .stbox > summary { cursor:pointer; font-weight:600; font-size:13px; color:var(--ink); padding:2px 0; }
+  .stbox[open] > summary { margin-bottom:6px; }
+  #stPane #deadPile { padding:0; }
+  #stPane #scen, #stPane #supply { font-size:12.5px; }
   #logPane.on { display:flex; flex-direction:column; }
   #right section { max-height:none !important; flex:none; }
   #right #selsec { overflow:visible !important; }
@@ -816,19 +828,18 @@
       <div><i class="sw" style="background:rgba(240,200,40,.5)"></i>사령부 보급 범위 · 노란 테두리 = 고른 것</div>
       <div><i class="sw" style="background:#b00020"></i>스택 초과 (빨간 점선 + RE)</div>
     </details>
-  </div><div id="replayBar" hidden></div><div id="flash"></div><div id="ticker" hidden title="최근 기록 — 누르면 기록 탭"></div><div id="scenPop" hidden><section id="scensec"><h2>시나리오</h2><div id="scen"></div></section></div></main>
+  </div><div id="replayBar" hidden></div><div id="flash"></div><div id="ticker" hidden title="최근 기록 — 누르면 기록 탭"></div></main>
   <aside id="right"><div class="rsz rsz-right" data-rsz="right" title="끌어서 작업 패널 폭 조절 (두 번 누르면 기본값)"></div>
     <div id="nowbar"><span class="k">지금 할 일</span><span id="nowText"></span></div>
-    <nav id="wtabs" role="tablist"><button data-wtab="judge" role="tab">판정<b id="judgeBadge"></b></button><button data-wtab="todo" role="tab">할 일</button><button data-wtab="place" role="tab">헥스·유닛<b id="placeBadge" title="고른 유닛 수"></b></button><button data-wtab="supply" role="tab">보급</button><button data-wtab="log" role="tab">기록</button><button data-wtab="dead" role="tab" title="죽은 유닛 더미 (Dead Pile) — 제거된 유닛·항공기·함선">제거<b id="deadBadge"></b></button><button data-wtab="qa" role="tab" hidden>QA</button></nav>
+    <nav id="wtabs" role="tablist"><button data-wtab="go" role="tab" title="판정할 것과 이 단계의 할 일">진행<b id="judgeBadge"></b></button><button data-wtab="sel" role="tab" title="고른 헥스·유닛과 그 버튼">선택<b id="placeBadge" title="고른 유닛 수"></b></button><button data-wtab="log" role="tab">기록</button><button data-wtab="st" role="tab" title="시나리오·점수 · 보급 요약 · 죽은 유닛 더미">현황<b id="deadBadge" title="새로 제거된 유닛"></b></button><button data-wtab="qa" role="tab" hidden>QA</button></nav>
     <div id="wbody">
-      <div class="wpane" id="judgePane" data-pane="judge"><div id="judgeEmpty">지금 판정할 것이 없습니다.<br>공격·포격·항공 임무·상륙을 시작하면 여기서 한 단계씩 진행합니다.</div><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="pending"></div><div id="lossPick" hidden role="dialog" aria-live="polite"></div><div id="setupwin" hidden role="dialog" aria-live="polite"></div></div>
-      <div class="wpane" id="todoPane" data-pane="todo"><section id="actsec" data-tab="actions"><div id="actions"></div></section></div>
-      <div class="wpane" id="placePane" data-pane="place"><div id="tools"></div>
+      <div class="wpane" id="goPane" data-pane="go"><div id="judgePane"><div id="rollGate" hidden role="dialog" aria-live="polite"></div><div id="notice" role="alertdialog" aria-live="assertive"></div><div id="cbfight" class="fight" hidden role="dialog" aria-live="polite"></div><div id="airfight" hidden role="dialog" aria-live="polite"></div><div id="pending"></div><div id="lossPick" hidden role="dialog" aria-live="polite"></div><div id="setupwin" hidden role="dialog" aria-live="polite"></div></div>
+        <section id="actsec" data-tab="actions"><div id="actions"></div></section></div>
+      <div class="wpane" id="placePane" data-pane="sel">
         <section id="hexsec" data-tab="place"><h2 id="hexTitle">헥스</h2><div id="hex"></div></section>
-        <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)</h2><div id="units"></div></section></div>
-      <div class="wpane" id="supplyPane" data-pane="supply"><section id="supsec" data-tab="supply"><h2>보급</h2><div id="supply"></div></section></div>
+        <section id="selsec" data-tab="place"><h2>유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)</h2><div id="units"></div></section><div id="tools"></div></div>
       <div class="wpane" id="logPane" data-pane="log"><section id="logdock" data-tab="log"><div id="loghead"><h2>기록</h2><div id="logtabs"></div><button id="logExport" title="기록(게임 로그 + 채팅)을 글 파일로 내려받기">⤓ 내보내기</button><button id="logfold" title="기록 접기·펴기">▾ 접기</button></div><div id="log"></div><div id="chatbar" hidden><input id="chatIn" type="text" maxlength="300" placeholder="메시지 입력 후 Enter" autocomplete="off"><button id="chatSend" class="primary">보내기</button></div></section></div>
-      <div class="wpane" id="deadPane" data-pane="dead"><div id="deadPile"></div></div>
+      <div class="wpane" id="stPane" data-pane="st"><details class="stbox" id="scensec" open><summary>시나리오 · 점수</summary><div id="scen"></div></details><details class="stbox" id="supsec" open><summary>보급</summary><div id="supply"></div></details><details class="stbox" id="deadsec" open><summary>죽은 유닛 더미 <span class="muted" id="deadSum"></span></summary><div id="deadPile"></div></details></div>
       <div class="wpane" id="qaPane" data-pane="qa"><div id="qaPanel" hidden role="complementary" aria-label="QA 점검"></div></div>
     </div>
   </aside>

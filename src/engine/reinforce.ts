@@ -57,7 +57,7 @@ export function rollFirstPlayer(s: GameState, ctx?: Ctx): Side {
   const winner: Side = a > b ? 'axis' : 'allied';
   s.pos.firstPlayer = winner;
   logp(s, `첫 플레이어 결정: 추축 ${a}, 연합 ${b} → ${winner === 'axis' ? '추축' : '연합'}이 선택 (기본: 먼저 진행)`);
-  notify(s, `${ctx?.rules.turnName?.(s.pos.turn) ?? `${s.pos.turn}턴`} 첫 플레이어 결정 (2.3)`, [`추축 ${a} : 연합 ${b} → ${winner === 'axis' ? '추축' : '연합'}이 이김`, '이긴 쪽이 먼저 할지 나중에 할지 고름 (할 일 탭 버튼, 기본은 먼저)'], 'roll');
+  notify(s, `${ctx?.rules.turnName?.(s.pos.turn) ?? `${s.pos.turn}턴`} 첫 플레이어 결정 (2.3)`, [`추축 ${a} : 연합 ${b} → ${winner === 'axis' ? '추축' : '연합'}이 이김`, '이긴 쪽이 먼저 할지 나중에 할지 고름 (진행 탭 버튼, 기본은 먼저)'], 'roll');
   return winner;
 }
 
@@ -278,7 +278,7 @@ export function placeRepl(s: GameState, ctx: Ctx, kind: ReplKind, hex: HexId, gr
   const side = phasingSide(s.pos)!;
   const pool = group ? (s.replsGroup ??= {})[group] : s.repls[side];
   if (!pool) throw new RuleError('받은 보충이 없음');
-  if (!replCountersOn(ctx)) throw new RuleError('이 타이틀은 보충 카운터를 놓지 않음 — 받은 보충으로 증원 페이즈에 바로 재건 (유닛 칸·할 일 칸의 "재건", 13.5)');
+  if (!replCountersOn(ctx)) throw new RuleError('이 타이틀은 보충 카운터를 놓지 않음 — 받은 보충으로 증원 페이즈에 바로 재건 (유닛 칸·진행 탭의 "재건", 13.5)');
   if (!replEntryHexes(s, ctx, side, group).includes(hex)) throw new RuleError(`보충은 증원 진입점에 놓음 (13.5)${ctx.rules.revisedRebuilds && featureOn(s, ctx.rules, 'revisedRebuilds') ? ' — 또는 일반 보급을 받는 아군 사령부 헥스 (선택 규칙 21.7)' : ''}`);
   if (pool[kind] > 0) pool[kind] -= 1;
   else if (pool.choice > 0) pool.choice -= 1;

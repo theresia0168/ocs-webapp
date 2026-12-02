@@ -160,7 +160,7 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   // 단계별 항공 임무: 대공·포격·공수 판정을 끝낼 때까지 다른 행동 없이 (지도 표시 조정은 그대로)
   if (s.airStrike) {
     const t = (c.t === 'rolled' || c.t === 'rolledEach') && isCommand(c.a[1]) ? c.a[1].t : c.t;
-    if (!['strikeFlak', 'strikeRoll', 'strikeDrop', 'setPortHits', 'setShipping', 'setGroundSupport', 'toggleSupplyPrefer'].includes(t)) throw new RuleError(`먼저 항공 임무(${s.airStrike.target})의 판정을 끝내세요 — 판정 탭`);
+    if (!['strikeFlak', 'strikeRoll', 'strikeDrop', 'setPortHits', 'setShipping', 'setGroundSupport', 'toggleSupplyPrefer'].includes(t)) throw new RuleError(`먼저 항공 임무(${s.airStrike.target})의 판정을 끝내세요 — 진행 탭`);
   }
   // 18.5f: 헥스의 ALT를 시작했으면 묶음을 다 굴릴 때까지 다른 행동 없이 (지도 표시 조정은 그대로)
   if (s.altRun) {

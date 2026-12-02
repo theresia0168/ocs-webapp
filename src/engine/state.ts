@@ -405,8 +405,8 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   if (s.pendingLoss) throw new RuleError(`${s.pendingLoss.hex} 손실 ${s.pendingLoss.n}스텝을 낼 유닛을 먼저 고르세요 (${LOSS_RULE[s.pendingLoss.kind ?? 'barrage']})`);
   if (s.titleWait) throw new RuleError(s.titleWait.text);
   if (s.supplyToPlace?.length) { const it = s.supplyToPlace[0]!; throw new RuleError(`받은 보급 ${it.tokens % 4 ? `${it.tokens}T` : `${it.tokens / 4} SP`}(${it.why})을 놓을 곳을 먼저 고르세요 — 지도의 초록 헥스 (13.6)`); }
-  if (s.setupPhase) throw new RuleError('게임 전 배치를 먼저 끝내세요 (판정 탭 배치 창의 "배치 완료")');
-  if (s.airActivation && !s.airActivation.done) throw new RuleError('시작 배치: 활성 추축 항공 유닛을 먼저 고르고 확정하세요 (판정 탭 배치 창)');
+  if (s.setupPhase) throw new RuleError('게임 전 배치를 먼저 끝내세요 (진행 탭 배치 창의 "배치 완료")');
+  if (s.airActivation && !s.airActivation.done) throw new RuleError('시작 배치: 활성 추축 항공 유닛을 먼저 고르고 확정하세요 (진행 탭 배치 창)');
   if (s.aircraft.some((a) => a.setup && !a.dead)) throw new RuleError('시작 배치: 배치 대기 중인 항공기의 기지를 먼저 고르세요 (지도 아래 배치 대기 칸)');
   { const why = ctx.rules.blockAdvance?.(s, ctx); if (why) throw new RuleError(why); }
   // 5.7g: 이동 단계가 끝날 때 예비 모드 유닛은 진지와 같은 헥스에 있을 수 없다 (이 단계에 움직이는 진영)
@@ -434,7 +434,7 @@ export function advanceStep(ctx: Ctx, prev: GameState): GameState {
   }
   finishActive(s);
   const st = currentStep(s.pos);
-  if (s.airStrike) throw new RuleError(`항공 임무(${s.airStrike.target})의 판정을 먼저 끝내세요 — 판정 탭`);
+  if (s.airStrike) throw new RuleError(`항공 임무(${s.airStrike.target})의 판정을 먼저 끝내세요 — 진행 탭`);
   if (s.altRun || s.altQueue?.length) throw new RuleError(`상륙 대기 ${new Set((s.altQueue ?? []).map((q) => q.hex)).size || 1}헥스 — 다음 단계 전에 'ALT 굴리기'로 굴리세요 (18.5f)`);
   if (st.id !== 'reinforcement') {
     const over = L.overstacked(s);
