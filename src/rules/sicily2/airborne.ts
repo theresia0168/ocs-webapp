@@ -44,7 +44,7 @@ export function checkUseItOrLoseIt(s: GameState): void {
   const deadBG = tradeableDead(s, kept);
   if (extras.length && deadBG.length) {
     sicily(s).airborneTrade = { turn: s.pos.turn, extras, formations: kept };
-    lines.push(`튀니지에 남은 여분 BG ${extras.length}개 — 이번 턴 동안 죽은 BG ${deadBG.length}개 중 하나와 1:1 교환 가능 (연합 '할 일' 패널)`);
+    lines.push(`튀니지에 남은 여분 BG ${extras.length}개 — 이번 턴 동안 죽은 BG ${deadBG.length}개 중 하나와 1:1 교환 가능 (연합 진행 탭)`);
   }
   notify(s, "'쓰지 않으면 잃는다' 확인 (3.3d)", lines, lines.some((l) => l.includes('철수')) ? 'warn' : 'info');
 }
