@@ -24,7 +24,7 @@ import { sicilyPeek } from '../../src/rules/sicily2/state';
 import { victoryOutlook } from '../../src/rules/sicily2/victory';
 import { SICILY2_RULES } from '../../src/rules/sicily2';
 import { buildSicily2Scenario } from '../../src/scenarios/sicily2-build';
-import type { GameState } from '../../src/engine/game';
+import { splitOwn, type GameState } from '../../src/engine/game';
 import type { Ctx } from '../../src/engine/supply';
 import type { Side, Unit } from '../../src/engine/units';
 
@@ -83,10 +83,16 @@ function unitLine(s: GameState, u: Unit): string {
   return bits.join(' | ');
 }
 
+/** 4.9: 상대 진영 알림은 publicLines만, 한 진영 전용 줄(§side§)은 그 진영만 — 화면(main.ts)과 같은 거르기 */
+function noticeLines(n: NonNullable<GameState['notices']>[number], me: Side): string[] {
+  const ls = n.owner && n.owner !== me && n.publicLines ? n.publicLines : n.lines;
+  return ls.flatMap((l) => { const o = splitOwn(l); return o.side && o.side !== me ? [] : [o.text]; });
+}
+
 function newNotices(s: GameState, m: Meta, me: Side): string[] {
   const all = s.notices ?? [];
   if (m.notices[me] > all.length) m.notices[me] = 0;
-  const out = all.slice(m.notices[me]).map((n) => `■ ${n.title}${n.tone ? ` [${n.tone}]` : ''}\n${n.lines.map((l) => `   ${l}`).join('\n')}${(n.steps ?? []).map((st) => `\n   · ${st.place}: ${st.dice.length ? st.dice.join(',') : '굴림 없음 (정해진 값)'}${st.mod ? ` (${st.mod})` : ''} → ${st.result}`).join('')}`);
+  const out = all.slice(m.notices[me]).map((n) => `■ ${n.title}${n.tone ? ` [${n.tone}]` : ''}\n${noticeLines(n, me).map((l) => `   ${l}`).join('\n')}${(n.steps ?? []).map((st) => `\n   · ${st.place}: ${st.dice.length ? st.dice.join(',') : '굴림 없음 (정해진 값)'}${st.mod ? ` (${st.mod})` : ''} → ${st.result}`).join('')}`);
   m.notices[me] = all.length;
   return out;
 }
