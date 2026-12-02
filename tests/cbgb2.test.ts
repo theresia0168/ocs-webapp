@@ -2463,7 +2463,8 @@ describe('6.2 Kharkov 1942 — 한 번이라도 점령한 하리코프 헥스', 
       const target = 'EatG A28.24'; // 데르가치
       for (const u of t.units) if (u.hex === target) u.hex = null;
       const before = placeVpCount(t, ctx);
-      const supplied = t.units.filter((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat' && inTraceSupply(t, ctx, u));
+      const objectives = new Set<string>((t.scenario as any).placeVp.sides.allied.flatMap((p: { hexes: string[] }) => p.hexes));
+      const supplied = t.units.filter((u) => u.side === 'allied' && onMap(u) && u.kind === 'combat' && !objectives.has(u.hex!) && inTraceSupply(t, ctx, u)); // 목표에 서 있는 유닛은 빼고 (옮기면 그 점수가 줄어든다)
       const nb = map.neighbors(target).filter((h) => map.isLand(h));
       expect(supplied.length).toBeGreaterThan(nb.length);
       const src = supplied[0]!.hex!; // 보급선이 닿는 곳의 유닛을 이웃 헥스로 옮기면 보급선이 달라질 수 있어, 결과는 양쪽 다 허용하되 늘어나기만 한다
