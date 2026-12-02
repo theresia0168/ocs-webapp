@@ -317,7 +317,7 @@ export function navalBarrage(s: GameState, ctx: Ctx, shipIds: string[], hex: Hex
       const screen = s.ships.find((x) => x.side === t.side && x.kind !== 'carrier' && !x.dead && x.hex && !x.hex.startsWith('box:') && ships.some((f) => hexDistance(f.hex!, x.hex!) <= f.range));
       if (screen) throw new RuleError(`사거리 안에 항모가 아닌 적 수상함(${screen.name})이 있어 항모를 노릴 수 없음 (18.2d)`);
     }
-    antiShip(s, t, strength / Math.max(1, t.protection), 0);
+    antiShip(s, t, strength / Math.max(1, t.protection), 0, { side, firers: ships.map((x) => x.name) });
     return;
   }
   if (target === 'units') {
@@ -357,13 +357,15 @@ function loseCargo(s: GameState, lc: GameState['ships'][number]): void {
 }
 
 /** 대함 포격 (18.3c, d): 열 이동은 항공 거리만 */
-export function antiShip(s: GameState, target: GameState['ships'][number], strength: number, shift: number): void {
+export function antiShip(s: GameState, target: GameState['ships'][number], strength: number, shift: number, show?: { side: Side; firers: string[] }): void {
+  const at = target.hex ?? '';
   // 18.3d: 상륙정을 쏘면 대상은 그 헥스의 (같은 편) 상륙정 중 무작위
   if (target.kind === 'landingCraft' && target.hex) {
     const lcs = s.ships.filter((x) => x.kind === 'landingCraft' && !x.dead && x.hex === target.hex && x.side === target.side);
     if (lcs.length > 1) { const pick = lcs[dieIndex(s, lcs.length)]!; logp(s, `  상륙정 목표는 무작위 (18.3d): ${lcs.length}개 중 ${pick.name}`); target = pick; }
   }
-  let col = Math.max(0, Math.min(BARRAGE_COLUMNS.length - 1, colIndex(BARRAGE_COLUMNS, strength) + shift));
+  const col0 = Math.max(0, Math.min(BARRAGE_COLUMNS.length - 1, colIndex(BARRAGE_COLUMNS, strength)));
+  let col = Math.max(0, Math.min(BARRAGE_COLUMNS.length - 1, col0 + shift));
   const r = roll2d6(s.rng);
   const res = BARRAGE_TABLE[r.total - 2]![col]!;
   // 18.3d: 피격 = 손상면(두 번째는 격침) + DG 결과. DG 결과는 첫 번째면 마커만, 두 번째면 마커를 떼고 피격 하나
@@ -398,6 +400,8 @@ export function antiShip(s: GameState, target: GameState['ships'][number], stren
   else if (/^\d$/.test(res)) { for (let i = 0; i < Number(res); i++) hit(target); }
   const eff = hits ? `${hits} 피격${wasDg ? ' (DG 상태라 DG가 피격으로)' : ''}` : target.dg ? 'DG' : '효과 없음';
   logp(s, `대함 포격 → ${target.name}: 포격력 ${+strength.toFixed(2)}, 굴림 ${r.total} → ${eff}${target.dead ? ' (격침)' : ''} (18.3)`);
+  // 함포 대함 사격도 포격 창이 포격력 → 굴림 → 결과로 보여 주게 (항공 대함은 항공 임무 창이 보여 줌)
+  if (show) s.lastBarrage = { id: s.log.length, hex: at, side: show.side, fire: 'naval', target: 'ship', firers: show.firers, strength, startCol: colLabel(col0), shifts: [], col: colLabel(col), dice: [...r.dice], result: res, effect: `${target.name}: ${eff}${target.dead ? ' (격침)' : ''}` };
   if (target.kind === 'landingCraft' && hits) logp(s, `  같은 헥스의 상륙정 모두 DG (18.3d B)${hurt.length ? ` — 이미 DG라 피격: ${hurt.join(', ')}` : ''}`);
 }
 
@@ -450,6 +454,12 @@ export function barrageTargetHexes(s: GameState, side: Side, rules?: GameRules):
     if (s.barragedHexes.includes(hex)) continue;
     const t: BarrageTarget = { hex, arts: arts.filter((u) => !artilleryIssue(s, u, hex, rules)), ships: ships.filter((x) => !shipIssue(s, x, hex)) };
     if (t.arts.length || t.ships.length) out.set(hex, t);
+  }
+  // 18.3c: 적 함선만 있는 헥스(바다 등)도 함포 대함 사격 목표 — 지상 목표 턴 제한(18.3a B)은 대함에 해당 없음
+  for (const x of s.ships) {
+    if (x.side === side || x.dead || !x.hex || x.hex.includes(':') || out.has(x.hex)) continue;
+    const by = ships.filter((f) => !f.firedPhase && hexDistance(f.hex!, x.hex!) <= f.range);
+    if (by.length && ['mv.barrage', 're.barrage', 'ex.barrage'].includes(currentStep(s.pos).id)) out.set(x.hex, { hex: x.hex, arts: [], ships: by });
   }
   return out;
 }

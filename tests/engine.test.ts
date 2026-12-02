@@ -2258,6 +2258,15 @@ describe('항모 (18.2)', () => {
     const far = clone(s); far.ships.find((x) => x.id === 'dd')!.hex = '3.12';
     expect(() => Actions.naval(ctx, far, ['gun'], '3.06', { shipId: 'cv' })).not.toThrow();
   });
+  it('함포 대함 사격도 포격 창 기록(lastBarrage: 목표 함선, 주사위 2개)을 남김 — 항공 대함은 남기지 않음', () => {
+    const ctx = ctxOf(synth());
+    let s = mkState([], { ships: [ship('gun', 'allied', 'ship', '3.03'), ship('cv', 'axis', 'carrier', '3.06')] } as Partial<GameState>);
+    s = goto(ctx, s, 'mv.barrage');
+    const r = Actions.naval(ctx, s, ['gun'], '3.06', { shipId: 'cv' });
+    expect(r.lastBarrage).toMatchObject({ fire: 'naval', target: 'ship', hex: '3.06', firers: ['gun'] });
+    expect(r.lastBarrage!.dice.length).toBe(2);
+    expect(r.lastBarrage!.effect).toMatch(/^cv: /);
+  });
 });
 
 describe('임무 미리 판정 (missionPrecheck: 날씨·타이틀 훅)', () => {
