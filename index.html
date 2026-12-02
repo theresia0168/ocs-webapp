@@ -756,11 +756,13 @@
   #judgePane :is(#cbfight, #airfight) .afduel .afc { width:78px; height:78px; }
   /* 맞대결: 위 칸(위쪽 진영이 낸 기체) · VS · 아래 칸(아래쪽 진영) — 패널에서는 세로로 (사용자 요청 목업 ⑥) */
   #judgePane :is(#cbfight, #airfight) .afduel { flex-direction:column; gap:4px; }
-  #judgePane :is(#cbfight, #airfight) .afbtns { position:sticky; bottom:-10px; z-index:2; background:#1b1e23; margin:2px -10px -10px; padding:8px 10px; border-top:1px solid var(--line); border-radius:0 0 10px 10px; }
+  #judgePane :is(#cbfight, #airfight) .afbtns { position:sticky; bottom:0; z-index:2; background:#1b1e23; margin:2px -10px -10px; padding:8px 10px; border-top:1px solid var(--line); border-radius:0 0 10px 10px; }
   #judgePane .foldbtn { display:none !important; }
   #judgePane :is(#cbfight, #airfight).folded { flex-direction:row; flex-wrap:wrap; }
   #judgePane #pending { display:none; }
-  #judgePane #notice .nf, #judgePane #rollGate .nf { position:sticky; bottom:-10px; }
+  /* 버튼 줄은 진행 탭(스크롤하는 칸)의 아래 끝에 붙음 — 예전 bottom:-10px은 창 자체가 스크롤할 때 값이라 패널 밖으로 10px 밀려 잘렸음 */
+  #judgePane #notice .nf, #judgePane #rollGate .nf, #judgePane #setupwin .swfoot { position:sticky; bottom:0; }
+  #judgePane #setupwin .swh { top:0; }
   #qaPane #qaPanel { position:relative !important; inset:auto !important; left:auto !important; top:auto !important; width:auto !important; max-width:none !important; max-height:none !important; box-shadow:none; border:none; border-radius:0; }
   /* 지도 위에는 확대 단추·기록 한 줄 띠·지도 고르기 안내만 */
   #ticker { position:absolute; left:12px; right:60px; bottom:12px; z-index:3; display:flex; gap:8px; align-items:center; background:rgba(24,26,31,.9); border:1px solid #3a3f48; border-radius:8px; padding:4px 10px; font-size:12.5px; color:#cfd4dc; cursor:pointer; overflow:hidden; white-space:nowrap; }

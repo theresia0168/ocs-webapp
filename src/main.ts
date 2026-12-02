@@ -4126,6 +4126,8 @@ function syncWork(): void {
   else if (!on && judgeWas && wtab === 'go' && wtabBack) { const b = wtabBack; wtabBack = null; setWTab(b, true); }
   judgeWas = on;
   const badge = document.getElementById('judgeBadge'); if (badge) badge.textContent = on && wtab !== 'go' ? '!' : '';
+  // 판정 중에 고른 유닛(전투에 넣은 유닛 등)은 선택 탭 배지로 세지 않음 — 할 일은 진행 탭
+  { const pb = document.getElementById('placeBadge'); if (pb && on && pb.textContent) pb.textContent = ''; }
   // QA 점검 중이면 QA 탭 (처음 켜질 때 그 탭으로)
   const qaOn = !document.getElementById('qaPanel')?.hidden;
   const qb = document.querySelector<HTMLElement>('#wtabs [data-wtab="qa"]'); if (qb) qb.hidden = !qaOn;
