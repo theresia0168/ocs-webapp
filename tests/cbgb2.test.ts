@@ -2426,8 +2426,11 @@ describe('6.2 Kharkov 1942 — 한 번이라도 점령한 하리코프 헥스', 
     feat.onStepEnter!(s);
     const c = placeVpCount(s, ctx);
     expect(c.vp.allied - base).toBe(1);
-    expect(c.lines.some((l) => /점령한 하리코프 헥스 1\//.test(l))).toBe(true);
-    expect(s.log.some((l) => /하리코프 헥스 .* 점령 — \+1 VP/.test(l))).toBe(true);
+    expect(c.lines.some((l) => /점령한 하리코프·폴타바·드네프로페트롭스크 헥스 1\//.test(l))).toBe(true);
+    // 폴타바·드네프로페트롭스크의 헥스도 같은 목록에 있다 (전에는 직접 세라고만 안내)
+    expect((s.scenario as any).placeVp.taken!.hexes).toEqual(expect.arrayContaining(['EatG A11.19', 'EatG A10.18', 'EatG A13.02', 'EatG A13.03', 'EatG A14.02']));
+    expect((s.scenario as any).placeVp.manual.some((m: string) => /폴타바/.test(m))).toBe(false);
+    expect(s.log.some((l) => /드네프로페트롭스크 헥스 .* 점령 — \+1 VP/.test(l))).toBe(true);
     // 다른 시나리오에서는 아무 일도 없다
     const o = build('cbgb2-gbii-5-1');
     feat.onStepEnter!(o);

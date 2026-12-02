@@ -16,7 +16,7 @@ import { newGame } from '../engine/state';
 import { isCombatUnit, makeUnit, onMap, type Aircraft, type Dump, type Side, type Unit, type UnitDef } from '../engine/units';
 import { aircraftFromCounter, type CounterFile, type CounterUnit } from './counters';
 import type { BuildOpts, ScenarioFile } from './vassal';
-import { FREE_SETUP_BOX, freeRuleFromLabel, type FreeRule, TK24_UNITS, CB_PORTS, GUARDS_AIR, KOR_BNS, RONA_BNS, TRAINS, isMmd, KHARKOV, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
+import { FREE_SETUP_BOX, freeRuleFromLabel, type FreeRule, TK24_UNITS, CB_PORTS, GUARDS_AIR, KOR_BNS, RONA_BNS, TRAINS, isMmd, KHARKOV, POLTAVA, DNEPROPETROVSK, ROSTOV, GROZNY, KRASNODAR, SOUTH_EDGE_STARS_K, TUAPSE, startDatesInit, syncStalinMarker, winter41Initial, cbDate, cbMarkers, cbPlayArea, cbRebuild, bindCbMap, setCbPlayArea, type CbArea, type CbMapSet, type CbScenarioInfo } from '../rules/cbgb2';
 
 const DAYS = [1, 5, 8, 12, 15, 19, 22, 26, 29];
 /** 날짜 → 턴 번호 */
@@ -105,9 +105,8 @@ const KHARKOV_42_VP = {
       { name: '바르벤코보', hexes: [E('A35.07')], vp: 2 }, { name: '이쥼', hexes: [E('A38.10')], vp: 5, noTrace: 2 },
     ],
   },
-  taken: { side: 'allied' as const, name: '하리코프', hexes: [...KHARKOV], vp: 1 },
+  taken: { side: 'allied' as const, name: '하리코프·폴타바·드네프로페트롭스크', hexes: [...KHARKOV, ...POLTAVA, ...DNEPROPETROVSK], vp: 1 },
   manual: [
-    '소련: 폴타바·드네프로페트롭스크의 헥스를 점령할 때마다 +1 (끝까지 지킬 필요 없음 — 하리코프 헥스는 위에서 자동으로 셈)',
     '소련: 위 목표를 차지하지 못했어도 보급선 있는 소련 유닛과 ZOC로 둘러싸면 1 VP. 보급선 없이 차지한 곳의 1 VP는 "보급은 받은" 유닛일 때만',
     '독일: 도네츠 남쪽·A40.xx 서쪽에 보급선 있는 소련 유닛이 없으면 +10',
     '독일: 공격하다 잃은 추축 3 RE마다 −1',

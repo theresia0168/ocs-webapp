@@ -61,6 +61,8 @@ export const SOUTH_EDGE_AIR_STARS: readonly HexId[] = ['CB J47.01', 'CB J51.01',
 export const KONOTOP: readonly HexId[] = ['GB C10.08'];
 /** 폴타바 (EatG 지도 A): 대도시 헥스 A11.19와 소도시 헥스 A10.18 — 지도 그림으로 확인 */
 export const POLTAVA: readonly HexId[] = ['EatG A11.19', 'EatG A10.18'];
+/** 드네프로페트롭스크: 드네프르 강가의 대도시 두 헥스와 다리 쪽 소도시 헥스 (지도 데이터의 도시 헥스 — 1.12f의 A14.02 포함) */
+export const DNEPROPETROVSK: readonly HexId[] = ['EatG A13.02', 'EatG A13.03', 'EatG A14.02'];
 export const KURSK: readonly HexId[] = ['GB C40.10'];
 export const VELIKIYE_LUKI: readonly HexId[] = ['GB A4.11'];
 export const VORONEZH: readonly HexId[] = ['GB F6.05', 'GB F7.05'];
@@ -87,6 +89,7 @@ const OTHER_CITIES: ReadonlyArray<{ hexes: readonly HexId[]; kind: VpCity['kind'
   { hexes: GROZNY, kind: 'minorCity' }, { hexes: ['CB G19.03'], kind: 'majorCity' }, { hexes: ['CB G18.03', 'CB G20.02'], kind: 'minorCity' }, { hexes: TUAPSE, kind: 'village' },
   // 지도 그림으로 확인: 폴타바의 붉은 대도시 헥스(자동 분류는 늪), 아스트라한의 회색 시가지 두 헥스
   { hexes: ['EatG A11.19'], kind: 'majorCity' }, { hexes: ASTRAKHAN, kind: 'minorCity' },
+  { hexes: ['EatG A13.02', 'EatG A13.03'], kind: 'majorCity' }, { hexes: ['EatG A14.02'], kind: 'minorCity' }, // 드네프로페트롭스크
 ];
 
 /** 자동 분류가 놓친 정착지를 메모리의 지도에 덧씌운다 (지도마다 한 번) */

@@ -149,7 +149,7 @@ export { cbEntryPoints, eastEdgeRail, entryLines, railLinked, volgaNorthHexes, t
 export { checkTankCorps, compact, isTankCorps } from './tankCorps';
 export { countSvp, objectiveHolder, objectivesOf, strategicAtTurnEnd, strategicTotals, usesStrategic, type StrategicChoice } from './strategic';
 export { evacuateProblem, STALIN_RAIL_COST, syncStalinMarker } from './stalin';
-export { SOUTH_EDGE_STARS, SOUTH_EDGE_STARS_J, SOUTH_EDGE_AIR_STARS, SOUTH_EDGE_STARS_K, GB_VP_CITIES, GROZNY, KHARKOV, KRASNODAR, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SEVASTOPOL, SMOLENSK, STALINGRAD, TUAPSE, KREMLIN, MOSCOW, isMoscow, type VpCity } from './places';
+export { SOUTH_EDGE_STARS, SOUTH_EDGE_STARS_J, SOUTH_EDGE_AIR_STARS, SOUTH_EDGE_STARS_K, GB_VP_CITIES, GROZNY, KHARKOV, KRASNODAR, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SEVASTOPOL, SMOLENSK, STALINGRAD, TUAPSE, KREMLIN, MOSCOW, isMoscow, type VpCity, POLTAVA, DNEPROPETROVSK } from './places';
 export { axisVpCities, holder, moscowAxisHexes, moscowFallen, updateControl } from './control';
 export { panjeHexes, winter41Initial, FROST_CMD, frostSwaps, frostTodo, type Winter41 } from './winter41';
 export { bindCbMap } from './area';
