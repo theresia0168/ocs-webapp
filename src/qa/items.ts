@@ -209,12 +209,12 @@ export const QA_ITEMS: QaItem[] = [
 
   // ---------------- 4 항공 임무 ----------------
   { id: 'air-refit', ch: 4, title: '항공 정비 (14.2)', where: `연합 정비 페이즈. ${C} 기지(레벨 3)에 비활성 항공기`,
-    todo: ['왼쪽 할 일의 정비 줄에서 추천 보급원을 본다 (바꾸려면 「보급원 바꾸기」)', '「정비」'], expect: '항공기가 활성으로, 기록에 낸 저장소',
+    todo: ['헥스·유닛 탭 할 일의 정비 줄에서 추천 보급원을 본다 (바꾸려면 「보급원 바꾸기」)', '「정비」'], expect: '항공기가 활성으로, 기록에 낸 저장소',
     setup: (k) => { k.clear(C, 2).base(C, 'allied', 3); k.plane('비행기', (a) => a.side === 'allied' && isFighter(a), C, { active: false }); k.dump(k.land(C, 3), 4).dump(k.land(k.land(C, 3), 3), 12); k.step('refit'); }, // 정비 1T를 낼 저장소 둘 (보급원 고르기)
     check: (s, r) => !!air(s, r, '비행기')?.active,
     demo: (_s, r) => [cmd('refit', C, [r.ids['비행기']!])] },
   { id: 'air-barrage', ch: 4, title: '항공 포격 (14.7)', where: `연합 이동 페이즈 포격 단계. ${C} 기지에 폭격기, 2헥스 밖 추축 유닛과 관측자`,
-    todo: ['폭격기를 고른다', "임무 '항공 포격' → 목표 헥스"], expect: '임무 창: 대공 → 포격력 → 열 → 굴림 → 결과를 한 단계씩, 끝에 귀환 기지',
+    todo: ['폭격기를 고른다', "임무 '항공 포격' → 목표 헥스"], expect: '판정 탭: 대공 굴림 → 포격력 → 열 이동 → 포격 굴림 → 결과를 한 단계씩(주사위는 그 단계에서만), 끝에 귀환 기지',
     setup: (k) => { airSite(k); const b = k.plane('폭격기', isBomber, C); spot(k, k.ref.hex['목표']!, b.nationality); k.step('mv.barrage'); },
     check: (s, r) => !!s.lastMission && s.lastMission.logFrom >= r.logFrom && s.lastMission.type === 'barrage',
     demo: (_s, r) => [cmd('mission', { type: 'barrage', aircraftIds: [r.ids['폭격기']!], target: r.hex['목표']!, autoIntercept: true })] },
@@ -229,7 +229,7 @@ export const QA_ITEMS: QaItem[] = [
     check: logHas(/항공 수송: /),
     demo: (_s, r) => [cmd('mission', { type: 'transport', aircraftIds: [r.ids['수송기']!], target: r.hex['도착']!, cargoUnitIds: [r.ids['보병']!], autoIntercept: true })] },
   { id: 'air-drop', ch: 4, title: '공수 강하 (14.10)', where: `연합 이동 단계. ${C} 기지에 수송기와 공수 유닛`,
-    todo: ['수송기와 공수 유닛을 고른다', "'공수 강하' → 빈 헥스"], expect: '강하 굴림 — 성공·흩어짐·손실',
+    todo: ['수송기와 공수 유닛을 고른다', "'공수 강하' → 빈 헥스", "판정 탭에서 짐마다 '판정'"], expect: '판정 탭: (경계 영공 안이면 대공) → 짐마다 판정 한 번씩 — 성공·흩어짐·손실',
     setup: (k) => { airSite(k); k.plane('수송기', (a) => a.side === 'allied' && isTransport(a), C); k.take('공수', (u) => u.side === 'allied' && !!u.para && u.steps === 1, C, { orientation: 'move' }); k.step('mv.move'); },
     check: logHas(/강하|공수/),
     demo: (_s, r) => [cmd('mission', { type: 'drop', aircraftIds: [r.ids['수송기']!], target: '40.09', cargoUnitIds: [r.ids['공수']!], autoIntercept: true })] },
@@ -242,7 +242,7 @@ export const QA_ITEMS: QaItem[] = [
     todo: ['연합 폭격기로 항공 포격', '추축: 요격 창에서 전투기를 고른다', '공중전 창에서 라운드마다 기체 고르기'], expect: '공중전 창이 카운터로, 공격측은 요격기 (14.3c)',
     setup: (k) => { airSite(k); const b = k.plane('폭격기', isBomber, C); spot(k, k.ref.hex['목표']!, b.nationality); const B = k.land(k.ref.hex['목표']!, 1); k.base(B, 'axis', 2); k.plane('요격기', (a) => a.side === 'axis' && isFighter(a), B); k.step('mv.barrage'); } },
   { id: 'air-tb', ch: 4, title: '항공 저지 (14.8)', where: '연합 이동 페이즈 포격 단계, 폭격기',
-    todo: ['폭격기를 고른다', "'항공 저지' → 철도·도로 헥스"], expect: '항공 저지 마커 — 그 둘레 철도 수송 2배, 이동 MP +',
+    todo: ['폭격기를 고른다', "'항공 저지' → 철도·도로 헥스", '판정 탭에서 대공 → 포격 굴림'], expect: "판정 탭: 대공 → 포격력 → 시설 포격표 굴림 → 결과, 성공이면 지도에 보라 '항공 저지' 마커와 둘레(인접 6헥스) — 철도 수송 2배, 이동 MP +",
     setup: (k) => { airSite(k); k.plane('폭격기', isBomber, C); k.step('mv.barrage'); },
     check: (s, r) => !!s.lastMission && s.lastMission.logFrom >= r.logFrom && s.lastMission.type === 'trainbusting',
     demo: (_s, r) => [cmd('mission', { type: 'trainbusting', aircraftIds: [r.ids['폭격기']!], target: r.hex['목표']!, autoIntercept: true })] },
