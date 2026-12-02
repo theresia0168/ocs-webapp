@@ -5305,18 +5305,27 @@ function wireView(): void {
       view.onShipping(side, b.unit === 'sp' ? b.n * 4 + (rem % 4) : Math.floor(rem / 4) * 4 + b.n);
     }
   };
+  // 헥스 설명은 커서 옆이 아니라 지도 왼쪽 위 구석에 — 커서 옆에 띄우면 이동 범위의 MP 숫자·카운터를 가렸음. 커서가 그 구석에 오면 오른쪽 위로
+  const placeTip = (x: number, y: number): void => {
+    tip.style.display = 'block';
+    const r = $('map').getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    const left = r.left + 10, top = r.top + 10;
+    const near = x < left + w + 30 && y < top + h + 30;
+    tip.style.left = (near ? Math.max(r.left + 10, r.right - w - 10) : left) + 'px';
+    tip.style.top = top + 'px';
+  };
   view.onHover = (id, x, y) => {
     const [wx, wy] = view.world(x, y), bx = view.boxAt(wx, wy);
     if (bx) {
       tip.textContent = boxTip(bx);
-      tip.style.display = 'block'; tip.style.left = x + 14 + 'px'; tip.style.top = y + 14 + 'px';
+      placeTip(x, y);
       return;
     }
     if (!id) { tip.style.display = 'none'; return; }
     const h = map.hex(id)!;
     const pn = pick?.notes?.get(id);
     tip.textContent = `${id} ${h.terrains.map((k) => map.terrain.hexTerrain[k]?.nameKo ?? k).join('/')}${h.features.names ? ' · ' + h.features.names.join(', ') : ''}${pn ? ` — ⚠ ${pn}` : ''}`;
-    tip.style.display = 'block'; tip.style.left = x + 14 + 'px'; tip.style.top = y + 14 + 'px';
+    placeTip(x, y);
   };
 }
 
