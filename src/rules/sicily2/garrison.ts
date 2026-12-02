@@ -50,7 +50,7 @@ export function placeGarrison(s: GameState, ctx: Ctx, hex: HexId, unitId: string
 export const garrisonBlock: NonNullable<GameRules['blockAdvance']> = (s, ctx) => {
   if (!ctx || !active(s) || phasingSide(s.pos) !== 'allied' || currentStep(s.pos).id !== 'cleanup') return null;
   const empty = ungarrisoned(s, ctx);
-  return empty.length ? `항구 수비대 (4.5): 연합 항구 ${empty.join(', ')}에 전투 유닛을 하나씩 두어야 정리 페이즈를 마칠 수 있음 (헥스·유닛 탭의 '할 일')` : null;
+  return empty.length ? `항구 수비대 (4.5): 연합 항구 ${empty.join(', ')}에 전투 유닛을 하나씩 두어야 정리 페이즈를 마칠 수 있음 ('할 일' 탭)` : null;
 };
 
 export const garrisonTodos: NonNullable<GameRules['titleTodos']> = (s, ctx) => {

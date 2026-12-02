@@ -55,7 +55,7 @@ export const axisDeploySetupBlock: NonNullable<GameRules['setupBlock']> = (s, si
   const st = state(s);
   if (!st || side !== 'axis') return null;
   const left = DEPLOY_FORMATIONS.filter((f) => !st.picks[f]);
-  return left.length ? `4.4 추축 배치: ${left.map((f) => FORM_KO[f] ?? f).join(', ')}의 배치 헥스를 먼저 기록하세요 (헥스·유닛 탭의 '할 일')` : null;
+  return left.length ? `4.4 추축 배치: ${left.map((f) => FORM_KO[f] ?? f).join(', ')}의 배치 헥스를 먼저 기록하세요 ('할 일' 탭)` : null;
 };
 
 export const axisDeployAuto: NonNullable<GameRules['autoSetupTitle']> = (s, side) => {

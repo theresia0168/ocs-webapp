@@ -658,8 +658,8 @@ function finishAltLc(s: GameState, hex: HexId, lc: Ship, n: number, bad: number,
   }
   const lcDead = (n > 0 && bad === n) || (lc.capacity !== undefined && lc.capacity <= 0 && bad > 0);
   // ALT 표: 실패만 화물(유닛·SP 모두)의 절반 이상을 잃음 — 혼합은 상륙정만 파괴, 화물은 무사 (사용자 판정 2026-12-02).
-  // SP는 묶음마다 1/n씩 실렸다고 보고, 실패 묶음 몫의 절반을 잃음 (남는 쪽을 올림: 7T → 3T 상실, 4T 남음)
-  const halfLost = (t: number) => (n ? Math.floor((t * fail) / n / 2) : 0);
+  // SP는 묶음마다 1/n씩 실렸다고 보고, 실패 묶음 몫의 절반을 잃음 (잃는 쪽을 올림 — '절반 이상': 7T → 4T 상실, 3T 남음)
+  const halfLost = (t: number) => (n ? Math.ceil((t * fail) / n / 2) : 0);
   // 상륙정에 실린 보급: 이번에 실은 것 + 앞선 ALT 뒤 상륙정에 남겨 둔 것(onUnitId = 상륙정)
   const aboard = s.dumps.filter((d) => d.onUnitId === lc.id && d.tokens > 0);
   const total = (lc.cargoTokens ?? 0) + aboard.reduce((a, d) => a + d.tokens, 0);

@@ -87,7 +87,7 @@ export function resolveLanding(s: GameState, ctx: Ctx, hex: HexId): void {
     if (d.dead) {
       // DUKW는 그 묶음의 상륙정 — 상륙정은 파괴돼도 화물(SP 포함)은 실패에서만 절반을 잃음 (ALT 표, 사용자 판정 2026-12-02)
       const fail = alt.rolls.some((r) => r.res === 'fail' && r.unitIds.includes(id));
-      const lost = fail ? Math.floor(t / 2) : 0;
+      const lost = fail ? Math.ceil(t / 2) : 0;
       if (lost) { alt.lostT += lost; logp(s, `  ${d.name}에 실린 보급 ${lost}T 상실 (실패 — 화물 절반, 18.5f C)`); }
       if (t - lost > 0) { s.dumps.push({ id: `D${s.nextId++}`, side: pl.side, hex, tokens: t - lost }); alt.beachT += t - lost; logp(s, `  ${d.name} 파괴 — 살아남은 보급 ${t - lost}T는 ${hex}에 저장소로 남음`); }
       continue;
@@ -238,7 +238,7 @@ export const scenario5Commands: Record<string, (s: GameState, ctx: Ctx, args: un
 export const scenario5Block: NonNullable<GameRules['blockAdvance']> = (s) => {
   const nl = pendingL(s).length, nd = pendingD(s).length;
   if (currentStep(s.pos).id !== 'mv.move' || (!nl && !nd)) return null;
-  return `시나리오 5: 상륙 대기 ${nl}곳·공수 강하 대기 ${nd}곳을 먼저 판정하세요 (헥스·유닛 탭의 할 일 — 판정하지 않으면 그 유닛과 SP가 지도에 올라오지 못함)`;
+  return `시나리오 5: 상륙 대기 ${nl}곳·공수 강하 대기 ${nd}곳을 먼저 판정하세요 (할 일 탭 — 판정하지 않으면 그 유닛과 SP가 지도에 올라오지 못함)`;
 };
 
 /** 상륙 헥스의 사거리 안 연합 함포 합 (ALT 보정과 같은 셈 — index.ts altModifiers) */
