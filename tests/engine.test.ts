@@ -1329,12 +1329,18 @@ describe('Sicily II 3.3f 공수 유닛의 빈 헥스 공격', () => {
     const { applyCommand, cmd } = await import('../src/engine/commands');
     const map = new MapData(read<HexRecord[]>('data/sicily2/hexes.json'), read<any>('data/sicily2/hexsides.json'), terrain, meta);
     const ctx: Ctx = { map, rules: SICILY2_RULES };
-    let s = autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 2 })));
-    for (const p of [...pendL(s)]) s = resolvePendingLanding(ctx, s, p.hex);
-    for (const p of [...pendD(s)]) s = resolvePendingDrop(ctx, s, p.hex);
+    // 주사위에 따라 강하가 모두 실패할 수 있어 성공하는 판을 고름 (ALT 굴림 수가 바뀌면 주사위 흐름도 바뀜)
+    let s!: GameState;
+    for (let seed = 2; seed < 30; seed++) {
+      s = autoSetupAll(ctx, beginGame(ctx, buildScenario(read<any>('data/sicily2/scenarios/sicily2-5b.json'), read<any>('data/sicily2/counters.json'), map, { seed })));
+      for (const p of [...pendL(s)]) s = resolvePendingLanding(ctx, s, p.hex);
+      for (const p of [...pendD(s)]) s = resolvePendingDrop(ctx, s, p.hex);
+      if (!Object.keys((s as any).sicily.droppedTurn ?? {}).length) continue;
+      try { for (let i = 0; i < 20 && currentStep(s.pos).id !== 'cb.combat'; i++) s = advanceStep(ctx, s); } catch { continue; } // 손실 고르기 등이 남는 판은 건너뜀
+      break;
+    }
     const landed = Object.keys((s as any).sicily.droppedTurn ?? {});
     expect(landed.length).toBeGreaterThan(0);
-    for (let i = 0; i < 20 && currentStep(s.pos).id !== 'cb.combat'; i++) s = advanceStep(ctx, s);
     expect(currentStep(s.pos).id).toBe('cb.combat');
     const todo = SICILY2_RULES.titleTodos!(s, ctx).find((x) => /3\.3f/.test(x.text));
     expect(todo).toBeTruthy();
@@ -1359,6 +1365,9 @@ describe('Sicily II 도착표 이벤트·LST 복귀', () => {
     const s = buildScenario(read<any>('data/sicily2/scenarios/sicily2-6b.json'), read<any>('data/sicily2/counters.json'), map, { seed: 1 });
     const b17 = s.aircraft.filter((a) => /B-17/.test(a.name)).length;
     const lines = SICILY2_RULES.turnEndEvents!(s, 2);
+    // 상륙정·DUKW 줄이기는 연합이 고름 (결정 대기) — 여기서는 자동으로
+    if (s.titleWait) SICILY2_RULES.titleCommand!(s, ctx, 'craftCut', ['auto']);
+    expect(s.titleWait ?? null).toBeNull();
     expect(s.aircraft.filter((a) => /B-17/.test(a.name)).length).toBe(Math.max(0, b17 - 2));
     expect(s.aircraft.some((a) => /Me\.?323/.test(a.name))).toBe(false);
     expect(s.aircraft.some((a) => /Ju\.?52\s*\+\s*Gldr/.test(a.name))).toBe(false); // 카운터 이름은 'Ge Ju.52 + Gldr' (띄어쓰기)

@@ -26,13 +26,13 @@ import { mapFlak, noteFlakLoss } from './flak';
 import { truckActions, truckHexActions } from './trucks';
 import { breakdownLimit, paxBreakdown, paxBreakdownHexActions } from './breakdowns';
 import { traceFormationOf } from './formations';
-import { cutLandingCraft } from './craftcut';
+import { craftCutCommand, craftCutTodos, startCraftCut } from './craftcut';
 import { FF_BOX as LC_BOX, lcCheck } from './landing';
 import { setupMove } from './setupspread';
 import { axisDeployAuto, axisDeployBlock, axisDeployCommands, axisDeploySetupBlock, axisDeployTodos, axisDeployTrays } from './axisdeploy';
 
-const TITLE_COMMANDS = { ...airborneCommands, ...scenario5Commands, ...garrisonCommands, ...emptyAttackCommands, ...axisDeployCommands };
-const WAIT_ANSWERS = ['dropIntercept'];
+const TITLE_COMMANDS: typeof scenario5Commands = { craftCut: (s, _ctx, args) => craftCutCommand(s, args), ...airborneCommands, ...scenario5Commands, ...garrisonCommands, ...emptyAttackCommands, ...axisDeployCommands };
+const WAIT_ANSWERS = ['dropIntercept', 'craftCut'];
 import { PORT_DAMAGE_PCT } from '../ocs43-charts';
 import type { Side, Unit } from '../../engine/units';
 import { isDukw } from '../../engine/units';
@@ -199,8 +199,8 @@ function turnEndEvents(s: GameState, ended: number): string[] {
     // 7월 14일 턴 끝
     withdraw('axis', [[/Ju\.?52\s*\+\s*Gldr/, 9], [/Me\.?323/, 9]]);
     withdraw('allied', [[/Halfx\+Gldr|Halifax \+ Gldr/, 1], [/B-17/, 2], [/B-24/, 1], [/C-47\+Gldr/, 2]]);
-    // 상륙정 12포인트, DUKW 4포인트까지 줄임 (LST는 그대로). 박스에 있는 것부터
-    out.push(...cutLandingCraft(s)); // 실린 짐은 내림 (craftcut.ts)
+    // 상륙정 12포인트, DUKW 4포인트까지 줄임 (LST는 그대로). 어느 것을 줄일지는 연합이 고름 — 결정 대기 (craftcut.ts)
+    out.push(...startCraftCut(s));
     out.push('양측 노새 2포인트는 다음 턴 증원 때 사령부와 함께 놓임');
     if (s.reserveMarkers) { for (const sd of ['axis', 'allied'] as const) s.reserveMarkers[sd] = (s.reserveMarkers[sd] ?? 0) + 8; out.push('양측 새 예비 마커 8개 (도착표 7월 14일)'); }
     out.push('연합: 이제 전투 유닛 공수 불가 (3.3c). 쓰지 않으면 잃는다·남는 BG 1:1 교환(3.3d)은 다음 턴 시작에 확인');
@@ -290,7 +290,7 @@ export const SICILY2_RULES: GameRules = {
     if (s.titleWait && !WAIT_ANSWERS.includes(id)) throw new RuleError(s.titleWait.text);
     f(s, ctx, args);
   },
-  titleTodos: (s, ctx) => [...airborneTodos(s, ctx), ...scenario5Todos(s, ctx), ...islandTodos(s, ctx), ...garrisonTodos(s, ctx), ...emptyAttackTodos(s, ctx), ...axisDeployTodos(s, ctx)],
+  titleTodos: (s, ctx) => [...craftCutTodos(s), ...airborneTodos(s, ctx), ...scenario5Todos(s, ctx), ...islandTodos(s, ctx), ...garrisonTodos(s, ctx), ...emptyAttackTodos(s, ctx), ...axisDeployTodos(s, ctx)],
   titleTrays: (s, viewer) => [...scenario5Trays(s, viewer), ...islandTrays(s, viewer), ...axisDeployTrays(s, viewer)], // 시나리오 5 상륙·공수 대기, 섬 도착
   boxes: sicilyBoxes, // 1.2d·1.5b·2.1b 박스 ↔ 지도
   noSeaTransportBoxes: ['box:Floating Forces'], // 3.2d

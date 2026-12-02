@@ -188,6 +188,8 @@ export function setStartActive(prev: GameState, ids: string[], active: boolean):
   for (const id of ids) {
     const a = s.aircraft.find((x) => x.id === id);
     if (!a || a.side !== 'axis') throw new RuleError('추축 항공기만');
+    // 시작 활성 굴림은 시작 때 기지에 있는 기체만 — 아직 오지 않은 증원기는 도착할 때 활성 (axisAir와 같은 조건)
+    if (a.dead || a.arrivesTurn !== undefined || !a.base) throw new RuleError(`${a.name}: 증원기·기지에 없는 항공기는 시작 활성 굴림 대상이 아님 (시나리오 특별 규칙)`);
     a.active = active;
   }
   for (const [n, v] of Object.entries(airActivationLeft(s))) if (v.active > v.allowed) throw new RuleError(`${natKo(n)} 활성은 ${v.allowed}기까지 (굴림 ${s.airActivation.rolls[n]})`);

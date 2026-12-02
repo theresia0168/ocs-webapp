@@ -99,17 +99,25 @@ function newLog(s: GameState, m: Meta, me: Side): string[] {
   return out.filter((l, i, a) => !(l.startsWith('(') && a[i - 1] === l)); // 가린 줄 연달아 하나로
 }
 
-function pendingLines(s: GameState): string[] {
+function pendingLines(s: GameState, me?: Side): string[] {
   const out: string[] = [];
   if (s.pending && s.pending.stage !== 'done') out.push(`전투 진행 중: ${JSON.stringify({ hex: (s.pending as { hex?: string }).hex, stage: s.pending.stage, attacker: s.pending.attackerSide })}`);
   if (s.pending && s.pending.stage === 'defSupply') out.push(`  방어 보급 (9.5B, 방어측이 정함): {"t":"defSupply","a":[true]} 냄 / {"t":"defSupply","a":[false]} 안 냄 — 둘째 인자로 방어 AR 유닛 id를 줄 수 있음`);
   if (s.pendingLoss) out.push(`손실 고르기: ${s.pendingLoss.hex} ${s.pendingLoss.n}스텝 (${KO[s.pendingLoss.side]}) — chooseLoss`);
   if (s.pendingDisplace) out.push(`수송 포인트 이탈 위치: ${s.pendingDisplace.from} (${KO[s.pendingDisplace.side]}) — chooseDisplace`);
-  if (s.pendingIntercept) out.push(`항공 임무 요격/이탈 결정: ${JSON.stringify(s.pendingIntercept).slice(0, 300)}`);
+  if (s.pendingIntercept) {
+    // 4.9a: 상대 임무의 짐(유닛 id)·기체 id는 숨김 — 종류·목표·기체 수와 결정할 진영만
+    const pi = s.pendingIntercept;
+    const decider: Side = pi.stage === 'abort' ? pi.side : pi.side === 'axis' ? 'allied' : 'axis';
+    const stageKo = pi.stage === 'base' ? '목표 기지에서 뺄 항공기 (14.3d A)' : pi.stage === 'abort' ? '임무기 이탈 (14.3d)' : '요격 (14.5)';
+    out.push(`항공 임무 결정 대기 — ${stageKo}: ${KO[pi.side]} ${pi.opts.type} 임무 → ${pi.target}, 임무기 ${pi.missionIds.length}기 · 결정할 진영 ${KO[decider]}`
+      + (me === pi.side ? ` · 임무기 ${pi.missionIds.join(',')}` : '')
+      + (me === decider && pi.candidates.length && pi.stage !== 'abort' ? ` · 고를 수 있는 기체 ${pi.candidates.join(',')}` : ''));
+  }
   if (s.airCombat) {
     const w = airCombatWaiting(s);
     const last = s.airCombat.rounds.at(-1);
-    out.push(`공중전 진행 중 (${s.airCombat.kind}) — ${w ? `${KO[w.side]}가 ${w.role === 'atk' ? '공격기' : '맞설 기체'}를 고를 차례 (airPick 기체id, 또는 airAuto 진영)` : '처리 중'}`
+    out.push(`공중전 진행 중 (${s.airCombat.kind}) — ${w ? `${KO[w.side]}이 ${w.role === 'atk' ? '공격기' : '맞설 기체'}를 고를 차례 (airPick 기체id, 또는 airAuto 진영)` : '처리 중'}`
       + (w ? `\n   후보: ${w.candidates.map((a) => `${a.id} ${a.name}`).join(', ')}${w.against ? `\n   상대 공격기: ${w.against.name}` : ''}` : '')
       + (last ? `\n   지난 라운드: ${last.aName} vs ${last.dName} 주사위 ${last.dice.join('+')} → ${last.result}${last.losses.map((l) => ` · ${l.name} ${l.killed ? '격추' : l.hit ? '피해' : '무사'}`).join('')}` : '')
       + `\n   자동으로 고르는 진영: ${(s.airCombat.auto ?? []).map((x) => KO[x as Side]).join(', ') || '없음'}`);
@@ -125,8 +133,9 @@ function pendingLines(s: GameState): string[] {
 function status(s: GameState, me: Side, m: Meta): void {
   const actor = actorOf(s, cmd('next'));
   console.log(`== ${describeStep(s)} (단계 ${JSON.stringify(s.pos)}) · 마지막 턴 ${s.lastTurn}${s.over ? ' · 게임 끝' : ''}`);
-  console.log(`지금 행동할 진영: ${actor === 'either' ? '누구나' : KO[actor]}${actor === me || actor === 'either' ? ' ← 당신 차례' : ' (기다림)'}`);
-  for (const l of pendingLines(s)) console.log(`! ${l}`);
+  if (s.over) console.log('게임이 끝났습니다 — 아래 판정이 최종 결과');
+  else console.log(`지금 행동할 진영: ${actor === 'either' ? '누구나' : KO[actor]}${actor === me || actor === 'either' ? ' ← 당신 차례' : ' (기다림)'}`);
+  for (const l of pendingLines(s, me)) console.log(`! ${l}`);
   // 게임 전 배치: 남은 항공기와 고를 수 있는 기지, 명령 (화면의 배치 창과 같은 정보)
   const wait = setupPending(s).filter((a) => a.side === me);
   if (wait.length) {
@@ -136,7 +145,7 @@ function status(s: GameState, me: Side, m: Meta): void {
     for (const [k, ids] of groups) { const g = s.setupGroups?.[k]; console.log(`   ${g?.label ?? k}: ${ids.join(',')} → 기지 ${g ? allowedBases(s, ctx, g).join(' ') : '?'} — {"t":"assignSetupBase","a":[["id",...],"기지"]}`); }
   }
   // 승리 조건 칸 (시나리오 4~6): 지금 점수, 다음 상황 점수 판정, 끝까지 갔을 때의 예상
-  const vo = victoryOutlook(s, ctx);
+  const vo = s.over ? null : victoryOutlook(s, ctx); // 끝난 판은 예상 대신 아래 최종 판정만
   if (vo) { console.log('-- 승리 조건 (5.0)'); for (const l of vo) console.log(`   ${l}`); }
   for (const t of ctx.rules.titleTodos?.(s, ctx) ?? []) {
     if (t.side && t.side !== me) { console.log('· (상대 결정 대기)'); continue; }

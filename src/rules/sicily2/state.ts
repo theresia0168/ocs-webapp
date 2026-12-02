@@ -45,6 +45,8 @@ export interface SicilyState {
   lstSameRoll?: Record<string, string>;
   /** 시나리오 5 공수 강하: 방어측 요격 결정 대기 (14.5) — 그 강하 헥스와 고를 수 있는 전투기 */
   dropIntercept?: { hex: HexId; candidates: string[] };
+  /** 7월 14일 도착표: 연합이 줄일 상륙정·DUKW를 고르는 중 (craftcut.ts) */
+  craftCut?: boolean;
 }
 
 const LEGACY = ['loyalty', 'airborneDropped', 'airborneTrade', 'pg29', 'pendingLandings', 'pendingDrops'] as const;

@@ -62,9 +62,21 @@ export function resolveLanding(s: GameState, ctx: Ctx, hex: HexId): void {
   let left = pl.tokens;
   const onDukw = new Map<string, number>();
   for (const d of dukws) { const t = Math.min(left, Math.round((d.points ?? 1) * 4)); if (t > 0) { onDukw.set(d.id, t); left -= t; } }
-  lc.hex = hex; lc.cargoUnits = [...pl.unitIds]; lc.cargoTokens = left;
+  // 배치표의 DUKW는 같은 줄의 코만도·레인저·해병과 SP를 싣는다 — 그 묶음의 '상륙정'은 DUKW (QA s8 L2).
+  // 사단 묶음과 따로 굴려, DUKW 묶음의 혼합·실패가 사단을 실은 상륙정 포인트를 깎지 않게 (18.5f B·C)
+  const small = (id: string) => /\b(Cdo|Rngr|Ranger|SAS|SRS|RM)\b/.test(unitById(s, id).name);
+  const dukwLoad = !temp && dukws.length ? pl.unitIds.filter((id) => dukws.some((d) => d.id === id) || small(id)) : [];
+  const lcLoad = pl.unitIds.filter((id) => !dukwLoad.includes(id));
+  lc.hex = hex; lc.cargoUnits = dukwLoad.length && lcLoad.length ? lcLoad : [...pl.unitIds]; lc.cargoTokens = left;
   const logStart = s.log.length;
   const alt = L.amphibiousLanding(s, ctx, lc.id, hex);
+  if (dukwLoad.length && lcLoad.length) {
+    const tmp = { id: `tmpLC${s.nextId++}`, side: pl.side, name: 'DUKW', kind: 'landingCraft', barrage: 0, barrageDamaged: 0, range: 0, flak: 0, protection: 1, slow: true, damaged: false, dg: false, hex, mpSpent: 0, firedGroundTurn: null, firedPhase: false, capacity: 0, dead: false, cargoUnits: dukwLoad, cargoTokens: 0 } as GameState['ships'][number];
+    s.ships.push(tmp);
+    const a2 = L.amphibiousLanding(s, ctx, tmp.id, hex);
+    s.ships = s.ships.filter((x) => x !== tmp);
+    alt.rolls.push(...a2.rolls);
+  }
   // 18.4e A: DUKW는 상륙정처럼 ALT 결과를 따름 — 실패·혼합 묶음에 든 DUKW는 실린 보급과 함께 잃음 (ALT 표: LC destroyed)
   for (const r of alt.rolls) if (r.res !== 'ok') for (const id of r.unitIds) {
     const d = unitById(s, id);
