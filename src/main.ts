@@ -4101,12 +4101,17 @@ function syncWork(): void {
     const vis = (id: string) => { const e = document.getElementById(id); return e && !e.hidden && e.style.display !== 'none' && e.innerHTML.trim() ? e : null; };
     let judgeTxt = '';
     const gate = vis('rollGate'), notice = vis('notice'), win = vis('cbfight') ?? vis('airfight');
-    if (gate) judgeTxt = `🎲 주사위 굴리기 — ${(gate.querySelector('.nt')?.textContent ?? '').replace(/^🎲\s*/, '').trim()}`;
-    else if (notice) judgeTxt = `결과 확인 — ${(notice.querySelector('.nt')?.childNodes[0]?.textContent ?? notice.querySelector('.nt')?.textContent ?? '').trim()}`;
+    // 제목 줄(.nt)의 글자만 — 오른쪽 작은 칸(.cnt '주사위 굴림'·'1 / 3')은 뺌
+    const ntText = (e: HTMLElement) => [...(e.querySelector('.nt')?.childNodes ?? [])].filter((n) => !(n instanceof HTMLElement && n.classList.contains('cnt'))).map((n) => n.textContent ?? '').join('').replace(/^\s*[🎲ℹ⚠]\s*/u, '').trim();
+    if (gate) judgeTxt = `🎲 주사위 굴리기 — ${ntText(gate)}`;
+    else if (notice) judgeTxt = `결과 확인 — ${ntText(notice)}`;
     else if (win) { const t = (win.querySelector('.afh b')?.textContent ?? win.querySelector('.foldt')?.textContent ?? '').trim(); const c = (win.querySelector('.afflow .cur')?.textContent ?? '').trim(); judgeTxt = c ? `${t} — ${c}` : t; }
     else if (vis('lossPick')) judgeTxt = '잃을 유닛 고르기 — 판정 탭';
+    // 결정 칸(요격·귀환 기지·이탈 등)이 떠 있으면 그 결정이 지금 할 일
+    { const pd = vis('pending'); const h = pd?.querySelector('h3')?.textContent?.trim(); if (h && !gate && !notice) judgeTxt = h; }
     const firstTxt = (first?.textContent ?? '').replace(/^▶\s*/, '').trim();
-    const txt = (judgeTxt && (!firstTxt || /판정 탭에서 결정/.test(firstTxt)) ? judgeTxt : firstTxt) || judgeTxt || (hintEl?.textContent ?? '').replace(/^\s*·\s*/, '').trim() || stepName;
+    // 지도에서 고르는 중이면 그 안내가 먼저, 그다음 판정 탭의 일, 그다음 할 일 칸의 안내
+    const txt = (/초록 헥스를 클릭/.test(firstTxt) ? firstTxt : '') || judgeTxt || firstTxt || (hintEl?.textContent ?? '').replace(/^\s*·\s*/, '').trim() || stepName;
     if (nt.textContent !== txt) nt.textContent = txt;
   }
 }
