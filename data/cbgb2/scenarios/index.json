@@ -96,7 +96,7 @@
   "title": "CB 7.13 + 7.14 + 7.15",
   "startTurn": 152,
   "startDate": "1943년 1월 29일",
-  "units": 1672,
+  "units": 1685,
   "aircraft": 266,
   "ships": 0,
   "boards": [
@@ -113,7 +113,7 @@
   "title": "CB 7.3 + 7.4",
   "startTurn": 82,
   "startDate": "1942년 6월 5일",
-  "units": 1464,
+  "units": 1466,
   "aircraft": 351,
   "ships": 0,
   "boards": [
@@ -130,7 +130,7 @@
   "title": "CB 7.5 + 7.6",
   "startTurn": 89,
   "startDate": "1942년 6월 29일",
-  "units": 1498,
+  "units": 1499,
   "aircraft": 350,
   "ships": 0,
   "boards": [
@@ -164,7 +164,7 @@
   "title": "CB 7.9",
   "startTurn": 97,
   "startDate": "1942년 7월 26일",
-  "units": 214,
+  "units": 217,
   "aircraft": 44,
   "ships": 0,
   "boards": [
@@ -193,7 +193,7 @@
   "title": "CB Training-Stalingrad Relief Operation",
   "startTurn": 138,
   "startDate": "1942년 12월 12일",
-  "units": 186,
+  "units": 195,
   "aircraft": 0,
   "ships": 0,
   "boards": [

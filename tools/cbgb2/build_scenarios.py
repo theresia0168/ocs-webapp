@@ -360,9 +360,13 @@ def main():
                     bx, by = x - ox, y - oy
                     zn, grid = M.zone_at('Main Map', b, bx, by)
                     gx, gy = bx + full_off[b][0], by + full_off[b][1]
-                    if zn and not grid:
-                        return {'zone': zn, 'board': b, 'bx': round(bx), 'by': round(by)}, (gx, gy)
                     h2, d = nearest_hex(gx, gy)
+                    # 지도 이음매: 모듈의 구역에는 격자가 없지만(이웃 지도 이름의 반쪽 줄 'EatG Map D' 등) 우리 지도에는 그 자리에 헥스가 있다
+                    #   → 헥스 한가운데(40px 안)면 그 헥스로. 지도 가장자리 박스(이름이 'Map X'가 아닌 구역)는 그대로 구역으로 둔다
+                    if zn and not grid:
+                        if h2 is not None and d <= 40 and re.search(r'Map [A-K]$', zn):
+                            return {'hex': h2['id']}, (gx, gy)
+                        return {'zone': zn, 'board': b, 'bx': round(bx), 'by': round(by)}, (gx, gy)
                     if h2 is None or d > 75:
                         return {'zone': zn or 'off-grid', 'board': b, 'bx': round(bx), 'by': round(by)}, (gx, gy)
                     return {'hex': h2['id']}, (gx, gy)
