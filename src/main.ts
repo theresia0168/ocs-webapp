@@ -3891,7 +3891,9 @@ function computeRange(): { kind: 'hq' | 'dump'; cells: Set<HexId>; origin: HexId
     const side: Side = acting() ?? phasingSide(game.pos) ?? 'allied';
     const here = game.dumps.filter((d) => d.side === side && !d.onUnitId && d.tokens > 0 && dumpHex(game, d) === selHex);
     const other = here.length ? null : game.dumps.filter((d) => !d.onUnitId && d.tokens > 0 && dumpHex(game, d) === selHex)[0];
-    const sd = here.length ? side : other?.side;
+    let sd = here.length ? side : other?.side;
+    // 전장의 안개 (4.9a): 상대 스택 속 저장소는 범위로도 드러내지 않음 — 그 헥스에 상대 유닛이 있으면 SP가 있다는 것부터 비공개
+    { const vs = viewerSide(); if (sd && vs && sd !== vs && unitsAt(selHex).some((u) => u.side === sd)) sd = undefined; }
     if (sd) {
       const cells = dumpDrawArea(game, ctx, sd, selHex);
       const t = game.dumps.filter((d) => d.side === sd && !d.onUnitId && dumpHex(game, d) === selHex).reduce((a, d) => a + d.tokens, 0);
