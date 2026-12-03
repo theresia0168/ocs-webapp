@@ -8,10 +8,10 @@ import { engineerReaches, syncDukws } from '../src/engine/logistics';
 import { Actions, advanceStep, beginGame, canMove, changeMode, eliminateUnit, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
 import { transportEquivalent, airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
-import { accessibleDumps, inTraceSupply, railRoute, runSupplyPhase, type Ctx } from '../src/engine/supply';
+import { accessibleDumps, inTraceSupply, railRoute, railRoutePath, runSupplyPhase, type Ctx } from '../src/engine/supply';
 import { dropUnitsAt } from '../src/engine/air';
 import { autoResolveLosses, resolveUnitBarrage } from '../src/engine/barrage';
-import { enemyNonCombatAt } from '../src/engine/game';
+import { enemyNonCombatAt, type GameRules } from '../src/engine/game';
 import { chooseDisplace, oddsColumn, previewAttack, retreatOptions, specializedCombat } from '../src/engine/combat';
 import { enemyZoc } from '../src/engine/movement';
 import { loyaltyTests } from '../src/rules/sicily2/loyalty';
@@ -4001,5 +4001,46 @@ describe('자동 보급 지불 순서 (QA s8 X7·L8)', () => {
     const a = D('a', 1), b = D('b', 4);
     expect(payTokens([{ dump: b, via: null, dist: 0 }, { dump: a, via: null, dist: 2 }], 1)).toBe(true);
     expect([a.tokens, b.tokens]).toEqual([0, 4]);
+  });
+});
+
+describe('게임 규칙 훅: railHexUsable · afterMove · onGameStart (Case Blue·GBII 궤간 13.3f용)', () => {
+  const hs = ['2.02', '2.03', '2.04', '2.05', '2.06'];
+  const mk = (extra: Partial<GameRules>) => {
+    const m = synth({}, hs.slice(0, -1).map((h, i) => ({ hexes: [h, hs[i + 1]!] as [string, string], railroad: true })));
+    for (const h of ['2.02', '2.06']) m.hex(h)!.features.settlement = 'village' as never;
+    const ctx: Ctx = { map: m, rules: { ...SICILY2_RULES, supplySources: () => ['2.02'], railCap: () => 10, ...extra } };
+    return ctx;
+  };
+  const truck = () => { const x = makeUnit(def('t', 'allied', 'truck', 10), '2.02'); x.orientation = 'move'; return x; };
+  it('railHexUsable: 경로 중간 헥스를 못 쓰면 철도 경로·하차망에서 빠짐, 경로는 path로', () => {
+    const open = mk({});
+    expect(railRoutePath(mkState([]), open, 'allied', '2.02', '2.06')!.path).toEqual(hs);
+    const cut = mk({ railHexUsable: (_s, side, h) => !(side === 'allied' && h === '2.04') });
+    expect(railRoute(mkState([]), cut, 'allied', '2.02', '2.06')).toBeNull();
+    expect(railRoute(mkState([]), cut, 'axis', '2.02', '2.06')).not.toBeNull();
+    const s = goto(cut, mkState([truck()]), 'mv.move');
+    expect(() => Actions.rail(cut, s, ['t'], 0, '2.02', '2.06')).toThrow(/13\.3e/);
+  });
+  it('afterMove: 철도 수송은 지나간 철도 헥스, 지상 이동은 지나간 헥스를 받고 돌려준 줄을 기록에', () => {
+    const seen: Array<{ kind: string; path: string[]; phase: string | null }> = [];
+    const ctx = mk({ afterMove: (_s, _c, m) => { seen.push({ kind: m.kind, path: m.path, phase: m.phase }); return [`궤간 시험: ${m.path.length}헥스`]; } });
+    let s = goto(ctx, mkState([truck()]), 'mv.move');
+    s = Actions.rail(ctx, s, ['t'], 0, '2.02', '2.06');
+    expect(seen[0]).toEqual({ kind: 'rail', path: hs, phase: 'movement' });
+    expect(s.log.at(-1)).toBe('궤간 시험: 5헥스');
+    const g = goto(ctx, mkState([makeUnit(def('m', 'allied', 'leg', 4), '5.05')]), 'mv.move');
+    moveUnits(ctx, g, ['m'], '5.07');
+    expect(seen[1]!.kind).toBe('ground');
+    expect(seen[1]!.path[0]).toBe('5.05');
+    expect(seen[1]!.path.at(-1)).toBe('5.07');
+  });
+  it('onGameStart: 배치가 없으면 beginGame에서 한 번, 다시 부르지 않음', () => {
+    let calls = 0;
+    const ctx = mk({ onGameStart: () => { calls++; return ['궤간 고정']; } });
+    const s = beginGame(ctx, mkState([]));
+    expect(calls).toBe(1);
+    expect(s.started).toBe(true);
+    expect(s.log).toContain('궤간 고정');
   });
 });

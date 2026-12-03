@@ -584,30 +584,38 @@ export function trainbustingZone(s: GameState, ctx: Ctx, side: Side): Set<HexId>
  * 경로는 적 유닛·ZOC가 없는 이어진 철도 (13.3e). 갈 수 없으면 null
  */
 export function railRoute(s: GameState, ctx: Ctx, side: Side, from: HexId, to: HexId): { factor: number; multi: boolean; tz: boolean } | null {
+  const r = railRoutePath(s, ctx, side, from, to);
+  return r && { factor: r.factor, multi: r.multi, tz: r.tz };
+}
+
+/** railRoute + 실제로 지나가는 철도 헥스 (출발·도착 포함) — 철도 수송 뒤 GameRules.afterMove에 넘김 */
+export function railRoutePath(s: GameState, ctx: Ctx, side: Side, from: HexId, to: HexId): { factor: number; multi: boolean; tz: boolean; path: HexId[] } | null {
   const { map } = ctx;
   const zoc = enemyZoc(s, map, side);
-  const blocked = (h: HexId) => zoc.has(h) || combatUnitsAt(s, h).some((u) => u.side !== side) || s.control[h] === (side === 'axis' ? 'allied' : 'axis');
+  const usable = ctx.rules.railHexUsable; // 게임 규칙: 그 진영이 쓸 수 있는 철도 헥스 (예: 궤간 13.3f)
+  const blocked = (h: HexId) => zoc.has(h) || combatUnitsAt(s, h).some((u) => u.side !== side) || s.control[h] === (side === 'axis' ? 'allied' : 'axis') || (!!usable && !usable(s, side, h));
   const tzs = trainbustingZone(s, ctx, side);
-  const reach = (multiOnly: boolean, avoidTz: boolean): boolean => {
-    if (blocked(from) || blocked(to)) return false;
-    if (avoidTz && (tzs.has(from) || tzs.has(to))) return false;
-    const seen = new Set<HexId>([from]); const q: HexId[] = [from];
+  const reach = (multiOnly: boolean, avoidTz: boolean): HexId[] | null => {
+    if (blocked(from) || blocked(to)) return null;
+    if (avoidTz && (tzs.has(from) || tzs.has(to))) return null;
+    const prev = new Map<HexId, HexId | null>([[from, null]]); const q: HexId[] = [from];
     while (q.length) {
       const h = q.shift()!;
-      if (h === to) return true;
+      if (h === to) { const p: HexId[] = []; for (let c: HexId | null = h; c; c = prev.get(c) ?? null) p.unshift(c); return p; }
       for (const n of map.neighbors(h)) {
         const e = map.side(h, n);
-        if (seen.has(n) || !e?.railroad || (multiOnly && !e.multiTrack) || blocked(n) || (avoidTz && tzs.has(n))) continue;
-        seen.add(n); q.push(n);
+        if (prev.has(n) || !e?.railroad || (multiOnly && !e.multiTrack) || blocked(n) || (avoidTz && tzs.has(n))) continue;
+        prev.set(n, h); q.push(n);
       }
     }
-    return false;
+    return null;
   };
-  if (from === to) return { factor: tzs.has(from) ? 2 : 1, multi: false, tz: tzs.has(from) };
-  if (reach(true, true)) return { factor: 0.5, multi: true, tz: false };
-  if (reach(false, true)) return { factor: 1, multi: false, tz: false };
-  if (reach(true, false)) return { factor: 1, multi: true, tz: true };
-  if (reach(false, false)) return { factor: 2, multi: false, tz: true };
+  if (from === to) return { factor: tzs.has(from) ? 2 : 1, multi: false, tz: tzs.has(from), path: [from] };
+  let p: HexId[] | null;
+  if ((p = reach(true, true))) return { factor: 0.5, multi: true, tz: false, path: p };
+  if ((p = reach(false, true))) return { factor: 1, multi: false, tz: false, path: p };
+  if ((p = reach(true, false))) return { factor: 1, multi: true, tz: true, path: p };
+  if ((p = reach(false, false))) return { factor: 2, multi: false, tz: true, path: p };
   return null;
 }
 
@@ -624,7 +632,8 @@ export function railNetwork(s: GameState, ctx: Ctx, side: Side, starts: HexId[],
   const { map } = ctx;
   const zoc = enemyZoc(s, map, side);
   const neg = negate ? negatedHexes(s, side) : new Set<HexId>();
-  const blocked = (h: HexId) => (zoc.has(h) && !neg.has(h)) || combatUnitsAt(s, h).some((u) => u.side !== side) || s.control[h] === (side === 'axis' ? 'allied' : 'axis');
+  const usable = ctx.rules.railHexUsable; // 게임 규칙: 그 진영이 쓸 수 있는 철도 헥스 (예: 궤간 13.3f)
+  const blocked = (h: HexId) => (zoc.has(h) && !neg.has(h)) || combatUnitsAt(s, h).some((u) => u.side !== side) || s.control[h] === (side === 'axis' ? 'allied' : 'axis') || (!!usable && !usable(s, side, h));
   const reached = new Set<HexId>();
   const queue: HexId[] = [];
   for (const st of starts) if (!blocked(st)) { reached.add(st); queue.push(st); }

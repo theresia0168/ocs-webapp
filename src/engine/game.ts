@@ -212,6 +212,14 @@ export interface GameRules {
   railCap(s: GameState, side: Side): number;
   /** 게임 규칙이 이 철도 수송을 막는 이유 (없으면 null). 예: Case Blue 4.2 스탈린의 후퇴 금지. s는 고쳐도 된다 (한 번 풀리면 끝인 제한의 기록 등) */
   railBlocked?(s: GameState, m: { map: MapData; side: Side; units: Unit[]; from: HexId; to: HexId }): string | null;
+  /** 이 철도 헥스를 그 진영이 쓸 수 있는가 (없으면 모두 씀). 철도 수송 경로(railRoute)·짐 하차망·일반 보급의 철도 하차망(railNetwork)의 중간·출발·도착 헥스 모두에 적용.
+   *  예: Case Blue·GBII 1.12b·코어 13.3f — 자기 궤간의 철도만 */
+  railHexUsable?(s: GameState, side: Side, hex: HexId): boolean;
+  /** 지상 이동·철도 수송이 끝난 뒤 (s는 고쳐도 됨). path = 지나간 헥스(출발 포함, 도착까지). 돌려준 줄은 기록에 남김.
+   *  예: 13.3f B 철도 공병이 들어간 철도 헥스의 궤간 전환 */
+  afterMove?(s: GameState, ctx: { map: MapData; rules: GameRules }, m: { side: Side; unitIds: string[]; path: HexId[]; kind: 'ground' | 'rail'; phase: 'movement' | 'reaction' | 'exploitation' | null }): string[] | void;
+  /** 게임 전 배치가 끝나고 게임이 시작되는 순간 한 번 (배치 단계가 없으면 beginGame에서). s는 고쳐도 됨. 예: 시작 전선으로 궤간 고정 */
+  onGameStart?(s: GameState, ctx: { map: MapData; rules: GameRules }): string[] | void;
   /** 게임 규칙이 이 포병 포격을 막는 이유 (없으면 null). 예: Case Blue 3.5e 소련 포병은 같은 헥스에 쌓인 유닛끼리만 합침 */
   barrageBlocked?(s: GameState, m: { side: Side; firers: Unit[]; hex: HexId }): string | null;
   /** 턴당 해상 수송량 (19.0f) */
@@ -518,6 +526,8 @@ export interface GameState {
   ferryUsed?: Record<number, number>;
   /** 게임 전 배치 (시나리오의 배치 순서대로 한 진영씩, 그다음 활성 항공 굴림) */
   setupPhase?: { order: Array<'allied' | 'axis'>; idx: number };
+  /** GameRules.onGameStart를 불렀는가 (게임 전 배치가 끝나 게임이 시작됨) */
+  started?: boolean;
   /** 다음 증원 페이즈에 더해 줄 보충 (도착표 이벤트) */
   bonusRepls?: Partial<Record<Side, { pax: number; eq: number; air: number; choice: number }>>;
   /** 승리 판정 기록: 상황 점수(턴별), 시나리오 표시 */

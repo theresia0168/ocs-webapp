@@ -204,6 +204,8 @@ function onEnterStep(s: GameState, ctx: Ctx, prevPhase: string | null): void {
  * 18.2: 아직 항모에 안 묶인 탑재기를 묶어 같은 헥스의 항모마다 별개 기지로 (전에는 첫 명령 때 묶여, 그때까지 한 헥스에 섞여 보였음)
  */
 export function prepareLoaded(ctx: Ctx, s: GameState): GameState {
+  // 이 표시가 생기기 전 저장: 배치가 끝난 판이면 이미 시작한 것으로 (onGameStart를 다시 부르지 않음)
+  if (s.started === undefined && !inSetup(s) && s.log.length) s.started = true;
   if (!A.unattachedCarrierPlanes(s)) return s;
   const t = clone(s);
   A.syncCarrierPlanes(ctx, t, t);
@@ -261,7 +263,20 @@ export function beginGame(ctx: Ctx, prev: GameState): GameState {
     }
     scenarioStartRolls(s, ctx);
   }
+  if (!inSetup(s)) markStarted(s, ctx); // 게임 전 배치가 없으면 지금 시작
   return s;
+}
+
+/** 게임 전 배치(활성 항공 고르기 포함) 중인가 */
+export function inSetup(s: GameState): boolean {
+  return !!s.setupPhase || (!!s.airActivation && !s.airActivation.done);
+}
+
+/** 게임이 시작되는 순간 한 번: GameRules.onGameStart (예: 시작 전선으로 궤간 고정). 배치가 끝날 때 applyCommand가, 배치가 없으면 beginGame이 부름 */
+export function markStarted(s: GameState, ctx: Ctx): void {
+  if (s.started) return;
+  s.started = true;
+  for (const l of ctx.rules.onGameStart?.(s, ctx) ?? []) logp(s, l);
 }
 
 /** 배치할 것이 없는 진영은 건너뛴다. 모든 진영이 끝나면 활성 항공 굴림(있으면) 뒤 배치 단계 끝 */
@@ -596,6 +611,8 @@ export function moveUnits(ctx: Ctx, prev: GameState, unitIds: string[], to: HexI
   s.activeIds = halt && node.why !== 'zoc' ? [] : unitIds;
   const why = node.why === 'zoc' ? ' — 적 ZOC 진입으로 정지 (4.5a A — 여기서 오버런만 할 수 있음)' : node.why === 'minimum' ? ' — 최소 1헥스 이동 (6.1c)' : node.why === 'all' ? " — 'All' 지형" : '';
   logp(s, `${units.map((u) => u.name).join(', ')}: ${from} → ${to} (${path.length - 1}헥스, MP ${node.spent})${why}`);
+  // 게임 규칙: 지상 이동으로 지나간 헥스 (예: 13.3f B 철도 공병의 궤간 전환)
+  for (const l of ctx.rules.afterMove?.(s, ctx, { side: units[0]!.side, unitIds, path, kind: 'ground', phase: mc.phase }) ?? []) logp(s, l);
   // 5.7g: 예비 모드 유닛은 이동 단계가 끝날 때 진지 헥스에 있을 수 없다 — 이동력을 다 써서 진지 헥스에 들어가면 빠져나올 수도 모드를 바꿀 수도 없어
   // 그 단계를 끝낼 수 없게 되므로 미리 막음 (지나가거나, MP가 남아 다시 나갈 수 있으면 됨)
   if (hedgehogAt(s, to)?.side === units[0]!.side) {

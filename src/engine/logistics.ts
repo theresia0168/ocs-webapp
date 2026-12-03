@@ -11,7 +11,7 @@ import {
 import { enemyZoc, stepCost } from './movement';
 import { d6, dieIndex, roll2d6 } from './rng';
 import { actingSide, currentStep, phasingSide } from './sequence';
-import { accessibleDumps, ensureFuel, payTokens, railCargoNet, railNetwork, railRoute, traceSources, inTraceSupply, type Ctx } from './supply';
+import { accessibleDumps, ensureFuel, payTokens, railCargoNet, railNetwork, railRoute, railRoutePath, traceSources, inTraceSupply, type Ctx } from './supply';
 import { DUMP_BLOW } from '../rules/ocs43-charts';
 import {
   currentRE, effectiveMA, engineerCapable, face, fmtTokens, isCombatUnit, isDukw, onMap, otherSide, transportEquivalent,
@@ -61,7 +61,7 @@ export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: numb
   const blocked = ctx.rules.railBlocked?.(s, { map: ctx.map, side, units, from, to });
   if (blocked) throw new RuleError(blocked);
   // 13.3a: 실제 경로 — 전부 복선이면 1/2, 항공 저지 구역(14.8b)을 지나면 2배. 갈 수 있는 가장 싼 경로로
-  const route = railRoute(s, ctx, side, from, to);
+  const route = railRoutePath(s, ctx, side, from, to);
   if (!route) throw new RuleError('적 유닛·ZOC 없이 이어진 철도 경로 없음 (13.3e)');
   cost *= route.factor;
   const tz = route.tz;
@@ -75,6 +75,8 @@ export function railMove(s: GameState, ctx: Ctx, unitIds: string[], tokens: numb
   s.railCapUsed[side] += cost;
   for (const u of units) { u.hex = to; if (!u.railRepair) { u.moved = true; u.transportUsed = 'rail'; } }
   logp(s, `철도: ${[...units.map((u) => u.name), tokens ? `${tokens}T` : ''].filter(Boolean).join(', ')} ${from} → ${to} (용량 ${cost}${route.multi && !tz ? ', 복선 경로 1/2' : ''}${tz && !route.multi ? ', 항공 저지 2배' : ''}${tz && route.multi ? ', 복선 1/2 × 항공 저지 2배' : ''} — 13.3a)`);
+  // 게임 규칙: 철도로 지나간 헥스 (예: 13.3f B 궤간 전환)
+  if (units.length) for (const l of ctx.rules.afterMove?.(s, ctx, { side, unitIds: units.map((u) => u.id), path: route.path, kind: 'rail', phase: currentStep(s.pos).groundMove ?? null }) ?? []) logp(s, l);
 }
 
 // ---------------- 해상 수송 (19.0f) ----------------

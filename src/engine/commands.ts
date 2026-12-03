@@ -11,7 +11,7 @@ import { airCombatWaiting, syncCarrierPlanes, unattachedCarrierPlanes } from './
 import { otherSide, type DeadAt, type Side } from './units';
 import { actingSide, currentStep, phasingSide } from './sequence';
 import {
-  Actions, advanceSkippingIdle, describeStep, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
+  Actions, advanceSkippingIdle, inSetup, markStarted, describeStep, boxToMap, changeMode, eliminateUnit, endMove, finishSetupSide, mapToBox, moveUnits,
   placeFromBox, releaseReserve, RuleError, setupMoveUnits, setupSide, toggleForage, toggleSupplyPrefer, toggleSupplySkip, setSupplySrc,
 } from './state';
 import { assignSetupBase, autoAssignSetup, autoStartActive, confirmStartActive, setStartActive } from './setup';
@@ -179,6 +179,7 @@ export function applyCommand(ctx: Ctx, s: GameState, c: Command): GameState {
   delete r.rng.trace;
   r.lastRolls = tr && tr.length ? tr : null;
   if (r !== s) syncCarrierPlanes(ctx, s, r); // 18.2c: 항모 탑재기는 항모를 따라감
+  if (r !== s && inSetup(s) && !inSetup(r)) markStarted(r, ctx); // 게임 전 배치가 끝남 → 게임 시작 (GameRules.onGameStart)
   if (r !== s) stampDead(s, r); // 죽은 유닛 더미에 들어간 때를 적어 둠 (화면의 '제거' 탭)
   if (r !== s) finishInterrupted(s, r); // 6.1g: 다른 유닛이 움직이기 시작하면 앞 유닛의 이동은 끝
   // 항공 임무가 요격·공중전·중단 결정·귀환까지 모두 끝났으면 화면 요약용으로 그 기록을 묶어 둠
