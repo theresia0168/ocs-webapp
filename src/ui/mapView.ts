@@ -742,6 +742,7 @@ export class MapView {
     // 게임 규칙의 철도 표시 (예: 1.12b 궤간 경계): 헥스변에 굵은 주황 막대 + 앞쪽(첫 헥스)으로 짧은 눈금, 종점 헥스에 작은 고리
     if (s.railMarks && on('gauge')) {
       const R = hexRadius(this.map.grid);
+      const px = 1 / Math.max(this.scale, 1e-6); // 화면 1픽셀 = 월드 좌표 — 멀리서 봐도 경계가 보이게 최소 굵기를 화면 기준으로
       for (const [a, b] of s.railMarks.edges ?? []) {
         const ha = this.map.hex(a), hb = this.map.hex(b); if (!ha || !hb) continue;
         // 두 헥스가 함께 가진 꼭짓점 둘 = 그 헥스변
@@ -749,8 +750,8 @@ export class MapView {
         if (pts.length < 2) continue;
         const [p, q] = pts as [{ x: number; y: number }, { x: number; y: number }];
         c.lineCap = 'round';
-        c.strokeStyle = 'rgba(20,20,20,0.85)'; c.lineWidth = 16; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
-        c.strokeStyle = '#ff8a1e'; c.lineWidth = 10; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
+        c.strokeStyle = 'rgba(20,20,20,0.85)'; c.lineWidth = Math.max(16, 6 * px); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
+        c.strokeStyle = '#ff8a1e'; c.lineWidth = Math.max(10, 4 * px); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
         // 앞쪽(edges[0] 헥스) 방향 눈금 — 어느 쪽이 어느 궤간인지
         const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, dx = ha.px.x - mx, dy = ha.px.y - my, d = Math.hypot(dx, dy) || 1;
         c.strokeStyle = '#ff8a1e'; c.lineWidth = 6; c.beginPath(); c.moveTo(mx, my); c.lineTo(mx + (dx / d) * R * 0.3, my + (dy / d) * R * 0.3); c.stroke();
@@ -758,7 +759,7 @@ export class MapView {
       }
       for (const h of s.railMarks.hexes ?? []) {
         const hh = this.map.hex(h); if (!hh) continue;
-        c.beginPath(); c.arc(hh.px.x, hh.px.y, R * 0.28, 0, Math.PI * 2); c.lineWidth = 7; c.strokeStyle = 'rgba(20,20,20,0.85)'; c.stroke(); c.lineWidth = 4; c.strokeStyle = '#ff8a1e'; c.stroke();
+        c.beginPath(); c.arc(hh.px.x, hh.px.y, Math.max(R * 0.28, 5 * px), 0, Math.PI * 2); c.lineWidth = Math.max(7, 4 * px); c.strokeStyle = 'rgba(20,20,20,0.85)'; c.stroke(); c.lineWidth = Math.max(4, 2.5 * px); c.strokeStyle = '#ff8a1e'; c.stroke();
       }
     }
     if (s.reach) {
