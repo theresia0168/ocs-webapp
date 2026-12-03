@@ -10,6 +10,7 @@
 ## [Unreleased]
 
 ### 추가
+- Case Blue + GBII 1.12c: 1942년 8월 1일 뒤에 시작하는 시나리오의 추축은 Case Blue 지도의 돈 강 남쪽에서 소련 궤간 철도를 보급선 추적에 쓸 수 있음 — 공격 가능한 추축 유닛에서 10헥스 안의 헥스만, 철도 수송량으로는 쓸 수 없음
 - railHexUsable에 용도 인자 use ('trace' = 일반 보급선 추적, 'cargo' = 철도 수송량·짐 하차망) — 보급선으로만 쓸 수 있는 철도 (Case Blue 1.12c)
 - Case Blue + GBII 2.6f: 노획 열차는 소련 궤간으로만 다님 — 독일 궤간 철도 헥스(철도 종점 포함)에는 들어갈 수 없음 (궤간을 따지는 판에서)
 - 지도 마커(GameState.mapMarkers)에 겹쳐 그릴 그림 목록 overlays — 바탕 그림 위에 같은 크기로 차례대로 (예: Case Blue·GBII 철도 종점 카운터의 방향별 Line·Head)

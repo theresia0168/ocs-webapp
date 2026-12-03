@@ -11,11 +11,12 @@ import { reachable, search, stepCost } from '../src/engine/movement';
 import { advanceStep, autoSetupAll, beginGame, moveForbidden, type GameState } from '../src/engine/state';
 import { autoLoss as baseAutoLoss } from './sicily2-helpers';
 import { inTraceSupply, payDefenseSupply, railCargoNet, railRoute, supplyCoverage, type Ctx } from '../src/engine/supply';
-import { currentRE, isCombatUnit, effectiveAR, effectiveMA, onMap } from '../src/engine/units';
+import { canAttack, currentRE, isCombatUnit, effectiveAR, effectiveMA, onMap } from '../src/engine/units';
+import { cbOutsideArea } from '../src/rules/cbgb2/area';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { actingSide as actingSideOf, currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, cbGermanGauge, gaugeMarks, gaugeAfterMove, gaugeOnStart, gaugeUsable, convertGauge, fixGauge, gaugeConvertProblem, autoWinReason, FROST_CMD, frostSwaps, RAILGUN_CMD, DORA_CMD, DORA_TURNS, doraProblem, cbDate, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, cbGermanGauge, cbSpecialTraceArea, gaugeMarks, gaugeAfterMove, gaugeOnStart, gaugeUsable, convertGauge, fixGauge, gaugeConvertProblem, autoWinReason, FROST_CMD, frostSwaps, RAILGUN_CMD, DORA_CMD, DORA_TURNS, doraProblem, cbDate, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, arrivalSupplyProblem, arrivalMust, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
@@ -4166,6 +4167,38 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(ov.some((x) => x.endsWith('_Head.png'))).toBe(true);
     expect((offGame.mapMarkers ?? []).some((m) => m.label === '철도 종점')).toBe(false);
     expect(CBGB2_RULES.optionalRules!.find((o) => o.id === '1.12b')!.default).toBe(true);
+  });
+
+  it('1.12c 1942년 8월 뒤에 시작하는 판의 추축은 돈 강 남쪽에서 소련 궤간 철도를 보급선에만 쓴다 (공격 가능 유닛에서 10헥스 안, 철도 수송은 안 됨)', () => {
+    // 특례 구역: Case Blue 지도의 돈 강 남쪽·케르치 해협 동쪽
+    expect(cbSpecialTraceArea('CB G40.20')).toBe(true);
+    expect(cbSpecialTraceArea('CB K10.10')).toBe(true);
+    expect(cbSpecialTraceArea('CB G29.33')).toBe(false); // 로스토프 (돈 강 북쪽)
+    expect(cbSpecialTraceArea('CB F40.07')).toBe(false); // 크림 (케르치 해협 서쪽)
+    expect(cbSpecialTraceArea('CB F56.08')).toBe(true); // 타만
+    expect(cbSpecialTraceArea('EatG C40.20')).toBe(false);
+    const s = build('cbgb2-cb-7-10-7-11-7-12'); // 1942년 11월 시작
+    gaugeOnStart(s, ctx);
+    const ge = cbGermanGauge(s, ctx)!;
+    const railHex = (h: string) => map.neighbors(h).some((n) => !!map.side(h, n)?.railroad);
+    const nearAxis = (h: string, r: number) => s.units.some((u) => u.side === 'axis' && !u.dead && !!u.hex && canAttack(u) && hexDistance(u.hex, h) <= r);
+    const cand = hexes.map((h) => h.id).filter((h) => cbSpecialTraceArea(h) && railHex(h) && !ge.has(h) && !cbOutsideArea(h, s));
+    const close = cand.find((h) => nearAxis(h, 8)), far = cand.find((h) => !nearAxis(h, 14));
+    expect(close, '추축 유닛 가까이의 소련 궤간 철도').toBeTruthy();
+    expect(gaugeUsable(s, 'axis', close!, 'trace')).toBe(true);
+    expect(gaugeUsable(s, 'axis', close!, 'cargo')).toBe(false);
+    expect(gaugeUsable(s, 'axis', close!)).toBe(false);
+    expect(gaugeUsable(s, 'allied', close!, 'trace')).toBe(true);
+    if (far) expect(gaugeUsable(s, 'axis', far, 'trace')).toBe(false);
+    // 특례 구역 밖의 소련 궤간은 보급선에도 못 쓴다
+    const outside = hexes.map((h) => h.id).find((h) => h.startsWith('EatG ') && railHex(h) && !ge.has(h) && !cbOutsideArea(h, s) && nearAxis(h, 5));
+    if (outside) expect(gaugeUsable(s, 'axis', outside, 'trace')).toBe(false);
+    // 1942년 8월 전에 시작하는 판에는 이 특례가 없다
+    const early = build('cbgb2-cb-7-5-7-6');
+    gaugeOnStart(early, ctx);
+    const eg = cbGermanGauge(early, ctx)!;
+    const e1 = hexes.map((h) => h.id).find((h) => cbSpecialTraceArea(h) && railHex(h) && !eg.has(h) && !cbOutsideArea(h, early));
+    if (e1) { for (const u of early.units) if (u.side === 'axis' && canAttack(u)) { u.hex = e1; break; } expect(gaugeUsable(early, 'axis', e1, 'trace')).toBe(false); }
   });
 
   it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {

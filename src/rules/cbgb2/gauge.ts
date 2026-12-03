@@ -17,7 +17,7 @@ import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { cbMap, cbOutsideArea } from './area';
 import { enemyZoc } from '../../engine/movement';
-import { face, type Unit } from '../../engine/units';
+import { canAttack, face, type Unit } from '../../engine/units';
 import { cbDate } from './calendar';
 import { cbMarkers, cbPeek, setCbMapMarkers } from './state';
 
@@ -239,16 +239,51 @@ const fixedMemo = new WeakMap<HexId[], Set<HexId>>();
  * 13.3f 그 진영이 이 철도 헥스를 쓸 수 있는가 (자기 궤간만). 궤간이 고정되지 않은 판(종점 기록 없음·옛 저장)은 모두 쓸 수 있다.
  * 철도가 아닌 헥스·플레이 구역 밖은 궤간과 상관없다. 이번 페이즈에 바꾼 헥스는 이번 페이즈의 철도 이동에 못 쓴다 (13.3g A).
  */
-export function gaugeUsable(s: GameState, side: 'axis' | 'allied', hex: HexId): boolean {
+export function gaugeUsable(s: GameState, side: 'axis' | 'allied', hex: HexId, use?: 'trace' | 'cargo'): boolean {
   const cb = cbPeek(s);
   const list = cb?.gaugeGe;
   const map = cbMap();
   if (!list || !map || !railHexes(map).has(hex) || cbOutsideArea(hex, s)) return true;
   let ge = fixedMemo.get(list);
   if (!ge) { ge = new Set(list); fixedMemo.set(list, ge); }
-  if (ge.has(hex) !== (side === 'axis')) return false;
+  if (ge.has(hex) !== (side === 'axis')) return side === 'axis' && use === 'trace' && axisSovietGaugeTrace(s, map, hex); // 1.12c
   const d = cb.gaugeDone;
   return !(d && d.key === doneKey(s) && d.hexes?.includes(hex));
+}
+
+/** 1.12c의 특례 구역: Case Blue 지도에서 돈 강 남쪽·케르치 해협 동쪽.
+ *  근사: G·H·J·K 지도 전부(G의 맨 위 — 타간로크 만 북쪽 기슭과 로스토프 — 는 빼고)와 F 지도의 타만 쪽(55열부터) */
+export function cbSpecialTraceArea(hex: HexId): boolean {
+  const m = /^CB ([FGHJK])(\d+)\.(\d+)$/.exec(hex);
+  if (!m) return false;
+  const col = Number(m[2]), row = Number(m[3]);
+  if (m[1] === 'F') return col >= 55;
+  if (m[1] === 'G') return row <= 32 || (row === 33 && col > 31);
+  return true;
+}
+const AUG_1942 = 19420801, TRACE_REACH = 10;
+const nearAxisMemo = new WeakMap<GameState, Set<HexId>>();
+/**
+ * 1.12c: 1942년 8월 1일 뒤에 시작하는 시나리오의 추축은 특례 구역에서 소련 궤간 철도를 보급선 추적에(철도 수송량은 아님) 쓸 수 있다 —
+ * 그 헥스가 공격 가능한 추축 유닛에서 10헥스 안일 때. (가정: 8월 1일에 시작하는 판도 '뒤'로 본다)
+ */
+function axisSovietGaugeTrace(s: GameState, map: MapData, hex: HexId): boolean {
+  if (!cbSpecialTraceArea(hex)) return false;
+  const d = cbDate(s.scenario?.startTurn ?? s.pos.turn);
+  if (!d || d[0] * 10000 + d[1] * 100 + d[2] < AUG_1942) return false;
+  let near = nearAxisMemo.get(s);
+  if (!near) {
+    near = new Set<HexId>();
+    let layer: HexId[] = [];
+    for (const u of s.units) if (u.side === 'axis' && !u.dead && u.hex && map.hex(u.hex) && canAttack(u) && !near.has(u.hex)) { near.add(u.hex); layer.push(u.hex); }
+    for (let k = 1; k <= TRACE_REACH && layer.length; k++) {
+      const next: HexId[] = [];
+      for (const h of layer) for (const n of map.neighbors(h)) if (!near.has(n)) { near.add(n); next.push(n); }
+      layer = next;
+    }
+    nearAxisMemo.set(s, near);
+  }
+  return near.has(hex);
 }
 
 /** 13.3f B 이동 페이즈의 지상 이동 뒤: 철도 공병이 지나간(들어간) 철도 헥스를 자기 궤간으로 바꾼다 */
