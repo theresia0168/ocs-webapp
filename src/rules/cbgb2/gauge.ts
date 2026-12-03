@@ -15,7 +15,7 @@
 import type { GameRules, GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
-import { cbOutsideArea } from './area';
+import { cbMap, cbOutsideArea } from './area';
 import { enemyZoc } from '../../engine/movement';
 import { face, type Unit } from '../../engine/units';
 import { cbDate } from './calendar';
@@ -106,7 +106,10 @@ export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRule
   const edgeExit = (h: HexId) => (dAx.get(h) ?? 999) <= (dSov.get(h) ?? 999) && map.neighbors(h).some((n) => !!map.side(h, n)?.railroad && cbOutsideArea(n, s));
   const keep = new Set<HexId>([...start, ...headHex, ...[...seen].filter(edgeExit)]);
   const links = (h: HexId) => map.neighbors(h).filter((n) => seen.has(n) && !!map.side(h, n)?.railroad && !cut.has(`${h}>${n}`));
-  const leaves = [...seen].filter((h) => !keep.has(h) && links(h).length <= 1);
+  // 가지치기는 '막혀서 끊긴 끝'에서만 시작한다 (종점의 소련 쪽·소련 쪽 땅·구역 가장자리에 막힌 끝).
+  //   지도에서 원래 끝나는 지선(후방의 항구·마을로 가는 선)은 독일 궤간으로 남는다.
+  const cutOff = (h: HexId) => map.neighbors(h).filter((n) => !!map.side(h, n)?.railroad).length > links(h).length;
+  const leaves = [...seen].filter((h) => !keep.has(h) && links(h).length <= 1 && cutOff(h));
   while (leaves.length) {
     const h = leaves.pop()!;
     if (!seen.has(h)) continue;
@@ -137,7 +140,7 @@ export function fixGauge(s: GameState, ctx: { map: MapData; rules: GameRules }):
 const DNEPR_BRIDGES: readonly HexId[] = ['EatG A14.02', 'EatG B12.27'];
 /** 13.3g D: 한 이동 페이즈에 전환할 수 있는 헥스 수 */
 const CONVERT_MAX = 4;
-const doneKey = (s: GameState): string => `${s.pos.turn}:${s.pos.playerTurn}`;
+const doneKey = (s: GameState): string => `${s.pos.turn}:${s.pos.playerTurn}:${s.pos.stepIndex}`;
 
 /**
  * 13.3f·g 철도 공병이 이 헥스의 궤간을 바꿀 수 없는 이유 (바꿀 수 있으면 null, 이미 자기 궤간이면 'same').
@@ -174,6 +177,61 @@ export function convertGauge(s: GameState, ctx: { map: MapData; rules: GameRules
   cb.gaugeGe = [...set];
   if (cb.gaugeDone?.key !== doneKey(s)) cb.gaugeDone = { key: doneKey(s), n: {} };
   cb.gaugeDone.n[u.id] = (cb.gaugeDone.n[u.id] ?? 0) + 1;
+  (cb.gaugeDone.hexes ??= []).push(hex);
   memo.delete(s);
   return true;
+}
+
+// ── 게임에 연결 (엔진 훅: onGameStart·railHexUsable·afterMove) ──
+
+/** 새 게임 화면의 선택 규칙 id (기본 켜짐 — 끄면 궤간을 따지지 않는다) */
+export const GAUGE_OPTION = '1.12b';
+const railHexCache = new WeakMap<MapData, Set<HexId>>();
+function railHexes(map: MapData): Set<HexId> {
+  let r = railHexCache.get(map);
+  if (!r) {
+    r = new Set<HexId>();
+    for (const h of map.hexes.values()) if (map.neighbors(h.id).some((n) => map.side(h.id, n)?.railroad)) r.add(h.id);
+    railHexCache.set(map, r);
+  }
+  return r;
+}
+
+/** 게임이 시작되는 순간: 시작 배치의 전선으로 독일 궤간을 고정한다 */
+export function gaugeOnStart(s: GameState, ctx: { map: MapData; rules: GameRules }): string[] {
+  if (s.optionals && !s.optionals.includes(GAUGE_OPTION)) return []; // 새 게임 화면에서 끈 판
+  if (!fixGauge(s, ctx)) return [];
+  const cb = cbPeek(s)!;
+  return [`1.12b 궤간: 독일 궤간 철도 ${cb.gaugeGe!.length}헥스 (시작 종점 ${cb.railheads!.length}곳). 두 진영 모두 자기 궤간의 철도에서만 철도 수송과 철도 보급선을 쓴다 — 철도 공병이 이동 페이즈에 들어간 헥스를 자기 궤간으로 바꾼다 (13.3f)`];
+}
+
+const fixedMemo = new WeakMap<HexId[], Set<HexId>>();
+/**
+ * 13.3f 그 진영이 이 철도 헥스를 쓸 수 있는가 (자기 궤간만). 궤간이 고정되지 않은 판(종점 기록 없음·옛 저장)은 모두 쓸 수 있다.
+ * 철도가 아닌 헥스·플레이 구역 밖은 궤간과 상관없다. 이번 페이즈에 바꾼 헥스는 이번 페이즈의 철도 이동에 못 쓴다 (13.3g A).
+ */
+export function gaugeUsable(s: GameState, side: 'axis' | 'allied', hex: HexId): boolean {
+  const cb = cbPeek(s);
+  const list = cb?.gaugeGe;
+  const map = cbMap();
+  if (!list || !map || !railHexes(map).has(hex) || cbOutsideArea(hex, s)) return true;
+  let ge = fixedMemo.get(list);
+  if (!ge) { ge = new Set(list); fixedMemo.set(list, ge); }
+  if (ge.has(hex) !== (side === 'axis')) return false;
+  const d = cb.gaugeDone;
+  return !(d && d.key === doneKey(s) && d.hexes?.includes(hex));
+}
+
+/** 13.3f B 이동 페이즈의 지상 이동 뒤: 철도 공병이 지나간(들어간) 철도 헥스를 자기 궤간으로 바꾼다 */
+export function gaugeAfterMove(s: GameState, ctx: { map: MapData; rules: GameRules }, m: { unitIds: string[]; path: HexId[]; kind: 'ground' | 'rail'; phase: string | null }): string[] {
+  if (m.phase !== 'movement' || m.kind !== 'ground' || !cbPeek(s)?.gaugeGe) return [];
+  const out: string[] = [];
+  for (const id of m.unitIds) {
+    const u = s.units.find((x) => x.id === id);
+    if (!u?.railRepair || u.dead) continue;
+    const done: HexId[] = [];
+    for (const h of m.path.slice(1)) if (convertGauge(s, ctx, u, h)) done.push(h);
+    if (done.length) out.push(`${u.name}: 철도 ${done.length}헥스를 ${u.side === 'axis' ? '독일' : '소련'} 궤간으로 바꿈 (${done.join(', ')}) — 13.3f`);
+  }
+  return out;
 }

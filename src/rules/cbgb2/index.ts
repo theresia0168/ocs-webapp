@@ -103,6 +103,8 @@ export { CB_GROUND, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTe
 export { RAILGUN_CMD, railGunMove, railGunTargets, railGunTodo, railGunsReady, DORA_CMD, DORA_TURNS, doraProblem, doraDeploy, doraTodo, doraBarrageBlocked } from './railGuns';
 export { cbSupplyCaches } from './supplyTable';
 export { cbGermanGauge, convertGauge, fixGauge, gaugeConvertProblem, railheadsFromMarks } from './gauge';
+import { gaugeAfterMove, gaugeOnStart, gaugeUsable } from './gauge';
+export { gaugeAfterMove, gaugeOnStart, gaugeUsable };
 export { cbFullCampaign, cbMainEffortNext, cbMainEffortOf, mainEffortTodo, MAIN_EFFORT_CMD, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbEconomyMods, baskunchakLine } from './supplyTable';
 export { artyRebuildProblem, truckLossProblem, cbCheapDivision, cbReplGoesTo, cbReplRoll, cheapProblem, secondReplProblem, type CbRepl } from './repls';
 export { cbRebuild, type CbRebuild } from './rebuild';
@@ -317,6 +319,9 @@ export const CBGB2_RULES: GameRules = {
   },
   railCap: cbRailCapOf,
   // 4.2 스탈린의 후퇴 금지: 초기에는 소련 공격 가능 유닛을 철도로 동쪽에 내릴 수 없다
+  railHexUsable: gaugeUsable, // 1.12b·13.3f 자기 궤간의 철도만
+  afterMove: gaugeAfterMove, // 13.3f B 철도 공병의 궤간 전환
+  onGameStart: gaugeOnStart, // 시작 전선으로 궤간 고정
   railBlocked: (s, m) => noRetreatBlocks(s, m) ?? stalingradWorkerRail(m.units, m.to), // + 3.5g 스탈린그라드 노동자 부대는 도시를 못 떠난다
   unitForbiddenHex: (s, u, hex) => stalingradWorkerBound(s, u, hex) || trainOffRail(u, hex) || rivalsForbidden(s, u, hex), // 3.5g, 2.6f, 2.6b
   afterRetreat: stalingradWorkerAfterRetreat, // 3.5g
@@ -346,6 +351,7 @@ export const CBGB2_RULES: GameRules = {
   optionalRules: [
     { id: '6.2a', group: 'title', default: false, text: '6.2a Better Winterized Locomotives — 독일 보급표가 1941년 12월–1942년 1월 칸 대신 1941년 10–11월 칸을 1942년 2월 1일 전까지 씀 (독일 +5)' },
     { id: '6.2d', group: 'title', default: false, text: '6.2d Spanish Blue Division — 스페인 250 보병 사단이 1941년 10월 12일 증원으로 옴 (켜지 않으면 오지 않음, 독일 +1)' },
+    { id: '1.12b', group: 'title', default: true, text: '1.12b Rail Gauge — 두 진영 모두 자기 궤간의 철도에서만 철도 수송·철도 보급선. 시작 궤간은 시나리오의 독일 철도 종점과 시작 전선으로 정하고, 철도 공병이 이동 페이즈에 들어간 헥스를 자기 궤간으로 바꿈 (끄면 궤간을 따지지 않음)' },
     { id: '6.2f', group: 'title', default: false, text: '6.2f No Hip Shoots during Limited Flight — 제한 비행 때는 힙 샷 불가, 비행이 정상일 때만 (규칙서가 강하게 권함)' },
     { id: '6.3a', group: 'title', default: false, text: '6.3a Red God of War — 소련 포병의 제한(3.5e: 같은 헥스의 포병끼리만 한 포격에 합침)을 없앰 (소련 +2)' },
     { id: '6.3b', group: 'title', default: false, text: '6.3b VVS Restrictions — 1942년 5월 전: 소련 항공기의 소탕·포격·철도 차단은 기지에서 10헥스 안(그 뒤 20헥스, 장거리 폭격기·수송기 IL-4·TB.3·Pe.8·Li.2·G.2는 제한 없음), 소련 전투기는 기지 이동 뒤 활성으로 남지 못함 (독일 +2)' },
