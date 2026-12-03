@@ -34,7 +34,7 @@ import { autoSetupAll, setupSide, finishSetupSide, bindCtx, autoResolveTrivial, 
 import { placeFromBox, boxToMap, mapToBox, toggleSupplyPrefer, toggleSupplySkip, moveForbidden } from './engine/state';
 import { allowedBases, assignSetupBase, autoAssignSetup, setupPending, airActivationLeft, autoStartActive, confirmStartActive, natKo, setStartActive, axisAir, activationNations } from './engine/setup';
 import type { Notice } from './engine/game';
-import { supplyCoverage, traceSources, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
+import { payOrder, supplyCoverage, traceSources, inTraceSupply, dumpDrawArea, hqRange, needsFuel, hasFuel, type SupplyCoverage } from './engine/supply';
 import { ruleTitle } from './ui/ruleTitles';
 import { openCharts, chartsOpen, type ChartTab, type CrtPreset } from './ui/charts';
 import { visibleTop, visibleTopAir } from './engine/fog';
@@ -1997,8 +1997,8 @@ function renderActions(): void {
           const r = rows.get(a.dump.id) ?? rows.set(a.dump.id, { id: a.dump.id, hex: dumpHex(game, a.dump) ?? '?', tokens: a.dump.unlimited ? 999 : a.dump.tokens, direct: false, via: [] }).get(a.dump.id)!;
           if (!a.via) r.direct = true; else { const hx = U(a.via)?.hex; if (hx && !r.via.includes(hx)) r.via.push(hx); }
         }
-        const pref = new Set(acc.filter((a) => a.preferred).map((a) => a.dump.id));
-        const rec = [...rows.values()].filter((r) => r.tokens >= 1).sort((x, y) => Number(pref.has(y.id)) - Number(pref.has(x.id)) || x.tokens - y.tokens)[0]; // 엔진과 같은 순서 (★ → 작은 저장소)
+        const ord = payOrder(acc).map((d) => d.id);
+        const rec = [...rows.values()].filter((r) => r.tokens >= 1).sort((x, y) => ord.indexOf(x.id) - ord.indexOf(y.id))[0]; // 엔진과 같은 순서 (★ → 작은 저장소)
         if (!rec) parts.push('<div class="bad" style="margin-left:1em">정비 1T를 받을 저장소 없음 (15.1B)</div>');
         else if (refitSupBase === b) parts.push(supplyTable(`R|${b}`, [...rows.values()].sort((x, y) => x.tokens - y.tokens), { [rec.id]: 1 }, 1, true, `정비 보급원 — ${b} (15.1B: 1T)`, [b], side).html);
         else parts.push(`<div class="muted" style="margin-left:1em">보급 1T: ${hexLink(rec.hex)} 저장소 (${rec.direct ? '직접' : `사령부 ${rec.via.join(', ')}`}, 추천) ${btn('보급원 바꾸기', `refitsup:${b}`)}</div>`);
@@ -2075,10 +2075,11 @@ function renderActions(): void {
   }
   const plan = game.supplyPlan;
   if (st.id === 'supply' && plan) {
-    // 유닛마다 SP를 낼 저장소 (12.0): 추천(★ → 작은 것)이 맨 위, 바꾸면 그 저장소부터
+    // 유닛마다 SP를 낼 저장소 (12.0): 추천(엔진이 자동으로 낼 순서: ★ → 가까운 것 → 작은 것)이 맨 위, 바꾸면 그 저장소부터
     const srcSel = (u: Unit) => {
       const acc = accessibleDumps(game, ctx, plan.side, u.hex!, u);
-      const ds = [...new Map(acc.map((a) => [a.dump.id, a])).values()].sort((a, b) => Number(!!b.preferred) - Number(!!a.preferred) || (a.dump.unlimited ? Infinity : a.dump.tokens) - (b.dump.unlimited ? Infinity : b.dump.tokens));
+      const ord = payOrder(acc).map((d) => d.id); // 엔진이 자동으로 낼 순서 그대로
+      const ds = [...new Map(acc.map((a) => [a.dump.id, a])).values()].sort((a, b) => ord.indexOf(a.dump.id) - ord.indexOf(b.dump.id));
       if (ds.length < 2) return ds[0] ? `<span class="muted"> · ${esc(dumpHex(game, ds[0].dump) ?? '')} 저장소</span>` : '';
       const cur = plan.src?.[u.id] ?? '';
       return ` <select data-ssrc="${u.id}" title="SP를 먼저 낼 저장소 (12.0)">${ds.map((a, i) => `<option value="${i === 0 ? '' : a.dump.id}" ${(i === 0 ? !cur || cur === a.dump.id : cur === a.dump.id) ? 'selected' : ''}>${esc(dumpHex(game, a.dump) ?? '?')} ${a.dump.unlimited ? '무제한' : fmtTokens(a.dump.tokens)}${a.via ? ' (사령부)' : ''}${i === 0 ? ' — 추천' : ''}</option>`).join('')}</select>`;
@@ -5184,7 +5185,7 @@ function renderTools(): void {
   const toolsOn = !game.setupPhase && !replay && step().id === 'mv.move' && acting() === phasingSide(game.pos);
   let src = '';
   if (toolsOn && selHex && map.hex(selHex) && !ovDecl) {
-    // 13.8d·15·16: 공사 보급원 — 이 헥스에 닿는 저장소, 추천(★ → 작은 것)을 미리 고름. 지도에 보급이 오는 길
+    // 13.8d·15·16: 공사 보급원 — 이 헥스에 닿는 저장소, 추천(엔진 순서: ★ → 가까운 것 → 작은 것)을 미리 고름. 지도에 보급이 오는 길
     const side = acting()!;
     const acc = accessibleDumps(game, ctx, side, selHex, null);
     const rows = new Map<string, SupRow>();
@@ -5192,8 +5193,8 @@ function renderTools(): void {
       const r = rows.get(a.dump.id) ?? rows.set(a.dump.id, { id: a.dump.id, hex: dumpHex(game, a.dump) ?? '?', tokens: a.dump.unlimited ? 999 : a.dump.tokens, direct: false, via: [] }).get(a.dump.id)!;
       if (!a.via) r.direct = true; else { const hx = U(a.via)?.hex; if (hx && !r.via.includes(hx)) r.via.push(hx); }
     }
-    const pref = new Set(acc.filter((a) => a.preferred).map((a) => a.dump.id));
-    const list = [...rows.values()].sort((x, y) => Number(pref.has(y.id)) - Number(pref.has(x.id)) || x.tokens - y.tokens);
+    const ord = payOrder(acc).map((d) => d.id); // 엔진이 자동으로 낼 순서 그대로 (★ → 가까운 것 → 작은 것)
+    const list = [...rows.values()].sort((x, y) => ord.indexOf(x.id) - ord.indexOf(y.id));
     if (buildSrc && (buildSrc.hex !== selHex || !rows.has(buildSrc.id))) buildSrc = null;
     const cur = buildSrc?.id ?? list[0]?.id;
     if (cur) {

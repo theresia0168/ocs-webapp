@@ -194,19 +194,22 @@ export function totalTokens(acc: Access[]): number {
   return uniq.some((d) => d.unlimited) ? Infinity : uniq.reduce((a, d) => a + d.tokens, 0);
 }
 
-/** 접근 가능한 보급 저장소에서 토큰을 낸다(큰 것부터). 모자라면 false, 아무것도 안 바뀜 */
-export function payTokens(acc: Access[], tokens: number): boolean {
-  if (tokens <= 0) return true;
+/** 자동으로 낼 저장소 순서 (화면의 '추천'도 이 순서): ★ 표시한 저장소 → 가까운 것(2헥스 안은 같은 거리) → 직접 닿는 것 → 작은 것 (큰 SP를 덜 쪼갬 — 1T·1T·1SP에서 2T면 1T 두 개).
+ *  QA s8 X7·L8: 전에는 거리를 보지 않고 작은 것부터라, 옆 헥스 8T를 두고 9헥스 밖 저장소에서 빼 갔음 */
+export function payOrder(acc: Access[]): Dump[] {
   const pref = new Set(acc.filter((a) => a.preferred).map((a) => a.dump.id));
-  // 저장소마다: 직접 닿는가(사령부 경유가 아닌가), 가장 가까운 거리
   const direct = new Set(acc.filter((a) => !a.via).map((a) => a.dump.id));
   const dist = new Map<string, number>();
-  // 2헥스 안은 같은 거리로 침 (그 안에서는 작은 것부터) — 먼 저장소는 가까운 것을 다 쓴 뒤에
   for (const a of acc) { const d = (a.dist ?? 0) <= 2 ? 0 : a.dist!; dist.set(a.dump.id, Math.min(dist.get(a.dump.id) ?? Infinity, d)); }
-  // ★ 표시한 저장소 먼저 → 가까운 것(2헥스 안) → 직접 닿는 것 → 작은 것 (큰 SP를 덜 쪼갬 — 1T·1T·1SP에서 2T면 1T 두 개)
-  // (QA s8 X7·L8: 전에는 거리를 보지 않고 작은 것부터라, 옆 헥스 8T를 두고 9헥스 밖 저장소에서 빼 갔음)
-  const uniq = [...new Map(acc.map((a) => [a.dump.id, a.dump])).values()].sort((a, b) => Number(pref.has(b.id)) - Number(pref.has(a.id))
-    || (dist.get(a.id) ?? 0) - (dist.get(b.id) ?? 0) || Number(direct.has(b.id)) - Number(direct.has(a.id)) || a.tokens - b.tokens);
+  const size = (d: Dump) => (d.unlimited ? Infinity : d.tokens);
+  return [...new Map(acc.map((a) => [a.dump.id, a.dump])).values()].sort((a, b) => Number(pref.has(b.id)) - Number(pref.has(a.id))
+    || (dist.get(a.id) ?? 0) - (dist.get(b.id) ?? 0) || Number(direct.has(b.id)) - Number(direct.has(a.id)) || (size(a) - size(b) || 0));
+}
+
+/** 접근 가능한 보급 저장소에서 토큰을 낸다 (payOrder 순서). 모자라면 false, 아무것도 안 바뀜 */
+export function payTokens(acc: Access[], tokens: number): boolean {
+  if (tokens <= 0) return true;
+  const uniq = payOrder(acc);
   if (uniq.some((d) => d.unlimited)) return true; // 오프맵 박스의 무제한 보급 (Sicily II 1.4)
   if (uniq.reduce((a, d) => a + d.tokens, 0) < tokens) return false;
   let left = tokens;
