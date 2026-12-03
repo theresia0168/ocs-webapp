@@ -432,7 +432,8 @@ export class MapView {
     const keep = new Set<Panel>();
     for (const p of panels) { const q = p.rect; if (q[0] < x1 + 60 && q[2] > x0 - 60 && q[1] < y1 + 60 && q[3] > y0 - 60) { keep.add(p); x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[2]); y1 = Math.max(y1, q[3]); } }
     this.area = { key, inside, bbox: [x0, y0, x1, y1], dim, edge };
-    const gap = 80, cx = (x0 + x1) / 2;
+    // 간격은 구역 크기에 비례 (여러 장 이은 큰 지도에서 80px이면 화면에서 붙어 보임)
+    const gap = Math.max(80, Math.round(Math.max(x1 - x0, y1 - y0) * 0.02)), cx = (x0 + x1) / 2;
     // 줄마다: 바깥쪽 가장자리 x, 지금 y, 이 줄의 가장 넓은 폭 — 구역 아래로 넘치면 한 줄 더 바깥에 새 줄
     const col = { L: { edge: x0 - gap * 2, y: y0, w: 0 }, R: { edge: x1 + gap * 2, y: y0, w: 0 } };
     const gOut: Record<string, Rect> = { ...this.groundBase }, aOut: Record<string, Rect | string> = { ...(this.airBase ?? {}) };
