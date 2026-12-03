@@ -101,7 +101,7 @@ let shellStr: number | null = null;
 /** 여러 개 고르기 (휴대폰처럼 Ctrl·Shift가 없을 때): 켜면 클릭 = Ctrl+클릭 */
 let multiMode = false;
 /** 마지막 누르기가 손가락·펜인지 (휴대폰·태블릿): 스택을 누르면 펼친 칸이 열리고, 칸에서는 누를 때마다 넣고 빼기 */
-let lastPointer = 'mouse';
+let lastPointer = (() => { try { return matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'mouse'; } catch { return 'mouse'; } })();
 const touchUI = (): boolean => lastPointer !== 'mouse';
 /** 전장의 안개 (4.9): off | on | curtain(차례가 바뀌면 화면 가림) */
 let fogMode = 'curtain';
@@ -2593,6 +2593,7 @@ function renderUnits(): void {
   const selBtns = (ownHere > 1 || anySel)
     ? `<div class="btns selbtns">${ownHere > 1 ? btn(`이 칸 아군 모두 (${ownHere})`, 'selall', 'Shift+클릭과 같음') : ''}${anySel ? btn(`선택 해제 (${anySel})`, 'selnone') : ''}${btn(multiMode ? '☑ 여러 개 고르기 켜짐' : '☐ 여러 개 고르기', 'multi', '켜면 카운터를 누를 때마다 넣고 빼기 (Ctrl+클릭)')}</div>` : '';
   // 행동 버튼은 카드 위에 (휴대폰에서 카드에 밀려 화면 밖으로 나가지 않게)
+  { const h = document.querySelector('#selsec > h2'); if (h) h.textContent = touchUI() ? '유닛 (누르기 = 선택, ☑ 켜면 누를 때마다 넣고 빼기)' : '유닛 (클릭 = 선택, Ctrl 또는 ☑ 여러 개 고르기 = 추가)'; }
   $('units').innerHTML = stripHtml + selBtns
     + (acts ? `<div class="btns selacts">${acts}</div>` : '')
     + (cards.length ? cards.join('') : `<div class="muted">${strip.length ? '위 카운터를 클릭해서 고르세요' : '선택 없음'}</div>`)
@@ -3980,7 +3981,7 @@ function renderSetupWin(): void {
   const tch = touchUI();
   const tray = trays.map((t, i) => { const k = t.unitIds.filter((id) => sel.has(id)).length; return `<div class="swgrp"><h5>${esc(t.title)} <span class="n">${t.unitIds.length}개</span>${k ? `<b class="swk">${k}개 고름</b>${btn('풀기', 'selnone')}` : ''}${t.auto ? btn(t.auto.label, `trayauto:${i}`, t.auto.title ?? '') : ''}</h5><div class="setupstrip">${t.unitIds.map((id) => U(id)).filter(Boolean).map((u) => img(faceImage(u) ?? '', `u:${u.id}`, sel.has(u.id), u.name)).join('')}</div><div class="muted">${tch ? '누를 때마다 넣고 빼기 → 초록 헥스를 누르면 고른 것 모두 놓기' : '초록 헥스로 끌어다 놓거나, 고르고 누르기 (Ctrl+클릭 = 여러 개)'}</div></div>`; }).join('');
   const resFree = reserveMarkersFree(game, ssd);
-  const modes = `<div class="swgrp"><h5>지상 유닛 시작 모드${resFree !== undefined ? ` <span class="n">남은 예비 마커 ${resFree}</span>` : ''}</h5><div class="muted">지도에서 유닛을 고르고 오른쪽 '모드' 버튼 또는 오른쪽 클릭 — 적 ZOC 안·진지 헥스에서는 예비 불가 (5.7c·5.7g), 적 ZOC 안에서는 전략 이동 불가 (5.8a)</div></div>`;
+  const modes = `<div class="swgrp"><h5>지상 유닛 시작 모드${resFree !== undefined ? ` <span class="n">남은 예비 마커 ${resFree}</span>` : ''}</h5><div class="muted">${touchUI() ? "지도에서 유닛을 고르고 '모드' 버튼 또는 카운터 길게 누르기" : "지도에서 유닛을 고르고 오른쪽 '모드' 버튼 또는 오른쪽 클릭"} — 적 ZOC 안·진지 헥스에서는 예비 불가 (5.7c·5.7g), 적 ZOC 안에서는 전략 이동 불가 (5.8a)</div></div>`;
   // 배치 완료를 막는 이유 (타이틀의 setupBlock, 남은 항공기) — 누르기 전에 보이게
   let block: string | null = null;
   try { block = ctx.rules.setupBlock?.(game, ssd) ?? null; } catch { block = null; }
