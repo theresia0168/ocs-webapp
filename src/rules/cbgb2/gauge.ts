@@ -202,7 +202,11 @@ export function gaugeOnStart(s: GameState, ctx: { map: MapData; rules: GameRules
   if (s.optionals && !s.optionals.includes(GAUGE_OPTION)) return []; // 새 게임 화면에서 끈 판
   if (!fixGauge(s, ctx)) return [];
   const cb = cbPeek(s)!;
-  return [`1.12b 궤간: 독일 궤간 철도 ${cb.gaugeGe!.length}헥스 (시작 종점 ${cb.railheads!.length}곳). 두 진영 모두 자기 궤간의 철도에서만 철도 수송과 철도 보급선을 쓴다 — 철도 공병이 이동 페이즈에 들어간 헥스를 자기 궤간으로 바꾼다 (13.3f)`];
+  return [
+    `1.12b 궤간: 독일 궤간 철도 ${cb.gaugeGe!.length}헥스 (시작 종점 ${cb.railheads!.length}곳)`,
+    '철도 수송과 철도 보급선은 자기 궤간의 철도에서만 (13.3f)',
+    '철도 공병이 이동 페이즈에 걸어 들어간 철도 헥스는 자기 궤간으로 바뀜 — 전투 모드, 적 ZOC 밖, 페이즈당 4헥스',
+  ];
 }
 
 const fixedMemo = new WeakMap<HexId[], Set<HexId>>();
