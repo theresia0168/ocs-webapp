@@ -386,33 +386,9 @@ export class MapView {
     const W = this.map.meta.image.width, H = this.map.meta.image.height, M = 1e5;
     const dim = new Path2D(); dim.rect(-M, -M, W + 2 * M, H + 2 * M);
     const edge = new Path2D();
-    const R = this.map.grid.dy * 0.6; // 이웃 중심 판정 허용 거리 (헥스 높이 기준)
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    // 여러 장을 이어 붙인 지도: 종이 지도 테두리처럼 직선(사각형) 테두리 — 사용자 지시 (2026-12-03, CB+GBII 세션 전달)
-    if ((this.map.meta.tiles?.boards.length ?? 0) > 1) {
-      const r = this.straightArea(inside, dim, edge);
-      x0 = r[0]; y0 = r[1]; x1 = r[2]; y1 = r[3];
-    } else for (const id of inside) {
-      const h = this.map.hex(id); if (!h) continue;
-      let pts = hexCorners(this.map.grid, h.px.x, h.px.y);
-      const nbIds = this.map.neighbors(id).filter((n) => inside!.has(n));
-      const nb = nbIds.map((n) => this.map.hex(n)!.px);
-      // 반쪽 헥스 (종이 지도의 일자 테두리가 한가운데를 지나는 헥스): 구역 쪽 반만 밝히고, 가운데를 지나는 선을 경계로
-      const halfHex = !!inside.half?.has(id);
-      if (halfHex) {
-        const fullNb = nbIds.filter((n) => !inside!.half!.has(n)).map((n) => this.map.hex(n)!.px);
-        const below = fullNb.length ? fullNb.reduce((a, q) => a + q.y, 0) / fullNb.length > h.px.y : true;
-        pts = pts.filter((p) => (below ? p.y >= h.px.y - 0.5 : p.y <= h.px.y + 0.5));
-      }
-      pts.forEach((p, i) => (i ? dim.lineTo(p.x, p.y) : dim.moveTo(p.x, p.y))); dim.closePath();
-      for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
-      // 경계선: 맞은편 이웃이 구역 밖(또는 없음)인 변. 반쪽 헥스의 잘린 변(가운데 선)은 늘 경계
-      for (let k = 0; k < pts.length; k++) {
-        const a = pts[k]!, b = pts[(k + 1) % pts.length]!, mx = a.x + b.x - h.px.x, my = a.y + b.y - h.px.y;
-        const cut = halfHex && Math.abs(a.y - h.px.y) < 0.5 && Math.abs(b.y - h.px.y) < 0.5;
-        if (cut || !nb.some((q) => Math.hypot(q.x - mx, q.y - my) < R)) { edge.moveTo(a.x, a.y); edge.lineTo(b.x, b.y); }
-      }
-    }
+    // 종이 지도 테두리처럼 직선(사각형) 테두리 — 사용자 지시 (2026-12-03, CB+GBII 세션 전달). 여러 장 이은 지도는 반쪽 헥스 가운데(cut), 한 장 지도의 부분 시나리오는 마지막 줄이 온전히 보이게(full)
+    const r = this.straightArea(inside, dim, edge, (this.map.meta.tiles?.boards.length ?? 0) > 1 ? 'cut' : 'full');
+    const [x0, y0, x1, y1] = r;
     this.area = { key, inside, bbox: [x0, y0, x1, y1], dim, edge };
     // 화면용 박스: 구역 테두리 안에 있지 않은 것은 구역 옆 세로 줄로 (가운데보다 왼쪽에 있던 것 = 왼쪽 줄)
     const gap = 80, cx = (x0 + x1) / 2;
@@ -445,72 +421,85 @@ export class MapView {
   }
 
   /**
-   * 직선 테두리 플레이 구역: 헥스마다 칸 사각형(가로 = 열 간격, 세로 = 헥스 높이)을 이어 붙이고, 위·아래로 반 칸 튀어나온 헥스는 가운데에서 자른다.
-   * 그러면 위·아래 테두리는 반쪽 헥스의 가운데를, 좌우 테두리는 열 사이를 지나는 직선이 된다. 선에 걸린 헥스는 잘린 채로 구역 안 (유닛이 들어갈 수 있음).
-   * 규칙이 준 반쪽 헥스(inside.half)는 늘 바깥 반을 자른다. dim에 칸 사각형을 더하고 edge에 테두리 선을 그리며, 칸들의 범위를 돌려준다
+   * 직선 테두리 플레이 구역: 헥스마다 칸 사각형(가로 = 열 사이 가운데까지, 세로 = 헥스 높이)을 이어 붙여 위·아래·좌·우가 직선이 되게.
+   * - cut (여러 장 이은 지도): 위·아래로 반 칸 튀어나온 헥스를 가운데에서 자름 → 선이 반쪽 헥스의 가운데를 지남. 규칙이 준 반쪽 헥스(inside.half)도 바깥 반을 자름.
+   * - full (지도 한 장의 부분 시나리오): 마지막 줄 헥스가 온전히 보이게 선을 바깥 가장자리에 — 엇갈린 줄 때문에 바깥 이웃 헥스가 반쪽씩 들어옴. 맨 끝 열은 헥스 끝까지.
+   * 선에 걸린 헥스는 잘린 채로 구역 안 (유닛이 들어갈 수 있음 — 사용자 지시 2026-12-03). dim에 칸 사각형, edge에 테두리를 더하고 범위를 돌려준다
    */
-  private straightArea(inside: ReadonlySet<HexId> & { half?: ReadonlySet<HexId> }, dim: Path2D, edge: Path2D): Rect {
+  private straightArea(inside: ReadonlySet<HexId> & { half?: ReadonlySet<HexId> }, dim: Path2D, edge: Path2D, mode: 'cut' | 'full'): Rect {
     const g = this.map.grid, hw = g.dx / 2, hh = g.dy / 2, eps = 1, colTol = g.dx * 0.25; // 지도를 겹쳐 붙인 곳은 같은 열도 x가 1픽셀쯤 어긋남
-    type Cell = { x: number; t: number; b: number; cy: number };
-    const cells = new Map<HexId, Cell>();
+    const R = hexRadius(g);
+    type Cell = { x: number; t: number; b: number; l: number; r: number };
+    const cells: Cell[] = [];
     const at = (id: HexId) => this.map.hex(id)?.px;
     for (const id of inside) {
       const p = at(id); if (!p) continue;
       let t = p.y - hh, b = p.y + hh;
-      const nbs = this.map.neighbors(id).filter((n) => this.map.hex(n));
-      const rel = (n: HexId) => { const q = at(n)!; return { dx: q.x - p.x, dy: q.y - p.y, inn: inside.has(n) }; };
-      const r = nbs.map(rel);
+      const r = this.map.neighbors(id).filter((n) => this.map.hex(n)).map((n) => { const q = at(n)!; return { dx: q.x - p.x, dy: q.y - p.y, inn: inside.has(n) }; });
       const up = r.find((o) => Math.abs(o.dx) < colTol && o.dy < 0), down = r.find((o) => Math.abs(o.dx) < colTol && o.dy > 0);
-      // 옆 열에서 '위 대각선은 구역 밖, 아래 대각선은 안' = 그 열의 윗변이 이 헥스 가운데 → 이 헥스가 반 칸 튀어나옴
-      const sticks = (dir: -1 | 1) => [-1, 1].some((sx) => {
+      // 옆 열과 비교: sticks = 이 헥스가 옆 열보다 반 칸 더 나감, lower = 옆 열이 이 헥스보다 반 칸 더 나감
+      const side = (dir: -1 | 1, mine: boolean) => [-1, 1].some((sx) => {
         const near = r.filter((o) => Math.sign(o.dx) === sx && Math.abs(o.dx) > colTol);
         const fwd = near.find((o) => Math.sign(o.dy) === dir), back = near.find((o) => Math.sign(o.dy) === -dir);
-        return !!back?.inn && !fwd?.inn;
+        return mine ? !!back?.inn && !fwd?.inn : !!fwd?.inn;
       });
       const half = inside.half?.has(id);
-      if (!up?.inn && (sticks(-1) || (half && down?.inn))) t = p.y;
-      if (!down?.inn && (sticks(1) || (half && up?.inn))) b = p.y;
-      cells.set(id, { x: p.x, t, b, cy: p.y });
+      if (mode === 'cut') {
+        if (!up?.inn && (side(-1, true) || (half && down?.inn))) t = p.y;
+        if (!down?.inn && (side(1, true) || (half && up?.inn))) b = p.y;
+      } else {
+        if (!up?.inn && side(-1, false)) t = p.y - g.dy; // 옆 열이 더 나가 있으면 이 열의 바깥 이웃 반쪽까지
+        if (!down?.inn && side(1, false)) b = p.y + g.dy;
+      }
+      cells.push({ x: p.x, t, b, l: 0, r: 0 });
     }
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    const cols = new Map<number, Cell[]>();
-    for (const c of cells.values()) { let k = Math.round(c.x); for (const kk of cols.keys()) if (Math.abs(kk - c.x) < colTol) { k = kk; break; } (cols.get(k) ?? cols.set(k, []).get(k)!).push(c); }
-    // 지도를 겹쳐 붙인 이음매: 같은 열의 위아래 칸 사이 작은 틈·겹침을 붙임 (그대로 두면 틈이 테두리로 그려지고, 겹침은 어둡게 칠해짐)
-    for (const list of cols.values()) {
-      list.sort((a, b) => a.t - b.t);
-      for (let i = 1; i < list.length; i++) { const u = list[i - 1]!, d = list[i]!; if (Math.abs(d.t - u.b) < g.dy * 0.4) d.t = u.b; }
+    // 열로 묶기 (허용 오차) — 열 x는 평균, 칸의 좌우 경계는 이웃 열과의 한가운데 (이음매 1픽셀 틈이 어두운 줄로 보이지 않게)
+    const cols: Array<{ x: number; list: Cell[] }> = [];
+    for (const c of cells) { let col = cols.find((o) => Math.abs(o.x - c.x) < colTol); if (!col) { col = { x: c.x, list: [] }; cols.push(col); } col.list.push(c); }
+    for (const col of cols) col.x = col.list.reduce((a, c) => a + c.x, 0) / col.list.length;
+    cols.sort((a, b) => a.x - b.x);
+    for (let i = 0; i < cols.length; i++) {
+      const col = cols[i]!, prev = cols[i - 1], next = cols[i + 1];
+      const edgeW = mode === 'full' ? R : hw; // 맨 끝 열: full이면 헥스 끝까지
+      const l = prev && col.x - prev.x < g.dx * 1.5 ? (prev.x + col.x) / 2 : col.x - edgeW;
+      const rr = next && next.x - col.x < g.dx * 1.5 ? (col.x + next.x) / 2 : col.x + edgeW;
+      for (const c of col.list) { c.x = col.x; c.l = l; c.r = rr; }
+      // 같은 열의 위아래 칸 사이 작은 틈·겹침을 붙임
+      col.list.sort((a, b) => a.t - b.t);
+      for (let k = 1; k < col.list.length; k++) { const u = col.list[k - 1]!, d = col.list[k]!; if (Math.abs(d.t - u.b) < g.dy * 0.4) d.t = u.b; }
     }
-    // 위·아래 테두리 높이를 맞춤: 몇 픽셀 차이(이음매)는 같은 선으로 — 열마다 높이가 달라 작은 턱이 생기지 않게
+    // 위·아래 테두리 높이를 맞춤: 몇 픽셀 차이(이음매)는 같은 선으로
     const snap = (vals: number[], pick: (a: number, b: number) => number): ((v: number) => number) => {
       const s = [...new Set(vals.map((v) => Math.round(v)))].sort((a, b) => a - b), out = new Map<number, number>();
-      for (let i = 0; i < s.length;) { let j = i; while (j + 1 < s.length && s[j + 1]! - s[i]! < g.dy * 0.1) j++; const v = s.slice(i, j + 1).reduce((a, b) => pick(a, b)); for (let k = i; k <= j; k++) out.set(s[k]!, v); i = j + 1; }
+      for (let k = 0; k < s.length;) { let j = k; while (j + 1 < s.length && s[j + 1]! - s[k]! < g.dy * 0.1) j++; const v = s.slice(k, j + 1).reduce((a, b) => pick(a, b)); for (let m = k; m <= j; m++) out.set(s[m]!, v); k = j + 1; }
       return (v) => out.get(Math.round(v)) ?? v;
     };
     const tops: Cell[] = [], bots: Cell[] = [];
-    for (const list of cols.values()) for (let i = 0; i < list.length; i++) { if (i === 0 || list[i - 1]!.b < list[i]!.t - eps) tops.push(list[i]!); if (i === list.length - 1 || list[i + 1]!.t > list[i]!.b + eps) bots.push(list[i]!); }
+    for (const { list } of cols) for (let k = 0; k < list.length; k++) { if (k === 0 || list[k - 1]!.b < list[k]!.t - eps) tops.push(list[k]!); if (k === list.length - 1 || list[k + 1]!.t > list[k]!.b + eps) bots.push(list[k]!); }
     const st = snap(tops.map((c) => c.t), Math.min), sb = snap(bots.map((c) => c.b), Math.max);
     for (const c of tops) c.t = st(c.t);
     for (const c of bots) c.b = sb(c.b);
-    for (const c of cells.values()) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const c of cells) {
       if (c.b <= c.t + eps) continue;
-      dim.rect(c.x - hw, c.t, hw * 2, c.b - c.t);
-      x0 = Math.min(x0, c.x - hw); x1 = Math.max(x1, c.x + hw); y0 = Math.min(y0, c.t); y1 = Math.max(y1, c.b);
+      dim.rect(c.l, c.t, c.r - c.l, c.b - c.t);
+      x0 = Math.min(x0, c.l); x1 = Math.max(x1, c.r); y0 = Math.min(y0, c.t); y1 = Math.max(y1, c.b);
     }
-    // 테두리: 같은 열 위·아래로 이어지지 않는 변, 옆 열 칸이 덮지 않는 세로 구간
-    const colAt = (x: number) => { for (const [k, v] of cols) if (Math.abs(k - x) < g.dx * 0.25) return v; return [] as Cell[]; };
-    for (const [, list0] of cols) {
-      const list = list0.filter((c) => c.b > c.t + eps);
-      for (let i = 0; i < list.length; i++) {
-        const c = list[i]!, prev = list[i - 1], next = list[i + 1];
-        if (!prev || prev.b < c.t - eps) { edge.moveTo(c.x - hw, c.t); edge.lineTo(c.x + hw, c.t); }
-        if (!next || next.t > c.b + eps) { edge.moveTo(c.x - hw, c.b); edge.lineTo(c.x + hw, c.b); }
-        for (const sx of [-1, 1]) {
-          // 이음매의 몇 픽셀 높이 차이는 무시 (선 굵기 때문에 눈금처럼 보임)
-          const tol = g.dy * 0.1;
-          const side = colAt(c.x + sx * g.dx).map((o) => [Math.max(o.t, c.t), Math.min(o.b, c.b)] as [number, number]).filter(([a, b]) => b > a + eps).sort((a, b) => a[0] - b[0]);
+    // 테두리: 같은 열 위·아래로 이어지지 않는 변, 옆 열 칸이 덮지 않는 세로 구간 (몇 픽셀 차이는 무시)
+    const tol = g.dy * 0.1;
+    for (let i = 0; i < cols.length; i++) {
+      const list = cols[i]!.list.filter((c) => c.b > c.t + eps);
+      for (let k = 0; k < list.length; k++) {
+        const c = list[k]!, prev = list[k - 1], next = list[k + 1];
+        if (!prev || prev.b < c.t - eps) { edge.moveTo(c.l, c.t); edge.lineTo(c.r, c.t); }
+        if (!next || next.t > c.b + eps) { edge.moveTo(c.l, c.b); edge.lineTo(c.r, c.b); }
+        for (const sx of [-1, 1] as const) {
+          const nc = cols[i + sx], x = sx < 0 ? c.l : c.r;
+          const near = nc && Math.abs(nc.x - c.x) < g.dx * 1.5 ? nc.list : [];
+          const cov = near.map((o) => [Math.max(o.t, c.t), Math.min(o.b, c.b)] as [number, number]).filter(([a, b]) => b > a + eps).sort((a, b) => a[0] - b[0]);
           let y = c.t;
-          for (const [a, b] of side) { if (a > y + tol) { edge.moveTo(c.x + sx * hw, y); edge.lineTo(c.x + sx * hw, a); } y = Math.max(y, b); }
-          if (y < c.b - tol) { edge.moveTo(c.x + sx * hw, y); edge.lineTo(c.x + sx * hw, c.b); }
+          for (const [a, b] of cov) { if (a > y + tol) { edge.moveTo(x, y); edge.lineTo(x, a); } y = Math.max(y, b); }
+          if (y < c.b - tol) { edge.moveTo(x, y); edge.lineTo(x, c.b); }
         }
       }
     }
