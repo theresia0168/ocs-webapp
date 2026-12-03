@@ -1987,8 +1987,11 @@ function renderActions(): void {
       // 18.2b: 항모 탑재기 — 항모 이름, 정비 한도(전부, 손상 2기), 보급 없음
       const cvs = [...new Set(list.map((a) => cvOf(a)).filter(Boolean))].map((id) => game.ships.find((x) => x.id === id)!).filter(Boolean);
       const cvLim = (cv: GameState['ships'][number]) => ctx.rules.carrierRefitLimit?.(cv) ?? (cv.damaged ? 2 : Infinity);
-      const label = cvs.length ? `항모 ${cvs.map((cv) => `${esc(cv.name)}${cvLim(cv) !== Infinity ? ` (${cv.damaged ? '손상 — ' : ''}정비 ${cvLim(cv)}기까지)` : ''}`).join(', ')} · ${hexLink(b)}` : esc(isOffMap(b) ? b.slice(4) : b);
-      parts.push(`<div>${label}: ${list.map((a) => esc(a.name)).join(', ')} ${btn('정비', `refit:${b}`, cvs.length ? '18.2b: 항모는 실린 기체 전부(손상이면 2기), 보급 없음' : '')}</div>`);
+      // 기지 이름(지도면 지명 + 헥스 링크)과 그 기지의 비활성기를 카운터 그림으로 — 이름만 늘어놓으면 무슨 유닛이 어디 있는지 알 수 없음
+      const nm = isOffMap(b) ? '' : map.hex(b)?.features.names?.[0];
+      const label = cvs.length ? `항모 ${cvs.map((cv) => `${esc(cv.name)}${cvLim(cv) !== Infinity ? ` (${cv.damaged ? '손상 — ' : ''}정비 ${cvLim(cv)}기까지)` : ''}`).join(', ')} · ${hexLink(b)}` : isOffMap(b) ? esc(placeName(b)) : `${nm ? `${esc(nm)} ` : ''}${hexLink(b)}`;
+      const thumbs = list.map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="inact${selAir.has(a.id) ? ' sel' : ''}" data-pick="a:${a.id}" title="${esc(`${a.name} (비활성)`)}">`).join('');
+      parts.push(`<div class="sgrp refitb"><div class="sgl"><b>${label}</b> · 비활성 ${list.length}기 ${btn('정비', `refit:${b}`, cvs.length ? '18.2b: 항모는 실린 기체 전부(손상이면 2기), 보급 없음' : '')}</div><div class="strip">${thumbs}</div></div>`);
       // 15.1B: 지도 위 기지의 정비 1T — 추천 저장소를 보여 주고, 바꾸려면 보급원 표
       if (!cvs.length && !isOffMap(b) && !ctx.rules.freeRefit?.(game, ctx, side, b, list)) {
         const acc = accessibleDumps(game, ctx, side, b, null);
