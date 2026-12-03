@@ -1223,10 +1223,14 @@ view.addEventListener('wheel', e => {
 }, { passive: false });
 // 머리줄이 줄바꿈되어 지도 칸이 위아래로 밀려도 지도는 화면에서 제자리 (경로 긋기 중 클릭이 엉뚱한 헥스로 가지 않게)
 let viewTop = null;
-new ResizeObserver(() => { const t = view.getBoundingClientRect().top; if (viewTop !== null) oy -= t - viewTop; viewTop = t; resize(); }).observe(view);
+new ResizeObserver(() => { const t = view.getBoundingClientRect().top; if (viewTop !== null) oy -= t - viewTop; viewTop = t; resize(); if (fitPending) fit(); }).observe(view);
 
+// 지도 칸 크기가 0일 때(패널만 보기·가려진 탭에서 열림) 맞추면 배율이 0이 되어 지도가 영영 안 보임 → 칸이 생길 때까지 미룸
+let fitPending = false;
 function fit(){
   const W = TT.tiles ? MAP_W : img.naturalWidth, H = TT.tiles ? MAP_H : img.naturalHeight; if (!W) return;
+  if (!view.clientWidth || !view.clientHeight){ fitPending = true; return; }
+  fitPending = false;
   scale = Math.min(view.clientWidth / W, view.clientHeight / H); ox = (view.clientWidth - W * scale) / 2; oy = 0; draw();
 }
 // ---------- 시작 ----------
