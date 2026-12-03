@@ -1462,7 +1462,10 @@ function liftStackDock(): void {
   const sw = document.getElementById('setupwin'), main = el.parentElement;
   if (!sw || sw.hidden || !main) { el.style.bottom = ''; return; }
   const r = sw.getBoundingClientRect(), mr = main.getBoundingClientRect();
-  el.style.bottom = r.height && r.top < mr.bottom ? `${Math.max(12, mr.bottom - r.top + 6)}px` : '';
+  // 배치 창이 작업 패널(진행 탭)에 있으면 지도와 겹치지 않음 — 가로로도 지도 위에 걸칠 때만 올림, 지도 칸 밖으로는 안 나가게
+  const over = r.height > 0 && r.top < mr.bottom && r.bottom > mr.top && r.left < mr.right && r.right > mr.left;
+  const want = over ? Math.max(12, mr.bottom - r.top + 6) : 0;
+  el.style.bottom = want ? `${Math.min(want, Math.max(12, mr.height - el.offsetHeight - 8))}px` : '';
 }
 function paintStackDock(): void {
   const el = document.getElementById('stackDock'); if (!el || el.hidden) return;
