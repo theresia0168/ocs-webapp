@@ -16,7 +16,7 @@ import { cbOutsideArea } from '../src/rules/cbgb2/area';
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { actingSide as actingSideOf, currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, INSTRUCTORS_REMOVED, cbGermanGauge, cbSpecialTraceArea, gaugeMarks, gaugeAfterMove, gaugeOnStart, gaugeUsable, convertGauge, fixGauge, gaugeConvertProblem, autoWinReason, FROST_CMD, frostSwaps, RAILGUN_CMD, DORA_CMD, DORA_TURNS, doraProblem, cbDate, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, EQ_OOA, TANK_HOLD_EQ, INSTRUCTORS_REMOVED, cbGermanGauge, cbSpecialTraceArea, gaugeMarks, gaugeAfterMove, gaugeOnStart, gaugeUsable, convertGauge, fixGauge, gaugeConvertProblem, autoWinReason, FROST_CMD, frostSwaps, RAILGUN_CMD, DORA_CMD, DORA_TURNS, doraProblem, cbDate, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, arrivalSupplyProblem, arrivalMust, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
@@ -2570,7 +2570,7 @@ describe('모스크바 군관구 항공기 (3.4c·d)', () => {
     s.optionals = ['6.3c'];
     expect(q(s, [a], 'sweep', far)).toBeNull();
     expect(q(s, [a], 'transfer', far)).toBeNull();
-    expect(CBGB2_RULES.optionalRules!.filter((r) => r.group === 'title').map((r) => r.id)).toEqual(['6.2a', '6.2d', '1.12b', '6.2f', '6.3a', '6.3b', '6.3c', '6.3d']);
+    expect(CBGB2_RULES.optionalRules!.filter((r) => r.group === 'title').map((r) => r.id)).toEqual(['6.2a', '6.2d', '1.12b', '6.2e', '6.2f', '6.3a', '6.3b', '6.3c', '6.3d']);
     // 선택 규칙 6.2f: 제한 비행 때는 힙 샷 불가 (켠 판만, 비행 정상이면 가능, 다른 임무는 상관없음)
     const hs = (opts: string[], weather: string, type = 'hipshoot') => CBGB2_RULES.missionBlocked!({ ...s, optionals: opts, weather }, { side: 'axis', phase: 'movement', type, dist: [1], aircraft: [s.aircraft.find((x) => x.side === 'axis')!], target: near });
     expect(hs(['6.2f'], '북부 건조 · 남부 건조 · 비행 제한')).toMatch(/6\.2f/);
@@ -4236,6 +4236,56 @@ describe('Case Blue + GBII 시나리오', () => {
     feature.onStepEnter!(late42);
     expect(cbMarkers(late42).instructors!.boosted).toBe(true);
     for (const [a, r] of p2) if (late42.aircraft.includes(a)) expect(a.full.airCombat).toBe(r + 1);
+  });
+
+  it('추축 도착표의 Eq 보충이 그 날짜에 보충 풀로 오고, 선택 6.2e는 Eq 6을 처음부터 주는 대신 1942년 4월 전의 것을 막는다', () => {
+    const feature = CB_FEATURES.find((f) => f.name.includes('6.2e'))!;
+    const turnOf = (day: number) => { let t = 1; while (cbDate(t)![0] * 10000 + cbDate(t)![1] * 100 + cbDate(t)![2] < day) t++; return t; };
+    // GBII 7.1 (1941년 10월 시작): 1942년 1월 22일에 Eq 1, 3월 5일까지 모두 6, 5월 12일에 4 더 (EatG·CB의 5월 22일 것은 오지 않는다)
+    const s = build('cbgb2-gbii-7-1');
+    s.optionals = [];
+    const eq0 = s.repls.axis.eq;
+    s.pos.turn = turnOf(19420119);
+    expect(feature.beforeArrivals!(s, 'axis')).toEqual([]);
+    s.pos.turn = turnOf(19420122);
+    expect(feature.beforeArrivals!(s, 'axis').join(' ')).toContain('Eq 1');
+    expect(s.repls.axis.eq).toBe(eq0 + 1);
+    expect(feature.beforeArrivals!(s, 'axis')).toEqual([]); // 한 번만
+    expect(feature.beforeArrivals!(s, 'allied')).toEqual([]);
+    s.pos.turn = turnOf(19420305);
+    feature.beforeArrivals!(s, 'axis');
+    expect(s.repls.axis.eq).toBe(eq0 + 6);
+    s.pos.turn = turnOf(19420529);
+    feature.beforeArrivals!(s, 'axis');
+    expect(s.repls.axis.eq).toBe(eq0 + 10);
+    expect(EQ_OOA.reduce((n, e) => n + e[2], 0)).toBe(16);
+    // 합본(모든 지도 세트): 5월 22일의 6도 온다
+    const all = build('cbgb2-cb-7-1-7-2');
+    all.optionals = [];
+    const a0 = all.repls.axis.eq;
+    all.pos.turn = turnOf(19420529);
+    feature.beforeArrivals!(all, 'axis');
+    expect(all.repls.axis.eq).toBe(a0 + 16);
+    // 선택 6.2e: 첫 단계에 Eq 6 (한 번만), 1942년 4월 전의 도착표 Eq는 받지 않고 그 뒤 것은 받는다
+    const h = build('cbgb2-gbii-7-1');
+    h.optionals = ['6.2e'];
+    const h0 = h.repls.axis.eq;
+    feature.onStepEnter!(h); feature.onStepEnter!(h);
+    expect(h.repls.axis.eq).toBe(h0 + TANK_HOLD_EQ);
+    h.pos.turn = turnOf(19420305);
+    feature.beforeArrivals!(h, 'axis');
+    expect(h.repls.axis.eq).toBe(h0 + TANK_HOLD_EQ);
+    h.pos.turn = turnOf(19420512);
+    feature.beforeArrivals!(h, 'axis');
+    expect(h.repls.axis.eq).toBe(h0 + TANK_HOLD_EQ + 4);
+    // 1942년에 시작하는 판에는 6.2e의 Eq 6이 없다, 시작 턴까지의 도착표 Eq도 주지 않는다
+    const late = build('cbgb2-gbii-7-5'); // 1942년 6월 5일
+    late.optionals = ['6.2e'];
+    const l0 = late.repls.axis.eq;
+    feature.onStepEnter!(late);
+    late.pos.turn += 3;
+    feature.beforeArrivals!(late, 'axis');
+    expect(late.repls.axis.eq).toBe(l0);
   });
 
   it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {

@@ -143,6 +143,9 @@ export interface CbMarkers {
   takenVp?: HexId[];
   /** 1.12b 독일 철도 종점: 헥스와, 그 헥스에서 넘어가지 못하는(소련 궤간 쪽) 이웃 — gauge.ts */
   railheads?: Array<{ hex: HexId; soviet: HexId[] }>;
+  /** 도착표의 Eq 보충 가운데 처리한 날짜(yyyymmdd), 선택 6.2e의 Eq 6을 줬는지 (eqArrivals.ts) */
+  eqDone?: number[];
+  tankHold?: boolean;
   /** 선택 6.3d: 뺀 소련 항공기의 이름, 공중전 등급을 올렸는지 (instructors.ts) */
   instructors?: { removed?: string[]; boosted?: boolean };
   /** 1.12b 고정된 독일 궤간 철도 헥스 (fixGauge가 한 번 계산해 넣는다 — 그 뒤로는 철도 공병의 전환으로만 바뀐다) */
