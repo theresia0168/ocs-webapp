@@ -56,7 +56,7 @@ export const SICILY2_SCENARIOS: Record<string, Sicily2Scenario> = {
     activeAirOnly: String.raw`Ju\.?88`,
     extraArrivals: [{ name: 'CW 1.Abn Gldr', turn: 3 }],
     ownTurnEnd: { 2: [String.raw`Ju\.?52\s*\+\s*Gldr`, String.raw`(Halifax|Halfx)\s*\+\s*Gldr`] },
-    special: ['지도: 49.xx 열 동쪽, xx.20 행 남쪽. 모든 오프맵 박스 사용', '추축 보급원: 카타니아(1.2c), 52.20, 53.20', 'Ju.88만 활성, 나머지 항공 유닛은 비활성으로 시작', '보충 굴림 없음. 새 SP는 중부 이탈리아·튀니지에서 공수',
+    special: ['지도: 49.xx 열 동쪽, xx.20 행 남쪽. 모든 오프맵 박스 사용', '추축 보급원: 카타니아(1.2c), 52.20, 53.20', 'Ju.88만 활성, 나머지 항공 유닛은 (추축·연합 모두) 비활성으로 시작', '보충 굴림 없음. 새 SP는 중부 이탈리아·튀니지에서 공수',
       '7월 14일 끝: Ju.52+Gldr·Halfx+Gldr 제거, Gldr BG 1개가 적 ZOC 밖 사용 가능 항구에 도착'],
   },
   'sicily2-4a': {

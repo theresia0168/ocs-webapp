@@ -2016,8 +2016,8 @@ function renderActions(): void {
     if (ctx.rules.airDrop?.noPlanning?.includes(side)) parts.push('<div class="muted">공수 강하 계획: 이 게임에서는 이 진영의 계획을 생략합니다 (게임 규칙) — 이동 페이즈에 바로 공수</div>');
     else if (plans.length || paraSel.length || game.units.some((u) => u.side === side && u.para && !u.dead)) {
       parts.push(`<div><b>공수 강하 계획</b> <span class="muted">(14.10b: 2턴 이상 앞서, 전투 유닛 공수는 이동 페이즈에만)</span></div>`
-        + plans.map((p) => `<div>${esc(U(p.unitId)!.name)} → ${p.hex}, ${p.turn}턴 ${btn('지연', `dplan:${p.unitId}:delay`, '14.10c: 같은 강하를 다음 턴으로')}${btn('취소', `dplan:${p.unitId}:cancel`, '14.10c: 계획이 없어짐 (다시 하려면 처음부터 2턴 앞서)')}</div>`).join('')
-        + (paraSel.length ? `<div class="btns">${paraSel.map((u) => btn(`계획: ${u.name}${!u.para ? ' (글라이더)' : ''}`, `dplanNew:${u.id}`)).join('')}</div>` : `<div class="muted">공수 표시 유닛${towAvail ? '이나 글라이더로 내릴 전투 유닛(Leg MA 10 이하, 14.10a·e)' : ''}을 고르면 계획을 세울 수 있습니다</div>`));
+        + plans.map((p) => `<div class="uline">${uThumb(U(p.unitId)!)}<span>→ ${hexLink(p.hex)} · ${turnKo(p.turn)}</span> ${btn('지연', `dplan:${p.unitId}:delay`, '14.10c: 같은 강하를 다음 턴으로')}${btn('취소', `dplan:${p.unitId}:cancel`, '14.10c: 계획이 없어짐 (다시 하려면 처음부터 2턴 앞서)')}</div>`).join('')
+        + (paraSel.length ? paraSel.map((u) => `<div class="uline">${uThumb(u)}<span class="muted">${u.hex ? hexLink(u.hex) : ''}${!u.para ? ' · 글라이더' : ''}</span> ${btn('강하 계획', `dplanNew:${u.id}`)}</div>`).join('') : `<div class="muted">공수 표시 유닛${towAvail ? '이나 글라이더로 내릴 전투 유닛(Leg MA 10 이하, 14.10a·e)' : ''}을 고르면 계획을 세울 수 있습니다</div>`));
     }
   }
   if (st.id === 'reinforcement' && ph) {
@@ -3013,6 +3013,8 @@ let gotoFocus: HexId | null = null;
 let gotoTimer = 0;
 const hexLink = (h: string) => (map.hex(h) ? `<span class="hexgo" role="link" tabindex="0" data-act="hexgo:${esc(h)}" title="지도에서 ${esc(h)} 보기">${esc(h)}</span>` : esc(h));
 /** 이미 이스케이프한 글 속 헥스 번호(12.34)를 링크로 — 규칙 번호(9.12e·12.4)는 그대로 */
+/** 패널 줄 앞에 놓는 작은 카운터 그림 (누르면 고르기) — 이름만 늘어놓지 않게 */
+const uThumb = (u: Unit): string => `<img class="uthumb${sel.has(u.id) ? ' sel' : ''}" src="${esc(counterUrl(faceImage(u) ?? ''))}" data-pick="u:${u.id}" title="${esc(u.name)}">`;
 const hexLinks = (html: string) => html.replace(/(^|[\s(·,:→])(\d{1,2}\.\d{2})(?![\d.a-z])/g, (_m, pre: string, h: string) => pre + hexLink(h));
 
 /** 전투 보급 지정 (12.4: 어느 저장소에서 낼지는 플레이어가). 열쇠(목표·유닛·전투)가 바뀌면 기본값으로 */
