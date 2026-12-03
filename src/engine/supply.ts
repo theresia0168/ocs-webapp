@@ -593,7 +593,7 @@ export function railRoutePath(s: GameState, ctx: Ctx, side: Side, from: HexId, t
   const { map } = ctx;
   const zoc = enemyZoc(s, map, side);
   const usable = ctx.rules.railHexUsable; // 게임 규칙: 그 진영이 쓸 수 있는 철도 헥스 (예: 궤간 13.3f)
-  const blocked = (h: HexId) => zoc.has(h) || combatUnitsAt(s, h).some((u) => u.side !== side) || s.control[h] === (side === 'axis' ? 'allied' : 'axis') || (!!usable && !usable(s, side, h));
+  const blocked = (h: HexId) => zoc.has(h) || combatUnitsAt(s, h).some((u) => u.side !== side) || s.control[h] === (side === 'axis' ? 'allied' : 'axis') || (!!usable && !usable(s, side, h, 'cargo'));
   const tzs = trainbustingZone(s, ctx, side);
   const reach = (multiOnly: boolean, avoidTz: boolean): HexId[] | null => {
     if (blocked(from) || blocked(to)) return null;
@@ -633,7 +633,7 @@ export function railNetwork(s: GameState, ctx: Ctx, side: Side, starts: HexId[],
   const zoc = enemyZoc(s, map, side);
   const neg = negate ? negatedHexes(s, side) : new Set<HexId>();
   const usable = ctx.rules.railHexUsable; // 게임 규칙: 그 진영이 쓸 수 있는 철도 헥스 (예: 궤간 13.3f)
-  const blocked = (h: HexId) => (zoc.has(h) && !neg.has(h)) || combatUnitsAt(s, h).some((u) => u.side !== side) || s.control[h] === (side === 'axis' ? 'allied' : 'axis') || (!!usable && !usable(s, side, h));
+  const blocked = (h: HexId) => (zoc.has(h) && !neg.has(h)) || combatUnitsAt(s, h).some((u) => u.side !== side) || s.control[h] === (side === 'axis' ? 'allied' : 'axis') || (!!usable && !usable(s, side, h, negate ? 'trace' : 'cargo'));
   const reached = new Set<HexId>();
   const queue: HexId[] = [];
   for (const st of starts) if (!blocked(st)) { reached.add(st); queue.push(st); }

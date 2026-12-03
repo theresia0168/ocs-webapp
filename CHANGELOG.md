@@ -10,6 +10,7 @@
 ## [Unreleased]
 
 ### 추가
+- railHexUsable에 용도 인자 use ('trace' = 일반 보급선 추적, 'cargo' = 철도 수송량·짐 하차망) — 보급선으로만 쓸 수 있는 철도 (Case Blue 1.12c)
 - Case Blue + GBII 2.6f: 노획 열차는 소련 궤간으로만 다님 — 독일 궤간 철도 헥스(철도 종점 포함)에는 들어갈 수 없음 (궤간을 따지는 판에서)
 - 지도 마커(GameState.mapMarkers)에 겹쳐 그릴 그림 목록 overlays — 바탕 그림 위에 같은 크기로 차례대로 (예: Case Blue·GBII 철도 종점 카운터의 방향별 Line·Head)
 - Case Blue + GBII: 지도에 철도 종점 카운터 — 독일 궤간이 끝나는 헥스마다 놓이고, 철도 공병이 궤간을 바꾸면 따라 옮겨짐. 보기 메뉴의 '철도 궤간 경계'를 켜면 경계 헥스가 하이라이트됨

@@ -214,7 +214,7 @@ export interface GameRules {
   railBlocked?(s: GameState, m: { map: MapData; side: Side; units: Unit[]; from: HexId; to: HexId }): string | null;
   /** 이 철도 헥스를 그 진영이 쓸 수 있는가 (없으면 모두 씀). 철도 수송 경로(railRoute)·짐 하차망·일반 보급의 철도 하차망(railNetwork)의 중간·출발·도착 헥스 모두에 적용.
    *  예: Case Blue·GBII 1.12b·코어 13.3f — 자기 궤간의 철도만 */
-  railHexUsable?(s: GameState, side: Side, hex: HexId): boolean;
+  railHexUsable?(s: GameState, side: Side, hex: HexId, /** trace = 일반 보급선 추적(12.6, railNetwork negate), cargo = 철도 수송량·짐 하차망(13.3) */ use?: 'trace' | 'cargo'): boolean;
   /** 지상 이동·철도 수송이 끝난 뒤 (s는 고쳐도 됨). path = 지나간 헥스(출발 포함, 도착까지). 돌려준 줄은 기록에 남김.
    *  예: 13.3f B 철도 공병이 들어간 철도 헥스의 궤간 전환 */
   afterMove?(s: GameState, ctx: { map: MapData; rules: GameRules }, m: { side: Side; unitIds: string[]; path: HexId[]; kind: 'ground' | 'rail'; phase: 'movement' | 'reaction' | 'exploitation' | null }): string[] | void;

@@ -8,7 +8,7 @@ import { engineerReaches, syncDukws } from '../src/engine/logistics';
 import { Actions, advanceStep, beginGame, canMove, changeMode, eliminateUnit, moveUnits, newGame, RuleError, type GameState } from '../src/engine/state';
 import { currentStep, phasingSide, PLAYER_TURN } from '../src/engine/sequence';
 import { transportEquivalent, airFace as airFaceOf, effectiveMA, isTransport as isTransportAir, makeUnit, landedTransportBlock, type Unit, type UnitDef } from '../src/engine/units';
-import { accessibleDumps, inTraceSupply, railRoute, railRoutePath, runSupplyPhase, type Ctx } from '../src/engine/supply';
+import { accessibleDumps, inTraceSupply, railNetwork, railRoute, railRoutePath, runSupplyPhase, type Ctx } from '../src/engine/supply';
 import { dropUnitsAt } from '../src/engine/air';
 import { autoResolveLosses, resolveUnitBarrage } from '../src/engine/barrage';
 import { enemyNonCombatAt, type GameRules } from '../src/engine/game';
@@ -4021,6 +4021,13 @@ describe('게임 규칙 훅: railHexUsable · afterMove · onGameStart (Case Blu
     expect(railRoute(mkState([]), cut, 'axis', '2.02', '2.06')).not.toBeNull();
     const s = goto(cut, mkState([truck()]), 'mv.move');
     expect(() => Actions.rail(cut, s, ['t'], 0, '2.02', '2.06')).toThrow(/13\.3e/);
+  });
+  it('railHexUsable의 use: 보급선 추적(trace)은 되고 철도 수송(cargo)은 막을 수 있음 (Case Blue 1.12c)', () => {
+    const ctx = mk({ railHexUsable: (_s, _side, h, use) => !(h === '2.04' && use === 'cargo') });
+    const s = mkState([]);
+    expect(railRoute(s, ctx, 'allied', '2.02', '2.06')).toBeNull();
+    expect(railNetwork(s, ctx, 'allied', ['2.02'], true).reached.has('2.06')).toBe(true);
+    expect(railNetwork(s, ctx, 'allied', ['2.02'], false).reached.has('2.06')).toBe(false);
   });
   it('afterMove: 철도 수송은 지나간 철도 헥스, 지상 이동은 지나간 헥스를 받고 돌려준 줄을 기록에', () => {
     const seen: Array<{ kind: string; path: string[]; phase: string | null }> = [];
