@@ -388,7 +388,10 @@ export class MapView {
     const edge = new Path2D();
     // 종이 지도 테두리처럼 직선(사각형) 테두리 — 사용자 지시 (2026-12-03, CB+GBII 세션 전달). 여러 장 이은 지도는 반쪽 헥스 가운데(cut), 한 장 지도의 부분 시나리오는 마지막 줄이 온전히 보이게(full)
     const r = this.straightArea(inside, dim, edge, (this.map.meta.tiles?.boards.length ?? 0) > 1 ? 'cut' : 'full');
-    const [x0, y0, x1, y1] = r;
+    let [x0, y0, x1, y1] = r;
+    // 구역에 걸친 인쇄된 표·박스(늘 밝게 보임)까지 구역 범위로 — 화면 맞춤에 다 들어오고, 옆으로 옮기는 박스가 그 위에 겹치지 않게
+    { const bx = this.groundBoxes; this.groundBoxes = {}; const prs = this.interactiveRects(); this.groundBoxes = bx;
+      for (const q of prs) if (q[0] < x1 + 60 && q[2] > x0 - 60 && q[1] < y1 + 60 && q[3] > y0 - 60) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[2]); y1 = Math.max(y1, q[3]); } }
     this.area = { key, inside, bbox: [x0, y0, x1, y1], dim, edge };
     // 화면용 박스: 구역 테두리 안에 있지 않은 것은 구역 옆 세로 줄로 (가운데보다 왼쪽에 있던 것 = 왼쪽 줄)
     const gap = 80, cx = (x0 + x1) / 2;
@@ -413,10 +416,16 @@ export class MapView {
   /** 지도 그림 중 사람이 누르는 인쇄 칸 (턴 트랙·표·오프맵 비행장 등) — 구역 밖이어도 어둡게 덮지 않는다 */
   private interactiveRects(): Rect[] {
     const b = this.boxes; if (!b) return [];
-    const out: Rect[] = [...(b.turnTrack?.cells ?? [])];
-    for (const t of Object.values(b.portDamageTables ?? {})) out.push(...t.cells);
-    for (const r of Object.values(b.offMapAirfields ?? {})) if (typeof r !== 'string') out.push(r);
-    out.push(...(b.airBarrageTrack?.cells ?? []), ...(b.shippingTrack?.spCells ?? []), ...(b.shippingTrack?.tokenCells ?? []));
+    // 인쇄된 표·박스는 칸만이 아니라 제목·틀까지 통째로 (구역 밖이어도 늘 밝게, 테두리 선도 가로지르지 않게 — 사용자 지시 2026-12-03)
+    const box = (rs: readonly Rect[], top: number, side = 20, bottom = 20): Rect[] => {
+      if (!rs.length) return [];
+      return [[Math.min(...rs.map((r) => r[0])) - side, Math.min(...rs.map((r) => r[1])) - top, Math.max(...rs.map((r) => r[2])) + side, Math.max(...rs.map((r) => r[3])) + bottom]];
+    };
+    const out: Rect[] = [...box(b.turnTrack?.cells ?? [], 40)];
+    for (const t of Object.values(b.portDamageTables ?? {})) out.push(...box(t.cells, 75, 18, 18)); // 위쪽에 '○○ Port Cap & Damage' 제목
+    for (const r of Object.values(b.offMapAirfields ?? {})) if (typeof r !== 'string') out.push(...box([r], 80, 28, 28)); // 위쪽에 '○○ Airfields' 제목
+    out.push(...box(b.airBarrageTrack?.cells ?? [], 55, 18, 18), ...box([...(b.shippingTrack?.spCells ?? []), ...(b.shippingTrack?.tokenCells ?? [])], 55, 18, 18));
+    for (const r of Object.values(this.groundBoxes)) out.push(...box([r], 20, 18, 18)); // 지도 위 지상 유닛 박스 (Ground Units 등)
     return out;
   }
 
@@ -509,18 +518,27 @@ export class MapView {
   private drawAreaShade(): void {
     const a = this.area; if (!a) return;
     const c = this.ctx, holes = this.interactiveRects();
+    // 겹치는 구멍은 하나로 합침 (evenodd 클립에서 겹친 곳이 다시 어두워지지 않게)
+    for (let changed = true; changed;) {
+      changed = false;
+      for (let i = 0; i < holes.length && !changed; i++) for (let j = i + 1; j < holes.length; j++) {
+        const p = holes[i]!, q = holes[j]!;
+        if (p[0] <= q[2] && q[0] <= p[2] && p[1] <= q[3] && q[1] <= p[3]) { holes[i] = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])]; holes.splice(j, 1); changed = true; break; }
+      }
+    }
     c.save();
     if (holes.length) {
       const M = 1e5, clip = new Path2D(); clip.rect(-M, -M, 3 * M, 3 * M);
-      for (const r of holes) clip.rect(r[0] - 6, r[1] - 6, r[2] - r[0] + 12, r[3] - r[1] + 12);
+      for (const r of holes) clip.rect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
       c.clip(clip, 'evenodd');
     }
     c.fillStyle = 'rgba(12,14,18,0.74)';
     c.fill(a.dim, 'evenodd');
-    c.restore();
+    // 테두리 선도 같은 클립 안에서 — 박스 위로 지나가지 않게
     c.lineJoin = 'round';
     c.strokeStyle = 'rgba(0,0,0,0.55)'; c.lineWidth = 14; c.stroke(a.edge);
     c.strokeStyle = 'rgba(255,214,90,0.95)'; c.lineWidth = 6; c.stroke(a.edge);
+    c.restore();
   }
 
   zoomCenter(f: number): void {
