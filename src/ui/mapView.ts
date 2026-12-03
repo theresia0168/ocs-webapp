@@ -988,11 +988,13 @@ export class MapView {
     };
   }
 
-  private drawFacilityCounter(img: string, x: number, y: number, S: number, side: 'allied' | 'axis', fallback: string): void {
+  private drawFacilityCounter(img: string, x: number, y: number, S: number, side: 'allied' | 'axis', fallback: string, overlays?: readonly string[]): void {
     const c = this.ctx, im = this.counterImage(img);
     if (!im) { this.badge(x + S / 2, y + S / 2, fallback, SIDE_INK[side], '#fff', 12); return; }
     c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(x + 2, y + 2, S, S);
     c.drawImage(im, x, y, S, S);
+    // 겹쳐 그릴 그림 (예: 철도 종점 카운터의 방향별 Line·Head) — 같은 크기로 차례대로
+    for (const o of overlays ?? []) { const oi = this.counterImage(o); if (oi) c.drawImage(oi, x, y, S, S); }
     c.strokeStyle = SIDE_INK[side]; c.lineWidth = 2.5; c.strokeRect(x, y, S, S);
   }
 
@@ -1018,7 +1020,7 @@ export class MapView {
     // 게임 규칙의 마커 (헥스 위쪽 가운데)
     for (const m of g.mapMarkers ?? []) {
       if ((m.turn !== undefined && m.turn !== g.pos.turn) || (m.playerTurn !== undefined && m.playerTurn !== g.pos.playerTurn)) continue;
-      const h = this.map.hex(m.hex); if (h) this.drawFacilityCounter(m.image, h.px.x + L.marker.x, h.px.y + L.marker.y, L.marker.S, m.side, m.label);
+      const h = this.map.hex(m.hex); if (h) this.drawFacilityCounter(m.image, h.px.x + L.marker.x, h.px.y + L.marker.y, L.marker.S, m.side, m.label, m.overlays);
     }
     for (const [hex, p] of Object.entries(g.ports)) { const h = this.map.hex(hex); if (h && p.hits) this.badge(h.px.x + L.port.x, h.px.y + L.port.y, `피해${p.hits}`, '#8a2433', '#fff', 11); }
     // 보급 저장소 — 그 헥스의 수송 유닛(트럭·마차)에 실린 SP도 합쳐서 (헥스를 누르지 않아도 그 헥스의 SP 총량이 보이게). 배에 실린 것은 함선 칸에서 따로

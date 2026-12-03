@@ -521,7 +521,7 @@ export interface GameState {
   scenarioTitle?: string;
   victoryHexes?: HexId[];
   /** 게임 규칙이 지도에 그려 달라고 올린 마커 (예: Case Blue의 Tree Bark Soup·Sausage). turn·playerTurn이 있으면 그 플레이어 턴 동안만 보인다 */
-  mapMarkers?: Array<{ hex: HexId; image: string; side: Side; label: string; turn?: number; playerTurn?: number }>;
+  mapMarkers?: Array<{ hex: HexId; image: string; side: Side; label: string; turn?: number; playerTurn?: number; /** image 위에 같은 크기로 차례대로 겹쳐 그릴 그림 (예: 철도 종점의 방향별 Line·Head) */ overlays?: string[] }>;
   scenarioNotes?: string[];
   /** 시나리오 규칙 (Sicily II 규칙서 6.0) */
   scenario?: ScenarioRules;
