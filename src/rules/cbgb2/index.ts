@@ -103,7 +103,7 @@ export { CB_GROUND, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTe
 export { RAILGUN_CMD, railGunMove, railGunTargets, railGunTodo, railGunsReady, DORA_CMD, DORA_TURNS, doraProblem, doraDeploy, doraTodo, doraBarrageBlocked } from './railGuns';
 export { cbSupplyCaches } from './supplyTable';
 export { cbGermanGauge, convertGauge, fixGauge, gaugeConvertProblem, railheadsFromMarks } from './gauge';
-import { gaugeAfterMove, gaugeOnStart, gaugeUsable } from './gauge';
+import { gaugeAfterMove, gaugeMarks, gaugeOnStart, gaugeUsable } from './gauge';
 export { gaugeAfterMove, gaugeOnStart, gaugeUsable };
 export { gaugeMarks } from './gauge';
 export { cbFullCampaign, cbMainEffortNext, cbMainEffortOf, mainEffortTodo, MAIN_EFFORT_CMD, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbEconomyMods, baskunchakLine } from './supplyTable';
@@ -323,6 +323,7 @@ export const CBGB2_RULES: GameRules = {
   railHexUsable: gaugeUsable, // 1.12b·13.3f 자기 궤간의 철도만
   afterMove: gaugeAfterMove, // 13.3f B 철도 공병의 궤간 전환
   onGameStart: gaugeOnStart, // 시작 전선으로 궤간 고정
+  railMarks: gaugeMarks, // 보기 메뉴의 '철도 궤간 경계' 하이라이트
   railBlocked: (s, m) => noRetreatBlocks(s, m) ?? stalingradWorkerRail(m.units, m.to), // + 3.5g 스탈린그라드 노동자 부대는 도시를 못 떠난다
   unitForbiddenHex: (s, u, hex) => stalingradWorkerBound(s, u, hex) || trainOffRail(u, hex) || rivalsForbidden(s, u, hex), // 3.5g, 2.6f, 2.6b
   afterRetreat: stalingradWorkerAfterRetreat, // 3.5g

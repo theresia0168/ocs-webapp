@@ -19,7 +19,7 @@ import { cbMap, cbOutsideArea } from './area';
 import { enemyZoc } from '../../engine/movement';
 import { face, type Unit } from '../../engine/units';
 import { cbDate } from './calendar';
-import { cbMarkers, cbPeek } from './state';
+import { cbMarkers, cbPeek, setCbMapMarkers } from './state';
 
 /** 시나리오 파일의 종점 마커 한 개 */
 export interface RailheadMark { hex: string; side?: string; lines: Record<string, number> }
@@ -201,6 +201,7 @@ function railHexes(map: MapData): Set<HexId> {
 export function gaugeOnStart(s: GameState, ctx: { map: MapData; rules: GameRules }): string[] {
   if (s.optionals && !s.optionals.includes(GAUGE_OPTION)) return []; // 새 게임 화면에서 끈 판
   if (!fixGauge(s, ctx)) return [];
+  syncRailheadMarkers(s, ctx);
   const cb = cbPeek(s)!;
   return [
     `1.12b 궤간: 독일 궤간 철도 ${cb.gaugeGe!.length}헥스 (시작 종점 ${cb.railheads!.length}곳)`,
@@ -237,6 +238,7 @@ export function gaugeAfterMove(s: GameState, ctx: { map: MapData; rules: GameRul
     for (const h of m.path.slice(1)) if (convertGauge(s, ctx, u, h)) done.push(h);
     if (done.length) out.push(`${u.name}: 철도 ${done.length}헥스를 ${u.side === 'axis' ? '독일' : '소련'} 궤간으로 바꿈 (${done.join(', ')}) — 13.3f`);
   }
+  if (out.length) syncRailheadMarkers(s, ctx);
   return out;
 }
 
@@ -264,4 +266,12 @@ export function gaugeMarks(s: GameState, ctx: { map: MapData }): { edges: Array<
   const out = { edges, hexes, label: '궤간 경계 (1.12b) — 표지가 있는 쪽이 독일 궤간' };
   marksMemo.set(list, out);
   return out;
+}
+
+/** 지도 위 종점 카운터의 이름표·그림 */
+const RAILHEAD_LABEL = '철도 종점', RAILHEAD_IMAGE = 'Railhead_khaki.png';
+/** 종점 카운터(GameState.mapMarkers)를 지금의 궤간 경계에 맞춘다 — 고정할 때와 철도 공병이 궤간을 바꾼 뒤 */
+export function syncRailheadMarkers(s: GameState, ctx: { map: MapData }): void {
+  const marks = gaugeMarks(s, ctx);
+  setCbMapMarkers(s, RAILHEAD_LABEL, (marks?.hexes ?? []).map((hex) => ({ hex, image: RAILHEAD_IMAGE, side: 'axis' as const, label: RAILHEAD_LABEL })));
 }

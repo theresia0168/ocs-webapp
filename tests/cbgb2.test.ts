@@ -4145,6 +4145,12 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(CBGB2_RULES.railHexUsable).toBe(gaugeUsable);
     expect(CBGB2_RULES.afterMove).toBe(gaugeAfterMove);
     expect(CBGB2_RULES.onGameStart).toBe(gaugeOnStart);
+    expect(CBGB2_RULES.railMarks).toBe(gaugeMarks);
+    // 종점 카운터: 지도 마커가 궤간 경계의 종점 헥스와 같고, 방금 바꾼 헥스로 옮겨 갔다
+    const heads2 = (s.mapMarkers ?? []).filter((m) => m.label === '철도 종점').map((m) => m.hex);
+    expect(heads2.sort()).toEqual([...marks.hexes].sort());
+    expect(heads2).toContain('GB B15.23');
+    expect((offGame.mapMarkers ?? []).some((m) => m.label === '철도 종점')).toBe(false);
     expect(CBGB2_RULES.optionalRules!.find((o) => o.id === '1.12b')!.default).toBe(true);
   });
 
