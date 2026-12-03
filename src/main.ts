@@ -2688,7 +2688,9 @@ function scenarioPanel(): string {
   // 이 판의 선택 규칙 (게임 시작 때 고른 것 — 옛 저장은 규칙서 기본값)
   { const ol = optionalList(title, game.scenarioId);
     if (ol.length) { const on = ol.filter((x) => optionOn(game, ctx.rules, x.id) || (game.optionals ?? session.optionals).includes(x.id));
-      rows.push(`<details><summary>선택 규칙 (${on.length}/${ol.length} 켬)</summary>${ol.map((x) => `<div class="vline">${on.includes(x) ? '✓' : '✗'} ${esc(x.text)}${x.group === 'core' ? ' <span class="muted">· 공용</span>' : ''}</div>`).join('')}</details>`); } }
+      // 새 게임 화면처럼 묶음별로 셈 (공용 OCS 21장 · 이 타이틀) — 합계만 내면 새 게임 화면의 '공용 0/15'와 달라 보임
+      const cnt = (g: string) => { const xs = ol.filter((x) => (x.group === 'core') === (g === 'core')); return xs.length ? `${g === 'core' ? '공용' : '타이틀'} ${xs.filter((x) => on.includes(x)).length}/${xs.length}` : ''; };
+      rows.push(`<details><summary>선택 규칙 (${[cnt('core'), cnt('title')].filter(Boolean).join(' · ')} 켬)</summary>${ol.map((x) => `<div class="vline">${on.includes(x) ? '✓' : '✗'} ${esc(x.text)}${x.group === 'core' ? ' <span class="muted">· 공용</span>' : ''}</div>`).join('')}</details>`); } }
   const notes = game.scenarioNotes ?? [];
   if (notes.length) rows.push(`<details><summary>변환 메모 (${notes.length})</summary>${notes.map((v) => `<div>· ${esc(v)}</div>`).join('')}</details>`);
   return rows.join('');
@@ -2722,7 +2724,15 @@ function renderSupply(): void {
   const refs = ctx.rules.supplyPanelRefs; // 타이틀의 규칙 번호 (진영 보급원·철도 없음)
   const rows = [
     `<div class="kv"><b>진영</b><span>${SIDE_KO[side]}${refs?.side ? ` (${refs.side[side]})` : ''}</span>`,
-    `<b>보급원</b><span>${src.length ? src.slice(0, 8).map((h) => `<a href="#" data-goto="${h}">${h}</a>`).join(' ') + (src.length > 8 ? ` 외 ${src.length - 8}` : '') : '<span class="bad">없음</span>'}</span>`,
+    // 보급원: 이름 있는 곳(도시·항구)을 먼저 이름으로, 나머지는 개수만 — 펼치면 헥스 번호 전부
+    (() => {
+      if (!src.length) return `<b>보급원</b><span><span class="bad">없음</span></span>`;
+      const nm = (h: string) => map.hex(h)?.features.names?.[0];
+      const seen = new Set<string>(); const named = src.filter((h) => { const n = nm(h); if (!n || seen.has(n)) return false; seen.add(n); return true; }), rest = src.length - Math.min(named.length, 4);
+      const head = named.slice(0, 4).map((h) => `<a href="#" data-goto="${h}">${esc(nm(h)!)}</a>`).join(', ');
+      const all = src.map((h) => `<a href="#" data-goto="${h}">${h}</a>`).join(' ');
+      return `<b>보급원</b><span>${src.length}곳${head ? ` — ${head}` : ''}${rest > 0 ? `${head ? ' 외' : ''} <details class="srcall"><summary>${head ? `${rest}곳 ` : ''}헥스 번호</summary>${all}</details>` : ''}</span>`;
+    })(),
     `<b>지도 위 SP</b><span>${fmtTokens(mapT)}</span>`,
     ...(boxes.length ? [`<b>박스 보급</b><span>${boxes.join(', ')} 무제한${ff ? ` · Floating Forces ${fmtTokens(ff)}` : ''}</span>`] : []),
     `<b>해상 수송</b><span>남음 ${fmtTokens(Math.max(0, seaLeft))} / ${seaCapOf(ctx, game, side)} SP</span>`,
