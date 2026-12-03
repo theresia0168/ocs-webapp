@@ -796,8 +796,8 @@
     header > button { padding:3px 7px; font-size:12px; }
     header #step { font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     header #step .phasebar, header #step .rule { display:none; }
-    /* 버튼 한 줄에: 시나리오·되돌리기는 기호로 (title에 이름) */
-    #undo { font-size:0 !important; } #undo::after { content:'↶'; font-size:15px; }
+    /* 버튼 한 줄에 (되돌리기는 기호 + 글자) */
+    #undo::before { content:'↶ '; } /* 휴대폰도 글자로 (기호만 두면 뜻을 몰라봄) */
   }
 </style>
 </head>
