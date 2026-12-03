@@ -75,6 +75,8 @@ export interface MapBoxes {
   turnTrack: { turns: number[]; cells: Rect[] };
   portDamageTables: Record<string, { hex: HexId; cells: Rect[] }>;
   offMapAirfields?: Record<string, Rect | string>;
+  /** 인쇄된 오프맵 박스의 바깥 틀 (제목 포함, 선택). 플레이 구역 밖이면 이 사각형째 구역 옆으로 옮겨 그림 — 안에 든 항공 칸·지상 칸이 함께 움직임. 없으면 칸 둘레를 어림해 씀 */
+  offMapPanels?: Record<string, Rect | string>;
   airBarrageTrack?: { cells: Rect[] };
   shippingTrack?: { spCells: Rect[]; tokenCells: Rect[] };
 }
@@ -201,7 +203,11 @@ export class MapView {
   private area: { key: string; inside: ReadonlySet<HexId>; bbox: Rect; dim: Path2D; edge: Path2D } | null = null;
   /** 데이터에 적힌 박스 자리 (구역 옆으로 옮기기 전) */
   private groundBase: Record<string, Rect> | null = null;
+  /** 데이터에 적힌 오프맵 항공 기지 칸 자리 (옮기기 전) */
+  private airBase: Record<string, Rect | string> | null = null;
   private movedBoxes = new Set<string>();
+  /** 구역 옆으로 통째로 옮긴 인쇄 박스: src = 지도 그림의 원래 자리, dst = 그릴 자리 (항공 칸 + 지상 칸을 한 덩어리로 — 사용자 지시 2026-12-03) */
+  private panels: Array<{ src: Rect; dst: Rect }> = [];
 
   constructor(private canvas: HTMLCanvasElement, private map: MapData, private img: HTMLImageElement | null) {
     this.ctx = canvas.getContext('2d')!;
@@ -371,7 +377,7 @@ export class MapView {
     this.imgCache.clear();
     this.tileCache.clear();
     this.fitted = false;
-    this.boxes = null; this.groundBoxes = {}; this.groundBase = null; this.area = null; this.movedBoxes.clear();
+    this.boxes = null; this.groundBoxes = {}; this.groundBase = null; this.airBase = null; this.panels = []; this.area = null; this.movedBoxes.clear();
     this.state = { ...this.state, game: null, selectedHex: null, selectedIds: new Set(), reach: null, zoc: null, targets: null, expandedHex: null };
   }
 
@@ -383,8 +389,12 @@ export class MapView {
     if (inside && inside.size >= this.map.hexes.size) inside = null;
     if ((this.area?.key ?? null) === (inside ? key : null)) return;
     this.groundBase ??= { ...this.groundBoxes };
-    this.movedBoxes.clear();
-    if (!inside || !inside.size) { this.area = null; this.groundBoxes = { ...this.groundBase }; this.draw(); return; }
+    if (this.boxes) this.airBase ??= { ...(this.boxes.offMapAirfields ?? {}) };
+    this.movedBoxes.clear(); this.panels = [];
+    // 박스 자리를 데이터 자리로 되돌려 놓고 시작 (구역 계산이 옮긴 자리를 보지 않게)
+    this.groundBoxes = { ...this.groundBase };
+    if (this.boxes && this.airBase) this.boxes = { ...this.boxes, offMapAirfields: { ...this.airBase } };
+    if (!inside || !inside.size) { this.area = null; this.draw(); return; }
     const W = this.map.meta.image.width, H = this.map.meta.image.height, M = 1e5;
     const dim = new Path2D(); dim.rect(-M, -M, W + 2 * M, H + 2 * M);
     const edge = new Path2D();
@@ -395,21 +405,60 @@ export class MapView {
     const r = this.straightArea(inside, multi ? dim : new Path2D(), edge, multi ? 'cut' : 'full');
     let [x0, y0, x1, y1] = r;
     // 구역에 걸친 인쇄된 표·박스(늘 밝게 보임)까지 구역 범위로 — 화면 맞춤에 다 들어오고, 옆으로 옮기는 박스가 그 위에 겹치지 않게
-    { const bx = this.groundBoxes; this.groundBoxes = {}; const prs = this.interactiveRects(); this.groundBoxes = bx;
+    let prs: Rect[] = [];
+    { const bx = this.groundBoxes, ab = this.boxes?.offMapAirfields; this.groundBoxes = {}; if (this.boxes) this.boxes = { ...this.boxes, offMapAirfields: {} };
+      prs = this.interactiveRects(inside); this.groundBoxes = bx; if (this.boxes) this.boxes = { ...this.boxes, offMapAirfields: ab };
       for (const q of prs) if (q[0] < x1 + 60 && q[2] > x0 - 60 && q[1] < y1 + 60 && q[3] > y0 - 60) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[2]); y1 = Math.max(y1, q[3]); } }
-    this.area = { key, inside, bbox: [x0, y0, x1, y1], dim, edge };
-    // 화면용 박스: 구역 테두리 안에 있지 않은 것은 구역 옆 세로 줄로 (가운데보다 왼쪽에 있던 것 = 왼쪽 줄)
-    const gap = 80, cx = (x0 + x1) / 2;
-    let ly = y0, ry = y0;
-    const out: Record<string, Rect> = {};
-    for (const [name, r] of Object.entries(this.groundBase)) {
-      if (r[0] >= x0 && r[2] <= x1 && r[1] >= y0 && r[3] <= y1) { out[name] = r; continue; }
-      const w = r[2] - r[0], hh = r[3] - r[1];
-      if ((r[0] + r[2]) / 2 < cx) { out[name] = [x0 - gap * 2 - w, ly, x0 - gap * 2, ly + hh]; ly += hh + gap; }
-      else { out[name] = [x1 + gap * 2, ry, x1 + gap * 2 + w, ry + hh]; ry += hh + gap; }
-      this.movedBoxes.add(name);
+    // 인쇄된 오프맵 박스(항공 칸 + 같은 이름의 지상 칸 = 한 덩어리)가 구역 밖이면 그림째 구역 옆 세로 줄로 (가운데보다 왼쪽에 있던 것 = 왼쪽 줄)
+    const pad = (r: Rect, t: number, sd: number, b: number): Rect => [r[0] - sd, r[1] - t, r[2] + sd, r[3] + b];
+    const uni = (p: Rect, q: Rect): Rect => [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])];
+    type Panel = { rect: Rect; ground: string[]; air: string[] };
+    // 데이터가 박스 틀(offMapPanels)을 주면 그대로: 그 안에 가운데가 든 칸들이 한 덩어리
+    const ctr = (r: Rect) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2] as const;
+    const given = Object.values(this.boxes?.offMapPanels ?? {}).filter((r): r is Rect => typeof r !== 'string');
+    const panels: Panel[] = given.map((rect) => ({ rect, ground: [], air: [] }));
+    const owner = (r: Rect) => { const [x, y] = ctr(r); return panels.find((p, i) => i < given.length && inRect(p.rect, x, y)); };
+    for (const [n, r] of Object.entries(this.groundBase)) { const o = owner(r); if (o) o.ground.push(n); else panels.push({ rect: pad(r, 110, 28, 28), ground: [n], air: [] }); } // 위쪽에 박스 제목
+    for (const [n, r] of Object.entries(this.airBase ?? {})) {
+      if (typeof r === 'string') continue;
+      { const o = owner(r); if (o) { o.air.push(n); continue; } }
+      const pr = pad(r, 80, 28, 28);
+      // 같은 박스 = 이름이 같거나 한쪽이 다른 쪽으로 시작하고(Central → Central Italy) 가까이 붙어 있음
+      const near = (q: Rect) => pr[0] < q[2] + 300 && q[0] < pr[2] + 300 && pr[1] < q[3] + 300 && q[1] < pr[3] + 300;
+      const mate = panels.find((p) => p.ground.some((g) => g === n || g.startsWith(n) || n.startsWith(g)) && near(p.rect));
+      if (mate) { mate.rect = uni(mate.rect, pr); mate.air.push(n); } else panels.push({ rect: pr, ground: [], air: [n] });
     }
-    this.groundBoxes = out;
+    // 구역(과 거기 걸친 표)에 걸치거나 붙은 박스는 제자리 — 구역 범위에 넣음
+    const keep = new Set<Panel>();
+    for (const p of panels) { const q = p.rect; if (q[0] < x1 + 60 && q[2] > x0 - 60 && q[1] < y1 + 60 && q[3] > y0 - 60) { keep.add(p); x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[2]); y1 = Math.max(y1, q[3]); } }
+    this.area = { key, inside, bbox: [x0, y0, x1, y1], dim, edge };
+    const gap = 80, cx = (x0 + x1) / 2;
+    // 줄마다: 바깥쪽 가장자리 x, 지금 y, 이 줄의 가장 넓은 폭 — 구역 아래로 넘치면 한 줄 더 바깥에 새 줄
+    const col = { L: { edge: x0 - gap * 2, y: y0, w: 0 }, R: { edge: x1 + gap * 2, y: y0, w: 0 } };
+    const gOut: Record<string, Rect> = { ...this.groundBase }, aOut: Record<string, Rect | string> = { ...(this.airBase ?? {}) };
+    const sh = (r: Rect, dx: number, dy: number): Rect => [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy];
+    for (const p of panels) {
+      const r = p.rect;
+      if (keep.has(p)) continue;
+      const w = r[2] - r[0], hh = r[3] - r[1];
+      const side = (r[0] + r[2]) / 2 < cx ? 'L' : 'R', k = col[side];
+      const at = (): Rect => (side === 'L' ? [k.edge - w, k.y, k.edge, k.y + hh] : [k.edge, k.y, k.edge + w, k.y + hh]);
+      // 밝게 남는 인쇄 표(턴 트랙 등)와 겹치면 그 아래로 내림, 구역 아래로 넘치면 한 줄 더 바깥에 새 줄
+      for (let guard = 0; guard < 20; guard++) {
+        if (k.y > y0 && k.y + hh > y1) { k.edge += side === 'L' ? -(k.w + gap) : k.w + gap; k.y = y0; k.w = 0; }
+        const d = at(), hit = prs.find((q) => q[0] < d[2] + 20 && q[2] > d[0] - 20 && q[1] < d[3] + 20 && q[3] > d[1] - 20);
+        if (!hit) break;
+        k.y = hit[3] + gap;
+      }
+      const dst = at();
+      k.y += hh + gap; k.w = Math.max(k.w, w);
+      const dx = dst[0] - r[0], dy = dst[1] - r[1];
+      for (const n of p.ground) { gOut[n] = sh(this.groundBase[n]!, dx, dy); this.movedBoxes.add(n); }
+      for (const n of p.air) aOut[n] = sh(this.airBase![n] as Rect, dx, dy);
+      this.panels.push({ src: r, dst });
+    }
+    this.groundBoxes = gOut;
+    if (this.boxes) this.boxes = { ...this.boxes, offMapAirfields: aOut };
     this.draw();
   }
 
@@ -419,7 +468,7 @@ export class MapView {
   outsideArea(id: HexId): boolean { return !!this.area && !this.area.inside.has(id); }
 
   /** 지도 그림 중 사람이 누르는 인쇄 칸 (턴 트랙·표·오프맵 비행장 등) — 구역 밖이어도 어둡게 덮지 않는다 */
-  private interactiveRects(): Rect[] {
+  private interactiveRects(inside: ReadonlySet<HexId> | null = this.area?.inside ?? null): Rect[] {
     const b = this.boxes; if (!b) return [];
     // 인쇄된 표·박스는 칸만이 아니라 제목·틀까지 통째로 (구역 밖이어도 늘 밝게, 테두리 선도 가로지르지 않게 — 사용자 지시 2026-12-03)
     const box = (rs: readonly Rect[], top: number, side = 20, bottom = 20): Rect[] => {
@@ -427,7 +476,8 @@ export class MapView {
       return [[Math.min(...rs.map((r) => r[0])) - side, Math.min(...rs.map((r) => r[1])) - top, Math.max(...rs.map((r) => r[2])) + side, Math.max(...rs.map((r) => r[3])) + bottom]];
     };
     const out: Rect[] = [...box(b.turnTrack?.cells ?? [], 40)];
-    for (const t of Object.values(b.portDamageTables ?? {})) out.push(...box(t.cells, 75, 18, 18)); // 위쪽에 '○○ Port Cap & Damage' 제목
+    // 위쪽에 '○○ Port Cap & Damage' 제목. 구역 밖 항구의 표는 어둡게 — 그 판에서 안 쓰는 항구이고, 옮긴 오프맵 박스 자리를 흩뜨림
+    for (const t of Object.values(b.portDamageTables ?? {})) if (!inside || !t.hex || inside.has(t.hex)) out.push(...box(t.cells, 75, 18, 18)); // 위쪽에 '○○ Port Cap & Damage' 제목
     for (const r of Object.values(b.offMapAirfields ?? {})) if (typeof r !== 'string') out.push(...box([r], 80, 28, 28)); // 위쪽에 '○○ Airfields' 제목
     out.push(...box(b.airBarrageTrack?.cells ?? [], 55, 18, 18), ...box([...(b.shippingTrack?.spCells ?? []), ...(b.shippingTrack?.tokenCells ?? [])], 55, 18, 18));
     for (const r of Object.values(this.groundBoxes)) out.push(...box([r], 20, 18, 18)); // 지도 위 지상 유닛 박스 (Ground Units 등)
@@ -527,6 +577,22 @@ export class MapView {
     return [x0, y0, x1, y1];
   }
 
+  /** 구역 옆으로 옮긴 인쇄 박스: 지도 그림의 원래 자리를 새 자리에 그대로 그림 (화면에 보일 때만) */
+  private drawPanels(): void {
+    if (!this.panels.length) return;
+    const c = this.ctx, v = this.viewRect(40);
+    for (const { src, dst } of this.panels) {
+      if (dst[0] > v.x1 || dst[2] < v.x0 || dst[1] > v.y1 || dst[3] < v.y0) continue;
+      const w = src[2] - src[0], h = src[3] - src[1];
+      c.save();
+      c.fillStyle = '#1b1d21'; c.fillRect(dst[0], dst[1], w, h);
+      if (this.img) c.drawImage(this.img, src[0], src[1], w, h, dst[0], dst[1], w, h);
+      else { const cl = new Path2D(); cl.rect(dst[0], dst[1], w, h); c.clip(cl); c.translate(dst[0] - src[0], dst[1] - src[1]); this.drawTiles(src); }
+      c.restore();
+      c.strokeStyle = 'rgba(255,214,90,0.8)'; c.lineWidth = 6; c.strokeRect(dst[0], dst[1], w, h);
+    }
+  }
+
   private drawAreaShade(): void {
     const a = this.area; if (!a) return;
     const c = this.ctx, holes = this.interactiveRects();
@@ -571,7 +637,7 @@ export class MapView {
   private areaExtent(): Rect | null {
     const a = this.area; if (!a) return null;
     let [x0, y0, x1, y1] = a.bbox;
-    for (const n of this.movedBoxes) { const r = this.groundBoxes[n]; if (r) { x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]); } }
+    for (const { dst: r } of this.panels) { x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]); }
     const g = this.state.game, tr = g ? this.tray(g) : [];
     if (tr.length) { y1 = Math.max(y1, this.trayTop() + Math.max(...tr.map((b) => this.trayHeight(b)))); x1 = Math.max(x1, this.trayLeft() + tr.length * (TRAY_W + 30)); }
     return [x0, y0, x1, y1];
@@ -765,9 +831,9 @@ export class MapView {
     return null;
   }
 
-  private drawTiles(): void {
+  private drawTiles(only?: Rect): void {
     const t = this.map.meta.tiles; if (!t) return;
-    const c = this.ctx, v = this.viewRect();
+    const c = this.ctx, v = only ? { x0: only[0], y0: only[1], x1: only[2], y1: only[3] } : this.viewRect();
     // 화면 1px이 지도 몇 px인가 → 그보다 거칠지 않은 단계
     const want = Math.max(0, Math.min(t.levels - 1, Math.floor(Math.log2(1 / (this.scale * this.dpr)) + 0.35)));
     c.imageSmoothingEnabled = true;
@@ -833,6 +899,7 @@ export class MapView {
       for (const [id, h] of this.map.hexes) { if (h.px.x < v.x0 || h.px.x > v.x1 || h.px.y < v.y0 || h.px.y > v.y1) continue; this.path(id); c.stroke(); }
     }
     this.drawAreaShade();
+    this.drawPanels();
     if (s.zoc) this.fill(s.zoc, 'rgba(200,40,40,0.16)');
     const on = (k: keyof NonNullable<MapViewState['show']>) => s.show?.[k] !== false;
     // 14.8b 항공 저지 지대: 마커 헥스(진하게) + 인접 6헥스(옅게) — 마커 카운터는 시설 칸에 (drawFacilities)
@@ -1378,13 +1445,6 @@ export class MapView {
     const c = this.ctx;
     for (const [name, r] of Object.entries(this.groundBoxes)) {
       const place = `box:${name}`;
-      if (this.movedBoxes.has(name)) {
-        // 구역 옆으로 옮긴 화면용 박스: 어두운 바탕 위에 칸과 이름을 직접 그린다
-        c.fillStyle = 'rgba(30,33,38,0.96)'; c.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
-        c.strokeStyle = 'rgba(255,214,90,0.8)'; c.lineWidth = 6; c.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
-        c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = 'bold 72px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top';
-        c.fillText(name, r[0] + 24, r[1] + 20);
-      }
       const units = this.stackOrder(g.units.filter((u) => u.hex === place && !u.dead && u.arrivesTurn === undefined));
       const ships = g.ships.filter((x) => x.hex === place && !x.dead && x.arrivesTurn === undefined);
       const sp = g.dumps.filter((d) => d.hex === place && !d.onUnitId);
@@ -1394,7 +1454,7 @@ export class MapView {
       else if (sp.length) { const tot = sp.reduce((a, d) => a + d.tokens, 0); this.drawSpStack(r[2] - 66, r[1] + 6, tot, sp[0]!.side, 44, 8); }
       const n = units.length + ships.length;
       const S = n > 40 ? 44 : n > 24 ? 52 : 60;
-      this.gridCounters(r, this.movedBoxes.has(name) ? 110 : 44, [
+      this.gridCounters(r, 44, [
         ...units.map((u) => ({ hitId: u.id, place, draw: (x: number, y: number, s: number) => (this.hidden(u.side) ? this.drawBlank(x, y, s, u.side) : this.drawCounter(u, x, y, s, false)) })),
         ...ships.map((sh) => ({ hitId: `ship:${sh.id}`, place, draw: (x: number, y: number, s: number) => this.drawShipCounter(sh, x, y, s) })),
       ], S);
