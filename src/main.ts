@@ -4204,6 +4204,7 @@ function render(): void {
   { const nv = naturalViewer();
     if (!viewerHold && !net && fogMode === 'curtain' && nv && lastViewer && nv !== lastViewer && !game.over && noticeQ.length) { curtainWaiting = nv; viewerHold = lastViewer; } }
   syncPlayArea();
+  { const gr = document.getElementById('vGaugeRow'); if (gr && gr.hidden !== !ctx.rules.railMarks) gr.hidden = !ctx.rules.railMarks; } // 철도 표시가 있는 타이틀만
   const ms = document.getElementById('mtabSel'); if (ms) ms.textContent = sel.size + selAir.size + selShip.size ? String(sel.size + selAir.size + selShip.size) : '';
   { const pb = document.getElementById('placeBadge'); const n = sel.size + selAir.size + selShip.size; if (pb) pb.textContent = n && wtab !== 'sel' ? String(n) : ''; }
   supShown = false;
@@ -4253,6 +4254,7 @@ function render(): void {
     mpLeft: mpLeftMap(),
     combatHexes: game.pending ? { target: game.pending.defenderHex, from: game.pending.attackHexes } : null,
     patrol: patrolOverlay(),
+    railMarks: ctx.rules.railMarks?.(game, ctx) ?? null, // 예: 궤간 경계 (1.12b)
     retBases: retOverlay(),
     over: overList(),
     supRoute: supShown && !replay ? supRoutes() : null,
@@ -5652,7 +5654,7 @@ async function main(): Promise<void> {
   };
   ($('zocToggle') as HTMLInputElement).onchange = (e) => { showZoc = (e.target as HTMLInputElement).checked; render(); };
   // 지도 표시 메뉴 (👁): 새 항목은 이 브라우저에 기억
-  const VIEW_KEYS: Array<[string, keyof ViewShow]> = [['vPatrol', 'patrol'], ['vTrain', 'train'], ['vReachNum', 'reachNum'], ['vVictory', 'victory'], ['vOver', 'over']];
+  const VIEW_KEYS: Array<[string, keyof ViewShow]> = [['vPatrol', 'patrol'], ['vTrain', 'train'], ['vReachNum', 'reachNum'], ['vVictory', 'victory'], ['vOver', 'over'], ['vGauge', 'gauge']];
   for (const [id, k] of VIEW_KEYS) {
     const cb = $(id) as HTMLInputElement;
     cb.checked = viewShow[k] !== false;

@@ -20,7 +20,9 @@ export interface MapViewState {
   targets: Set<HexId> | null;
   showGrid: boolean;
   /** 지도 표시 켜고 끄기 (없으면 켬): 경계 영공·항공 저지 지대·이동 MP 숫자·승점 별·스택 초과 */
-  show?: { patrol?: boolean; train?: boolean; reachNum?: boolean; victory?: boolean; over?: boolean };
+  show?: { patrol?: boolean; train?: boolean; reachNum?: boolean; victory?: boolean; over?: boolean; gauge?: boolean };
+  /** 게임 규칙의 철도 표시 (GameRules.railMarks — 예: 궤간 경계 헥스변·종점) */
+  railMarks?: { edges?: Array<[HexId, HexId]>; hexes?: HexId[]; label?: string } | null;
   /** 카운터 위 상태 표시 양: all = 전부, key = 모드·경고만(행동·스텝·연료·MP 숨김), none = 끔 */
   chipLevel?: 'all' | 'key' | 'none';
   /** 더블클릭으로 펼친 스택 */
@@ -736,6 +738,28 @@ export class MapView {
       const tb = s.game.trainbusting.map((t) => t.hex);
       this.fill([...new Set(tb.flatMap((h) => this.map.neighbors(h)))].filter((h) => !tb.includes(h)), 'rgba(160,0,200,0.13)');
       this.fill(tb, 'rgba(160,0,200,0.30)');
+    }
+    // 게임 규칙의 철도 표시 (예: 1.12b 궤간 경계): 헥스변에 굵은 주황 막대 + 앞쪽(첫 헥스)으로 짧은 눈금, 종점 헥스에 작은 고리
+    if (s.railMarks && on('gauge')) {
+      const R = hexRadius(this.map.grid);
+      for (const [a, b] of s.railMarks.edges ?? []) {
+        const ha = this.map.hex(a), hb = this.map.hex(b); if (!ha || !hb) continue;
+        // 두 헥스가 함께 가진 꼭짓점 둘 = 그 헥스변
+        const pts = hexCorners(this.map.grid, ha.px.x, ha.px.y).filter((p) => Math.abs(Math.hypot(p.x - hb.px.x, p.y - hb.px.y) - R) < R * 0.2);
+        if (pts.length < 2) continue;
+        const [p, q] = pts as [{ x: number; y: number }, { x: number; y: number }];
+        c.lineCap = 'round';
+        c.strokeStyle = 'rgba(20,20,20,0.85)'; c.lineWidth = 16; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
+        c.strokeStyle = '#ff8a1e'; c.lineWidth = 10; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
+        // 앞쪽(edges[0] 헥스) 방향 눈금 — 어느 쪽이 어느 궤간인지
+        const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, dx = ha.px.x - mx, dy = ha.px.y - my, d = Math.hypot(dx, dy) || 1;
+        c.strokeStyle = '#ff8a1e'; c.lineWidth = 6; c.beginPath(); c.moveTo(mx, my); c.lineTo(mx + (dx / d) * R * 0.3, my + (dy / d) * R * 0.3); c.stroke();
+        c.lineCap = 'butt';
+      }
+      for (const h of s.railMarks.hexes ?? []) {
+        const hh = this.map.hex(h); if (!hh) continue;
+        c.beginPath(); c.arc(hh.px.x, hh.px.y, R * 0.28, 0, Math.PI * 2); c.lineWidth = 7; c.strokeStyle = 'rgba(20,20,20,0.85)'; c.stroke(); c.lineWidth = 4; c.strokeStyle = '#ff8a1e'; c.stroke();
+      }
     }
     if (s.reach) {
       for (const n of s.reach.values()) { this.path(n.hex); c.fillStyle = n.stop ? 'rgba(255,170,0,0.35)' : 'rgba(40,160,255,0.30)'; c.fill(); }
