@@ -4788,7 +4788,7 @@ async function onAct(a: string): Promise<void> {
       }
       if (!ids.length) { flash('정비할 항공 유닛이 없거나 정비 한도를 다 씀'); break; }
       const rplan = supPlan && supKey === `R|${base}` ? supPlan : undefined;
-      if (run(cmd('refit', base, ids, rplan))) { refitSupBase = null; supPlan = null; }
+      if (run(cmd('refit', base, ids, rplan))) { refitSupBase = null; supPlan = null; for (const id of ids) selAir.delete(id); render(); } // 정비한 항공기는 선택을 풂 (정비하려고 고른 것)
       break;
     }
     case 'refitpick': {
