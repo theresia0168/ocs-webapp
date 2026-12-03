@@ -71,6 +71,8 @@ import { ronaFeature } from './rona';
 import { schererFeature } from './scherer';
 import { seaborneFeature } from './seaborne';
 import { trainOffRail, trainsFeature } from './trains';
+import { instructorsFeature } from './instructors';
+export { INSTRUCTORS_OPTION, INSTRUCTORS_REMOVED } from './instructors';
 import { skiFeature } from './ski';
 import { SOUTH_AIR, SOUTH_AIR_REFIT, SOUTH_BOX, SOUTH_BOX_HELP, SOUTH_BOX_NAMES, southAirRange, southBoxes, southBoxFeature, southBoxFriendly, southBoxInPlay } from './southBox';
 import { replsFeature } from './repls';
@@ -166,7 +168,7 @@ export type { CbFeature } from './feature';
 const whereMemo = new WeakMap<object, Partial<Record<'axis' | 'allied', string>>>(); // arrivalWhere의 기억
 
 // arrivalsFeature는 맨 뒤 — 근위 교환·스키·Pax처럼 다른 기능이 증원 페이즈에 먼저 거둬 가는 유닛을 '놓을 증원'으로 세지 않게
-export const CB_FEATURES: CbFeature[] = [freeSetupFeature, emergencyFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature, railGunsFeature, arrivalsFeature];
+export const CB_FEATURES: CbFeature[] = [instructorsFeature, freeSetupFeature, emergencyFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature, railGunsFeature, arrivalsFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
@@ -358,6 +360,7 @@ export const CBGB2_RULES: GameRules = {
     { id: '6.3a', group: 'title', default: false, text: '6.3a Red God of War — 소련 포병의 제한(3.5e: 같은 헥스의 포병끼리만 한 포격에 합침)을 없앰 (소련 +2)' },
     { id: '6.3b', group: 'title', default: false, text: '6.3b VVS Restrictions — 1942년 5월 전: 소련 항공기의 소탕·포격·철도 차단은 기지에서 10헥스 안(그 뒤 20헥스, 장거리 폭격기·수송기 IL-4·TB.3·Pe.8·Li.2·G.2는 제한 없음), 소련 전투기는 기지 이동 뒤 활성으로 남지 못함 (독일 +2)' },
     { id: '6.3c', group: 'title', default: false, text: '6.3c Release of the MMD — 모스크바 군관구 항공기의 제한(3.4c·d: 모스크바에서 5헥스 안에서만 임무·기지 이동)을 없앰 (소련 +4)' },
+    { id: '6.3d', group: 'title', default: false, text: "6.3d Soviets Don't Waste Flight Instructors — 시작 때의 소련 항공기 10기를 무작위로 제거, 그 대신 1942년 3월 1일부터 소련 항공기의 공중전 등급 +1" },
     { id: '21.7', group: 'core', default: false, feature: 'revisedRebuilds', text: '21.7 Revised Rebuilds — 보충을 증원 진입점뿐 아니라 일반 보급을 받는 아군 사령부 헥스에도 놓음 (Case Blue 6.1c)' },
   ],
   // 보충 카운터의 그림 (VASSAL 모듈의 Replacement 카운터)
