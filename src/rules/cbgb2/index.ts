@@ -67,6 +67,8 @@ import { partisanRailCuts, partisansFeature } from './partisans';
 import { NIKOLAYEV_BASES, NIKOLAYEV_HELP, NIKOLAYEV_NAMES, NIKOLAYEV_REFIT, nikolayevRange, NIKOLAYEV, nikolayevInPlay } from './nikolayev';
 import { paxArrivalsFeature } from './paxArrivals';
 import { eqArrivalsFeature } from './eqArrivals';
+import { creteFeature } from './crete';
+export { CRETE_JU52 } from './crete';
 export { EQ_OOA, TANK_HOLD_EQ } from './eqArrivals';
 import { guardsExchangeFeature } from './guardsExchange';
 import { ronaFeature } from './rona';
@@ -170,7 +172,7 @@ export type { CbFeature } from './feature';
 const whereMemo = new WeakMap<object, Partial<Record<'axis' | 'allied', string>>>(); // arrivalWhere의 기억
 
 // arrivalsFeature는 맨 뒤 — 근위 교환·스키·Pax처럼 다른 기능이 증원 페이즈에 먼저 거둬 가는 유닛을 '놓을 증원'으로 세지 않게
-export const CB_FEATURES: CbFeature[] = [instructorsFeature, eqArrivalsFeature, freeSetupFeature, emergencyFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature, railGunsFeature, arrivalsFeature];
+export const CB_FEATURES: CbFeature[] = [instructorsFeature, eqArrivalsFeature, creteFeature, freeSetupFeature, emergencyFeature, placeVpFeature, tk24Feature, southBoxFeature, skiFeature, guardsAirFeature, guardsExchangeFeature, guardsCorpsFeature, ooaFeature, partisansFeature, fortressFeature, seaborneFeature, cornerFeature, defenseLinesFeature, ronaFeature, schererFeature, paxArrivalsFeature, trainsFeature, moscowFeature, supplyTableFeature, replsFeature, massiveFeature, markersFeature, winter41Feature, stalinFeature, strategicFeature, tankCorpsFeature, startDatesFeature, hedgehogLimitFeature, workersFeature, rivalsFeature, alertFeature, railGunsFeature, arrivalsFeature];
 
 function firstOf<T>(pick: (f: CbFeature) => T | null | undefined): T | null {
   for (const f of CB_FEATURES) { const v = pick(f); if (v) return v; }
@@ -358,6 +360,7 @@ export const CBGB2_RULES: GameRules = {
     { id: '6.2a', group: 'title', default: false, text: '6.2a Better Winterized Locomotives — 독일 보급표가 1941년 12월–1942년 1월 칸 대신 1941년 10–11월 칸을 1942년 2월 1일 전까지 씀 (독일 +5)' },
     { id: '6.2d', group: 'title', default: false, text: '6.2d Spanish Blue Division — 스페인 250 보병 사단이 1941년 10월 12일 증원으로 옴 (켜지 않으면 오지 않음, 독일 +1)' },
     { id: '1.12b', group: 'title', default: true, text: '1.12b Rail Gauge — 두 진영 모두 자기 궤간의 철도에서만 철도 수송·철도 보급선. 시작 궤간은 시나리오의 독일 철도 종점과 시작 전선으로 정하고, 철도 공병이 이동 페이즈에 들어간 헥스를 자기 궤간으로 바꿈 (끄면 궤간을 따지지 않음)' },
+    { id: '6.2c', group: 'title', default: false, text: '6.2c No Crete Disaster — 1941년에 시작하는 판: 독일 Ju-52 8기 추가, 7 공수사단이 비상 증원 풀이 아니라 처음부터 옴 (둘 다 첫 추축 증원 페이즈에 놓음)' },
     { id: '6.2e', group: 'title', default: false, text: '6.2e Hitler Hold on German Tank Production — 1941년에 시작하는 캠페인: 독일은 Eq 보충 6을 처음부터 갖고(원할 때 씀), 1942년 4월 1일 전의 도착표 Eq 보충은 받지 않음' },
     { id: '6.2f', group: 'title', default: false, text: '6.2f No Hip Shoots during Limited Flight — 제한 비행 때는 힙 샷 불가, 비행이 정상일 때만 (규칙서가 강하게 권함)' },
     { id: '6.3a', group: 'title', default: false, text: '6.3a Red God of War — 소련 포병의 제한(3.5e: 같은 헥스의 포병끼리만 한 포격에 합침)을 없앰 (소련 +2)' },

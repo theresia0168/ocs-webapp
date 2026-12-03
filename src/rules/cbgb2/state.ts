@@ -143,6 +143,8 @@ export interface CbMarkers {
   takenVp?: HexId[];
   /** 1.12b 독일 철도 종점: 헥스와, 그 헥스에서 넘어가지 못하는(소련 궤간 쪽) 이웃 — gauge.ts */
   railheads?: Array<{ hex: HexId; soviet: HexId[] }>;
+  /** 선택 6.2c를 적용했는지 (crete.ts) */
+  crete?: boolean;
   /** 도착표의 Eq 보충 가운데 처리한 날짜(yyyymmdd), 선택 6.2e의 Eq 6을 줬는지 (eqArrivals.ts) */
   eqDone?: number[];
   tankHold?: boolean;
