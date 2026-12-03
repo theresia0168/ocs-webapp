@@ -8,7 +8,7 @@ import {
   Actions, advanceStep, beginGame, prepareLoaded, canMove, changeMode, describeStep, endMove, eliminateUnit, moveContext, moveUnits,
   reachFor, releaseReserve, RuleError, makeCtx, setupMoveTargets, type GameState,
 } from './engine/state';
-import { combatUnitsAt, dumpHex, airbaseAt, hedgehogAt, enemyNonCombatAt, splitOwn } from './engine/game';
+import { combatUnitsAt, dumpHex, airbaseAt, activeAirLimit, activeAirAt, hedgehogAt, enemyNonCombatAt, splitOwn } from './engine/game';
 import { autoDisplace, isReconUnit, attackSupplyNeed, attackTargets, attackerIssue, combatForecast, defenseTerrainChoices, previewAttack, retreatOptions, type AttackTarget } from './engine/combat';
 import { autoResolveLosses, barrageCost, facilityCost, barrageTargetHexes, noSpotterReason, artilleryIssue, shipIssue, type BarrageTarget } from './engine/barrage';
 import { coreOn, featureOn, optionOn, railCapOf, seaCapOf } from './engine/options';
@@ -1997,8 +1997,13 @@ function renderActions(): void {
       // 기지 이름(지도면 지명 + 헥스 링크)과 그 기지의 비활성기를 카운터 그림으로 — 이름만 늘어놓으면 무슨 유닛이 어디 있는지 알 수 없음
       const nm = isOffMap(b) ? '' : map.hex(b)?.features.names?.[0];
       const label = cvs.length ? `항모 ${cvs.map((cv) => `${esc(cv.name)}${cvLim(cv) !== Infinity ? ` (${cv.damaged ? '손상 — ' : ''}정비 ${cvLim(cv)}기까지)` : ''}`).join(', ')} · ${hexLink(b)}` : isOffMap(b) ? esc(placeName(b)) : `${nm ? `${esc(nm)} ` : ''}${hexLink(b)}`;
-      const thumbs = list.map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="inact${selAir.has(a.id) ? ' sel' : ''}" data-pick="a:${a.id}" title="${esc(`${a.name} (비활성)`)}">`).join('');
-      parts.push(`<div class="sgrp refitb"><div class="sgl"><b>${label}</b> · 비활성 ${list.length}기 ${btn('정비', `refit:${b}`, cvs.length ? '18.2b: 항모는 실린 기체 전부(손상이면 2기), 보급 없음' : '')}</div><div class="strip">${thumbs}</div></div>`);
+      // 이번 페이즈에 이 기지에서 더 정비할 수 있는 수 / 고른 수 — 그림을 누를 때마다 넣고 빼기
+      const lim = cvs.length ? null : refitRoom(b, side);
+      const k = list.filter((a) => selAir.has(a.id)).length;
+      const thumbs = list.map((a) => `<img src="${esc(counterUrl(a.images?.[a.stepsLost ? 1 : 0] ?? ''))}" class="inact${selAir.has(a.id) ? ' sel' : ''}" data-act="refitpick:${a.id}" title="${esc(`${a.name} (비활성) — 누르면 정비할 것으로 넣고 빼기`)}">`).join('');
+      const cnt = lim ? ` <span class="chip ${k ? 'ok' : ''}" title="${esc(lim.why)}">${k}/${lim.n}${lim.n === Infinity ? '' : '기'}</span>` : '';
+      const label2 = k ? `고른 ${k}기 정비` : lim && lim.n < list.length ? `앞에서 ${lim.n}기 정비` : '정비';
+      parts.push(`<div class="sgrp refitb"><div class="sgl"><b>${label}</b> · 비활성 ${list.length}기${cnt} ${lim && lim.n <= 0 ? `<span class="muted">${esc(lim.why)}</span>` : btn(label2, `refit:${b}`, cvs.length ? '18.2b: 항모는 실린 기체 전부(손상이면 2기), 보급 없음' : '')}</div><div class="strip">${thumbs}</div></div>`);
       // 15.1B: 지도 위 기지의 정비 1T — 추천 저장소를 보여 주고, 바꾸려면 보급원 표
       if (!cvs.length && !isOffMap(b) && !ctx.rules.freeRefit?.(game, ctx, side, b, list)) {
         const acc = accessibleDumps(game, ctx, side, b, null);
@@ -3024,6 +3029,21 @@ const hexLink = (h: string) => (map.hex(h) ? `<span class="hexgo" role="link" ta
 const uThumb = (u: Unit): string => `<img class="uthumb${sel.has(u.id) ? ' sel' : ''}" src="${esc(counterUrl(faceImage(u) ?? ''))}" data-pick="u:${u.id}" title="${esc(u.name)}">`;
 /** '이 유닛은 왜 안 되나' 줄: 카운터 그림 + 있는 헥스 + 까닭 (이름만 늘어놓지 않게) */
 const whyRow = (u: Unit, why: string): string => `<div class="uline muted">${uThumb(u)}<span>${u.hex && map.hex(u.hex) ? `${hexLink(u.hex)} — ` : ''}${esc(why)}</span></div>`;
+/** 이번 정비 페이즈에 이 기지에서 더 정비할 수 있는 수와 그 까닭 (지도 위: 레벨당 2기 15.1B·활성 한도 14.2a, 오프맵: 타이틀 한도) */
+function refitRoom(base: string, side: Side): { n: number; why: string } | null {
+  if (isOffMap(base)) {
+    const name = base.slice(4), lim = ctx.rules.offMapRefitLimit?.[name];
+    if (lim === undefined) return { n: Infinity, why: '오프맵 기지 — 한도 없음' };
+    const used = game.offMapRefitUsed?.[name] ?? 0;
+    return { n: Math.max(0, lim - used), why: `${name} 페이즈당 ${lim}기 (이미 ${used}기)` };
+  }
+  const ab = airbaseAt(game, base); if (!ab) return null;
+  if (ab.refitted) return { n: 0, why: '이번 페이즈에 이미 정비함 (15.1A)' };
+  const perLevel = (featureOn(game, ctx.rules, 'slowRefit') ? ctx.rules.refitPerLevel?.(side) : undefined) ?? 2;
+  const max = ab.strip ? 1 : ab.level * perLevel;
+  const room = activeAirLimit(game, base) - activeAirAt(game, base);
+  return room < max ? { n: Math.max(0, room), why: `활성 한도 ${activeAirLimit(game, base)}기 중 ${activeAirAt(game, base)}기 활성 (14.2a)` } : { n: max, why: ab.strip ? '공중 활주로 1기 (15.1B)' : `레벨 ${ab.level} × ${perLevel}기 (15.1B)` };
+}
 const hexLinks = (html: string) => html.replace(/(^|[\s(·,:→])(\d{1,2}\.\d{2})(?![\d.a-z])/g, (_m, pre: string, h: string) => pre + hexLink(h));
 
 /** 전투 보급 지정 (12.4: 어느 저장소에서 낼지는 플레이어가). 열쇠(목표·유닛·전투)가 바뀌면 기본값으로 */
@@ -4747,6 +4767,10 @@ async function onAct(a: string): Promise<void> {
     case 'refit': {
       const base = a.slice(6);
       let ids = game.aircraft.filter((p) => p.base === base && !p.active && !p.dead && p.side === side).map((p) => p.id);
+      // 고른 항공기가 있으면 그것만 (그림을 눌러 고름)
+      { const picked = ids.filter((id) => selAir.has(id)); if (picked.length) ids = picked; }
+      // 지도 위 기지는 한도까지만 (15.1B·14.2a)
+      if (!isOffMap(base) && !ids.some((id) => cvOf(game.aircraft.find((p) => p.id === id)!))) { const r = refitRoom(base, side); if (r) ids = ids.slice(0, Math.max(0, r.n)); }
       // 오프맵 기지는 페이즈당 정비 한도까지만 (Sicily II 1.4b)
       const lim = isOffMap(base) ? ctx.rules.offMapRefitLimit?.[base.slice(4)] : undefined;
       if (lim !== undefined) ids = ids.slice(0, Math.max(0, lim - (game.offMapRefitUsed?.[base.slice(4)] ?? 0)));
@@ -4766,6 +4790,19 @@ async function onAct(a: string): Promise<void> {
       const rplan = supPlan && supKey === `R|${base}` ? supPlan : undefined;
       if (run(cmd('refit', base, ids, rplan))) { refitSupBase = null; supPlan = null; }
       break;
+    }
+    case 'refitpick': {
+      const pa = game.aircraft.find((p) => p.id === x); if (!pa?.base) break;
+      if (selAir.has(pa.id)) selAir.delete(pa.id);
+      else {
+        // 다른 기지에서 고른 것은 풀고, 이 기지 한도를 넘으면 막음
+        for (const id of [...selAir]) if (game.aircraft.find((p) => p.id === id)?.base !== pa.base) selAir.delete(id);
+        const r = cvOf(pa) ? null : refitRoom(pa.base, pa.side);
+        const k = game.aircraft.filter((p) => p.base === pa.base && selAir.has(p.id)).length;
+        if (r && k >= r.n) { flash(`이 기지는 이번 페이즈에 ${r.n}기까지 — ${r.why}`); break; }
+        selAir.add(pa.id); sel.clear(); selShip.clear();
+      }
+      render(); break;
     }
     case 'rebuild': if (selHex) run(cmd('rebuild', x!, selHex!)); else flash('재건할 헥스를 먼저 선택'); break;
     case 'replput': {
