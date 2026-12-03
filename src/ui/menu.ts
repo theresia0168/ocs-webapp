@@ -335,7 +335,7 @@ export class Menu {
       ${cur ? '<button class="mitem" data-m="save"><b>저장</b><span>지금 게임을 저장 칸이나 파일로</span></button>' : ''}
       ${this.hooks.online.status()?.role === 'host' ? '<button class="mitem" data-m="room"><b>온라인 방</b><span>초대 코드 · 연결 상태</span></button>'
         : `<button class="mitem" data-m="join"><b>온라인 참가</b><span>${this.hooks.online.status() ? '참가 중 — 연결 상태' : '친구가 연 방에 초대 코드로 들어가기'}</span></button>`}
-      <button class="mitem" data-m="qa"><b>QA 점검</b><span>기능을 하나씩 확인하는 점검 목록 — 항목마다 준비된 상황에서 시작 (Sicily II)</span></button>`;
+      <button class="mlink" data-m="qa" title="기능을 하나씩 확인하는 점검 목록 — 항목마다 준비된 상황에서 시작 (Sicily II)">🔧 QA 점검 (개발·시험용)</button>`;
   }
 
   private seatChips(): string {
