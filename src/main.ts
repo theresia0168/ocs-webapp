@@ -2120,7 +2120,7 @@ function renderActions(): void {
     else if (selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
       const adj = game.units.filter((u) => u.side === side && onMap(u) && isCombatUnit(u) && u.hex && hexDistance(u.hex, selHex!) === 1);
       const why = game.attackedHexes.includes(selHex) ? '이번 단계에 이미 공격받은 헥스 (9.1c)' : adj.length ? '인접한 아군이 모두 공격할 수 없음' : '인접한 아군 전투 유닛이 없음';
-      parts.push(`<div><b>${selHex}</b>: 공격할 수 없음 — ${why}</div>` + (game.attackedHexes.includes(selHex) ? '' : adj.map((u) => `<div class="muted">· ${esc(u.name)} — ${esc(attackerIssue(game, ctx, u, selHex!) ?? '')}</div>`).join('')));
+      parts.push(`<div><b>${selHex}</b>: 공격할 수 없음 — ${why}</div>` + (game.attackedHexes.includes(selHex) ? '' : adj.map((u) => whyRow(u, attackerIssue(game, ctx, u, selHex!) ?? '')).join('')));
     }
     // 9.0·9.14: 적 전투 유닛이 없는 헥스는 공격 대상이 아님 — 적 비전투 유닛·시설만 있으면 이동해 들어가는 특수 전투(9.14) 안내
     else if (selHex && map.isLand(selHex) && !coreOn(game, '21.8') && game.units.some((u) => u.side === side && onMap(u) && isCombatUnit(u) && u.hex && hexDistance(u.hex, selHex!) === 1)) {
@@ -2136,7 +2136,7 @@ function renderActions(): void {
       const use = picked.length ? picked : adj;
       if (use.length) {
         const cost = use.filter((u) => u.droppedTurn !== game.pos.turn).reduce((a, u) => a + Math.max(1, stepsLeft(u)), 0);
-        parts.push(`<div><b>${selHex}</b>: 적 전투 유닛 없음 — 빈 헥스 공격 (21.8)</div><div class="muted">${use.map((u) => esc(u.name)).join(', ')}${picked.length ? '' : ' (인접한 공격 가능 유닛 전부 — 일부만 하려면 유닛을 골라 체크)'} · 공격 보급 ${fmtTokens(cost)} (스텝당 1T${cost < use.reduce((a, u) => a + Math.max(1, stepsLeft(u)), 0) ? ', 이번 턴 공수 강하 유닛은 없음 21.8c' : ''}) · 굴림·돌파 없이 그 헥스로 전진</div><div class="btns">${btn(`빈 헥스 공격 → ${selHex}`, `atkEmpty:${use.map((u) => u.id).join(',')}`)}</div>`);
+        parts.push(`<div><b>${selHex}</b>: 적 전투 유닛 없음 — 빈 헥스 공격 (21.8)</div><div class="strip">${use.map(uThumb).join('')}</div><div class="muted">${picked.length ? '' : ' (인접한 공격 가능 유닛 전부 — 일부만 하려면 유닛을 골라 체크)'} · 공격 보급 ${fmtTokens(cost)} (스텝당 1T${cost < use.reduce((a, u) => a + Math.max(1, stepsLeft(u)), 0) ? ', 이번 턴 공수 강하 유닛은 없음 21.8c' : ''}) · 굴림·돌파 없이 그 헥스로 전진</div><div class="btns">${btn(`빈 헥스 공격 → ${selHex}`, `atkEmpty:${use.map((u) => u.id).join(',')}`)}</div>`);
       }
     }
     if (!t && !tg.size) parts.push(`<div class="muted">공격할 수 있는 적 헥스 없음${game.attackedHexes.length ? ` (이번 단계에 공격받은 헥스 ${game.attackedHexes.length}곳은 회색, 9.1c)` : ''} — '다음 단계 ▶'</div>`);
@@ -2151,7 +2151,7 @@ function renderActions(): void {
       if (selHex && combatUnitsAt(game, selHex, otherSide(side)).length) {
         const why = game.barragedHexes.includes(selHex) ? '이번 페이즈에 이미 포격받은 헥스 (10.0e A)' : '사거리 안에 쏠 수 있는 포병·함선 없음';
         const near = game.units.filter((u) => u.side === side && onMap(u) && (face(u).barrage ?? 0) > 0 && hexDistance(u.hex!, selHex!) <= (u.range ?? 0) + 2);
-        parts.push(`<div><b>${selHex}</b>: 포격할 수 없음 — ${why}</div>` + near.map((u) => `<div class="muted">· ${esc(u.name)} — ${esc(artilleryIssue(game, u, selHex!, ctx.rules) ?? '')}</div>`).join(''));
+        parts.push(`<div><b>${selHex}</b>: 포격할 수 없음 — ${why}</div>` + near.map((u) => whyRow(u, artilleryIssue(game, u, selHex!, ctx.rules) ?? '')).join(''));
       }
       if (!bts.size) parts.push(`<div class="muted">포병·함포로 쏠 수 있는 적 헥스 없음${game.barragedHexes.length ? ' (이미 포격받은 헥스 제외, 10.0e A)' : ''} — 항공 임무는 항공기를 먼저 고르세요. 할 것이 없으면 '다음 단계 ▶'</div>`);
       else parts.push(`<div class="pick">▶ 빨간 테두리 = 포병·함포로 쏠 수 있는 적 헥스 ${bts.size}곳. 클릭하면 사거리 안 포병·함선이 모두 골라집니다${game.barragedHexes.length ? ` · 회색 = 이번 페이즈에 포격받은 헥스 (10.0e A)` : ''}. 항공 임무는 항공기를 먼저 고르세요</div>`);
@@ -2239,7 +2239,7 @@ function attackPanel(t: AttackTarget): string {
       + (sel.has(u.id) ? ` <label class="arpick" title="AR 유닛 (9.6): 이 유닛의 AR로 기습·판정 DRM을 정하고, 첫 스텝 손실을 이 유닛이 입음 (9.11c)"><input type="radio" name="atkar" data-atkar="${u.id}" ${u === ar ? 'checked' : ''}> AR</label>` : '')
       + '</div>';
   }).join('')).join('');
-  const blocked = t.blocked.length ? `<details><summary class="muted">인접했지만 공격할 수 없는 유닛 ${t.blocked.length}</summary>${t.blocked.map((b) => `<div class="muted">· ${esc(b.unit.name)} — ${esc(b.why)}</div>`).join('')}</details>` : '';
+  const blocked = t.blocked.length ? `<details><summary class="muted">인접했지만 공격할 수 없는 유닛 ${t.blocked.length}</summary>${t.blocked.map((b) => whyRow(b.unit, b.why)).join('')}</details>` : '';
   let pv = '';
   if (chosen.length) {
     try {
@@ -3022,6 +3022,8 @@ const hexLink = (h: string) => (map.hex(h) ? `<span class="hexgo" role="link" ta
 /** 이미 이스케이프한 글 속 헥스 번호(12.34)를 링크로 — 규칙 번호(9.12e·12.4)는 그대로 */
 /** 패널 줄 앞에 놓는 작은 카운터 그림 (누르면 고르기) — 이름만 늘어놓지 않게 */
 const uThumb = (u: Unit): string => `<img class="uthumb${sel.has(u.id) ? ' sel' : ''}" src="${esc(counterUrl(faceImage(u) ?? ''))}" data-pick="u:${u.id}" title="${esc(u.name)}">`;
+/** '이 유닛은 왜 안 되나' 줄: 카운터 그림 + 있는 헥스 + 까닭 (이름만 늘어놓지 않게) */
+const whyRow = (u: Unit, why: string): string => `<div class="uline muted">${uThumb(u)}<span>${u.hex && map.hex(u.hex) ? `${hexLink(u.hex)} — ` : ''}${esc(why)}</span></div>`;
 const hexLinks = (html: string) => html.replace(/(^|[\s(·,:→])(\d{1,2}\.\d{2})(?![\d.a-z])/g, (_m, pre: string, h: string) => pre + hexLink(h));
 
 /** 전투 보급 지정 (12.4: 어느 저장소에서 낼지는 플레이어가). 열쇠(목표·유닛·전투)가 바뀌면 기본값으로 */
@@ -3239,7 +3241,7 @@ function altQueueHtml(): string {
   const rows = hexes.map((h) => {
     const { lcs, units } = altQueuedCargo(game, h);
     const re = units.reduce((a, u) => a + cargoRE(u), 0);
-    return `<li>${hexLink(h)} — ${esc(lcs.map((x) => x.name).join('·'))}, ${+re.toFixed(2)} RE${units.length ? ` (${esc(units.map((u) => u.name).join(', '))})` : ''} ${btn(`🎲 ALT 굴리기 ▶`, `altgo:${h}`, '18.5f: 이 헥스의 짐을 3 RE 묶음으로 짜고 묶음마다 굴림 — 시작하면 이번 페이즈 상륙정 이동은 끝')}</li>`;
+    return `<li>${hexLink(h)} — ${esc(lcs.map((x) => x.name).join('·'))}, ${+re.toFixed(2)} RE${units.length ? ` <span class="strip" style="display:inline-flex">${units.map(uThumb).join('')}</span>` : ''} ${btn(`🎲 ALT 굴리기 ▶`, `altgo:${h}`, '18.5f: 이 헥스의 짐을 3 RE 묶음으로 짜고 묶음마다 굴림 — 시작하면 이번 페이즈 상륙정 이동은 끝')}</li>`;
   }).join('');
   return `<div class="todo-alt" style="border:1px solid #5d9ad4;border-radius:8px;background:rgba(47,93,138,.18);padding:6px 9px;margin:4px 0"><b>상륙 대기 ${hexes.length}헥스</b> <span class="muted">(18.5f — 상륙정 이동을 다 끝낸 뒤 헥스마다 굴림. 상륙 후 이동은 모든 ALT 뒤)</span><ul style="margin:4px 0 0;padding-left:18px">${rows}</ul></div>`;
 }
@@ -3501,7 +3503,7 @@ function renderCombatFight(): void {
     }
     const fs = ctx.rules.factionOf ? new Set(chosen.map((u) => ctx.rules.factionOf!(u.nationality))) : null;
     if (fs && fs.size > 1) zone = `<div class="bad">진영이 섞여 있음 — 한 공격에는 같은 진영만 (Sicily II 1.8a). 한쪽 유닛을 눌러 빼세요</div>` + zone;
-    const blocked = t.blocked.length ? `<details class="afnote"><summary>인접했지만 공격할 수 없는 유닛 ${t.blocked.length}</summary>${t.blocked.map((b) => `<div>· ${esc(b.unit.name)} — ${esc(b.why)}</div>`).join('')}</details>` : '';
+    const blocked = t.blocked.length ? `<details class="afnote"><summary>인접했지만 공격할 수 없는 유닛 ${t.blocked.length}</summary>${t.blocked.map((b) => whyRow(b.unit, b.why)).join('')}</details>` : '';
     if (mine) {
       // AR 유닛은 가운데 'AR 유닛 선언' 칸에서 고름 (9.6)
       if (chosen.length < t.eligible.length) btns += btn('전부 넣기', 'atkall');
