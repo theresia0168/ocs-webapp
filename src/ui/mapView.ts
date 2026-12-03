@@ -401,8 +401,8 @@ export class MapView {
     // 종이 지도 테두리처럼 직선(사각형) 테두리 — 사용자 지시 (2026-12-03, CB+GBII 세션 전달). 여러 장 이은 지도는 반쪽 헥스 가운데(cut), 한 장 지도의 부분 시나리오는 마지막 줄이 온전히 보이게(full)
     // 한 장 지도(full): 선은 마지막 줄 바깥 가장자리에 긋되, 밝게 칠하는 것은 구역 헥스만 — 선 안에 반쪽 들어오는 바깥 이웃은 구역 밖이면 어둡게 (사용자 판정 2026-12-03 시나리오 3 '규칙서대로 둠')
     const multi = (this.map.meta.tiles?.boards.length ?? 0) > 1;
-    if (!multi) this.straightArea(inside, dim, new Path2D(), 'plain');
-    const r = this.straightArea(inside, multi ? dim : new Path2D(), edge, multi ? 'cut' : 'full');
+    // 한 장 지도: 선 안은 모두 밝게 — 선 안에 반쪽 들어온 바깥 헥스를 어둡게 칠하면 테두리를 따라 검은 네모가 줄지어 생김 (사용자 지시 2026-12-03, 그 헥스는 여전히 구역 밖)
+    const r = this.straightArea(inside, dim, edge, multi ? 'cut' : 'full');
     let [x0, y0, x1, y1] = r;
     // 구역에 걸친 인쇄된 표·박스(늘 밝게 보임)까지 구역 범위로 — 화면 맞춤에 다 들어오고, 옆으로 옮기는 박스가 그 위에 겹치지 않게
     let prs: Rect[] = [];
