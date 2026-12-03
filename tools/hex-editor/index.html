@@ -855,6 +855,8 @@ function pathClick(px, py){
 function pathBack(){ if (pathPts.length){ pathPts.pop(); pathSegs.pop(); pathCur = null; updatePathBar(); queueDraw(); } }
 let lay = '', layAuto = false;
 function setLay(v, auto){
+  // 패널만 보기는 지도를 숨기므로 고른 헥스가 있어야 쓸모가 있음 (없으면 까만 확대 그림만 남아 지도가 안 뜬 것처럼 보임)
+  if (v === 'panel' && !sel){ msg('패널만 보기는 헥스를 먼저 고른 뒤에 쓰세요'); return; }
   lay = v; layAuto = !!auto && v === 'map';
   document.body.classList.toggle('lay-map', v === 'map'); document.body.classList.toggle('lay-panel', v === 'panel');
   document.querySelectorAll('#layBtns button').forEach(b => b.classList.toggle('on', b.dataset.lay === v));
@@ -1146,7 +1148,7 @@ document.getElementById('saveBtn').onclick = save;
 document.getElementById('openBtn').onclick = openData;
 document.getElementById('fitBtn').onclick = fit;
 document.querySelectorAll('#layBtns button').forEach(b => b.onclick = () => setLay(b.dataset.lay));
-try { const v = localStorage.getItem('hex-editor-lay'); if (v === 'map' || v === 'panel') setLay(v); } catch (e){}
+try { const v = localStorage.getItem('hex-editor-lay'); if (v === 'map') setLay(v); } catch (e){}   // '패널만'은 다시 열 때 되살리지 않음 — 고른 헥스가 없어 지도 없이 까만 화면으로 열림
 new ResizeObserver(sizePreview).observe(pv);
 pv.addEventListener('click', e => {   // 확대 그림에서 이웃 헥스를 누르면 그 헥스로 (패널만 볼 때 이동용)
   if (!sel) return; const r = pv.getBoundingClientRect(), s = pv.height / (DY * 2.6);
