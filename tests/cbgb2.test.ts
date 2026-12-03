@@ -4146,6 +4146,11 @@ describe('Case Blue + GBII 시나리오', () => {
     expect(marks.hexes).toContain('GB B15.23'); // 방금 바꾼 헥스가 새 종점
     expect(marks.hexes).not.toContain('GB B14.23');
     expect(gaugeMarks(s, ctx)).toBe(marks); // 같은 상태에서는 다시 계산하지 않는다
+    // 2.6f 노획 열차는 소련 궤간으로만: 독일 궤간 헥스(종점 포함)에는 못 들어가고, 소련 궤간 철도에는 들어간다. 궤간이 없는 판에서는 철도면 된다
+    const train = { ...rr, name: 'Ge Bryansk Train' };
+    expect(CBGB2_RULES.unitForbiddenHex!(s, train, 'GB B14.23')).toBe(true);
+    expect(CBGB2_RULES.unitForbiddenHex!(s, train, 'GB B16.23')).toBe(false);
+    expect(CBGB2_RULES.unitForbiddenHex!(offGame, train, 'GB B14.23')).toBe(false);
     // 엔진 훅으로 꽂혀 있다
     expect(CBGB2_RULES.railHexUsable).toBe(gaugeUsable);
     expect(CBGB2_RULES.afterMove).toBe(gaugeAfterMove);

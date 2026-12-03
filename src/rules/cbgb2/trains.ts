@@ -6,14 +6,15 @@
 // 가정: '독일 유닛'은 독일 국적의 지상 유닛. 판이 1942년 2월 1일 뒤에 시작하면 열차는 없다.
 //   시작 때 이미 독일이 그 헥스에 있는 판에서는 첫 단계에 바로 생긴다 (모듈이 이미 놓아 둔 열차가 있으면 그것을 쓴다).
 //   철도가 지나는 헥스로만 움직인다 (trainOffRail — 엔진 훅 unitForbiddenHex).
-// 아직 안 넣은 것: 독일 궤간 헥스(철도 종점 포함) 진입 금지 — 궤간 데이터가 없다, 연료 면제·날씨 무관.
+//   독일 궤간 헥스(철도 종점 포함)에는 못 들어간다 — 궤간을 따지는 판(선택 규칙 1.12b)에서만.
+// 아직 안 넣은 것: 연료 면제·날씨 무관.
 
 import type { GameState } from '../../engine/game';
 import { logp } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import { cbMap, cbOutsideArea } from './area';
 import { cbDate } from './calendar';
-import { cbMarkers, cbPeek, cbRailHex } from './state';
+import { cbGermanGaugeHex, cbMarkers, cbPeek, cbRailHex } from './state';
 import type { CbFeature } from './feature';
 
 /** 열차: 카운터 이름, 생기는 헥스, 수송 용량(SP) */
@@ -27,10 +28,12 @@ const day = (s: GameState): number | null => { const d = cbDate(s.pos.turn); ret
 const isTrain = (name: string): boolean => TRAINS.some((t) => t.name === name);
 
 /** 2.6f: 노획 열차는 철도가 지나는 헥스로만 움직인다 (엔진 훅 unitForbiddenHex — true = 못 들어감) */
-export function trainOffRail(u: { name: string }, hex: HexId): boolean {
+export function trainOffRail(u: { name: string }, hex: HexId, s?: GameState): boolean {
   if (!isTrain(u.name)) return false;
   const map = cbMap();
-  return !!map && !cbRailHex(map, hex);
+  if (!!map && !cbRailHex(map, hex)) return true;
+  // 소련 궤간으로만 다닌다: 독일 궤간 헥스(철도 종점 포함)에는 못 들어간다 (궤간을 따지는 판에서만)
+  return !!s && cbGermanGaugeHex(s, hex);
 }
 
 function onStepEnter(s: GameState): void {

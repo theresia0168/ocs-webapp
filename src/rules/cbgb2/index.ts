@@ -325,7 +325,7 @@ export const CBGB2_RULES: GameRules = {
   onGameStart: gaugeOnStart, // 시작 전선으로 궤간 고정
   railMarks: gaugeMarks, // 보기 메뉴의 '철도 궤간 경계' 하이라이트
   railBlocked: (s, m) => noRetreatBlocks(s, m) ?? stalingradWorkerRail(m.units, m.to), // + 3.5g 스탈린그라드 노동자 부대는 도시를 못 떠난다
-  unitForbiddenHex: (s, u, hex) => stalingradWorkerBound(s, u, hex) || trainOffRail(u, hex) || rivalsForbidden(s, u, hex), // 3.5g, 2.6f, 2.6b
+  unitForbiddenHex: (s, u, hex) => stalingradWorkerBound(s, u, hex) || trainOffRail(u, hex, s) || rivalsForbidden(s, u, hex), // 3.5g, 2.6f, 2.6b
   afterRetreat: stalingradWorkerAfterRetreat, // 3.5g
   barrageBlocked: (s, m) => sovietArtilleryBlocked(s, m) ?? doraBarrageBlocked(s, m), // 3.5e, 1.12h
   barrageColumn: doraColumn, afterBarrage: doraAfterBarrage, orientBlocked: doraOrientBlocked, // 1.12h 도라

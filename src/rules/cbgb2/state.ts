@@ -54,6 +54,15 @@ export interface CbScenarioInfo {
 /** 열차포 (RR Arty·RR Mortar Arty — MA 0, 철도로만 다닌다): 철도 헥스에만 놓을 수 있다. 철도 공병(RR Bn)·NKVD 철도 경비 연대는 아니다 */
 /** 이 판에서 Case Blue의 선택 규칙(6.x)을 켰는가 — 게임 시작 때 고른다 (모두 기본 꺼짐이라 기록이 없으면 꺼짐) */
 export const cbOptionOn = (s: { optionals?: string[] }, id: string): boolean => !!s.optionals?.includes(id);
+const geMemo = new WeakMap<HexId[], Set<HexId>>();
+/** 1.12b 이 헥스가 (고정된) 독일 궤간 철도인가 — 궤간을 따지지 않는 판은 false. 기능 모듈들이 함께 쓴다 (계산은 gauge.ts) */
+export function cbGermanGaugeHex(s: GameState, hex: HexId): boolean {
+  const list = cbPeek(s)?.gaugeGe;
+  if (!list) return false;
+  let set = geMemo.get(list);
+  if (!set) { set = new Set(list); geMemo.set(list, set); }
+  return set.has(hex);
+}
 export const cbRailBound = (u: { name: string }): boolean => /\bRR (Mortar )?Arty\b/.test(u.name);
 /** 철도가 지나는 헥스인가 (철도 헥스변이 하나라도 닿아 있음) */
 export const cbRailHex = (map: { neighbors(h: HexId): HexId[]; side(a: HexId, b: HexId): { railroad?: unknown } | null | undefined }, hex: HexId): boolean => map.neighbors(hex).some((n) => !!map.side(hex, n)?.railroad);
