@@ -239,3 +239,29 @@ export function gaugeAfterMove(s: GameState, ctx: { map: MapData; rules: GameRul
   }
   return out;
 }
+
+const marksMemo = new WeakMap<HexId[], { edges: Array<[HexId, HexId]>; hexes: HexId[]; label: string }>();
+/**
+ * 지도 표시용 (엔진의 railMarks 훅 모양): 궤간 경계 헥스변(독일 궤간 헥스 ↔ 소련 궤간 헥스 사이의 철도 헥스변)과
+ * 종점 헥스(경계에 닿은 독일 궤간 헥스). 궤간이 고정되지 않은 판은 null. 상태에 저장된 값으로만 만든다 (그릴 때마다 불려도 가볍게).
+ */
+export function gaugeMarks(s: GameState, ctx: { map: MapData }): { edges: Array<[HexId, HexId]>; hexes: HexId[]; label: string } | null {
+  const list = cbPeek(s)?.gaugeGe;
+  if (!list) return null;
+  const hit = marksMemo.get(list);
+  if (hit) return hit;
+  const { map } = ctx;
+  const ge = new Set(list);
+  const edges: Array<[HexId, HexId]> = [], hexes: HexId[] = [];
+  for (const h of list) {
+    let head = false;
+    for (const n of map.neighbors(h)) {
+      if (ge.has(n) || !map.side(h, n)?.railroad || cbOutsideArea(n, s)) continue;
+      edges.push([h, n]); head = true;
+    }
+    if (head) hexes.push(h);
+  }
+  const out = { edges, hexes, label: '궤간 경계 (1.12b) — 표지가 있는 쪽이 독일 궤간' };
+  marksMemo.set(list, out);
+  return out;
+}
