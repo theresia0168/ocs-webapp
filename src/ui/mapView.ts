@@ -387,7 +387,10 @@ export class MapView {
     const dim = new Path2D(); dim.rect(-M, -M, W + 2 * M, H + 2 * M);
     const edge = new Path2D();
     // 종이 지도 테두리처럼 직선(사각형) 테두리 — 사용자 지시 (2026-12-03, CB+GBII 세션 전달). 여러 장 이은 지도는 반쪽 헥스 가운데(cut), 한 장 지도의 부분 시나리오는 마지막 줄이 온전히 보이게(full)
-    const r = this.straightArea(inside, dim, edge, (this.map.meta.tiles?.boards.length ?? 0) > 1 ? 'cut' : 'full');
+    // 한 장 지도(full): 선은 마지막 줄 바깥 가장자리에 긋되, 밝게 칠하는 것은 구역 헥스만 — 선 안에 반쪽 들어오는 바깥 이웃은 구역 밖이면 어둡게 (사용자 판정 2026-12-03 시나리오 3 '규칙서대로 둠')
+    const multi = (this.map.meta.tiles?.boards.length ?? 0) > 1;
+    if (!multi) this.straightArea(inside, dim, new Path2D(), 'plain');
+    const r = this.straightArea(inside, multi ? dim : new Path2D(), edge, multi ? 'cut' : 'full');
     let [x0, y0, x1, y1] = r;
     // 구역에 걸친 인쇄된 표·박스(늘 밝게 보임)까지 구역 범위로 — 화면 맞춤에 다 들어오고, 옆으로 옮기는 박스가 그 위에 겹치지 않게
     { const bx = this.groundBoxes; this.groundBoxes = {}; const prs = this.interactiveRects(); this.groundBoxes = bx;
@@ -435,7 +438,7 @@ export class MapView {
    * - full (지도 한 장의 부분 시나리오): 마지막 줄 헥스가 온전히 보이게 선을 바깥 가장자리에 — 엇갈린 줄 때문에 바깥 이웃 헥스가 반쪽씩 들어옴. 맨 끝 열은 헥스 끝까지.
    * 선에 걸린 헥스는 잘린 채로 구역 안 (유닛이 들어갈 수 있음 — 사용자 지시 2026-12-03). dim에 칸 사각형, edge에 테두리를 더하고 범위를 돌려준다
    */
-  private straightArea(inside: ReadonlySet<HexId> & { half?: ReadonlySet<HexId> }, dim: Path2D, edge: Path2D, mode: 'cut' | 'full'): Rect {
+  private straightArea(inside: ReadonlySet<HexId> & { half?: ReadonlySet<HexId> }, dim: Path2D, edge: Path2D, mode: 'cut' | 'full' | 'plain'): Rect {
     const g = this.map.grid, hw = g.dx / 2, hh = g.dy / 2, eps = 1, colTol = g.dx * 0.25; // 지도를 겹쳐 붙인 곳은 같은 열도 x가 1픽셀쯤 어긋남
     const R = hexRadius(g);
     type Cell = { x: number; t: number; b: number; l: number; r: number };
@@ -457,8 +460,12 @@ export class MapView {
         if (!up?.inn && (side(-1, true) || (half && down?.inn))) t = p.y;
         if (!down?.inn && (side(1, true) || (half && up?.inn))) b = p.y;
       } else {
-        if (!up?.inn && side(-1, false)) t = p.y - g.dy; // 옆 열이 더 나가 있으면 이 열의 바깥 이웃 반쪽까지
-        if (!down?.inn && side(1, false)) b = p.y + g.dy;
+        // 지도 끝(바깥 이웃 헥스가 없음): 종이 지도 끝처럼 튀어나온 헥스를 가운데에서 자름
+        if (!up && side(-1, true)) t = p.y;
+        if (!down && side(1, true)) b = p.y;
+        // 구역 경계(바깥 이웃이 있음): full이면 옆 열이 더 나가 있을 때 이 열의 바깥 이웃 반쪽까지 (선 위치용 — 밝게 칠하는 것은 plain)
+        if (mode === 'full' && up && !up.inn && side(-1, false)) t = p.y - g.dy;
+        if (mode === 'full' && down && !down.inn && side(1, false)) b = p.y + g.dy;
       }
       cells.push({ x: p.x, t, b, l: 0, r: 0 });
     }
@@ -469,7 +476,7 @@ export class MapView {
     cols.sort((a, b) => a.x - b.x);
     for (let i = 0; i < cols.length; i++) {
       const col = cols[i]!, prev = cols[i - 1], next = cols[i + 1];
-      const edgeW = mode === 'full' ? R : hw; // 맨 끝 열: full이면 헥스 끝까지
+      const edgeW = mode === 'cut' ? hw : R; // 맨 끝 열: 한 장 지도면 헥스 끝까지
       const l = prev && col.x - prev.x < g.dx * 1.5 ? (prev.x + col.x) / 2 : col.x - edgeW;
       const rr = next && next.x - col.x < g.dx * 1.5 ? (col.x + next.x) / 2 : col.x + edgeW;
       for (const c of col.list) { c.x = col.x; c.l = l; c.r = rr; }
@@ -488,6 +495,9 @@ export class MapView {
     const st = snap(tops.map((c) => c.t), Math.min), sb = snap(bots.map((c) => c.b), Math.max);
     for (const c of tops) c.t = st(c.t);
     for (const c of bots) c.b = sb(c.b);
+    // 지도 그림 밖으로는 나가지 않게 (지도 끝 열·행)
+    const IW = this.map.meta.image.width, IH = this.map.meta.image.height;
+    for (const c of cells) { c.l = Math.max(0, c.l); c.r = Math.min(IW, c.r); c.t = Math.max(0, c.t); c.b = Math.min(IH, c.b); }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const c of cells) {
       if (c.b <= c.t + eps) continue;
