@@ -220,8 +220,8 @@ export interface GameRules {
   afterMove?(s: GameState, ctx: { map: MapData; rules: GameRules }, m: { side: Side; unitIds: string[]; path: HexId[]; kind: 'ground' | 'rail'; phase: 'movement' | 'reaction' | 'exploitation' | null }): string[] | void;
   /** 게임 전 배치가 끝나고 게임이 시작되는 순간 한 번 (배치 단계가 없으면 beginGame에서). s는 고쳐도 됨. 예: 시작 전선으로 궤간 고정 */
   onGameStart?(s: GameState, ctx: { map: MapData; rules: GameRules }): string[] | void;
-  /** 지도에 겹쳐 그릴 철도 표시 (화면을 그릴 때마다 부름 — 가볍게). edges = 굵은 막대로 그릴 헥스변 [앞쪽, 뒤쪽] (예: 궤간 경계 [독일 궤간, 소련 궤간]), hexes = 작은 표지(종점), label = 범례 한 줄.
-   *  예: Case Blue·GBII 1.12b 궤간 경계. 공개 정보로 보고 양쪽에 같게 보임 */
+  /** 보기 메뉴로 켰을 때 하이라이트할 철도 표시 (화면을 그릴 때마다 부름 — 가볍게). hexes = 하이라이트할 헥스(종점), edges = [앞쪽, 뒤쪽] 헥스변 — 앞쪽 헥스도 하이라이트, label = 범례 한 줄.
+   *  표시 자체(예: 철도 종점 카운터)는 지도 위 마커 GameState.mapMarkers로 놓는다 — 이 훅은 하이라이트만. 예: Case Blue·GBII 1.12b 궤간 경계 */
   railMarks?(s: GameState, ctx: { map: MapData; rules: GameRules }): { edges?: Array<[HexId, HexId]>; hexes?: HexId[]; label?: string } | null;
   /** 게임 규칙이 이 포병 포격을 막는 이유 (없으면 null). 예: Case Blue 3.5e 소련 포병은 같은 헥스에 쌓인 유닛끼리만 합침 */
   barrageBlocked?(s: GameState, m: { side: Side; firers: Unit[]; hex: HexId }): string | null;

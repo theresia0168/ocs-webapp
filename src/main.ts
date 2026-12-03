@@ -4346,7 +4346,9 @@ function showSpMenu(id: string, clientX: number, clientY: number): void {
     if (sd !== side) { if (side) onHexClick(hex); else flash('지금 행동하는 진영이 없음'); return; } // 적 저장소를 누르면 그 헥스를 누른 것처럼 (이동·노획·공격)
     const tot = groundTokens(hex, sd);
     const trucks = unitsAt(hex).filter((u) => u.side === sd && u.kind === 'transport' && truckRoom(u) > 0);
-    html = `<div class="mh"><div><b>${hex} 보급 ${fmtTokens(tot)}</b><div class="muted">끌어서 트럭에 놓으면 싣기, 다른 헥스에 놓으면 철도·해상 수송</div></div></div>`
+    // 지도의 SP 표시는 수송 유닛에 실린 SP까지 합친 양 — 나눠서 보여 줌
+    const carried = unitsAt(hex).filter((u) => u.side === sd).reduce((a, u) => a + carriedTokens(u.id), 0);
+    html = `<div class="mh"><div><b>${hex} 보급 ${fmtTokens(tot + carried)}</b>${carried ? `<div class="muted">지도 위 ${fmtTokens(tot)} · 수송 유닛에 실림 ${fmtTokens(carried)}</div>` : ''}<div class="muted">끌어서 트럭에 놓으면 싣기, 다른 헥스에 놓으면 철도·해상 수송</div></div></div>`
       + (trucks.length ? `<div class="sec">트럭에 싣기 (13.2f)</div>${trucks.map((u) => b(`${u.name} (빈 칸 ${fmtTokens(truckRoom(u))})`, `load:${u.id}`)).join('')}` : '<div class="mi dis">같은 헥스에 빈 트럭 없음</div>')
       + `<div class="sep"></div>${b('철도로 보내기 — 도착 헥스 고르기', `sprail:${hex}`, '13.3')}${map.hex(hex)?.features.port ? b('해상 수송 — 도착 항구 고르기', `spsea:${hex}`, '19.0') : ''}`
       + b((game.supplyPrefer ?? []).includes(hex) ? '★ 먼저 쓰기 해제' : '★ 이 저장소부터 쓰기', `spprefer:${hex}`, '공격·연료 등 SP를 낼 때 이 저장소부터 (6차 3번)');
@@ -4375,6 +4377,8 @@ async function spDrop(from: string, toId: string | null, toHex: HexId | null, cx
   }
   const [hex, sd] = from.slice(4).split('|') as [HexId, Side];
   if (sd !== side) { flash('적 보급 저장소'); return; }
+  // 지도의 SP 표시는 실린 SP까지 합친 양 — 끌어서 옮기는 것은 지도 위 저장소만
+  if (groundTokens(hex, sd) <= 0) { flash('이 헥스의 SP는 모두 수송 유닛에 실려 있음 — 트럭을 옮기거나 트럭의 짐을 내리세요 (13.2f)'); return; }
   let tgt = toId ? game.units.find((u) => u.id === toId) : undefined;
   // 같은 헥스 스택 위에 놓으면: 빈 트럭이 하나면 그 트럭, 여럿이면 고르는 메뉴
   if ((!tgt || tgt.kind !== 'transport') && toHex === hex) {
@@ -5657,7 +5661,7 @@ async function main(): Promise<void> {
   const VIEW_KEYS: Array<[string, keyof ViewShow]> = [['vPatrol', 'patrol'], ['vTrain', 'train'], ['vReachNum', 'reachNum'], ['vVictory', 'victory'], ['vOver', 'over'], ['vGauge', 'gauge']];
   for (const [id, k] of VIEW_KEYS) {
     const cb = $(id) as HTMLInputElement;
-    cb.checked = viewShow[k] !== false;
+    cb.checked = k === 'gauge' ? viewShow[k] === true : viewShow[k] !== false; // 궤간 경계 하이라이트는 기본 끔
     cb.onchange = () => { viewShow = { ...viewShow, [k]: cb.checked }; try { localStorage.setItem('ocs.view', JSON.stringify(viewShow)); } catch { /* 저장소 없음 */ } view.state.show = viewShow; view.draw(); };
   }
   const vm = $('viewMenu'), vb = $('viewBtn');

@@ -20,7 +20,7 @@ export interface MapViewState {
   targets: Set<HexId> | null;
   showGrid: boolean;
   /** 지도 표시 켜고 끄기 (없으면 켬): 경계 영공·항공 저지 지대·이동 MP 숫자·승점 별·스택 초과 */
-  show?: { patrol?: boolean; train?: boolean; reachNum?: boolean; victory?: boolean; over?: boolean; gauge?: boolean };
+  show?: { patrol?: boolean; train?: boolean; reachNum?: boolean; victory?: boolean; over?: boolean; /** 철도 궤간 경계 하이라이트 — 기본 끔 */ gauge?: boolean };
   /** 게임 규칙의 철도 표시 (GameRules.railMarks — 예: 궤간 경계 헥스변·종점) */
   railMarks?: { edges?: Array<[HexId, HexId]>; hexes?: HexId[]; label?: string } | null;
   /** 카운터 위 상태 표시 양: all = 전부, key = 모드·경고만(행동·스텝·연료·MP 숨김), none = 끔 */
@@ -739,28 +739,12 @@ export class MapView {
       this.fill([...new Set(tb.flatMap((h) => this.map.neighbors(h)))].filter((h) => !tb.includes(h)), 'rgba(160,0,200,0.13)');
       this.fill(tb, 'rgba(160,0,200,0.30)');
     }
-    // 게임 규칙의 철도 표시 (예: 1.12b 궤간 경계): 헥스변에 굵은 주황 막대 + 앞쪽(첫 헥스)으로 짧은 눈금, 종점 헥스에 작은 고리
-    if (s.railMarks && on('gauge')) {
-      const R = hexRadius(this.map.grid);
-      const px = 1 / Math.max(this.scale, 1e-6); // 화면 1픽셀 = 월드 좌표 — 멀리서 봐도 경계가 보이게 최소 굵기를 화면 기준으로
-      for (const [a, b] of s.railMarks.edges ?? []) {
-        const ha = this.map.hex(a), hb = this.map.hex(b); if (!ha || !hb) continue;
-        // 두 헥스가 함께 가진 꼭짓점 둘 = 그 헥스변
-        const pts = hexCorners(this.map.grid, ha.px.x, ha.px.y).filter((p) => Math.abs(Math.hypot(p.x - hb.px.x, p.y - hb.px.y) - R) < R * 0.2);
-        if (pts.length < 2) continue;
-        const [p, q] = pts as [{ x: number; y: number }, { x: number; y: number }];
-        c.lineCap = 'round';
-        c.strokeStyle = 'rgba(20,20,20,0.85)'; c.lineWidth = Math.max(16, 6 * px); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
-        c.strokeStyle = '#ff8a1e'; c.lineWidth = Math.max(10, 4 * px); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
-        // 앞쪽(edges[0] 헥스) 방향 눈금 — 어느 쪽이 어느 궤간인지
-        const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, dx = ha.px.x - mx, dy = ha.px.y - my, d = Math.hypot(dx, dy) || 1;
-        c.strokeStyle = '#ff8a1e'; c.lineWidth = 6; c.beginPath(); c.moveTo(mx, my); c.lineTo(mx + (dx / d) * R * 0.3, my + (dy / d) * R * 0.3); c.stroke();
-        c.lineCap = 'butt';
-      }
-      for (const h of s.railMarks.hexes ?? []) {
-        const hh = this.map.hex(h); if (!hh) continue;
-        c.beginPath(); c.arc(hh.px.x, hh.px.y, Math.max(R * 0.28, 5 * px), 0, Math.PI * 2); c.lineWidth = Math.max(7, 4 * px); c.strokeStyle = 'rgba(20,20,20,0.85)'; c.stroke(); c.lineWidth = Math.max(4, 2.5 * px); c.strokeStyle = '#ff8a1e'; c.stroke();
-      }
+    // 게임 규칙의 철도 표시 (예: 1.12b 궤간 경계) — 종점은 지도 위 카운터(마커)로 놓이고, 보기 메뉴로 켜면 그 헥스들을 하이라이트만 (기본 끔)
+    if (s.railMarks && s.show?.gauge === true) {
+      const hs = new Set<HexId>([...(s.railMarks.hexes ?? []), ...(s.railMarks.edges ?? []).map(([a]) => a)].filter((h) => this.map.hex(h)));
+      this.fill(hs, 'rgba(255,138,30,0.28)');
+      const px = 1 / Math.max(this.scale, 1e-6); // 멀리서 봐도 보이게 화면 기준 최소 굵기
+      for (const h of s.railMarks.hexes ?? []) { if (!this.map.hex(h)) continue; this.path(h); c.strokeStyle = '#ff8a1e'; c.lineWidth = Math.max(6, 3 * px); c.stroke(); }
     }
     if (s.reach) {
       for (const n of s.reach.values()) { this.path(n.hex); c.fillStyle = n.stop ? 'rgba(255,170,0,0.35)' : 'rgba(40,160,255,0.30)'; c.fill(); }
@@ -1037,10 +1021,11 @@ export class MapView {
       const h = this.map.hex(m.hex); if (h) this.drawFacilityCounter(m.image, h.px.x + L.marker.x, h.px.y + L.marker.y, L.marker.S, m.side, m.label);
     }
     for (const [hex, p] of Object.entries(g.ports)) { const h = this.map.hex(hex); if (h && p.hits) this.badge(h.px.x + L.port.x, h.px.y + L.port.y, `피해${p.hits}`, '#8a2433', '#fff', 11); }
-    // 보급 저장소
+    // 보급 저장소 — 그 헥스의 수송 유닛(트럭·마차)에 실린 SP도 합쳐서 (헥스를 누르지 않아도 그 헥스의 SP 총량이 보이게). 배에 실린 것은 함선 칸에서 따로
     const dumps = new Map<string, number>();
     for (const d of g.dumps) {
-      const hx = dumpHex(g, d); if (!hx || d.onUnitId) continue;
+      if (d.onUnitId && !g.units.some((u) => u.id === d.onUnitId && !u.dead)) continue;
+      const hx = dumpHex(g, d); if (!hx) continue;
       if (this.hidden(d.side) && g.units.some((u) => u.side === d.side && u.hex === hx && !u.dead)) continue; // 4.9a 스택 아래 SP는 안 보임
       const k = `${hx}|${d.side}`; dumps.set(k, (dumps.get(k) ?? 0) + d.tokens);
     }
