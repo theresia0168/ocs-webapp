@@ -4034,6 +4034,11 @@ describe('Case Blue + GBII 시나리오', () => {
       expect(map.neighbors(h.hex).some((n) => sg.has(n) && !!map.side(h.hex, n)?.railroad), h.hex).toBe(true);
       for (const n of h.soviet) expect(sg.has(n), `${h.hex}>${n}`).toBe(false);
     }
+    // 지도 묶음이 겹치는 곳: 선이 쓰지 않는 지도의 헥스를 한 칸 지나도 이어진다 (훈련 Stalingrad Relief의 EatG C8.34 > GB F16.01 > C9.35), 먼 독일 후방도 독일 궤간
+    const relief = build('cbgb2-cb-training-stalingrad-relief-operation');
+    const rg = cbGermanGauge(relief, ctx)!;
+    expect(rg.has('EatG C8.34')).toBe(true);
+    expect(rg.has('EatG C10.34')).toBe(true);
     // 종점 기록이 없는 판은 null (궤간을 따지지 않는다)
     const none = build('cbgb2-cb-training-chir-river-battles');
     if (!cbMarkers(none).railheads) expect(cbGermanGauge(none, ctx)).toBeNull();
@@ -4150,6 +4155,10 @@ describe('Case Blue + GBII 시나리오', () => {
     const heads2 = (s.mapMarkers ?? []).filter((m) => m.label === '철도 종점').map((m) => m.hex);
     expect(heads2.sort()).toEqual([...marks.hexes].sort());
     expect(heads2).toContain('GB B15.23');
+    // 방향 그림: B15.23은 독일 쪽(B14.23, 10시)이 선, 소련 쪽이 머리
+    const ov = s.mapMarkers!.find((m) => m.label === '철도 종점' && m.hex === 'GB B15.23')!.overlays!;
+    expect(ov).toContain('Railhead_Vertical_10_00_Line.png');
+    expect(ov.some((x) => x.endsWith('_Head.png'))).toBe(true);
     expect((offGame.mapMarkers ?? []).some((m) => m.label === '철도 종점')).toBe(false);
     expect(CBGB2_RULES.optionalRules!.find((o) => o.id === '1.12b')!.default).toBe(true);
   });

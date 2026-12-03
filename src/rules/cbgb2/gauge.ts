@@ -77,10 +77,10 @@ export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRule
   // 전선: 소련 유닛이 추축 유닛보다 FRONT_MARGIN헥스 이상 더 가까운 곳은 소련 쪽 땅 — 그곳의 철도는 독일 궤간이 아니다 (종점 헥스만 예외).
   //   마커가 없는 선이 고리 모양으로 이어진 1942년 이후 판에서, 가지치기로 걸러지지 않는 누수를 막는다.
   const headHex = new Set<HexId>(heads.map((h) => h.hex).filter((h) => !cbOutsideArea(h, s))); // 플레이 구역 밖의 종점은 버린다
-  const distTo = (side: 'axis' | 'allied'): Map<HexId, number> => {
+  const spread = (seeds: Iterable<HexId>): Map<HexId, number> => {
     const d = new Map<HexId, number>();
     let layer: HexId[] = [];
-    for (const u of s.units) if (u.side === side && !u.dead && u.hex && map.hex(u.hex) && !d.has(u.hex)) { d.set(u.hex, 0); layer.push(u.hex); }
+    for (const h of seeds) if (map.hex(h) && !d.has(h)) { d.set(h, 0); layer.push(h); }
     for (let k = 1; layer.length; k++) {
       const next: HexId[] = [];
       for (const h of layer) for (const n of map.neighbors(h)) if (!d.has(n)) { d.set(n, k); next.push(n); }
@@ -88,28 +88,52 @@ export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRule
     }
     return d;
   };
-  const dSov = distTo('allied'), dAx = distTo('axis');
+  const unitHexes = (side: 'axis' | 'allied'): HexId[] => s.units.filter((u) => u.side === side && !u.dead && !!u.hex).map((u) => u.hex!);
+  // 기준점은 유닛과 보급원 — 유닛이 없는 먼 후방은 자기 쪽 가장자리 보급원이 가깝다.
+  //   소련 보급원은 작은 판에서 독일 후방의 지도 가장자리에도 잡혀 있으므로, 유닛만으로 봐도 소련 쪽인 것만 쓴다.
+  const uAx = spread(unitHexes('axis')), uSov = spread(unitHexes('allied'));
+  const dAx = spread([...unitHexes('axis'), ...ctx.rules.supplySources(s, map, 'axis')]);
+  const dSov = spread([...unitHexes('allied'), ...ctx.rules.supplySources(s, map, 'allied').filter((h) => (uAx.get(h) ?? 999) - (uSov.get(h) ?? 999) >= FRONT_MARGIN)]);
   const sovietLand = (h: HexId) => !headHex.has(h) && (dAx.get(h) ?? 999) - (dSov.get(h) ?? 999) >= FRONT_MARGIN;
   const onRail = (h: HexId) => map.neighbors(h).some((n) => map.side(h, n)?.railroad);
   const start = ctx.rules.supplySources(s, map, 'axis').filter((h) => !!map.hex(h) && onRail(h) && !cbOutsideArea(h, s) && !sovietLand(h));
   // 종점 헥스 자체는 언제나 독일 궤간이다 — 종점에서도 거꾸로(독일 쪽으로) 퍼진다. 작은 판에서는 종점으로 오는 선이 플레이 구역 밖을 지나
   //   보급원과 이어지지 않기도 하므로, 추축 쪽 땅에서 구역 밖으로 나가는 철도 헥스(edgeExit)도 '보급원과 같은 끝'으로 본다.
+  // 철도로 이어진 구역 안 이웃. 지도 묶음이 겹치는 곳에서는 선이 쓰지 않는 지도의 헥스를 한두 칸 지나기도 하므로
+  //   (예: EatG C8.34 > GB F16.01 > EatG C9.35), 구역 밖 헥스는 HOP칸까지 건너서 그 너머의 구역 안 헥스를 이웃으로 본다.
+  const HOP = 2;
+  const nbMemo = new Map<HexId, HexId[]>();
+  const railNb = (h: HexId): HexId[] => {
+    let r = nbMemo.get(h);
+    if (r) return r;
+    r = [];
+    const walk = (from: HexId, depth: number, via: Set<HexId>) => {
+      for (const n of map.neighbors(from)) {
+        if (n === h || via.has(n) || !map.side(from, n)?.railroad) continue;
+        if (!cbOutsideArea(n, s)) { if (!(depth === 0 && cut.has(`${h}>${n}`)) && !r!.includes(n)) r!.push(n); }
+        else if (depth < HOP) { via.add(n); walk(n, depth + 1, via); }
+      }
+    };
+    walk(h, 0, new Set());
+    nbMemo.set(h, r);
+    return r;
+  };
   const seen = new Set<HexId>([...start, ...headHex]), q = [...seen];
   while (q.length) {
     const h = q.pop()!;
-    for (const n of map.neighbors(h)) {
-      if (seen.has(n) || !map.side(h, n)?.railroad || cut.has(`${h}>${n}`) || cbOutsideArea(n, s) || sovietLand(n)) continue;
+    for (const n of railNb(h)) {
+      if (seen.has(n) || sovietLand(n)) continue;
       seen.add(n); q.push(n);
     }
   }
   // 막다른 가지 치기: 보급원·종점이 아니면서 이어진 곳이 하나 이하인 헥스를 되풀이해 지운다
   const edgeExit = (h: HexId) => (dAx.get(h) ?? 999) <= (dSov.get(h) ?? 999) && map.neighbors(h).some((n) => !!map.side(h, n)?.railroad && cbOutsideArea(n, s));
   const keep = new Set<HexId>([...start, ...headHex, ...[...seen].filter(edgeExit)]);
-  const links = (h: HexId) => map.neighbors(h).filter((n) => seen.has(n) && !!map.side(h, n)?.railroad && !cut.has(`${h}>${n}`));
+  const links = (h: HexId) => railNb(h).filter((n) => seen.has(n));
   // 가지치기는 '막혀서 끊긴 끝'에서만 시작한다 (종점의 소련 쪽·소련 쪽 땅·구역 가장자리에 막힌 끝).
   //   지도에서 원래 끝나는 지선(후방의 항구·마을로 가는 선)은 독일 궤간으로 남는다.
-  const cutOff = (h: HexId) => map.neighbors(h).filter((n) => !!map.side(h, n)?.railroad).length > links(h).length;
-  const leaves = [...seen].filter((h) => !keep.has(h) && links(h).length <= 1 && cutOff(h));
+  const sovietSide = new Set<HexId>(heads.flatMap((h) => h.soviet));
+  const leaves = [...seen].filter((h) => !keep.has(h) && links(h).length <= 1 && sovietSide.has(h));
   while (leaves.length) {
     const h = leaves.pop()!;
     if (!seen.has(h)) continue;
@@ -273,5 +297,19 @@ const RAILHEAD_LABEL = '철도 종점', RAILHEAD_IMAGE = 'Railhead_khaki.png';
 /** 종점 카운터(GameState.mapMarkers)를 지금의 궤간 경계에 맞춘다 — 고정할 때와 철도 공병이 궤간을 바꾼 뒤 */
 export function syncRailheadMarkers(s: GameState, ctx: { map: MapData }): void {
   const marks = gaugeMarks(s, ctx);
-  setCbMapMarkers(s, RAILHEAD_LABEL, (marks?.hexes ?? []).map((hex) => ({ hex, image: RAILHEAD_IMAGE, side: 'axis' as const, label: RAILHEAD_LABEL })));
+  const { map } = ctx;
+  const ge = new Set(cbPeek(s)?.gaugeGe ?? []);
+  // 방향 그림: 독일 궤간으로 이어진 쪽은 선(Line), 소련 궤간 쪽은 머리(Head) — 모듈의 종점 카운터와 같은 겹침. 이웃은 짝수 시 방향(12·2·4·6·8·10)
+  const overlaysOf = (hex: HexId): string[] => {
+    const out: string[] = [];
+    for (const n of map.neighbors(hex)) {
+      if (!map.side(hex, n)?.railroad || cbOutsideArea(n, s)) continue;
+      const c = clockOf(map, hex, n);
+      if (c === null) continue;
+      const hour = ((Math.round(c / 2) * 2 + 11) % 12) + 1; // 0 → 12
+      out.push(`Railhead_Vertical_${hour}_00_${ge.has(n) ? 'Line' : 'Head'}.png`);
+    }
+    return out.sort((a, b) => Number(a.endsWith('Head.png')) - Number(b.endsWith('Head.png'))); // 선 먼저, 머리를 위에
+  };
+  setCbMapMarkers(s, RAILHEAD_LABEL, (marks?.hexes ?? []).map((hex) => ({ hex, image: RAILHEAD_IMAGE, overlays: overlaysOf(hex), side: 'axis' as const, label: RAILHEAD_LABEL })));
 }
