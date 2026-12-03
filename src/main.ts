@@ -284,7 +284,6 @@ function renderNotice(): void {
   }
   el.className = n.tone ?? 'info';
   el.style.display = 'block';
-  const cnt = noticeQ.length > 1 ? `<span class="cnt">알림 ${noticeQ.length}개 남음</span>` : '';
   const icon = n.tone === 'roll' ? '🎲' : n.tone === 'warn' ? '⚠' : 'ℹ';
   // 전장의 안개 (4.9a): 알림 글에서도 상대 지상 유닛 이름·스텝 수는 가림 (기록과 같은 규칙, 시나리오 소개는 그대로)
   const fv = replay ? null : viewerSide();
@@ -303,7 +302,7 @@ function renderNotice(): void {
       + `<div class="sreveal ${fresh ? 'hide' : ''}"><div class="sres sev${sev}">${esc(fz(st.result))}</div>${st.mod ? `<div class="smod">${esc(fz(st.mod))}</div>` : ''}</div></div>`
       + (st.detail ? `<div class="sreveal sdet ${fresh ? 'hide' : ''}">${esc(fz(st.detail))}</div>` : '')
       + `<div class="dots">${steps.map((s2, i) => `<i class="${i < noticeStep ? `done sev${Math.min(3, s2.severity ?? 0)}` : i === noticeStep ? 'cur' : ''}"></i>`).join('')}</div>`
-      + `<div class="nf"><button data-notice="skip" title="Esc">결과 한꺼번에 보기</button><button class="primary" data-notice="next">${noticeStep + 1 < steps.length ? '다음 ▶' : '요약 보기'} (Enter)</button></div>${cnt}`;
+      + `<div class="nf"><button data-notice="skip" title="Esc">결과 한꺼번에 보기</button><button class="primary" data-notice="next">${noticeStep + 1 < steps.length ? '다음 ▶' : '요약 보기'} (Enter)</button></div>${noticeQ.length > 1 ? `<span class="cnt">이 뒤 알림 ${noticeQ.length - 1}개</span>` : ''}`;
     if (fresh && noticeStep === 0 && steps.some((x) => x.hex)) savedCam ??= view.getCamera(); // 굴리기 전에 옮겼으면 그 전 화면으로 돌아감
     if (st.hex) { if (fresh) { const f = focusPoint(); view.flyTo(st.hex, 0.5, f.y, 650, f.x); } view.setFocus({ hex: st.hex, color: SEV_COLOR[sev]! }); } else view.setFocus(null);
     if (fresh) {
@@ -334,7 +333,8 @@ function renderNotice(): void {
       + noticeLines(n, fv).filter((l) => !steps.some((s2) => l.includes(s2.place.split(' ')[0]!))).slice(0, 3).map((l) => `<div class="nl muted">${esc(fz(l))}</div>`).join('')
     : n.intro ? introCard(n) : noticeLinesHtml(noticeLines(n, fv).map(fz));
   el.innerHTML = `<div class="nt">${icon} ${esc(fz(n.title))}${steps.length ? '<span class="cnt">요약</span>' : ''}</div>${body}`
-    + `<div class="nf">${noticeQ.length > 1 ? '<button data-notice="all" title="Esc">모두 확인</button>' : ''}<button class="primary" data-notice="one">확인 (Enter)</button></div>${cnt}`;
+    // 버튼 두 개로 몇 번 눌러야 하는지 바로 보이게: 남은 알림 수는 버튼 글에 (따로 'N개 남음' 줄 없이)
+    + `<div class="nf">${noticeQ.length > 1 ? `<button data-notice="all" title="Esc — 남은 알림을 한꺼번에 닫음">모두 확인 (${noticeQ.length}개)</button>` : ''}<button class="primary" data-notice="one">${noticeQ.length > 1 ? '확인 · 다음 알림 ▶' : '확인'} (Enter)</button></div>`;
 }
 
 /** 시나리오 소개 카드: 기간·첫 플레이어·배치 순서 칩, 승리 조건(규칙 번호 칩), 할 일 */
