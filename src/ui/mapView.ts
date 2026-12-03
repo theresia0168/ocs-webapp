@@ -135,6 +135,8 @@ export class MapView {
   private oy = 0;
   private dpr = window.devicePixelRatio || 1;
   private fitted = false;
+  /** 마지막으로 맞춘 뒤 사용자가 옮기거나 확대하지 않았으면, 칸 크기가 바뀔 때 다시 맞춤 (휴대폰 시트 높이 등) */
+  private refit: (() => void) | null = null;
   private drag: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
   /** 항구 피해 카운터 끌기 (월드 좌표) */
   private markerDrag: { id: string; x: number; y: number } | null = null;
@@ -235,7 +237,7 @@ export class MapView {
       if (this.drag) {
         const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
         if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true;
-        if (this.drag.moved) { this.ox = this.drag.ox + dx; this.oy = this.drag.oy + dy; this.draw(); }
+        if (this.drag.moved) { this.refit = null; this.ox = this.drag.ox + dx; this.oy = this.drag.oy + dy; this.draw(); }
       }
       this.onHover(this.hexAt(e.clientX, e.clientY), e.clientX, e.clientY);
     });
@@ -335,7 +337,7 @@ export class MapView {
       if (this.longPress && Math.hypot(e.clientX - this.longPress.x, e.clientY - this.longPress.y) > 8) cancelLong();
       if (this.pinch && this.touches.size >= 2) {
         const m = mid(), r = canvas.getBoundingClientRect();
-        this.ox += m.x - this.pinch.mx; this.oy += m.y - this.pinch.my;
+        this.refit = null; this.ox += m.x - this.pinch.mx; this.oy += m.y - this.pinch.my;
         if (this.pinch.d > 0) this.zoomAt(m.x - r.left, m.y - r.top, m.d / this.pinch.d);
         this.pinch = { d: m.d, mx: m.x, my: m.y };
       }
@@ -561,6 +563,7 @@ export class MapView {
     this.canvas.width = Math.round(r.width * this.dpr);
     this.canvas.height = Math.round(r.height * this.dpr);
     if (!this.fitted && r.width > 0 && r.height > 0) { this.fitted = true; this.fit(); return; }
+    if (this.refit && r.width > 0 && r.height > 0) { this.refit(); return; }
     this.draw();
   }
 
@@ -582,6 +585,7 @@ export class MapView {
     const r = this.canvas.getBoundingClientRect();
     if (!(r.width > 0 && r.height > 0) || x1 <= x0 || y1 <= y0) { if (!this.area) this.fit(); return; }
     this.fitted = true;
+    this.refit = () => this.fitRect(x0, y0, x1, y1);
     this.scale = Math.min(2, r.width / (x1 - x0), r.height / (y1 - y0));
     this.ox = r.width / 2 - ((x0 + x1) / 2) * this.scale;
     this.oy = r.height / 2 - ((y0 + y1) / 2) * this.scale;
@@ -600,12 +604,14 @@ export class MapView {
     this.ox = (r.width - width * this.scale) / 2;
     // 가운데에 — 화면 개편(2026-12-02) 뒤로는 배치 창·판정 창이 작업 패널에 있어 지도를 가리지 않음 (전에는 세로 화면에서 위에 붙였음)
     this.oy = (r.height - height * this.scale) / 2;
+    this.refit = () => this.fit();
     this.draw();
   }
 
   zoomAt(sx: number, sy: number, f: number): void {
     const ns = Math.min(2, Math.max(this.map.meta.tiles ? 0.02 : 0.08, this.scale * f));
     const k = ns / this.scale;
+    this.refit = null;
     this.ox = sx - (sx - this.ox) * k;
     this.oy = sy - (sy - this.oy) * k;
     this.scale = ns;
@@ -615,6 +621,7 @@ export class MapView {
   centerOn(id: HexId, scale?: number): void {
     const h = this.map.hex(id); if (!h) return;
     if (scale) this.scale = scale;
+    this.refit = null;
     const r = this.canvas.getBoundingClientRect();
     this.ox = r.width / 2 - h.px.x * this.scale;
     this.oy = r.height / 2 - h.px.y * this.scale;
@@ -651,6 +658,7 @@ export class MapView {
     const s0 = this.scale, ox0 = this.ox, oy0 = this.oy;
     const s1 = cam.scale, ox1 = cam.ox, oy1 = cam.oy;
     const t0 = performance.now(), id0 = ++this.flyAnim;
+    this.refit = null;
     const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
     const tick = (now: number) => {
       if (id0 !== this.flyAnim) return;
