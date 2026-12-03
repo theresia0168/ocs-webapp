@@ -15,7 +15,7 @@ import { currentRE, isCombatUnit, effectiveAR, effectiveMA, onMap } from '../src
 import { defenderChoice } from '../src/engine/combat';
 import { overstacked, reduceHedgehog, seaShip } from '../src/engine/logistics';
 import { actingSide as actingSideOf, currentStep, nextPos, phasingSide } from '../src/engine/sequence';
-import { CBGB2_RULES, cbGermanGauge, autoWinReason, FROST_CMD, frostSwaps, RAILGUN_CMD, DORA_CMD, DORA_TURNS, doraProblem, cbDate, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
+import { CBGB2_RULES, cbGermanGauge, convertGauge, fixGauge, gaugeConvertProblem, autoWinReason, FROST_CMD, frostSwaps, RAILGUN_CMD, DORA_CMD, DORA_TURNS, doraProblem, cbDate, CB_PORTS, cbHalfHex, artyRebuildProblem, truckLossProblem, freeSetupLeft, freeSetupProblem, freeSetupMust, freeRuleFromLabel, tk24Problem, tk24EastTrigger, TK24_ENTRY, TK24_UNITS, strategicTotals, partisanRailProblem, cbSupplyEntryHexes, cbEntryEdges, SOUTH_EDGE_STARS_J, NIKOLAYEV, NIKOLAYEV_ENTRIES, TRAINS, SCHERER, schererProblem, schererWaiting, BRYANSK, RONA_BNS, ronaLeft, DEFENSE_LINE_HEXES, isDefenseLine, CORNER, cornerProblem, rostovRiverOpen, kerchFrozen, isCoast, seaborneCap, seaborneCargo, seaborneLandProblem, seaborneLeft, abnExchange, KOR_BNS, korAvailable, korProblem, fortresses, fortressOf, fortressProblem, partisanBns, partisanRailCuts, partisansLeft, partisanZone, raidStrength, afterSeaShip, routeBody, seaUsedT, OOA_NOTES, ooaNotesDue, GUARDS_CORPS, GUARDS_EXCHANGE_UNITS, exchangePair, guardsPool, guardsAirPool, guardsAirProblem, skiBnProblem, skiBdeProblem, skiLimit, skiOnMap, cbEconomyMods, baskunchakLine, SOUTH_BOX, southBoxInPlay, southBoxStars, seaRouteBlocked, portSourceBlocked, entryLines, alertCap, alertProblem, freeAnchor, rivalsMissionBlocked, rivalsOnCombat, rivalViolations, axisHqServes, isNkvdBorder, nkvdAttritionAr, nkvdDefenderAr, cbEntryPoints, eastEdgeRail, railLinked, volgaNorthHexes, STALINGRAD_WORKERS, stalingradWorkerProblem, WORKER_LIMIT, workerHexOk, workerProblem, hedgehogLimit, secondReplProblem, moscowRebuildBlocked, withholdArrivals, placeVpCount, sovietDropBlocked, inMmdArea, isMmd, sovietArtilleryBlocked, GUDERIAN_MULT, noRetreatLifted, RED_AIR_RANGE, checkTankCorps, compact, isTankCorps, SOUTH_EDGE_STARS_K, MAIKOP, OIL_GROZNY, OIL_MAIKOP, ROSTOV, SMOLENSK, STALINGRAD, countSvp, objectiveHolder, objectivesOf, usesStrategic, KHARKOV, SEVASTOPOL, GROZNY, KRASNODAR, TUAPSE, STALIN_RAIL_COST, GB_VP_CITIES, axisVpCities, updateControl, moscowAxisHexes, moscowFallen, KREMLIN, MOSCOW, CB_FEATURES, winter41Initial, cbCheapDivision, cheapProblem, massiveProblem, cbMarkers, cbRebuild, cbReplGoesTo, cbReplRoll, cbMainEffort, cbRailCap, cbSupplyRoll, cbSupplyStatus, cbWeather, cbWeatherParse, cbWeatherText, installCbWeatherTerrain } from '../src/rules/cbgb2';
 import { buildCbgb2Scenario, CBGB2_SCENARIOS, CB_ARRIVAL_BOX, cbTurn, FREE_STACKS } from '../src/scenarios/cbgb2';
 import { ARRIVAL_BOX, ARRIVAL_DECLINE_CMD, arrivalSupplyProblem, arrivalMust, arrivalsTodo, arrivalTargets, arrivalUsed, arrivalWaiting, isArrivalPick } from '../src/rules/cbgb2/arrivals';
 import { cbLimitedEntries } from '../src/rules/cbgb2/entry';
@@ -4037,6 +4037,65 @@ describe('Case Blue + GBII 시나리오', () => {
     // 종점 기록이 없는 판은 null (궤간을 따지지 않는다)
     const none = build('cbgb2-cb-training-chir-river-battles');
     if (!cbMarkers(none).railheads) expect(cbGermanGauge(none, ctx)).toBeNull();
+  });
+
+  it('13.3f·g 철도 공병의 궤간 전환 (아직 게임에 연결하지 않음): 고정한 뒤로는 유닛이 움직여도 그대로, 한 페이즈 4헥스, 적 ZOC·모드·드네프르 다리 제한', () => {
+    const s = build('cbgb2-gbii-7-1');
+    const before = new Set(cbGermanGauge(s, ctx)!);
+    expect(fixGauge(s, ctx)).toBe(true);
+    // 고정한 뒤: 소련 유닛을 모두 치워도 독일 궤간은 그대로다
+    const saved = s.units.filter((u) => u.side === 'allied').map((u) => [u, u.hex] as const);
+    for (const [u] of saved) u.hex = null;
+    expect(cbGermanGauge(s, ctx)!.size).toBe(before.size);
+    // 독일 철도 공병을 B14.23(종점)에 두고 소련 쪽 선으로 4헥스를 바꾼다
+    const rr = s.units.find((u) => u.side === 'axis' && u.railRepair)!;
+    expect(rr, '독일 철도 공병').toBeTruthy();
+    rr.orientation = 'combat'; rr.mode = null;
+    let at = 'GB B14.23', prev = 'GB B13.24';
+    const line: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const next = map.neighbors(at).find((n) => n !== prev && !!map.side(at, n)?.railroad && !cbGermanGauge(s, ctx)!.has(n) && !line.includes(n))!;
+      expect(next, `${at} 다음 철도 헥스`).toBeTruthy();
+      line.push(next); prev = at; at = next;
+      rr.hex = next;
+      if (i < 4) { expect(gaugeConvertProblem(s, ctx, rr, next)).toBeNull(); expect(convertGauge(s, ctx, rr, next)).toBe(true); expect(cbGermanGauge(s, ctx)!.has(next)).toBe(true); }
+      else { expect(gaugeConvertProblem(s, ctx, rr, next)).toContain('4헥스'); expect(convertGauge(s, ctx, rr, next)).toBe(false); }
+    }
+    // 이미 독일 궤간이면 'same', 이동 모드면 안 되고, 철도 공병이 아니면 안 된다
+    expect(gaugeConvertProblem(s, ctx, rr, line[0]!)).toBe('same');
+    const last = line[4]!;
+    s.pos.turn += 1; // 다음 턴: 다시 4헥스
+    expect(gaugeConvertProblem(s, ctx, rr, last)).toBeNull();
+    rr.orientation = 'move';
+    expect(gaugeConvertProblem(s, ctx, rr, last)).toContain('전투 모드');
+    rr.orientation = 'combat';
+    const inf = s.units.find((u) => u.side === 'axis' && !u.railRepair && !!u.hex)!;
+    expect(gaugeConvertProblem(s, ctx, inf, last)).toContain('철도 공병');
+    // 적 ZOC: 그 헥스 옆에 전투 모드 소련 유닛이 있으면 못 바꾼다
+    const [sov] = saved.find(([u]) => u.orientation === 'combat' && u.mode === null && !u.outOfSupply && !!u.faces.combat?.attackCapable) ?? [];
+    if (sov) {
+      sov.hex = map.neighbors(last).find((n) => !line.includes(n)) ?? null;
+      if (sov.hex) expect(gaugeConvertProblem(s, ctx, rr, last)).toContain('ZOC');
+      sov.hex = null;
+    }
+    // 소련 철도 공병은 독일 궤간을 되돌린다
+    const srr = s.units.find((u) => u.side === 'allied' && u.railRepair);
+    if (srr) {
+      srr.orientation = 'combat'; srr.mode = null; srr.hex = line[0]!;
+      rr.hex = null;
+      expect(convertGauge(s, ctx, srr, line[0]!)).toBe(true);
+      expect(cbGermanGauge(s, ctx)!.has(line[0]!)).toBe(false);
+    }
+    // 1.12f 드네프르 다리: 1941년 11월 1일 전에는 독일이 넘지 못한다 (CB 7.1+7.2는 10월 시작)
+    const cb = build('cbgb2-cb-7-1-7-2');
+    const crr = cb.units.find((u) => u.side === 'axis' && u.railRepair)!;
+    crr.orientation = 'combat'; crr.mode = null;
+    for (const u of cb.units) if (u.side === 'allied') u.hex = null;
+    fixGauge(cb, ctx);
+    cbMarkers(cb).gaugeGe = cbMarkers(cb).gaugeGe!.filter((h) => h !== 'EatG A14.02');
+    expect(gaugeConvertProblem(cb, ctx, crr, 'EatG A14.02')).toContain('드네프르');
+    while (cbDate(cb.pos.turn)![1] < 11) cb.pos.turn++;
+    expect(gaugeConvertProblem(cb, ctx, crr, 'EatG A14.02')).toBeNull();
   });
 
   it('20.0 분견 연대: 합본에서도 다단계 보병 사단에서 분견 연대를 뗄 수 있다 — 국적·AR에 맞는 카운터로, 풀의 장수까지만', () => {

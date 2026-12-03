@@ -16,7 +16,10 @@ import type { GameRules, GameState } from '../../engine/game';
 import type { HexId } from '../../engine/hexgrid';
 import type { MapData } from '../../engine/mapdata';
 import { cbOutsideArea } from './area';
-import { cbPeek } from './state';
+import { enemyZoc } from '../../engine/movement';
+import { face, type Unit } from '../../engine/units';
+import { cbDate } from './calendar';
+import { cbMarkers, cbPeek } from './state';
 
 /** 시나리오 파일의 종점 마커 한 개 */
 export interface RailheadMark { hex: string; side?: string; lines: Record<string, number> }
@@ -66,6 +69,8 @@ export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRule
   if (!heads?.length) return null;
   const hit = memo.get(s);
   if (hit) return hit;
+  const fixed = cbPeek(s)?.gaugeGe;
+  if (fixed) { const set = new Set<HexId>(fixed); memo.set(s, set); return set; }
   const { map } = ctx;
   const cut = new Set<string>();
   for (const h of heads) for (const n of h.soviet) { cut.add(`${h.hex}>${n}`); cut.add(`${n}>${h.hex}`); }
@@ -113,4 +118,62 @@ export function cbGermanGauge(s: GameState, ctx: { map: MapData; rules: GameRule
   for (const h of start) if (!links(h).length && !heads.some((x) => x.hex === h)) seen.delete(h);
   memo.set(s, seen);
   return seen;
+}
+
+/**
+ * 궤간을 상태에 고정한다 (이미 고정했으면 그대로). 시작 배치의 전선으로 한 번만 정해야 하므로 — 게임에 연결할 때는
+ * 배치가 끝난 첫 순간에 불러야 한다 (그 뒤로 유닛이 움직여도 궤간은 따라 바뀌지 않는다).
+ */
+export function fixGauge(s: GameState, ctx: { map: MapData; rules: GameRules }): boolean {
+  const cb = cbPeek(s);
+  if (!cb?.railheads?.length) return false;
+  if (cb.gaugeGe) return true;
+  const ge = cbGermanGauge(s, ctx)!;
+  cbMarkers(s).gaugeGe = [...ge];
+  return true;
+}
+
+/** 1.12f 드네프르 다리: 1941년 11월 1일 전에는 독일 종점이 이 헥스로 넘어가지 못한다 */
+const DNEPR_BRIDGES: readonly HexId[] = ['EatG A14.02', 'EatG B12.27'];
+/** 13.3g D: 한 이동 페이즈에 전환할 수 있는 헥스 수 */
+const CONVERT_MAX = 4;
+const doneKey = (s: GameState): string => `${s.pos.turn}:${s.pos.playerTurn}`;
+
+/**
+ * 13.3f·g 철도 공병이 이 헥스의 궤간을 바꿀 수 없는 이유 (바꿀 수 있으면 null, 이미 자기 궤간이면 'same').
+ * 이동 페이즈인지는 부르는 쪽이 본다 (전환은 이동 페이즈에만 — 13.3g D).
+ */
+export function gaugeConvertProblem(s: GameState, ctx: { map: MapData; rules: GameRules }, u: Unit, hex: HexId): string | null {
+  const { map } = ctx;
+  const ge = cbGermanGauge(s, ctx);
+  if (!ge) return '이 시나리오는 궤간을 따지지 않습니다';
+  if (!u.railRepair) return '철도 공병만 궤간을 바꿉니다 (13.3g)';
+  if (!map.hex(hex) || !map.neighbors(hex).some((n) => map.side(hex, n)?.railroad)) return '철도 헥스가 아닙니다';
+  if (cbOutsideArea(hex, s)) return '플레이 구역 밖입니다';
+  if (ge.has(hex) === (u.side === 'axis')) return 'same';
+  if (u.orientation !== 'combat' || (u.mode !== null && u.mode !== 'dg')) return '전투 모드(또는 전투 쪽 DG)여야 합니다 (13.3g D)';
+  if (enemyZoc(s, map, u.side).has(hex)) return '적 ZOC 안의 철도는 바꿀 수 없습니다 (13.3f A)';
+  const d = cbPeek(s)?.gaugeDone;
+  const done = d && d.key === doneKey(s) ? d.n[u.id] ?? 0 : 0;
+  const max = Math.min(CONVERT_MAX, face(u).ma);
+  if (done >= max) return `이번 이동 페이즈에 이미 ${max}헥스를 바꿨습니다 (13.3g D)`;
+  if (u.side === 'axis' && DNEPR_BRIDGES.includes(hex)) {
+    const dt = cbDate(s.pos.turn);
+    if (dt && (dt[0] < 1941 || (dt[0] === 1941 && dt[1] < 11))) return '드네프르 다리는 1941년 11월 1일부터 넘을 수 있습니다 (1.12f)';
+  }
+  return null;
+}
+
+/** 13.3f B 철도 공병이 들어간 헥스의 궤간을 바꾼다 (독일 = 독일 궤간으로, 소련 = 소련 궤간으로). 바꿨으면 true */
+export function convertGauge(s: GameState, ctx: { map: MapData; rules: GameRules }, u: Unit, hex: HexId): boolean {
+  if (gaugeConvertProblem(s, ctx, u, hex) !== null) return false;
+  fixGauge(s, ctx);
+  const cb = cbMarkers(s);
+  const set = new Set<HexId>(cb.gaugeGe);
+  if (u.side === 'axis') set.add(hex); else set.delete(hex);
+  cb.gaugeGe = [...set];
+  if (cb.gaugeDone?.key !== doneKey(s)) cb.gaugeDone = { key: doneKey(s), n: {} };
+  cb.gaugeDone.n[u.id] = (cb.gaugeDone.n[u.id] ?? 0) + 1;
+  memo.delete(s);
+  return true;
 }

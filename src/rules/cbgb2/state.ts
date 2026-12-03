@@ -134,6 +134,10 @@ export interface CbMarkers {
   takenVp?: HexId[];
   /** 1.12b 독일 철도 종점: 헥스와, 그 헥스에서 넘어가지 못하는(소련 궤간 쪽) 이웃 — gauge.ts */
   railheads?: Array<{ hex: HexId; soviet: HexId[] }>;
+  /** 1.12b 고정된 독일 궤간 철도 헥스 (fixGauge가 한 번 계산해 넣는다 — 그 뒤로는 철도 공병의 전환으로만 바뀐다) */
+  gaugeGe?: HexId[];
+  /** 13.3g D 이번 이동 페이즈에 철도 공병이 전환한 헥스 수 (유닛 id → 수; 턴·플레이어가 바뀌면 비운다) */
+  gaugeDone?: { key: string; n: Record<string, number> };
   /** 시나리오 승리 점수: 공격하다 잃은 RE (placeVp.attackLoss) — open = 지금 공격 중인 유닛의 공격 전 RE, re = 지금까지 잃은 합 */
   attackLoss?: { open?: Array<{ id: string; re: number }>; re: number };
   moscowFallen?: boolean;
