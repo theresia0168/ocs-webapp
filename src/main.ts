@@ -1275,6 +1275,12 @@ function onHexClick(hex: HexId, m: ClickMods = { ctrl: false, shift: false, righ
 }
 
 /** 지도에서 카운터 클릭: 그냥 = 그 유닛만, Ctrl = 추가/빼기, Shift = 그 헥스 아군 전체 */
+/** 혼자 골라 둔 카운터를 그냥 다시 누르면 선택 해제 — 더블클릭(스택 펼치기)의 두 번째 클릭은 빼려고 방금 고른 것은 0.4초 동안 그대로 둠 */
+let lastPickAt = 0;
+function reclickClears(set: Set<string>, id: string, m: ClickMods): boolean {
+  if (m.ctrl || m.shift || set.size !== 1 || !set.has(id) || performance.now() - lastPickAt < 400) return false;
+  set.clear(); render(); return true;
+}
 function onCounterClick(id: string, m: ClickMods): void {
   if (multiMode && !m.shift) m = { ...m, ctrl: true };
   const u = U(id);
@@ -1308,7 +1314,8 @@ function onCounterClick(id: string, m: ClickMods): void {
   } else if (m.ctrl) {
     if (sel.has(id)) sel.delete(id); else sel.add(id);
   } else {
-    sel.clear(); sel.add(id);
+    if (!selAir.size && !selShip.size && reclickClears(sel, id, m)) return;
+    sel.clear(); sel.add(id); lastPickAt = performance.now();
   }
   selShip.clear();
   // 14.9: 고른 항공기의 기지에 있는 유닛을 누르면 항공기는 그대로 두고 짐으로 더함 (항공기 → 유닛 순서로도 고를 수 있게)
@@ -1333,7 +1340,7 @@ function onAirClick(id: string, m: ClickMods): void {
   }
   if (m.shift) { if (!m.ctrl) selAir.clear(); for (const x of game.aircraft) if (!x.dead && x.side === a.side && (a.setup ? x.setup === a.setup : x.base === a.base)) selAir.add(x.id); }
   else if (m.ctrl) { if (selAir.has(id)) selAir.delete(id); else selAir.add(id); }
-  else { selAir.clear(); selAir.add(id); }
+  else { if (!sel.size && !selShip.size && reclickClears(selAir, id, m)) return; selAir.clear(); selAir.add(id); lastPickAt = performance.now(); }
   if (!m.ctrl) { sel.clear(); selShip.clear(); }
   if (a.base?.startsWith('off:')) { selBox = a.base; selHex = null; } else if (a.base) { selHex = a.base; selBox = null; }
   render();
@@ -1350,7 +1357,7 @@ function onShipClick(id: string, m: ClickMods): void {
   // 적 함선 = 그 헥스 대상 (대함 공격 등)
   if (acting() && sh.side !== acting() && !sh.hex.startsWith('box:')) { onHexClick(sh.hex, m); return; }
   if (m.ctrl) { if (selShip.has(id)) selShip.delete(id); else selShip.add(id); }
-  else { selShip.clear(); selShip.add(id); sel.clear(); selAir.clear(); }
+  else { if (!sel.size && !selAir.size && reclickClears(selShip, id, m)) return; selShip.clear(); selShip.add(id); sel.clear(); selAir.clear(); lastPickAt = performance.now(); }
   if (sh.hex.startsWith('box:')) { selBox = sh.hex; selHex = null; } else { selHex = sh.hex; selBox = null; }
   render();
 }
